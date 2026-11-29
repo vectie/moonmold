@@ -18,7 +18,7 @@ fn freeze_brief_request(emit : @rabbita.Emit[Msg], body : Json) -> @rabbita.Cmd 
 fn load_package_brief_request(
   emit : @rabbita.Emit[Msg],
   delivery : DeliveryPayload,
-  generation : Int,
+  generation : Int32,
 ) -> @rabbita.Cmd {
   @http.get("/api/delivery/" + delivery_id(delivery) + "/file/brief.json").expect_json(
     emit.map(result => {
@@ -39,7 +39,7 @@ fn load_package_brief_request(
 fn build_delivery_request(
   emit : @rabbita.Emit[Msg],
   body : Json,
-  generation : Int,
+  generation : Int32,
 ) -> @rabbita.Cmd {
   @http.post("/api/delivery/build")
   .with_json(body)
@@ -63,7 +63,7 @@ fn load_delivery_request(
   emit : @rabbita.Emit[Msg],
   id : String,
   digest : String,
-  generation : Int,
+  generation : Int32,
 ) -> @rabbita.Cmd {
   @http.get("/api/delivery/" + id).expect_json(
     emit.map(result => {

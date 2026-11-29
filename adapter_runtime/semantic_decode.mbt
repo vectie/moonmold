@@ -15,7 +15,7 @@ fn json_string(fields : Map[String, Json], name : String) -> String raise {
 }
 
 ///|
-fn json_int(fields : Map[String, Json], name : String) -> Int raise {
+fn json_int(fields : Map[String, Json], name : String) -> Int32 raise {
   match fields.get(name) {
     Some(value) => @json.from_json(value)
     None => fail("\{name} is required")

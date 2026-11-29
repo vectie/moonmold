@@ -1,6 +1,7 @@
 ///|
 // Text remains editable when incomplete; only valid values replace JSON.
 // This form is a view of the existing brief, never a geometry operation.
+#derive(Debug, Eq)
 struct BriefEditor {
   project_id : String
   model_id : String
@@ -13,7 +14,7 @@ struct BriefEditor {
   height : String
   constraints : String
   review_criteria : String
-} derive(Debug, Eq)
+}
 
 ///|
 fn brief_lines(value : String) -> Array[String] {
@@ -39,7 +40,7 @@ fn brief_value(editor : BriefEditor) -> Result[Json, String] {
       )
     }
   }
-  let revision = @string.parse_int(editor.revision.trim(), base=10) catch {
+  let revision = @string.parse_int(editor.revision.trim(), radix=10) catch {
     _ =>
       return Err(
         "Brief revision must be a whole number from 1 through 2147483647.",
@@ -228,7 +229,7 @@ fn revise_brief(model : Model) -> Result[Model, String] {
     )
   }
   // Parse produced a fresh map; frozen briefs/packages are never mutated.
-  fields["revision"] = (revision + 1).to_json()
+  fields["revision"] = Json(revision + 1)
   Ok(
     sync_brief_editor({
       ..model,
@@ -268,10 +269,10 @@ fn load_package_brief(
     brief.get("model_id") == manifest.get("model_id") &&
     brief.get("commitment_ref") == manifest.get("commitment_ref") &&
     brief.get("revision") == manifest.get("brief_revision") &&
-    brief.get("project_id") == Some(model.project_id.to_json()) &&
-    brief.get("model_id") == Some(model.model_id.to_json()) &&
+    brief.get("project_id") == Some(Json(model.project_id)) &&
+    brief.get("model_id") == Some(Json(model.model_id)) &&
     brief.get("contract_id") == Some("moonmold.digital-brief.v1") &&
-    brief.get("physical_authority") == Some(false.to_json()) else {
+    brief.get("physical_authority") == Some(Json(false)) else {
     return Err(
       "The package brief does not match the selected package and current project/model; the draft was preserved.",
     )

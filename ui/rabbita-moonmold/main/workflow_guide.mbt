@@ -1,9 +1,9 @@
 ///|
 fn workflow_step(
-  number : Int,
+  number : Int32,
   label : String,
   icon_name : String,
-  current : Int,
+  current : Int32,
   blocked : Bool,
 ) -> @rabbita.Html {
   let state = if number < current {
@@ -35,7 +35,7 @@ fn workflow_step(
 fn workflow_next_action(
   emit : @rabbita.Emit[Msg],
   model : Model,
-  stage : Int,
+  stage : Int32,
 ) -> @rabbita.Html {
   if !primitive_draft_error(model).is_empty() {
     @html.a(
@@ -135,7 +135,7 @@ fn workflow_next_action(
 }
 
 ///|
-fn workflow_next_copy(model : Model, stage : Int) -> String {
+fn workflow_next_copy(model : Model, stage : Int32) -> String {
   if !primitive_draft_error(model).is_empty() {
     "Complete the object fields before saving, validating or executing. No request was sent; retained receipts and reviews still describe the previous result."
   } else if !model.error.is_empty() {

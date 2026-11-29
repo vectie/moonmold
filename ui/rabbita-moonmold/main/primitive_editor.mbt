@@ -2,6 +2,7 @@
 // Text fields retain incomplete input. Only complete, bounded values become a
 // semantic request. Geometry is always integer millimetres, including in a
 // model whose exported coordinates use cm or m.
+#derive(Debug, Eq)
 struct PrimitiveEditor {
   method_name : String
   object_id : String
@@ -15,7 +16,7 @@ struct PrimitiveEditor {
   x : String
   y : String
   z : String
-} derive(Debug, Eq)
+}
 
 ///|
 fn primitive_defaults(
@@ -59,13 +60,13 @@ fn primitive_identifier(value : String) -> Bool {
 fn primitive_integer(
   value : String,
   label : String,
-  positive? : Bool = false,
-) -> Result[Int, String] {
+  positive~ : Bool = false,
+) -> Result[Int32, String] {
   let text = value.trim().to_owned()
   if text.is_empty() {
     return Err(label + " is required.")
   }
-  let number = @string.parse_int(text, base=10) catch {
+  let number = @string.parse_int(text, radix=10) catch {
     _ =>
       return Err(
         label + " must be a whole number from -2147483648 through 2147483647.",
@@ -178,10 +179,10 @@ fn primitive_params(editor : PrimitiveEditor) -> Result[Json, String] {
 ///|
 fn primitive_number(fields : Map[String, Json], name : String) -> String? {
   guard fields.get(name) is Some(value) else { return None }
-  let number : Int = @json.from_json(value) catch { _ => return None }
+  let number : Int32 = @json.from_json(value) catch { _ => return None }
   // FromJson[Int] on JS may truncate a JSON number. Never let hydration turn
   // a decimal or out-of-range advanced value into a different typed request.
-  if value != number.to_json() {
+  if value != Json(number) {
     return None
   }
   Some(number.to_string())
@@ -310,7 +311,7 @@ fn last_primitive(model : Model) -> PrimitiveEditor? {
         "model_id": String(model_id),
         "operation": { "method": String(method_name), "params": params, .. },
         ..
-      }
+      },
     ) &&
     project == model.project_id &&
     model_id == model.model_id &&

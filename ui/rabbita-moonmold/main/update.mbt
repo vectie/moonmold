@@ -74,7 +74,7 @@ fn next_scene_parent(payload : RunPayload, previous : String) -> String {
           "outcome": String("applied"),
           "physical_authority": False,
           ..
-        }
+        },
       ),
       { "status": String("succeeded"), .. },
     ) =>

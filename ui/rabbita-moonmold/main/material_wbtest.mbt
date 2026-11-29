@@ -212,7 +212,5 @@ test "compiled typed material operations match the native host fixture" {
     }
     operations.push(operation)
   }
-  println(
-    "MOONMOLD_TYPED_MATERIAL_OPERATIONS=" + operations.to_json().stringify(),
-  )
+  println("MOONMOLD_TYPED_MATERIAL_OPERATIONS=" + Json(operations).stringify())
 }

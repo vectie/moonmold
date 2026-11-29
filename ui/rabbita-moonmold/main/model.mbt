@@ -1,8 +1,9 @@
 ///|
+#derive(Debug, FromJson)
 struct RequestPayload {
   reference : String
   request : Json
-} derive(Debug, FromJson)
+}
 
 ///|
 fn operator_error_message(json : Json) -> String? {
@@ -25,6 +26,7 @@ fn parse_request_payload(json : Json) -> Result[RequestPayload, String] {
 }
 
 ///|
+#derive(Debug)
 struct RunPayload {
   request : Json
   flow_request : Json
@@ -32,7 +34,7 @@ struct RunPayload {
   receipt : Json?
   representations : Array[Json]
   reviews : Array[Json]
-} derive(Debug)
+}
 
 ///|
 impl @json.FromJson for RunPayload with fn from_json(
@@ -89,10 +91,11 @@ fn parse_run_payload(json : Json) -> Result[RunPayload, String] {
 }
 
 ///|
+#derive(Debug, FromJson)
 struct ReviewPayload {
   reference : String
   review : Json
-} derive(Debug, FromJson)
+}
 
 ///|
 fn parse_review_payload(json : Json) -> Result[ReviewPayload, String] {
@@ -106,16 +109,17 @@ fn parse_review_payload(json : Json) -> Result[ReviewPayload, String] {
 }
 
 ///|
+#derive(Debug)
 struct RecoveryPayload {
   recovered : Bool
   attempt_id : String?
-  next_revision : Int
+  next_revision : Int32
   next_request_id : String
   next_idempotency_key : String
   run : RunPayload?
   delivery : DeliveryPayload?
   physical_authority : Bool
-} derive(Debug)
+}
 
 ///|
 fn[T : @json.FromJson] recovery_field(
@@ -180,7 +184,7 @@ fn parse_recovery_payload(json : Json) -> Result[RecoveryPayload, String] {
 
 ///|
 struct Model {
-  revision : Int
+  revision : Int32
   request_id : String
   idempotency_key : String
   project_id : String
@@ -195,7 +199,7 @@ struct Model {
   primitive_editor : PrimitiveEditor?
   retained_scene : RetainedScene?
   selected_object : String
-  scene_generation : Int
+  scene_generation : Int32
   scene_loading : Bool
   scene_error : String
   load_ref : String
@@ -205,12 +209,12 @@ struct Model {
   brief_json : String
   brief_editor : BriefEditor?
   brief_draft_dirty : Bool
-  brief_draft_generation : Int
+  brief_draft_generation : Int32
   frozen_brief : FrozenBrief?
   delivery_export : DeliveryExport?
   delivery : DeliveryPayload?
   delivery_selection : String
-  delivery_generation : Int
+  delivery_generation : Int32
   status : Json?
   last_flow_request : Json?
   last_spatial_request : Json?
@@ -242,7 +246,7 @@ enum Msg {
   SetPrimitiveField(String, String)
   CopyLastPrimitive
   RefreshScene
-  SceneLoaded(Int, String, String, Result[RetainedScene, String])
+  SceneLoaded(Int32, String, String, Result[RetainedScene, String])
   SelectObject(String)
   PrepareObject(String)
   SetLoadRef(String)
@@ -266,12 +270,12 @@ enum Msg {
   PrepareBrief
   ReviseBrief
   LoadPackageBrief
-  PackageBriefLoaded(Int, String, String, Result[Json, String])
+  PackageBriefLoaded(Int32, String, String, Result[Json, String])
   FreezeBrief
   BriefFrozen(Result[FrozenBrief, String])
   BuildDelivery
   DeliveryLoaded(Result[DeliveryPayload, String])
-  DeliveryReadCompleted(Int, String, String, Result[DeliveryPayload, String])
+  DeliveryReadCompleted(Int32, String, String, Result[DeliveryPayload, String])
   SetDeliverySelection(String)
   OpenDelivery
   RefreshDelivery
@@ -378,7 +382,7 @@ fn spatial_request(model : Model) -> Result[Json, String] {
 }
 
 ///|
-fn next_identity(model : Model) -> (Int, String, String) {
+fn next_identity(model : Model) -> (Int32, String, String) {
   let revision = model.revision + 1
   (revision, "spatial-request-\{revision}", "spatial-operation-\{revision}")
 }

@@ -2,10 +2,10 @@
 fn workflow_test_run(
   model : Model,
   mode : String,
-  outcome? : String = "applied",
-  after? : String = "mm1-built",
-  representations? : Array[Json] = [],
-  reviews? : Array[Json] = [],
+  outcome~ : String = "applied",
+  after~ : String = "mm1-built",
+  representations~ : Array[Json] = [],
+  reviews~ : Array[Json] = [],
 ) -> RunPayload {
   let request = match spatial_request(model) {
     Ok(value) => value
@@ -58,10 +58,10 @@ fn workflow_test_run(
 ///|
 fn workflow_test_review(
   decision : String,
-  at? : String = "2026-10-04T08:00:00.000Z",
-  attempt? : String = "attempt-test",
-  digest? : String = "sha256:receipt-test",
-  reference? : String = ".moonsuite/products/moonmold/adapter-attempts/attempt-test/operation-receipt.json",
+  at~ : String = "2026-10-04T08:00:00.000Z",
+  attempt~ : String = "attempt-test",
+  digest~ : String = "sha256:receipt-test",
+  reference~ : String = ".moonsuite/products/moonmold/adapter-attempts/attempt-test/operation-receipt.json",
 ) -> Json {
   {
     "contract_id": "moonmold.named-review.v1",
@@ -80,7 +80,7 @@ fn workflow_test_review(
 ///|
 #warnings("-alert_unstable")
 fn workflow_test_update(model : Model, msg : Msg) -> Model {
-  let (emit, _) = @rabbita.cell_with_emit(model~, update~, view~)
+  let emit = @cmd.Emit(_ => @rabbita.none)
   let (_, next) = update(emit, msg, model)
   next
 }
@@ -88,8 +88,7 @@ fn workflow_test_update(model : Model, msg : Msg) -> Model {
 ///|
 #warnings("-alert_unstable")
 fn workflow_test_html(model : Model) -> String {
-  let (_, cell) = @rabbita.cell_with_emit(model~, update~, view~)
-  @rabbita.render_to_string(cell)
+  view(_ => @rabbita.none, model).render_to_string()
 }
 
 ///|
@@ -113,7 +112,7 @@ fn workflow_test_built(reviews : Array[Json]) -> Model {
 ///|
 fn workflow_test_artifact(
   model : Model,
-  parent? : String = "mm1-built",
+  parent~ : String = "mm1-built",
 ) -> Json {
   {
     "contract_id": "moonmold.spatial-artifact.v1",

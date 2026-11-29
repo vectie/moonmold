@@ -1,9 +1,10 @@
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct AdapterRuntimeIssue {
   code : String
   path : String
   message : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 fn issue(code : String, path : String, message : String) -> AdapterRuntimeIssue {

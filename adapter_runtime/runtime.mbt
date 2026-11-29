@@ -9,7 +9,7 @@ fn canonical_operation_id(value : String) -> String {
 }
 
 ///|
-fn claim_rank(value : String) -> Int? {
+fn claim_rank(value : String) -> Int32? {
   match value {
     "" | "observation" => Some(0)
     "research-evidence" => Some(1)
@@ -265,7 +265,7 @@ fn replay_backend(
           issue(
             "semantic-journal-replay-failed",
             journal_ref(),
-            "persisted semantic operation cannot replay: \{to_repr(error)}",
+            "persisted semantic operation cannot replay: \{Repr(error)}",
           ),
         )
     } noraise {
@@ -583,9 +583,9 @@ fn persist_attempt_start(
 ) -> Result[Unit, AdapterRuntimeIssue] {
   for
     item in [
-      (request_ref(request.attempt_id), request.to_json()),
+      (request_ref(request.attempt_id), Json(request)),
       (input_ref(request.attempt_id), input),
-      (attempt_ref(request.attempt_id), started_attempt(request).to_json()),
+      (attempt_ref(request.attempt_id), Json(started_attempt(request))),
     ] {
     let (reference, value) = item
     let path = match resolve_ref(workspace_root, reference) {
@@ -626,7 +626,7 @@ fn persist_terminal(
     Ok(_) => ()
     Err(error) => return Err(error)
   }
-  match write_json(result_path, result.to_json()) {
+  match write_json(result_path, Json(result)) {
     Ok(_) => ()
     Err(error) => return Err(error)
   }
@@ -635,7 +635,7 @@ fn persist_terminal(
     status: "succeeded",
     updated_at: request.created_at,
   }
-  write_json(attempt_path, terminal.to_json())
+  write_json(attempt_path, Json(terminal))
 }
 
 ///|
@@ -730,7 +730,7 @@ pub fn invoke(
           let finding : Json = {
             "code": "semantic-request-rejected",
             "severity": "error",
-            "message": "\{to_repr(error)}",
+            "message": "\{Repr(error)}",
           }
           (
             validation_receipt(
@@ -781,7 +781,7 @@ pub fn invoke(
             issue(
               "semantic-execution-rejected",
               request.operation,
-              "semantic operation was rejected: \{to_repr(error)}",
+              "semantic operation was rejected: \{Repr(error)}",
             ),
           )
       } noraise {

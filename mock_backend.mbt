@@ -13,7 +13,7 @@ pub struct MockBackend {
 
 ///|
 pub fn MockBackend::new(
-  initial_digest? : String = "mm1-empty-scene",
+  initial_digest~ : String = "mm1-empty-scene",
 ) -> MockBackend {
   { scene_digest: initial_digest, applied: [], }
 }
@@ -25,7 +25,7 @@ pub fn MockBackend::scene_digest(self : MockBackend) -> String {
 
 ///|
 fn operation_fingerprint(operation : SemanticOperation) -> String {
-  deterministic_manifest_key(to_repr(operation).to_string())
+  deterministic_manifest_key(Repr(operation).to_string())
 }
 
 ///|
@@ -84,7 +84,7 @@ pub fn MockBackend::execute(
   }
   let before = self.scene_digest
   let after = deterministic_manifest_key(
-    "scene-v1\nparent=\{before}\noperation=\{to_repr(request.operation)}\n",
+    "scene-v1\nparent=\{before}\noperation=\{Repr(request.operation)}\n",
   )
   let receipt : AdapterReceipt = {
     request_id: request.request_id,

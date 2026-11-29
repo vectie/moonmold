@@ -45,7 +45,7 @@ fn persist_reconciliation(
     Ok(value) => value
     Err(error) => return Err(error)
   }
-  match write_json(path, report.to_json()) {
+  match write_json(path, Json(report)) {
     Ok(_) => Ok(report)
     Err(error) => Err(error)
   }
@@ -128,7 +128,7 @@ fn recover_executed_attempt(
         issue(
           "recovery-replay-failed",
           request.operation,
-          "journaled operation cannot be reconciled: \{to_repr(error)}",
+          "journaled operation cannot be reconciled: \{Repr(error)}",
         ),
       )
   } noraise {

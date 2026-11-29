@@ -17,12 +17,12 @@ fn usage() -> String {
 }
 
 ///|
-fn arg(args : Array[String], index : Int) -> String? {
+fn arg(args : Array[String], index : Int32) -> String? {
   args.get(index)
 }
 
 ///|
-fn command_index(args : Array[String]) -> Int {
+fn command_index(args : Array[String]) -> Int32 {
   match args.get(0) {
     Some(
       "capability"
@@ -34,7 +34,7 @@ fn command_index(args : Array[String]) -> Int {
       | "reconcile-report"
       | "verify-single-step"
       | "migrate-single-step-config"
-      | "help"
+      | "help",
     ) => 0
     _ => 1
   }
@@ -87,10 +87,10 @@ fn load_request(
 ///|
 fn fail_issue(
   issue : @adapter_runtime.AdapterRuntimeIssue,
-  exit_code : Int,
+  exit_code : Int32,
 ) -> Unit {
   print_issue(issue)
-  @sys.exit(exit_code)
+  @env.exit(exit_code)
 }
 
 ///|
@@ -121,7 +121,7 @@ fn main {
         }
         None => {
           println(usage())
-          @sys.exit(2)
+          @env.exit(2)
         }
       }
     "verify-single-step" =>
@@ -133,7 +133,7 @@ fn main {
           }
         _ => {
           println(usage())
-          @sys.exit(2)
+          @env.exit(2)
         }
       }
     "capability" =>
@@ -150,16 +150,16 @@ fn main {
             Ok(request) =>
               if command == "invoke" {
                 match @adapter_runtime.invoke(workspace, request) {
-                  Ok(result) => println(result.to_json().stringify(indent=2))
+                  Ok(result) => println(Json(result).stringify(indent=2))
                   Err(error) => fail_issue(error, 3)
                 }
               } else {
                 match @adapter_runtime.reconcile(workspace, request) {
                   Ok(report) =>
                     if command == "reconcile" {
-                      println(report.result.to_json().stringify(indent=2))
+                      println(Json(report.result).stringify(indent=2))
                     } else {
-                      println(report.to_json().stringify(indent=2))
+                      println(Json(report).stringify(indent=2))
                     }
                   Err(error) => fail_issue(error, 3)
                 }
@@ -167,7 +167,7 @@ fn main {
           }
         _ => {
           println(usage())
-          @sys.exit(2)
+          @env.exit(2)
         }
       }
     "health" =>
@@ -177,12 +177,12 @@ fn main {
             @adapter_runtime.health_attestation(
               workspace, checked_at, valid_until,
             ) {
-            Ok(health) => println(health.to_json().stringify(indent=2))
+            Ok(health) => println(Json(health).stringify(indent=2))
             Err(error) => fail_issue(error, 3)
           }
         _ => {
           println(usage())
-          @sys.exit(2)
+          @env.exit(2)
         }
       }
     "source-bundle" =>
@@ -230,7 +230,7 @@ fn main {
         }
         _ => {
           println(usage())
-          @sys.exit(2)
+          @env.exit(2)
         }
       }
     _ => println(usage())

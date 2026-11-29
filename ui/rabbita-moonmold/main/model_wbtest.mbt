@@ -11,10 +11,10 @@ test "run payload accepts older execution response without reviews" {
     "representations": [],
   })
   inspect(payload.reviews.length(), content="0")
-  inspect(receipt_after_digest(payload.receipt), content="Some(mm1-example)")
-  inspect(
+  assert_eq(receipt_after_digest(payload.receipt), Some("mm1-example"))
+  assert_eq(
     flow_attempt_id(Some(payload.flow_request)),
-    content="Some(attempt-spatial-request-1-exec)",
+    Some("attempt-spatial-request-1-exec"),
   )
 }
 
@@ -101,7 +101,7 @@ test "recovery payload preserves the exact terminal run and next identity" {
   inspect(payload.next_revision, content="2")
   inspect(payload.next_request_id, content="spatial-request-2")
   guard payload.run is Some(run) else { fail("expected recovered run") }
-  inspect(receipt_after_digest(run.receipt), content="Some(mm1-recovered)")
+  assert_eq(receipt_after_digest(run.receipt), Some("mm1-recovered"))
   inspect(run.reviews.length(), content="1")
 }
 

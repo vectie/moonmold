@@ -1,17 +1,20 @@
 ///|
+#derive(Debug, FromJson)
 struct FrozenBrief {
   reference : String
   digest : String
   brief : Json
-} derive(Debug, FromJson)
+}
 
 ///|
+#derive(Debug, FromJson)
 struct DeliveryFile {
   name : String
   url : String
-} derive(Debug, FromJson)
+}
 
 ///|
+#derive(Debug, FromJson)
 struct DeliveryPayload {
   contract_id : String
   manifest : Json
@@ -22,14 +25,15 @@ struct DeliveryPayload {
   reviews : Array[Json]
   stale : Bool?
   reports : Array[DeliveryReport]?
-} derive(Debug, FromJson)
+}
 
 ///|
+#derive(Debug, Eq)
 struct DeliveryExport {
   attempt_id : String
   brief_ref : String
   receipt_digest : String
-} derive(Debug, Eq)
+}
 
 ///|
 fn default_delivery_brief(project_id : String, model_id : String) -> Json {
@@ -183,7 +187,7 @@ fn delivery_export_target(model : Model, run : RunPayload) -> DeliveryExport? {
         "outcome": String("applied"),
         "physical_authority": False,
         ..
-      }
+      },
     ) &&
     flow_attempt_id(Some(run.flow_request)) == Some(attempt_id) &&
     run.result

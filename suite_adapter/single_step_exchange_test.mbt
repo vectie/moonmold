@@ -169,7 +169,7 @@ test "legacy configuration migration preserves exact executable hashes and autho
 test "legacy actions are accepted only for exact original-attempt reconciliation" {
   let exchange = public_verification_exchange()
   guard exchange is Object(fields) else { fail("exchange") }
-  fields["reconcile"] = true.to_json()
+  fields["reconcile"] = Json(true)
   let action : Json = {
     "contract_id": "moonflow.single-step-action.v1",
     "status": "reconcile-required",
@@ -210,7 +210,7 @@ test "legacy actions are accepted only for exact original-attempt reconciliation
     }
   }
   fields["legacy_action"] = action
-  fields["reconcile"] = false.to_json()
+  fields["reconcile"] = Json(false)
   try
     @suite_adapter.single_step_verify_exchange(exchange, "sha256:exchange")
   catch {

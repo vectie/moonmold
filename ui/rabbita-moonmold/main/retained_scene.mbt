@@ -1,4 +1,5 @@
 ///|
+#derive(Debug)
 struct RetainedScene {
   project_id : String
   model_id : String
@@ -8,7 +9,7 @@ struct RetainedScene {
   message : String
   objects : Array[Json]
   preview_data_url : String?
-} derive(Debug)
+}
 
 ///|
 impl @json.FromJson for RetainedScene with fn from_json(
@@ -203,10 +204,9 @@ fn prepare_retained_object(model : Model, action : String) -> Model {
       params_json: match params {
         Ok(value) => value.stringify(indent=2)
         Err(_) =>
-          Json::object({
-            "objectId": editor.object_id.to_json(),
-            "materialId": "",
-          }).stringify(indent=2)
+          Json::object({ "objectId": Json(editor.object_id), "materialId": "" }).stringify(
+            indent=2,
+          )
       },
       primitive_editor: Some(editor),
       expected_parent_digest: scene.workspace_parent_digest,
@@ -237,7 +237,7 @@ fn prepare_retained_object(model : Model, action : String) -> Model {
 fn retained_scene_request(
   emit : @rabbita.Emit[Msg],
   model : Model,
-  generation : Int,
+  generation : Int32,
 ) -> @rabbita.Cmd {
   // IDs are checked before building this URL, so they contain no query syntax.
   @http.get(

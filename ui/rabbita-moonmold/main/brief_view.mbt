@@ -5,7 +5,7 @@ fn brief_field(
   title : String,
   name : String,
   value : String,
-  multiline? : Bool = false,
+  multiline~ : Bool = false,
 ) -> @rabbita.Html {
   @html.label(class="field", [
     @html.span(title),

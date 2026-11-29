@@ -3,6 +3,7 @@ package "vectie/moonmold"
 
 import {
   "moonbitlang/core/debug",
+  "moonbitlang/core/json",
 }
 
 // Values
@@ -23,24 +24,27 @@ pub fn validate_request(AdapterRequest) -> Unit raise AdapterError
 pub fn validate_transport_method(String) -> Unit raise AdapterError
 
 // Errors
+#derive(Eq, @debug.Debug)
 pub(all) suberror AdapterError {
   InvalidIdentity(String)
-  InvalidDeadline(Int)
+  InvalidDeadline(Int32)
   AuthorityExceeded(AuthorityClass)
   WorkspaceBoundaryViolation(String)
   StaleParent(expected~ : String, actual~ : String)
   ConflictingIdempotencyKey(String)
   UnsupportedTransportMethod(String)
   InvalidOperation(String)
-} derive(Eq, @debug.Debug)
+}
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) enum AdapterOutcome {
   Applied
   IdempotentNoOp
   Rejected
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct AdapterReceipt {
   request_id : String
   idempotency_key : String
@@ -50,7 +54,7 @@ pub(all) struct AdapterReceipt {
   changed_objects : Array[String]
   warnings : Array[String]
   evidence : ValidationEvidence
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 pub(all) struct AdapterRequest {
   project_id : String
@@ -60,13 +64,14 @@ pub(all) struct AdapterRequest {
   idempotency_key : String
   expected_parent_digest : String
   workspace_root : String
-  deadline_ms : Int
+  deadline_ms : Int32
   authority : AuthorityClass
   operation : SemanticOperation
 }
 
 type AppliedRequest
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) enum AuthorityClass {
   Observe
   CognitiveMaintenance
@@ -74,14 +79,16 @@ pub(all) enum AuthorityClass {
   WorkspaceMutation
   ExternalEffect
   PhysicalEffect
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) enum FindingSeverity {
   Info
   Warning
   Error
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) enum LineageRelation {
   InterpretedFrom
   ModeledFrom
@@ -96,7 +103,7 @@ pub(all) enum LineageRelation {
   SupersededBy
   PlacedAs
   SimulatedAs
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 pub struct MockBackend {
   mut scene_digest : String
@@ -106,6 +113,7 @@ pub fn MockBackend::execute(Self, AdapterRequest) -> AdapterReceipt raise Adapte
 pub fn MockBackend::new(initial_digest? : String) -> Self
 pub fn MockBackend::scene_digest(Self) -> String
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) enum RepresentationKind {
   ReferenceSet
   SpatialIntent
@@ -114,25 +122,27 @@ pub(all) enum RepresentationKind {
   Presentation
   Simulation
   ManufacturingCandidate
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct RequestResponsibility {
   owner_product : String
   disposition : String
   claim_ceiling : String
   reasons : Array[String]
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) enum SemanticOperation {
   CreateModel(name~ : String, units~ : String, coordinate_frame~ : String)
-  CreateBox(object_id~ : String, width_mm~ : Int, depth_mm~ : Int, height_mm~ : Int)
-  CreateCylinder(object_id~ : String, radius_mm~ : Int, height_mm~ : Int, sides~ : Int)
-  SetTransform(object_id~ : String, x_mm~ : Int, y_mm~ : Int, z_mm~ : Int)
+  CreateBox(object_id~ : String, width_mm~ : Int32, depth_mm~ : Int32, height_mm~ : Int32)
+  CreateCylinder(object_id~ : String, radius_mm~ : Int32, height_mm~ : Int32, sides~ : Int32)
+  SetTransform(object_id~ : String, x_mm~ : Int32, y_mm~ : Int32, z_mm~ : Int32)
   AssignMaterial(object_id~ : String, material_id~ : String)
   BooleanSubtract(target_id~ : String, cutter_id~ : String)
   ValidateScene
   ExportRepresentation(representation~ : RepresentationKind, output_path~ : String)
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 pub struct SpatialArtifact {
   artifact_id : String
@@ -156,20 +166,22 @@ pub fn SpatialArtifact::relation(Self) -> LineageRelation?
 pub fn SpatialArtifact::representation(Self) -> RepresentationKind
 pub fn SpatialArtifact::units(Self) -> String
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct ValidationEvidence {
   validator : String
   validator_version : String
   subject_digest : String
   accepted : Bool
   findings : Array[ValidationFinding]
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct ValidationFinding {
   code : String
   severity : FindingSeverity
   message : String
   criterion : String
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 // Type aliases
 

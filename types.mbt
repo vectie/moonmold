@@ -1,6 +1,7 @@
 ///|
 /// A representation is a declared view of spatial truth, never an implicit
 /// upgrade in authority.
+#derive(Debug, Eq, ToJson)
 pub(all) enum RepresentationKind {
   ReferenceSet
   SpatialIntent
@@ -9,11 +10,12 @@ pub(all) enum RepresentationKind {
   Presentation
   Simulation
   ManufacturingCandidate
-} derive(Debug, Eq, ToJson)
+}
 
 ///|
 /// Portable lineage relations used by MoonBook, MoonTown, MoonRobo, and
 /// MoonMoon. Consumers may preserve additional domain-specific relations.
+#derive(Debug, Eq, ToJson)
 pub(all) enum LineageRelation {
   InterpretedFrom
   ModeledFrom
@@ -28,10 +30,11 @@ pub(all) enum LineageRelation {
   SupersededBy
   PlacedAs
   SimulatedAs
-} derive(Debug, Eq, ToJson)
+}
 
 ///|
 /// MoonMold's initial authority ceiling is digital and workspace-local.
+#derive(Debug, Eq, ToJson)
 pub(all) enum AuthorityClass {
   Observe
   CognitiveMaintenance
@@ -39,32 +42,35 @@ pub(all) enum AuthorityClass {
   WorkspaceMutation
   ExternalEffect
   PhysicalEffect
-} derive(Debug, Eq, ToJson)
+}
 
 ///|
 /// A finding is machine-readable while keeping a useful human explanation.
+#derive(Debug, Eq, ToJson)
 pub(all) enum FindingSeverity {
   Info
   Warning
   Error
-} derive(Debug, Eq, ToJson)
+}
 
 ///|
+#derive(Debug, Eq, ToJson)
 pub(all) struct ValidationFinding {
   code : String
   severity : FindingSeverity
   message : String
   criterion : String
-} derive(Debug, Eq, ToJson)
+}
 
 ///|
+#derive(Debug, Eq, ToJson)
 pub(all) struct ValidationEvidence {
   validator : String
   validator_version : String
   subject_digest : String
   accepted : Bool
   findings : Array[ValidationFinding]
-} derive(Debug, Eq, ToJson)
+}
 
 ///|
 /// Artifact fields are intentionally close to MoonLib's portable contract:

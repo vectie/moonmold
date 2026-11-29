@@ -1,4 +1,5 @@
 ///|
+#derive(Debug, Eq, ToJson)
 pub(all) struct AdapterOperationContract {
   operation_id : String
   authority_class : String
@@ -6,9 +7,10 @@ pub(all) struct AdapterOperationContract {
   output_schema : String
   claim_ceiling : String
   review_required : Bool
-} derive(Debug, Eq, ToJson)
+}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct MoonflowAdapterRequest {
   request_id : String
   run_id : String
@@ -26,11 +28,12 @@ pub(all) struct MoonflowAdapterRequest {
   required_claim : String
   input_digest : String
   input_artifacts : Array[String]
-  timeout_ms : Int
+  timeout_ms : Int32
   created_at : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Debug, Eq, ToJson)
 pub(all) struct SpatialOperationRequest {
   contract_id : String
   request_id : String
@@ -44,9 +47,10 @@ pub(all) struct SpatialOperationRequest {
   reference_artifacts : Array[String]
   constraints : Array[String]
   backend_preference : String
-} derive(Debug, Eq, ToJson)
+}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct AdapterResult {
   result_id : String
   request_id : String
@@ -60,9 +64,10 @@ pub(all) struct AdapterResult {
   error_kind : String
   compensable : Bool
   recorded_at : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct AttemptRecord {
   contract_id : String
   adapter_id : String
@@ -77,9 +82,10 @@ pub(all) struct AttemptRecord {
   result_ref : String
   started_at : String
   updated_at : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct ReconciliationReport {
   contract_id : String
   adapter_id : String
@@ -91,9 +97,10 @@ pub(all) struct ReconciliationReport {
   result : AdapterResult
   message : String
   recorded_at : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
+#derive(Debug, Eq, ToJson, FromJson)
 pub(all) struct AdapterHealthAttestation {
   contract_id : String
   adapter_id : String
@@ -107,7 +114,7 @@ pub(all) struct AdapterHealthAttestation {
   operation_refs : Array[String]
   evidence_ref : String
   evidence_digest : String
-} derive(Debug, Eq, ToJson, FromJson)
+}
 
 ///|
 fn wire_object(value : Json, label : String) -> Map[String, Json] raise {
@@ -121,7 +128,7 @@ fn wire_object(value : Json, label : String) -> Map[String, Json] raise {
 fn wire_string(
   fields : Map[String, Json],
   name : String,
-  required? : Bool = true,
+  required~ : Bool = true,
 ) -> String raise {
   match fields.get(name) {
     Some(String(value)) => value
@@ -134,7 +141,7 @@ fn wire_string(
 fn wire_strings(
   fields : Map[String, Json],
   name : String,
-  required? : Bool = false,
+  required~ : Bool = false,
 ) -> Array[String] raise {
   match fields.get(name) {
     None if !required => []
@@ -150,7 +157,7 @@ fn wire_strings(
 }
 
 ///|
-fn wire_int(fields : Map[String, Json], name : String) -> Int raise {
+fn wire_int(fields : Map[String, Json], name : String) -> Int32 raise {
   match fields.get(name) {
     Some(value) => @json.from_json(value)
     None => fail("\{name} is required")

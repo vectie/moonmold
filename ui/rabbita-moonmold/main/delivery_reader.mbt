@@ -1,17 +1,19 @@
 ///|
+#derive(Debug, FromJson)
 struct DeliveryReportRow {
   label : String
   value : String
-} derive(Debug, FromJson)
+}
 
 ///|
+#derive(Debug, FromJson)
 struct DeliveryReport {
   name : String
   sha256 : String
   status : String
   message : String
   rows : Array[DeliveryReportRow]
-} derive(Debug, FromJson)
+}
 
 ///|
 fn delivery_report_valid(

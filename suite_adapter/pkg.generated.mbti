@@ -7,25 +7,25 @@ import {
 }
 
 // Values
-pub fn adapter_declaration_json() -> Json
+pub fn adapter_declaration_json() -> @json.Json
 
 pub fn adapter_id() -> String
 
 pub fn adapter_protocol() -> String
 
-pub fn decode_moonflow_adapter_request(Json) -> MoonflowAdapterRequest raise
+pub fn decode_moonflow_adapter_request(@json.Json) -> MoonflowAdapterRequest raise
 
-pub fn decode_spatial_operation_request(Json) -> SpatialOperationRequest raise
+pub fn decode_spatial_operation_request(@json.Json) -> SpatialOperationRequest raise
 
 pub fn find_operation_contract(String) -> AdapterOperationContract?
 
-pub fn input_capture_policy_json(AdapterOperationContract) -> Json
+pub fn input_capture_policy_json(AdapterOperationContract) -> @json.Json
 
-pub fn migrate_single_step_config_v2(Json) -> Json raise
+pub fn migrate_single_step_config_v2(@json.Json) -> @json.Json raise
 
-pub fn moonflow_adapter_capability_json() -> Json
+pub fn moonflow_adapter_capability_json() -> @json.Json
 
-pub fn moonflow_adapter_capability_json_with_health(Bool) -> Json
+pub fn moonflow_adapter_capability_json_with_health(Bool) -> @json.Json
 
 pub fn operation_contracts() -> Array[AdapterOperationContract]
 
@@ -33,21 +33,22 @@ pub fn operation_refs() -> Array[String]
 
 pub fn pack_version() -> String
 
-pub fn single_step_expected_artifacts(Json) -> Array[String] raise
+pub fn single_step_expected_artifacts(@json.Json) -> Array[String] raise
 
 pub fn single_step_receipt_ref(MoonflowAdapterRequest) -> String raise
 
 pub fn single_step_request_supported(MoonflowAdapterRequest) -> Bool
 
-pub fn single_step_validate_health(Json, String, String) -> Unit raise
+pub fn single_step_validate_health(@json.Json, String, String) -> Unit raise
 
-pub fn single_step_validate_receipt(MoonflowAdapterRequest, AdapterResult, Json, String, Array[String]) -> Unit raise
+pub fn single_step_validate_receipt(MoonflowAdapterRequest, AdapterResult, @json.Json, String, Array[String]) -> Unit raise
 
-pub fn single_step_verify_exchange(Json, String) -> Json raise
+pub fn single_step_verify_exchange(@json.Json, String) -> @json.Json raise
 
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct AdapterHealthAttestation {
   contract_id : String
   adapter_id : String
@@ -61,8 +62,9 @@ pub(all) struct AdapterHealthAttestation {
   operation_refs : Array[String]
   evidence_ref : String
   evidence_digest : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct AdapterOperationContract {
   operation_id : String
   authority_class : String
@@ -70,8 +72,9 @@ pub(all) struct AdapterOperationContract {
   output_schema : String
   claim_ceiling : String
   review_required : Bool
-} derive(Eq, ToJson, @debug.Debug)
+}
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct AdapterResult {
   result_id : String
   request_id : String
@@ -85,8 +88,9 @@ pub(all) struct AdapterResult {
   error_kind : String
   compensable : Bool
   recorded_at : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct AttemptRecord {
   contract_id : String
   adapter_id : String
@@ -101,8 +105,9 @@ pub(all) struct AttemptRecord {
   result_ref : String
   started_at : String
   updated_at : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct MoonflowAdapterRequest {
   request_id : String
   run_id : String
@@ -120,10 +125,11 @@ pub(all) struct MoonflowAdapterRequest {
   required_claim : String
   input_digest : String
   input_artifacts : Array[String]
-  timeout_ms : Int
+  timeout_ms : Int32
   created_at : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
 pub(all) struct ReconciliationReport {
   contract_id : String
   adapter_id : String
@@ -135,8 +141,9 @@ pub(all) struct ReconciliationReport {
   result : AdapterResult
   message : String
   recorded_at : String
-} derive(Eq, ToJson, @debug.Debug, @json.FromJson)
+}
 
+#derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct SpatialOperationRequest {
   contract_id : String
   request_id : String
@@ -145,12 +152,12 @@ pub(all) struct SpatialOperationRequest {
   model_id : String
   expected_parent_digest : String
   authority : String
-  operation : Json
+  operation : @json.Json
   intent : String
   reference_artifacts : Array[String]
   constraints : Array[String]
   backend_preference : String
-} derive(Eq, ToJson, @debug.Debug)
+}
 
 // Type aliases
 

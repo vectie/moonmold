@@ -9,7 +9,7 @@ fn successful_receipt(model : Model, operation : String) -> Bool {
           "outcome": String("applied" | "idempotent-no-op"),
           "physical_authority": False,
           ..
-        }
+        },
       ),
       Some({ "status": String("succeeded"), .. }),
     ) => operation_ref == "moonmold/\{operation}@0.2.0"
@@ -37,7 +37,7 @@ fn workflow_review_decision(model : Model) -> String {
         "output_digest": String(digest),
         "output_artifacts": Array(artifacts),
         ..
-      }
+      },
     ) &&
     result_attempt == attempt &&
     !digest.is_empty() else {
@@ -100,7 +100,7 @@ fn workflow_review_decision(model : Model) -> String {
 }
 
 ///|
-fn workflow_stage(model : Model) -> Int {
+fn workflow_stage(model : Model) -> Int32 {
   if model.draft_changed || model.brief_draft_dirty {
     1
   } else if successful_receipt(model, "spatial.operation.validate") {
@@ -135,7 +135,7 @@ fn has_current_representation(model : Model) -> Bool {
           ..
         },
         ..
-      }
+      },
     ) &&
     model.last_receipt
     is Some(
@@ -143,7 +143,7 @@ fn has_current_representation(model : Model) -> Bool {
         "after_digest": String(parent),
         "artifacts": Array(receipt_artifacts),
         ..
-      }
+      },
     ) &&
     model.last_result
     is Some({ "output_artifacts": Array(result_artifacts), .. }) &&
@@ -198,7 +198,7 @@ fn representation_output_ref(model : Model, output : String) -> String? {
 ///|
 // Operator identities advance after each durable run. Compare the semantic
 // request separately, so editing it never inherits an older validation prompt.
-fn matches_last_request(model : Model, operation_only? : Bool = false) -> Bool {
+fn matches_last_request(model : Model, operation_only~ : Bool = false) -> Bool {
   match (spatial_request(model), model.last_spatial_request) {
     (Ok(Object(current)), Some(Object(previous))) => {
       let keys = if operation_only {

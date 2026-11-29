@@ -97,8 +97,8 @@ fn update_delivery(
           },
         )
       }
-      fields["project_id"] = model.project_id.to_json()
-      fields["model_id"] = model.model_id.to_json()
+      fields["project_id"] = Json(model.project_id)
+      fields["model_id"] = Json(model.model_id)
       (
         @rabbita.none,
         sync_brief_editor({

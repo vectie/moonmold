@@ -15,5 +15,5 @@ description = "Governed spatial modeling and representation validation for Moon 
 preferred_target = "native"
 
 import {
-  "moonbitlang/x@0.4.45",
+  "moonbitlang/x@0.5.9",
 }

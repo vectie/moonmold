@@ -31,7 +31,7 @@ test "actual native material assignments hydrate compiled retained UI recovery a
   assert_true(
     scene.workspace_parent_digest != global_scene.workspace_parent_digest,
   )
-  assert_eq(scene.objects.to_json(), source_objects)
+  assert_eq(Json(scene.objects), source_objects)
   let model = {
     ..initial_model(),
     project_id: scene.project_id,

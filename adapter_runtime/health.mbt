@@ -31,7 +31,7 @@ fn blender_qualification(workspace_root : String) -> Json {
         "tool_id": String("blender"),
         "physical_effects": False,
         ..
-      }
+      },
     ) =>
       {
         "status": "conditionally-discovered",
