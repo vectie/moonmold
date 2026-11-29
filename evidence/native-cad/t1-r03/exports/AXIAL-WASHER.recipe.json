@@ -1,0 +1,24 @@
+{
+  "schema": "vectie.moonmold.shape.v1",
+  "part": "AXIAL-WASHER",
+  "units": "mm",
+  "shape": [
+    "Cut",
+    [
+      "Cylinder",
+      24,
+      24,
+      2,
+      80
+    ],
+    [
+      [
+        "Cylinder",
+        4.5,
+        4.5,
+        2,
+        80
+      ]
+    ]
+  ]
+}

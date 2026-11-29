@@ -1,0 +1,32 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vectie/moonmold/cad/recipe"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "vectie/moonmold/cad/solid",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(@debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) enum Shape {
+  Box(Double, Double, Double)
+  Cylinder(Double, Double, Double, Int32)
+  Rounded(Double, Double, Double, Double)
+  Capsule(@solid.Vec, @solid.Vec, Double, Double)
+  Hull(Array[@solid.Vec], Double)
+  Rod(@solid.Vec, @solid.Vec, Double)
+  Join(Array[Shape])
+  Cut(Shape, Array[Shape])
+  Transform(@solid.Frame, Shape)
+}
+pub fn Shape::mesh(Self) -> @solid.Solid
+pub fn Shape::valid(Self) -> Bool
+
+// Type aliases
+
+// Traits

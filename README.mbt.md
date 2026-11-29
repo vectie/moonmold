@@ -1,5 +1,9 @@
 # MoonMold
 
+The [native MoonBit CAD component](docs/NATIVE_CAD.md) owns reusable solid
+operations, bounded recipe evaluation, meshing, 3MF export and rendering.
+MoonLink sends versioned integration data; CAD artifacts remain in MoonMold.
+
 Transform the editable outer ring, cutout, or all profile rings with explicit
 translation, rotation, uniform XY scale and pivot. Preview, apply or cancel,
 then save/reopen the revised profile. See

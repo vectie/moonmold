@@ -1,0 +1,145 @@
+----
+import {
+  "moonbitlang/async@0.22.4/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+  "moonbitlang/x/fs",
+}
+----
+
+///|
+fn field(j : Json, k : String) -> Json {
+  match j {
+    Object(m) => m[k]
+    _ => abort("object required")
+  }
+}
+
+///|
+fn num(j : Json, k : String) -> Double {
+  match field(j, k) {
+    Number(v, ..) => v
+    _ => abort("number required")
+  }
+}
+
+///|
+async fn main {
+  let design = @json.parse(
+    @fs.read_file_to_string("data/r02/design.json"),
+    reject_duplicate_keys=true,
+  )
+  let result = @json.parse(
+    @fs.read_file_to_string("data/r02/calculations.json"),
+    reject_duplicate_keys=true,
+  )
+  assert_eq(field(design, "construction_release"), Json::boolean(false))
+  assert_eq(field(result, "construction_release"), Json::boolean(false))
+  assert_true(num(result, "catalog_motor_mass_kg") > 22.0)
+  assert_true(num(result, "allocated_total_kg_NOT_completed_CAD_mass") < 40.0)
+  assert_true(
+    num(result, "detailed_wrist_ankle_foot_fabricated_net_mass_kg") > 4.0,
+  )
+  assert_true(
+    num(
+      result, "remaining_structure_budget_kg_before_bearings_fasteners_other_body",
+    ) >
+    0.0,
+  )
+  assert_true(num(result, "maximum_classic_CAN_allowance_utilization") < 0.8)
+  let parts = @json.parse(
+    @fs.read_file_to_string("data/r02/fabricated-parts.json"),
+    reject_duplicate_keys=true,
+  )
+  let n = match parts {
+    Array(v) => v.length()
+    _ => 0
+  }
+  assert_eq(n, 23)
+  let csv = @fs.read_file_to_string("data/r02/fabricated-parts.csv")
+  assert_eq(csv.split("\n").filter(s => !s.is_empty()).count(), 24)
+  let wiring = @fs.read_file_to_string("data/r02/joint-wiring.csv")
+  let groups = [0, 0, 0, 0, 0, 0]
+  let families : Map[String, Int32] = Map([])
+  let ids : Map[Int32, Unit] = Map([])
+  let mut index = 0
+  let mut left24 = 0
+  let mut right24 = 0
+  for line in wiring.split("\n").drop(1).filter(s => !s.is_empty()) {
+    let columns = line.split(",").collect()
+    assert_eq(columns.length(), 9)
+    assert_eq(@string.parse_int(columns[0]), index)
+    let family = columns[2].to_owned()
+    families[family] = families.get(family).unwrap_or(0) + 1
+    let group = @string.parse_int(columns[4])
+    assert_true(group >= 0 && group < 6)
+    groups[group] += 1
+    let id = @string.parse_int(columns[5])
+    assert_true(!ids.contains(id))
+    ids[id] = ()
+    assert_eq(columns[6], "P\{12 + 2 * group}")
+    if family.has_prefix("AK45") {
+      assert_true(columns[3] == "LEFT24" || columns[3] == "RIGHT24")
+    } else {
+      assert_eq(columns[3], "MAIN")
+    }
+    if columns[3] == "LEFT24" {
+      left24 += 1
+    }
+    if columns[3] == "RIGHT24" {
+      right24 += 1
+    }
+    index += 1
+  }
+  assert_eq(index, 28)
+  assert_eq(groups, [5, 5, 4, 5, 5, 4])
+  assert_eq((left24, right24), (3, 3))
+  assert_eq(families["AKH70-48 V1.0 KV41"], 4)
+  assert_eq(families["AK80-64 KV80"], 12)
+  assert_eq(families["AK60-39 V3.0 KV80"], 6)
+  assert_eq(families["AK45-36 V3.0 KV80"], 6)
+  let sweep = @json.parse(
+    @fs.read_file_to_string("data/r02/clearance-samples.json"),
+    reject_duplicate_keys=true,
+  )
+  let (hash_code, hash_output, hash_error) = @process.collect_output("shasum", [
+    "-a", "256", "cad/t1-r02/joints.scad",
+  ])
+  guard hash_code == 0 else { fail(hash_error.text()) }
+  let cad_hash = Json::string(
+    hash_output.text().split(" ").next().unwrap().to_owned(),
+  )
+  assert_eq(field(sweep, "CAD_source_sha256"), cad_hash)
+  assert_eq(field(result, "CAD_source_sha256"), cad_hash)
+  assert_eq(num(sweep, "sample_count"), 100.0)
+  assert_eq(num(sweep, "overlap_sample_count_above_0_01_mm3"), 0.0)
+  assert_eq(num(sweep, "maximum_intersection_mm3"), 0.0)
+  let gates = @json.parse(
+    @fs.read_file_to_string("data/r02/release-gates.json"),
+    reject_duplicate_keys=true,
+  )
+  assert_eq(field(gates, "construction_release"), Json::boolean(false))
+  assert_eq(field(gates, "full_body_purchase_ready"), Json::boolean(false))
+  for
+    name in [
+      "README.md", "MECHANICAL.md", "POWER.md", "PROCUREMENT.md", "SOURCES.md", "WIRING.md",
+      "VALIDATION.md",
+    ] {
+    let source = @fs.read_file_to_string("engineering/r02/" + name)
+    for part in source.split("](").drop(1) {
+      let path = part.split(")").next().unwrap()
+      if !path.has_prefix("https://") && !path.has_prefix("#") {
+        @fs.read_file_to_string("engineering/r02/" + path.to_owned()) |> ignore
+      }
+    }
+  }
+  println(
+    "R02 data/CAD register checks passed; full-body mass, manufacturing and power/stop release remain incomplete.",
+  )
+  if @env.args().contains("--require-build-ready") {
+    fail(
+      "NOT BUILD READY: complete structural mass and drawings, tool/sensor interfaces, terminal power/stop schematic and coordinated harness are unfinished. See engineering/r02/README.md.",
+    )
+  }
+}

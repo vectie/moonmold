@@ -1,0 +1,553 @@
+----
+import {
+  "moonbitlang/async@0.22.4/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+  "moonbitlang/x/fs",
+}
+----
+
+///|
+fn field(j : Json, k : String) -> Json {
+  match j {
+    Object(m) => m[k]
+    _ => abort("object required")
+  }
+}
+
+///|
+fn number(j : Json, k : String) -> Double {
+  match field(j, k) {
+    Number(v, ..) => v
+    _ => abort("number required")
+  }
+}
+
+///|
+fn text(j : Json, k : String) -> String {
+  match field(j, k) {
+    String(v) => v
+    _ => abort("text required")
+  }
+}
+
+///|
+fn list(j : Json) -> Array[Json] {
+  match j {
+    Array(v) => v
+    _ => abort("array required")
+  }
+}
+
+///|
+fn off_volume(source : String) -> Double raise {
+  let lines = source.split("\n").filter(v => !v.is_empty()).collect()
+  assert_eq(lines[0], "OFF")
+  let counts = lines[1].split(" ").filter(v => !v.is_empty()).collect()
+  let nv = @string.parse_int(counts[0])
+  let nf = @string.parse_int(counts[1])
+  let vertices : Array[(Double, Double, Double)] = []
+  for i in 0..<nv {
+    let values = lines[i + 2].split(" ").filter(v => !v.is_empty()).collect()
+    vertices.push(
+      (
+        @string.parse_double(values[0]),
+        @string.parse_double(values[1]),
+        @string.parse_double(values[2]),
+      ),
+    )
+  }
+  let mut volume = 0.0
+  for i in 0..<nf {
+    let values = lines[nv + i + 2]
+      .split(" ")
+      .filter(v => !v.is_empty())
+      .collect()
+    let count = @string.parse_int(values[0])
+    let (ax, ay, az) = vertices[@string.parse_int(values[1])]
+    for k in 2..<count {
+      let (bx, by, bz) = vertices[@string.parse_int(values[k])]
+      let (cx, cy, cz) = vertices[@string.parse_int(values[k + 1])]
+      volume += ax * (by * cz - bz * cy) +
+        ay * (bz * cx - bx * cz) +
+        az * (bx * cy - by * cx)
+    }
+  }
+  volume.abs() / 6.0
+}
+
+///|
+async fn run(args : Array[String]) -> Unit {
+  let (code, _, err) = @process.collect_output("openscad", args)
+  guard code == 0 else { fail(err.text()) }
+}
+
+///|
+async fn sha256(path : String) -> String {
+  let (code, output, err) = @process.collect_output("shasum", [
+    "-a", "256", path,
+  ])
+  guard code == 0 else { fail(err.text()) }
+  let hash = output.text().split(" ").next().unwrap().to_owned()
+  assert_eq(hash.length(), 64)
+  hash
+}
+
+///|
+async fn main {
+  let design = @json.parse(
+    @fs.read_file_to_string("data/r02/design.json"),
+    reject_duplicate_keys=true,
+  )
+  let result : Map[String, Json] = Map([])
+  let cad_hash = sha256("cad/t1-r02/joints.scad")
+  result["CAD_source_sha256"] = Json::string(cad_hash)
+  result["design_source_sha256"] = Json::string(sha256("data/r02/design.json"))
+  let mut motors = 0.0
+  let mut axes = 0.0
+  let battery = field(design, "battery")
+  let power = field(design, "power")
+  let max_main = number(battery, "max_charge_v") +
+    number(power, "regen_clamp_rise_max_v")
+  let max_aux = number(power, "distal_nominal_v") *
+    (1.0 + number(power, "distal_tolerance_fraction")) +
+    number(power, "regen_clamp_rise_max_v")
+  for motor in list(field(design, "motor_selection")) {
+    let count = number(motor, "qty")
+    axes += count
+    motors += count * number(motor, "catalog_mass_kg")
+    let (lo, hi) = if text(motor, "rail") == "main" {
+      (number(battery, "min_design_v"), max_main)
+    } else {
+      (
+        number(power, "distal_nominal_v") *
+        (1.0 - number(power, "distal_tolerance_fraction")),
+        max_aux,
+      )
+    }
+    assert_true(
+      lo >= number(motor, "driver_min_v") && hi <= number(motor, "driver_max_v"),
+    )
+  }
+  assert_eq(axes, 28.0)
+  let mut allocated = motors +
+    number(battery, "count") * number(battery, "module_mass_upper_used_kg")
+  let mut structure_budget = 0.0
+  for group in list(field(design, "remaining_mass_allocations_kg")) {
+    allocated += number(group, "kg")
+    if text(group, "group") == "complete_structure_bearings_fasteners_covers" {
+      structure_budget = number(group, "kg")
+    }
+  }
+  result["catalog_motor_mass_kg"] = Json::number(motors)
+  result["allocated_total_kg_NOT_completed_CAD_mass"] = Json::number(allocated)
+  result["unallocated_margin_to_40kg_kg"] = Json::number(
+    number(design, "mass_limit_kg") - allocated,
+  )
+  result["allocation_below_40kg"] = Json::boolean(
+    allocated < number(design, "mass_limit_kg"),
+  )
+  result["main_max_clamp_threshold_v_excluding_wiring_overshoot"] = Json::number(
+    max_main,
+  )
+  result["aux_max_clamp_threshold_v_excluding_wiring_overshoot"] = Json::number(
+    max_aux,
+  )
+  let wh = number(battery, "count") * number(battery, "module_wh")
+  result["battery_nominal_wh"] = Json::number(wh)
+  result["runtime_min_at_assumed_500w_and_usable_factor"] = Json::number(
+    60.0 *
+    wh *
+    number(battery, "usable_energy_factor_assumed") /
+    number(power, "average_design_w"),
+  )
+  let ankle = field(design, "ankle")
+  let ankle_pitch = number(ankle, "supported_load_case_kg") *
+    9.81 *
+    number(ankle, "pitch_com_lever_m") *
+    number(ankle, "static_factor")
+  let ankle_roll = number(ankle, "supported_load_case_kg") *
+    9.81 *
+    number(ankle, "roll_com_lever_m") *
+    number(ankle, "static_factor")
+  assert_true(ankle_pitch < 48.0 && ankle_roll < 48.0)
+  result["direct_ankle_pitch_static_screen_nm"] = Json::number(ankle_pitch)
+  result["direct_ankle_roll_static_screen_nm"] = Json::number(ankle_roll)
+  let bus = field(design, "bus")
+  result["maximum_classic_CAN_allowance_utilization"] = Json::number(
+    5.0 *
+    number(bus, "frames_per_node_per_cycle") *
+    number(bus, "bits_per_frame_allowance") *
+    number(bus, "proposed_rate_hz") /
+    number(bus, "bitrate"),
+  )
+  let min_v = number(battery, "min_design_v")
+  let resistor = number(power, "main_regen_resistor_ohm")
+  result["main_resistor_absorption_w_at_min_bus_with_5pct_high_R"] = Json::number(
+    min_v * min_v / (resistor * 1.05),
+  )
+  result["main_brake_peak_a_with_5pct_low_R"] = Json::number(
+    max_main / (resistor * 0.95),
+  )
+  result["regen_average_w_at_declared_recovery"] = Json::number(
+    number(power, "main_regen_event_limit_j") /
+    number(power, "main_regen_recovery_s"),
+  )
+  let mut fabricated = 0.0
+  let rows : Array[Json] = []
+  let csv = StringBuilder()
+  csv.write_string(
+    "T1_part,quantity,material,CAD_mesh_volume_mm3,calculated_net_mass_kg,release_status\n",
+  )
+  for
+    (name, qty, density) in [
+      ("W-STATOR", 4, 0.00000281),
+      ("W-SUPPORT", 4, 0.00000281),
+      ("W-POD", 4, 0.00000281),
+      ("W-CAP", 4, 0.00000281),
+      ("W-HUB", 4, 0.00000281),
+      ("W-OUTPUT", 4, 0.00000281),
+      ("W-SPACER", 4, 0.00000281),
+      ("W-POST", 8, 0.00000281),
+      ("W-CARRIER", 2, 0.00000281),
+      ("W-TOOL", 2, 0.00000281),
+      ("A-STATOR", 4, 0.00000281),
+      ("A-SUPPORT", 4, 0.00000281),
+      ("A-POD", 4, 0.00000281),
+      ("A-CAP", 4, 0.00000281),
+      ("A-HUB", 4, 0.00000281),
+      ("A-OUTPUT", 4, 0.00000281),
+      ("A-SPACER", 4, 0.00000281),
+      ("A-POST", 8, 0.00000281),
+      ("A-CARRIER", 2, 0.00000281),
+      ("A-BASE", 2, 0.00000281),
+      ("A-SHANK", 2, 0.00000281),
+      ("FOOT", 2, 0.00000270),
+      ("AXIAL-WASHER", 8, 0.00000785),
+    ] {
+    let prefix = "cad/t1-r02/exports/" + name
+    run([
+      "--backend",
+      "Manifold",
+      "-D",
+      "mode=\"part\"",
+      "-D",
+      "part=\"" + name + "\"",
+      "-o",
+      prefix + ".off",
+      "cad/t1-r02/joints.scad",
+    ])
+    run([
+      "--backend",
+      "Manifold",
+      "-D",
+      "mode=\"part\"",
+      "-D",
+      "part=\"" + name + "\"",
+      "-o",
+      prefix + ".3mf",
+      "cad/t1-r02/joints.scad",
+    ])
+    let volume = off_volume(@fs.read_file_to_string(prefix + ".off"))
+    assert_true(volume > 0)
+    let mass = volume * density
+    fabricated += mass * qty.to_double()
+    let material = if name == "FOOT" {
+      "6061-T6"
+    } else if name == "AXIAL-WASHER" {
+      "steel"
+    } else {
+      "7075-T6"
+    }
+    rows.push(
+      Json::object({
+        "T1_part": Json::string("T1-R02-" + name),
+        "qty": Json::number(qty.to_double()),
+        "material": Json::string(material),
+        "calculated_mesh_volume_mm3": Json::number(volume),
+        "calculated_net_mass_each_kg": Json::number(mass),
+        "release_status": Json::string(
+          "ENGINEERING_DETAIL_NOT_FULL_BODY_RELEASE",
+        ),
+      }),
+    )
+    csv.write_string(
+      "T1-R02-\{name},\{qty},\{material},\{volume},\{mass},ENGINEERING_DETAIL_NOT_FULL_BODY_RELEASE\n",
+    )
+  }
+  result["detailed_wrist_ankle_foot_fabricated_net_mass_kg"] = Json::number(
+    fabricated,
+  )
+  result["remaining_structure_budget_kg_before_bearings_fasteners_other_body"] = Json::number(
+    structure_budget - fabricated,
+  )
+  result["construction_release"] = Json::boolean(false)
+  result["mass_evidence"] = Json::string(
+    "Partial fabricated geometry is calculated from exported OFF mesh; other body parts and hardware remain allocations, not mass closure.",
+  )
+  if @env.args().contains("--sweep") {
+    let samples : Array[Json] = []
+    let mut maximum = 0.0
+    let mut overlaps = 0
+    for pair in 0..<4 {
+      let pitch : Array[Double] = if pair < 2 {
+        [-65, -32.5, 0, 32.5, 65]
+      } else {
+        [-25, -12.5, 0, 12.5, 25]
+      }
+      let second : Array[Double] = if pair < 2 {
+        [-65, -32.5, 0, 32.5, 65]
+      } else {
+        [-15, -7.5, 0, 7.5, 15]
+      }
+      for p in pitch {
+        for s in second {
+          let path = "cad/t1-r02/exports/check-intersection.off"
+          let (code, _, err) = @process.collect_output("openscad", [
+            "--backend",
+            "Manifold",
+            "-D",
+            "mode=\"collision\"",
+            "-D",
+            "pair=\{pair}",
+            "-D",
+            "q=[\{p},\{s}]",
+            "-o",
+            path,
+            "cad/t1-r02/joints.scad",
+          ])
+          let volume = if code == 0 {
+            off_volume(@fs.read_file_to_string(path))
+          } else if err.text().contains("Current top level object is empty") {
+            0.0
+          } else {
+            fail(err.text())
+          }
+          if volume > maximum {
+            maximum = volume
+          }
+          if volume > 0.01 {
+            overlaps += 1
+          }
+          samples.push(
+            Json::object({
+              "pair": Json::number(pair.to_double()),
+              "pitch_deg": Json::number(p),
+              "second_deg": Json::number(s),
+              "intersection_mm3": Json::number(volume),
+            }),
+          )
+        }
+      }
+    }
+    @fs.write_string_to_file(
+      "data/r02/clearance-samples.json",
+      Json::object({
+        "CAD_source_sha256": Json::string(cad_hash),
+        "method": Json::string(
+          "OpenSCAD Manifold intersection of selected non-mating solid groups; 5x5 pose grid per pair; not continuous clearance or whole-body collision qualification",
+        ),
+        "pair_names": Json::array([
+          Json::string(
+            "fixed wrist pitch cartridge versus carrier and downstream assembly",
+          ),
+          Json::string("fixed wrist yaw cartridge versus tool carrier"),
+          Json::string(
+            "fixed ankle roll cartridge/base/foot versus downstream assembly",
+          ),
+          Json::string(
+            "fixed ankle pitch cartridge/carrier versus rotating shank carrier",
+          ),
+        ]),
+        "sample_count": Json::number(samples.length().to_double()),
+        "overlap_sample_count_above_0_01_mm3": Json::number(
+          overlaps.to_double(),
+        ),
+        "maximum_intersection_mm3": Json::number(maximum),
+        "samples": Json::array(samples),
+      }).stringify(indent=2),
+    )
+    println(
+      "Selected-group collision grid: \{overlaps}/\{samples.length()} overlap; max \{maximum} mm3",
+    )
+  }
+  @fs.write_string_to_file(
+    "data/r02/calculations.json",
+    Json::object(result).stringify(indent=2),
+  )
+  @fs.write_string_to_file(
+    "data/r02/fabricated-parts.json",
+    Json::array(rows).stringify(indent=2),
+  )
+  @fs.write_string_to_file("data/r02/fabricated-parts.csv", csv.to_string())
+  let order_rows : Array[Json] = []
+  for motor in list(field(design, "motor_selection")) {
+    order_rows.push(
+      Json::object({
+        "kind": Json::string("catalog_candidate"),
+        "quantity": field(motor, "qty"),
+        "identity": field(motor, "family"),
+        "source": field(motor, "source"),
+        "status": Json::string("FULL_BODY_ORDER_NOT_RELEASED"),
+      }),
+    )
+  }
+  order_rows.push(
+    Json::object({
+      "kind": Json::string("catalog_candidate"),
+      "quantity": field(battery, "count"),
+      "identity": field(battery, "catalog_identity"),
+      "source": field(battery, "source"),
+      "status": Json::string("CAPACITY_AND_COMPLETE_SYSTEM_RELEASE_PENDING"),
+    }),
+  )
+  for
+    (qty, identity, source) in [
+      (
+        1, "NXP MR-CANHUBK344 kit", "https://www.nxp.com/design/design-center/development-boards-and-designs/MR-CANHUBK344",
+      ),
+      (
+        1, "NXP RDDRONE-T1ADAPT", "https://www.nxp.com/design/design-center/development-boards-and-designs/RDDRONE-T1ADAPT",
+      ),
+      (
+        1, "TRACO TEP 150-4812WI", "https://www.tracopower.com/products/tep150wi.pdf",
+      ),
+      (
+        3, "TRACO TEP 150-4815WI", "https://www.tracopower.com/products/tep150wi.pdf",
+      ),
+      (
+        4, "ODrive Regen Clamp screw-terminal variant plus S1 heatspreader", "https://docs.odriverobotics.com/v/latest/hardware/regen-clamp-datasheet.html",
+      ),
+      (4, "SKF 6001-2RSH 12x28x8", "engineering/r02/MECHANICAL.md"),
+      (4, "SKF 6004-2RSH 20x42x12", "engineering/r02/MECHANICAL.md"),
+      (
+        2, "ROBOTIS RH-P12-RN(A) with factory adapter and leads", "https://emanual.robotis.com/docs/en/platform/rh_p12_rna/",
+      ),
+    ] {
+    order_rows.push(
+      Json::object({
+        "kind": Json::string("catalog_candidate"),
+        "quantity": Json::number(qty.to_double()),
+        "identity": Json::string(identity),
+        "source": Json::string(source),
+        "status": Json::string("FULL_BODY_ORDER_NOT_RELEASED"),
+      }),
+    )
+  }
+  for part in rows {
+    order_rows.push(
+      Json::object({
+        "kind": Json::string("fabricated_part"),
+        "quantity": field(part, "qty"),
+        "identity": field(part, "T1_part"),
+        "source": Json::string("cad/t1-r02/joints.scad"),
+        "status": field(part, "release_status"),
+      }),
+    )
+  }
+  let fasteners = @fs.read_file_to_string("data/r02/joint-fasteners.csv")
+  let mut screw_count = 0
+  let washer_counts : Map[String, Int32] = Map([])
+  let nut_counts : Map[String, Int32] = Map([])
+  for line in fasteners.split("\n").drop(1).filter(s => !s.is_empty()) {
+    let values = line.split(",").collect()
+    assert_eq(values.length(), 12)
+    let qty = @string.parse_int(values[2])
+    screw_count += qty
+    let thread = values[4].to_owned()
+    let washers = @string.parse_int(values[7]) + @string.parse_int(values[8])
+    washer_counts[thread] = washer_counts.get(thread).unwrap_or(0) +
+      qty * washers
+    if values[9] == "1" {
+      let nut = values[10].to_owned() + " " + thread
+      nut_counts[nut] = nut_counts.get(nut).unwrap_or(0) + qty
+    }
+    order_rows.push(
+      Json::object({
+        "kind": Json::string("joint_fastener_standard_configuration"),
+        "quantity": Json::number(qty.to_double()),
+        "identity": Json::string(
+          values[3].to_owned() +
+          " " +
+          thread +
+          "x" +
+          values[5].to_owned() +
+          " grade " +
+          values[6].to_owned() +
+          " / " +
+          values[1].to_owned(),
+        ),
+        "source": Json::string("data/r02/joint-fasteners.csv"),
+        "status": Json::string(
+          "COUNTED_W_A_ONLY_STACK_AND_PRELOAD_NOT_RELEASED",
+        ),
+      }),
+    )
+  }
+  assert_eq(screw_count, 240)
+  for thread, qty in washer_counts {
+    order_rows.push(
+      Json::object({
+        "kind": Json::string("joint_fastener_standard_configuration"),
+        "quantity": Json::number(qty.to_double()),
+        "identity": Json::string("ISO7089 300HV " + thread + " washer"),
+        "source": Json::string("data/r02/joint-fasteners.csv"),
+        "status": Json::string(
+          "COUNTED_W_A_ONLY_STACK_AND_PRELOAD_NOT_RELEASED",
+        ),
+      }),
+    )
+  }
+  for nut, qty in nut_counts {
+    order_rows.push(
+      Json::object({
+        "kind": Json::string("joint_fastener_standard_configuration"),
+        "quantity": Json::number(qty.to_double()),
+        "identity": Json::string(nut),
+        "source": Json::string("data/r02/joint-fasteners.csv"),
+        "status": Json::string(
+          "COUNTED_W_A_ONLY_STACK_AND_PRELOAD_NOT_RELEASED",
+        ),
+      }),
+    )
+  }
+  @fs.write_string_to_file(
+    "data/r02/bom.json",
+    Json::object({
+      "revision": Json::string("T1-R02"),
+      "construction_release": Json::boolean(false),
+      "full_body_purchase_ready": Json::boolean(false),
+      "coverage": Json::string(
+        "Selected catalog candidates, detailed wrist/ankle parts and counted wrist/ankle fasteners only. Remaining body fabrication/hardware, complete harness, sensors and power/stop packages are missing; not a complete order.",
+      ),
+      "items": Json::array(order_rows),
+    }).stringify(indent=2),
+  )
+  let order_csv = StringBuilder()
+  order_csv.write_string("kind,quantity,identity,source,status\n")
+  for item in order_rows {
+    let columns : Array[String] = []
+    for key in ["kind", "quantity", "identity", "source", "status"] {
+      let value = match field(item, key) {
+        String(v) => v
+        other => other.stringify()
+      }
+      columns.push("\"" + value.replace_all(old="\"", new="\"\"") + "\"")
+    }
+    order_csv.write_string(columns.join(",") + "\n")
+  }
+  @fs.write_string_to_file("data/r02/bom.csv", order_csv.to_string())
+  for name in ["wrist", "ankle"] {
+    run([
+      "--backend",
+      "Manifold",
+      "-D",
+      "mode=\"" + name + "\"",
+      "-o",
+      "cad/t1-r02/exports/" + name + ".3mf",
+      "cad/t1-r02/joints.scad",
+    ])
+  }
+  println(Json::object(result).stringify(indent=2))
+}

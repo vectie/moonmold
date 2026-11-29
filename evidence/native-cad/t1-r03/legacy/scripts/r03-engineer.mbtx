@@ -1,0 +1,674 @@
+----
+import {
+  "moonbitlang/async@0.22.4/process",
+  "moonbitlang/core/json",
+  "moonbitlang/core/math",
+  "moonbitlang/core/string",
+  "moonbitlang/x/fs",
+}
+----
+
+///|
+fn field(j : Json, key : String) -> Json {
+  match j {
+    Object(m) => m[key]
+    _ => abort("object required")
+  }
+}
+
+///|
+fn num(j : Json, key : String) -> Double {
+  match field(j, key) {
+    Number(n, ..) => n
+    _ => abort("number required: " + key)
+  }
+}
+
+///|
+fn txt(j : Json, key : String) -> String {
+  match field(j, key) {
+    String(s) => s
+    _ => abort("string required: " + key)
+  }
+}
+
+///|
+fn arr(j : Json) -> Array[Json] {
+  match j {
+    Array(a) => a
+    _ => abort("array required")
+  }
+}
+
+///|
+fn read(path : String) -> Json raise {
+  @json.parse(@fs.read_file_to_string(path), reject_duplicate_keys=true)
+}
+
+///|
+fn quote(value : String) -> String {
+  let out = StringBuilder()
+  out.write_string("\"")
+  for i, s in value.split("\"").collect() {
+    if i > 0 {
+      out.write_string("\"\"")
+    }
+    out.write_string(s.to_owned())
+  }
+  out.write_string("\"")
+  out.to_string()
+}
+
+///|
+fn csvrow(out : StringBuilder, fields : Array[String]) -> Unit {
+  for i, value in fields {
+    if i > 0 {
+      out.write_string(",")
+    }
+    out.write_string(quote(value))
+  }
+  out.write_string("\n")
+}
+
+///|
+fn anchor(index : Int32) -> (Double, Double, Double) {
+  match index {
+    0 => (0, 125, 840)
+    1 => (-60, 125, 800)
+    2 => (60, 125, 720)
+    3 => (60, 125, 450)
+    4 => (60, 125, 160)
+    5 => (-18, 125, 70)
+    6 => (0, 0, 890)
+    13 => (-60, 0, 960)
+    14 => (0, 235, 1280)
+    15 => (-60, 320, 1280)
+    16 => (60, 320, 1190)
+    17 => (60, 320, 945)
+    18 => (60, 320, 820)
+    19 => (60, 320, 730)
+    20 => (60, 266, 620)
+    7..<=12 => {
+      let (x, y, z) = anchor(index - 7)
+      (x, -y, z)
+    }
+    21..<=27 => {
+      let (x, y, z) = anchor(index - 7)
+      (x, -y, z)
+    }
+    _ => (-180, 0, 1110)
+  }
+}
+
+///|
+fn point(p : (Double, Double, Double)) -> Json {
+  let (x, y, z) = p
+  Json::array([Json::number(x), Json::number(y), Json::number(z)])
+}
+
+///|
+fn length(path : Array[(Double, Double, Double)]) -> Double {
+  let mut total = 0.0
+  for i in 1..<path.length() {
+    let (ax, ay, az) = path[i - 1]
+    let (bx, by, bz) = path[i]
+    total += ((ax - bx) * (ax - bx) +
+    (ay - by) * (ay - by) +
+    (az - bz) * (az - bz)).sqrt()
+  }
+  total
+}
+
+///|
+fn cable(
+  rows : Array[Json],
+  id : String,
+  kind : String,
+  from : String,
+  dest : String,
+  path : Array[(Double, Double, Double)],
+  loops : Int32,
+  specification : String,
+  pins : String,
+) -> Unit {
+  let straight = length(path)
+  let allowance = if id == "IMU" {
+    60.0
+  } else {
+    250.0 + loops.to_double() * 3.141592653589793 * 80.0
+  }
+  let step = if id == "IMU" { 50 } else { 250 }
+  let estimate = (straight + allowance + step.to_double() - 0.001).to_int() /
+    step *
+    step
+  rows.push(
+    Json::object({
+      "id": Json::string(id),
+      "kind": Json::string(kind),
+      "from": Json::string(from),
+      "to": Json::string(dest),
+      "service_anchor_path_mm": Json::array(path.map(point)),
+      "anchor_polyline_mm": Json::number(straight),
+      "allowance_mm": Json::number(allowance),
+      "estimated_cut_mm": Json::number(estimate.to_double()),
+      "specification": Json::string(specification),
+      "pin_assignment": Json::string(pins),
+      "cut_release": Json::boolean(false),
+    }),
+  )
+}
+
+///|
+async fn hash(path : String) -> String {
+  let (code, out, err) = @process.collect_output("shasum", ["-a", "256", path])
+  guard code == 0 else { fail(err.text()) }
+  out.text().split(" ").next().unwrap().to_owned()
+}
+
+///|
+async fn main {
+  let records : Array[Json] = []
+  let seen : Map[String, Unit] = Map([])
+  let mut known = 0.0
+  let mut unknown = 0
+  for item in arr(read("data/r03/catalog.json")) {
+    let id = txt(item, "id")
+    assert_true(!seen.contains(id), msg="duplicate catalog ID " + id)
+    seen[id] = ()
+    let mass = field(item, "mass_each_kg")
+    match mass {
+      Number(m, ..) => known += m * num(item, "qty")
+      Null => unknown += 1
+      _ => abort("mass must be number or null")
+    }
+    records.push(item)
+  }
+  let mut retained_r02_mass = 0.0
+  let mut r03_cad_mass = 0.0
+  for
+    (file, old) in [
+      ("data/r02/fabricated-parts.json", true),
+      ("data/r03/integrated-parts.json", false),
+      ("data/r03/aux-parts.json", false),
+    ] {
+    let loaded = read(file)
+    let parts = if old { arr(loaded) } else { arr(field(loaded, "parts")) }
+    for p in parts {
+      let id = txt(p, if old { "T1_part" } else { "part" })
+      if old && id == "T1-R02-FOOT" {
+        continue
+      }
+      let qty = num(p, if old { "qty" } else { "quantity" })
+      let m = num(
+        p,
+        if old {
+          "calculated_net_mass_each_kg"
+        } else {
+          "net_CAD_mass_each_kg"
+        },
+      )
+      if old {
+        retained_r02_mass += qty * m
+      } else {
+        r03_cad_mass += qty * m
+      }
+      known += qty * m
+      records.push(
+        Json::object({
+          "id": Json::string((if old { "" } else { "T1-R03-" }) + id),
+          "qty": Json::number(qty),
+          "unit": Json::string("each"),
+          "identity": Json::string(id + " / " + txt(p, "material")),
+          "mass_each_kg": Json::number(m),
+          "mass_basis": Json::string("net_CAD_solid_density_not_weighed"),
+          "source": Json::string(file),
+          "state": Json::string("fabrication_review_not_released"),
+        }),
+      )
+    }
+  }
+  let mut hardware_rows = 0
+  for item in arr(field(read("data/r02/bom.json"), "items")) {
+    if txt(item, "kind") == "joint_fastener_standard_configuration" {
+      hardware_rows += 1
+      records.push(
+        Json::object({
+          "id": Json::string("R02-HW-\{hardware_rows}"),
+          "qty": field(item, "quantity"),
+          "unit": Json::string("each"),
+          "identity": field(item, "identity"),
+          "mass_each_kg": Json::null(),
+          "mass_basis": Json::string("unweighed"),
+          "source": field(item, "source"),
+          "state": field(item, "status"),
+        }),
+      )
+      unknown += 1
+    }
+  }
+  let washers : Map[String, Int32] = Map([])
+  let nuts : Map[String, Int32] = Map([])
+  for
+    row in @fs.read_file_to_string("data/r03/body-fasteners.csv")
+    .split("\n")
+    .drop(1)
+    .filter(s => !s.is_empty()) {
+    let c = row.split(",").collect()
+    assert_eq(c.length(), 12)
+    let qty = @string.parse_int(c[2])
+    let thread = c[4].to_owned()
+    let w = @string.parse_int(c[7]) + @string.parse_int(c[8])
+    washers[thread] = washers.get(thread).unwrap_or(0) + qty * w
+    if c[9] == "1" {
+      let key = c[10].to_owned() + " " + thread
+      nuts[key] = nuts.get(key).unwrap_or(0) + qty
+    }
+    records.push(
+      Json::object({
+        "id": Json::string("R03-HW-" + c[0].to_owned()),
+        "qty": Json::number(qty.to_double()),
+        "unit": Json::string("each"),
+        "identity": Json::string(
+          if c[3] == "ISO4035" {
+            "ISO4035 " + thread + " thin nut / " + c[1].to_owned()
+          } else {
+            c[3].to_owned() +
+            " " +
+            thread +
+            "x" +
+            c[5].to_owned() +
+            " / " +
+            c[1].to_owned()
+          },
+        ),
+        "mass_each_kg": Json::null(),
+        "mass_basis": Json::string("unweighed"),
+        "source": Json::string("data/r03/body-fasteners.csv"),
+        "state": Json::string(c[11].to_owned()),
+      }),
+    )
+    unknown += 1
+  }
+  for thread, qty in washers {
+    if qty == 0 {
+      continue
+    }
+    records.push(
+      Json::object({
+        "id": Json::string("R03-WASHER-" + thread),
+        "qty": Json::number(qty.to_double()),
+        "unit": Json::string("each"),
+        "identity": Json::string("ISO7089 300HV " + thread),
+        "mass_each_kg": Json::null(),
+        "mass_basis": Json::string("unweighed"),
+        "source": Json::string("data/r03/body-fasteners.csv"),
+        "state": Json::string("stack_review"),
+      }),
+    )
+    unknown += 1
+  }
+  for identity, qty in nuts {
+    records.push(
+      Json::object({
+        "id": Json::string("R03-NUT-" + identity),
+        "qty": Json::number(qty.to_double()),
+        "unit": Json::string("each"),
+        "identity": Json::string(identity),
+        "mass_each_kg": Json::null(),
+        "mass_basis": Json::string("unweighed"),
+        "source": Json::string("data/r03/body-fasteners.csv"),
+        "state": Json::string("stack_review"),
+      }),
+    )
+    unknown += 1
+  }
+  let bomcsv = StringBuilder()
+  csvrow(bomcsv, [
+    "id", "installed_qty", "unit", "identity", "known_mass_each_kg", "mass_basis",
+    "source", "state",
+  ])
+  for item in records {
+    let mass = match field(item, "mass_each_kg") {
+      Number(m, ..) => "\{m}"
+      _ => "UNKNOWN"
+    }
+    csvrow(bomcsv, [
+      txt(item, "id"),
+      "\{num(item,"qty")}",
+      txt(item, "unit"),
+      txt(item, "identity"),
+      mass,
+      txt(item, "mass_basis"),
+      txt(item, "source"),
+      txt(item, "state"),
+    ])
+  }
+  @fs.write_string_to_file("data/r03/bom.csv", bomcsv.to_string())
+  @fs.write_string_to_file(
+    "data/r03/bom.json",
+    Json::object({
+      "construction_release": Json::boolean(false),
+      "full_body_purchase_ready": Json::boolean(false),
+      "items": Json::array(records),
+    }).stringify(indent=2),
+  )
+  let rows : Array[Json] = []
+  let hub = (-100.0, 0.0, 900.0)
+  let rack = (-180.0, 0.0, 1110.0)
+  let can : Array[(Int32, Array[Int32], String)] = [
+    (0, [13, 0, 1, 2, 3], "P12"),
+    (1, [6, 7, 8, 9, 10], "P14"),
+    (2, [4, 5], "P16"),
+    (2, [11, 12], "P17"),
+    (3, [14, 15, 16, 17, 18], "P18"),
+    (4, [21, 22, 23, 24, 25], "P20"),
+    (5, [19, 20], "P22"),
+    (5, [26, 27], "P23"),
+  ]
+  for (bus, chain, connector) in can {
+    let mut last = hub
+    let mut name = "NXP." + connector
+    for j in chain {
+      let dest = "J\{j}"
+      cable(
+        rows,
+        "CAN\{bus}-" + dest,
+        "CAN",
+        name,
+        dest,
+        [last, anchor(j)],
+        1,
+        "120ohm twisted H/L plus reference; robot-flex/torsion SKU pending",
+        if last == hub {
+          connector + ":1EMPTY;2H;3L;4SGND"
+        } else {
+          "delivered factory H/L; cavity view unverified"
+        },
+      )
+      last = anchor(j)
+      name = dest
+    }
+  }
+  for
+    line in @fs.read_file_to_string("data/r02/joint-wiring.csv")
+    .split("\n")
+    .drop(1)
+    .filter(s => !s.is_empty()) {
+    let c = line.split(",").collect()
+    let j = @string.parse_int(c[0])
+    let rail = c[3].to_owned()
+    let a = anchor(j)
+    let (x, y, z) = a
+    let junction = if j <= 5 || (j >= 7 && j <= 12) {
+      (x, y, 840.0)
+    } else if j == 6 || j == 13 {
+      (-60.0, 0.0, 960.0)
+    } else {
+      (0.0, if y > 0 { 235.0 } else { -235.0 }, 1280.0)
+    }
+    cable(
+      rows,
+      "PWR-J\{j}",
+      "POWER",
+      rail + ".limb_distribution",
+      "J\{j}." + c[1].to_owned(),
+      [junction, a],
+      if z < 500 {
+        2
+      } else {
+        1
+      },
+      if rail == "MAIN" {
+        "factory large-drive lead matched to branch curve; >=60VDC"
+      } else {
+        "AWG18 pair plus verified factory lead; >=60VDC"
+      },
+      "positive and return by delivered named leads; factory cavity/gauge unverified",
+    )
+  }
+  for
+    (name, dest, awg) in [
+      ("LEG-L", anchor(0), "14"),
+      ("LEG-R", anchor(7), "14"),
+      ("WAIST", anchor(13), "16"),
+      ("ARM-L", anchor(14), "16"),
+      ("ARM-R", anchor(21), "16"),
+      ("LEFT24", anchor(14), "18"),
+      ("RIGHT24", anchor(21), "18"),
+    ] {
+    cable(
+      rows,
+      "FEED-" + name,
+      "POWER_FEED",
+      "PDU",
+      name + ".limb_distribution",
+      [rack, dest],
+      1,
+      "AWG" + awg + " positive/return pair; keyed >=60VDC connectors pending",
+      "+ to protected branch; - to matching dedicated return",
+    )
+  }
+  for
+    (id, dest, path, spec, pins) in [
+      (
+        "GRIP-L",
+        "left_gripper",
+        [rack, anchor(14), anchor(17), anchor(20)],
+        "RS485 pair +21AWG24V/return factory lead",
+        "EHR04:1GND;2GRIP24;3D+;4D-",
+      ),
+      (
+        "GRIP-R",
+        "right_gripper",
+        [rack, anchor(21), anchor(24), anchor(27)],
+        "RS485 pair +21AWG24V/return factory lead",
+        "EHR04:1GND;2GRIP24;3D+;4D-",
+      ),
+      (
+        "IMU",
+        "ISM330DHCX",
+        [hub, (-100.0, 0.0, 870.0)],
+        "100mm3.3V SPI harness; NXP/IMU co-mounted on pelvis",
+        "P1A:1EMPTY;2SCK;3MISO;4MOSI;5CS;6EMPTY;7GND; separate3.3VIN",
+      ),
+      (
+        "USB-F",
+        "D435",
+        [rack, (0.0, 0.0, 1350.0)],
+        "USB3 TypeA toTypeC data cable",
+        "standard USB cable; no exposed splice",
+      ),
+      (
+        "USB-L",
+        "D405-L",
+        [rack, anchor(14), anchor(17), anchor(20)],
+        "USB3 TypeA toMicroB flex data cable",
+        "standard USB cable; no exposed splice",
+      ),
+      (
+        "USB-R",
+        "D405-R",
+        [rack, anchor(21), anchor(24), anchor(27)],
+        "USB3 TypeA toMicroB flex data cable",
+        "standard USB cable; no exposed splice",
+      ),
+    ] {
+    cable(
+      rows,
+      id,
+      "ACCESSORY",
+      "rack",
+      dest,
+      path,
+      if id == "IMU" {
+        0
+      } else {
+        2
+      },
+      spec,
+      pins,
+    )
+  }
+  for side in [0, 1] {
+    for channel in 0..<4 {
+      let x = if channel < 2 { -38.0 } else { 162.0 }
+      let y = if channel % 2 == 0 { -50.0 } else { 50.0 }
+      let foot_y = if side == 0 { 125.0 } else { -125.0 }
+      cable(
+        rows,
+        "CELL-\{side}-\{channel}",
+        "BRIDGE",
+        "cell",
+        "ADC\{side}.CH\{channel}",
+        [
+          (x - 18.0, y + foot_y, 0.0),
+          (60.0, foot_y, 450.0),
+          (0.0, foot_y, 840.0),
+          rack,
+        ],
+        3,
+        "factory3m shielded analog lead; do not cut until delivered length verified",
+        "red5V;green+;white-;blackG;separate shield toADC G",
+      )
+    }
+  }
+  let hcsv = StringBuilder()
+  csvrow(hcsv, [
+    "id", "kind", "from", "to", "anchor_polyline_mm", "allowance_mm", "estimated_cut_mm",
+    "specification", "pin_assignment", "cut_release",
+  ])
+  for row in rows {
+    csvrow(hcsv, [
+      txt(row, "id"),
+      txt(row, "kind"),
+      txt(row, "from"),
+      txt(row, "to"),
+      "\{num(row,"anchor_polyline_mm")}",
+      "\{num(row,"allowance_mm")}",
+      "\{num(row,"estimated_cut_mm")}",
+      txt(row, "specification"),
+      txt(row, "pin_assignment"),
+      "false",
+    ])
+  }
+  @fs.write_string_to_file("data/r03/harness.csv", hcsv.to_string())
+  @fs.write_string_to_file(
+    "data/r03/harness.json",
+    Json::object({
+      "cut_release": Json::boolean(false),
+      "rows": Json::array(rows),
+    }).stringify(indent=2),
+  )
+  @fs.write_string_to_file(
+    "cad/t1-r03/harness-paths.scad",
+    "// Generated planning centerlines from r03-engineer.mbtx. Not validated cable solids.\n" +
+    "harness_paths=" +
+    Json::array(rows.map(row => field(row, "service_anchor_path_mm"))).stringify() +
+    ";\n" +
+    "module harness_overlay(){for(path=harness_paths) for(i=[1:len(path)-1]) color(\"#c68b36\") rod(path[i-1],path[i],2);}\n",
+  )
+  let power = read("data/r03/power-nets.json")
+  let wires = StringBuilder()
+  csvrow(wires, ["net", "from_terminal", "to_terminal", "status"])
+  let mut wire_count = 0
+  for net in arr(field(power, "nets")) {
+    let endpoints = arr(field(net, "endpoints"))
+    let from = match endpoints[0] {
+      String(s) => s
+      _ => abort("terminal required")
+    }
+    for endpoint in endpoints[1:] {
+      let dest = match endpoint {
+        String(s) => s
+        _ => abort("terminal required")
+      }
+      csvrow(wires, [
+        txt(net, "name"),
+        from,
+        dest,
+        "terminal_candidate_layout_and_wire_size_review",
+      ])
+      wire_count += 1
+    }
+  }
+  for link in arr(field(power, "aliases")) {
+    let pair = arr(link)
+    let from = match pair[0] {
+      String(s) => s
+      _ => abort("alias required")
+    }
+    let dest = match pair[1] {
+      String(s) => s
+      _ => abort("alias target required")
+    }
+    csvrow(wires, [
+      "EXPLICIT_STAR_OR_TAKEOFF", from, dest, "physical_jumper_required_not_a_hidden_net_alias",
+    ])
+    wire_count += 1
+  }
+  @fs.write_string_to_file("data/r03/terminal-wires.csv", wires.to_string())
+  let r02 = read("data/r02/design.json")
+  let battery = field(r02, "battery")
+  let energy = num(battery, "module_wh") *
+    num(battery, "usable_energy_factor_assumed")
+  let source_files : Array[Json] = []
+  for
+    path in [
+      "cad/t1-r02/joints.scad", "cad/t1-r03/body.scad", "cad/t1-r03/integrated.scad",
+      "cad/t1-r03/foot.scad", "cad/t1-r03/tool.scad", "data/r03/catalog.json", "data/r03/system.json",
+      "data/r03/power-nets.json", "data/r03/body-fasteners.csv", "data/r03/integrated-parts.json",
+      "data/r03/aux-parts.json", "data/r02/design.json", "data/r02/fabricated-parts.json",
+      "data/r02/bom.json", "data/r02/joint-wiring.csv", "scripts/r03-engineer.mbtx",
+      "scripts/r03-cad.mbtx", "scripts/check-r03.mbtx", "cad/t1-r03/harness-paths.scad",
+      "data/r03/bom.json", "data/r03/bom.csv", "data/r03/harness.json", "data/r03/harness.csv",
+      "data/r03/terminal-wires.csv",
+    ] {
+    source_files.push(
+      Json::object({
+        "path": Json::string(path),
+        "sha256": Json::string(hash(path)),
+      }),
+    )
+  }
+  let maxmain = 42.0 + 2.5
+  let maxaux = 24.0 * 1.02 + 2.5
+  let results = Json::object({
+    "construction_release": Json::boolean(false),
+    "full_body_purchase_ready": Json::boolean(false),
+    "mass_below_40kg_verified": Json::boolean(false),
+    "known_counted_subtotal_kg_NOT_complete_robot_mass": Json::number(known),
+    "known_subtotal_over_40_kg": Json::number(known - 40.0),
+    "unknown_mass_line_count": Json::number(unknown.to_double()),
+    "retained_R02_parts_excluding_old_sole_kg": Json::number(retained_r02_mass),
+    "R03_body_foot_tool_net_CAD_kg": Json::number(r03_cad_mass),
+    "BOM_line_count": Json::number(records.length().to_double()),
+    "harness_row_count": Json::number(rows.length().to_double()),
+    "terminal_connection_count": Json::number(wire_count.to_double()),
+    "usable_energy_assumed_wh": Json::number(energy),
+    "maximum_average_w_for_60_minutes_assumed": Json::number(energy),
+    "runtime_at_500w_assumed_minutes": Json::number(energy / 500.0 * 60.0),
+    "maximum_main_threshold_v_excludes_wiring_overshoot": Json::number(maxmain),
+    "maximum_aux_threshold_v_excludes_wiring_overshoot": Json::number(maxaux),
+    "main_precharge_charge_energy_at_50mF_42V_j": Json::number(
+      0.5 * 0.05 * 42.0 * 42.0,
+    ),
+    "main_precharge_peak_a_at_Rmin": Json::number(42.0 / 0.95),
+    "main_bleed_max_w_at_Rmin": Json::number(maxmain * maxmain / 95.0),
+    "main_bleed_ideal_seconds_to_5V_at_Cmax_Rmax": Json::number(
+      105.0 * 0.05 * @math.ln(maxmain / 5.0),
+    ),
+    "foot_beam_I_mm4": Json::number(14825),
+    "foot_beam_Z_mm3": Json::number(14825.0 / 9.375),
+    "foot_1200N_142mm_nominal_stress_mpa": Json::number(
+      1200.0 * 142.0 / (14825.0 / 9.375),
+    ),
+    "source_files": Json::array(source_files),
+  })
+  @fs.write_string_to_file(
+    "data/r03/verification.json",
+    results.stringify(indent=2),
+  )
+  println(
+    "R03: \{records.length()} BOM rows, \{rows.length()} harness rows; counted subtotal \{known}kg with \{unknown} unknown-mass rows. NOT BUILD READY.",
+  )
+}

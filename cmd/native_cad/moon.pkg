@@ -1,0 +1,6 @@
+import {
+  "vectie/moonmold/cad/batch",
+  "moonbitlang/core/env",
+}
+
+pkgtype(kind: "executable")

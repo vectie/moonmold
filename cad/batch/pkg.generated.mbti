@@ -1,0 +1,48 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vectie/moonmold/cad/batch"
+
+import {
+  "moonbitlang/core/json",
+  "vectie/moonmold/cad/recipe",
+  "vectie/moonmold/cad/solid",
+}
+
+// Values
+pub const PROTOCOL : String = "vectie.moonmold.native-cad.batch.v1"
+
+pub fn build(String, String) -> Unit raise
+
+pub fn decode(String) -> (String, Array[Part], Array[Envelope], @json.Json, Array[Instance]) raise
+
+pub fn render_recipe(String, String) -> Unit raise
+
+pub fn valid_name(String) -> Bool
+
+pub fn verify(String, String) -> Unit raise
+
+// Errors
+
+// Types and methods
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Envelope {
+  part : String
+  shape : @recipe.Shape
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Instance {
+  part : String
+  frame : @solid.Frame
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Part {
+  part : String
+  quantity : Int32
+  density_kg_per_mm3 : Double
+  shape : @recipe.Shape
+}
+
+// Type aliases
+
+// Traits

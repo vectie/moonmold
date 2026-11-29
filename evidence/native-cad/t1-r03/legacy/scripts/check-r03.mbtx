@@ -1,0 +1,242 @@
+----
+import {
+  "moonbitlang/async@0.22.4/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/x/fs",
+}
+----
+
+///|
+fn f(j : Json, key : String) -> Json {
+  match j {
+    Object(m) => m[key]
+    _ => abort("object required")
+  }
+}
+
+///|
+fn n(j : Json, key : String) -> Double {
+  match f(j, key) {
+    Number(v, ..) => v
+    _ => abort("number required")
+  }
+}
+
+///|
+fn s(j : Json, key : String) -> String {
+  match f(j, key) {
+    String(v) => v
+    _ => abort("string required")
+  }
+}
+
+///|
+fn a(j : Json) -> Array[Json] {
+  match j {
+    Array(v) => v
+    _ => abort("array required")
+  }
+}
+
+///|
+fn text(j : Json) -> String {
+  match j {
+    String(v) => v
+    _ => abort("text required")
+  }
+}
+
+///|
+fn read(path : String) -> Json raise {
+  @json.parse(@fs.read_file_to_string(path), reject_duplicate_keys=true)
+}
+
+///|
+async fn verify_sources(records : Array[Json]) -> Unit {
+  for row in records {
+    let (code, out, err) = @process.collect_output("shasum", [
+      "-a",
+      "256",
+      s(row, "path"),
+    ])
+    guard code == 0 else { fail(err.text()) }
+    assert_eq(out.text().split(" ").next().unwrap(), s(row, "sha256"))
+  }
+}
+
+///|
+fn path_exists(
+  nets : Map[String, String],
+  k1 : Bool,
+  k2 : Bool,
+  pre : Bool,
+) -> Bool {
+  let reached : Map[String, Unit] = { "ENTRY+": () }
+  let arcs = [
+    ("K1.A2+", "K1.A1-", k1),
+    ("K2.A2+", "K2.A1-", k2),
+    ("SSRP.2+", "SSRP.1-", pre),
+    ("RPRE.1", "RPRE.2", true),
+  ]
+  for _ in 0..<5 {
+    for (from, dest, enabled) in arcs {
+      if enabled && reached.contains(nets[from]) {
+        reached[nets[dest]] = ()
+      }
+    }
+  }
+  reached.contains("SOURCE_ACT+")
+}
+
+///|
+async fn main {
+  let design = read("data/r03/system.json")
+  let targets = f(design, "design_targets")
+  assert_eq(n(targets, "payload_each_hand_kg"), 1.0)
+  assert_eq(n(targets, "runtime_minimum_minutes"), 60.0)
+  assert_eq(s(targets, "payload_status"), "user_confirmed_2026-11-29")
+  assert_eq(n(design, "body_axes"), 28.0)
+  assert_eq(n(design, "gripper_channels"), 2.0)
+  let result = read("data/r03/verification.json")
+  verify_sources(a(f(result, "source_files")))
+  let body = read("data/r03/integrated-parts.json")
+  verify_sources(a(f(body, "source_files")))
+  assert_eq(a(f(body, "parts")).length(), 22)
+  for row in a(f(body, "parts")) {
+    verify_sources([f(row, "mesh")])
+  }
+  let auxiliary = read("data/r03/aux-parts.json")
+  verify_sources(a(f(auxiliary, "source_files")))
+  for row in a(f(auxiliary, "parts")) {
+    verify_sources([f(row, "mesh")])
+  }
+  let collisions = a(f(body, "neutral_motor_intersections"))
+  assert_eq(collisions.length(), 21)
+  for row in collisions {
+    assert_eq(n(row, "intersection_mm3"), 0.0)
+  }
+  let bom = read("data/r03/bom.json")
+  let seen : Map[String, Unit] = Map([])
+  let mut known = 0.0
+  let mut unknown = 0
+  let mut motors = 0.0
+  for row in a(f(bom, "items")) {
+    let id = s(row, "id")
+    assert_true(!seen.contains(id), msg="duplicate BOM ID " + id)
+    seen[id] = ()
+    assert_true(n(row, "qty") > 0)
+    if id.has_prefix("M-AK") {
+      motors += n(row, "qty")
+    }
+    assert_true(
+      !s(row, "identity").contains("T1-R02-FOOT"),
+      msg="old soles must be removed",
+    )
+    match f(row, "mass_each_kg") {
+      Number(value, ..) => known += value * n(row, "qty")
+      Null => unknown += 1
+      _ => abort("invalid mass")
+    }
+  }
+  assert_eq(motors, 28.0)
+  assert_true(
+    (known - n(result, "known_counted_subtotal_kg_NOT_complete_robot_mass")).abs() <
+    0.0000001,
+  )
+  assert_eq(unknown.to_double(), n(result, "unknown_mass_line_count"))
+  assert_eq(f(bom, "construction_release"), Json::boolean(false))
+  assert_eq(f(result, "mass_below_40kg_verified"), Json::boolean(false))
+  assert_eq(n(result, "usable_energy_assumed_wh"), 554.4)
+  assert_true(
+    (n(result, "runtime_at_500w_assumed_minutes") - 66.528).abs() < 0.000001,
+  )
+  assert_eq(
+    n(result, "maximum_aux_threshold_v_excludes_wiring_overshoot"),
+    26.98,
+  )
+  let harness = read("data/r03/harness.json")
+  let can_nodes : Map[String, Unit] = Map([])
+  let powered : Map[String, Unit] = Map([])
+  let groups : Map[String, Int32] = Map([])
+  for row in a(f(harness, "rows")) {
+    assert_eq(f(row, "cut_release"), Json::boolean(false))
+    assert_true(
+      n(row, "estimated_cut_mm") >=
+      n(row, "anchor_polyline_mm") + n(row, "allowance_mm") - 0.001,
+    )
+    let id = s(row, "id")
+    if s(row, "kind") == "CAN" {
+      let dest = s(row, "to")
+      assert_true(!can_nodes.contains(dest))
+      can_nodes[dest] = ()
+      let group = id.split("-").next().unwrap().to_owned()
+      groups[group] = groups.get(group).unwrap_or(0) + 1
+      if s(row, "from").has_prefix("NXP") {
+        assert_true(s(row, "pin_assignment").contains("1EMPTY"))
+      }
+    }
+    if s(row, "kind") == "POWER" {
+      assert_true(!powered.contains(id))
+      powered[id] = ()
+    }
+    if id == "IMU" {
+      assert_true(n(row, "estimated_cut_mm") <= 100.0)
+    }
+  }
+  assert_eq(can_nodes.length(), 28)
+  assert_eq(powered.length(), 28)
+  for
+    (group, count) in [
+      ("CAN0", 5),
+      ("CAN1", 5),
+      ("CAN2", 4),
+      ("CAN3", 5),
+      ("CAN4", 5),
+      ("CAN5", 4),
+    ] {
+    assert_eq(groups[group], count)
+  }
+  let power = read("data/r03/power-nets.json")
+  let pin_net : Map[String, String] = Map([])
+  for net in a(f(power, "nets")) {
+    let name = s(net, "name")
+    assert_true(a(f(net, "endpoints")).length() >= 2)
+    for endpoint in a(f(net, "endpoints")) {
+      let pin = text(endpoint)
+      assert_true(
+        !pin_net.contains(pin),
+        msg="terminal assigned to two nets: " + pin,
+      )
+      pin_net[pin] = name
+    }
+  }
+  for unused in a(f(power, "unused")) {
+    assert_true(!pin_net.contains(text(unused)))
+  }
+  assert_eq(pin_net["SR.S11"], pin_net["E1.NC_A.11"])
+  assert_eq(pin_net["SR.S21"], pin_net["E1.NC_B.11"])
+  assert_eq(pin_net["KT.16"], pin_net["KR.14"])
+  assert_eq(pin_net["SR.A1"], "STOP24+")
+  assert_eq(pin_net["K1.X1+"], pin_net["SSR1.1-"])
+  assert_eq(pin_net["K2.X1+"], pin_net["SSR2.1-"])
+  assert_eq(pin_net["K1.T2"], pin_net["K2.T1"])
+  assert_eq(pin_net["NXP.P1A.2"], pin_net["IMU.SCK"])
+  // Only topology: catalog contact opening, stored energy and diagnostics are unproved.
+  assert_true(path_exists(pin_net, true, true, false)) // RUN
+  assert_true(path_exists(pin_net, true, false, true)) // PRECHARGE is an energy path
+  assert_true(!path_exists(pin_net, false, false, false)) // STOP
+  assert_true(!path_exists(pin_net, true, false, false)) // K1 or SSR1 stuck
+  assert_true(!path_exists(pin_net, false, true, false)) // K2 or SSR2 stuck
+  assert_true(!path_exists(pin_net, false, false, true)) // SSRP stuck
+  assert_true(path_exists(pin_net, true, true, false)) // both main poles stuck is outside single fault
+  assert_eq(a(f(power, "branch_schedule")).length(), 16)
+  println(
+    "R03 checks passed: 28 CAN/power assignments, 21 neutral envelope checks, source hashes, BOM subtotal, terminals and single-feed-fault topology. Not physical qualification.",
+  )
+  if @env.args().contains("--require-build-ready") {
+    fail(
+      "NOT BUILD READY: counted subtotal \{known}kg, \{unknown} unknown-mass rows; structural, equipment-rack, precharge-fault/thermal/protection and moving-harness release incomplete. 1kg/hand and 60min targets retained.",
+    )
+  }
+}

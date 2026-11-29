@@ -1,5 +1,22 @@
 # Working notes
 
+## Native MoonBit CAD boundary
+
+- `cad/solid`, `cad/recipe`, `cad/format` and `cad/batch` own the reusable CAD
+  implementation. `cmd/native_cad` uses the exact JSON contracts documented in
+  `docs/NATIVE_CAD.md`. It has no T1 parameters or sibling source imports.
+  MoonLink owns T1's declarative integration inputs and artifact links.
+- T1 CAD exports and original R02/R03 snapshots belong under
+  `evidence/native-cad/t1-r03`. Legacy source/script bytes preserve historical
+  SHA-256 evidence; they are not a new OpenSCAD runtime dependency.
+- Keep original polygon planes during splitting and rigid transforms. Fresh
+  normals from tiny fragments amplified error at body datums. Welding is
+  0.00001 mm; only isolated loops spanning at most 0.001 mm may be sealed.
+  Expose repairs and reject residual topology defects. Geometry is tessellated.
+- Consumers pin a Git revision, install the native CLI into a managed MoonSuite
+  cache and exchange portable JSON. Keep CAD output out of MoonLink. This adds
+  no robot execution, Blender claims or fabrication authority to old adapters.
+
 ## Model workspace and 3D preview
 
 - The legacy reference-layout page exposed every specialist operation as a

@@ -1,0 +1,27 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vectie/moonmold/cad/format"
+
+import {
+  "vectie/moonmold/cad/solid",
+}
+
+// Values
+pub fn crc32(Bytes) -> UInt32
+
+pub fn deflate(Bytes) -> Bytes
+
+pub fn png(@solid.Mesh, size? : Int32) -> Bytes
+
+pub fn scene_three_mf(Array[(String, @solid.Mesh)], Array[(String, @solid.Frame)]) -> Bytes
+
+pub fn three_mf(@solid.Mesh) -> Bytes
+
+pub fn zip(Array[(String, Bytes)]) -> Bytes
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

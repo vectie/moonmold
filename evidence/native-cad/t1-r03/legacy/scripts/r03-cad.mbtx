@@ -1,0 +1,307 @@
+----
+import {
+  "moonbitlang/async@0.22.4/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+  "moonbitlang/x/fs",
+}
+----
+
+///|
+fn volume(source : String) -> Double raise {
+  let lines = source.split("\n").filter(v => !v.is_empty()).collect()
+  assert_eq(lines[0], "OFF")
+  let counts = lines[1].split(" ").filter(v => !v.is_empty()).collect()
+  let nv = @string.parse_int(counts[0])
+  let nf = @string.parse_int(counts[1])
+  let vertices : Array[(Double, Double, Double)] = []
+  for i in 0..<nv {
+    let values = lines[i + 2].split(" ").filter(v => !v.is_empty()).collect()
+    vertices.push(
+      (
+        @string.parse_double(values[0]),
+        @string.parse_double(values[1]),
+        @string.parse_double(values[2]),
+      ),
+    )
+  }
+  let mut value = 0.0
+  for i in 0..<nf {
+    let values = lines[nv + i + 2]
+      .split(" ")
+      .filter(v => !v.is_empty())
+      .collect()
+    let (ax, ay, az) = vertices[@string.parse_int(values[1])]
+    for k in 2..<@string.parse_int(values[0]) {
+      let (bx, by, bz) = vertices[@string.parse_int(values[k])]
+      let (cx, cy, cz) = vertices[@string.parse_int(values[k + 1])]
+      value += ax * (by * cz - bz * cy) +
+        ay * (bz * cx - bx * cz) +
+        az * (bx * cy - by * cx)
+    }
+  }
+  value.abs() / 6.0
+}
+
+///|
+async fn run(args : Array[String]) -> Unit {
+  let (code, _, error) = @process.collect_output("openscad", args)
+  guard code == 0 else { fail(error.text()) }
+  guard !error.text().contains("WARNING:") else { fail(error.text()) }
+}
+
+///|
+async fn digest(path : String) -> Json {
+  let (code, out, err) = @process.collect_output("shasum", ["-a", "256", path])
+  guard code == 0 else { fail(err.text()) }
+  Json::object({
+    "path": Json::string(path),
+    "sha256": Json::string(out.text().split(" ").next().unwrap().to_owned()),
+  })
+}
+
+///|
+async fn main {
+  if @env.args().contains("--aux") {
+    let rows : Array[Json] = []
+    let mut total = 0.0
+    for
+      (kind, name, qty, density, material) in [
+        ("foot", "UPPER", 2, 0.00000270, "6061-T6"),
+        ("foot", "LOWER", 2, 0.00000270, "6061-T6"),
+        ("foot", "GUIDE", 8, 0.00000780, "17-4PH_H900"),
+        ("foot", "PAD", 8, 0.00000785, "hardened_steel"),
+        ("tool", "LOWER", 2, 0.00000281, "7075-T6"),
+        ("tool", "UPPER", 2, 0.00000281, "7075-T6"),
+        ("tool", "POST", 8, 0.00000281, "7075-T6"),
+      ] {
+      let prefix = "cad/t1-r03/exports/" + kind + "-" + name
+      for ext in ["off", "3mf"] {
+        run([
+          "--backend",
+          "Manifold",
+          "-D",
+          "mode=\"" + kind + "-part\"",
+          "-D",
+          kind + "_part=\"" + name + "\"",
+          "-o",
+          prefix + "." + ext,
+          "cad/t1-r03/" + kind + ".scad",
+        ])
+      }
+      let v = volume(@fs.read_file_to_string(prefix + ".off"))
+      let mass = v * density
+      assert_true(mass > 0)
+      total += mass * qty.to_double()
+      rows.push(
+        Json::object({
+          "part": Json::string(kind + "-" + name),
+          "mesh": digest(prefix + ".3mf"),
+          "quantity": Json::number(qty.to_double()),
+          "material": Json::string(material),
+          "net_CAD_mass_each_kg": Json::number(mass),
+          "net_CAD_volume_mm3": Json::number(v),
+          "status": Json::string("ENGINEERING_REVIEW"),
+        }),
+      )
+    }
+    for kind in ["foot", "tool"] {
+      run([
+        "--backend",
+        "Manifold",
+        "-o",
+        "cad/t1-r03/exports/" + kind + ".3mf",
+        "cad/t1-r03/" + kind + ".scad",
+      ])
+      run([
+        "--imgsize",
+        "1000,800",
+        "--autocenter",
+        "--viewall",
+        "--projection",
+        "o",
+        "-o",
+        "cad/t1-r03/exports/" + kind + ".png",
+        "cad/t1-r03/" + kind + ".scad",
+      ])
+    }
+    let source_files : Array[Json] = []
+    for
+      path in [
+        "cad/t1-r03/foot.scad", "cad/t1-r03/tool.scad", "scripts/r03-cad.mbtx",
+      ] {
+      source_files.push(digest(path))
+    }
+    @fs.write_string_to_file(
+      "data/r03/aux-parts.json",
+      Json::object({
+        "net_CAD_mass_total_kg": Json::number(total),
+        "source_files": Json::array(source_files),
+        "parts": Json::array(rows),
+        "construction_release": Json::boolean(false),
+      }).stringify(indent=2),
+    )
+    println(
+      "Auxiliary original CAD: \{total} kg, excludes sensors, rubber, bushings and hardware.",
+    )
+    return
+  }
+  let integrated = @env.args().contains("--integrated")
+  let source = if integrated {
+    "cad/t1-r03/integrated.scad"
+  } else {
+    "cad/t1-r03/body.scad"
+  }
+  let mode = if integrated { "integrated-part" } else { "body-part" }
+  let tag = if integrated { "integrated" } else { "body" }
+  let parts : Array[(String, Int32)] = []
+  if !integrated {
+    for (family, qty) in [("AKH", 4), ("AK80", 8), ("AK60", 6), ("AK45", 2)] {
+      parts.push(("STATOR-" + family, qty))
+      parts.push(("ROTOR-" + family, qty))
+    }
+  }
+  for
+    (a, b) in [
+      (0, 1),
+      (1, 2),
+      (2, 3),
+      (7, 8),
+      (8, 9),
+      (9, 10),
+      (6, 13),
+      (14, 15),
+      (15, 16),
+      (16, 17),
+      (17, 18),
+      (21, 22),
+      (22, 23),
+      (23, 24),
+      (24, 25),
+    ] {
+    parts.push(("LINK-\{a}-\{b}", 1))
+  }
+  for name in ["SHANK-L", "SHANK-R", "DISTAL-L", "DISTAL-R", "PELVIS", "TORSO"] {
+    parts.push((name, 1))
+  }
+  parts.push(("DECK", 2))
+  let rows : Array[Json] = []
+  let csv = StringBuilder()
+  csv.write_string(
+    "part,quantity,material,net_CAD_mass_each_kg,net_CAD_volume_mm3,status\n",
+  )
+  let mut total = 0.0
+  let overlaps : Array[Json] = []
+  for (name, qty) in parts {
+    let prefix = "cad/t1-r03/exports/" +
+      (if integrated { "I-" } else { "" }) +
+      name
+    for ext in ["off", "3mf"] {
+      run([
+        "--backend",
+        "Manifold",
+        "-D",
+        "mode=\"" + mode + "\"",
+        "-D",
+        "body_part=\"" + name + "\"",
+        "-o",
+        prefix + "." + ext,
+        source,
+      ])
+    }
+    let v = volume(@fs.read_file_to_string(prefix + ".off"))
+    assert_true(v > 0)
+    let material = if name == "DECK" { "6061-T6" } else { "7075-T6" }
+    let density = if name == "DECK" { 0.00000270 } else { 0.00000281 }
+    let mass = v * density
+    total += mass * qty.to_double()
+    rows.push(
+      Json::object({
+        "part": Json::string(name),
+        "mesh": digest(prefix + ".3mf"),
+        "quantity": Json::number(qty.to_double()),
+        "material": Json::string(material),
+        "net_CAD_mass_each_kg": Json::number(mass),
+        "net_CAD_volume_mm3": Json::number(v),
+        "status": Json::string("ENGINEERING_REVIEW"),
+      }),
+    )
+    csv.write_string(
+      "\{name},\{qty},\{material},\{mass},\{v},ENGINEERING_REVIEW\n",
+    )
+    if integrated && name != "DECK" {
+      let path = "cad/t1-r03/exports/intersection.off"
+      let (status, _, error) = @process.collect_output("openscad", [
+        "--backend",
+        "Manifold",
+        "-D",
+        "mode=\"integrated-collision\"",
+        "-D",
+        "check_part=\"" + name + "\"",
+        "-o",
+        path,
+        source,
+      ])
+      let v = if status == 0 {
+        volume(@fs.read_file_to_string(path))
+      } else if error.text().contains("Current top level object is empty") {
+        0.0
+      } else {
+        fail(error.text())
+      }
+      if v > 0.01 {
+        println("INTERFERENCE \{name}: \{v} mm3")
+      }
+      overlaps.push(
+        Json::object({
+          "part": Json::string(name),
+          "intersection_mm3": Json::number(v),
+        }),
+      )
+    }
+  }
+  let hashes : Array[Json] = []
+  for
+    path in [
+      source, "cad/t1-r03/body.scad", "cad/t1-r02/joints.scad", "cad/t1-r03/foot.scad",
+      "cad/t1-r03/tool.scad",
+    ] {
+    let (code, output, error) = @process.collect_output("shasum", [
+      "-a", "256", path,
+    ])
+    guard code == 0 else { fail(error.text()) }
+    hashes.push(
+      Json::object({
+        "path": Json::string(path),
+        "sha256": Json::string(
+          output.text().split(" ").next().unwrap().to_owned(),
+        ),
+      }),
+    )
+  }
+  @fs.write_string_to_file(
+    "data/r03/" + tag + "-parts.json",
+    Json::object({
+      "source_files": Json::array(hashes),
+      "collision_scope": Json::string(
+        "21 original frame parts against 20 main-drive case/shaft envelopes, neutral only; 0.05mm excluded solely at intended mounting faces; no fasteners, eight W/A motors, sensors, cables, adjacent frames or sweep qualification",
+      ),
+      "net_CAD_mass_total_kg": Json::number(total),
+      "parts": Json::array(rows),
+      "neutral_motor_intersections": Json::array(overlaps),
+      "construction_release": Json::boolean(false),
+    }).stringify(indent=2),
+  )
+  @fs.write_string_to_file("data/r03/" + tag + "-parts.csv", csv.to_string())
+  run([
+    "--backend",
+    "Manifold",
+    "-o",
+    "cad/t1-r03/exports/" + tag + ".3mf",
+    source,
+  ])
+  println(
+    "\{parts.length()} body part definitions; \{total}kg net CAD, excludes standard hardware and R02 joints.",
+  )
+}

@@ -1,0 +1,879 @@
+{
+  "schema": "vectie.moonmold.native-cad.report.v1",
+  "project": "vectie-t1-r03",
+  "implementation": "MoonMold native MoonBit CAD",
+  "request_crc32": "942330304",
+  "weld_tolerance_mm": 0.00001,
+  "construction_release": false,
+  "parts": [
+    {
+      "part": "LINK-0-1",
+      "quantity": 1,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 72386.59740718294,
+      "mass_kg": 0.20340633871418407,
+      "triangles": 64764,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "3394674415",
+      "png_crc32": "1947158346"
+    },
+    {
+      "part": "LINK-1-2",
+      "quantity": 1,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 84431.55250944599,
+      "mass_kg": 0.23725266255154323,
+      "triangles": 82560,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "7511405",
+      "png_crc32": "957629803"
+    },
+    {
+      "part": "LINK-2-3",
+      "quantity": 1,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 115413.85548486863,
+      "mass_kg": 0.3243129339124809,
+      "triangles": 75170,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "4199180091",
+      "png_crc32": "4121781620"
+    },
+    {
+      "part": "LINK-7-8",
+      "quantity": 1,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 72386.59740718296,
+      "mass_kg": 0.20340633871418412,
+      "triangles": 64764,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "224021859",
+      "png_crc32": "2237374864"
+    },
+    {
+      "part": "LINK-8-9",
+      "quantity": 1,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 84753.10913938248,
+      "mass_kg": 0.23815623668166477,
+      "triangles": 83528,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "1513198534",
+      "png_crc32": "2189971629"
+    },
+    {
+      "part": "LINK-9-10",
+      "quantity": 1,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 115413.85548486773,
+      "mass_kg": 0.32431293391247834,
+      "triangles": 74910,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "711309192",
+      "png_crc32": "3393428227"
+    },
+    {
+      "part": "LINK-6-13",
+      "quantity": 1,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 76838.83058055158,
+      "mass_kg": 0.21591711393134996,
+      "triangles": 68196,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "1743836608",
+      "png_crc32": "3533551341"
+    },
+    {
+      "part": "LINK-14-15",
+      "quantity": 1,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 80699.4706209792,
+      "mass_kg": 0.22676551244495158,
+      "triangles": 65530,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "115679511",
+      "png_crc32": "2755335445"
+    },
+    {
+      "part": "LINK-15-16",
+      "quantity": 1,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 82744.05929813375,
+      "mass_kg": 0.23251080662775586,
+      "triangles": 74388,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "3661929533",
+      "png_crc32": "2232805029"
+    },
+    {
+      "part": "LINK-16-17",
+      "quantity": 1,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 110554.49686568425,
+      "mass_kg": 0.31065813619257276,
+      "triangles": 64944,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "4097521660",
+      "png_crc32": "1107254302"
+    },
+    {
+      "part": "LINK-17-18",
+      "quantity": 1,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 65864.90402634992,
+      "mass_kg": 0.18508038031404328,
+      "triangles": 66466,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "1672320612",
+      "png_crc32": "3234255038"
+    },
+    {
+      "part": "LINK-21-22",
+      "quantity": 1,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 79639.69504193235,
+      "mass_kg": 0.22378754306782994,
+      "triangles": 66750,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "893569425",
+      "png_crc32": "2431054509"
+    },
+    {
+      "part": "LINK-22-23",
+      "quantity": 1,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 82744.05929813354,
+      "mass_kg": 0.23251080662775525,
+      "triangles": 74388,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "367312205",
+      "png_crc32": "1456416247"
+    },
+    {
+      "part": "LINK-23-24",
+      "quantity": 1,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 110554.49686568255,
+      "mass_kg": 0.310658136192568,
+      "triangles": 64614,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "1702008029",
+      "png_crc32": "4149338449"
+    },
+    {
+      "part": "LINK-24-25",
+      "quantity": 1,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 65864.90402634998,
+      "mass_kg": 0.18508038031404345,
+      "triangles": 66668,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "2539276019",
+      "png_crc32": "3966880801"
+    },
+    {
+      "part": "SHANK-L",
+      "quantity": 1,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 91561.54416551368,
+      "mass_kg": 0.25728793910509345,
+      "triangles": 60340,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "1977715149",
+      "png_crc32": "2637056208"
+    },
+    {
+      "part": "SHANK-R",
+      "quantity": 1,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 91590.66401243136,
+      "mass_kg": 0.25736976587493215,
+      "triangles": 60294,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "41981146",
+      "png_crc32": "4277315110"
+    },
+    {
+      "part": "DISTAL-L",
+      "quantity": 1,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 29571.493641150093,
+      "mass_kg": 0.08309589713163176,
+      "triangles": 45772,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "3104458376",
+      "png_crc32": "542397699"
+    },
+    {
+      "part": "DISTAL-R",
+      "quantity": 1,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 29410.05259773247,
+      "mass_kg": 0.08264224779962824,
+      "triangles": 44144,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "9688925",
+      "png_crc32": "305107374"
+    },
+    {
+      "part": "PELVIS",
+      "quantity": 1,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 145203.8871808602,
+      "mass_kg": 0.40802292297821724,
+      "triangles": 116208,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "1735748394",
+      "png_crc32": "3834961483"
+    },
+    {
+      "part": "TORSO",
+      "quantity": 1,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 327345.2290999538,
+      "mass_kg": 0.9198400937708702,
+      "triangles": 150678,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "704182407",
+      "png_crc32": "4265791234"
+    },
+    {
+      "part": "DECK",
+      "quantity": 2,
+      "density_kg_per_mm3": 0.0000027,
+      "volume_mm3": 114236.54092225779,
+      "mass_kg": 0.30843866049009605,
+      "triangles": 145746,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "2772859140",
+      "png_crc32": "3203496612"
+    },
+    {
+      "part": "foot-UPPER",
+      "quantity": 2,
+      "density_kg_per_mm3": 0.0000027,
+      "volume_mm3": 244962.56439131545,
+      "mass_kg": 0.6613989238565517,
+      "triangles": 27872,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "2377331903",
+      "png_crc32": "1936407264"
+    },
+    {
+      "part": "foot-LOWER",
+      "quantity": 2,
+      "density_kg_per_mm3": 0.0000027,
+      "volume_mm3": 127323.21313496938,
+      "mass_kg": 0.3437726754644173,
+      "triangles": 11402,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "1197570806",
+      "png_crc32": "3935923190"
+    },
+    {
+      "part": "foot-GUIDE",
+      "quantity": 8,
+      "density_kg_per_mm3": 0.0000078,
+      "volume_mm3": 620.7685380761358,
+      "mass_kg": 0.0048419945969938585,
+      "triangles": 2626,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "501560845",
+      "png_crc32": "1105887625"
+    },
+    {
+      "part": "foot-PAD",
+      "quantity": 8,
+      "density_kg_per_mm3": 0.00000785,
+      "volume_mm3": 508.41494031643435,
+      "mass_kg": 0.003991057281484009,
+      "triangles": 480,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "1935825411",
+      "png_crc32": "1100528710"
+    },
+    {
+      "part": "tool-LOWER",
+      "quantity": 2,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 24187.790424539657,
+      "mass_kg": 0.06796769109295644,
+      "triangles": 14212,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "2630902012",
+      "png_crc32": "3937251519"
+    },
+    {
+      "part": "tool-UPPER",
+      "quantity": 2,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 12799.273866501477,
+      "mass_kg": 0.03596595956486915,
+      "triangles": 10752,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "554196052",
+      "png_crc32": "3818732824"
+    },
+    {
+      "part": "tool-POST",
+      "quantity": 8,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 411.4394979968182,
+      "mass_kg": 0.0011561449893710593,
+      "triangles": 1600,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "4126795815",
+      "png_crc32": "791631953"
+    },
+    {
+      "part": "W-STATOR",
+      "quantity": 4,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 18817.08336443103,
+      "mass_kg": 0.052876004254051194,
+      "triangles": 16346,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "3001994978",
+      "png_crc32": "2397473743"
+    },
+    {
+      "part": "W-SUPPORT",
+      "quantity": 4,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 7306.749339428005,
+      "mass_kg": 0.020531965643792695,
+      "triangles": 9102,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "1677077888",
+      "png_crc32": "1058516489"
+    },
+    {
+      "part": "W-POD",
+      "quantity": 4,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 13350.285892667245,
+      "mass_kg": 0.03751430335839496,
+      "triangles": 7070,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "2239715644",
+      "png_crc32": "3796144149"
+    },
+    {
+      "part": "W-CAP",
+      "quantity": 4,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 2792.9555060815346,
+      "mass_kg": 0.007848204972089113,
+      "triangles": 9562,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "862010890",
+      "png_crc32": "505859751"
+    },
+    {
+      "part": "W-HUB",
+      "quantity": 4,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 8646.726155354138,
+      "mass_kg": 0.02429730049654513,
+      "triangles": 12206,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "1742665358",
+      "png_crc32": "719826087"
+    },
+    {
+      "part": "W-OUTPUT",
+      "quantity": 4,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 14065.693659238439,
+      "mass_kg": 0.03952459918246002,
+      "triangles": 8834,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "1833235412",
+      "png_crc32": "3277414268"
+    },
+    {
+      "part": "A-STATOR",
+      "quantity": 4,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 30379.016683518857,
+      "mass_kg": 0.085365036880688,
+      "triangles": 18492,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "3181070992",
+      "png_crc32": "2434705993"
+    },
+    {
+      "part": "A-SUPPORT",
+      "quantity": 4,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 10326.437735939551,
+      "mass_kg": 0.02901729003799014,
+      "triangles": 9138,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "3328551022",
+      "png_crc32": "263225414"
+    },
+    {
+      "part": "A-POD",
+      "quantity": 4,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 22720.687079081967,
+      "mass_kg": 0.06384513069222034,
+      "triangles": 7138,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "3155508652",
+      "png_crc32": "2721907672"
+    },
+    {
+      "part": "A-CAP",
+      "quantity": 4,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 3572.6506157865897,
+      "mass_kg": 0.010039148230360317,
+      "triangles": 6230,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "1964709215",
+      "png_crc32": "1045036964"
+    },
+    {
+      "part": "A-HUB",
+      "quantity": 4,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 27201.980587018774,
+      "mass_kg": 0.07643756544952277,
+      "triangles": 13162,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "3876965410",
+      "png_crc32": "4250345465"
+    },
+    {
+      "part": "A-OUTPUT",
+      "quantity": 4,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 15543.057061653779,
+      "mass_kg": 0.04367599034324712,
+      "triangles": 8996,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "748648643",
+      "png_crc32": "4038946764"
+    },
+    {
+      "part": "W-CARRIER",
+      "quantity": 2,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 30119.484964701413,
+      "mass_kg": 0.08463575275081098,
+      "triangles": 11720,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "2274629277",
+      "png_crc32": "245263573"
+    },
+    {
+      "part": "W-TOOL",
+      "quantity": 2,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 39178.47300731037,
+      "mass_kg": 0.11009150915054215,
+      "triangles": 10402,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "2314077387",
+      "png_crc32": "4250433392"
+    },
+    {
+      "part": "A-CARRIER",
+      "quantity": 2,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 20465.709805074464,
+      "mass_kg": 0.05750864455225925,
+      "triangles": 10932,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "3749914900",
+      "png_crc32": "3363855405"
+    },
+    {
+      "part": "A-BASE",
+      "quantity": 2,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 48568.47300731021,
+      "mass_kg": 0.1364774091505417,
+      "triangles": 10382,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "3659805232",
+      "png_crc32": "57596036"
+    },
+    {
+      "part": "A-SHANK",
+      "quantity": 2,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 50578.473007310335,
+      "mass_kg": 0.14212550915054206,
+      "triangles": 10402,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "2314363731",
+      "png_crc32": "1928675514"
+    },
+    {
+      "part": "AXIAL-WASHER",
+      "quantity": 8,
+      "density_kg_per_mm3": 0.00000785,
+      "volume_mm3": 872.0728490149965,
+      "mass_kg": 0.0068457718647677215,
+      "triangles": 1600,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "1396119708",
+      "png_crc32": "2403187818"
+    },
+    {
+      "part": "W-SPACER",
+      "quantity": 4,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 336.30706792783405,
+      "mass_kg": 0.0009450228608772138,
+      "triangles": 1600,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "2550529090",
+      "png_crc32": "1905600424"
+    },
+    {
+      "part": "A-SPACER",
+      "quantity": 4,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 790.6793831069268,
+      "mass_kg": 0.0022218090665304647,
+      "triangles": 1600,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "4032769450",
+      "png_crc32": "2523214896"
+    },
+    {
+      "part": "W-POST",
+      "quantity": 8,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 218.90087708068842,
+      "mass_kg": 0.0006151114645967345,
+      "triangles": 1600,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "2628616994",
+      "png_crc32": "2214177659"
+    },
+    {
+      "part": "A-POST",
+      "quantity": 8,
+      "density_kg_per_mm3": 0.00000281,
+      "volume_mm3": 1728.045891586635,
+      "mass_kg": 0.004855808955358445,
+      "triangles": 2080,
+      "sealed_numerical_loops": 0,
+      "maximum_sealed_loop_span_mm": 0,
+      "topology": {
+        "boundary_edges": 0,
+        "nonmanifold_edges": 0,
+        "orientation_errors": 0
+      },
+      "mesh_crc32": "4196169602",
+      "png_crc32": "1285926627"
+    }
+  ],
+  "assembly_crc32": "330691059",
+  "assembly_png_crc32": "2288637262"
+}

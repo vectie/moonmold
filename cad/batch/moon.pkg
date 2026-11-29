@@ -1,0 +1,7 @@
+import {
+  "vectie/moonmold/cad/solid",
+  "vectie/moonmold/cad/format",
+  "vectie/moonmold/cad/recipe",
+  "moonbitlang/core/json",
+  "moonbitlang/x/fs",
+}

@@ -1,0 +1,63 @@
+----
+import {
+  "moonbitlang/async@0.22.4/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/x/fs",
+}
+----
+
+///|
+async fn main {
+  let root = @env.args().get(1).unwrap()
+  let records : Array[Json] = []
+  for
+    (name, source) in [
+      ("akh70-drawing.png", "https://www.cubemars.com/images/202602/48-en.png"),
+      (
+        "akh70-driver.pdf", "https://www.cubemars.com/data/cms/202605/ak70-4820-2d-a3-driver-manual.pdf",
+      ),
+      (
+        "ak80-drawing.pdf", "https://www.cubemars.com/data/cms/202602/ak80-64-robotic-actuator-2d-drawing.pdf",
+      ),
+      (
+        "ak-v2-driver.pdf", "https://www.cubemars.com/data/cms/202605/ak-series-driver-manual-v1-0-18-for-ak-2-0-robotic-actuator.pdf",
+      ),
+      (
+        "robotis-manual.md", "https://raw.githubusercontent.com/ROBOTIS-GIT/emanual/master/docs/en/platform/rh_p12_rn/rh_p12_rn.md",
+      ),
+      (
+        "odrive-clamp.html", "https://docs.odriverobotics.com/v/latest/hardware/regen-clamp-datasheet.html",
+      ),
+    ] {
+    let (code, output, error) = @process.collect_output("shasum", [
+      "-a",
+      "256",
+      root + "/" + name,
+    ])
+    guard code == 0 else { fail(error.text()) }
+    let hash = output.text().split(" ").next().unwrap().to_owned()
+    assert_eq(hash.length(), 64)
+    records.push(
+      Json::object({
+        "cache_filename": Json::string(name),
+        "source": Json::string(source),
+        "sha256": Json::string(hash),
+        "redistributed": Json::boolean(false),
+      }),
+    )
+  }
+  @fs.write_string_to_file(
+    "data/r02/source-files.json",
+    Json::object({
+      "checked_date": Json::string("2026-11-29"),
+      "records": Json::array(records),
+      "uncached_sources": Json::string(
+        "TRACO and Grin were inspected through web tools; direct curl downloads returned 403. The invalid ROBOTIS ZIP and derived preview PNGs are deliberately excluded.",
+      ),
+    }).stringify(indent=2),
+  )
+  println(
+    "Recorded \{records.length()} valid source-cache hashes; vendor files remain outside Git.",
+  )
+}

@@ -1,0 +1,12 @@
+{
+  "schema": "vectie.moonmold.shape.v1",
+  "part": "foot-PAD",
+  "units": "mm",
+  "shape": [
+    "Cylinder",
+    18,
+    18,
+    2,
+    80
+  ]
+}

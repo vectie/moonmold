@@ -1,0 +1,24 @@
+{
+  "schema": "vectie.moonmold.shape.v1",
+  "part": "A-SPACER",
+  "units": "mm",
+  "shape": [
+    "Cut",
+    [
+      "Cylinder",
+      24,
+      24,
+      6,
+      80
+    ],
+    [
+      [
+        "Cylinder",
+        20.2,
+        20.2,
+        6,
+        80
+      ]
+    ]
+  ]
+}
