@@ -27,7 +27,9 @@ For a minimum and a preference for equal sides, keep the original. For a request
 
 **First change.** Show the current measurements beside every candidate, including unchanged checks that matter to the decision. Keep minimum, preferred nominal value and allowed interval distinct. Ask for an objective only when it changes the choice. Offer moving to the boundary as an explicit option. Preserve v1/v2 meanings. A new goal type needs a versioned contract. Avoid a composite score or automatic acceptance.
 
-**Exit test.** The original wins on no change with the saved minimum. C wins on exact nominal plus symmetry. The offset study runs only on request and lists the offending inputs. An unresolved check cannot count as a pass.
+### Exit test
+
+The original wins on no change with the saved minimum. C wins on exact nominal plus symmetry. The offset study runs only on request and lists the offending inputs. An unresolved check cannot count as a pass.
 
 ## 2. Measuring again can remove a requirement
 
@@ -37,7 +39,9 @@ In Chinese Chrome I opened the desk with its minimum, selected i2 → i3, change
 
 **First change.** Make a one-off observation independent of editing the requirement. Keep one current measurement for equivalent inputs. Let the designer explicitly edit or retire the saved minimum and show the before/after goal. Existing journals must replay exactly as authored. Preserve direction and coverage for axis gaps.
 
-**Exit test.** Observe, move, save, reopen. Show 68 mm and 2 mm short until the goal is explicitly changed. Undo retirement restores the goal. No additional triangle search is needed just to change the threshold.
+### Exit test
+
+Observe, move, save, reopen. Show 68 mm and 2 mm short until the goal is explicitly changed. Undo retirement restores the goal. No additional triangle search is needed just to change the threshold.
 
 ## 3. Expose gaps in check coverage
 
@@ -47,7 +51,9 @@ In the same design, raising deck i1 from Z24 to Z29 affected zero saved pairs. T
 
 **First change.** In preview, flag moved occurrences with no relevant checks. Offer a short list of potential relationships based on old and new neighbourhoods. Bounds can shortlist candidates only. Use detailed geometry to measure, disclose limits and let the designer decide what to track. Keep hints separate from authored requirements. For Aqua, suggest checking the declared footprint or asking for an upstream observation if the question is flatness. Preserve the scope of outline and section evidence.
 
-**Exit test.** The bare deck edit reports missing coverage. The tracked edit shows both changes. Dismissing hints changes neither the journal nor the model. No exhaustive scan of all 14,535 T1 pairs is required.
+### Exit test
+
+The bare deck edit reports missing coverage. The tracked edit shows both changes. Dismissing hints changes neither the journal nor the model. No exhaustive scan of all 14,535 T1 pairs is required.
 
 ## 4. Carry the decision across a handoff
 
@@ -57,14 +63,18 @@ A separate 128-revision trial reached the documented limit. The suggested source
 
 **First change.** Offer a continuation at the revision boundary. Preserve the old design digest, explicit occurrence mapping, live goals, feature names, datums and roles. Link the selected option to its parent, proposal digest, compared results and rationale. Keep recipe and batch exports unchanged. If an identity cannot be mapped, show what needs rebinding. Reverify observations against current dependencies. Never transfer approval.
 
-**Exit test.** Continue at revision 128, edit again, recover the original choice and explain why the current design differs. A reordered unrelated source cannot inherit the old goals by matching names or slots.
+### Exit test
+
+Continue at revision 128, edit again, recover the original choice and explain why the current design differs. A reordered unrelated source cannot inherit the old goals by matching names or slots.
 
 ## 5. Reuse the work that produced a choice
 
 - Comparing A/B/C incurred three native validations with no new definition meshes and seven pair searches. Previewing C again performed one validation and three more searches. The comparison deliberately releases full candidate scenes. Retain a small set of measurement results for the open comparison and verify their geometry, scope and policy on selection. Bind any reused evidence to its actual computation and the selected revision. Keep native validation.
 - In a separate Node projection run, T1 opened 171 occurrences in 127 ms. Loading i1 took 2,381 ms. Requesting i1 immediately again took 72 ms. After i58, returning to i1 rebuilt 64,764 triangles in 2,030 ms and returned 3,318,413 bytes again. [Projection](../../ui/workbench/design/projection.mjs) discards unfocused detailed definitions. These single local timings exclude browser rendering and cannot be compared directly with a loaded Chrome run.
 
-**Exit test.** Choosing unchanged C needs zero additional pair searches for matching inputs. Switching i1 → i58 → i1 with room for both meshes needs no repeat tessellation. Bound the local cache by bytes, measure peak memory and repeat latency, and test eviction, source replacement and edits. Never substitute overview geometry for detail.
+### Exit test
+
+Choosing unchanged C needs zero additional pair searches for matching inputs. Switching i1 → i58 → i1 with room for both meshes needs no repeat tessellation. Bound the local cache by bytes, measure peak memory and repeat latency, and test eviction, source replacement and edits. Never substitute overview geometry for detail.
 
 ## Suggested delivery order
 

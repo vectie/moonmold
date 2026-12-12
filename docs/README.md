@@ -1,26 +1,26 @@
 # MoonMold documentation
 
-- [Canvas redesign and acceptance](project/STUDIO_PLAN.md) — blank creation,
+- [Canvas redesign and acceptance](project/STUDIO_PLAN.md): blank creation,
   direct manipulation, measured comparisons and mobile review.
 
-- [Relationship plan and acceptance](project/RELATION_PLAN.md) — numerical
+- [Relationship plan and acceptance](project/RELATION_PLAN.md): numerical
   interpretation, ordered clearances, feasible spans and trial replay.
-- [Review of saved choices](project/DESIGN_REVIEW_AFTER_1377E2F.md) —
+- [Review of saved choices](project/DESIGN_REVIEW_AFTER_1377E2F.md):
   nominal boundaries, centering, fixed references and reproducible trials.
 
-- [Decision plan and acceptance](project/DECISION_PLAN.md) — saved goals,
+- [Decision plan and acceptance](project/DECISION_PLAN.md): saved goals,
   uncovered pairs, offset trials, continuation and reuse.
-- [Design decision review](project/DESIGN_REVIEW_AFTER_0589B9A.md) — where
+- [Design decision review](project/DESIGN_REVIEW_AFTER_0589B9A.md): where
   an edit loses intent, which relationships are missing and when to keep
   the current design.
 
-- [Editable design](EDITABLE_DESIGN.md) — local editing, proposals, digital
+- [Editable design](EDITABLE_DESIGN.md): local editing, proposals, digital
   inspection, save and recovery.
-- [Native CAD](NATIVE_CAD.md) — typed recipes, batch exports and verification.
-- [Native scenes](NATIVE_SCENE.md) — building plans, assembly rendering and export.
-- [Intent plan](project/INTENT_PLAN.md) — preview checks, measurement scope,
+- [Native CAD](NATIVE_CAD.md): typed recipes, batch exports and verification.
+- [Native scenes](NATIVE_SCENE.md): building plans, assembly rendering and export.
+- [Intent plan](project/INTENT_PLAN.md): preview checks, measurement scope,
   source bindings and alternatives.
-- [Assembly plan](project/DESIGN_PLAN.md) — original product review,
+- [Assembly plan](project/DESIGN_PLAN.md): original product review,
   implementation phases and acceptance evidence.
 - [Editable profile cutouts](REFERENCE_PROFILE_CUTOUTS.md): author a plate or
   bracket with one polygon opening, revise both rings/height, save/reopen and

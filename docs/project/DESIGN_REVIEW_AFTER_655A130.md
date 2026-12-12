@@ -25,7 +25,9 @@ The kit declares 3.10 mm nominal air to glass. The assembly's nearest witness sp
 
 **Change.** Name the intended quantity, direction, reference surfaces, footprint and allowed representations. Import these from a versioned companion bound to the source digest or ask the designer to designate them. Keep the original rectangles, outlines and sections distinct. A presentation outline may answer a mesh question. It cannot establish the air gap across a footprint. No valid binding means unresolved. Do not guess roles from filenames or part names.
 
-**Exit test.** Show both observed distances with their purpose. For the named vertical gap, show 3.10 mm only with supporting nominal datums and coverage for the stated scope. A cropped section alone cannot establish full coverage. Leave real flatness and specimen evidence with the integrating product.
+### Exit test
+
+Show both observed distances with their purpose. For the named vertical gap, show 3.10 mm only with supporting nominal datums and coverage for the stated scope. A cropped section alone cannot establish full coverage. Leave real flatness and specimen evidence with the integrating product.
 
 ### 2. Finding a failed relationship after applying the change
 
@@ -35,7 +37,9 @@ In Chrome, I set a 70 mm minimum between the example's legs and measured 72 mm. 
 
 **Change.** Reuse the existing inspection worker for affected saved checks in preview. Show before, candidate, target and remaining margin beside Apply. Keep freshness separate from outcome. A current result can still miss the target. A budget failure stays incomplete. Discard replies for a cancelled or superseded candidate. Preserve explicit human application, including exploratory edits that miss a goal.
 
-**Exit test.** Preview shows 72 → 68 mm, target ≥70 mm and a 2 mm shortfall. Cancel preserves the original result. Apply and rerun clears the remeasurement prompt while retaining the shortfall. A quantity change reuses the spatial observation where dependencies match, with the original receipt and an explicit reuse record. It carries no review decision forward.
+### Exit test
+
+Preview shows 72 → 68 mm, target ≥70 mm and a 2 mm shortfall. Cancel preserves the original result. Apply and rerun clears the remeasurement prompt while retaining the shortfall. A quantity change reuses the spatial observation where dependencies match, with the original receipt and an explicit reuse record. It carries no review decision forward.
 
 ### 3. Reconstructing the decision after reopening
 
@@ -43,7 +47,9 @@ Bind each saved check to an identity, scope, purpose and dependencies. Include t
 
 Use the [named dimensions](../REFERENCE_DIMENSIONS.md) companion pattern and [revision comparison](../REFERENCE_REVISION_COMPARISON.md) overlay. Reuse the check's exact geometry identities, frames, units, representation roles, algorithm and tolerance policy. A changed threshold may reinterpret the same distance. A changed pose invalidates it. Keep triangle indices local to the measured mesh.
 
-**Exit test.** A second person can recover the 68 mm observation and its witnesses without a conversation or filename match. Swapping in a different mesh invalidates it. Reversing a symmetric gap pair currently permits simultaneous 70 and 75 mm entries. Show the two goals explicitly and request resolution if they claim the same check. Preserve order for directional measurements.
+### Exit test
+
+A second person can recover the 68 mm observation and its witnesses without a conversation or filename match. Swapping in a different mesh invalidates it. Reversing a symmetric gap pair currently permits simultaneous 70 and 75 mm entries. Show the two goals explicitly and request resolution if they claim the same check. Preserve order for directional measurements.
 
 ### 4. Editing what the user means
 
@@ -51,7 +57,9 @@ The current parameter enumerator exposed 601 numeric leaves across 15 Aqua defin
 
 Offer named dimensions supplied by the author with units, affected definitions and occurrence scope. For shared shapes, show all affected instances and distinguish editing the definition from making a local variant. Keep raw parameters available for inspection. Never infer coupling solely from equal values. A changed source needs an explicit mapping before reusing a parameter binding.
 
-**Exit test.** Select a feature in the view, see its source and the four W-SUPPORT occurrences, and preview one shared change. If a named parameter is unavailable, report that limitation. Do not silently bind the same numeric index in a new recipe.
+### Exit test
+
+Select a feature in the view, see its source and the four W-SUPPORT occurrences, and preview one shared change. If a named parameter is unavailable, report that limitation. Do not silently bind the same numeric index in a new recipe.
 
 ## A bounded role for an assistant
 

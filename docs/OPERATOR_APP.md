@@ -5,17 +5,17 @@ projection and operator surface over the pack adapter, not an agent runtime.
 
 The operator can:
 
-- create, save and load an exact `moonmold.spatial-operation-request.v1`;
+- create, save and load an exact `moonmold.spatial-operation-request.v1`
 - prepare model units, boxes, cylinders and absolute moves with typed fields,
-  keeping the advanced JSON editor available;
+  keeping the advanced JSON editor available
 - inspect intent, workspace-relative references, constraints, authority,
-  idempotency and provider qualification;
-- validate or execute through the MoonBit `moonflow.adapter.v2` command;
-- reconcile the same durable attempt after interruption;
+  idempotency and provider qualification
+- validate or execute through the MoonBit `moonflow.adapter.v2` command
+- reconcile the same durable attempt after interruption
 - inspect editable, engineering, presentation, simulation and
   manufacturing-candidate siblings, their lineage, losses, warnings and
-  validation evidence;
-- bind a named human decision to the exact receipt digest.
+  validation evidence
+- bind a named human decision to the exact receipt digest
 
 The local host exposes only fixed `/api` routes. It selects the MoonBit adapter
 command itself. Browser input cannot select a shell command, executable, script,
@@ -39,7 +39,7 @@ npm run ui:build
 npm run operator -- --workspace /path/to/workspace --port 4193
 ```
 
-For development, run the operator on port 4193 and `npm run ui:dev`; Vite
+For development, run the operator on port 4193 and `npm run ui:dev`. Vite
 proxies `/api` to that fixed listener.
 
 The [model workbench](EDITABLE_DESIGN.md) at `/` uses native CAD and CPU

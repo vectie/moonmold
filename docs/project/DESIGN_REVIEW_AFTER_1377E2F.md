@@ -19,7 +19,9 @@ The [directional calculation](../../ui/workbench/design/datums.mjs) subtracts tw
 
 **Proposed fix.** Specify one comparison policy per measurement basis. For declared decimal dimensions, preserve the exact author-entered quantities and offsets, with explicit units and a supported resolution. For tessellated distances, retain the computed value and numeric uncertainty. When the available precision cannot settle a limit, expose that uncertainty. Feed the same verdict to inspection, comparison, preview, exports and revalidation. Version the policy so reopening an earlier observation cannot silently rewrite the earlier finding. Keep numerical error separate from any user-specified tolerance. Rounding every answer to the display precision or adding a global allowance would hide real misses.
 
-**Exit test.** The declared nominal case is equal at both origins. Against minima 3.0999, 3.1001 and 3.30, the expected results are met, missed and missed. Test both sides of an upper limit as well. Changing display precision must have no effect on a decision.
+### Exit test
+
+The declared nominal case is equal at both origins. Against minima 3.0999, 3.1001 and 3.30, the expected results are met, missed and missed. Test both sides of an upper limit as well. Changing display precision must have no effect on a decision.
 
 ## 2. The designer remembered centering. MoonMold remembered two numbers.
 
@@ -31,7 +33,9 @@ Three meanings had coincided at the original design. The designer might want equ
 
 **Proposed fix.** Offer one typed relation that compares two compatible clearances. Let the designer choose equal gaps, an allowed absolute difference, or a preference for smaller difference. Make the chosen axis, opposing faces, ordered participants, representation roles, overlap and units explicit. Keep the envelope scope visible. Require evidence that the envelope is between the two supports on the stated axis. Identical nearest distances on arbitrary meshes cannot establish centering. If the inputs lose coverage or cannot share a frame, report the relationship as unresolved.
 
-**Exit test.** With an explicit equal-gap goal the changed case shows a 4 mm gap difference, or 2 mm center offset toward the right for these aligned boxes. Moving all three together preserves the result. Changing only the span threshold does no new mesh search. Removing either input leaves the combined question unresolved. A historical sentence alone creates no requirement.
+### Exit test
+
+With an explicit equal-gap goal the changed case shows a 4 mm gap difference, or 2 mm center offset toward the right for these aligned boxes. Moving all three together preserves the result. Changing only the span threshold does no new mesh search. Removing either input leaves the combined question unresolved. A historical sentence alone creates no requirement.
 
 ## 3. Identical measurements can describe different edits
 
@@ -59,7 +63,9 @@ In Chinese Chrome I loaded the shifted design, compared the four options, ran th
 
 **Proposed fix.** When a trial informs a choice, attach a small optional record to that choice. Include the exact parent and option identity, affected inputs, fixed references, axis, linked or independent shifts, tested limits, calculation policy, worst case and remaining margin. Reopen it in history and allow an explicit rerun against the current design. Distinguish old evidence, current results and missing bindings. Keep observations with their original authority. Avoid another export step for the designer.
 
-**Exit test.** A second person can explain why 70.5 was chosen over 70 and 71.5 without the chat. A linked-shift rerun reports a different dependency assumption. A substituted envelope prompts rebinding. Earlier choices without trials remain readable with no inferred data.
+### Exit test
+
+A second person can explain why 70.5 was chosen over 70 and 71.5 without the chat. A linked-shift rerun reports a different dependency assumption. A substituted envelope prompts rebinding. Earlier choices without trials remain readable with no inferred data.
 
 ## What to remove and what to keep
 
