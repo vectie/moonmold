@@ -1,6 +1,7 @@
 // A local revision is an exact source and a chain of typed changes. Meshes,
 // handoff decisions and renderer state never enter the editable source.
 export const DESIGN = "moonmold.editable-design.v1";
+export const REVIEW = "moonmold.editable-design.v2";
 export const BATCH = "vectie.moonmold.native-cad.batch.v1";
 export const ASSEMBLY = "vectie.moonmold.assembly.v1";
 export const RECIPE = "vectie.moonmold.shape.v1";
@@ -30,7 +31,7 @@ function keys(value, names) {
 }
 export function kind(doc) {
   if (doc?.contract_id === "moonmold.reference-layout.v1") return "reference";
-  if (doc?.schema === DESIGN) return "design";
+  if (doc?.schema === DESIGN || doc?.schema === REVIEW) return "design";
   if (doc?.schema === ASSEMBLY) return "snapshot";
   if (doc?.schema === BATCH) return "batch";
   if (doc?.schema === RECIPE || doc?.schema === "vectie.moonlink.shape.v1")
@@ -281,6 +282,7 @@ function applyGroup(state, actions) {
 export async function openDesign(text) {
   const raw = JSON.parse(text.replace(/^\uFEFF/, ""));
   const wrapped = kind(raw) === "design";
+  const v2 = raw?.schema === REVIEW;
   if (wrapped)
     keys(raw, [
       "schema",
@@ -289,7 +291,13 @@ export async function openDesign(text) {
       "changes",
       "head",
       "construction_release",
+      ...(v2 ? ["observations"] : []),
     ]);
+  if (v2)
+    expect(
+      Array.isArray(raw.observations) && raw.observations.length <= 256,
+      "Invalid observation list",
+    );
   const source = wrapped ? raw.source : text;
   expect(
     typeof source === "string" && encoder.encode(source).length <= 20_000_000,
@@ -324,6 +332,22 @@ export async function openDesign(text) {
     applyGroup(state, row.actions);
   }
   expect(head === log.head, "Revision head mismatch");
+  if (v2) {
+    const heads = new Set(log.changes.map((row) => row.digest));
+    const valid = [];
+    for (const entry of log.observations) {
+      const o = entry?.observation;
+      if (
+        o?.source_sha256 !== hash ||
+        !heads.has(o.revision) ||
+        o.physical_authority !== false ||
+        entry.sha256 !== (await digest(JSON.stringify(o)))
+      )
+        continue;
+      valid.push({ observation: o, sha256: entry.sha256 });
+    }
+    log.observations = valid;
+  }
   return { state, log };
 }
 
@@ -442,6 +466,9 @@ export function proposal(text, doc, id) {
   return input.actions;
 }
 
+export function checkKey(c) {
+  return [c.kind, c.id, c.other, c.name ?? ""].join("|");
+}
 export function affectedChecks(state, changes) {
   const impacted = new Set(
     changes

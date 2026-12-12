@@ -4,8 +4,8 @@ import {
   parameters,
   impacts,
   proposal,
-  affectedChecks,
 } from "./document.mjs";
+import { reviewList } from "./review-ui.mjs";
 import { recipe, activeSource } from "./projection.mjs";
 import {
   local as l,
@@ -52,14 +52,6 @@ export function changes(parent, base, target) {
       text + " → " + item.recheck.map((k) => l(k, terms[k])).join(", "),
     );
   }
-  const checks = affectedChecks(target, affected);
-  if (checks.length)
-    element(
-      parent,
-      "p",
-      l("Measure again · ", "重新测量 · ") +
-        checks.map((c) => c.id + " ↔ " + c.other).join(", "),
-    );
   if (!affected.length)
     element(
       parent,
@@ -320,14 +312,7 @@ export function historyPanel(panel, doc, original, restore) {
     { log, state } = doc;
   element(block, "h3", l("Changes from original", "与原版比较"));
   changes(block, original, state);
-  element(
-    block,
-    "p",
-    l(
-      "Recheck the listed dependencies. Prior reviews remain with their original files.",
-      "请复核列出的依赖项。历史评审仍属于原文件。",
-    ),
-  );
+  reviewList(block, doc);
   button(block, l("Download original", "下载原版"), () =>
     download(state.request.project + ".original.json", log.source),
   );

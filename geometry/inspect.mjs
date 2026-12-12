@@ -3,9 +3,23 @@ import { nearest, solidRelation } from "./proximity.mjs";
 export function inspectSurfaces(a, b, check) {
   const { best, indexA, indexB, examined } = nearest(a, b);
   const relation = solidRelation(a, b);
+  return interpret(
+    {
+      distance_mm: best.distance,
+      relation,
+      examined,
+      a: { triangle: indexA, point: best.a },
+      b: { triangle: indexB, point: best.b },
+    },
+    check,
+  );
+}
+
+export function interpret(result, check) {
+  const { distance_mm: distance, relation } = result;
   let finding = "observed";
   if (check.purpose === "clearance") {
-    if (best.distance < check.minimum) finding = "below minimum";
+    if (distance < check.minimum) finding = "below minimum";
     else if (relation === "unknown")
       finding = "surface minimum met · solid relation unknown";
     else
@@ -16,7 +30,7 @@ export function inspectSurfaces(a, b, check) {
   }
   if (check.purpose === "contact") {
     finding =
-      best.distance > 0
+      distance > 0
         ? "surfaces apart"
         : relation === "contact"
           ? "touching"
@@ -24,12 +38,5 @@ export function inspectSurfaces(a, b, check) {
             ? "contact or crossing unresolved"
             : "overlap";
   }
-  return {
-    distance_mm: best.distance,
-    relation,
-    finding,
-    examined,
-    a: { triangle: indexA, point: best.a },
-    b: { triangle: indexB, point: best.b },
-  };
+  return { ...result, finding };
 }

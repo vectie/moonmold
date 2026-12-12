@@ -218,10 +218,13 @@ export function recipe(def) {
     shape: def.shape,
   };
 }
-export async function inspectionReport(doc, projection, check, result) {
-  const inputs = await Promise.all(
+const identities = new WeakMap();
+export async function inputIdentities(projection, check) {
+  return Promise.all(
     [check.id, check.other].map(async (id) => {
-      const { part, pose, local } = projection.world.get(id);
+      const surface = projection.world.get(id);
+      const { part, pose, local } = surface;
+      if (identities.has(surface)) return { id, ...identities.get(surface) };
       if (local.overview)
         throw Error("Load original geometry before measuring.");
       const identity = local.source_sha256
@@ -233,16 +236,20 @@ export async function inspectionReport(doc, projection, check, result) {
           projection.world.get(id).triangles,
         ]),
       );
-      return {
-        id,
+      const facts = {
         part,
         pose: JSON.parse(pose),
         ...identity,
         mesh_sha256,
         sealed_numerical_loops: local.sealed_numerical_loops,
       };
+      identities.set(surface, facts);
+      return { id, ...facts };
     }),
   );
+}
+export async function inspectionReport(doc, projection, check, result) {
+  const inputs = await inputIdentities(projection, check);
   return {
     schema: "moonmold.design-observation.v1",
     revision: doc.log.head,

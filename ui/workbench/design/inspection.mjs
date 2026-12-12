@@ -10,8 +10,12 @@ import {
   download,
 } from "./controls.mjs";
 
+import { entryFor, reverseGoal } from "./review.mjs";
+import { summary, pair } from "./review-ui.mjs";
 export class Search {
   reset() {
+    this.reject?.(new DOMException("Cancelled", "AbortError"));
+    this.reject = null;
     this.worker?.terminate();
     this.worker = null;
     this.last = new Map();
@@ -38,13 +42,16 @@ export class Search {
         });
     }
     return new Promise((resolve, reject) => {
+      this.reject = reject;
       const fail = (message) => {
+        this.reject = null;
         this.reset();
         reject(Error(message));
       };
       this.worker.onerror = (e) => fail(e.message);
       this.worker.onmessage = ({ data }) => {
         if (data.error) return fail(data.error);
+        this.reject = null;
         this.last = next;
         resolve(data.result);
       };
@@ -71,7 +78,8 @@ const zh = {
   "contact or crossing unresolved": "接触或相交未判定",
   observed: "观察值",
 };
-export function inspectPanel(panel, state, id, report, measure) {
+export function inspectPanel(panel, doc, id, report, measure) {
+  const { state } = doc;
   const part = section(panel);
   const options = state.ids.flatMap((key, i) =>
     id === key
@@ -151,6 +159,13 @@ export function inspectPanel(panel, state, id, report, measure) {
       "d-legend",
     );
     element(output, "p", l(r.finding, zh[r.finding]));
+    if (report.reused_from)
+      element(
+        output,
+        "p",
+        l("Reused measurement · ", "复用测量 · ") +
+          report.reused_from.revision.slice(0, 10),
+      );
     for (const k of ["a", "b"])
       element(
         output,
@@ -177,20 +192,16 @@ export function inspectPanel(panel, state, id, report, measure) {
     ),
   );
   if (state.checks.length) {
-    element(
-      info,
-      "h3",
-      l("Saved checks · rerun on this revision", "已保存检查 · 在本版重测"),
-    );
+    element(info, "h3", l("Saved checks", "已保存检查"));
     for (const c of state.checks)
       button(
         info,
-        c.id +
-          " ↔ " +
-          c.other +
+        pair(c) +
           " · " +
           fieldName(c.purpose) +
-          (c.purpose === "clearance" ? " " + c.minimum + " mm" : ""),
+          (c.purpose === "clearance" ? " ≥ " + c.minimum + " mm" : "") +
+          " · " +
+          summary(entryFor(doc, c)),
         () => measure(c),
       ).className = "d-source";
   }

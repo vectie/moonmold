@@ -1,0 +1,151 @@
+import {
+  digest,
+  REVIEW,
+  checkKey,
+  affectedChecks,
+  impacts,
+  revise,
+} from "./document.mjs";
+import { inputIdentities, inspectionReport, project } from "./projection.mjs";
+import { interpret } from "../../../geometry/inspect.mjs";
+
+// One receipt records one computation. Reinterpretation never rewrites its origin.
+const policy = "placed-binary64-bvh-v1";
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+export const entryFor = (doc, c) =>
+  doc.reviews?.find((row) => checkKey(row.check) === checkKey(c));
+export function reverseGoal(state, c) {
+  return (
+    c.kind === "measure" &&
+    state.checks.find(
+      (x) => x.kind === c.kind && x.id === c.other && x.other === c.id,
+    )
+  );
+}
+export function detailMissing(view, check) {
+  return [check.id, check.other].some(
+    (id) => view.world.get(id).local.overview,
+  );
+}
+function validResult(view, check, r) {
+  if (!Number.isFinite(r?.distance_mm) || r.distance_mm < 0) return false;
+  return [
+    [r.a, check.id],
+    [r.b, check.other],
+  ].every(
+    ([p, id]) =>
+      Number.isInteger(p?.triangle) &&
+      p.triangle >= 0 &&
+      p.triangle < view.world.get(id).triangles.length &&
+      Array.isArray(p.point) &&
+      p.point.length === 3 &&
+      p.point.every(Number.isFinite),
+  );
+}
+function scope(state, c) {
+  return [c.id, c.other].map((id) => state.roles?.[id] ?? "unspecified");
+}
+async function recover(doc, view, check, entries) {
+  const options = entries.filter(
+    ({ observation: o }) =>
+      o.policy === policy &&
+      o.check &&
+      checkKey(o.check) === checkKey(check) &&
+      same(o.roles, scope(doc.state, check)),
+  );
+  if (!options.length) return;
+  const inputs = await inputIdentities(view, check);
+  for (const { observation: o, sha256 } of options.reverse()) {
+    if (!same(inputs, o.inputs) || !validResult(view, check, o.result))
+      continue;
+    const report = {
+      ...o,
+      check,
+      revision: doc.log.head,
+      result: interpret(o.result, check),
+    };
+    if (o.revision !== report.revision || !same(o.check, check))
+      report.reused_from = { revision: o.revision, sha256 };
+    return report;
+  }
+}
+
+// A new document owns its reports. The parent remains unchanged even if a
+// preview is cancelled or the worker runs out of budget.
+export async function review(
+  doc,
+  view,
+  { run, send, targets = [], force = false, signal } = {},
+) {
+  const observations = [...(doc.log.observations ?? [])],
+    reviews = [];
+  const requested = new Set(targets.map(checkKey));
+  let selected = view,
+    remaining = 12;
+  for (const check of doc.state.checks) {
+    signal?.throwIfAborted();
+    const row = { check };
+    reviews.push(row);
+    const wanted = requested.has(checkKey(check));
+    try {
+      let detailed = view;
+      if (detailMissing(detailed, check)) {
+        if (!wanted) {
+          row.deferred = true;
+          continue;
+        }
+        if (remaining <= 0)
+          throw Error("Preview limit reached. Inspect this pair separately.");
+        detailed = await project(doc.state, selected, send, [
+          check.id,
+          check.other,
+        ]);
+        selected = detailed;
+      }
+      if (!wanted || !force)
+        row.report = await recover(doc, detailed, check, observations);
+      if (!wanted || row.report) continue;
+      if (remaining-- <= 0)
+        throw Error("Preview limit reached. Inspect this pair separately.");
+      signal?.throwIfAborted();
+      const result = await run(detailed, check);
+      signal?.throwIfAborted();
+      const report = {
+        ...(await inspectionReport(doc, detailed, check, result)),
+        policy,
+        roles: scope(doc.state, check),
+      };
+      const sha256 = await digest(JSON.stringify(report));
+      if (!observations.some((e) => e.sha256 === sha256))
+        observations.push({ observation: report, sha256 });
+      row.report = report;
+    } catch (e) {
+      signal?.throwIfAborted();
+      row.error = e.message;
+    }
+  }
+  signal?.throwIfAborted();
+  const log = observations.length
+    ? { ...doc.log, schema: REVIEW, observations: observations.slice(-256) }
+    : doc.log;
+  return { doc: { ...doc, log, reviews }, view: selected };
+}
+export async function candidate(doc, view, actions, options) {
+  const next = await revise(doc, actions, doc.log.head);
+  const affected = impacts(doc.state, next.state);
+  const targets = affectedChecks(next.state, affected);
+  const focus = [...new Set(actions.map((a) => a.id))];
+  const p = await project(next.state, view, options.send, focus);
+  const reviewed = await review(next, p, { ...options, targets });
+  return { next: reviewed.doc, p, targets };
+}
+export async function inspect(doc, view, check, options) {
+  const existing = doc.state.checks.some((c) => same(c, check));
+  const next = existing ? doc : await revise(doc, [check], doc.log.head);
+  const result = await review(next, view, {
+    ...options,
+    targets: [check],
+    force: existing,
+  });
+  return { ...result, row: entryFor(result.doc, check) };
+}

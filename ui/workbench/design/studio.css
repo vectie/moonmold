@@ -245,3 +245,27 @@
     max-width: 40%;
   }
 }
+.design .d-result {
+  border-left: 3px solid var(--accent);
+  background: var(--surface);
+  font-size: var(--text-control);
+  padding: 10px 12px;
+  margin: 8px 0;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.design .d-result[data-state="miss"] {
+  border-color: #f08773;
+  background: #392324;
+}
+.design .d-result[data-state="unknown"] {
+  border-color: #d9b366;
+}
+.design .d-notice button {
+  margin-left: 8px;
+}
+.design .d-source {
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

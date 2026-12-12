@@ -1,13 +1,12 @@
 import { SolidViewer, partPalette } from "../solid-viewer.mjs";
 import {
   openDesign,
-  revise,
   restore,
   occurrence,
   parameters,
   definitions,
 } from "./document.mjs";
-import { project, inspectionReport, placedScene } from "./projection.mjs";
+import { project, placedScene } from "./projection.mjs";
 import {
   local as l,
   fieldName,
@@ -20,6 +19,8 @@ import {
   layout,
 } from "./controls.mjs";
 import { changes, editPanel, historyPanel } from "./editor.mjs";
+import { review, candidate, inspect } from "./review.mjs";
+import { reviewList } from "./review-ui.mjs";
 import { Search, inspectPanel } from "./inspection.mjs";
 
 export async function openStudio(text) {
@@ -34,15 +35,23 @@ export async function openStudio(text) {
     envelopes = true,
     isolated = false,
     redo = [];
+  let cancelPreview;
   let pending = () => false;
   const discard = () =>
     !pending() ||
     confirm(
       l("Discard edits that have not been previewed?", "放弃尚未预览的修改？"),
     );
-  const unsaved = () => draft || pending() || doc?.log.head !== saved;
+  const identity = () =>
+    doc.log.head +
+    "|" +
+    (doc.log.observations ?? []).map((o) => o.sha256).join();
+  const unsaved = () => draft || pending() || identity() !== saved;
   const close = () => {
-    if (busy) return;
+    if (busy) {
+      cancelPreview?.();
+      return;
+    }
     if (
       unsaved() &&
       !confirm(
@@ -99,7 +108,7 @@ export async function openStudio(text) {
       await fn();
       notice("");
     } catch (error) {
-      notice(error.message, true);
+      notice(error.name === "AbortError" ? "" : error.message, true);
     } finally {
       lock(false);
     }
@@ -110,7 +119,8 @@ export async function openStudio(text) {
     doc = await openDesign(text);
     source = (await restore(doc)).state;
     projection = await project(doc.state);
-    saved = doc.log.head;
+    doc = (await review(doc, projection)).doc;
+    saved = identity();
     selection = doc.state.ids[0];
     viewer = new SolidViewer(dialog.querySelector("canvas"), {
       onError: (message) => notice(message, true),
@@ -310,10 +320,23 @@ export async function openStudio(text) {
       return;
     }
     action(async () => {
-      const next = await revise(doc, actions, doc.log.head);
-      const p = await project(next.state, projection, undefined, [selection]);
-      draft = { next, p };
-      render();
+      const controller = new AbortController();
+      cancelPreview = () => {
+        controller.abort();
+        search.reset();
+      };
+      button(get("notice"), l("Cancel", "取消"), cancelPreview);
+      try {
+        const result = await candidate(doc, projection, actions, {
+          signal: controller.signal,
+          run: (p, c) => search.run(p, c),
+        });
+        controller.signal.throwIfAborted();
+        draft = result;
+        render();
+      } finally {
+        cancelPreview = null;
+      }
     });
   }
   function jump(count) {
@@ -321,8 +344,9 @@ export async function openStudio(text) {
     action(async () => {
       const next = await restore(doc, count);
       const p = await project(next.state, projection);
+      const verified = await review(next, p);
       redo.push(doc);
-      doc = next;
+      doc = verified.doc;
       projection = p;
       report = null;
       render();
@@ -351,7 +375,7 @@ export async function openStudio(text) {
       return;
     }
     download(doc.state.request.project + ".design.json", doc.log);
-    saved = doc.log.head;
+    saved = identity();
     notice(
       l(
         "Design downloaded with source and revision history.",
@@ -366,23 +390,14 @@ export async function openStudio(text) {
       return;
     }
     action(async () => {
-      const existing = doc.state.checks.find(
-        (c) => JSON.stringify(c) === JSON.stringify(check),
-      );
-      const next = existing ? doc : await revise(doc, [check], doc.log.head);
-      const p = projection.large
-        ? await project(next.state, projection, undefined, [
-            check.id,
-            check.other,
-          ])
-        : projection;
-      const result = await search.run(p, check);
-      const observation = await inspectionReport(next, p, check, result);
-      if (!existing) redo = [];
+      const result = await inspect(doc, projection, check, {
+        run: (p, c) => search.run(p, c),
+      });
+      if (result.doc.log.head !== doc.log.head) redo = [];
       selection = check.id;
-      report = observation;
-      doc = next;
-      projection = p;
+      report = result.row.report;
+      doc = result.doc;
+      projection = result.view;
       envelopes = true;
       showEnvelopes.checked = true;
       render();
@@ -397,7 +412,7 @@ export async function openStudio(text) {
     get("revision").textContent = "r" + r + " · " + doc.log.head.slice(0, 10);
     get("status").textContent = draft
       ? l("Preview only · apply or cancel", "预览中 · 应用或取消")
-      : doc.log.head === saved
+      : identity() === saved
         ? l("Local design · digital review only", "本地设计 · 仅数字审查")
         : l(
             "Unsaved local revision · no review inherited",
@@ -443,6 +458,7 @@ export async function openStudio(text) {
             a.value,
         );
       }
+      reviewList(block, draft.next, doc, draft.targets);
       changes(block, doc.state, draft.next.state);
       element(
         block,
@@ -480,7 +496,12 @@ export async function openStudio(text) {
         (msg) => notice(msg, true),
       );
     else if (mode === "history") historyPanel(panel, doc, source, jump);
-    else inspectPanel(panel, doc.state, selection, report, measure);
+    else {
+      const last = doc.reviews?.findLast((row) => row.check.id === selection);
+      report ??= last?.report;
+      if (report) scene(projection);
+      inspectPanel(panel, doc, selection, report, measure);
+    }
   }
   try {
     render();
