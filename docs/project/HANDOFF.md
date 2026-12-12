@@ -1,5 +1,18 @@
 # Working notes
 
+## After 655a130 · 2026-12-12
+
+- [Follow-up design review](DESIGN_REVIEW_AFTER_655A130.md) records the next
+  acceptance cases. The Aqua assembly wire outline and cropped section
+  produce different LCD-to-glass surface distances. A selected mesh alone
+  cannot establish the intended nominal gap across a footprint.
+- Changes lists checks affected since import even after a fresh measurement.
+  Save design retains the question. The observation is a separate download.
+  Track result freshness independently of the change list and review status.
+- The revision engine can group two placements. Proposal v1 deliberately
+  accepts one selected occurrence. Preserve that contract when evaluating
+  grouped alternatives.
+
 ## Editable workbench · 2026-12-12
 
 - [Run the design loop](../EDITABLE_DESIGN.md) and see the
