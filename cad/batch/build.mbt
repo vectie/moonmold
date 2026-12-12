@@ -15,21 +15,8 @@ pub fn build(input_path : String, output : String) -> Unit raise {
   let rows : Array[Json] = []
   for p in parts {
     println("MoonMold: \{p.part}")
-    let solid = p.shape.mesh()
-    let (mesh, repaired, span) = solid.mesh().seal_numerical_gaps()
-    let volume = solid.volume()
+    let (mesh, repaired, span, volume) = inspected_mesh(p)
     let topology = mesh.topology()
-    assert_true(
-      volume > 0 && (volume - mesh.volume()).abs() < volume * 0.0001,
-      msg="mesh volume diverged from solid",
-    )
-    assert_eq(topology.boundary_edges, 0, msg="open mesh: " + p.part)
-    assert_eq(topology.nonmanifold_edges, 0, msg="nonmanifold mesh: " + p.part)
-    assert_eq(
-      topology.orientation_errors,
-      0,
-      msg="inconsistent mesh orientation: " + p.part,
-    )
     meshes[p.part] = mesh
     let archive = @format.three_mf(mesh)
     let preview = @format.png(mesh)

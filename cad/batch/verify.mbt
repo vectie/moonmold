@@ -1,7 +1,45 @@
 ///|
 pub fn verify(input_path : String, output : String) -> Unit raise {
+  verify_files(input_path, output, false)
+}
+
+///|
+/// Check the editable assembly companion as well as the v1 export evidence.
+///
+/// ```mbt check
+/// test {
+///   let check_files : (String, String) -> Unit raise = @batch.verify_editable
+///   ignore(check_files)
+/// }
+/// ```
+pub fn verify_editable(input_path : String, output : String) -> Unit raise {
+  verify_files(input_path, output, true)
+}
+
+///|
+fn verify_files(
+  input_path : String,
+  output : String,
+  editable : Bool,
+) -> Unit raise {
   let input = @fs.read_file_to_bytes(input_path)
-  let (project, expected, _, _, _) = decode(@fs.read_file_to_string(input_path))
+  let (project, expected, _, assembly, _) = decode(
+    @fs.read_file_to_string(input_path),
+  )
+  if editable {
+    let file = output + "/assembly.json"
+    assert_true(@fs.path_exists(file), msg="missing assembly.json")
+    let saved = @json.parse(@fs.read_file_to_string(file))
+    assert_eq(
+      saved,
+      assembly,
+      msg="assembly.json differs from the supplied request",
+    )
+    for p in expected {
+      let name = p.part + ".recipe.json"
+      assert_true(@fs.path_exists(output + "/" + name), msg="missing " + name)
+    }
+  }
   let report = @json.parse(@fs.read_file_to_string(output + "/manifest.json"))
   guard report
     is {
@@ -79,7 +117,11 @@ pub fn verify(input_path : String, output : String) -> Unit raise {
       fail("invalid exported recipe")
     }
     assert_eq(recipe_name, p.part)
-    assert_eq(shape.stringify(), @json.ToJson::to_json(p.shape).stringify())
+    assert_eq(
+      shape.stringify(),
+      @json.ToJson::to_json(p.shape).stringify(),
+      msg="recipe mismatch: " + p.part,
+    )
   }
   assert_eq(
     scene_crc,

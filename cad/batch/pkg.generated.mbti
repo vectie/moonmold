@@ -14,11 +14,15 @@ pub fn build(String, String) -> Unit raise
 
 pub fn decode(String) -> (String, Array[Part], Array[Envelope], @json.Json, Array[Instance]) raise
 
+pub fn preview(String, Array[String]) -> @json.Json raise
+
 pub fn render_recipe(String, String) -> Unit raise
 
 pub fn valid_name(String) -> Bool
 
 pub fn verify(String, String) -> Unit raise
+
+pub fn verify_editable(String, String) -> Unit raise
 
 // Errors
 

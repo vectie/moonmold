@@ -41,3 +41,30 @@ test "Artifact names cannot become output paths" {
     assert_true(!@batch.valid_name(name))
   }
 }
+
+///|
+test "preview binds local geometry and validates omitted inputs" {
+  let rows = @batch.preview(sample(), ["plate"])
+  guard rows
+    is {
+      "plate": {
+        "mesh": { "triangles": Array(faces), .. },
+        "volume_mm3": Number(volume, ..),
+        ..
+      },
+      ..
+    } else {
+    fail("missing geometry")
+  }
+  assert_true(faces.length() > 0)
+  assert_true((volume - 600).abs() < 0.00001)
+  assert_eq(@batch.preview(sample(), []).stringify(), "{}")
+  for names in [["plate", "plate"], ["absent"]] {
+    let bad = try @batch.preview(sample(), names) catch {
+      _ => true
+    } noraise {
+      _ => false
+    }
+    assert_true(bad)
+  }
+}

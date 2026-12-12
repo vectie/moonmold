@@ -7,12 +7,21 @@ fn main raise {
   }
   guard args is [_, command, input, output] else {
     fail(
-      "usage: moonmold-native-cad version | batch REQUEST OUTPUT_DIR | verify REQUEST OUTPUT_DIR | recipe INPUT OUTPUT.3mf",
+      "usage: moonmold-native-cad version | batch REQUEST OUTPUT_DIR | verify REQUEST OUTPUT_DIR | verify-editable REQUEST OUTPUT_DIR | preview INPUT OUTPUT.json | recipe INPUT OUTPUT.3mf",
     )
   }
   match command {
     "batch" => @batch.build(input, output)
     "verify" => @batch.verify(input, output)
+    "verify-editable" => @batch.verify_editable(input, output)
+    "preview" => {
+      guard @json.parse(@fs.read_file_to_string(input))
+        is { "request": request, "names": names, .. } else {
+        fail("expected a batch request and definition names")
+      }
+      let data = @batch.preview(request.stringify(), @json.from_json(names))
+      @fs.write_string_to_file(output, data.stringify())
+    }
     "recipe" => @batch.render_recipe(input, output)
     _ => fail("unsupported native CAD operation")
   }

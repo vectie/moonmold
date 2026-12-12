@@ -1,3 +1,4 @@
+import { nativePreview } from './native-preview.mjs';
 import { arrayReferencePath } from './reference-path-array.mjs';
 import { locateReferenceDefects, DEFECT_MAX_REQUEST_BYTES } from './reference-defects.mjs';
 import { registerReferenceVertices } from './reference-registration.mjs';
@@ -886,6 +887,12 @@ export function createOperatorServer({
         const project = safeIdentity(url.searchParams.get("project_id"), "project_id");
         const model = safeIdentity(url.searchParams.get("model_id"), "model_id");
         sendJson(response, 200, await retainedScene(workspace, project, model, (id) => loadVerifiedRun(workspace, id)));
+      } else if (request.method === "POST" && url.pathname === "/api/design/preview") {
+        const input = await bodyJson(request, 20_100_000);
+        exactKeys(input, ["request","names"], "preview");
+        const data = await nativePreview(workspace, input);
+        response.writeHead(200, {"Content-Type":"application/json","Cache-Control":"no-store","Content-Length":data.length});
+        response.end(data);
       } else if (request.method === "GET" && url.pathname === "/reference-revolution") {
         await serveStatic(response, path.join(REPO, "ui/reference-revolution"), "/");
       } else if (request.method === "POST" && url.pathname === "/api/reference-profile/revolve") {
