@@ -1,6 +1,21 @@
 # Working notes
 
-## After 655a130 · 2026-12-12
+## Intent-aware previews · 2026-12-12
+
+- [Intent plan](INTENT_PLAN.md) and [operator guide](../EDITABLE_DESIGN.md)
+  supersede the baseline notes below. Keep measurement freshness separate
+  from goal satisfaction. A missing or mismatched receipt leaves the goal
+  recoverable. Never draw a detailed witness on overview triangles.
+- A shape change clears nominal plane bindings for every affected placement.
+  A translation carries its plane and coverage with it. The signed difference
+  is meaningful only over the selected, covered rectangle.
+- Shared quantity and shape fields have one target per definition. Even
+  distinct occurrence IDs can write the same field in a grouped proposal.
+  Check previous values and target uniqueness before previewing any option.
+- The full T1 detail journey competes with concurrent builds and the CPU-heavy
+  adapter suite. Run it separately when checking interaction latency.
+
+## After 655a130 · baseline findings
 
 - [Follow-up design review](DESIGN_REVIEW_AFTER_655A130.md) records the next
   acceptance cases. The Aqua assembly wire outline and cropped section

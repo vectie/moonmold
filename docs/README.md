@@ -3,8 +3,10 @@
 - [Editable design](EDITABLE_DESIGN.md) — local editing, proposals, digital
   inspection, save and recovery.
 - [Native CAD](NATIVE_CAD.md) — typed recipes, batch exports and verification.
-- [Design plan](project/DESIGN_PLAN.md) — product review, implementation phases
-  and acceptance evidence.
+- [Intent plan](project/INTENT_PLAN.md) — preview checks, measurement scope,
+  source bindings and alternatives.
+- [Assembly plan](project/DESIGN_PLAN.md) — original product review,
+  implementation phases and acceptance evidence.
 - [Editable profile cutouts](REFERENCE_PROFILE_CUTOUTS.md): author a plate or
   bracket with one polygon opening, revise both rings/height, save/reopen and
   reuse existing layout placement and measurements.
