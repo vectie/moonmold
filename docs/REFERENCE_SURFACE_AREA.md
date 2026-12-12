@@ -36,7 +36,7 @@ Open `http://127.0.0.1:4193/reference-layout`:
    placements. The schedule is an observation, not a replacement model.
 5. Change source, scale or placement, apply the edit, then measure again. Applied
    changes or changed area selection clear the old area links. Pending placement
-   fields disable calculation and clear those links; apply or discard them first.
+   fields disable calculation and clear those links. Apply or discard them first.
 
 The example uses three synthetic open references:
 
@@ -53,10 +53,10 @@ residuals in centroid/rotation coordinates. Changing `base` scale to 2 produces
 800 mm² for that part and 2450 mm² overall. Sources remain unchanged and editable.
 
 Failed calculation or mismatched responses retain the last valid report for the
-same current selection. Repeated actions are locked while the request runs;
-responses superseded by a selection or layout change are discarded. Removing
+same current selection. Repeated actions are locked while the request runs.
+Responses superseded by a selection or layout change are discarded. Removing
 the final reference clears the report and choices. This page does not persist
-layouts or reports on the server; download before closing it.
+layouts or reports on the server. Download before closing it.
 
 ## CLI for existing layout files
 
@@ -72,16 +72,16 @@ node bin/moonmold-reference-layout.mjs --input fixtures/reference-surface-area.l
 node bin/moonmold-reference-area.mjs --input panels.layout.json --format csv
 ```
 
-`--instances` is an optional comma-separated list of exact existing IDs; omitted
+`--instances` is an optional comma-separated list of exact existing IDs. Omitted
 means every instance. Nonempty unique choices are required. JSON/CSV output is
-canonicalized to layout order, not selection order. `--format` is `json` or `csv`;
-omit `--output` for stdout. Outputs must be new files; existing files and symlinks
+canonicalized to layout order, not selection order. `--format` is `json` or `csv`.
+Omit `--output` for stdout. Outputs must be new files. Existing files and symlinks
 are not replaced. Inputs must be regular local UTF-8 layout JSON files within
 3000000 bytes. Original files remain unchanged. Invalid options, input, units,
 geometry or selection fail with nonzero status and a JSON stderr error before
 any output is written. No paths inside the input are followed or fetched.
 
-The npm alias is `npm run reference-area -- --input <layout> ...`; it uses the
+The npm alias is `npm run reference-area -- --input <layout> ...`. It uses the
 same dependency-free Node command and does not install packages.
 
 ## API, identities and measurement semantics
@@ -112,25 +112,25 @@ in `adapter/reference-surface-area.mjs`. It returns
 - Per-part original source SHA-256, format/units, selected OBJ part or GLB node
   IDs where applicable, normalized placement and combined triangle range
 - `triangle_sum_area_mm2`, `triangle_sum_area_m2`, `surface_centroid_mm` and
-  `triangle_count`; source import losses remain visible
+  `triangle_count`. Source import losses remain visible
 - Explicit `physical_authority: false`, qualification and limitations
 - `exports.json`, the report without its exports wrapper, and `exports.csv`
 
 Area is half the magnitude of the cross product of each placed triangle's two
 edge vectors. The surface centroid weights each triangle's vertex-average
-centroid by that area. Compensated sums reduce accumulation loss; they do not
-correct input accuracy or coordinate precision. Uniform scale squares area;
-rotation and translation preserve it mathematically. Calculations use actual
+centroid by that area. Compensated sums reduce accumulation loss. They do not
+correct input accuracy or coordinate precision. Uniform scale squares area.
+Rotation and translation preserve it mathematically. Calculations use actual
 placed coordinates, so tiny geometry at large translations can lose precision.
-Degenerate input and collapsed placed triangles reject through the composer;
-nonpositive or nonfinite measured area also rejects. There is no guessed area,
+Degenerate input and collapsed placed triangles reject through the composer.
+Nonpositive or nonfinite measured area also rejects. There is no guessed area,
 repair, tolerance or numerical accuracy guarantee.
 
 CSV has one row per chosen instance, with layout/geometry/source identities,
 source format/units, triangle count, mm²/m² area, centroid XYZ and the false
 physical-authority flag. It has no total row to double-count accidentally: sum
 the area column for the chosen total, allowing ordinary floating-point rounding.
-Cells contain validated identifiers, hashes, numbers and fixed literals; source
+Cells contain validated identifiers, hashes, numbers and fixed literals. Source
 names are retained only in JSON. The read-only CSV cannot be applied as an
 editable placement table.
 
@@ -138,8 +138,8 @@ Digests identify data and do not certify accuracy. Binding covers the **entire**
 layout, including unchosen references. Even a source-comment change can change
 layout identity without changing area/geometry. The report does not auto-update.
 Original sources and their editable placements travel in saved layout JSON,
-not in this report. For rendered views use the existing SVG drawing workflow;
-for actual model edits continue with the reference-layout operator.
+not in this report. For rendered views use the existing SVG drawing workflow.
+For actual model edits continue with the reference-layout operator.
 
 ## Product rationale and verified scope
 

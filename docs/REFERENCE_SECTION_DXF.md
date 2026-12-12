@@ -4,7 +4,7 @@ Export the last applied reference geometry as a 2D ASCII DXF drawing, with actua
 millimetre coordinates and one independently selectable layer per layout instance.
 This helps a designer reuse a model's measured slice in another drawing editor
 without tracing an auto-fitted SVG. The editable layout and section JSON remain
-the source and full observation record; DXF is a derived digital sibling.
+the source and full observation record. DXF is a derived digital sibling.
 
 ## Operator
 
@@ -15,10 +15,10 @@ Run `node bin/moonmold-operator.mjs --workspace "$PWD" --port 4193`, open
 1. Apply any placement edits first.
 2. Under **Export a placed cross-section for CAD**, choose Z and 25 mm.
 3. **Calculate section and DXF**. The example produces eleven independent line
-   segments and one point contact. One coplanar sheet is omitted; the instance
+   segments and one point contact. One coplanar sheet is omitted. The instance
    above the plane is empty. Both still have layers and metadata.
 4. Save **Download section DXF** and **Download section JSON**. SVG previews the
-   observation; CSV is useful for numeric inspection. Save editable layout to
+   observation. CSV is useful for numeric inspection. Save editable layout to
    retain the original sources and placement recipes.
 5. Open/import the DXF in a drawing editor. It declares millimetres, but confirm
    the destination editor's import scale. Hide/select an instance's `MM_01_...`
@@ -51,28 +51,28 @@ node bin/moonmold-reference-mesh.mjs --input fixtures/reference-section-cube.obj
 
 `POST /api/reference-layout/section` accepts exactly `{layout, plane}`, where
 `layout` is a portable `moonmold.reference-layout.v1` document and `plane` is
-`{"axis":"z","position_mm":25}`. Axis must be lowercase x/y/z; position must be
+`{"axis":"z","position_mm":25}`. Axis must be lowercase x/y/z. Position must be
 finite and within ±1e9 mm. The response is the existing
 `moonmold.reference-layout-section.v1`, with additional `exports.dxf` text.
 The layout validates completely before computing observations. Request JSON is
-limited to 3100000 bytes; existing layout/source/geometry limits still apply.
+limited to 3100000 bytes. Existing layout/source/geometry limits still apply.
 Invalid input returns HTTP 400 without changing any scene or file. The existing
 single-mesh section endpoint likewise returns DXF in its exports.
 
 ## Format, coordinates and lineage
 
 - ASCII DXF AutoCAD 2000 (`AC1015`), CRLF, explicit `$INSUNITS=4` (millimetres),
-  decimal length display. Full JavaScript numeric precision is written; display
+  decimal length display. Full JavaScript numeric precision is written. Display
   precision does not round entity geometry.
-- X-normal sections project world Y/Z to DXF X/Y. Y-normal sections use X/Z;
+- X-normal sections project world Y/Z to DXF X/Y. Y-normal sections use X/Z.
   Z-normal sections use X/Y. DXF Z is always zero. There is no auto-fit, translation
   to the page, axis reflection, scale conversion or unit guessing. The original
   plane coordinate is in metadata and section JSON, not the flattened Z values.
-- Each finite section segment becomes one `LINE`; each contact becomes one
+- Each finite section segment becomes one `LINE`. Each contact becomes one
   `POINT`. There are no contours, closed polylines, dimensions, hatches or fills.
-  Point appearance depends on the reader; point entities retain numeric positions.
+  Point appearance depends on the reader. Point entities retain numeric positions.
 - Layer names are `MM_<two-digit ordinal>_<instance ID>`, replacing non-ASCII
-  letters/digits/underscore/dash with underscores and truncating the result to
+  letters/digits/`_`/dash with `_` characters and truncating the result to
   31 characters. Ordinals follow layout order and prevent collisions after
   truncation, punctuation conversion or case folding. A single reference uses
   `MM_01_reference`. Empty and coplanar-only instances still have layers.

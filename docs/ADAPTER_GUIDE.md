@@ -7,7 +7,7 @@ tools: `moonmold_semantic_operation` for bounded scene operations and
 `moonmold_live_building` for a complete plan-to-Blender artifact run. Neither
 surface exposes Blender Python, shell, eval, arbitrary operators, arbitrary
 file reads, arbitrary URLs, or physical devices. The live tool selects the
-fixed audited bridge itself; request data cannot replace or extend it.
+fixed audited bridge itself. Request data cannot replace or extend it.
 
 The semantic methods are capability discovery, model creation, box/cylinder
 creation, transform, material assignment, boolean subtraction, validation, and
@@ -16,16 +16,16 @@ well as script-like names.
 
 Each request carries:
 
-- project, session, model, request, and idempotency identities;
-- expected scene-parent digest;
-- an explicitly declared canonical absolute workspace root;
-- a bounded duration no greater than 120 seconds;
-- digital authority class;
+- project, session, model, request, and idempotency identities.
+- expected scene-parent digest.
+- an explicitly declared canonical absolute workspace root.
+- a bounded duration no greater than 120 seconds.
+- digital authority class.
 - semantic method and exact typed parameters.
 
 Receipts carry before/after digest, changed object identities, warnings, output
 hashes with `moonsuite://` logical URIs, validation, outcome, and recovery
-lineage. Identical completed duplicates are no-ops; a conflicting duplicate or
+lineage. Identical completed duplicates are no-ops. A conflicting duplicate or
 stale parent fails before mutation.
 
 ## Running the reference adapter
@@ -42,7 +42,7 @@ Send newline-delimited JSON-RPC 2.0 messages over stdin. `initialize`,
 The qualified workspace runtime is Blender 4.5.11 LTS, discovered through
 `tools/blender/runtime-manifest.json` below the explicitly configured tool
 workspace. Environment overrides are explicit (`BLENDER_BIN` or
-`MOONMOLD_BLENDER`); otherwise discovery does not search arbitrary host paths.
+`MOONMOLD_BLENDER`). Otherwise discovery does not search arbitrary host paths.
 Capability discovery reports executable, version, source, scene digest, and
 whether the live surface is available.
 
@@ -57,4 +57,4 @@ acceptance. An explicit live request can never silently substitute mock output.
 Semantic requests outside the declared deadline range fail at validation. The
 Blender child process has a bounded deadline and is terminated on timeout or
 MCP cancellation. `notifications/cancelled` is accepted while other requests
-remain serviceable; cancelled work cannot produce an accepted receipt.
+remain serviceable. Cancelled work cannot produce an accepted receipt.

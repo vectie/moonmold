@@ -17,7 +17,7 @@ that every required field has a property declaration.
 
 The first adapter constructor accepted a `blender` backend label while still
 running the reference state machine. That was removed. Live Blender requests
-now fail visibly with `backend-unavailable`; capability discovery reports the
+now fail visibly with `backend-unavailable`. Capability discovery reports the
 actual executable/version state and the evidence class.
 
 ### Output receipts exposed host paths
@@ -68,10 +68,10 @@ provenance before modeling begins.
 - No rendered 3D viewport or reference-image overlay exists until MoonDesk and
   the embedded browser integrate this track.
 - The CLI has no integrated 3D viewport, reference overlay, or side-by-side
-  visual comparison; these belong in MoonDesk's embedded-browser journey.
+  visual comparison. These belong in MoonDesk's embedded-browser journey.
 - Mesh topology, normals, manifold state, physics, and fabrication fitness are
   not yet promotion gates. STL output remains a manufacturing candidate only.
-- CLI inputs are JSON fixtures; a user-friendly intent editor, reference
+- CLI inputs are JSON fixtures. A user-friendly intent editor, reference
   picker, progress display, “Why blocked?” explanation, and visual comparison
   belong in the combined MoonDesk journey.
 - Validation warnings are structured but not yet rendered with user/operator/

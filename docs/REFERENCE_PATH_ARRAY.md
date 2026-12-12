@@ -12,7 +12,7 @@ align it to path tangents.
 2. Load `fixtures/reference-array-seed.layout.json` and select `panel`.
 3. In **Repeat along a polyline**, enter
    `[[0,0,0],[30,0,0],[30,0,70]]` and a total count of `5`.
-4. Choose **Place along path**. The selected instance moves to the first point;
+4. Choose **Place along path**. The selected instance moves to the first point.
    four independent copies are appended. Placement origins are at
    `(0,0,0)`, `(25,0,0)`, `(30,0,20)`, `(30,0,45)`, `(30,0,70)`.
 5. Inspect the common preview, edit any individual copy, and save the editable
@@ -22,7 +22,7 @@ Coordinates specify the instance translation origin after existing scale,
 rotation and optional centering/grounding, not a bounding-box corner. Distance
 is measured along the path, so the straight-line distance across a corner can
 be less than the interval. Both endpoints are included. A closed loop may be
-entered by repeating the first point at the end; both endpoint placements
+entered by repeating the first point at the end. Both endpoint placements
 then overlap intentionally.
 
 ## CLI
@@ -37,7 +37,7 @@ node bin/moonmold-reference-path-array.mjs \
 ```
 
 The default output is the normal editable layout. `--format json` includes the
-placement samples and parent layout digest; `obj` and `stl` provide the existing
+placement samples and parent layout digest. `obj` and `stl` provide the existing
 derived geometry outputs. Output files use exclusive creation and will not
 overwrite an existing file.
 
@@ -54,4 +54,4 @@ This is digital reference placement. It does not check collisions, establish
 watertightness, qualify Blender output or authorize engineering/manufacturing.
 Focused Node tests exercise real operator HTTP and the served page's handlers
 using DOM/canvas doubles. A graphical browser and complete release gates were
-not run; previous blocked and unrun gates remain blocking.
+not run. Previous blocked and unrun gates remain blocking.

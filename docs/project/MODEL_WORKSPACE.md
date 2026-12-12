@@ -42,9 +42,9 @@ not runtime dependencies.
 ## Verification on 2026-11-23
 
 - Full Node suite: 556 passed, 2 pre-existing opt-in skips, 0 failures.
-- Core MoonBit tests: 18 per wasm/wasm-gc/JS target, 21 native, all passed;
+- Core MoonBit tests: 18 per wasm/wasm-gc/JS target, 21 native, all passed.
   all-target checks and interface generation passed.
-- Rabbita UI: 75 JS tests passed; all-target check and production build passed.
+- Rabbita UI: 75 JS tests passed. All-target check and production build passed.
   Existing MoonBit deprecation warnings remain. Generated public interfaces
   are unchanged.
 - Focused final viewer/profile/revolution checks: 22 passed. Viewer checks
@@ -54,7 +54,7 @@ not runtime dependencies.
   side view, source visibility, exploded view, inline vertex measurement,
   layout download, failed-open recovery, profile height revision, a revolved
   collar, standalone STL import and the advanced operations page. A hidden
-  390 × 844 browser surface verified the stacked mobile layout; temporary
+  390 × 844 browser surface verified the stacked mobile layout. Temporary
   viewport overrides were reset.
 - Camera/visibility tests kept layout identity
   `be636b8adbec65b449f853da895caa1899b5179c66ff9331ef1e00b1ed85a1aa`

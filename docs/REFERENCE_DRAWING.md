@@ -20,14 +20,14 @@ base, a rotated block authored in cm, and a small stop. Overall bounds are
 3. Select `raised-block`. Align its Y minimum to `base` Y maximum with a 5 mm
    offset. Prepare another drawing: Y now spans 145 mm. The original source
    hashes remain the same, while layout and geometry identities change.
-4. Save editable layout JSON as well. Reopen it and prepare the drawing again;
+4. Save editable layout JSON as well. Reopen it and prepare the drawing again.
    unchanged inputs yield identical SVG bytes.
 
 New placement edits clear drawing links immediately and disable preparation
 until applied or discarded by selecting a placement. New composed layouts and
 removing the last instance also clear drawing links. Repeated clicks while busy
 are ignored. Failed export keeps the last valid drawing for that same applied
-layout; a mismatched response is rejected. No server persistence or provider
+layout. A mismatched response is rejected. No server persistence or provider
 execution is involved. Save files before closing the page.
 
 ## CLI and API
@@ -40,7 +40,7 @@ node bin/moonmold-reference-drawing.mjs --input fixtures/reference-drawing.layou
 ```
 
 `svg` is the default format. Omit `--output` for stdout. Output paths must not
-exist; existing files are not overwritten. Inputs must be strict UTF-8 JSON
+exist. Existing files are not overwritten. Inputs must be strict UTF-8 JSON
 within the existing 3000000-byte saved-layout limit. Unknown or duplicate flags
 and unsupported output formats reject.
 
@@ -48,7 +48,7 @@ and unsupported output formats reject.
 `moonmold.reference-layout.v1` manifest, not precomputed meshes or filesystem
 paths. It returns `moonmold.reference-layout-drawing.v1` with an `exports.svg`
 string. Invalid layouts return HTTP 400 with existing composer diagnostics.
-The CLI's JSON format omits the SVG string; the SVG's `<metadata>` contains this
+The CLI's JSON format omits the SVG string. The SVG's `<metadata>` contains this
 same report. No new semantic operation, build receipt or approval is created.
 
 ## Projection and dimensions
@@ -83,13 +83,13 @@ combined and per-instance bounds, original source hashes/formats/units, normaliz
 transforms, source-loss notes, edge/dot counts, GLB/OBJ selection provenance,
 view mappings and explicit `physical_authority: false`.
 
-SVG display coordinates are rounded to six decimal places in fitted sheet units;
-numeric dimension labels use nine significant digits. Exact double-precision
+SVG display coordinates are rounded to six decimal places in fitted sheet units.
+Numeric dimension labels use nine significant digits. Exact double-precision
 bounds and view mappings remain in metadata. Common scale is at most limited by
-the existing coordinate precision; very small projected details can disappear.
+the existing coordinate precision. Very small projected details can disappear.
 
 Projection removes depth, and overlapping lines say nothing about contact or
-clearance. Instance colors are identification only; source materials, shading
+clearance. Instance colors are identification only. Source materials, shading
 and textures are absent. The SVG lacks original bytes required to reopen an
 editable layout. It is an unqualified reference drawing, with no live Blender,
 engineering, solid, manufacturing or physical-readiness claim.

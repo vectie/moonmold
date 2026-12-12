@@ -12,9 +12,9 @@ node bin/moonmold-reference-snap.mjs \
 ```
 
 The selected cm-source panel is already scaled 1.5, rotated 90 degrees around Z,
-and centered/grounded. A is [130,-25,5] mm; fixed stand B is [10,20,40] mm. The
+and centered/grounded. A is [130,-25,5] mm. Fixed stand B is [10,20,40] mm. The
 result puts A at [15,10,42] mm. Translation changes from [100,20,5] to
-[-15,55,42]; the stand and every original embedded source remain unchanged.
+[-15,55,42]. The stand and every original embedded source remain unchanged.
 Reopen snapped.layout.json with the existing reference-layout operator to edit.
 
 `--format layout` (default) saves editable original sources and placement recipes.
@@ -28,7 +28,7 @@ Both vertex indices are zero-based local indices in the current imported and
 part/node-selected order (not OBJ one-based indices). Use existing measurement
 and composition reports to inspect them. `--expect-layout-sha256` and
 `--expect-geometry-sha256` must be supplied together to bind choices to an earlier
-inspection; omitting both binds them to the current input file. Changed source
+inspection. Omitting both binds them to the current input file. Changed source
 bytes or placements invalidate supplied identities.
 
 The reusable API is `snapReferenceLayout` in `adapter/reference-snap.mjs`:
@@ -40,7 +40,7 @@ snapReferenceLayout({ layout, endpoint_a: { instance_id, vertex_index },
 ```
 
 A and B must belong to different instances. Offset requires exactly three finite
-numbers within ±1e9; existing composition limits apply to final translations and
+numbers within ±1e9. Existing composition limits apply to final translations and
 coordinates. Unknown fields, missing/invalid indices, stale identities and
 unrepresentable placements fail without mutating the input.
 
@@ -48,8 +48,8 @@ Only A's translation changes. Sources, units, selections, scale, Euler rotation,
 center/ground preference, and all other placements remain editable. A numerical
 floor of 16 machine epsilons times the largest of 1, desired/current endpoint
 coordinate and old translation magnitude suppresses each sub-precision delta.
-The report records requested and applied deltas, floor and achieved residual;
-this prevents repeat-click drift and is not a physical tolerance guarantee.
+The report records requested and applied deltas, floor and achieved residual.
+This prevents repeat-click drift and is not a physical tolerance guarantee.
 
 This CLI/API workflow adds no operator button or HTTP route. It does not rotate
 to fit, weld, constrain future edits, infer surface contact, test collision or

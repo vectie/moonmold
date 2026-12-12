@@ -15,19 +15,19 @@ general parametric CAD, engineering qualification or fabrication authority.
    Advanced JSON remains available for values the form cannot show losslessly.
 2. Freeze the brief **before** executing the new design or change. Its exact
    reference is added to subsequent operation references. A changed brief needs
-   a new revision; an existing revision is never overwritten.
+   a new revision. An existing revision is never overwritten.
 3. Create a model, validate and execute the **Add box** operation using object
    ID `primary-mass`, and set its width/depth/height to the frozen dimensions.
    Use **Add cylinder** to add `support-cylinder` with explicit `radiusMm`,
-   `heightMm` and integer `sides` (8–256); edit the object ID to add more shapes.
+   `heightMm` and integer `sides` (8–256). Edit the object ID to add more shapes.
    To make the primary object a cylinder instead, use `primary-mass` and set the
    frozen brief width/depth to twice its radius and height to its height. These
    are nominal dimensions, not the inscribed polygon's axis-aligned bounds.
    Optional declared primitive translations and material tags are supported. Validation
-   and execution remain distinct; the operator does not execute automatically.
+   and execution remain distinct. The operator does not execute automatically.
 4. Choose **Presentation**, validate and execute its immutable representation
    export, then prepare the digital delivery package. This packages the selected
-   real execution attempt rather than treating a validation receipt as a build.
+   real execution attempt instead of treating a validation receipt as a build.
 5. Download and inspect the editable source, OBJ, SVG, brief and reports. The
    bundle is a portable JSON envelope containing every file's UTF-8 text, manifest,
    SHA-256 and reviews. Individual files have direct attachment downloads.
@@ -52,26 +52,26 @@ general parametric CAD, engineering qualification or fabrication authority.
   Re-declaring a primitive replaces its kind/dimensions/sides and resets translation/material.
   Create-model resets that model's object collection.
 - Idempotent no-op attempts remain in provenance but are not applied again to
-  geometry; replaying a completed box does not reset a later translation or
+  geometry. Replaying a completed box does not reset a later translation or
   establish a new design revision. Package construction selects an applied
-  presentation export; replaying an earlier export key cannot bind later
+  presentation export. Replaying an earlier export key cannot bind later
   geometry to that earlier receipt. Retrying the original durable attempt remains
   supported because it returns its original applied receipt.
 - Geometry dimensions and translations are always millimeters, as declared by
   the semantic parameter names. Scene units may be mm, cm or m. OBJ numbers are
-  divided by 1, 10 or 1000 respectively; the importer must be configured to those
+  divided by 1, 10 or 1000 respectively. The importer must be configured to those
   units because OBJ itself has no universal unit metadata.
 - Only z-up-right-handed is supported by this renderer. There is no silent
   coordinate conversion. Other frames and booleans return a specific
-  unsupported-delivery error; their native evidence remains available.
+  unsupported-delivery error. Their native evidence remains available.
 - Boxes are centered on their translation. OBJ contains eight vertices and six
-  outward-oriented quad faces per box. Overlapping boxes are separate solids;
+  outward-oriented quad faces per box. Overlapping boxes are separate solids.
   they are not fused, collision-checked or manifold-qualified.
 - Cylinders are centered on their translation, with axis +Z. An N-sided cylinder
   has two rings of N vertices, starting at +X and proceeding counterclockwise
   viewed from +Z. It exports N outward quad side faces and two outward ngon caps.
   Sides is required, never defaulted by the renderer. Flat polygon facets
-  approximate a circular cylinder; no smooth normals or analytic CAD surface
+  approximate a circular cylinder. No smooth normals or analytic CAD surface
   are exported. Ring vertices lie at the nominal radius. The maximum radial
   deviation of an edge midpoint is `radius * (1 - cos(pi / sides))` millimeters,
   retained per cylinder in the loss report. It is not a physical tolerance claim.
@@ -111,14 +111,14 @@ The host verifies the package ID against its manifest, the exact manifest digest
 all eight member byte lengths/digests, source and brief member bindings, and the
 retained native receipt before returning these fields. The UI retains the package,
 manifest, brief and per-report digest labels and checks per-report binding before
-rendering. All content is escaped text; no SVG or HTML is inserted into the page.
+rendering. All content is escaped text. No SVG or HTML is inserted into the page.
 The separate preview/download and named-review actions retain their existing scope.
 
 Interpretation accepts only the existing v1 report contracts. Each report is limited
 to the exact recursively typed historical field shapes, including native execution
 receipt/result fields, `ValidationFinding` severity strings (`Info`, `Warning`,
 `Error`), boolean acceptance, finding arrays, and closed primitive/tessellation
-records. Legacy validation has no cylinder extension fields; the cylinder variant
+records. Legacy validation has no cylinder extension fields. The cylinder variant
 requires `cylinder_count`, `object_count`, and `bounds_scope` together, correctly
 typed. Unknown nested fields, partial variants and coerced identities are unavailable.
 The reader renders recorded findings without deriving an acceptance decision.
@@ -130,8 +130,8 @@ unsupported, or over those limits shows **Interpretation unavailable**, with its
 exact download still available. It is never partially truncated or treated as a
 passed check. Missing or altered members instead reject the whole package read
 and download through existing integrity checks. Historical reads remain historical
-after scene edits. Selection requests use generation and exact identity guards;
-late callbacks cannot replace the selected report. Refresh retries the same ID.
+after scene edits. Selection requests use generation and exact identity guards.
+Late callbacks cannot replace the selected report. Refresh retries the same ID.
 
 Reading, refreshing and opening reports do not write packages, reviews, scene,
 journal, geometry, or a new report schema. Named review remains a separate action.
@@ -139,7 +139,7 @@ The committed `fixtures/reader-workspace` is the synthetic native R29 material
 fixture, copied byte-for-byte for reproducible read tests. It is not new native
 execution or customer evidence. `adapter/delivery-reader.test.mjs` uses real loopback
 HTTP and can emit snapshots for the compiled UI bridge with
-`MOONMOLD_READER_EVIDENCE_DIR`; the bridge receives them in
+`MOONMOLD_READER_EVIDENCE_DIR`. The bridge receives them in
 `MOONMOLD_READER_HOST_FIXTURE`.
 
 - `POST /api/delivery/brief` with `{brief}` returns `{reference,digest,brief}`.
@@ -151,7 +151,7 @@ HTTP and can emit snapshots for the compiled UI bridge with
 - `GET /api/delivery/<package_id>/bundle` downloads the immutable unreviewed JSON
   bundle. After review, the projection's download URL instead selects
   `/api/delivery/<package_id>/reviewed/<review_sha256>`, which downloads the exact
-  named review alongside the frozen manifest/files. Later reviews use new URLs;
+  named review alongside the frozen manifest/files. Later reviews use new URLs.
   neither a later decision nor a changed model rewrites an earlier download.
 - `GET /api/delivery/<package_id>/file/<filename>` downloads a listed member.
 - `POST /api/review` accepts optional paired `delivery_id`/`delivery_digest`

@@ -40,10 +40,10 @@ labelled Blender evidence.
 
 ## Pack and adapter contract
 
-`pack.json` is the installable product boundary. Public operations remain
-semantic and typed; no shell, arbitrary Python, expression or URL execution is
-part of the pack API. MoonFlow dispatches operations, MoonClaw reasons when
-needed, and the pack’s Rabbita application projects its operator state.
+`pack.json` is the installable product boundary. Public operations stay semantic
+and typed, and no shell, arbitrary Python, expression, or URL execution is part
+of the pack API. MoonFlow dispatches operations, MoonClaw reasons when needed,
+and the pack's Rabbita application projects its operator state.
 
 ## Authority and evidence
 
@@ -65,7 +65,7 @@ npm run demo:transfer
 ## Release gates and next milestones
 
 - Connect the fixed Blender provider to the MoonBit adapter only after live
-  qualification; never relabel mock output.
+  qualification, and never relabel mock output.
 - Expand beyond primitive/building procedures without adding arbitrary code
   execution.
 - Exercise interrupted-provider recovery and concurrent-writer exclusion in a

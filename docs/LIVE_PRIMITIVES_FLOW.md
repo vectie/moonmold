@@ -51,31 +51,31 @@ never silently removed or retried.
 
 The export's private npm package has a fixed `files` allowlist, no dependencies or
 install lifecycle, and an explicit local bin. Root product npm metadata is left
-unchanged. Local packing is separate from npm installation or publishing; neither
+unchanged. Local packing is separate from npm installation or publishing. Neither
 is implied by the MoonPack or runtime receipts.
 
 The generic registry retains immutable0.2.0 and0.3.0 version roots, but has one
 active default pointer per pack ID. Opting into0.3.0 explicitly changes that
-default. Old pinned graphs/requests/catalogs retain their exact0.2.0 binding;
-the active pointer must not be substituted for a stored exact version. Rollback
+default. Old pinned graphs/requests/catalogs retain their exact0.2.0 binding.
+The active pointer must not be substituted for a stored exact version. Rollback
 is explicit. Generic deactivation removes only the active pointer and preserves
 both installed versions, the separately installed runtime and all model/run
-evidence. Runtime payload cleanup is a separate operation; these scripts perform
+evidence. Runtime payload cleanup is a separate operation. These scripts perform
 no cleanup and never touch generated model/run artifacts.
 
 ## Narrow contract
 
 - Input: `moonmold/primitive-building-plan@1.0.0`, with the explicit serialized
   `moonmold-building-plan-v1` subset defined in its JSON Schema
-- Two to 32 boxes/cylinders, mm, z-up-right-handed; positive dimensions
-  0.001..1,000,000 mm; positions within ±1,000,000 mm; cylinders 8..256 sides
-- Explicit synthetic or supplied dimensions and nonempty unknowns; no reference
+- Two to 32 boxes/cylinders, mm, z-up-right-handed. Positive dimensions
+  0.001..1,000,000 mm, positions within ±1,000,000 mm, cylinders 8..256 sides
+- Explicit synthetic or supplied dimensions and nonempty unknowns. No reference
   URL/image intake, arbitrary intent, script, expression, device or shell surface
 - Output: `moonmold/primitive-building-result@1.0.0`, containing a Blender scene,
   GLB mesh, STL candidate and PNG references and the bridge-manifest hash
 - Workspace mutation / digital artifact only. No physics, structural,
   pressure-vessel, manufacturing, fabrication or physical authority
-- `supports_reconcile=true`, `supports_cancel=false`; 1..120,000 ms product limit
+- `supports_reconcile=true`, `supports_cancel=false`. 1..120,000 ms product limit
 
 The public result intentionally avoids labeling a primitive mesh as a validated
 engineering or simulation model. Product acceptance means the product verified
@@ -86,14 +86,14 @@ its digital evidence, not independent or human acceptance.
 Use `node bin/moonmold.mjs live-flow` with one of these subcommands:
 
 - `probe --workspace W --request R --result S --artifact D`: explicitly perform a
-  bounded bootstrap test with the exact live request contract; never mock
+  bounded bootstrap test with the exact live request contract. Never mock
 - `health --workspace W --request R --result S --artifact D --evidence E --health H`:
   verify the completed probe, hash real executable/version/fixed bridge/product
   sources and all probe outputs, then emit a real ten-minute observation
 - `execute --workspace W --request R --result S --artifact D --health H`: verify
   exact health evidence bytes, current runtime/source identity and fresh probe
   before executing or replaying
-- `reconcile --workspace W --request R --result S --artifact D`: inspect only;
+- `reconcile --workspace W --request R --result S --artifact D`: inspect only.
   completed, failed, interrupted-or-running or absent. Conflicting bytes are
   rejected. This does not rerun Blender and needs no healthy runtime to read
   already-produced artifacts
@@ -104,7 +104,7 @@ Use `node bin/moonmold.mjs live-flow` with one of these subcommands:
 
 The CLI does not discover an arbitrary PATH Blender. An owner supplies the
 existing supported runtime selection, such as the documented process-local
-`BLENDER_BIN`. Probe execution has no authorization magic; the host/operator must
+`BLENDER_BIN`. Probe execution has no authorization magic. The host/operator must
 already possess permission to run that bounded digital test.
 
 Health includes a real hash and an actual observation. It is explicitly
@@ -131,7 +131,7 @@ rehash every retained file. Failed attempts retain any partial files with their
 hashes and an error kind. A process interrupted after start remains ambiguous and
 cannot be silently rerun, even when some or all output files exist. No PID-based
 claim of running vs crashed is made. An operator must reconcile/review and grant a
-new attempt if needed; this boundary does not invent that authority.
+new attempt if needed. This boundary does not invent that authority.
 
 Output references are confined to the same workspace and reject traversal and
 symlink redirects. JSON is not a transfer of its binary references. A consumer
@@ -143,7 +143,7 @@ set with its hashes through the host's existing artifact transfer mechanism.
 The existing v3 Flow driver supports executor → product attestor → immutable
 final snapshot → independent reviewer. Its expected independent contract is
 `moonflow.acceptance-review-request.v1` producing `moonflow.acceptance-review.v1`.
-The current MoonBook producer still emits `moonclaw flow-adapter review`; that
+The current MoonBook producer still emits `moonclaw flow-adapter review`. That
 public command is retired and fails before model/provider execution. There is no
 supported replacement producing this same criterion-review contract in the
 inspected source. Generic capability and agent-goal receipts are not substitutes.

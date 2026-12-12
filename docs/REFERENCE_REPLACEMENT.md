@@ -13,7 +13,7 @@ Start `node bin/moonmold-operator.mjs --workspace "$PWD" --port 4193` and open
 
 1. Open your saved layout and apply any pending placement edits.
 2. In **Replace embedded source with a revised file**, choose the instance IDs.
-   The current instance is selected initially; Ctrl/Command selects several.
+   The current instance is selected initially. Ctrl/Command selects several.
    Selecting a different placement resets this target list to that placement.
 3. Choose the revised OBJ/STL/PLY and its original units. The whole new file
    replaces any previous named-part/GLB-node selection. The CLI/API also support
@@ -26,7 +26,7 @@ Start `node bin/moonmold-operator.mjs --workspace "$PWD" --port 4193` and open
    leaves the last successful layout, preview and downloads available.
 
 Only one request runs at a time. Replacement is disabled until pending placement
-edits are applied. Layouts are in-memory; save before closing. Keep the previous
+edits are applied. Layouts are in-memory. Save before closing. Keep the previous
 layout separately to return to its original sources after closing. The workbench
 supports bounded [session Undo/Redo](REFERENCE_LAYOUT_HISTORY.md), including
 original-source restoration. It does not persist history to the
@@ -48,7 +48,7 @@ node bin/moonmold-reference-drawing.mjs --input revised.layout.json --output rev
 [70, -60, 5] to [130, 100, 5] mm. `right` keeps scale 0.5 and 180° Z rotation,
 spanning approximately [-90, -5, 2] to [-50, 10, 2] mm. The third panel stays
 at [0, 100, 0] to [60, 140, 0] mm. Whole-layout dimensions are 220 × 200 × 5 mm.
-The two selected originals carried `part_ids: ["object-1"]`; these are deliberately
+The two selected originals carried `part_ids: ["object-1"]`. These are deliberately
 removed because this new file's entire geometry was requested.
 
 `--format` accepts `layout` (default), `json` (composition plus replacement
@@ -56,9 +56,9 @@ report), `obj` or `stl`. Omit `--output` for stdout. Files must be new: an exist
 output, including the input file, is never overwritten.
 
 The CLI accepts OBJ, ASCII/binary STL, ASCII/binary PLY and bounded static GLB.
-Extension selects the format; `--input-format` overrides it. Units must be
+Extension selects the format. `--input-format` overrides it. Units must be
 explicit. GLB requires `--units m`, using its existing metres/Y-up to mm/Z-up
-mapping. `--parts object-1,group-2` selects occurrences in the new OBJ;
+mapping. `--parts object-1,group-2` selects occurrences in the new OBJ.
 `--nodes 0,2` selects mesh-node indices in the new GLB. Without these flags, all
 supported geometry from the new file is used. Old selection indices are never
 inherited. Selections apply identically to all requested targets. Make separate
@@ -86,9 +86,9 @@ normal composed layout and exports plus `replacement`, contract
 `moonmold.reference-source-replacement.v1`. It records parent and resulting
 layout/geometry SHA-256, changed IDs in layout order, preserved transforms and
 before/after source identity, selection, placed bounds, counts and losses.
-Source digests hash exact original bytes; layout and geometry digests use the
+Source digests hash exact original bytes. Layout and geometry digests use the
 existing canonical contracts. Comment-only edits can change source/layout
-identity without changing geometry; changing declared units can change geometry
+identity without changing geometry. Changing declared units can change geometry
 while the source byte digest remains the same. Hashes are identity, not approval.
 
 The existing importer and composer enforce all input/selection/coordinate and
@@ -108,7 +108,7 @@ reapplies prior one-time alignment. Inspect and realign intentionally if needed.
 Source revisions do not preserve previous selection IDs, vertex indices,
 measurements, implicit relationships, or prior reports as current evidence.
 The inspection report includes source losses. Editable JSON retains the new
-original source, explicit units and recipe; OBJ/STL/GLB and SVG remain derived
+original source, explicit units and recipe. OBJ/STL/GLB and SVG remain derived
 outputs with their existing losses. Keep the editable source. This is reference
 editing, with no CAD constraints, topology repair, collision, engineering,
 manufacturing, acceptance, Blender qualification or physical authority.

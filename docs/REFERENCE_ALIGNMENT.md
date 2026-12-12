@@ -5,7 +5,7 @@ rotated/scaled bounds by hand. In `/reference-layout`, **Align selected placemen
 sets one world-axis minimum, center or maximum to another instance's bound plus
 a signed millimetre offset. Original sources, units, named OBJ selection, rotation,
 scale, grounding and other translation axes stay intact. Save and reopen the
-ordinary editable layout to continue work; no persistent dependency is created.
+ordinary editable layout to continue work. No persistent dependency is created.
 
 This is a Node-only reference editing tool. It does not alter semantic operations,
 call Blender, create a solid union or establish surface contact, collision freedom,
@@ -27,7 +27,7 @@ OBJ panel in cm, scaled 1.5 and rotated 90 degrees around Z, and a PLY stand in 
    is 40 mm. The scaled/rotated panel remains 60 × 90 mm in X/Y.
 2. Align its **Center** to the stand's **Center** on X, offset 0, then repeat on Y.
    Its final translation is `[40,50,45]` mm. The stand never moves.
-3. Save the editable layout and reopen it. Move either instance independently;
+3. Save the editable layout and reopen it. Move either instance independently.
    the other does not follow. Use Combined OBJ/STL for baked mm geometry.
 
 The reference chooser excludes the selected instance. Alignment is available with
@@ -46,7 +46,7 @@ node bin/moonmold-reference-layout.mjs --input aligned.layout.json --format obj 
 ```
 
 The default output is the reusable layout. `--format json` produces an inspection
-report with the alignment recipe; `obj` and `stl` emit derived geometry. Omit
+report with the alignment recipe. `obj` and `stl` emit derived geometry. Omit
 `--output` to use stdout. Output files must be new. Input is strict UTF-8 JSON with
 the existing 3000000-byte file limit. No paths, URLs or external sources are added
 to the portable layout contract.
@@ -66,11 +66,11 @@ to the portable layout contract.
 ```
 
 Replace the placeholder `layout` with a valid populated layout, such as the
-fixture. Both IDs must exist and differ. `axis` is `x`, `y` or `z`; each anchor is
+fixture. Both IDs must exist and differ. `axis` is `x`, `y` or `z`. Each anchor is
 `min`, `center` or `max`. The offset is required, finite and within ±1e9 mm.
 The response is the existing `moonmold.reference-layout-result.v1` plus an
 `alignment` operation record. Invalid requests return HTTP 400 with a useful
-message. Sources are embedded and recomposed in memory; server state is unchanged.
+message. Sources are embedded and recomposed in memory. Server state is unchanged.
 
 The translation formula is:
 
@@ -88,7 +88,7 @@ The operation record includes parent normalized layout SHA-256, both instance ID
 axis, anchors, requested offset, translation delta, before/reference/desired/after
 anchor positions, actual signed offset and residual. `residual_mm` is actual
 offset minus requested offset, so a tiny requested offset lost at large coordinates
-remains visible. IEEE double precision applies; zero residual is not a surface-
+remains visible. IEEE double precision applies. Zero residual is not a surface-
 contact proof. Save the inspection report if the operation recipe matters: the
 editable layout preserves the resulting transform, not an operation history.
 
@@ -96,7 +96,7 @@ The result preserves original source bytes, source units, hashes and selected OB
 face lineage. It uses axis-aligned bounds after unit conversion, scale, X/Y/Z
 rotation, optional center/ground and translation. Those bounds include all retained
 vertices, including unused ones. Named OBJ selection first removes unselected faces
-and unused vertices. A bounding face is not necessarily a model surface; a positive
+and unused vertices. A bounding face is not necessarily a model surface. A positive
 offset between chosen anchors is not a minimum distance between meshes.
 
 Existing limits remain: 16 instances, 400000 source bytes per instance, 2000000

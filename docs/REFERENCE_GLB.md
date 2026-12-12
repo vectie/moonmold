@@ -23,7 +23,7 @@ original sources, source units, selected OBJ parts and editable transforms.
 
 The GLB link describes the last successful applied layout. An applied edit,
 new import, reopen or removal clears it. Unapplied fields disable preparing a
-new GLB; the existing downloads continue to show the last applied revision.
+new GLB. The existing downloads continue to show the last applied revision.
 Failed exports preserve those successful downloads. Repeated export clicks are
 ignored while a request is running. No server-side file is created by this route.
 
@@ -34,8 +34,8 @@ node bin/moonmold-reference-layout.mjs --input fixtures/reference-layout.json --
 node bin/moonmold-reference-layout.mjs --input fixtures/reference-layout.json --format layout --output placed.layout.json
 ```
 
-The output file must be new. Without `--output`, GLB bytes go directly to stdout;
-redirect them to a file rather than displaying them in a terminal. `--format glb`
+The output file must be new. Without `--output`, GLB bytes go directly to stdout.
+Redirect them to a file instead of displaying them in a terminal. `--format glb`
 is for layouts and cannot be combined with section options. Existing layout,
 OBJ, STL, inspection and section formats remain available.
 
@@ -48,7 +48,7 @@ layout/source limits apply: 16 instances, 40000 combined vertices/triangles,
 2000000 compact layout bytes and 3000000 request/file bytes.
 
 The Node API is `exportReferenceLayoutGlb(layout)` in
-`adapter/reference-glb.mjs`; it returns a Buffer. It calls the existing composer
+`adapter/reference-glb.mjs`. It returns a Buffer. It calls the existing composer
 so import selection and placement order have a single implementation.
 
 ## Coordinates, identity and losses
@@ -56,11 +56,11 @@ so import selection and placement order have a single implementation.
 - glTF coordinates are right-handed, Y-up and in metres. MoonMold layout
   coordinates are in millimetres with Z as the grounding axis. The explicit
   conversion is `[x,y,z] mm -> [x,z,-y]/1000 m`. This is a proper rotation plus
-  unit conversion; face winding is retained. Source axes are never guessed.
+  unit conversion. Face winding is retained. Source axes are never guessed.
 - All placements are baked into each node's mesh positions. There is no added
   node transform, animation, CAD constraint or mesh welding. Coincident
   instances remain separate nodes. Nodes and meshes use the layout instance IDs.
-- Positions use IEEE float32; indices use unsigned 16-bit integers within the
+- Positions use IEEE float32. Indices use unsigned 16-bit integers within the
   existing 40000-vertex bound. Accessor bounds describe those stored float32
   values, including unreferenced vertices. Such vertices do not render.
 - The maximum Euclidean vertex-rounding difference, in mm, is reported per node
@@ -70,7 +70,7 @@ so import selection and placement order have a single implementation.
   large coordinates closer to the origin or choose OBJ to retain doubles.
 - `asset.extras.moonmold` records the `moonmold.reference-glb.v1` export contract,
   layout and pre-quantization geometry SHA-256, coordinate mapping, losses and
-  `physical_authority: false`. Hashes identify source data; they do not certify
+  `physical_authority: false`. Hashes identify source data. They do not certify
   geometry. The final file's own digest can be computed separately if needed.
 - `node.extras.moonmold` records the original byte SHA-256, source format/units,
   source and placed bounds, applied transform, selected OBJ parts when present,
@@ -78,7 +78,7 @@ so import selection and placement order have a single implementation.
   provenance are not embedded. Save the editable layout for replay.
 - One neutral, double-sided material replaces original styling. Materials,
   textures, supplied normals and OBJ object/group names do not survive this
-  presentation. No normals are emitted; glTF clients use flat shading. There
+  presentation. No normals are emitted. GlTF clients use flat shading. There
   are no external buffers, images, URIs or resources to fetch.
 
 The format follows the Khronos [glTF 2.0 specification](https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html),
@@ -92,9 +92,9 @@ editable layout outside downstream viewers.
 node --test adapter/reference-glb.test.mjs
 ```
 
-Tests independently decode GLB framing, accessors, float32 bounds and triangles;
-exercise mixed OBJ/STL/PLY, source units, placements, selected parts, precision
-loss, deterministic reopen, real CLI files/stdout and HTTP; and execute production
+Tests independently decode GLB framing, accessors, float32 bounds and triangles.
+Exercise mixed OBJ/STL/PLY, source units, placements, selected parts, precision
+loss, deterministic reopen, real CLI files/stdout and HTTP. And execute production
 page handlers with DOM/canvas doubles for edits, failures, repeated clicks and
 stale downloads. Test files are retained under `MOONMOLD_GLB_TEST_ROOT`, or a
 unique directory under the system temporary directory.

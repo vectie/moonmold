@@ -12,7 +12,7 @@ Run `node bin/moonmold-operator.mjs --workspace "$PWD" --port 4193`, then open
 `fixtures/reference-measurement.layout.json`. Under **Measure two placed vertices**,
 choose `triangle` for both endpoints, A local vertex `0`, B local vertex `1`, and
 click **Measure A to B**. The report reads X=3, Y=4, Z=0 and distance 5 mm. The
-wireframe draws a cyan A cross, pink B cross, and pink connecting line; labels
+wireframe draws a cyan A cross, pink B cross, and pink connecting line. Labels
 remain separate when the projected points coincide. Changing the view preserves
 the measurement. Hidden edges and endpoint markers are visible through geometry.
 
@@ -25,7 +25,7 @@ the imported vertex order **after optional OBJ part selection**, before concaten
 with other instances. They are not face indices, screen coordinates, weld IDs or
 the original OBJ's one-based indices. An OBJ part-selected report includes the
 corresponding zero-based original `source_vertex_index`. Retained unreferenced
-vertices can be measured; STL imports may repeat a vertex for each triangle.
+vertices can be measured. STL imports may repeat a vertex for each triangle.
 
 **Download vertex measurement report** writes a separate JSON observation. It
 does not change the saved layout schema, source bytes or placements. Save the
@@ -35,7 +35,7 @@ Changing either endpoint clears its prior report, overlay and download. Typing a
 placement change immediately clears measurement and disables measuring until
 the edit is applied or discarded by selecting a placement. Every successful
 composition, reopen, array, alignment, duplication or removal clears both endpoint
-choices. Re-select and measure the new revision; prior choices are never silently
+choices. Re-select and measure the new revision. Prior choices are never silently
 rebound to replacement source or newly compacted part vertex order. Failed
 measurement produces no downloadable report. Failed layout edits retain the
 last successfully composed geometry, as in the existing editor.
@@ -50,7 +50,7 @@ node bin/moonmold-reference-measure.mjs --input fixtures/reference-measurement.l
 ```
 
 Omitting `--output` prints JSON. The output file must not already exist. Indices
-are decimal nonnegative integers; bad flags, duplicate flags, unknown instances,
+are decimal nonnegative integers. Bad flags, duplicate flags, unknown instances,
 out-of-range indices, invalid UTF-8 and files over 3000000 bytes reject. No mesh
 export or modified layout is produced by this command.
 
@@ -78,10 +78,10 @@ layout SHA although the geometry SHA may stay the same.
 
 The illustrative layout must be replaced with a valid nonempty layout. Both
 expected hashes are required. Validation recomposes the layout through
-`composeReferenceLayout`; no independent transformation math is introduced.
+`composeReferenceLayout`. No independent transformation math is introduced.
 Endpoint coordinates are read at `part.vertex_range.start + vertex_index` in
 the composer's placed vertex array. Unknown fields and stale hashes fail with
-HTTP 400 and code `invalid-reference-measurement`; invalid layouts retain their
+HTTP 400 and code `invalid-reference-measurement`. Invalid layouts retain their
 existing layout validation error. The HTTP JSON body is limited to 3000000 bytes.
 
 The standalone `moonmold.reference-vertex-measurement.v1` report contains:

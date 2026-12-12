@@ -32,7 +32,7 @@ Open `http://127.0.0.1:4193/reference-layout`:
    Choose either island in the ordinary placement selector to highlight its
    wireframe and move, rotate, duplicate or remove it independently.
 5. Save **island recipe with originals**, **editable layout**, and **Inspection
-   report**. The recipe retains every original byte and applied placement; the
+   report**. The recipe retains every original byte and applied placement. The
    editable layout is the separated derivative. Further edits clear the recipe
    link, so save it before editing.
 6. **Undo layout change** reverses the split in one step. Redo restores it and
@@ -43,15 +43,15 @@ Open `http://127.0.0.1:4193/reference-layout`:
 The synthetic fixture has two open rectangular panels in one unnamed ASCII STL,
 with interleaved facets, original units cm, scale 2, a 90° Z rotation and a
 `[100,10,5]` mm translation. Each island has two triangles. Their world bounds are
-approximately `[80,10,5]` to `[100,50,5]` mm and `[60,110,25]` to `[100,130,25]` mm;
-trigonometric residuals are expected. The fixed marker has one triangle, so the
+approximately `[80,10,5]` to `[100,50,5]` mm and `[60,110,25]` to `[100,130,25]` mm.
+Trigonometric residuals are expected. The fixed marker has one triangle, so the
 saved derivative has three instances and five triangles. These open synthetic
 surfaces have no thickness or physical qualification.
 
 Changing selection, applying edits, entering unapplied placement fields, or
 removing the final reference clears the catalog. Failed or mismatched responses
 leave the last successful layout and valid catalog intact. Requests lock competing
-actions. One island has nothing to split; more than 16 resulting placements
+actions. One island has nothing to split. More than 16 resulting placements
 leaves inspection usable but disables separation. No server persistence is added:
 download your files before closing the page. Existing session history limits apply.
 
@@ -75,9 +75,9 @@ node bin/moonmold-reference-islands.mjs --input separated.layout.json --instance
 
 `--format` accepts `catalog`, `layout`, `recipe`, `json`, `obj` and `stl`. All
 formats except catalog perform the split. Omit `--output` for stdout. Output files
-must be new; existing files or symlinks are never replaced. Inputs must be regular
+must be new. Existing files or symlinks are never replaced. Inputs must be regular
 local strict UTF-8 JSON files, at most 3100000 bytes. A recipe cannot be combined
-with an instance override. The npm alias is `reference-islands`; no packages need
+with an instance override. The npm alias is `reference-islands`. No packages need
 installing. Invalid input fails before writing an output.
 
 ## API and exact semantics
@@ -105,11 +105,11 @@ installing. Invalid input fails before writing an output.
   import or a placement at extreme scale can affect connectivity. Connectivity
   is not an intersection, proximity, orientation or semantic-part inference.
 - Split replaces the selected instance at its original list position. IDs use
-  its first 60 characters plus `.island-N`; collisions with retained references
+  its first 60 characters plus `.island-N`. Collisions with retained references
   get `-2`, `-3`, etc. These are deterministic for this input, not durable IDs
   across source changes. Unselected normalized instances are unchanged.
 - Selected world vertices and triangles become millimetre OBJ sources with
-  identity transforms. Winding is preserved; triangle order across components
+  identity transforms. Winding is preserved. Triangle order across components
   and combined index numbering may change. Vertex-only shared indices can be
   duplicated across independently editable outputs. No geometry is welded,
   retriangulated, repaired or removed except unused vertices.
@@ -121,15 +121,15 @@ installing. Invalid input fails before writing an output.
   which selected pre-split composed triangle became output triangle N in that
   island. Vertex mapping works the same way. Add the inspection's composed range
   starts to obtain indices in the complete parent layout. These local indices
-  are not stable source-face IDs; reopen the recipe to reconstruct prior OBJ/GLB
+  are not stable source-face IDs. Reopen the recipe to reconstruct prior OBJ/GLB
   selection provenance. Keep the report and recipe together.
 - Existing limits still apply: 16 instances, 400000 bytes per source, 2000000
   compact layout JSON bytes, 3000000 saved layout bytes, and 40000 combined
   vertices/triangles each. Splitting can duplicate point-contact vertices or
   enlarge OBJ text. A derivative that exceeds limits or cannot reimport fails
-  atomically; inspection alone does not promise that derivative creation fits.
+  atomically. Inspection alone does not promise that derivative creation fits.
 
-Hashes identify exact digital data; they do not certify suitability. All outputs
+Hashes identify exact digital data. They do not certify suitability. All outputs
 remain reference-derived siblings with no fabrication or physical authority.
 
 ## Qualification

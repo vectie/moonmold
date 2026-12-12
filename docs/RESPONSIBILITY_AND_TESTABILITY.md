@@ -20,8 +20,8 @@ MoonClaw, MoonMoon, or MoonCast.
 `request_responsibility` is the executable version of this table. It is a pure
 decision function called by request validation before backend execution. Every
 accepted operation names `moonmold` as owner and exposes a bounded claim
-ceiling. External effects require a separate host/MoonGate authority path;
-physical effects are rejected.
+ceiling. External effects require a separate host/MoonGate authority path.
+Physical effects are rejected.
 
 ## Test seams
 
@@ -35,15 +35,15 @@ The core is intentionally testable without Blender:
 4. Adapter/demo tests prove real-backend behavior separately and must never
    relabel mock evidence as Blender evidence.
 
-Workspace roots are explicit authority inputs rather than a developer-specific
+Workspace roots are explicit authority inputs instead of a developer-specific
 hard-coded home directory. Both the root and every output must be canonical
-absolute paths; traversal, alternate separators, and prefix-confusion paths
+absolute paths. Traversal, alternate separators, and prefix-confusion paths
 fail closed.
 
 The primary visible path is isolated in
 `ui/rabbita-moonmold/main/workflow_guide.mbt`: define → validate/build → named
 review → accepted digital receipt. Backend qualification, raw receipts and
-lineage remain inspectable through progressive disclosure rather than
+lineage remain inspectable through progressive disclosure instead of
 dominating the ordinary task.
 
 ## Definition of responsible completion

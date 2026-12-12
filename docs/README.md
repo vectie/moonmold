@@ -6,28 +6,28 @@
 - [DXF outline intake](REFERENCE_DXF_PROFILE.md): inspect a saved drawing, select
   a straight closed polyline and build an editable profile/3D reference.
 
-- [Product contract](PRODUCT_CONTRACT.md) — capability status, representation
+- [Product contract](PRODUCT_CONTRACT.md): capability status, representation
   truth and release gates.
-- [Constitution](CONSTITUTION.md) — authority and claim ceiling.
-- [Architecture](ARCHITECTURE.md) — packages and adapters.
-- [Artifact schema](ARTIFACT_SCHEMA.md) and [adapter guide](ADAPTER_GUIDE.md) —
+- [Constitution](CONSTITUTION.md): authority and claim ceiling.
+- [Architecture](ARCHITECTURE.md): packages and adapters.
+- [Artifact schema](ARTIFACT_SCHEMA.md) and [adapter guide](ADAPTER_GUIDE.md):
   portable contracts.
-- [Experiment report](EXPERIMENT_REPORT.md) — current evidence and limitations.
-- [Responsibility and testability](RESPONSIBILITY_AND_TESTABILITY.md) —
+- [Experiment report](EXPERIMENT_REPORT.md): current evidence and limitations.
+- [Responsibility and testability](RESPONSIBILITY_AND_TESTABILITY.md):
   platform/pack boundaries.
-- [Pack adapter](PACK_ADAPTER.md) — exact MoonFlow capabilities, durable
+- [Pack adapter](PACK_ADAPTER.md): exact MoonFlow capabilities, durable
   execution, reconciliation and health.
-- [Spatial operator](OPERATOR_APP.md) — Rabbita workflow and named review.
+- [Spatial operator](OPERATOR_APP.md): Rabbita workflow and named review.
 
-- [GLB scene import](REFERENCE_GLB_IMPORT.md) — static mesh nodes as byte-retaining, independently editable reference placements.
+- [GLB scene import](REFERENCE_GLB_IMPORT.md): static mesh nodes as byte-retaining, independently editable reference placements.
 
-- [Three-view reference drawings](REFERENCE_DRAWING.md) — inspectable SVG sheets with applied geometry, dimensions and source identities.
+- [Three-view reference drawings](REFERENCE_DRAWING.md): inspectable SVG sheets with applied geometry, dimensions and source identities.
 
-- [Named dimension sheets](REFERENCE_DIMENSIONS.md) — source-bound named vertex pairs, annotated SVG, and reopenable companion JSON.
+- [Named dimension sheets](REFERENCE_DIMENSIONS.md): source-bound named vertex pairs, annotated SVG, and reopenable companion JSON.
 
-- [Applied layout Undo/Redo](REFERENCE_LAYOUT_HISTORY.md) — return to earlier editable source/placement states in the current workbench session.
+- [Applied layout Undo/Redo](REFERENCE_LAYOUT_HISTORY.md): return to earlier editable source/placement states in the current workbench session.
 
-- [Saved layout revision comparison](REFERENCE_REVISION_COMPARISON.md) — inspect source/placement changes and before/after overlays without changing either revision.
+- [Saved layout revision comparison](REFERENCE_REVISION_COMPARISON.md): inspect source/placement changes and before/after overlays without changing either revision.
 
 - [Equal-gap reference distribution](REFERENCE_DISTRIBUTION.md): arrange existing differently sized references between fixed endpoints, then save and reopen the editable layout.
 

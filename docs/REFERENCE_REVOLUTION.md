@@ -15,9 +15,9 @@ Recipe contract: `moonmold.reference-revolution.v1`, with exactly `name`, `units
 (`mm`, `cm`, `m`, `in`), `coordinate_frame: "radius-z"`, `vertices` and `segments`
 besides `contract_id`. `vertices` is one simple closed boundary, written as
 3–32 radius,height pairs without a repeated closing point. Both windings work.
-The boundary may be concave. Every radius is at least 0.001 mm after conversion;
-both coordinate magnitudes are at most 100000 mm. Changing units reinterprets
-numbers rather than converting the fields. The editable file limit is 16000 bytes.
+The boundary may be concave. Every radius is at least 0.001 mm after conversion.
+Both coordinate magnitudes are at most 100000 mm. Changing units reinterprets
+numbers instead of converting the fields. The editable file limit is 16000 bytes.
 
 The API is `POST /api/reference-profile/revolve`. It returns the existing
 reference-layout result plus a revolution report and editable recipe export.
@@ -34,7 +34,7 @@ angular faceting, not a certified tolerance or overall numerical accuracy.
 
 The UI leaves the previous build/downloads usable during unbuilt edits or a
 failed request, offers Restore last built fields, and ignores stale responses.
-It does not autosave; save before closing. Wireframe includes hidden edges.
+It does not autosave. Save before closing. Wireframe includes hidden edges.
 
 This is bounded digital reference geometry, not live Blender, parametric CAD,
 engineering fitness, manufacturing qualification or physical authority.

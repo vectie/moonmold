@@ -20,15 +20,15 @@ from this source and open `http://127.0.0.1:4193/reference-profile`.
 6. Save **editable profile** to retain the transformed coordinates and height.
    Reopen it here, or run `node bin/moonmold-reference-extrude.mjs --input
    revised.profile.json --format json`. The ordinary v1/v2 recipe remains the
-   source; no transform log is required to rebuild it.
+   source. No transform log is required to rebuild it.
 
 The outer-only selection keeps the cutout fixed. The cutout-only selection
 requires an existing opening. All-rings selection moves both together. A
-candidate must still satisfy the full simple-ring/cutout containment checks;
-for example, a cutout translated outside the outer ring is refused. Zero or
+candidate must still satisfy the full simple-ring/cutout containment checks.
+For example, a cutout translated outside the outer ring is refused. Zero or
 negative scale, missing/nonfinite values and coordinates outside existing
 extrusion limits reject. Changing draft or transform fields invalidates a
-candidate; preview again before applying. Repeated submits are single-flight,
+candidate. Preview again before applying. Repeated submits are single-flight,
 and cancelling an in-progress preview prevents its late reply from applying.
 
 ## Typed endpoint and lineage
@@ -51,7 +51,7 @@ The response is an ordinary extrusion result plus `profile_transform`, which
 records the source recipe hash, target recipe/geometry hashes, operation
 values, units and operation order. After applying, **Save profile transform
 lineage** exports that record. Save the original recipe too if you need its
-exact pre-transform coordinates; the lineage report contains identities, not
+exact pre-transform coordinates. The lineage report contains identities, not
 a second copy of the original recipe. A later manual rebuild or reopening
 still produces the same transformed geometry but does not recreate that
 optional operation report.

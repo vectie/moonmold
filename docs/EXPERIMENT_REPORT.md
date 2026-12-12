@@ -5,17 +5,17 @@
 ## Question
 
 Can one general, input-driven semantic procedure create structurally different
-building artifact families—including one informed by a user image—while
+building artifact families (including one informed by a user image) while
 preserving identity, scale, lineage, declared loss, validation, and the
 physical-effect boundary in both mock and live Blender execution?
 
-## Trial 1 — arched lunar habitat
+## Trial 1: arched lunar habitat
 
 **Input:** `fixtures/habitat-a.json`, three components, explicit millimetre
 scale evidence, z-up right-handed frame, conceptual reference provenance, and
 three unresolved engineering unknowns.
 
-**Output:** accepted 16-operation run; editable-source, engineering,
+**Output:** accepted 16-operation run. Editable-source, engineering,
 presentation, simulation, and manufacturing-candidate artifacts.
 
 **Final scene digest:**
@@ -25,7 +25,7 @@ presentation, simulation, and manufacturing-candidate artifacts.
 model metadata, presentation and engineering review separated, no physical
 readiness claim.
 
-## Trial 2 — tri-deck observation tower
+## Trial 2: tri-deck observation tower
 
 **Input:** `fixtures/tower-b.json`, four cylindrical components with a
 different topology and scale schedule, the same schema but no geometry copied
@@ -38,12 +38,12 @@ validator.
 **Final scene digest:**
 `sha256:819a4d87b5182401c75b73ea4e3d87bd8ae0e3761a7f761a3a87311226501bbf`
 
-**Transfer result:** the plans and scene digests differ; the procedure,
+**Transfer result:** the plans and scene digests differ. The procedure,
 acceptance criteria, authority policy, and representation relations remain the
 same. This proves structural procedure reuse without embedding either
 building's dimensions in the runtime.
 
-## Trial 3 — image-referenced city hall
+## Trial 3: image-referenced city hall
 
 **Input:** `fixtures/city-hall-image-referenced.json` plus the tracked image at
 `inputs/moonmold-reference-building/city-hall-reference.png`. The reference
@@ -54,7 +54,7 @@ occlusions, unknowns, intended consumers, and byte-level provenance.
 `sha256:ddb987928ebc988df39c496b224f0e710dc5d06bc281c5ca7f61eb462229ad81`
 
 **Output:** accepted 28-operation run and five portable contracts. The same
-generic procedure produced a seven-component model; no city-hall dimensions
+generic procedure produced a seven-component model. No city-hall dimensions
 or image-specific branches were added to the runtime.
 
 **Boundary:** this is reference-informed semantic modeling. It does not claim
@@ -65,14 +65,14 @@ or physical readiness.
 
 Blender 4.5.11 LTS executed all three plans through the fixed semantic bridge.
 Each run produced and validated `.blend`, GLB, STL, PNG, manifest, and live
-evidence outputs. The first pass was `applied`; a second identical pass for
+evidence outputs. The first pass was `applied`. A second identical pass for
 each plan was an `idempotent-no-op`. The live test suite passed 3/3, including
 the MCP path. All outputs remained digital and `physicalEffects:false`.
 
 The first render review found that technically valid habitat and tower images
-were too dark. The general renderer policy—not the fixtures—was revised to use
+were too dark. The general renderer policy (not the fixtures) was revised to use
 a neutral world, ground plane, balanced three-point lighting, AgX contrast, and
-bounded exposure. All three plans were rerun and visually inspected; their
+bounded exposure. All three plans were rerun and visually inspected. Their
 silhouettes and component boundaries are now readable. This is presentation
 quality evidence, not engineering validation.
 

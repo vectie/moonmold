@@ -24,9 +24,9 @@ Open `http://127.0.0.1:4193/reference-layout`:
    not included in that file. Keep inspection/operation reports separately.
 
 Removing the last part remains undoable. The empty state has no geometry or
-stale downloads; Redo can return to it. Adding the first reference can likewise
+stale downloads. Redo can return to it. Adding the first reference can likewise
 be undone back to the initial empty state. A successfully opened saved layout
-or cut recipe starts a fresh history; a failed open leaves prior history intact.
+or cut recipe starts a fresh history. A failed open leaves prior history intact.
 
 ## Unapplied fields and interruptions
 
@@ -42,7 +42,7 @@ A cut state uses the existing cut endpoint with its retained original recipe.
 These operations only regenerate digital reference outputs. The server does not
 persist the history. Unavailable or inconsistent responses leave the current
 layout, downloads, Undo and Redo available for another explicit attempt. Buttons
-are locked while an operation is pending; repeated gestures do not create
+are locked while an operation is pending. Repeated gestures do not create
 additional restore requests. There is no background retry.
 
 ## What returns, and what must be prepared again
@@ -74,7 +74,7 @@ hash strings). More distant states are dropped first from the larger stack,
 with a visible limit notice. This bounds retained snapshot text, not total
 browser memory: the current result, object overhead, temporary requests and
 rendered geometry are additional. Large source layouts may therefore retain
-fewer than 20 states. History is page-local; there is no localStorage, database,
+fewer than 20 states. History is page-local. There is no localStorage, database,
 server history, session recovery or new on-disk format.
 
 The new functional tests execute the actual served page script with a minimal

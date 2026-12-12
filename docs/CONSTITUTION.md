@@ -20,7 +20,7 @@ physical control.
 Allowed: observe, cognitive maintenance, sandbox execution, and mutation under
 an explicitly declared, canonical absolute workspace root through typed
 operations. The default Moon Suite installation may use `~/moonsuite`, but it
-is configuration rather than product policy. External services need a separate
+is configuration instead of product policy. External services need a separate
 MoonGate envelope. Physical effects are categorically rejected by the initial
 release.
 

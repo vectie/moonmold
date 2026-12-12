@@ -13,7 +13,7 @@ orthographic projection. This is a descriptive digital inspection: segments may
 cross empty space or connect different references. It is not a surface/geodesic
 measurement, shortest route, mesh edge traversal, engineering validation,
 clearance or physical-suitability evidence. Repeated or coincident consecutive
-points contribute zero; a repeated first point plus closure produces an explicit
+points contribute zero. A repeated first point plus closure produces an explicit
 zero-length closing segment. Nothing is deduplicated, sorted or welded.
 
 Download the separate `*.path.json` observation and save editable layout JSON too.
@@ -30,13 +30,13 @@ the exact applied layout, geometry, endpoint provenance and recomputed lengths.
 The exact pretty-printed JSON plus its final newline is byte-checked before export
 under the same 1000000-byte limit, and selected-part provenance is retained for
 every endpoint. This includes the valid maximum of 256 OBJ part occurrences and
-64 ordered endpoints. Only the ordered choices and closure are restored; measure again to obtain a new
+64 ordered endpoints. Only the ordered choices and closure are restored. Measure again to obtain a new
 download. Even a source comment or layout-name edit invalidates an old observation
 when geometry stays identical. Source/placement edits, undo/redo and layout load
 or removal clear choices and downloads. Unapplied placement fields invalidate
-observations immediately; apply or discard them before selecting a fresh path.
+observations immediately. Apply or discard them before selecting a fresh path.
 Changing closure or a vertex selector revokes the previous download. Repeated
-submits are blocked; interrupted, failed, stale or mismatched responses cannot
+submits are blocked. Interrupted, failed, stale or mismatched responses cannot
 publish an observation. Unapplied placement previews hide path overlays.
 
 ## API and bounded semantics
@@ -50,7 +50,7 @@ POST `/api/reference-layout/path` accepts exactly:
   identities required for every observation
 
 The response contract is `moonmold.reference-vertex-path.v1`. Indices on endpoints
-and segment records are zero-based. Open paths have N−1 segments; closed paths
+and segment records are zero-based. Open paths have N−1 segments. Closed paths
 have N. Cumulative length includes its own segment, starting from zero before the
 first segment. Per-point and segment ordering survives JSON round trips.
 
@@ -58,7 +58,7 @@ first segment. Per-point and segment ordering survives JSON round trips.
 `resolveReferenceEndpoint` supplies the same provenance/index extraction as
 existing distance and angle observations. Unit conversion, uniform scale,
 rotation, grounding and translation happen before measurement. Part-selected
-indices address the current compacted order; retained unreferenced vertices and
+indices address the current compacted order. Retained unreferenced vertices and
 per-triangle duplicated STL vertices remain valid choices. Lengths use
 `Math.hypot` on placed-coordinate differences and IEEE double accumulation.
 Source precision and cancellation at extreme translations apply. Zero length can

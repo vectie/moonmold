@@ -20,7 +20,7 @@ Run `node bin/moonmold-operator.mjs --workspace "$PWD" --port 4193`, then open
    approximately `[80,-10,5]`–`[200,50,105]` mm. The seed is a 6 × 4 cm open
    quad, selected from a two-object OBJ, rotated 90° about Z and centered.
 5. The last generated copy becomes selected. Move it independently if needed.
-   **Save editable layout** downloads the complete portable sources and placements;
+   **Save editable layout** downloads the complete portable sources and placements.
    **Combined OBJ/STL** are derived geometry. Reopen the saved layout to edit later.
    **Inspection report** also retains the array operation's cell-to-instance map.
 
@@ -28,16 +28,16 @@ Counts include the original at `[0,0,0]`. Pitch is the displacement between
 matching origins along the fixed world X/Y/Z axes, applied after the seed's
 existing unit conversion, scale, rotations, centering/grounding and translation.
 It is neither an edge-to-edge gap nor local-axis spacing. Negative pitch reverses
-that axis. An axis with count >1 needs nonzero pitch; an inactive axis's pitch has
+that axis. An axis with count >1 needs nonzero pitch. An inactive axis's pitch has
 no effect. At least two cells and at most 16 total layout instances are allowed.
 
 The action uses the last applied selected placement, not unsaved edit fields.
 Original instances retain their order. New copies append in X-fastest, then Y,
-then Z order, using the first free `array-N` IDs. IDs do not encode cell position;
-the report's `array.cells` records that mapping. IDs already in use are skipped.
+then Z order, using the first free `array-N` IDs. IDs do not encode cell position.
+The report's `array.cells` records that mapping. IDs already in use are skipped.
 All copies are individually selectable, editable, removable and exportable.
 Invalid requests preserve the previous successful layout/downloads. Downloads
-must be saved before closing; this operator surface does not persist layouts.
+must be saved before closing. This operator surface does not persist layouts.
 
 ## CLI
 
@@ -73,16 +73,16 @@ layout. No paths, URLs, executable expressions or hidden external sources exist.
 The response is the usual `moonmold.reference-layout-result.v1` with an `array`
 operation report: parent normalized layout SHA-256, template ID, counts, pitch,
 added count and `{instance_id,cell,offset_mm}` entries including the original.
-`result.layout` / `exports.layout` are ordinary standalone editable layouts;
-`array` is deliberately report metadata rather than a new persisted layout schema.
+`result.layout` / `exports.layout` are ordinary standalone editable layouts.
+`array` is deliberately report metadata instead of a new persisted layout schema.
 Keep the report if the original generation recipe and parent hash matter.
 Source bytes and source hashes are unchanged. Layout/geometry hashes are recomputed.
 
-Existing layout limits still apply: 400000 bytes per source; 2000000 compact JSON
-bytes; 3000000 file/request bytes; 40000 combined vertices and triangles. Array
+Existing layout limits still apply: 400000 bytes per source. 2000000 compact JSON
+bytes, 3000000 file/request bytes, 40000 combined vertices and triangles. Array
 expansion duplicates source payloads in the portable layout, so large sources can
-hit the JSON limit before 16 instances. Pitches are finite and bounded by ±1e9 mm;
-all final vertices must satisfy the existing coordinate and precision checks.
+hit the JSON limit before 16 instances. Pitches are finite and bounded by ±1e9 mm.
+All final vertices must satisfy the existing coordinate and precision checks.
 Errors are HTTP 400, without partially accepted layout or semantic-scene mutation.
 
 ## Qualification and limits
@@ -91,8 +91,8 @@ The synthetic panels are open faces, not shelves certified for construction.
 Spacing may overlap geometry. No collision, clearance, topology repair, boolean,
 watertightness, engineering, physical readiness or live Blender claim is made.
 Floating-point rotations may leave tiny coordinate residuals. Extremely small
-pitches can become indistinguishable at large coordinates; no dimensional tolerance
-is certified. Derived OBJ/STL bake placement into mm; keep layout for editable
+pitches can become indistinguishable at large coordinates. No dimensional tolerance
+is certified. Derived OBJ/STL bake placement into mm. Keep layout for editable
 source units, exact bytes and selected-face provenance. Original import losses
 (materials/textures/normals etc.) remain disclosed per instance.
 

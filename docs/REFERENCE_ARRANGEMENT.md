@@ -4,12 +4,12 @@ Select several placed references and move them as one rigid arrangement around
 an explicit world-space pivot. For example, turn two already spaced panels 90°
 together, then move the pair elsewhere while the base stays in place. The
 original bytes, source units, OBJ part/GLB node selections and uniform scales
-stay intact. Save the result as the usual editable layout; every placement can
+stay intact. Save the result as the usual editable layout. Every placement can
 still be edited independently afterward.
 
 This fills the gap between individual placement edits and reuse of a saved
-layout: [merge](REFERENCE_LAYOUT_MERGE.md) adds saved placements with an offset;
-an arrangement edit turns or moves any chosen placements that already exist.
+layout: [merge](REFERENCE_LAYOUT_MERGE.md) adds saved placements with an offset.
+An arrangement edit turns or moves any chosen placements that already exist.
 It creates no persistent group or assembly constraint.
 
 ## Operator workflow
@@ -18,7 +18,7 @@ Start `node bin/moonmold-operator.mjs --workspace "$PWD" --port 4193` from the
 source root and open `http://127.0.0.1:4193/reference-layout`.
 
 1. Open `fixtures/reference-arrangement.layout.json`. It contains `fixed`,
-   `panel` and `rear`; the latter two are differently placed/scaled cm sources.
+   `panel` and `rear`. The latter two are differently placed/scaled cm sources.
 2. In **Move or turn an arrangement together**, choose `panel` and `rear` with
    Ctrl/Command. Set the shared pivot to **10,20,5 mm**, world rotation to
    **0,0,90 degrees**, and translation to **100,-10,2 mm**.
@@ -38,7 +38,7 @@ retain their chosen instance set for another move.
 A successful move clears previous measurements, GLB and drawing links. Re-select
 measurement endpoints and prepare new derived outputs. Invalid moves, server
 errors and mismatched parent responses leave the last valid layout/downloads
-intact. Closing the page does not persist anything; save files first.
+intact. Closing the page does not persist anything. Save files first.
 
 ## CLI
 
@@ -53,9 +53,9 @@ node bin/moonmold-reference-drawing.mjs --input turned.layout.json --output turn
 ```
 
 `--instances` is a comma-separated list of exact existing IDs, without spaces.
-Pivot and rotation are required; translation defaults to zero. A pure move uses
-`--pivot-mm 0,0,0 --rotation-deg 0,0,0`. Decimal/exponent notation is accepted;
-hexadecimal, missing components, infinities and NaN reject. `--format` supports
+Pivot and rotation are required. Translation defaults to zero. A pure move uses
+`--pivot-mm 0,0,0 --rotation-deg 0,0,0`. Decimal/exponent notation is accepted.
+Hexadecimal, missing components, infinities and NaN reject. `--format` supports
 `layout` (default), `json`, `obj` and `stl`. Omit `--output` for stdout. Output
 files must not exist. Input must be strict UTF-8 JSON within 3000000 bytes.
 
@@ -75,17 +75,17 @@ files must not exist. Input must be strict UTF-8 JSON within 3000000 bytes.
 
 Replace the illustrative empty layout with a valid nonempty editable layout.
 All five fields are required. The chosen IDs must be unique and present. Numeric
-vectors contain three finite numbers; pivot and translation components are
+vectors contain three finite numbers. Pivot and translation components are
 bounded to ±1e9 mm. Existing layout budgets, source constraints, coordinate
 bounds and noncollapsed-triangle checks apply to the complete result. Unknown
-fields reject. Errors return HTTP 400; request-level errors use
+fields reject. Errors return HTTP 400. Request-level errors use
 `invalid-reference-arrangement`. No semantic scene or provider state changes.
 
 The response is the usual composition result, with an `arrangement` observation
 (`moonmold.reference-arrangement-edit.v1`). It records the parent and result
 layout/geometry hashes, chosen IDs in layout order, pivot, world rotation,
 translation and before/after placement recipes. The ordinary editable layout
-stores final placements, not this operation history; retain the inspection
+stores final placements, not this operation history. Retain the inspection
 report when the edit recipe matters.
 
 ## Rotation, grounding and identity
@@ -102,7 +102,7 @@ orientation is equivalent within IEEE double precision. Pure translation or
 whole-turn rotation preserves the prior Euler recipe exactly.
 
 Source, selection, scale and `center_and_ground` are retained. For a grounded
-instance, the new rotated bounds change its grounding offset; its translation
+instance, the new rotated bounds change its grounding offset. Its translation
 is compensated so the whole arrangement follows the intended rigid move. Thus
 its translation fields may change by more than the requested world translation.
 Recomposition and exports still use the original placement pipeline, with a
@@ -114,7 +114,7 @@ original bytes. Reopening the unchanged saved layout yields identical hashes
 and derived bytes. Numeric roundoff remains possible, especially for extreme
 coordinates or tiny geometry. No collision, fit, minimum clearance, topology,
 engineering accuracy, live Blender, manufacturing or physical-readiness claim
-is made; `physical_authority` remains false.
+is made. `physical_authority` remains false.
 
 ## Focused checks
 

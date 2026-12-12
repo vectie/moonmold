@@ -6,7 +6,7 @@ For unnamed disconnected regions in OBJ, STL, PLY or static GLB references, use
 An imported OBJ can contain several named objects and overlapping groups. The
 reference workbench now lets you inspect these occurrences, extract one or more,
 and place or reuse that geometry independently. This selects faces **inside a
-single source**; the layout's existing instance selector operates on separate
+single source**. The layout's existing instance selector operates on separate
 references. Nothing is repaired, welded, made solid or qualified for engineering.
 
 This workflow needs only Node 20+. No npm dependencies, MoonBit build, Blender
@@ -23,12 +23,12 @@ Open `http://127.0.0.1:4193/reference-mesh`:
    produce eight triangles. It is a collection of open, zero-thickness surfaces.
 2. Inspect **Named OBJ parts**. Each object/group occurrence has its source line,
    face count and triangle count. Repeated `bracket` and `brace` names are
-   intentional; choose by kind and occurrence/line rather than guessing a name.
+   intentional. Choose by kind and occurrence/line instead of guessing a name.
 3. Select the `back` object, then **Extract selected**. It contains two triangles,
    four vertices and measures **60 × 0 × 30 mm**. Select several entries with
    Ctrl/Command or Shift. A face shared by an object and a group is included once.
 4. Apply placement as usual. Reset clears placement while keeping the extracted
-   selection. **Restore whole source** returns every original vertex and face;
+   selection. **Restore whole source** returns every original vertex and face.
    extraction and restoration start with identity placement.
 5. Download **selected source JSON** to retain the exact original OBJ text,
    original units and applied IDs. **Open saved source** reopens it without the
@@ -43,7 +43,7 @@ Open `http://127.0.0.1:4193/reference-mesh`:
 Part choices are unapplied until **Extract selected**. Empty/invalid selection,
 malformed import, bad saved source and invalid transform leave the last successful
 geometry, downloads and reusable source unchanged. Controls are locked during
-requests; a repeated click cannot submit a competing edit. Changing to STL/PLY
+requests. A repeated click cannot submit a competing edit. Changing to STL/PLY
 clears the OBJ catalog. No source, scene or server file is overwritten.
 
 The fixture deliberately contains an unused vertex at `[99,99,99]` cm. Whole-source
@@ -67,13 +67,13 @@ node bin/moonmold-reference-mesh.mjs --source panels.source.json --section-axis 
 
 The two selected panels have four triangles, six referenced vertices and dimensions
 60 × 40 × 30 mm. The placement fixture rotates 90° around Z, centers/grounds, then
-moves to `[100,50,0]` mm; placed dimensions are approximately 40 × 60 × 30 mm, with
+moves to `[100,50,0]` mm. Placed dimensions are approximately 40 × 60 × 30 mm, with
 bounds `[80,20,0]` to `[120,80,30]`. Tiny trigonometric residuals are expected.
 
 `--parts` is a comma-separated list of occurrence IDs from `--format parts`, never
 a list of labels. Omit it to keep the whole source. Empty, duplicate, nonexistent
 and empty-occurrence IDs reject. `--format source` saves the reusable source
-object, not applied placement; `--format json` is the full inspection result.
+object, not applied placement. `--format json` is the full inspection result.
 `--source` uses saved units and selection and cannot be combined with source
 overrides (`--input`, `--input-format`, `--units`, `--name`, `--parts`).
 
@@ -99,36 +99,36 @@ The result's `source` is a reusable input object, for example:
 ```
 
 This example's placeholder text must be replaced with real OBJ text. The CLI/UI
-source download already contains the actual bytes; use that object unchanged.
+source download already contains the actual bytes. Use that object unchanged.
 Put it in a layout instance's `source`, with its independent `id` and `transform`,
 then call `POST /api/reference-layout/compose` or the
 [layout CLI](REFERENCE_LAYOUT.md). Multiple instances can select different IDs
 from the same original OBJ. Saved layout JSON retains each original source text,
 units, selector and applied transform. Reopening replays the selection before
 placement. Layout report `parts` includes the original face/vertex mapping for
-each selected instance; its `triangle_range` locates that mapping in the combined
+each selected instance. Its `triangle_range` locates that mapping in the combined
 mesh. Overlapping instances still duplicate geometry, as normal layout composition.
 
 ## Identity, byte preservation and deliberate name semantics
 
 - `obj_parts` lists nonempty object/group **declaration occurrences**, in source
-  declaration order. Object IDs are `object-1`, `object-2`, etc.; each `o` starts
+  declaration order. Object IDs are `object-1`, `object-2`, etc.. Each `o` starts
   a new occurrence even when a name repeats. `object-0` covers faces preceding
   any `o`. Bare `o` starts a new unnamed object. Empty occurrences are not listed.
 - Each token on a `g` record gets its own `group-N` occurrence. Repeated names on
   later records remain distinct selections. Bare `g` clears groups. Object and
   group state are independent: changing `o` does not reset active groups. A face
   can belong to one object and several groups. Repeated names within one `g`
-  record reject rather than inventing duplicate memberships.
+  record reject instead of inventing duplicate memberships.
 - Selecting several occurrences forms a union of original faces. Source face
   order and triangle winding remain unchanged. Only referenced source vertices
-  survive, compacted in source-index order. Shared source indices remain shared;
+  survive, compacted in source-index order. Shared source indices remain shared.
   equal coordinates at different indices are never welded. Quads/convex polygons
   retain the existing fan triangulation rules.
 - `source_sha256` hashes exact UTF-8 source bytes. File import is strict UTF-8,
-  retaining BOM and LF/CRLF; invalid UTF-8 and lone surrogate text reject. The
-  `source.text` field round-trips those bytes; this does not support arbitrary
-  non-UTF-8 OBJ encodings. Units are explicit and remain in `source.units`; all
+  retaining BOM and LF/CRLF. Invalid UTF-8 and lone surrogate text reject. The
+  `source.text` field round-trips those bytes. This does not support arbitrary
+  non-UTF-8 OBJ encodings. Units are explicit and remain in `source.units`. All
   geometry/catalog bounds and derived geometry exports are in mm.
 - `source_faces` reports zero-based original `source_face_index`, one-based
   `source_line`, original zero-based `source_vertex_indices`, object/group IDs,
@@ -136,7 +136,7 @@ mesh. Overlapping instances still duplicate geometry, as normal layout compositi
   `source_vertex_indices` at mesh level maps each compact vertex back to source.
   `triangle_source_faces` maps each output triangle to its original face.
   The catalog and its bounds always describe the original source, even after
-  placement; mesh `bounds` describes the current selected/placed geometry.
+  placement. Mesh `bounds` describes the current selected/placed geometry.
 - `selection` reports canonical source-order `part_ids`, full `source_face_count`
   and `selected_face_count`. It survives transforms, sections and layout reports.
   Section `triangle_ids` refer to the selected mesh and map through its
@@ -147,9 +147,9 @@ mesh. Overlapping instances still duplicate geometry, as normal layout compositi
 Derived OBJ keeps object/group names and needed state changes. It rewrites
 coordinates/faces, so reimport creates new source identity and occurrence IDs.
 Derived STL drops names and original-index identity. Materials, textures, supplied
-normals and smoothing remain disclosed losses; no external material file is read.
-Names are data, not HTML, paths or commands. Source JSON carries original text;
-do not confuse derived geometry with a byte-for-byte original file export.
+normals and smoothing remain disclosed losses. No external material file is read.
+Names are data, not HTML, paths or commands. Source JSON carries original text.
+Do not confuse derived geometry with a byte-for-byte original file export.
 
 ## Bounds and qualification
 
@@ -158,9 +158,9 @@ allows at most 256 object/group occurrences including the implicit initial objec
 32 active group names, 40000 triangles, 100000 total face-to-part memberships,
 and 200 characters for each object/group declaration's combined name text.
 Unused declarations count toward the occurrence limit. Reference HTTP JSON bodies
-remain limited to 600000 bytes including escaping; saved source JSON files are
+remain limited to 600000 bytes including escaping. Saved source JSON files are
 limited to 2500000 bytes. Layout limits remain unchanged. Invalid data fails as a
-whole; there is no partial extraction or fallback to guessed units/names.
+whole. There is no partial extraction or fallback to guessed units/names.
 
 Run `node --test adapter/reference-parts.test.mjs adapter/reference-parts-ui.test.mjs`
 for focused qualification, or `node --test adapter/*.test.mjs` for the adapter

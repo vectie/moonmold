@@ -5,7 +5,7 @@ packages. They evaluate finite editable solid recipes, mesh boolean operations,
 validate topology and export 3MF and PNG without OpenSCAD, Python, JavaScript,
 Blender or a sibling source dependency. Existing adapters remain independent.
 This is engineering-review tessellation, not an exact B-rep or a fabrication
-authority. MoonRobo owns robot simulation/execution; MoonLink owns integration.
+authority. MoonRobo owns robot simulation/execution. MoonLink owns integration.
 
 Build the component:
 
@@ -29,12 +29,12 @@ schema, millimetres, a project identifier, 1–512 part records, up to 128 dimen
 envelopes, and a `vectie.moonmold.assembly.v1` assembly with 1–4096 instances.
 Part records contain `part`, positive integer `quantity`, positive
 `density_kg_per_mm3`, and `shape`. Instance records contain `part` and a rigid
-`frame` with `x`, `y`, `z` basis vectors and `origin`; vectors have numeric
+`frame` with `x`, `y`, `z` basis vectors and `origin`. Vectors have numeric
 `x/y/z` coordinates. Reflection is explicit and preserves mesh winding.
 
 Names contain only ASCII letters, digits, `-` and `_`, up to 64 characters.
 Recipes have at most 64 nesting levels and 20,000 operation nodes. Dimensions
-are finite and bounded to 10,000 mm; cylinders use 3–1024 facets. There are no
+are finite and bounded to 10,000 mm. Cylinders use 3–1024 facets. There are no
 script, expression, subprocess, URL-fetch or device operations in this contract.
 The CLI only reads supplied local request files and writes declared local exports.
 
@@ -53,8 +53,8 @@ Shapes serialize as arrays with a constructor followed by its arguments:
 | `Transform` | rigid frame, child shape |
 
 Standalone recipes use `vectie.moonmold.shape.v1`, `part`, `units: "mm"` and
-`shape`. The old `vectie.moonlink.shape.v1` spelling remains an input alias;
-new output uses the MoonMold schema. This new contract does not alter existing
+`shape`. The old `vectie.moonlink.shape.v1` spelling remains an input alias.
+New output uses the MoonMold schema. This new contract does not alter existing
 MoonMold semantic-operation schemas or the Blender authority boundary.
 
 Outputs include named 3MF meshes, PNG previews, derived recipe snapshots,
@@ -62,7 +62,7 @@ assembly data and `vectie.moonmold.native-cad.report.v1`. No success manifest is
 written until the whole export finishes. `verify` binds the request and output
 bytes with CRC32, verifies quantities/densities, volume/mass arithmetic, recipe
 identity and closed, consistently oriented manifold parts. CRC32 detects
-accidental changes; it is not cryptographic provenance. MoonLink separately pins
+accidental changes. It is not cryptographic provenance. MoonLink separately pins
 the Git revision and records the installed executable's SHA-256 digest.
 
 Mesh cleanup welds within 0.00001 mm, cancels coincident triangles and seals only
@@ -71,7 +71,7 @@ Larger openings and remaining topology defects reject output. Presentation and
 manufacturing candidates remain derived siblings of editable intent. Volume
 agreement does not prove dimensional equivalence or physical qualification.
 
-The T1 acceptance export is under `evidence/native-cad/t1-r03/exports`; its authored
+The T1 acceptance export is under `evidence/native-cad/t1-r03/exports`. Its authored
 models remain in [MoonLink](https://github.com/vectie/moonlink/tree/main/models/t1).
 Historical R02/R03 geometry and generating scripts are preserved byte-for-byte
 under `legacy/` for existing evidence hashes. They are not active CAD backends.

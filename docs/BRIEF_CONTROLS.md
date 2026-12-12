@@ -11,7 +11,7 @@ geometry operation, backend or authority is introduced.
    its dimensions, intent or criteria
 2. Enter the stable commitment reference, positive revision, intended use,
    primary-object width/depth/height, scene units, optional constraints and
-   review criteria. Constraints and criteria use one entry per line; do not
+   review criteria. Constraints and criteria use one entry per line. Do not
    leave empty lines inside an entry list
 3. Dimensions always use positive whole millimetres, maximum 2147483647.
    A cylinder's width and depth are its nominal diameter, and height is its
@@ -33,7 +33,7 @@ increments the revision. Edit the changed dimensions or criteria, then freeze
 before executing changed operations. It does not freeze, model, export or
 review anything automatically. Existing frozen brief bytes, package files and
 named reviews are not rewritten. A frozen revision conflict requires a new
-revision; prior approval never transfers to a changed package.
+revision. Prior approval never transfers to a changed package.
 
 After recovery, **Load selected package brief** fetches the exact `brief.json`
 through the existing host-verified package-file route. This explicitly replaces
@@ -50,7 +50,7 @@ historical when a draft has changed.
 ## Draft and advanced JSON behavior
 
 Incomplete input stays visible. Invalid typed fields block freeze and next
-revision; the advanced JSON panel clearly shows the last complete values.
+revision. The advanced JSON panel clearly shows the last complete values.
 Correct the field or explicitly replace the draft by editing advanced JSON.
 During a pending freeze/load, brief inputs and repeat actions are disabled.
 
@@ -63,8 +63,8 @@ acceptance: the existing strict brief validator still decides whether it can
 be frozen.
 
 Unsaved brief fields live only in this page. Saving an operation does not save
-the brief draft. A page reload recovers durable operations/package bindings;
-load the retained package brief explicitly to revise its content. Recovering an
+the brief draft. A page reload recovers durable operations/package bindings.
+Load the retained package brief explicitly to revise its content. Recovering an
 unpackaged frozen brief remains outside this small editor change.
 
 ## Evidence limits

@@ -4,8 +4,8 @@ Collect up to 12 named vertex-to-vertex observations for one exact reference
 layout revision. Export a three-view SVG with endpoint markers, dashed projected
 lines, and a visible ledger of true 3D distances and signed XYZ deltas. Save the
 small companion JSON with the editable layout to reopen the same collection.
-This adds selected, named observations to the existing overall-bounds drawing;
-it does not change geometry, constrain a design or certify a physical use.
+This adds selected, named observations to the existing overall-bounds drawing.
+It does not change geometry, constrain a design or certify a physical use.
 
 ## Operator workflow
 
@@ -29,7 +29,7 @@ Open `http://127.0.0.1:4193/reference-layout`.
    case-sensitive and unique, without outer whitespace or ASCII control characters.
    Names must be XML 1.0-compatible: lone UTF-16 surrogates and U+FFFE/U+FFFF
    reject explicitly before export. Valid supplementary characters, including
-   emoji, are preserved; forbidden characters are never silently replaced.
+   emoji, are preserved. Forbidden characters are never silently replaced.
 6. Save the companion JSON and editable layout separately. Reopen the layout
    first and then its companion to reproduce identical sheet bytes.
 
@@ -41,7 +41,7 @@ companion files leave the current collection unchanged.
 
 Pending placement edits clear prepared sheet links and disable dimension
 operations. The saved companion remains an observation of the previous applied
-revision. Applying a changed layout clears the collection; selecting the current
+revision. Applying a changed layout clears the collection. Selecting the current
 placement to discard pending edits leaves its collection usable. An unchanged
 save/reopen preserves the set. Source-only changes, including comments, require
 fresh selections even when the geometry digest is unchanged. There is no silent
@@ -80,13 +80,13 @@ companions or stale identities fail before output creation.
 }
 ```
 
-Use actual identities and existing instances; the example is illustrative.
+Use actual identities and existing instances. The example is illustrative.
 Both hashes are mandatory. There must be 1–12 pairs. Unknown fields reject,
 including cached coordinates or user-supplied measured values. Names containing
-XML-forbidden characters reject with `invalid-reference-dimensions`; the operator
+XML-forbidden characters reject with `invalid-reference-dimensions`. The operator
 applies the same rule before adding a pair. Coordinates are
 always resolved afresh from the exact composed layout. The request body is
-limited to 3100000 bytes; the existing layout/source/geometry bounds also apply.
+limited to 3100000 bytes. The existing layout/source/geometry bounds also apply.
 
 The result is `moonmold.reference-dimension-drawing.v1` with:
 
@@ -94,12 +94,12 @@ The result is `moonmold.reference-dimension-drawing.v1` with:
 - `dimensions`: named, numbered pairs with exact placed endpoint coordinates,
   local/combined indices, source-byte digests, import selection, transforms,
   signed `delta_b_minus_a_mm` and `distance_mm`
-- `dimension_set_sha256`: canonical companion identity; changing a name or pair
+- `dimension_set_sha256`: canonical companion identity. Changing a name or pair
   order changes this digest without changing source or geometry
 - `exports.svg`: self-contained SVG with the report embedded as XML metadata
 - `exports.dimensions`: normalized reopenable companion JSON
 
-The report format returned by the CLI omits `exports`; it equals the SVG's
+The report format returned by the CLI omits `exports`. It equals the SVG's
 metadata. Reopen the companion, not the report. The API does not accept computed
 meshes, paths, URLs, scripts or fabrication targets. No semantic operation,
 execution receipt, named client acceptance or server persistence is created.
@@ -111,18 +111,18 @@ The ledger shows each full name, endpoint IDs and local indices, true Euclidean
 3D distance, signed world XYZ B-minus-A deltas, and coordinates in millimetres.
 Zero length, repeated STL coordinates and cross-instance pairs are supported.
 A vertical 12 mm pair has a zero-length line in top projection but still reads
-12 mm in the ledger. Marker and line overlap is possible; these are not hidden
+12 mm in the ledger. Marker and line overlap is possible. These are not hidden
 line removal or drafting-standard dimensions. Overall world-axis bound labels
 retain their existing meaning.
 
 All retained vertices remain selectable, including unreferenced OBJ vertices.
 Local indices describe the current imported/part-selected vertex order. Source
-precision and IEEE double precision apply. Labels use nine significant digits;
-exact numeric values and full provenance remain in metadata and the report.
+precision and IEEE double precision apply. Labels use nine significant digits.
+Exact numeric values and full provenance remain in metadata and the report.
 The sheet uses an auto-fitted scale, not a print-scale template. It is a
 reference observation, not minimum separation, clearance, collision detection,
 design tolerances, verified accuracy, engineering or manufacturing suitability.
-The backend is deterministic reference projection with no Blender execution;
+The backend is deterministic reference projection with no Blender execution.
 `physical_authority` remains false. Keep editable source and its loss report.
 
 ## Verification

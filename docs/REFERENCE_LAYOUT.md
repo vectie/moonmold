@@ -12,7 +12,7 @@ world XYZ offset: [Vertex placement](REFERENCE_SNAP.md).
 
 Find the closest triangle points between two placements, including face interiors,
 with [nearest-surface gap inspection](REFERENCE_SEPARATION.md). A source-bound
-report and witness overlay help inspect digital arrangements; surface separation
+report and witness overlay help inspect digital arrangements. Surface separation
 does not certify solid nonoverlap or physical clearance.
 
 Turn unnamed disconnected triangle regions into independent editable placements
@@ -65,16 +65,16 @@ Keep the saved layout JSON for original sources and editable placements.
 
 For signed XYZ deltas and point-to-point distance between two placed vertices,
 use [reference measurements](REFERENCE_MEASUREMENTS.md). Reports are separate
-hash-bound observations; the editable layout schema is unchanged.
+hash-bound observations. The editable layout schema is unchanged.
 
 Use the operator's `/reference-layout` page to arrange several existing OBJ, PLY or
 ASCII/binary STL references without modifying their originals. The single-mesh
-workbench links to it. This page and its API require only Node 20+; no MoonBit,
+workbench links to it. This page and its API require only Node 20+. No MoonBit,
 Blender, npm dependency installation or compiled Rabbita UI is needed.
 
 To choose faces inside a single named OBJ before composing instances, use
 [named OBJ extraction](REFERENCE_PARTS.md). Saved OBJ source objects may include
-`part_ids`; layout save/reopen preserves those IDs with the exact original text
+`part_ids`. Layout save/reopen preserves those IDs with the exact original text
 and units, and each selected instance has its own placement.
 
 ```sh
@@ -85,7 +85,7 @@ Open `http://127.0.0.1:4193/reference-layout`:
 
 1. Add a local OBJ/STL/PLY and explicitly choose its original units. Repeat for each
    reference, or duplicate an already applied instance.
-2. Select an instance. Set scale, X/Y/Z rotations and millimetre translation;
+2. Select an instance. Set scale, X/Y/Z rotations and millimetre translation.
    optionally center its X/Y bounds and ground its lowest Z before translation.
    Click **Apply placement**. The other instances keep their placements.
 3. Inspect selected and combined bounds/dimensions. The selected wireframe is
@@ -97,7 +97,7 @@ Open `http://127.0.0.1:4193/reference-layout`:
 5. **Combined OBJ** and **Combined STL** download derived millimetre geometry.
    **Inspection report** includes all part bounds, source hashes, index ranges,
    the normalized layout and derived outputs. Reopen the editable layout,
-   rather than the inspection report, to continue editing.
+   instead of the inspection report, to continue editing.
 
 For rows, grids and stacks, **Repeat selected placement** expands the selected
 instance with explicit X/Y/Z counts and world-axis millimetre pitch. Generated
@@ -106,7 +106,7 @@ for the CLI, API, source-preserving example and spacing semantics.
 
 For an existing placement, **Align selected placement** translates one world axis
 to match a minimum/center/maximum bound on another instance, plus a signed mm
-offset. It evaluates actual scaled/rotated/grounded bounds rather than source
+offset. It evaluates actual scaled/rotated/grounded bounds instead of source
 origins. See [reference alignment](REFERENCE_ALIGNMENT.md) for the CLI, API and
 an example panel-above-stand layout. This is a one-time edit, not a constraint.
 
@@ -132,7 +132,7 @@ node bin/moonmold-reference-layout.mjs --input saved.layout.json --format json -
 ```
 
 Output files must not exist. Omitting `--output` writes to stdout. Default
-`--format json` is an inspection report; `--format layout` is the reusable source.
+`--format json` is an inspection report. `--format layout` is the reusable source.
 
 The bounded JSON contract has exactly these fields:
 
@@ -160,17 +160,17 @@ The bounded JSON contract has exactly these fields:
 }
 ```
 
-- `name` and unique instance `id` use 1–80 ASCII letters/digits/dot/dash/underscore,
+- `name` and unique instance `id` use 1–80 ASCII letters/digits/dot/dash/`_`,
   starting with a letter or digit. Order in `instances` controls export order.
-- `input_format` is explicitly `obj`, `stl` or `ply`; `units` is `mm`, `cm`, `m` or `in`.
+- `input_format` is explicitly `obj`, `stl` or `ply`. `units` is `mm`, `cm`, `m` or `in`.
 - OBJ sources may include `part_ids`, a nonempty unique array of object/group
   occurrence IDs from that exact source's import catalog. Selection happens
-  before placement; source bytes, IDs and face provenance survive save/reopen.
+  before placement. Source bytes, IDs and face provenance survive save/reopen.
 - OBJ uses `text`. PLY and STL use either ASCII `text` or canonical `data_base64`
   containing complete original ASCII/binary bytes. Binary PLY supports little- and
-  big-endian indexed triangles; see [PLY intake](REFERENCE_PLY.md). Exactly one
+  big-endian indexed triangles. See [PLY intake](REFERENCE_PLY.md). Exactly one
   source payload is allowed.
-  `source.name` is optional, defaulting to `reference`; original file paths and
+  `source.name` is optional, defaulting to `reference`. Original file paths and
   URLs are not accepted or fetched.
 - `transform` is optional, with identity defaults. It uses the existing
   [reference workbench transform order](REFERENCE_MESH.md): source conversion to
@@ -179,7 +179,7 @@ The bounded JSON contract has exactly these fields:
 - At most 16 instances, 400000 source bytes per instance, 2000000 compact JSON
   bytes, and 40000 combined vertices and triangles each. Saved layout files and
   HTTP bodies are limited to 3000000 bytes, including whitespace. Derived
-  geometry can exceed the original single-reference import-size limit; keep the
+  geometry can exceed the original single-reference import-size limit. Keep the
   layout to reopen larger compositions.
 - The API is `POST /api/reference-layout/compose` with the manifest as its JSON
   body. It returns `moonmold.reference-layout-result.v1`. Invalid manifests are
@@ -193,15 +193,15 @@ source bounds in mm, normalized transform, placed bounds, and zero-based
 `layout_sha256` hashes canonical normalized layout JSON, including original
 bytes and all placements. `geometry_sha256` hashes canonical
 `{units:"mm",vertices,triangles}`. A source-comment edit can change source/layout
-identity while retaining identical geometry. Canonical object keys are sorted;
-array order is significant. These hashes identify data; they do not certify it.
+identity while retaining identical geometry. Canonical object keys are sorted.
+Array order is significant. These hashes identify data. They do not certify it.
 
 Composition concatenates independent vertices and offset triangle indices.
 Coincident vertices and overlapping faces remain separate, including duplicates.
 OBJ includes an `o <instance-id>` before each part's faces. STL has no instance
 identity and flattens all triangles into one solid label. Both bake transforms
-and source units into mm coordinates. STL also omits unused source vertices;
-displayed bounds and OBJ include all imported vertices. Keep the layout for
+and source units into mm coordinates. STL also omits unused source vertices.
+Displayed bounds and OBJ include all imported vertices. Keep the layout for
 editable source identity, per-part placement and original source bytes.
 
 Source import losses remain listed per part. Materials, textures and source

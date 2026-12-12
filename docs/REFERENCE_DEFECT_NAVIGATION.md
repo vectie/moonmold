@@ -17,7 +17,7 @@ placement and losses. This is bounded reference analysis, not model repair.
    displayed. Rotate the view to disambiguate coincident 2D projections.
 5. Download annotated SVG and JSON, and save the editable layout separately.
    The shared three-view drawing shows E-number labels and a readable locator
-   ledger; metadata binds full layout/geometry hashes, selected source hash,
+   ledger. Metadata binds full layout/geometry hashes, selected source hash,
    source units, placement, import losses and every incident use.
 6. In the original modeling tool, reopen the matching source. For OBJ, use the
    original source line, zero-based face index and one-based OBJ vertex numbers.
@@ -26,11 +26,11 @@ placement and losses. This is bounded reference analysis, not model repair.
    This feature never changes or repairs the source.
 
 OBJ is the original-face-locator workflow. STL/PLY/GLB show retained triangle and
-vertex indices only; original face mapping is explicitly unavailable, including
+vertex indices only. Original face mapping is explicitly unavailable, including
 in SVG. Do not treat these indices as original-tool face IDs. Original OBJ
-triangulation diagonals can be involved; multiple incident triangles can map to
+triangulation diagonals can be involved. Multiple incident triangles can map to
 one original polygon. Exact coordinate incidence joins equal positions only for
-observation, including STL triangle soup; no saved topology is welded.
+observation, including STL triangle soup. No saved topology is welded.
 
 ## Bounds and behavior
 
@@ -51,9 +51,9 @@ although its geometry hash can remain the same.
 Zero defects is not certification. Exact floating-point placed-coordinate
 matching has no tolerance, collision, self-intersection, near-gap, manifold-vertex,
 Boolean or physical suitability analysis. A closed mesh may still be invalid.
-All edges, including hidden edges, are shown; projection overlap is not contact.
+All edges, including hidden edges, are shown. Projection overlap is not contact.
 SVG is auto-fitted, not a print-scale or fabrication template. Keep source/layout
-JSON; SVG contains no original source bytes or editable model.
+JSON. SVG contains no original source bytes or editable model.
 
 ## Verification scope
 

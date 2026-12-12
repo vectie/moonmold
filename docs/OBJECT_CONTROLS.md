@@ -21,13 +21,13 @@ receipt, delivery or named-review authority.
    Inspect ID, kind, dimensions, absolute position and material plus an
    illustrative preview. Select an object, then **Prepare move**, **Prepare
    replacement**, or **Prepare duplicate**. Selection and refresh preserve
-   unfinished fields. Preparation explicitly replaces the operation draft;
+   unfinished fields. Preparation explicitly replaces the operation draft.
    it never saves, validates or executes it.
    - Move starts with that object's absolute position in mm
-   - Replacement keeps its ID and kind/dimensions/sides; executing the create
+   - Replacement keeps its ID and kind/dimensions/sides. Executing the create
      resets position to origin and material to none
    - Duplicate proposes an unused `-copy-N` ID, copying kind/dimensions/sides
-     only. It also starts at origin with no material; move it separately
+     only. It also starts at origin with no material. Move it separately
    - Preparation binds the snapshot's **workspace-global** scene parent, not
      a per-model/source digest. If other work happened, explicit execution
      rejects that stale parent. Refresh and reselect before preparing again
@@ -37,26 +37,26 @@ receipt, delivery or named-review authority.
    remains available alongside the retained object browser.
 6. Choose a representation, validate and execute its export, then build and
    inspect the digital delivery package. Named review still binds the exact
-   retained artifact/receipt. Changing fields marks old results historical;
+   retained artifact/receipt. Changing fields marks old results historical.
    it does not alter old downloads or transfer their approvals.
 
 Use a new ID to add a primitive. Executing a create operation with an existing
 ID replaces its geometry and resets its translation/material. There is no new
 resize operation, rotation, boolean or general CAD editor. Copying an old
-operation only prepares parameters; execution remains explicit.
+operation only prepares parameters. Execution remains explicit.
 
 ## Input and persistence contract
 
 - Model/object identifiers: 1–128 ASCII characters. Start with a letter or
-  digit, then use letters, digits, dot, underscore, colon or hyphen
+  digit, then use letters, digits, dot, `_`, colon, or hyphen
 - Width/depth/height/radius: decimal integers from 1 through 2147483647 mm
 - X/Y/Z: decimal integers from -2147483648 through 2147483647 mm
-- Cylinder sides: integers from 8 through 256; output remains a faceted mesh
+- Cylinder sides: integers from 8 through 256. Output remains a faceted mesh
 - No guessed unit conversion: operation fields remain widthMm/radiusMm/etc.
   Model units control representation coordinates, including OBJ conversion
 - Incomplete or invalid typed input stays visible and blocks Save, Validate
   and Execute. Advanced JSON continues to show the last complete values until
-  the field is corrected; it is never dispatched on behalf of invalid input
+  the field is corrected. It is never dispatched on behalf of invalid input
 - While a request is in flight, typed fields/operation selectors are disabled.
   Repeated queued dispatches do not start another operation
 - Unsaved fields live only in this page. Save a complete request and use its
@@ -76,7 +76,7 @@ origin's old digest even when the workspace has since advanced.
 
 The response separates workspace parent, journal digest and model source
 digest. All displayed dimensions and translations are mm, including models
-declared in cm or m. Model re-creation clears its object map; primitive
+declared in cm or m. Model re-creation clears its object map. Primitive
 re-declaration resets translation/material. Empty created models are valid
 inventories. Unsupported operations (including booleans), unsupported frames,
 broken evidence or an observed concurrent journal change never produce an
@@ -89,7 +89,7 @@ Refresh errors clear the inventory/selection and preserve the operation draft.
 Project/model changes and request load/recovery clear old selections. Late
 responses cannot populate a newer model or refresh generation. Initial
 recovery arriving after unsaved edits preserves those fields. After page reload
-or recovery, use Refresh retained objects; inventory selection is not persisted.
+or recovery, use Refresh retained objects. Inventory selection is not persisted.
 
 This is a verified retained snapshot, not an automatic live subscription.
 Changes by another operator may occur after it was read. Preparation retains
@@ -103,7 +103,7 @@ exact parameter editor. Loading a recognized exact model/box/cylinder/move
 schema populates its typed fields. Unknown methods, extra keys, unsupported
 frames, fractional values or values outside native integer bounds remain in
 advanced JSON without coercion. Raw text edits remain byte-for-byte in the
-draft; saved/loaded JSON preserves parameter values, with normal JSON
+draft. Saved/loaded JSON preserves parameter values, with normal JSON
 reformatting. Changing the method alone does not reinterpret incompatible
 parameters as another primitive. Host validation remains authoritative.
 

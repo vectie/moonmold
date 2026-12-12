@@ -14,8 +14,8 @@ Start the existing operator (`npm run operator -- --workspace /path/to/workspace
 and open `http://127.0.0.1:4193/reference-mesh`. Choose a local OBJ or STL and explicitly
 select its units. The page shows dimensions and bounds in millimetres, source
 SHA-256, triangle count and omitted styling. Download editable geometry JSON,
-normalised OBJ or ASCII STL. Input and results stay in memory until downloaded;
-the import does not change the retained scene or call a provider.
+normalised OBJ or ASCII STL. Input and results stay in memory until downloaded.
+The import does not change the retained scene or call a provider.
 
 For command-line conversion, from the repository:
 
@@ -25,7 +25,7 @@ node bin/moonmold-reference-mesh.mjs --input fixtures/reference-tetrahedron.obj 
 ```
 
 The fixture is synthetic and produces dimensions 20 × 30 × 40 mm with four
-triangles. `--format` accepts `json` (default), `obj` and `stl`; omit `--output`
+triangles. `--format` accepts `json` (default), `obj` and `stl`. Omit `--output`
 to print to stdout. An output file must be new. `--name` optionally names the
 reference and STL solid, defaulting to `reference`.
 
@@ -38,28 +38,28 @@ Supported OBJ input: vertices, faces, positive and negative indices, texture /
 normal index syntax, comments and common grouping/material directives. Convex
 planar polygons are triangulated with winding retained. Unsupported directives,
 non-planar/concave/collinear polygons, missing indices and degenerate faces fail
-with a line number; triangulate those polygons in your source editor first.
+with a line number. Triangulate those polygons in your source editor first.
 Only previously declared indices are supported. Input is limited to 400000 bytes
 and 64 vertices per face. Coordinates are normalised to millimetres, retaining
 the source coordinate frame (no axis conversion).
 
 Materials, textures, vertex normals and smoothing are omitted and
-reported in `losses`; external material files are never loaded. ASCII STL has no
+reported in `losses`. External material files are never loaded. ASCII STL has no
 unit metadata: the exported numbers are millimetres. No watertightness, manifold,
 self-intersection across faces, structural or physical suitability assessment is
 performed. Export is reference data, never manufacturing authority. Existing
 semantic operation schemas are unchanged.
 
 Focused verification: `node --test adapter/reference-mesh.test.mjs`. This includes
-real local-file CLI and loopback HTTP requests; it does not claim browser-render,
+real local-file CLI and loopback HTTP requests. It does not claim browser-render,
 Blender, native MoonBit adapter execution or manufacturing qualification.
 
 ## Bring an STL into the workbench
 
 Open a `.stl` file from a modeling application, choose the exporter's source units,
 then use the same orbit, scale, rotate, place, reset and download controls. Both
-ASCII and binary STL input are accepted. Neither carries reliable unit metadata;
-the chosen units are mandatory and no units or axes are inferred from the filename,
+ASCII and binary STL input are accepted. Neither carries reliable unit metadata.
+The chosen units are mandatory and no units or axes are inferred from the filename,
 header or shape. The status shows detected encoding and source units. Binary input
 is kept as raw bytes and its SHA-256 is over those exact bytes, including its header.
 
@@ -90,41 +90,41 @@ No URL, file path, external material or executable directive is followed.
 
 STL support is deliberately bounded:
 - At most 400000 decoded bytes. Reference endpoints allow 600000-byte JSON bodies
-  to accommodate base64; other operator endpoints retain their existing limit.
+  to accommodate base64. Other operator endpoints retain their existing limit.
 - Binary STL uses an 80-byte header, little-endian triangle count and exactly
-  50 bytes per triangle. The total byte count must match; a `solid` header does
+  50 bytes per triangle. The total byte count must match. A `solid` header does
   not force a binary file to be interpreted as text. Extra trailing data fails.
 - ASCII STL uses one `solid`/`endsolid` pair, lowercase standard keywords,
   one record per line, three vertices per facet, decimal/scientific numbers,
-  optional blank lines, LF/CRLF and an optional UTF-8 BOM. Names must use ASCII;
+  optional blank lines, LF/CRLF and an optional UTF-8 BOM. Names must use ASCII.
   an omitted closing name is accepted, while a supplied closing name must match.
   Multi-solid files must be split in the source editor first.
 - Coordinates are converted into millimetres within ±1e9 mm. Missing, malformed,
   non-finite or degenerate triangles fail with a line/facet error.
 - Exactly equal coordinates share a vertex index. This reconstructs connectivity
   from coordinates and may join coincident but separately intended surfaces.
-  Nearby vertices are never tolerance-welded; triangle order and winding remain.
+  Nearby vertices are never tolerance-welded. Triangle order and winding remain.
 - Supplied normals are omitted and export normals are recalculated from winding.
   ASCII solid names, binary headers and nonzero binary attributes (including
   possible colors) are omitted and listed in losses. Binary normal bytes are
-  ignored; they never override the actual triangle coordinates.
+  ignored. They never override the actual triangle coordinates.
 
 This imports reference geometry only. There is no geometry repair, winding
 correction, manifold/watertight/self-intersection check, manufacturing validation
 or physical execution. Keep the original STL with its units and transform recipe
-for reproducibility; reloading the page discards its in-memory session.
+for reproducibility. Reloading the page discards its in-memory session.
 
 Focused STL verification:
 `node --test adapter/reference-stl.test.mjs adapter/reference-mesh.test.mjs adapter/reference-workbench.test.mjs`.
 Tests exercise real CLI files and loopback HTTP plus served-page JavaScript in a
-DOM/canvas test double; they do not qualify real-browser rendering or Blender.
+DOM/canvas test double. They do not qualify real-browser rendering or Blender.
 
 ## Edit and explore a reference
 
 The same `/reference-mesh` page is now a wireframe workbench. Import an OBJ or STL with
 explicit units, drag the preview to orbit (or use keyboard-accessible yaw and
 elevation sliders), and use Front/Top/Isometric views. The orthographic wireframe
-shows hidden edges too; it is a shape/placement aid, not a shaded CAD viewport.
+shows hidden edges too. It is a shape/placement aid, not a shaded CAD viewport.
 The preview auto-fits after each edit, so inspect the numeric dimensions for size.
 
 Apply a positive uniform scale, X/Y/Z rotations in degrees, and movement in mm.
@@ -137,14 +137,14 @@ prior edits. Reset returns the original geometry. View orbit never changes expor
 “Set scale to fit” computes a uniform scale for the requested longest dimension
 using the last successfully applied orientation. Click Apply edits with that same
 orientation for an exact fit. This does not distort the shape. Rotating afterward
-can change the axis-aligned bounding dimensions. Values are applied explicitly;
-downloads always contain the last successful edit, not unapplied form values.
+can change the axis-aligned bounding dimensions. Values are applied explicitly.
+Downloads always contain the last successful edit, not unapplied form values.
 
 Download JSON to keep the source digest, original bounds and transform recipe
-alongside edited vertices; OBJ/STL contain transformed millimetre geometry only.
+alongside edited vertices. OBJ/STL contain transformed millimetre geometry only.
 OBJ mesh JSON additionally retains exact UTF-8 source text, original units and any
 named-part selection in `source`. The separate reusable source JSON can be reopened
-in the workbench or CLI; placement is kept separately in the mesh report. STL/PLY
+in the workbench or CLI. Placement is kept separately in the mesh report. STL/PLY
 original source data remains in page memory for reset. Reload loses the in-memory
 session. Keep downloads and any placement recipe for reproducibility.
 No scene, engineering representation or source file is overwritten.
@@ -163,12 +163,12 @@ The sample applies scale 2, X rotation 90°, centering/grounding, and translatio
 `translation_mm` (default [0,0,0]). The fixed HTTP endpoint
 `POST /api/reference-mesh/transform` takes the same import fields and a `transform`
 object. It returns the existing reference contract plus `source_bounds`,
-`transform`, and `transform_order`. Scale is bounded to 0.000001–1000000;
-coordinates retain the importer’s ±1e9 mm range. Mirroring/nonuniform distortion,
+`transform`, and `transform_order`. Scale is bounded to 0.000001–1000000.
+Coordinates retain the importer’s ±1e9 mm range. Mirroring/nonuniform distortion,
 vertex-level editing, booleans, topology repairs, assemblies, and engineering
-validation are outside this workflow. Source coordinate axes are retained;
+validation are outside this workflow. Source coordinate axes are retained.
 Z grounding is explicit, not inferred from input conventions.
 
 Verification: `node --test adapter/reference-mesh.test.mjs adapter/reference-workbench.test.mjs`.
 
-ASCII and little-/big-endian binary PLY 1.0 triangle references are also supported; see [PLY intake and limits](REFERENCE_PLY.md).
+ASCII and little-/big-endian binary PLY 1.0 triangle references are also supported. See [PLY intake and limits](REFERENCE_PLY.md).

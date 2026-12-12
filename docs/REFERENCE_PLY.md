@@ -1,7 +1,7 @@
 # Import an ASCII or binary PLY reference
 
 Use a PLY triangle mesh in the existing Node-only reference workbenches. Choose
-its source units explicitly (mm, cm, m or in); PLY comments never infer units.
+its source units explicitly (mm, cm, m or in). PLY comments never infer units.
 No dependency installation, MoonBit build or Blender is required.
 
 ```sh
@@ -22,23 +22,23 @@ node bin/moonmold-reference-mesh.mjs --input fixtures/reference-tetrahedron.ply 
 node bin/moonmold-reference-layout.mjs --input fixtures/reference-ply-layout.json --format layout --output saved.layout.json
 ```
 
-CLI detects `.ply` case-insensitively; `--input-format ply` explicitly overrides
+CLI detects `.ply` case-insensitively. `--input-format ply` explicitly overrides
 the extension. Output paths must be new. It reads raw bytes and detects the PLY
 encoding from the header, never from a filename or guessed body content.
 
 API source payloads use `{input_format:"ply",data_base64:"...",units:"cm",name:"reference"}`
 for either binary or ASCII PLY. `data_base64` must be canonical base64 of the
 complete original file, including its header. Existing ASCII payloads using
-`text` are still accepted and reopened unchanged. Supply exactly one payload;
-binary PLY requires `data_base64`, never decoded text. Exact original bytes are
+`text` are still accepted and reopened unchanged. Supply exactly one payload.
+Binary PLY requires `data_base64`, never decoded text. Exact original bytes are
 hashed before unit conversion. Both workbenches read `.ply` files as bytes and
 retain base64, including for new ASCII imports. Saved layouts embed the payload
-without rewriting it; existing ASCII text layouts remain compatible.
+without rewriting it. Existing ASCII text layouts remain compatible.
 
 Derived OBJ/STL/GLB discard PLY colors and stored normals. GLB is available through
 the layout page/CLI. Keep editable layout JSON for original units, encodings,
 bytes and placements. The single-mesh **Open saved source**/`--source` option is
-still for OBJ selections only; use **Open layout** to reopen binary PLY placements.
+still for OBJ selections only. Use **Open layout** to reopen binary PLY placements.
 
 ## Binary PLY example
 
@@ -55,7 +55,7 @@ node bin/moonmold-reference-layout.mjs --input binary-pair.layout.json --format 
 ```
 
 Open the supplied pair layout in `/reference-layout`, or add each binary `.ply`
-with source units cm. Its second instance is translated 60 mm on X; total bounds
+with source units cm. Its second instance is translated 60 mm on X. Total bounds
 are 80 × 30 × 40 mm. Select, resize, rotate or move either instance, apply the
 placement, save, and reopen. The PLY encoding and original source hash appear in
 the selected-part status and inspection report. Truncated/unsupported imports
@@ -64,19 +64,19 @@ leave the previous successful preview, source and downloads available.
 ## Supported subset and losses
 
 - ASCII header `ply`, followed by `format ascii 1.0`,
-  `format binary_little_endian 1.0` or `format binary_big_endian 1.0`;
+  `format binary_little_endian 1.0` or `format binary_big_endian 1.0`.
   LF or CRLF, with a newline after `end_header`.
 - Binary body is packed in declared property order and byte order, without
   alignment or padding. Header types control 1/2/4-byte integers and IEEE
-  float32/float64 values. Float32 values are read as stored; lost exporter
+  float32/float64 values. Float32 values are read as stored. Lost exporter
   precision cannot be reconstructed. No byte-order guessing or repair.
 - One nonempty `vertex` element, then one nonempty `face` element, at most
   40000 records each and 400000 input bytes total.
 - Vertex scalar x/y/z properties in any order. Finite values only, converted
-  coordinates within ±1e9 mm. Indexed winding is preserved; no tolerance welding.
+  coordinates within ±1e9 mm. Indexed winding is preserved. No tolerance welding.
 - Face `property list <integer-type> <integer-type> vertex_indices` (also
   `vertex_index`) with exactly three distinct, valid zero-based indices.
-  Degenerate triangles are rejected; polygons must be triangulated beforehand.
+  Degenerate triangles are rejected. Polygons must be triangulated beforehand.
 - Optional scalar nx/ny/nz and red/green/blue/alpha on vertices or faces are
   validated and explicitly reported as discarded. Partial normal/color fields
   are allowed but do not carry semantics into output. STL normals are recomputed.

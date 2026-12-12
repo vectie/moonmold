@@ -22,7 +22,7 @@ Open `http://127.0.0.1:4193/reference-layout`.
    `fixtures/reference-drawing.layout.json` as the previous layout.
 3. Check the frame declaration only after establishing that both files use the
    same intended world origin and axes. Source units are explicit and converted
-   by the existing composer; the tool does not register or align different frames.
+   by the existing composer. The tool does not register or align different frames.
 4. Click **Compare saved revision**. Inspect the inline SVG and change ledger.
    The example shows a comment-only source revision on `base`, a 45 mm Y movement
    of `raised-block`, and a removed/added pair for the renamed stop. The combined
@@ -36,8 +36,8 @@ Placement edits, history restoration, a new applied layout, removal of the last
 instance, choosing another baseline, or changing the frame declaration clear the
 comparison links and preview. Repeated clicks while busy do not issue another
 request. Failed/mismatched requests retain the last successful comparison for
-unchanged inputs; a stale pending response cannot publish after inputs change.
-The browser does not persist comparison state; save files before closing.
+unchanged inputs. A stale pending response cannot publish after inputs change.
+The browser does not persist comparison state. Save files before closing.
 
 ## CLI and API
 
@@ -48,7 +48,7 @@ node bin/moonmold-reference-compare.mjs --before fixtures/reference-drawing.layo
 node bin/moonmold-reference-compare.mjs --before fixtures/reference-drawing.layout.json --after fixtures/reference-revision.layout.json --same-world-frame yes --format json --output revision.json
 ```
 
-Default format is SVG; omit `--output` for stdout. Existing destinations are
+Default format is SVG. Omit `--output` for stdout. Existing destinations are
 refused. Inputs are strict UTF-8 editable layout JSON, each at most 3000000 bytes.
 Unknown/duplicate flags and invalid inputs fail before output creation.
 `--same-world-frame yes` is an explicit caller declaration, not a measured fact.
@@ -91,30 +91,30 @@ The report contract is `moonmold.reference-revision-comparison.v1`.
   local triangle indices, after the existing binary64 calculation. There is no
   tolerance or geometric-equivalence solver. Equivalent indexed reorderings,
   winding or floating-point residues may report geometry changes. Unused retained
-  vertices count; source-unit spelling can change without changing placed values.
+  vertices count. Source-unit spelling can change without changing placed values.
 
 The JSON contains the exact before/after normalized layout and combined geometry
 hashes. `comparison_sha256` hashes canonical sorted-key JSON of all report fields
 except itself and `exports`. It is an integrity reference, not a signature,
 authentication or evidence that source declarations are true. The CLI JSON equals
-the SVG metadata. Reproduce the report from both saved layouts; the report is not
+the SVG metadata. Reproduce the report from both saved layouts. The report is not
 itself an editable layout and has no dedicated reopen/import command.
 
 ## Overlay and qualification limits
 
 All three views share one auto-fitted scale over both revisions' union bounds.
-Top maps X/Y, front X/Z and right Y/Z; the second axis points up. Each revision
+Top maps X/Y, front X/Z and right Y/Z. The second axis points up. Each revision
 uses identical origin/scale within a view. Triangle-index edges are deduplicated
-within an instance only; hidden edges, triangulation diagonals and unreferenced
+within an instance only. Hidden edges, triangulation diagonals and unreferenced
 vertex dots remain visible. No source materials, shading, hidden-line removal,
 mesh distance, contact or clearance calculation is performed. Identical blue
 edges can cover orange dashes. Read the ledger when overlays coincide.
 
 SVG coordinates round to six decimal places and labels to nine significant
-digits; exact numbers and source loss notes remain in metadata. Very small details
+digits. Exact numbers and source loss notes remain in metadata. Very small details
 may not be visible at the fitted scale. This is not a print-scale template.
 The tool cannot establish that independently authored files use the same intended
-world frame; the caller must check. It does not transfer old reviews or certify
+world frame. The caller must check. It does not transfer old reviews or certify
 changed designs, engineering fitness, manufacturing or physical readiness.
 `physical_authority` remains false, with no Blender execution.
 

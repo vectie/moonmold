@@ -28,17 +28,17 @@ The portable manifest proposal maps directly to MoonLib:
 - claim ceiling
 
 Style transfer is represented by a presentation sibling with
-`styled-from`; it cannot mutate or overwrite the engineering object. Simulation
+`styled-from`. It cannot mutate or overwrite the engineering object. Simulation
 and manufacturing candidates likewise name the engineering digest as their
 parent and declare losses.
 
 Canonical JSON sorts object keys recursively before SHA-256. MoonBit's `mm1`
 key is a deterministic non-cryptographic integrity key for lightweight local
-manifests; serialized cross-product artifacts should use SHA-256.
+manifests. Serialized cross-product artifacts should use SHA-256.
 
 Paths in receipts are logical `moonsuite://` URIs. Runtime resolution accepts
-only descendants of the explicitly declared canonical absolute root;
-traversal, foreign roots, symbolic-link ancestors, immutable output
+only descendants of the explicitly declared canonical absolute root.
+Traversal, foreign roots, symbolic-link ancestors, immutable output
 collisions, and NUL bytes fail closed.
 
 ## Portable ingestion envelope

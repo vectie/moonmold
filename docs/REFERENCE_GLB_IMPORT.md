@@ -9,7 +9,7 @@ measured, sectioned, saved/reopened and exported again. No provider is involved.
 This is bounded reference editing, not general CAD or reconstruction of an
 editor's semantic scene. Original hierarchy/TRS is baked into reference vertices.
 Layout scale/rotation/translation is an additional, repeatable placement from
-those original vertices. Reset removes that additional placement; it does not
+those original vertices. Reset removes that additional placement. It does not
 remove the GLB node's original world transform.
 
 ## Layout page
@@ -25,7 +25,7 @@ At `http://127.0.0.1:4193/reference-layout`:
 1. Under **Import a GLB scene as editable placements**, choose a `.glb` and click
    **Import GLB mesh nodes**. It appends each mesh node in the default scene.
    Existing applied placements remain. Duplicate names receive stable node-index
-   suffixes; repeated imports receive additional collision-free suffixes.
+   suffixes. Repeated imports receive additional collision-free suffixes.
 2. Select one imported placement, edit it and click **Apply placement**. Other
    imported nodes remain in place. The status includes actual source SHA-256,
    fixed source units, omitted fields and transformed millimetre bounds.
@@ -53,7 +53,7 @@ node bin/moonmold-reference-glb-import.mjs --input fixtures/reference-scene.glb 
 node bin/moonmold-reference-layout.mjs --input scene.layout.json --format glb --output scene.glb
 ```
 
-The import CLI defaults to editable `layout` output; `json`, `obj` and `stl` are
+The import CLI defaults to editable `layout` output. `json`, `obj` and `stl` are
 also supported. Omit `--output` for stdout. Output files must be new. `--nodes`
 selects comma-separated zero-based mesh-node indices, not child subtrees or mesh
 indices. Report `parts[].glb_nodes` includes indices, original names, mesh index,
@@ -69,13 +69,13 @@ scene traversal, not the order typed on the command line.
 `name` and `node_ids` are optional. The result uses the existing
 `moonmold.reference-layout-result.v1` contract with a saved
 `moonmold.reference-layout.v1` document. This route creates no server-side files.
-The page explicitly appends returned instances using the regular compose route;
-the import API alone creates a new layout.
+The page explicitly appends returned instances using the regular compose route.
+The import API alone creates a new layout.
 
 Existing mesh-import/transform/section APIs also accept `input_format: "glb"`,
 `units: "m"`, `data_base64` and optional `node_ids`. Without selection they flatten
 the default scene to one reference. `units: "m"` is mandatory because glTF defines
-metres; contradictory or missing units are rejected. The single-reference CLI
+metres. Contradictory or missing units are rejected. The single-reference CLI
 accepts `.glb`, `--nodes` and reusable source output:
 
 ```sh
@@ -93,20 +93,20 @@ node transformations are applied in hierarchy order. MoonMold then uses the
 explicit mapping `[x,y,z] metres/Y-up -> [x,-z,y]*1000 millimetres/Z-up`. No units
 are guessed from shape, filenames or `extras`. A negative world determinant
 reverses triangle winding to follow glTF front-face semantics. Original float32
-positions are read exactly into JavaScript doubles; transformation arithmetic has
+positions are read exactly into JavaScript doubles. Transformation arithmetic has
 ordinary floating-point rounding. Exporting to GLB rounds back to float32 and
 uses the existing export loss report.
 
 Every saved placement retains original bytes as canonical base64, actual byte
 SHA-256, fixed source units and selected node indices. The digest is always
-computed from the supplied file; embedded custom digests are never trusted.
+computed from the supplied file. Embedded custom digests are never trusted.
 Re-exported GLB node extras identify the imported scene/node and world transform
 as well as source digest and applied layout placement. Custom metadata may be
-removed by another editor; retain the editable layout outside downstream tools.
+removed by another editor. Retain the editable layout outside downstream tools.
 
 Materials, images, textures, normals and other non-position vertex attributes are
 omitted from derived geometry and listed in losses. Image URIs are never fetched.
-Cameras are omitted. Shared meshes become separate editable placements; vertices
+Cameras are omitted. Shared meshes become separate editable placements. Vertices
 are not welded by position. No topology repair, watertightness, collision,
 engineering accuracy, manufacturing validation or physical authority is implied.
 
@@ -118,13 +118,13 @@ engineering accuracy, manufacturing validation or physical authority is implied.
   omitted and reported. An ambiguous multi-scene file is rejected.
 - Static TRIANGLES, indexed or nonindexed, one or several primitives per mesh.
   Positions are float32 VEC3. Indices are unsigned 8/16/32-bit SCALAR. Position
-  accessor offsets and interleaved strides are supported; sparse, normalized or
+  accessor offsets and interleaved strides are supported. Sparse, normalized or
   integer positions and strided indices are unsupported.
 - Nested parent-child nodes, translation/unit-quaternion/scale or an affine,
   nonsingular local matrix decomposable into TRS. Nonuniform scale and reflection
   are supported. Cycles, repeated parents/roots, local shear, perspective and
   singular transforms reject. Valid hierarchy composition may produce world
-  shear; it is applied to the geometry.
+  shear. It is applied to the geometry.
 - No animations, skins, morph targets, or glTF extensions. Export a static,
   uncompressed core GLB first. This is geometry-subset validation, not a full
   glTF conformance validator for discarded styling/metadata.
@@ -132,7 +132,7 @@ engineering accuracy, manufacturing validation or physical authority is implied.
   mesh, 40000 selected vertices/triangles, and ±1e9 mm final coordinates.
   Existing layout limits remain 16 instances, 40000 combined vertices/triangles,
   2000000 compact JSON bytes and 3000000 saved/request bytes. Repeated embedded
-  source bytes count toward the layout limit; large GLBs may permit fewer than
+  source bytes count toward the layout limit. Large GLBs may permit fewer than
   16 placements. Use `--nodes` to import a bounded subset.
 
 ## Verification
@@ -141,8 +141,8 @@ engineering accuracy, manufacturing validation or physical authority is implied.
 node --test adapter/reference-glb-import.test.mjs adapter/reference-glb.test.mjs adapter/reference-ply-binary.test.mjs
 ```
 
-Tests use an independently Python-encoded scene and explicit expected geometry;
-check matrix/TRS, reflected winding, accessors, bounds and byte retention; and
+Tests use an independently Python-encoded scene and explicit expected geometry.
+Check matrix/TRS, reflected winding, accessors, bounds and byte retention. And
 exercise actual CLI files, loopback HTTP and production page handlers with
 DOM/canvas doubles. Test files are retained in `MOONMOLD_GLB_IMPORT_TEST_ROOT`
 (or a unique directory under the system temporary directory). No specific editor

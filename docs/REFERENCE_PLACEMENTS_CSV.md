@@ -21,7 +21,7 @@ Open `http://127.0.0.1:4193/reference-layout`:
 1. Open `fixtures/reference-layout.json` using **Open layout**. Apply or discard
    any pending individual placement fields first.
 2. In **Edit several placements with a CSV table**, select **Prepare placement
-   CSV**, then download it. Also save the editable layout; CSV contains no meshes.
+   CSV**, then download it. Also save the editable layout. CSV contains no meshes.
 3. In your editor, import comma-delimited UTF-8 and treat the first six identity
    columns as text. Keep every identity cell unchanged. Edit columns from `scale`
    onward. Preserve full numeric precision when saving as CSV. Do not save a
@@ -31,13 +31,13 @@ Open `http://127.0.0.1:4193/reference-layout`:
    instance. The current wireframe and downloads stay unchanged during preview.
    **Discard CSV preview** abandons the candidate. A failed preview cannot apply.
 5. Click **Apply previewed placements** to update the layout. All rows are applied
-   together; one **Undo layout change** reverses the entire batch. Redo restores it.
+   together. One **Undo layout change** reverses the entire batch. Redo restores it.
 6. Download **Save editable layout** and **Inspection report**. The report records
    the exact parent revision, CSV text digest and before/after transformations and
    bounds. Download combined OBJ/STL or prepare a fresh drawing/GLB as usual.
 
 Try `fixtures/reference-placement-edits.csv` with the supplied layout: it changes
-`base-triangle` to scale 2, Z rotation 90° and translation [50,60,7] mm; it resets
+`base-triangle` to scale 2, Z rotation 90° and translation [50,60,7] mm. It resets
 `scaled-copy` to scale 1, no rotation/grounding and translation [-30,4,8] mm. The
 inch-source instance is unchanged. Rows are deliberately reordered to demonstrate
 ID-based matching without changing the layout's instance order.
@@ -47,7 +47,7 @@ fields clears a prepared CSV preview and download link. Selecting another CSV
 clears the preview. Repeated preview clicks while busy are ignored. If the selected
 file changes during a pending response, that response cannot publish an applicable
 preview. Named dimensions and derived drawings follow existing revision rules
-when the batch is applied. History and previews are session-only; save your files.
+when the batch is applied. History and previews are session-only. Save your files.
 
 ## Existing layout CLI
 
@@ -68,12 +68,12 @@ node bin/moonmold-reference-layout.mjs --input edited.layout.json --format glb -
 
 `--placements edited.csv` also supports direct `obj`, `stl` and `glb` output. Save
 layout/report separately if you need continued editing or the batch change record.
-The CLI applies the requested file directly; inspect default JSON/report output
+The CLI applies the requested file directly. Inspect default JSON/report output
 before choosing a saved model if you need review. No interactive confirmation is
 provided. No source input is overwritten, and existing outputs are never replaced.
 
-Placement application cannot combine with section flags or `placements-csv` export;
-first save the revised layout, then section it or export its next placement table.
+Placement application cannot combine with section flags or `placements-csv` export.
+First save the revised layout, then section it or export its next placement table.
 Default output remains JSON. Omitting `--output` writes stdout, as before.
 
 ## Table contract
@@ -87,7 +87,7 @@ contract_id,base_layout_sha256,instance_id,source_sha256,source_format,source_un
 - The first six columns are fixed identity data. `contract_id` is
   `moonmold.reference-placements.v1`. Every row repeats the exact normalized
   source layout SHA-256, instance ID, original source-byte SHA-256, format and units.
-- Include exactly one row per instance. Rows may be reordered; instances, names,
+- Include exactly one row per instance. Rows may be reordered. Instances, names,
   sources and selectors are not added, deleted, renamed or reordered by this edit.
 - All tables are bound to one exact applied revision, including source comments,
   name, source selectors, units and transforms. A changed layout rejects the table
@@ -97,7 +97,7 @@ contract_id,base_layout_sha256,instance_id,source_sha256,source_format,source_un
   about the original source origin. `center_and_ground` is true/false, case
   insensitive. XYZ translations are absolute millimetres, regardless of source
   units, applied after scale, X/Y/Z rotation and optional centering/grounding.
-- All numbers must be finite decimal text; scientific notation and surrounding
+- All numbers must be finite decimal text. Scientific notation and surrounding
   numeric/boolean whitespace are accepted. Blank cells, formulas, percentage
   formatting, thousands separators, nonfinite values and hex numbers reject.
   Identity cells do not trim whitespace or change case.
@@ -105,7 +105,7 @@ contract_id,base_layout_sha256,instance_id,source_sha256,source_format,source_un
   supported. The header and column order must remain exact. Blank rows, missing or
   extra columns, duplicate IDs and bare-CR records reject. Limits: 16000 UTF-8 bytes,
   one header and 1–16 rows. No content or macros are executed. Exported identity
-  cells are fixed schema strings, validated alphanumeric-leading IDs and hashes;
+  cells are fixed schema strings, validated alphanumeric-leading IDs and hashes.
   arbitrary source labels are not inserted into spreadsheet cells.
 
 The table alone is insufficient to reconstruct the model. It cannot change source
@@ -116,7 +116,7 @@ application has been run or qualified here.
 
 ## API and lineage
 
-- `POST /api/reference-layout/placements/export`: ordinary layout JSON body;
+- `POST /api/reference-layout/placements/export`: ordinary layout JSON body.
   returns contract, layout/geometry identities, instance count and `csv` text.
 - `POST /api/reference-layout/placements/apply`: exactly `{ "layout": ..., "csv":
   "..." }`; returns the ordinary layout composition plus `placement_table`.
@@ -128,14 +128,14 @@ exact supplied UTF-8 CSV text (including BOM/line endings if supplied), and
 `changed_instances` in original layout order. Each entry carries source identity,
 original units, before/after transforms and bounds in mm. Unchanged rows are omitted
 from this change list but remain in the saved layout. Known losses and
-`physical_authority: false` remain explicit. Save the report for this edit's lineage;
-the ordinary layout schema is unchanged and stores current editable state only.
+`physical_authority: false` remain explicit. Save the report for this edit's lineage.
+The ordinary layout schema is unchanged and stores current editable state only.
 
 The apply body is limited to 3032000 bytes, export to 3000000. Existing 2000000
 compact-JSON layout limit, 400000-byte per-source limit, 16 instances, 40000 combined
 vertices/triangles and ±1e9 mm represented-coordinate bounds remain enforced by
-existing composition. Invalid table/geometry fails as one batch with HTTP 400;
-there is no partial edit, output write or model-store mutation.
+existing composition. Invalid table/geometry fails as one batch with HTTP 400.
+There is no partial edit, output write or model-store mutation.
 
 ## Verification and limits
 
@@ -157,5 +157,5 @@ reference-placement workflow, with IEEE-double/source precision and the existing
 import/export losses. It provides no persistent constraint, nonuniform scale,
 topology repair, collision/clearance check, dimensional certification, engineering
 fitness or physical authority. It supports PRD MM-W01/B02/N01's inspectable editable
-source and explicit representation/units; it does not complete the broader client
+source and explicit representation/units. It does not complete the broader client
 brief, validated delivery or live-backend roadmap.

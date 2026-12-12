@@ -17,10 +17,10 @@ Start `node bin/moonmold-operator.mjs --workspace "$PWD" --port 4193` and open
 2. In **Measure two placed vertices**, choose instance `panel` for both endpoints,
    A local vertex `0` and B local vertex `1`, then **Measure A to B**. The current
    length is 90 mm. Indices are zero-based within the current imported/selected
-   source; they are not source-file line numbers. The preview highlights A and B.
+   source. They are not source-file line numbers. The preview highlights A and B.
 3. Under **Calibrate a reference to a known length**, enter `120` mm and click
    **Scale measured instance, keep A fixed**. The entire panel gets scale 2,
-   retaining A at `[130,-25,5]` mm; the stand is unchanged.
+   retaining A at `[130,-25,5]` mm. The stand is unchanged.
 4. Inspect achieved length, length residual, scale and anchor residual. Save
    **editable layout** to continue editing and **Inspection report** to retain
    the exact calibration request and before/after lineage. Reopen the saved layout
@@ -32,7 +32,7 @@ successful calibration clear its availability. After a successful edit, older
 measurement, drawing, GLB and section downloads are invalidated. Failed requests
 leave the last successful layout and its geometry downloads available. Repeated
 clicks while a request is in flight do not submit another edit. This page uses the
-existing Node-only operator; no Blender, compiled Rabbita UI or npm install is
+existing Node-only operator. No Blender, compiled Rabbita UI or npm install is
 required.
 
 ## CLI
@@ -51,10 +51,10 @@ node bin/moonmold-reference-layout.mjs \
 ```
 
 `--format` accepts `layout` (default), `json` (inspection plus calibration), `obj`
-or `stl`. Omit `--output` for stdout. Files are created exclusively; existing
+or `stl`. Omit `--output` for stdout. Files are created exclusively. Existing
 files are never overwritten. Pass both `--expect-layout-sha256` and
 `--expect-geometry-sha256` to bind a previously selected pair. Omitting both
-explicitly calibrates the current supplied file; it does not check an earlier
+explicitly calibrates the current supplied file. It does not check an earlier
 inspection. Input accepts at most 3000000 UTF-8 bytes. No path is embedded in the
 portable output and no network file is fetched.
 
@@ -80,7 +80,7 @@ Different instances, coincident represented points and nonpositive/nonfinite
 lengths reject with HTTP 400. Length is bounded by 1000000000 mm, and the resulting
 scale must remain within 0.000001 through 1000000. Existing coordinate, geometry,
 source-size, compact-layout and triangle-collapse limits still apply. All edits
-are computed on a clone; failure returns no partially modified layout.
+are computed on a clone. Failure returns no partially modified layout.
 
 The response is the usual `moonmold.reference-layout-result.v1` plus
 `calibration` (`moonmold.reference-length-calibration.v1`). The latter includes:
@@ -93,7 +93,7 @@ The response is the usual `moonmold.reference-layout-result.v1` plus
 
 The saved layout schema is unchanged. Calibration provenance lives in the report,
 not a hidden constraint in the editable layout. The workbench has bounded
-[session Undo/Redo](REFERENCE_LAYOUT_HISTORY.md); there is no durable history.
+[session Undo/Redo](REFERENCE_LAYOUT_HISTORY.md). There is no durable history.
 Retain the original layout alongside the new one.
 
 ## Placement and interpretation

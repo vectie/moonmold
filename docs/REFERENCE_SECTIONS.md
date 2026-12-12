@@ -32,17 +32,17 @@ Open `http://127.0.0.1:4193/reference-mesh`.
 
 Unapplied placement form values do not affect a section. Changing the selected
 plane does not change the last calculated output until Calculate is pressed.
-A successful import, edit or reset removes the previous section and its downloads;
-calculate again against the new geometry. A failed request leaves the last
+A successful import, edit or reset removes the previous section and its downloads.
+Calculate again against the new geometry. A failed request leaves the last
 successful geometry and section intact. Only one request is active at a time.
-The session stays in page memory and is lost on reload; keep the original file,
+The session stays in page memory and is lost on reload. Keep the original file,
 its declared units, transform recipe and downloaded results.
 
 ## CLI
 
 Both section options are required. Existing mesh conversion without these
 options is unchanged. `--format` for sections accepts `json` (default), `svg`
-`csv` or `dxf`. Omit `--output` to use stdout; file outputs must be new.
+`csv` or `dxf`. Omit `--output` to use stdout. File outputs must be new.
 
 ```
 node bin/moonmold-reference-mesh.mjs --input fixtures/reference-section-cube.obj --units mm --section-axis z --section-position-mm 10 --format svg --output cube-z10.svg
@@ -66,7 +66,7 @@ mm, subject to ordinary floating-point rotation error.
 
 `POST /api/reference-mesh/section` accepts the existing import fields, optional
 `transform`, and `section: { "axis": "z", "position_mm": 10 }`. Axis is
-lowercase `x`, `y` or `z`; position must be a finite number within ±1e9 mm.
+lowercase `x`, `y` or `z`. Position must be a finite number within ±1e9 mm.
 Original OBJ/STL input is re-imported and the transform is evaluated from it,
 using the existing scale → X/Y/Z rotations → center/ground → translate order.
 No client-supplied vertices or claimed mesh digest are trusted as geometry.
@@ -84,16 +84,16 @@ The reference endpoints retain the existing 600000-byte JSON-body limit and
 - **CSV**: a normal header followed by one `record_type=metadata` row and one
   `record_type=segment` row per segment. Filter to segment rows for numeric
   analysis. Endpoints and lengths use the full JavaScript number representation
-  in mm; fields use CSV quoting and CRLF. Metadata survives empty sections.
+  in mm. Fields use CSV quoting and CRLF. Metadata survives empty sections.
   Each row carries source/transform/mesh/section identity and the transform JSON.
-  Metadata includes point-contact and coplanar counts; individual point contacts
+  Metadata includes point-contact and coplanar counts. Individual point contacts
   are in JSON, not the segment table.
 - **SVG**: an auto-fitted, equal-aspect annotated diagram. The first projected
   coordinate increases right and the second increases up. X sections project
   Y/Z, Y sections X/Z, and Z sections X/Y. Orange dots indicate point contacts.
-  Dimensions, units and identity are visible; complete structured section data
+  Dimensions, units and identity are visible. Complete structured section data
   is embedded in escaped XML metadata. It is not a physical-size print template.
-  Labels use nine significant digits; JSON/CSV retain numeric precision.
+  Labels use nine significant digits. JSON/CSV retain numeric precision.
 
 SHA-256 fields are lowercase hex without a prefix:
 
@@ -126,7 +126,7 @@ engineering-validation or manufacturing certificates.
 - Exactly coincident endpoint pairs are merged with their triangle IDs retained.
   No approximate welding, contour ordering/joining, gap filling, partial-overlap
   removal or solid repair occurs. Point-touching triangles are recorded
-  separately; their contacts can coincide with another segment's endpoints.
+  separately. Their contacts can coincide with another segment's endpoints.
 - Bounds include segment endpoints and point contacts. Segment-length sum is
   a sum of the emitted independent segments, **not a guaranteed perimeter**.
   Overlapping geometry may contribute overlapping segments. No area, volume,

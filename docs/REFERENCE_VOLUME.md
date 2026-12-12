@@ -13,7 +13,7 @@ Download the JSON report and CSV schedule. Save the editable layout separately.
 Changing the tetrahedron scale to 2, applying it, and recalculating multiplies
 its volume by 8. Original source bytes and placements remain in the saved
 layout. Changing selection, measurement mode or placement clears stale
-downloads; a delayed response cannot replace a newer selection.
+downloads. A delayed response cannot replace a newer selection.
 
 The existing command-line measurement entry point also supports:
 
@@ -21,7 +21,7 @@ The existing command-line measurement entry point also supports:
 node bin/moonmold-reference-area.mjs --input fixtures/reference-volume.layout.json --measure volume --instances tetra-cm,reversed-tetra --format json --output shell-volume.json
 ```
 
-Use `--format csv` for a read-only schedule; output files use exclusive creation
+Use `--format csv` for a read-only schedule. Output files use exclusive creation
 and cannot overwrite a prior report. Without `--measure`, area mode is unchanged.
 The local operator API is `POST /api/reference-layout/volume` with only `layout`
 and `instance_ids`, matching the workbench selection. Imported OBJ, STL, PLY and
@@ -33,7 +33,7 @@ For each selected instance, edge matching uses exact placed vertex coordinates,
 supporting repeated triangle-soup STL vertices without modifying the source.
 Every edge must occur exactly twice in opposite directions. Open, nonmanifold
 or inconsistently wound parts get an unavailable result. Other valid parts are
-still shown; any unavailable part prevents a misleading overall total.
+still shown. Any unavailable part prevents a misleading overall total.
 
 Each edge-connected shell uses signed tetrahedral volume and its signed volume
 centroid. A whole-shell winding reversal changes its sign but not its absolute
