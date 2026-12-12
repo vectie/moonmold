@@ -1,3 +1,4 @@
+import { rectangle } from "./datums.mjs";
 // A local revision is an exact source and a chain of typed changes. Meshes,
 // handoff decisions and renderer state never enter the editable source.
 export const DESIGN = "moonmold.editable-design.v1";
@@ -122,6 +123,10 @@ function initial(text, sourceHash) {
     ids,
     sourceHash,
     checks: [],
+    roles: {},
+    datums: {},
+    features: [],
+    decisions: [],
   };
 }
 
@@ -200,12 +205,84 @@ export function parameters(state, definition) {
   return out;
 }
 
+const validLabel = (v) =>
+  typeof v === "string" && v.trim().length > 0 && v.length <= 80;
+const legacy = (a) =>
+  ["measure", "move", "inventory", "parameter", "reorder"].includes(a.kind);
 function apply(state, action) {
   const id = action?.id,
     item = occurrence(state, id);
   const def = definitions(state).get(item.part);
   expect(def, "Missing definition");
   const value = action.value;
+  if (action.kind === "role") {
+    keys(action, ["kind", "id", "value"]);
+    expect(
+      ["model", "outline", "section", "envelope", "unspecified"].includes(
+        value,
+      ),
+      "Invalid representation role",
+    );
+    state.roles[id] = value;
+    return;
+  }
+  if (action.kind === "datum" || action.kind === "axisGap") {
+    const { axis, name } = action;
+    expect(
+      ["x", "y", "z"].includes(axis) && validLabel(name),
+      "Name the datum or gap and select an axis",
+    );
+    if (action.kind === "datum") {
+      keys(action, ["kind", "id", "name", "axis", "level", "extent"]);
+      expect(
+        rectangle(action.extent) && Number.isFinite(action.level),
+        "Enter a valid plane and coverage rectangle",
+      );
+      state.datums[id] ??= {};
+      state.datums[id][axis] = {
+        name,
+        level: action.level,
+        extent: action.extent,
+        origin: { ...item.frame.origin },
+      };
+    } else {
+      keys(action, [
+        "kind",
+        "id",
+        "other",
+        "name",
+        "basis",
+        "axis",
+        "footprint",
+        "purpose",
+        "minimum",
+      ]);
+      occurrence(state, action.other);
+      expect(
+        id !== action.other &&
+          ["boxes", "nominal"].includes(action.basis) &&
+          action.purpose === "clearance" &&
+          rectangle(action.footprint) &&
+          Number.isFinite(action.minimum) &&
+          action.minimum >= 0,
+        "Invalid directional goal or footprint",
+      );
+      state.checks = state.checks.filter(
+        (c) => checkKey(c) !== checkKey(action),
+      );
+      state.checks.push(action);
+    }
+    return;
+  }
+  if (action.kind === "retire") {
+    keys(action, ["kind", "id", "other"]);
+    const i = state.checks.findIndex(
+      (c) => c.kind === "measure" && c.id === id && c.other === action.other,
+    );
+    expect(i >= 0, "Unknown goal");
+    state.checks.splice(i, 1);
+    return;
+  }
   if (action.kind === "measure") {
     keys(action, ["kind", "id", "other", "purpose", "minimum"]);
     occurrence(state, action.other);
@@ -217,7 +294,7 @@ function apply(state, action) {
       "Invalid inspection intent",
     );
     state.checks = state.checks.filter(
-      (c) => c.id !== id || c.other !== action.other,
+      (c) => c.kind !== "measure" || c.id !== id || c.other !== action.other,
     );
     state.checks.push(action);
     return;
@@ -252,6 +329,10 @@ function apply(state, action) {
         Number.isInteger(field) && field >= 0 && field < p.length,
         "Unknown parameter",
       );
+      if (value !== p[field].value)
+        for (const key of state.ids)
+          if (occurrence(state, key).part === item.part)
+            delete state.datums[key];
       p[field].set(value);
       break;
     }
@@ -329,6 +410,10 @@ export async function openDesign(text) {
     expect(row.parent === head, "Revision parent mismatch");
     head = await nextHash(head, row.actions);
     expect(row.digest === head, "Change digest mismatch");
+    expect(
+      v2 || row.actions.every(legacy),
+      "New operations require editable design v2",
+    );
     applyGroup(state, row.actions);
   }
   expect(head === log.head, "Revision head mismatch");
@@ -365,6 +450,9 @@ export async function revise(doc, actions, parent) {
     state,
     log: {
       ...doc.log,
+      ...(copy.every(legacy)
+        ? {}
+        : { schema: REVIEW, observations: doc.log.observations ?? [] }),
       head,
       changes: [...doc.log.changes, { parent, actions: copy, digest: head }],
     },
@@ -421,6 +509,16 @@ export function impacts(before, after) {
   );
   for (const [i, id] of after.ids.entries()) {
     const current = after.request.assembly.instances[i];
+    if (
+      before.roles[id] !== after.roles[id] ||
+      JSON.stringify(before.datums[id]) !== JSON.stringify(after.datums[id])
+    )
+      result.push({
+        part: current.part,
+        ids: [id],
+        change: "scope",
+        recheck: ["surface checks"],
+      });
     if (JSON.stringify(prior.get(id).frame) !== JSON.stringify(current.frame))
       result.push({
         part: current.part,

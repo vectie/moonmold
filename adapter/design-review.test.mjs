@@ -119,3 +119,130 @@ test("quantity, threshold and reversing the selected pair have different consequ
     doc.state.checks[0],
   );
 });
+const axisGoal = (id, other, basis, axis, footprint) => ({
+  kind: "axisGap",
+  name: "Clear span",
+  id,
+  other,
+  basis,
+  axis,
+  footprint,
+  purpose: "clearance",
+  minimum: 3.3,
+});
+const datum = (id, name, level, extent) => ({
+  kind: "datum",
+  id,
+  name,
+  axis: "z",
+  level,
+  extent,
+});
+const role = (id, value) => ({ kind: "role", id, value });
+test("ordered gaps require two supported faces over the entire footprint", async () => {
+  const { doc, view } = await desk();
+  const c = axisGoal("i2", "i3", "boxes", "x", [6, 1, 53, 23]);
+  const measured = await inspect(doc, view, c, options);
+  assert.equal(measured.row.report.result.distance_mm, 72);
+  assert.equal(measured.doc.state.checks.length, 2);
+  const cropped = await candidate(
+    measured.doc,
+    view,
+    [role("i3", "section")],
+    options,
+  );
+  assert.match(entryFor(cropped.next, c).error, /Full model/);
+  assert.equal(entryFor(cropped.next, gap).report.result.distance_mm, 72);
+  const outside = await inspect(
+    doc,
+    view,
+    { ...c, footprint: [6, 1, 57, 23] },
+    options,
+  );
+  assert.match(outside.row.error, /coverage/);
+  const flip = await inspect(
+    doc,
+    view,
+    { ...gap, id: "i3", other: "i2", minimum: 74 },
+    { ...options, replaceReverse: true },
+  );
+  assert.equal(flip.doc.state.checks.length, 1);
+  assert.equal(flip.row.report.result.finding, "below minimum");
+});
+test("explicit nominal planes follow translation and expire on shape edits", async () => {
+  const { doc, view } = await load();
+  const rect = [10, 10, 15, 30];
+  const bound = await candidate(
+    doc,
+    view,
+    [
+      role("i3", "outline"),
+      datum("i2", "A", 11.5, rect),
+      datum("i3", "B", 14.6, rect),
+    ],
+    options,
+  );
+  const c = axisGoal("i2", "i3", "nominal", "z", rect);
+  const result = await inspect(bound.next, bound.p, c, options);
+  assert.ok(Math.abs(result.row.report.result.distance_mm - 3.1) < 1e-10);
+  const moved = await candidate(
+    result.doc,
+    bound.p,
+    [{ ...move("i3", 1), field: "z" }],
+    options,
+  );
+  assert.ok(
+    Math.abs(entryFor(moved.next, c).report.result.distance_mm - 4.1) < 1e-10,
+  );
+  const shape = await candidate(
+    result.doc,
+    bound.p,
+    [{ id: "i2", kind: "parameter", field: 0, value: 9 }],
+    options,
+  );
+  assert.match(entryFor(shape.next, c).error, /Missing nominal/);
+  const copy = await openDesign(JSON.stringify(moved.next.log));
+  assert.deepEqual(
+    entryFor((await review(copy, moved.p)).doc, c).report.result,
+    entryFor(moved.next, c).report.result,
+  );
+});
+if (process.env.MOONMOLD_ASSEMBLY_TRIAL === "1")
+  test("Aqua outline, section and declared planes answer different questions", async () => {
+    for (const [file, id, other, use, d] of [
+      ["aqua", "i5", "i15", "outline", 3.6100554012],
+      ["aqua-section", "i4", "i5", "section", 3.1],
+    ]) {
+      const { doc, view } = await load(".tmp/" + file + ".json");
+      const footprint = [-10, -10, 10, 10];
+      const bound = await candidate(doc, view, [role(other, use)], options);
+      const surface = await inspect(
+        bound.next,
+        bound.p,
+        { ...gap, id, other, minimum: 3.3 },
+        options,
+      );
+      assert.ok(Math.abs(surface.row.report.result.distance_mm - d) < 1e-8);
+      const c = axisGoal(id, other, "boxes", "z", footprint);
+      assert.ok((await inspect(bound.next, bound.p, c, options)).row.error);
+      if (use === "outline") {
+        const declared = await candidate(
+          bound.next,
+          bound.p,
+          [
+            datum(id, "LCD top", 11.5, [-12.5, -22.5, 12.5, 22.5]),
+            datum(other, "Seat", 14.6, [-25, -25, 25, 25]),
+          ],
+          options,
+        );
+        const nominal = await inspect(
+          declared.next,
+          declared.p,
+          { ...c, basis: "nominal" },
+          options,
+        );
+        assert.equal(nominal.row.report.result.finding, "below minimum");
+        assert.ok(Math.abs(nominal.row.report.result.distance_mm - 3.1) < 1e-8);
+      }
+    }
+  });

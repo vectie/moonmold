@@ -125,7 +125,7 @@ export function nearest(a, b) {
 
 // Certify only rectangular shells. Require every oriented edge to have one
 // reverse, every triangle on a box face, and full area per face.
-function closedBox(tris) {
+export function closedBox(tris) {
   const box = bounds(tris.flat()),
     size = AXES.map((k) => box.hi[k] - box.lo[k]);
   if (!size.every((d) => Number.isFinite(d) && d > 0)) return null;

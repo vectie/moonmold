@@ -1,3 +1,4 @@
+import { scopeFields } from "./scope-ui.mjs";
 import {
   definitions,
   occurrence,
@@ -29,6 +30,7 @@ const terms = {
   "placed count": "放置数",
   "mass totals": "总质量",
   "assembly order": "装配顺序",
+  scope: "几何用途或基准",
   shape: "形状",
   placement: "位置",
   density: "密度",
@@ -217,6 +219,7 @@ export function editPanel(panel, doc, id, view, preview, load, alert) {
         ),
       );
   }
+  values.push(scopeFields(group, state, id));
   const submit = element(
     group,
     "button",
@@ -243,7 +246,11 @@ export function editPanel(panel, doc, id, view, preview, load, alert) {
     if (
       !actions.length ||
       actions.length > 24 ||
-      actions.some((a) => !Number.isFinite(a.value))
+      actions.some(
+        (a) =>
+          !["inventory", "move", "parameter"].includes(a.kind) ||
+          !Number.isFinite(a.value),
+      )
     )
       return alert(
         l("Change 1–24 numeric values first.", "请先修改 1–24 个数值。"),

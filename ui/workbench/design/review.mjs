@@ -1,3 +1,4 @@
+import { directional, role } from "./datums.mjs";
 import {
   digest,
   REVIEW,
@@ -43,7 +44,7 @@ function validResult(view, check, r) {
   );
 }
 function scope(state, c) {
-  return [c.id, c.other].map((id) => state.roles?.[id] ?? "unspecified");
+  return [c.id, c.other].map((id) => role(state, id));
 }
 async function recover(doc, view, check, entries) {
   const options = entries.filter(
@@ -56,13 +57,19 @@ async function recover(doc, view, check, entries) {
   if (!options.length) return;
   const inputs = await inputIdentities(view, check);
   for (const { observation: o, sha256 } of options.reverse()) {
-    if (!same(inputs, o.inputs) || !validResult(view, check, o.result))
-      continue;
+    if (!same(inputs, o.inputs)) continue;
+    if (check.kind === "axisGap") {
+      if (
+        !same(o.check, check) ||
+        !same(o.result, directional(doc.state, view, check))
+      )
+        continue;
+    } else if (!validResult(view, check, o.result)) continue;
     const report = {
       ...o,
       check,
       revision: doc.log.head,
-      result: interpret(o.result, check),
+      result: check.kind === "axisGap" ? o.result : interpret(o.result, check),
     };
     if (o.revision !== report.revision || !same(o.check, check))
       report.reused_from = { revision: o.revision, sha256 };
@@ -108,10 +115,22 @@ export async function review(
       if (remaining-- <= 0)
         throw Error("Preview limit reached. Inspect this pair separately.");
       signal?.throwIfAborted();
-      const result = await run(detailed, check);
+      const result =
+        check.kind === "axisGap"
+          ? directional(doc.state, detailed, check)
+          : await run(detailed, check);
       signal?.throwIfAborted();
       const report = {
         ...(await inspectionReport(doc, detailed, check, result)),
+        ...(check.kind === "axisGap"
+          ? {
+              schema: "moonmold.axis-observation.v1",
+              scope:
+                check.basis === "nominal"
+                  ? "Declared nominal planes only"
+                  : "Verified box faces over the stated rectangle",
+            }
+          : {}),
         policy,
         roles: scope(doc.state, check),
       };
@@ -141,7 +160,15 @@ export async function candidate(doc, view, actions, options) {
 }
 export async function inspect(doc, view, check, options) {
   const existing = doc.state.checks.some((c) => same(c, check));
-  const next = existing ? doc : await revise(doc, [check], doc.log.head);
+  const reverse = reverseGoal(doc.state, check);
+  const actions =
+    options.replaceReverse && reverse
+      ? [{ kind: "retire", id: reverse.id, other: reverse.other }, check]
+      : [check];
+  const next =
+    existing && actions.length === 1
+      ? doc
+      : await revise(doc, actions, doc.log.head);
   const result = await review(next, view, {
     ...options,
     targets: [check],

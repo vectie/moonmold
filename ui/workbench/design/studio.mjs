@@ -280,7 +280,7 @@ export async function openStudio(text) {
       viewer.setScene(subset, selection);
     }
     if (keep) Object.assign(viewer.camera, camera);
-    viewer.witnesses = report
+    viewer.witnesses = report?.result.a
       ? [
           {
             id: report.check.id,
@@ -325,7 +325,7 @@ export async function openStudio(text) {
         controller.abort();
         search.reset();
       };
-      button(get("notice"), l("Cancel", "取消"), cancelPreview);
+      button(get("notice"), l("Stop calculation", "停止计算"), cancelPreview);
       try {
         const result = await candidate(doc, projection, actions, {
           signal: controller.signal,
@@ -383,7 +383,7 @@ export async function openStudio(text) {
       ),
     );
   };
-  function measure(check) {
+  function measure(check, replaceReverse = false) {
     if (!check) {
       report = null;
       scene(projection);
@@ -391,6 +391,7 @@ export async function openStudio(text) {
     }
     action(async () => {
       const result = await inspect(doc, projection, check, {
+        replaceReverse,
         run: (p, c) => search.run(p, c),
       });
       if (result.doc.log.head !== doc.log.head) redo = [];
@@ -432,6 +433,24 @@ export async function openStudio(text) {
       const instance = occurrence(doc.state, selection);
       const definition = definitions(doc.state).get(instance.part);
       for (const a of draft.next.log.changes.at(-1).actions) {
+        if (a.kind === "role" || a.kind === "datum") {
+          element(
+            block,
+            "p",
+            a.id +
+              " · " +
+              (a.kind === "role"
+                ? fieldName(a.value)
+                : a.name +
+                  " · " +
+                  a.axis.toUpperCase() +
+                  " = " +
+                  a.level +
+                  " mm · " +
+                  a.extent.join(", ")),
+          );
+          continue;
+        }
         const p =
           a.kind === "parameter"
             ? parameters(doc.state, definition)[a.field]
