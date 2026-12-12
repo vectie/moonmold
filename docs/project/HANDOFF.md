@@ -1,5 +1,21 @@
 # Working notes
 
+## Ordered clearances and trials · 2026-12-13
+
+- [Implementation and acceptance](RELATION_PLAN.md) supersedes the baseline
+  below. Nominal datums now share a decimal calculation and inclusive verdict.
+  Keep raw surface measurements separate. A prior directional observation
+  needs remeasurement. JSON drops undefined fields, so compare saved
+  receipts in their serialized form.
+- A translated instance has a new placed mesh digest even when the definition
+  and gap are unchanged. Check live measurements against the new mesh.
+  A historical rerun may follow the same definition to its new pose.
+  Replacing the part, role or definition requires a new comparison.
+- A comparison's permitted edits and the supports shifted by the trial are
+  different inputs. A common support shift preserves span and changes balance.
+  Never import a stale v2 group by silently changing its parent after adding
+  a relationship. Keep v4 when starting a chapter or refreshing receipts.
+
 ## After 1377e2f · 2026-12-13
 
 - [Design review and exit tests](DESIGN_REVIEW_AFTER_1377E2F.md). Recheck

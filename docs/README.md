@@ -1,5 +1,7 @@
 # MoonMold documentation
 
+- [Relationship plan and acceptance](project/RELATION_PLAN.md) — numerical
+  interpretation, ordered clearances, feasible spans and trial replay.
 - [Review of saved choices](project/DESIGN_REVIEW_AFTER_1377E2F.md) —
   nominal boundaries, centering, fixed references and reproducible trials.
 
