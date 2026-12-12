@@ -491,3 +491,61 @@ test("decimal translations and exact parity survive trial selection and replay",
   );
   assert.equal(plan(exact.doc, { ...fixed, shift: 0 }).conflict, "grid");
 });
+
+test("native CAD scene trials preserve placed evidence while reusing local definitions across translations", async (t) => {
+  const { compileNativeScene, nativeDesignReview } = await import(
+    "./native-building.mjs"
+  );
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const root = await mkdtemp(process.cwd() + "/.moonmold-preview-");
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const source = compileNativeScene(
+    JSON.parse(readFileSync("fixtures/primitive-pair.json", "utf8")),
+  );
+  const box = (id, x, width) => ({
+    ...source.objects[0],
+    id,
+    shape: ["Move", { x, y: 0, z: 0 }, ["Box", width, 50, 24]],
+  });
+  source.objects = [
+    box("left", 7, 8),
+    { ...box("art", 5, 1), presentation_only: true },
+    box("right", 85, 8),
+    box("middle", 22, 60),
+  ];
+  const doc = await openDesign(JSON.stringify(source));
+  const native = {
+    run,
+    send: (_, input) => nativeDesignReview(root, input.source),
+  };
+  const view = await project(doc.state, null, native.send);
+  assert.equal(view.world.size, 3);
+  const setup = await inspect(
+    doc,
+    view,
+    { ...range, id: "i1", other: "i2" },
+    native,
+  );
+  const b = { ...rule, id: "i1", middle: "i3", other: "i2" };
+  const tracked = await inspect(setup.doc, view, b, native);
+  assert.equal(tracked.doc.balances[0].offset, 2);
+  const scope = movement(b, ["i1", "i2"], 0.25, "independent");
+  const { proposal } = plan(tracked.doc, scope);
+  const [row] = await compare(tracked.doc, view, proposal, native);
+  assert.equal(row.trial.outcome.span.margin, 0);
+  const actions = selectionActions(row);
+  const selected = await candidate(tracked.doc, view, actions, native);
+  const moved = await candidate(
+    selected.next,
+    selected.p,
+    [move("i3", 23)],
+    native,
+  );
+  const rerunTrial = rerun(moved.next, actions.at(-1));
+  assert.equal(rerunTrial.current.outcome.balance.difference, 2.5);
+  assert.notEqual(
+    rerunTrial.current.bindings[1].mesh,
+    row.trial.bindings[1].mesh,
+  );
+  assert.equal(moved.next.log.construction_release, false);
+});

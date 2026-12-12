@@ -306,7 +306,7 @@ a scoped trial has no inferred offsets.
 
 ```mermaid
 flowchart LR
-  Input["Batch / recipe / profile / layout"] --> Read["Source text + SHA-256"]
+  Input["Scene / building / batch / recipe / profile / layout"] --> Read["Source text + SHA-256"]
   Saved["Saved design"] --> Read
   Read --> Doc["Definitions + occurrences + check intent"]
   Proposal["Typed proposal or manual change"] --> Preview["Candidate revision"]
@@ -451,7 +451,8 @@ actions. `balance` stores id, middle, other, axis and tolerance. A null
 tolerance is a preference. Zero requires equality. `removeBalance` uses
 the same identity without tolerance. `trialChoice` extends the choice with
 its selected trial. Input identities include definition or reference and
-placed mesh digests. The history verifies the recorded arithmetic against
+placed mesh digests. For a native scene or plan the local shape is hashed
+separately because the STL already includes the current placement. The history verifies the recorded arithmetic against
 the choice matrix and applied translations. Current measurements still
 require a match to live geometry.
 

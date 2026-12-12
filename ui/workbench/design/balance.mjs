@@ -1,4 +1,10 @@
-import { surface, balanceKey, occurrence } from "./model.mjs";
+import {
+  surface,
+  balanceKey,
+  occurrence,
+  definitions,
+  digest,
+} from "./model.mjs";
 import { role, verifiedBox } from "./datums.mjs";
 import { mm, ticks } from "../../../geometry/criteria.mjs";
 
@@ -135,13 +141,30 @@ function derive(state, view, reports, b) {
           : "outside",
   };
 }
-export function balances(state, view, reviews) {
+export async function balances(state, view, reviews) {
   const reports = new Map(reviews.map((r) => [r.check, r.report]));
-  return state.balances.map((rule) => {
+  const rows = state.balances.map((rule) => {
     try {
       return { rule, ...derive(state, view, reports, rule) };
     } catch {
       return { rule, problem: "precision" };
     }
   });
+  // A native STL and its scene item already include placement. Keep the
+  // placed digest for evidence and bind a rerun to the local shape alone.
+  if (state.nativeSource && rows.length) {
+    const defs = definitions(state),
+      hashes = new Map();
+    await Promise.all(
+      rows
+        .flatMap((b) => b.bindings ?? [])
+        .map(async (binding) => {
+          const { part } = binding;
+          if (!hashes.has(part))
+            hashes.set(part, digest(JSON.stringify(defs.get(part).shape)));
+          binding.definition = await hashes.get(part);
+        }),
+    );
+  }
+  return rows;
 }

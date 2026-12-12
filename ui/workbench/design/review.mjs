@@ -203,7 +203,12 @@ export async function review(
       }
     : doc.log;
   return {
-    doc: { ...doc, log, reviews, balances: balances(doc.state, view, reviews) },
+    doc: {
+      ...doc,
+      log,
+      reviews,
+      balances: await balances(doc.state, view, reviews),
+    },
     view: selected,
   };
 }

@@ -11,16 +11,18 @@
   and gap are unchanged. Check live measurements against the new mesh.
   A historical rerun may follow the same definition to its new pose.
   Replacing the part, role or definition requires a new comparison.
+  Native scene review keys include placement. For reruns, hash the local
+  shape separately and keep the placed STL digest with the observation.
 - A comparison's permitted edits and the supports shifted by the trial are
   different inputs. A common support shift preserves span and changes balance.
   Never import a stale v2 group by silently changing its parent after adding
   a relationship. Keep v4 when starting a chapter or refreshing receipts.
 
-## After 1377e2f · 2026-12-13
+## Baseline at 1377e2f · 2026-12-13
 
 - [Design review and exit tests](DESIGN_REVIEW_AFTER_1377E2F.md). Recheck
   nominal boundary decisions after translating both participants. The
-  declared pairs 11.5/14.6 and 13/16.1 currently display the same 3.1 mm
+  declared pairs 11.5/14.6 and 13/16.1 displayed the same 3.1 mm
   while returning opposite findings at an illustrative inclusive 3.10 mm.
 - Two observed gaps do not express a centering goal. Translating only the
   desk envelope by +2 mm changes 5/5 to 7/3 without missing any saved
