@@ -81,7 +81,7 @@ export function featureEditor(group, state, def, id, values) {
   const name = field(label, l("Dimension name", "尺寸名称"), "", "text");
   const count = element(group, "small");
   function sync() {
-    const missing = choose.selectedIndex < 0;
+    const missing = choose.disabled || choose.selectedIndex < 0;
     value.disabled = name.disabled = missing;
     if (missing) {
       value.value = name.value = "";
@@ -100,7 +100,7 @@ export function featureEditor(group, state, def, id, values) {
     choose.disabled = !list.length;
     if (!list.length)
       choose.add(new Option(l("No matching parameter", "没有匹配参数"), ""));
-    choose.selectedIndex = list.length ? 0 : -1;
+    choose.selectedIndex = 0;
     sync();
   }
   if (search) search.oninput = filter;

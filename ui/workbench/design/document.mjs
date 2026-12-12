@@ -20,7 +20,7 @@ export async function digest(text) {
 function expect(ok, message = "Invalid editable design") {
   if (!ok) throw Error(message);
 }
-function keys(value, names) {
+export function keys(value, names) {
   expect(
     value &&
       typeof value === "object" &&
@@ -215,6 +215,15 @@ function apply(state, action) {
   const def = definitions(state).get(item.part);
   expect(def, "Missing definition");
   const value = action.value;
+  if (action.kind === "decision") {
+    keys(action, ["kind", "id", "value"]);
+    expect(
+      typeof value === "string" && value.trim().length && value.length <= 320,
+      "Give a short reason for this choice",
+    );
+    state.decisions.push(value);
+    return;
+  }
   if (action.kind === "feature") {
     keys(action, ["kind", "id", "field", "value"]);
     const p = parameters(state, def)[action.field];

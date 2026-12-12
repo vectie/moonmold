@@ -314,3 +314,98 @@ if (process.env.MOONMOLD_ASSEMBLY_TRIAL === "1")
       assert.equal(parameters(local.next.state, def)[2].value, 4.01);
     }
   });
+
+import {
+  alternatives,
+  compare,
+  selectionActions,
+  gapOptions,
+} from "../ui/workbench/design/alternatives.mjs";
+test("group comparison preserves the parent and offers an atomic balanced edit", async () => {
+  let { doc, view } = await desk();
+  for (const id of ["i2", "i3"]) {
+    const result = await inspect(
+      doc,
+      view,
+      { ...gap, id, other: "i4", purpose: "observe", minimum: 0 },
+      options,
+    );
+    doc = result.doc;
+  }
+  const input = gapOptions(doc, view, gap);
+  assert.deepEqual(
+    input.alternatives[2].actions.map((a) => a.value),
+    [7, 85],
+  );
+  input.alternatives[1] = {
+    name: "Overshoot",
+    actions: [{ ...input.alternatives[0].actions[0], value: 10 }],
+  };
+  const rows = await compare(doc, view, input, options);
+  assert.deepEqual(
+    rows.map((r) => r.reviews.map((x) => x.report.result.distance_mm)),
+    [
+      [70, 4, 6],
+      [68, 2, 6],
+      [70, 5, 5],
+    ],
+  );
+  const chosen = await candidate(
+    doc,
+    view,
+    selectionActions(rows[2], "Equal side clearance"),
+    options,
+  );
+  assert.equal(chosen.next.log.changes.length, doc.log.changes.length + 1);
+  assert.match(chosen.next.state.decisions[0], /Equal side/);
+  assert.equal(occurrence(doc.state, "i2").frame.origin.x, 6);
+  assert.deepEqual(
+    (await restore(chosen.next, doc.log.changes.length)).state,
+    doc.state,
+  );
+  assert.throws(() => alternatives(input, chosen.next), /Stale/);
+  const stale = structuredClone(input);
+  stale.alternatives[0].actions[0].from = 3;
+  assert.throws(() => alternatives(stale, doc), /starting value/);
+  const duplicate = structuredClone(input);
+  duplicate.alternatives[0].actions = ["i2", "i3"].map((id) => ({
+    ...parameter(id, 0, 9),
+    from: 8,
+  }));
+  assert.throws(() => alternatives(duplicate, doc), /Duplicate/);
+  const old = {
+    schema: "moonmold.design-proposal.v1",
+    parent: doc.log.head,
+    actions: rows[2].edits,
+  };
+  assert.throws(() => proposal(JSON.stringify(old), doc, "i2"), /instance/);
+});
+
+test("metadata renames skip tessellation and large previews disclose the pair cap", async () => {
+  const { doc, view } = await desk();
+  const named = await candidate(doc, view, [alias("i2", 0, "Support width")], {
+    send() {
+      throw Error("Unexpected mesh request");
+    },
+  });
+  assert.equal(named.p.scene, view.scene);
+  assert.equal(
+    entryFor(named.next, gap).report.reused_from.revision,
+    doc.log.head,
+  );
+  const source = JSON.parse(doc.log.source);
+  const instances = source.assembly.instances;
+  while (instances.length < 16) instances.push(instances[2]);
+  const original = await openDesign(JSON.stringify(source));
+  const checks = original.state.ids
+    .slice(2)
+    .map((other) => ({ ...gap, other }));
+  const many = await revise(original, checks, original.log.head);
+  const scene = await project(many.state, null, send);
+  const change = await candidate(many, scene, [move("i2", 8)], options);
+  assert.equal(change.next.reviews.filter((r) => r.report).length, 12);
+  assert.equal(
+    change.next.reviews.filter((r) => r.error?.includes("limit")).length,
+    2,
+  );
+});

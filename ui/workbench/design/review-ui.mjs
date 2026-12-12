@@ -10,7 +10,7 @@ export function summary(row) {
       : row?.deferred
         ? l("Load detail to verify", "加载详细几何后核验")
         : l("Measurement needed", "需要测量");
-  const { result, check, reused_from } = row.report;
+  const { result, reused_from } = row.report;
   const text = number(result.distance_mm) + " mm";
   return text + (reused_from ? l(" · reused", " · 已复用") : "");
 }
@@ -27,6 +27,23 @@ export function outcome(parent, row, before) {
     return;
   }
   const { result: r } = report;
+  if (r.planes)
+    element(
+      block,
+      "small",
+      r.axis.toUpperCase() +
+        " · " +
+        (r.basis === "nominal"
+          ? l("Declared planes", "名义平面")
+          : l("Box faces", "长方体表面")),
+    );
+  else if (report.roles.some((role) => role !== "model"))
+    element(
+      block,
+      "small",
+      l("Represented surfaces only · ", "仅限所示表面 · ") +
+        report.roles.map(fieldName).join(" / "),
+    );
   if (check.purpose === "clearance") {
     const delta = r.distance_mm - check.minimum;
     element(
@@ -43,6 +60,7 @@ export function outcome(parent, row, before) {
   }
   if (
     r.relation === "unknown" ||
+    r.relation === "coincident" ||
     r.relation === "overlap" ||
     r.relation?.includes("contains")
   ) {

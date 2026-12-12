@@ -1,3 +1,4 @@
+import { gapOptions } from "./alternatives.mjs";
 import { axes, readRect, extent } from "./scope-ui.mjs";
 import { role } from "./datums.mjs";
 import {
@@ -12,7 +13,7 @@ import {
   download,
 } from "./controls.mjs";
 
-import { entryFor, reverseGoal } from "./review.mjs";
+import { entryFor, reverseGoal, detailMissing } from "./review.mjs";
 import { summary, pair } from "./review-ui.mjs";
 export class Search {
   reset() {
@@ -80,7 +81,7 @@ const zh = {
   "contact or crossing unresolved": "接触或相交未判定",
   observed: "观察值",
 };
-export function inspectPanel(panel, doc, id, report, measure) {
+export function inspectPanel(panel, doc, id, report, measure, view, compare) {
   const { state } = doc;
   const part = section(panel);
   const options = state.ids.flatMap((key, i) =>
@@ -262,10 +263,15 @@ export function inspectPanel(panel, doc, id, report, measure) {
       element(
         output,
         "p",
-        l(
-          "Cyan and pink mark the measured surfaces. A mesh gap cannot establish clearance over a footprint.",
-          "青色和粉色标记测量表面。网格最近距离无法证明整个区域的净空。",
-        ),
+        detailMissing(view, report.check)
+          ? l(
+              "Measure to load the detailed witness meshes.",
+              "请重新测量以载入详细见证网格。",
+            )
+          : l(
+              "Cyan and pink mark the measured surfaces. A mesh gap cannot establish clearance over a footprint.",
+              "青色和粉色标记测量表面。网格最近距离无法证明整个区域的净空。",
+            ),
       );
     }
     element(output, "p", l(r.finding, zh[r.finding]));
@@ -275,6 +281,22 @@ export function inspectPanel(panel, doc, id, report, measure) {
         "p",
         l("Reused measurement · ", "复用测量 · ") +
           report.reused_from.revision.slice(0, 10),
+      );
+    const options = gapOptions(
+      doc,
+      view,
+      report.check,
+      l(
+        ["Move A", "Move B", "Split equally"],
+        ["移动 A", "移动 B", "两侧平分"],
+      ),
+    );
+    if (options)
+      button(
+        output,
+        l("Compare moves to target", "比较达到目标的位移"),
+        () => compare(options),
+        true,
       );
     button(output, l("Download observation", "下载观察报告"), () =>
       download("observation-" + report.revision.slice(0, 10) + ".json", report),

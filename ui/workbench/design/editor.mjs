@@ -1,3 +1,4 @@
+import { GROUP } from "./alternatives.mjs";
 import { featureEditor } from "./features.mjs";
 import { scopeFields } from "./scope-ui.mjs";
 import { definitions, occurrence, impacts, proposal } from "./document.mjs";
@@ -61,7 +62,7 @@ export function changes(parent, base, target) {
     );
 }
 
-export function editPanel(panel, doc, id, view, preview, load, alert) {
+export function editPanel(panel, doc, id, view, preview, load, alert, compare) {
   const state = doc.state,
     instance = occurrence(state, id),
     def = definitions(state).get(instance.part);
@@ -193,8 +194,8 @@ export function editPanel(panel, doc, id, view, preview, load, alert) {
     suggest,
     "p",
     l(
-      "Use a proposal bound to this revision and instance. Preview before applying.",
-      "建议需绑定此版本及实例。请先预览再应用。",
+      "Load a single-instance edit or compare grouped alternatives for this revision.",
+      "可导入此版本的单实例建议或多实例组合方案。请先预览再应用。",
     ),
   );
   button(suggest, l("Download proposed changes", "下载修改建议"), () => {
@@ -226,7 +227,8 @@ export function editPanel(panel, doc, id, view, preview, load, alert) {
       if (file.size > 16000) throw Error("Proposal is too large");
       const text = await file.text();
       if (!input.isConnected) return;
-      const edits = proposal(text, doc, id);
+      const inputData = JSON.parse(text);
+      const edits = inputData.schema === GROUP ? null : proposal(text, doc, id);
       if (
         !dirty() ||
         confirm(
@@ -236,7 +238,7 @@ export function editPanel(panel, doc, id, view, preview, load, alert) {
           ),
         )
       )
-        preview(edits);
+        edits ? preview(edits) : compare(inputData);
     } catch (e) {
       alert(e.message);
     } finally {
@@ -276,6 +278,10 @@ export function historyPanel(panel, doc, original, restore) {
   element(block, "h3", l("Changes from original", "与原版比较"));
   changes(block, original, state);
   reviewList(block, doc);
+  if (state.decisions.length) {
+    element(block, "h3", l("Choices", "方案记录"));
+    for (const text of state.decisions) element(block, "p", text);
+  }
   button(block, l("Download original", "下载原版"), () =>
     download(state.request.project + ".original.json", log.source),
   );

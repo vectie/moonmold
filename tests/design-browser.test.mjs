@@ -102,6 +102,106 @@ test("local assembly workbench across edit, inspection, recovery and small scree
     await btn("Download observation").waitFor();
     assert.match(await studio.innerText(), /72 mm/);
     await capture("inspection");
+    // Save both side gaps so the comparison includes secondary effects.
+    for (const key of ["i2", "i3"]) {
+      await studio.locator("[data-instance=" + key + "]").click();
+      await studio.getByLabel("Second instance").selectOption("i4");
+      await btn("Measure & remember").click();
+      await idle();
+    }
+    await studio.locator("[data-instance=i2]").click();
+    await studio.getByLabel("Second instance").selectOption("i3");
+    await studio
+      .getByLabel("Purpose", { exact: true })
+      .selectOption("clearance");
+    await studio.getByLabel("Minimum · mm").fill("70");
+    await btn("Measure & remember").click();
+    await btn("Compare moves to target").click();
+    await btn("Preview · Split equally").waitFor();
+    assert.equal(
+      await studio
+        .locator(".d-comparison strong", { hasText: /^5 mm$/ })
+        .count(),
+      2,
+    );
+    await capture("compare");
+    const groupFile = root + "/alternatives.json";
+    const groupDownload = page.waitForEvent("download");
+    await btn("Download alternatives").click();
+    await (await groupDownload).saveAs(groupFile);
+    await btn("Cancel").click();
+    await btn("Edit").click();
+    await studio
+      .locator("summary")
+      .filter({ hasText: "Review a proposed edit" })
+      .click();
+    await studio.getByLabel("Proposal JSON").setInputFiles(groupFile);
+    await studio.getByLabel("Reason for choice").fill("Preserve symmetry");
+    await btn("Preview · Split equally").click();
+    await btn("Apply revision").waitFor();
+    assert.match(await studio.innerText(), /86 → 85/);
+    await btn("Apply revision").click();
+    await btn("Changes").click();
+    assert.match(await studio.innerText(), /Preserve symmetry/);
+    await btn("Undo").click();
+    await idle();
+    await btn("Edit").click();
+    assert.equal(
+      await studio.getByLabel("X", { exact: true }).inputValue(),
+      "6",
+    );
+    await studio.getByLabel("X", { exact: true }).fill("10");
+    await btn("Preview change").click();
+    await btn("Apply revision").waitFor();
+    assert.match(await studio.innerText(), /72 → 68 mm/);
+    assert.match(await studio.innerText(), /short by 2 mm/);
+    await capture("consequence");
+    await btn("Apply revision").click();
+    await btn("Inspect").click();
+    await btn("Measure & remember").click();
+    await idle();
+    await btn("Changes").click();
+    assert.doesNotMatch(
+      await studio.innerText(),
+      /Measurement needed|Measure again/,
+    );
+    assert.match(await studio.innerText(), /68 mm/);
+    const reviewed = root + "/reviewed.json";
+    const verifiedDownload = page.waitForEvent("download");
+    await btn("Save design").click();
+    await (await verifiedDownload).saveAs(reviewed);
+    await back();
+    await page.reload();
+    await open(reviewed);
+    await studio.locator("[data-instance=i2]").click();
+    await btn("Inspect").click();
+    await btn("Download observation").waitFor();
+    assert.match(await studio.innerText(), /68 mm/);
+    await capture("recovered");
+    await studio.getByLabel("Purpose", { exact: true }).selectOption("axisGap");
+    await studio.getByLabel("Goal name").fill("Leg span");
+    await studio.getByLabel("Gap axis").selectOption("x");
+    await studio.getByLabel("Required footprint").fill("6, 1, 53, 23");
+    await btn("Measure & remember").click();
+    await idle();
+    assert.match(await studio.innerText(), /X gap · 68 mm/);
+    await btn("Edit").click();
+    await studio
+      .locator("summary")
+      .filter({ hasText: "Make a local variant" })
+      .click();
+    await studio.getByLabel("New part identifier").fill("left-leg");
+    await studio
+      .locator("summary")
+      .filter({ hasText: "Name this dimension" })
+      .click();
+    await studio.getByLabel("Dimension name").fill("Left leg width");
+    await studio.getByLabel("New value").fill("9");
+    await btn("Preview change").click();
+    await btn("Apply revision").click();
+    await btn("Left leg width · mm").waitFor();
+    assert.match(await studio.innerText(), /left-leg/);
+    await capture("variant");
     await back();
     await open("fixtures/reference-extrusion.profile.json");
     await studio.getByLabel("New value").fill("12");
@@ -197,11 +297,30 @@ test("local assembly workbench across edit, inspection, recovery and small scree
       await open(".tmp/t1.request.json");
       await capture("large");
       assert.equal(await studio.locator("[data-instance]").count(), 171);
+      const started = performance.now();
       await btn("Load detailed geometry").click();
       await idle();
+      console.log(
+        "T1 detailed geometry in Chrome (ms)",
+        Math.round(performance.now() - started),
+      );
       await btn("Isolate").click();
       await capture("detail");
       assert.equal(await btn("Load detailed geometry").count(), 0);
+      await studio.locator("[data-instance=i58]").click();
+      assert.match(await studio.innerText(), /i58, i70, i123, i135/);
+      await studio
+        .getByLabel("Find a parameter")
+        .fill("Join 1 · Cylinder · Height");
+      await studio
+        .locator("summary")
+        .filter({ hasText: "Name this dimension" })
+        .click();
+      await studio.getByLabel("Dimension name").fill("Cylinder height");
+      await btn("Preview change").click();
+      await btn("Apply revision").click();
+      await btn("Cylinder height · mm").waitFor();
+      await capture("shared");
     }
     const chinese = await browser.newPage({
       locale: "zh-CN",
@@ -213,6 +332,19 @@ test("local assembly workbench across edit, inspection, recovery and small scree
     await zh.getByRole("button", { name: "预览修改" }).waitFor();
     assert.match(await zh.innerText(), /宽度/);
     await chinese.screenshot({ path: root + "/zh-mobile.png" });
+    await zh.locator("[data-instance=i2]").click();
+    const clickZh = (name) =>
+      zh.getByRole("button", { name, exact: true }).click();
+    await clickZh("检查");
+    await zh.getByLabel("第二个实例").selectOption("i3");
+    await zh.getByLabel("目标").selectOption("clearance");
+    await zh.getByLabel("最小值 · mm").fill("70");
+    await clickZh("测量并记录");
+    await clickZh("比较达到目标的位移");
+    await clickZh("预览 · 两侧平分");
+    await zh.getByRole("button", { name: "应用修订" }).waitFor();
+    assert.match(await zh.innerText(), /72 → 70 mm/);
+    await chinese.screenshot({ path: root + "/zh-compare.png" });
     await chinese.close();
     assert.deepEqual(errors, []);
   } catch (error) {

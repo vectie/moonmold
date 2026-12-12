@@ -154,7 +154,15 @@ export async function candidate(doc, view, actions, options) {
   const affected = impacts(doc.state, next.state);
   const targets = affectedChecks(next.state, affected);
   const focus = [...new Set(actions.map((a) => a.id))];
-  const p = await project(next.state, view, options.send, focus);
+  // A label or declared datum cannot change a validated mesh. Keep all
+  // detailed occurrences and avoid a native projection for metadata alone.
+  const metadataOnly = actions.every((a) =>
+    ["feature", "role", "datum", "decision"].includes(a.kind),
+  );
+  const p = metadataOnly
+    ? { ...view, requested: [] }
+    : await project(next.state, view, options.send, focus);
+  options.signal?.throwIfAborted();
   const reviewed = await review(next, p, { ...options, targets });
   return { next: reviewed.doc, p, targets };
 }

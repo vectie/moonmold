@@ -1,6 +1,8 @@
+import { compare } from "./alternatives.mjs";
+import { comparisonPanel } from "./comparison-ui.mjs";
 import { SolidViewer, partPalette } from "../solid-viewer.mjs";
 import { openDesign, restore, occurrence } from "./document.mjs";
-import { project, placedScene } from "./projection.mjs";
+import { post, project, placedScene } from "./projection.mjs";
 import {
   local as l,
   element,
@@ -12,7 +14,7 @@ import {
   layout,
 } from "./controls.mjs";
 import { changes, editPanel, historyPanel } from "./editor.mjs";
-import { review, candidate, inspect } from "./review.mjs";
+import { review, candidate, inspect, detailMissing } from "./review.mjs";
 import { reviewList, actionList } from "./review-ui.mjs";
 import { Search, inspectPanel } from "./inspection.mjs";
 
@@ -28,7 +30,7 @@ export async function openStudio(text) {
     envelopes = true,
     isolated = false,
     redo = [];
-  let cancelPreview;
+  let cancelPreview, comparison;
   let pending = () => false;
   const discard = () =>
     !pending() ||
@@ -159,7 +161,7 @@ export async function openStudio(text) {
     const hidden = new Set(doc.state.request.envelopes.map((d) => d.part));
     if (!showEnvelopes.checked && hidden.has(label(selection))) {
       const replacement = doc.state.ids.find((id) => !hidden.has(label(id)));
-      if (!replacement || draft || !discard()) {
+      if (!replacement || draft || comparison || !discard()) {
         showEnvelopes.checked = true;
         return;
       }
@@ -231,7 +233,7 @@ export async function openStudio(text) {
       b.dataset.instance = id;
       b.title = name + " · " + id;
       b.setAttribute("aria-pressed", String(id === selection));
-      b.disabled = !!draft;
+      b.disabled = !!draft || !!comparison;
       element(b, "i").style.background = partPalette[i % partPalette.length];
       element(b, "span", name);
       element(b, "small", (envelope ? l("Env ", "占位 ") : "") + id);
@@ -273,20 +275,21 @@ export async function openStudio(text) {
       viewer.setScene(subset, selection);
     }
     if (keep) Object.assign(viewer.camera, camera);
-    viewer.witnesses = report?.result.a
-      ? [
-          {
-            id: report.check.id,
-            triangle: report.result.a.triangle,
-            color: "#43ebfa",
-          },
-          {
-            id: report.check.other,
-            triangle: report.result.b.triangle,
-            color: "#ff8cca",
-          },
-        ]
-      : [];
+    viewer.witnesses =
+      report?.result.a && !detailMissing(p, report.check)
+        ? [
+            {
+              id: report.check.id,
+              triangle: report.result.a.triangle,
+              color: "#43ebfa",
+            },
+            {
+              id: report.check.other,
+              triangle: report.result.b.triangle,
+              color: "#ff8cca",
+            },
+          ]
+        : [];
     visibility();
     const proxy =
       p.large &&
@@ -303,12 +306,13 @@ export async function openStudio(text) {
     doc = next;
     projection = p;
     draft = null;
+    comparison = undefined;
     report = null;
     redo = [];
     render();
   }
-  function preview(actions) {
-    if (!actions.length) {
+  function preview(actions, input) {
+    if (!input && !actions.length) {
       notice(l("Change a value to preview it.", "请先修改一个数值。"));
       return;
     }
@@ -320,18 +324,25 @@ export async function openStudio(text) {
       };
       button(get("notice"), l("Stop calculation", "停止计算"), cancelPreview);
       try {
-        const result = await candidate(doc, projection, actions, {
+        const options = {
           signal: controller.signal,
+          send: (url, body) => post(url, body, controller.signal),
           run: (p, c) => search.run(p, c),
-        });
+        };
+        const result = input
+          ? await compare(doc, projection, input, options)
+          : await candidate(doc, projection, actions, options);
         controller.signal.throwIfAborted();
-        draft = result;
+        report = null;
+        if (input) comparison = { input, rows: result };
+        else draft = result;
         render();
       } finally {
         cancelPreview = null;
       }
     });
   }
+  const compareOptions = (input) => preview([], input);
   function jump(count) {
     if (!discard()) return;
     action(async () => {
@@ -400,11 +411,12 @@ export async function openStudio(text) {
   function render() {
     notice("");
     const r = doc.log.changes.length;
-    get("undo").disabled = !r || !!draft;
-    get("redo").disabled = !redo.length || !!draft;
-    get("save").disabled = !!draft;
+    const reviewing = !!draft || !!comparison;
+    get("undo").disabled = !r || reviewing;
+    get("redo").disabled = !redo.length || reviewing;
+    get("save").disabled = reviewing;
     get("revision").textContent = "r" + r + " · " + doc.log.head.slice(0, 10);
-    get("status").textContent = draft
+    get("status").textContent = reviewing
       ? l("Preview only · apply or cancel", "预览中 · 应用或取消")
       : identity() === saved
         ? l("Local design · digital review only", "本地设计 · 仅数字审查")
@@ -413,13 +425,19 @@ export async function openStudio(text) {
             "本地修订未保存 · 不继承原评审",
           );
     for (const [key, b] of tabs) {
-      b.disabled = !!draft;
+      b.disabled = !!draft || !!comparison;
       b.setAttribute("aria-pressed", String(mode === key));
+    }
+    if (mode === "check" && !reviewing && !report) {
+      report = doc.reviews?.findLast(
+        (row) => row.check.id === selection,
+      )?.report;
     }
     tree();
     scene(draft?.p || projection);
     pending = () => false;
     panel.replaceChildren();
+    panel.parentElement.scrollTop = 0;
     if (draft) {
       const block = section(panel);
       element(block, "h2", l("Preview changes", "预览修改"));
@@ -440,11 +458,20 @@ export async function openStudio(text) {
         () => apply(draft.next, draft.p),
         true,
       );
-      button(buttons, l("Cancel", "取消"), () => {
-        draft = null;
+      button(
+        buttons,
+        comparison ? l("Back to options", "返回方案") : l("Cancel", "取消"),
+        () => {
+          draft = null;
+          render();
+        },
+      );
+    } else if (comparison)
+      comparisonPanel(panel, doc, comparison, preview, () => {
+        comparison = undefined;
         render();
       });
-    } else if (mode === "edit")
+    else if (mode === "edit")
       pending = editPanel(
         panel,
         doc,
@@ -460,13 +487,19 @@ export async function openStudio(text) {
             render();
           }),
         (msg) => notice(msg, true),
+        compareOptions,
       );
     else if (mode === "history") historyPanel(panel, doc, source, jump);
     else {
-      const last = doc.reviews?.findLast((row) => row.check.id === selection);
-      report ??= last?.report;
-      if (report) scene(projection);
-      inspectPanel(panel, doc, selection, report, measure);
+      inspectPanel(
+        panel,
+        doc,
+        selection,
+        report,
+        measure,
+        projection,
+        compareOptions,
+      );
     }
   }
   try {

@@ -7,8 +7,9 @@ const reflected = ({ x, y, z }) =>
     x.z * (y.x * z.y - y.y * z.x) <
   0;
 
-export async function post(path, input) {
+export async function post(path, input, signal) {
   const response = await fetch(path, {
+    signal,
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(input),

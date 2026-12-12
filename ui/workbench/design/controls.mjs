@@ -39,12 +39,19 @@ const terms = {
   axisGap: "定向间距",
   retire: "移除目标",
   unknown: "未判定",
+  coincident: "重合",
+  touching: "接触",
+  "a-contains-b": "A 包含 B",
+  "b-contains-a": "B 包含 A",
+  "surfaces apart": "表面分离",
+  "contact or crossing unresolved": "接触或相交未判定",
   overlap: "重叠",
   clearance: "最小间距",
   contact: "预期接触",
 };
 export function fieldName(name) {
   if (!navigator.language.startsWith("zh")) return name;
+  if (Object.hasOwn(terms, name)) return terms[name];
   return name.replace(/Base diameter|Top diameter|[A-Za-z_0-9]+/g, (word) =>
     Object.hasOwn(terms, word) ? terms[word] : word,
   );

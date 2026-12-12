@@ -269,3 +269,28 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+.design .d-comparison {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  margin: 4px 0;
+  line-height: 1.5;
+}
+.design .d-comparison strong {
+  text-align: right;
+}
+.design .d-comparison + button,
+.design .d-section small + button {
+  margin-top: 8px;
+}
+.design .d-warning {
+  color: #f8af98;
+}
+.design details label {
+  margin-top: 8px;
+}
+.design .d-section summary {
+  overflow-wrap: anywhere;
+}

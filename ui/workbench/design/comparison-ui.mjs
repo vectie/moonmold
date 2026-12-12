@@ -1,0 +1,121 @@
+import { checkKey } from "./document.mjs";
+import {
+  local as l,
+  element,
+  field,
+  section,
+  button,
+  download,
+  fieldName,
+  number,
+} from "./controls.mjs";
+import { pair, summary } from "./review-ui.mjs";
+import { selectionActions } from "./alternatives.mjs";
+
+export function comparisonPanel(panel, doc, comparison, preview, cancel) {
+  const head = section(panel);
+  element(head, "h2", l("Compare alternatives", "比较方案"));
+  element(
+    head,
+    "p",
+    l(
+      "Only saved checks are evaluated. Choose a candidate to inspect its complete edit.",
+      "仅评估已保存的检查。选择方案后预览全部修改。",
+    ),
+  );
+  const why = field(
+    head,
+    l("Reason for choice (optional)", "选择理由（可选）"),
+    comparison.reason ?? "",
+    "text",
+  );
+  why.maxLength = 220;
+  why.oninput = () => (comparison.reason = why.value);
+  button(head, l("Download alternatives", "下载方案"), () =>
+    download("alternatives.json", comparison.input),
+  );
+  button(head, l("Cancel", "取消"), cancel);
+  const affected = new Set(
+    comparison.rows.flatMap((choice) => (choice.targets ?? []).map(checkKey)),
+  );
+  for (const choice of comparison.rows) {
+    const block = section(panel);
+
+    const source = comparison.input.alternatives.find(
+      (a) => a.name === choice.name,
+    );
+    const edits = element(block, "details");
+    element(
+      edits,
+      "summary",
+      choice.name + " · " + choice.edits.length + l(" edits", " 项修改"),
+    );
+    for (const a of source.actions)
+      element(
+        edits,
+        "p",
+        a.id +
+          " · " +
+          fieldName(a.kind) +
+          " " +
+          a.field +
+          " · " +
+          a.from +
+          " → " +
+          a.value,
+      );
+    if (choice.error) {
+      element(block, "p", choice.error);
+      continue;
+    }
+    for (const row of choice.reviews) {
+      if (!affected.has(checkKey(row.check))) continue;
+      const r = row.report?.result;
+      const miss =
+        r &&
+        row.check.purpose === "clearance" &&
+        r.distance_mm < row.check.minimum;
+      const label =
+        pair(row.check) +
+        (row.check.purpose === "clearance"
+          ? " ≥ " + number(row.check.minimum)
+          : "");
+      const line = element(block, "div", undefined, "d-comparison");
+      element(line, "span", label);
+      element(line, "strong", r ? number(r.distance_mm) + " mm" : summary(row));
+      if (miss || !r) line.classList.add("d-warning");
+      if (r?.planes)
+        element(
+          block,
+          "small",
+          r.basis === "nominal"
+            ? l("Declared planes", "名义平面")
+            : l("Box faces", "长方体表面"),
+        );
+      else if (r) {
+        if (row.check.purpose === "contact")
+          element(block, "small", fieldName(r.finding));
+        if (!["contact", "separated"].includes(r.relation))
+          element(
+            block,
+            "small",
+            l("Solid relation · ", "实体关系 · ") + fieldName(r.relation),
+          );
+        else if (row.report.roles.some((x) => x !== "model"))
+          element(block, "small", l("Surface only", "仅限表面"));
+      }
+    }
+    if (!choice.targets.length)
+      element(
+        block,
+        "p",
+        l("No saved spatial checks affected.", "未影响已保存的空间检查。"),
+      );
+    button(
+      block,
+      l("Preview · ", "预览 · ") + choice.name,
+      () => preview(selectionActions(choice, why.value)),
+      false,
+    );
+  }
+}
