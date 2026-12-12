@@ -238,3 +238,72 @@ test("incompatible roles, crossed supports and absent common coverage stay unres
     assert.equal(result.next.balances[0].problem, problem);
   }
 });
+
+import {
+  alternatives,
+  restrictGroup,
+  GROUP,
+} from "../ui/workbench/design/proposals.mjs";
+import { movement } from "../ui/workbench/design/movement.mjs";
+const fixed = movement(rule, ["i2", "i3"], 0.25, "independent");
+async function shiftedDesk(tolerance = null) {
+  const { doc, view } = await desk(tolerance);
+  const { next, p } = await candidate(doc, view, [move("i4", 22)], options);
+  return { doc: next, view: p };
+}
+test("movement scope filters legacy groups before projection and rejects out-of-scope edits on reimport", async () => {
+  const { doc } = await shiftedDesk();
+  const restore = {
+    name: "Restore",
+    actions: [{ ...move("i4", 20), from: 22 }],
+  };
+  const legs = {
+    name: "Legs",
+    actions: [
+      { ...move("i2", 9), from: 7 },
+      { ...move("i3", 87), from: 85 },
+    ],
+  };
+  const old = {
+    schema: GROUP,
+    parent: doc.log.head,
+    alternatives: [restore, legs],
+  };
+  const { proposal, excluded } = restrictGroup(doc, old, fixed);
+  assert.deepEqual(excluded, ["Restore"]);
+  assert.equal(alternatives(proposal, doc).length, 1);
+  assert.equal(alternatives(old, doc).length, 2);
+  assert.deepEqual(
+    restrictGroup(doc, old, { ...fixed, movable: ["i4"] }).excluded,
+    ["Legs"],
+  );
+  for (const action of [
+    restore.actions[0],
+    { ...move("i2", 9, "y"), from: 5 },
+    { kind: "parameter", id: "i2", field: 0, from: 8, value: 9 },
+  ]) {
+    assert.throws(
+      () =>
+        alternatives(
+          {
+            ...proposal,
+            alternatives: [{ name: "illegal", actions: [action] }],
+          },
+          doc,
+        ),
+      /Fixed/,
+    );
+  }
+  for (const scope of [
+    { ...fixed, shift: -1 },
+    { ...fixed, mode: "script" },
+    { ...fixed, movable: ["i2", "i4"] },
+    { ...fixed, extra: true },
+  ]) {
+    assert.throws(() => alternatives({ ...proposal, scope }, doc));
+  }
+  assert.throws(
+    () => restrictGroup(doc, { ...old, parent: "stale" }, fixed),
+    /Stale/,
+  );
+});
