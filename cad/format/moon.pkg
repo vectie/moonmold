@@ -1,5 +1,7 @@
 import {
   "moonbitlang/core/buffer",
+  "moonbitlang/core/json",
+  "moonbitlang/core/math",
   "moonbitlang/core/encoding/utf8",
   "vectie/moonmold/cad/solid",
 }

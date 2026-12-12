@@ -12,6 +12,10 @@ pub fn deflate(Bytes) -> Bytes
 
 pub fn png(@solid.Mesh, size? : Int32) -> Bytes
 
+pub fn scene_glb(Array[(String, String, Int32, @solid.Mesh)]) -> Bytes raise
+
+pub fn scene_png(Array[(@solid.Mesh, Int32)], Int32, Int32, @solid.Vec, @solid.Vec) -> Bytes raise
+
 pub fn scene_three_mf(Array[(String, @solid.Mesh)], Array[(String, @solid.Frame)]) -> Bytes
 
 pub fn three_mf(@solid.Mesh) -> Bytes

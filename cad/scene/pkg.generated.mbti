@@ -1,0 +1,15 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vectie/moonmold/cad/scene"
+
+// Values
+pub const PROTOCOL : String = "vectie.moonmold.native-scene.v1"
+
+pub fn export_scene(String, String) -> Unit raise
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

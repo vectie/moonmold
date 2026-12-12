@@ -1,4 +1,5 @@
 import { nativePreview } from './native-preview.mjs';
+import { nativeDesignReview } from "./native-building.mjs";
 import { arrayReferencePath } from './reference-path-array.mjs';
 import { locateReferenceDefects, DEFECT_MAX_REQUEST_BYTES } from './reference-defects.mjs';
 import { registerReferenceVertices } from './reference-registration.mjs';
@@ -32,7 +33,6 @@ import {
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { discoverBlender } from "./blender.mjs";
 import { retainedScene } from "./retained-scene.mjs";
 import { importReferenceMesh } from "./reference-mesh.mjs";
 import { transformReferenceMesh } from "./reference-workbench.mjs";
@@ -126,6 +126,9 @@ function semanticEnvelope(workspaceRoot, spatial) {
   ], "spatial request");
   if (spatial.contract_id !== "moonmold.spatial-operation-request.v1") {
     throw new AdapterRejection("invalid-contract", "unsupported spatial request contract");
+  }
+  if (spatial.backend_preference !== undefined && spatial.backend_preference !== "mock-reference") {
+    throw new AdapterRejection("backend-unavailable", "The semantic operator supports only mock-reference.");
   }
   exactKeys(spatial.operation, ["method", "params"], "semantic operation");
   const authority = {
@@ -875,7 +878,7 @@ export function createOperatorServer({
             evidence_class: "fixture-reference-only",
             production_qualified: false,
           },
-          blender: discoverBlender(workspace),
+          native_cad: { operation: "native-building", editable_format: "model.scene.json" },
           physical_authority: false,
         });
       } else if (
@@ -887,6 +890,12 @@ export function createOperatorServer({
         const project = safeIdentity(url.searchParams.get("project_id"), "project_id");
         const model = safeIdentity(url.searchParams.get("model_id"), "model_id");
         sendJson(response, 200, await retainedScene(workspace, project, model, (id) => loadVerifiedRun(workspace, id)));
+      } else if (request.method === "POST" && url.pathname === "/api/design/native") {
+        const input = await bodyJson(request, 4_100_000);
+        exactKeys(input, ["source"], "native design");
+        const controller = new AbortController();
+        response.once("close", () => controller.abort());
+        sendJson(response, 200, await nativeDesignReview(workspace, input.source, controller.signal));
       } else if (request.method === "POST" && url.pathname === "/api/design/preview") {
         const input = await bodyJson(request, 20_100_000);
         exactKeys(input, ["request","names"], "preview");
@@ -984,6 +993,8 @@ export function createOperatorServer({
         await serveStatic(response, path.join(REPO, "ui/reference-layout"), "/");
       } else if (request.method === "GET" && ["/geometry/inspect.mjs","/geometry/triangles.mjs","/geometry/proximity.mjs"].includes(url.pathname)) {
         await serveStatic(response, REPO, url.pathname);
+      } else if (request.method === "GET" && url.pathname === "/workbench/design/habitat-a.json") {
+        await serveStatic(response, path.join(REPO, "fixtures"), "/habitat-a.json");
       } else if (request.method === "GET" && url.pathname.startsWith("/workbench/")) {
         await serveStatic(response, path.join(REPO, "ui/workbench"), url.pathname.slice("/workbench".length));
       } else if (request.method === "GET" && url.pathname === "/reference-mesh") {

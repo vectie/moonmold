@@ -14,6 +14,11 @@ fn request_from_json(model : Model, request : Json) -> Result[Model, String] {
       "operation": { "method": String(method_name), "params": params, .. },
       ..
     } => {
+      guard backend_preference == "mock-reference" else {
+        return Err(
+          "Unsupported backend. Open a reference request or a native design.",
+        )
+      }
       let references = reference_values.filter_map(value => {
         match value {
           String(text) => Some(text)
@@ -362,11 +367,6 @@ fn update(
       (@rabbita.none, { ..model, references: value, draft_changed: true, })
     SetConstraints(value) =>
       (@rabbita.none, { ..model, constraints: value, draft_changed: true, })
-    SetBackend(value) =>
-      (
-        @rabbita.none,
-        { ..model, backend_preference: value, draft_changed: true, },
-      )
     SetMethod(value) =>
       (
         @rabbita.none,

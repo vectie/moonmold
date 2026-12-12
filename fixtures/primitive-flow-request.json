@@ -7,16 +7,16 @@
   "attempt_id": "attempt-primitive-probe-1",
   "idempotency_key": "synthetic/probe/primitive/1",
   "product_id": "moonmold",
-  "operation": "moonmold/primitive.build@0.3.0",
+  "operation": "native-building",
   "requested_authority": "workspace-mutation",
   "acceptance_criteria": [
     "digital primitive bytes only; no physics, manufacturing or human approval"
   ],
   "input_contracts": [
-    "moonmold/primitive-building-plan@1.0.0"
+    "moonmold-building-plan-v1"
   ],
   "output_contracts": [
-    "moonmold/primitive-building-result@1.0.0"
+    "moonmold.native-building-result.v1"
   ],
   "required_claim": "digital-artifact",
   "input_digest": "sha256:6b91b6be8f88c0414984905ab73e8f24667dd1398d0f5b4b095904e16999fc47",

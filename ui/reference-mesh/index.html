@@ -6,7 +6,7 @@
 <h1>Reference mesh workbench</h1>
 <p><a href="/reference-layout">Compose a multi-reference layout</a></p>
 <p>Import an OBJ, STL or PLY, inspect its shape, resize and place it, then download the edited reference.</p>
-<small>Reference geometry only. No Blender execution, engineering validation or fabrication authority. Materials and styling are not retained.</small>
+<small>Reference geometry only. No engineering validation or fabrication authority. Materials and styling are not retained.</small>
 <form id="import-form"><div class="row"><label>OBJ, STL or PLY file <input id="file" type="file" accept=".obj,.stl,.ply" required></label><label>Source units <select id="units" required><option value="">Choose units</option><option value="mm">Millimetres</option><option value="cm">Centimetres</option><option value="m">Metres</option><option value="in">Inches</option></select></label></div><button>Import reference</button></form>
 <form id="source-form"><label>Saved OBJ source JSON <input id="source-file" type="file" accept=".json" required></label><button id="open-source">Open saved source</button><small>Uses the saved source units and selected IDs; starts with no placement edits.</small></form>
 <small>ASCII and binary STL are supported. PLY 1.0 supports ASCII and little-/big-endian binary XYZ triangles; normal/color fields are explicitly discarded. Polygons, point clouds, extra elements and other properties are unsupported. STL does not declare units: choose the units used by its exporter. Identical STL coordinates are shared; normals are rebuilt from triangle winding.</small>

@@ -9,7 +9,6 @@ import {
   resolveScopedPath,
   validateEnvelope,
 } from "./protocol.mjs";
-import { discoverBlender } from "./blender.mjs";
 
 function cloneReceipt(receipt, requestId, outcome = receipt.outcome) {
   return structuredClone({ ...receipt, requestId, outcome });
@@ -104,7 +103,6 @@ export class SemanticAdapterRuntime {
   }
 
   capabilities() {
-    const blender = discoverBlender();
     return {
       protocol: PROTOCOL_VERSION,
       backend: this.backend,
@@ -120,7 +118,6 @@ export class SemanticAdapterRuntime {
       ],
       unrestrictedScripts: false,
       physicalControl: false,
-      blender,
     };
   }
 
@@ -128,8 +125,8 @@ export class SemanticAdapterRuntime {
     if (this.backend !== "mock") {
       throw new AdapterRejection(
         "backend-unavailable",
-        "live Blender execution requires the separately installed fixed semantic bridge",
-        { requestedBackend: this.backend, blender: discoverBlender() },
+        "The semantic operation engine accepts the reference backend only",
+        { requestedBackend: this.backend },
       );
     }
     const envelope = validateEnvelope(untrustedEnvelope);

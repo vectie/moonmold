@@ -1,6 +1,6 @@
 import { AdapterRejection, PROTOCOL_VERSION } from "./protocol.mjs";
 import { SemanticAdapterRuntime } from "./runtime.mjs";
-import { runLiveBlenderExperiment } from "./live-blender.mjs";
+import { runNativeBuilding } from "./native-building.mjs";
 
 export function createMcpHandler(runtime = new SemanticAdapterRuntime()) {
   const cancellations = new Map();
@@ -94,8 +94,8 @@ export function createMcpHandler(runtime = new SemanticAdapterRuntime()) {
                 }
               },
               {
-                name: "moonmold_live_building",
-                description: "Run the fixed, audited Blender bridge for one workspace-local building plan",
+                name: "moonmold_native_building",
+                description: "Build editable MoonMold CAD, 3MF, GLB, STL and a preview from a local building plan",
                 inputSchema: {
                   type: "object",
                   properties: {
@@ -135,7 +135,7 @@ export function createMcpHandler(runtime = new SemanticAdapterRuntime()) {
       }
       if (
         message.params?.name !== "moonmold_semantic_operation" &&
-        message.params?.name !== "moonmold_live_building"
+        message.params?.name !== "moonmold_native_building"
       ) {
         throw new AdapterRejection("unsupported-tool", "tool is not allowlisted");
       }
@@ -148,6 +148,10 @@ export function createMcpHandler(runtime = new SemanticAdapterRuntime()) {
           !args || typeof args !== "object" ||
           typeof args.requestId !== "string" ||
           typeof args.idempotencyKey !== "string" ||
+          typeof args.workspaceRoot !== "string" ||
+          typeof args.inputPath !== "string" ||
+          typeof args.outputRoot !== "string" ||
+          !Number.isSafeInteger(args.timeoutMs) || args.timeoutMs < 1 || args.timeoutMs > 300000 ||
           args.authority !== "workspace-mutation" ||
           Object.keys(args).some((key) => ![
             "requestId",
@@ -160,14 +164,14 @@ export function createMcpHandler(runtime = new SemanticAdapterRuntime()) {
           ].includes(key))
         ) {
           throw new AdapterRejection(
-            "invalid-live-request",
-            "live building request does not match its exact schema",
+            "invalid-native-request",
+            "native building request does not match its exact schema",
           );
         }
         const controller = new AbortController();
         cancellations.set(id, controller);
         try {
-          const evidence = await runLiveBlenderExperiment({
+          const evidence = await runNativeBuilding({
             workspaceRoot: args.workspaceRoot,
             inputPath: args.inputPath,
             outputRoot: args.outputRoot,

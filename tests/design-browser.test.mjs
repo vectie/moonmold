@@ -34,7 +34,8 @@ test("local assembly workbench across edit, inspection, recovery and small scree
   page.setDefaultTimeout(30000);
   const studio = page.locator("dialog.design");
   const btn = (name) => studio.getByRole("button", { name, exact: true });
-  const idle = () => studio.locator('.wb-app[aria-busy="false"]').waitFor();
+  const idle = (timeout = 30_000) =>
+    studio.locator('.wb-app[aria-busy="false"]').waitFor({ timeout });
   const back = () => btn("Back").click();
   const open = async (file) => {
     await page.locator("#layout-file").setInputFiles(file);
@@ -50,6 +51,22 @@ test("local assembly workbench across edit, inspection, recovery and small scree
   };
   try {
     await page.goto("http://127.0.0.1:" + server.address().port);
+    await page.locator("#wb-building").click();
+    // A clean checkout compiles the native CAD executable on the first request.
+    await idle(125_000);
+    await studio.getByLabel("X", { exact: true }).fill("8");
+    await btn("Preview change").click();
+    await idle(125_000);
+    await btn("Apply revision").click();
+    await studio.getByLabel("Review file").selectOption("input-plan.json");
+    const planDownload = page.waitForEvent("download");
+    await btn("Download file").click();
+    const plan = await planDownload;
+    assert.equal(plan.suggestedFilename(), "input-plan.json");
+    const source = JSON.parse(await readFile(await plan.path(), "utf8"));
+    assert.equal(source.components[0].position.xMm, 8);
+    await capture("building");
+    await back();
     await page.locator("#wb-example").click();
     await idle();
     await capture("example");

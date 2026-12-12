@@ -80,11 +80,16 @@ pub fn png(mesh : @solid.Mesh, size~ : Int32 = 1000) -> Bytes {
       }
     }
   }
+  encode_rgb(colors, size, size)
+}
+
+///|
+fn encode_rgb(colors : Array[Int32], width : Int32, height : Int32) -> Bytes {
   let raw = @buffer.Buffer()
-  for y in 0..<size {
+  for y in 0..<height {
     raw.write_byte(0)
-    for x in 0..<size {
-      let c = colors[y * size + x]
+    for x in 0..<width {
+      let c = colors[y * width + x]
       raw.write_byte((c >> 16).land(255).to_byte())
       raw.write_byte((c >> 8).land(255).to_byte())
       raw.write_byte(c.land(255).to_byte())
@@ -105,8 +110,8 @@ pub fn png(mesh : @solid.Mesh, size~ : Int32 = 1000) -> Bytes {
   let out = @buffer.Buffer()
   out.write_bytesview(b"\x89PNG\r\n\x1a\n"[:])
   let header = @buffer.Buffer()
-  header.write_int_be(size)
-  header.write_int_be(size)
+  header.write_int_be(width)
+  header.write_int_be(height)
   for byte in [b'\x08', b'\x02', b'\x00', b'\x00', b'\x00'] {
     header.write_byte(byte)
   }

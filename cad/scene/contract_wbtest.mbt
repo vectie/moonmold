@@ -1,0 +1,34 @@
+///|
+fn accepts(text : String) -> Bool {
+  try {
+    ignore(decode_scene(text))
+    true
+  } catch {
+    _ => false
+  }
+}
+
+///|
+test "strict scene contract rejects unknown keys, unsafe names and ambiguous requests" {
+  let scene =
+    #|{"schema":"vectie.moonmold.native-scene.v1","coordinate_frame":"z-up-right-handed","units":"mm",
+    #|"objects":[{"id":"block","material":"grey","rgb":42,"presentation_only":false,"shape":["Box",2,4,8]}],
+    #|"views":[{"name":"hero","width":128,"height":128,"eye":{"x":1,"y":1,"z":1},"up":{"x":0,"y":0,"z":1},"hide":[]}]}
+  assert_true(accepts(scene))
+  for
+    (old, replacement) in [
+      ("hero", "../hero"),
+      ("128", "2049"),
+      ("false", "true"),
+      ("42", "42,\"extra\":0"),
+      ("42", "42,\"rgb\":42"),
+      ("Box", "Script"),
+      ("\"units\":\"mm\"", "\"units\":\"m\""),
+      ("\"hide\":[]", "\"hide\":[\"missing\"]"),
+    ] {
+    assert_false(
+      accepts(scene.replace_all(old~, new=replacement)),
+      msg=replacement,
+    )
+  }
+}

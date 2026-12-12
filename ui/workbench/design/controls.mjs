@@ -5,6 +5,11 @@ const terms = {
   Cut: "切除",
   Join: "并集",
   Local: "局部",
+  Lower: "下轮廓",
+  Upper: "上轮廓",
+  Box: "长方体",
+  Cylinder: "圆柱体",
+  Rounded: "圆角体",
   Width: "宽度",
   Depth: "深度",
   Height: "高度",
@@ -94,8 +99,8 @@ export const number = (n) => Number(n.toPrecision(8)).toString();
 export function download(name, data) {
   const url = URL.createObjectURL(
     new Blob(
-      [typeof data === "string" ? data : JSON.stringify(data, null, 2)],
-      { type: "application/json" },
+      [typeof data === "string" || data instanceof Uint8Array ? data : JSON.stringify(data, null, 2)],
+      { type: data instanceof Uint8Array ? "application/octet-stream" : "application/json" },
     ),
   );
   const a = document.createElement("a");

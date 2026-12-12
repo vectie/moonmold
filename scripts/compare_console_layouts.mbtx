@@ -1,0 +1,116 @@
+----
+import {
+  "moonbitlang/core/encoding/base64",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/x/fs",
+}
+----
+
+///|
+struct Stats {
+  bounds : Array[Double]
+  volume : Double
+}
+
+///|
+fn read_u32(b : Bytes, i : Int32) -> UInt32 {
+  b[i]
+  .to_uint()
+  .lor(b[i + 1].to_uint() << 8)
+  .lor(b[i + 2].to_uint() << 16)
+  .lor(b[i + 3].to_uint() << 24)
+}
+
+///|
+fn measure(item : Json) -> Stats raise {
+  guard item
+    is {
+      "source": {
+        "input_format": String("stl"),
+        "units": String("mm"),
+        "data_base64": String(data),
+        ..
+      },
+      "transform": {
+        "scale": Number(1, ..),
+        "center_and_ground": False,
+        "rotation_deg": [Number(0, ..), Number(0, ..), Number(0, ..)],
+        "translation_mm": translation,
+        ..
+      },
+      ..
+    } else {
+    fail("expected mm STL with translation only")
+  }
+  let offset : Array[Double] = @json.from_json(translation)
+  let b = @base64.decode(data[:])
+  let count = read_u32(b, 80).reinterpret_as_int()
+  assert_true(count > 0 && count < 40000 && b.length() == 84 + count * 50)
+  let lo = [1.0e30, 1.0e30, 1.0e30]
+  let hi = [-1.0e30, -1.0e30, -1.0e30]
+  let mut volume = 0.0
+  fn point(i : Int32) -> Array[Double] {
+    Array::makei(3, axis => {
+      let v = Float::reinterpret_from_uint(read_u32(b, i + 4 * axis)).to_double() +
+        offset[axis]
+      lo[axis] = Double::min(lo[axis], v)
+      hi[axis] = Double::max(hi[axis], v)
+      v
+    })
+  }
+  for i in 0..<count {
+    let pos = 96 + i * 50
+    let a = point(pos)
+    let b = point(pos + 12)
+    let c = point(pos + 24)
+    volume += (
+        a[0] * (b[1] * c[2] - b[2] * c[1]) +
+        a[1] * (b[2] * c[0] - b[0] * c[2]) +
+        a[2] * (b[0] * c[1] - b[1] * c[0])
+      ) /
+      6
+  }
+  assert_true(volume > 0)
+  { bounds: lo + hi, volume, }
+}
+
+///|
+fn main raise {
+  guard @env.args() is [_, before, after] else {
+    fail("provide old and new layout paths")
+  }
+  guard @json.parse(@fs.read_file_to_string(before))
+    is { "instances": Array(original), .. } &&
+    @json.parse(@fs.read_file_to_string(after))
+    is { "instances": Array(current), .. } else {
+    fail("missing layouts")
+  }
+  assert_eq(original.length(), current.length())
+  let mut passed = true
+  for i, old in original {
+    guard old is { "id": String(name), .. } &&
+      current[i] is { "id": String(new_name), .. } &&
+      name == new_name else {
+      fail("component identity changed")
+    }
+    let a = measure(old)
+    let b = measure(current[i])
+    let mut delta = 0.0
+    for j, x in a.bounds {
+      delta = Double::max(delta, (x - b.bounds[j]).abs())
+    }
+    let pct = 100.0 * (b.volume - a.volume) / a.volume
+    let artwork = name == "display-sample" || name == "rear-legend"
+    println(
+      "\{name}   bounds (mm) \{delta}   volume (%) \{pct}   artwork \{artwork}",
+    )
+    if delta > 0.01 || pct.abs() > 0.1 {
+      passed = false
+    }
+  }
+  assert_true(
+    passed,
+    msg="Compare the changed features before accepting the native layout",
+  )
+}

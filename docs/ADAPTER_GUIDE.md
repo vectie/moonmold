@@ -1,20 +1,31 @@
-# Bounded Blender MCP Adapter Guide
+# MoonMold MCP adapter
 
 ## Surface
 
-`adapter/mcp-server.mjs` is a JSON-RPC stdio server. It exposes exactly two MCP
-tools: `moonmold_semantic_operation` for bounded scene operations and
-`moonmold_live_building` for a complete plan-to-Blender artifact run. Neither
-surface exposes Blender Python, shell, eval, arbitrary operators, arbitrary
-file reads, arbitrary URLs, or physical devices. The live tool selects the
-fixed audited bridge itself. Request data cannot replace or extend it.
+`adapter/mcp-server.mjs` is a JSON-RPC stdio server. It exposes two MCP tools.
+
+| Tool | Scope |
+| --- | --- |
+| `moonmold_native_building` | [Native CAD](NATIVE_SCENE.md) from a building plan, with editable scene, review files and native evidence |
+| `moonmold_semantic_operation` | Bounded semantic requests and deterministic reference receipts |
+
+The building tool accepts seven required arguments. Use a fresh
+output directory for each evidence class. For example, send this message
+with the local workspace root set to the directory containing the fixture.
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"moonmold_native_building","arguments":{"requestId":"habitat-1","idempotencyKey":"habitat-1","workspaceRoot":"/Users/kq/moonsuite/development/integration/cad/moonmold","inputPath":"fixtures/habitat-a.json","outputRoot":"evidence/generated/native-habitat","authority":"workspace-mutation","timeoutMs":120000}}}
+```
+
+No tool exposes shell, arbitrary Python, eval, external URLs or device
+control.
 
 The semantic methods are capability discovery, model creation, box/cylinder
 creation, transform, material assignment, boolean subtraction, validation, and
 declared representation export. Parameter objects reject unknown fields as
 well as script-like names.
 
-Each request carries:
+Each semantic operation request includes
 
 - project, session, model, request, and idempotency identities.
 - expected scene-parent digest.
@@ -28,7 +39,7 @@ hashes with `moonsuite://` logical URIs, validation, outcome, and recovery
 lineage. Identical completed duplicates are no-ops. A conflicting duplicate or
 stale parent fails before mutation.
 
-## Running the reference adapter
+## Running the adapter
 
 ```sh
 npm run mcp
@@ -37,24 +48,17 @@ npm run mcp
 Send newline-delimited JSON-RPC 2.0 messages over stdin. `initialize`,
 `tools/list`, and `tools/call` are the only MCP methods.
 
-## Blender status
+## Native CAD outputs
 
-The qualified workspace runtime is Blender 4.5.11 LTS, discovered through
-`tools/blender/runtime-manifest.json` below the explicitly configured tool
-workspace. Environment overrides are explicit (`BLENDER_BIN` or
-`MOONMOLD_BLENDER`). Otherwise discovery does not search arbitrary host paths.
-Capability discovery reports executable, version, source, scene digest, and
-whether the live surface is available.
-
-The live path creates a `.blend` source, GLB presentation/interchange model,
-STL manufacturing candidate, PNG review render, bridge manifest, and immutable
-evidence record. It validates output signatures, sizes, hashes, object count,
-bounds, input identity, reference bytes, and physical-effect absence before
-acceptance. An explicit live request can never silently substitute mock output.
+The building adapter emits editable `model.scene.json`, a 3MF assembly,
+a GLB preview, a PNG rendering and analysis STL meshes. See
+[native evidence and lineage](NATIVE_SCENE.md). External project requests
+and .blend paths fail before export. Capability discovery reads no external
+tool manifest. The operation protocol identifier is `moonmold.semantic.v1`.
 
 ## Cancellation and bounded work
 
 Semantic requests outside the declared deadline range fail at validation. The
-Blender child process has a bounded deadline and is terminated on timeout or
+native CAD child process has a bounded deadline and is terminated on timeout or
 MCP cancellation. `notifications/cancelled` is accepted while other requests
 remain serviceable. Cancelled work cannot produce an accepted receipt.

@@ -179,11 +179,6 @@ fn view(emit : @rabbita.Emit[Msg], model : Model) -> @rabbita.Html {
             rows=4,
           ),
         ]),
-        field(
-          "Backend preference",
-          model.backend_preference,
-          emit.map(value => SetBackend(value)),
-        ),
         primitive_panel(emit, model),
         h3("Export a representation"),
         div(id="representation-templates", class="templates", [

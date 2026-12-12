@@ -603,7 +603,7 @@ async function commit(candidate, wanted, record = true) {
 }
 async function action(operation) {
  if (busy) return; clearRegistrationPreview(); clearFacePreview(); lock(true);
- try { publishPreview(); await operation(); } catch (error) { $('status').textContent = `${error.message}. Last successful layout, preview and downloads are unchanged.`; publishPreview(error.message); } finally { lock(false); publishPreview(); }
+ try { publishPreview(); await operation(); } catch (error) { $('status').textContent = globalThis.navigator?.language?.startsWith('zh') ? error.message + ' 上次成功的布局、预览和下载保持不变。' : error.message.replace(/[.]?$/, '.') + ' Last successful layout, preview and downloads are unchanged.'; publishPreview(error.message); } finally { lock(false); publishPreview(); }
 }
 async function sourceFromFile(file) {
  if (!file || file.size > 400000) throw Error('Choose an OBJ, STL or PLY no larger than 400000 bytes');
@@ -1093,6 +1093,7 @@ $('glb-import-form').addEventListener('submit', e => { e.preventDefault(); retur
 $('add-form').addEventListener('submit', e => { e.preventDefault(); return action(async () => { const id = nextId(), source = await sourceFromFile($('mesh-file').files[0]); const candidate = copy(layout); candidate.instances.push({ id, source, transform: {} }); await commit(candidate,id); }); });
 $('load-form').addEventListener('submit', e => { e.preventDefault(); return action(async () => {
  const input = $('layout-file'), file = input.files[0];
+ if (/\.blend\d*$/i.test(file?.name ?? '')) throw Error(globalThis.navigator?.language?.startsWith('zh') ? '不支持 .blend 文件。请选择原生场景或建筑方案 JSON。' : '.blend projects are unsupported. Choose a native scene or building plan JSON');
  if (!file || file.size > 48000000) throw Error('Choose a design JSON file up to 48 MB');
  // Design histories hash the full UTF-8 source, including a leading BOM.
  const text = input.openDesign

@@ -1,16 +1,21 @@
 ///|
 fn main raise {
   let args = @env.args()
+  if args is [_, "scene-version"] {
+    println(@scene.PROTOCOL)
+    return
+  }
   if args is [_, "version"] {
     println(@batch.PROTOCOL)
     return
   }
   guard args is [_, command, input, output] else {
     fail(
-      "usage: moonmold-native-cad version | batch REQUEST OUTPUT_DIR | verify REQUEST OUTPUT_DIR | verify-editable REQUEST OUTPUT_DIR | preview INPUT OUTPUT.json | recipe INPUT OUTPUT.3mf",
+      "usage: moonmold-native-cad version | scene-version | scene REQUEST OUTPUT_DIR | batch REQUEST OUTPUT_DIR | verify REQUEST OUTPUT_DIR | verify-editable REQUEST OUTPUT_DIR | preview INPUT OUTPUT.json | recipe INPUT OUTPUT.3mf",
     )
   }
   match command {
+    "scene" => @scene.export_scene(input, output)
     "batch" => @batch.build(input, output)
     "verify" => @batch.verify(input, output)
     "verify-editable" => @batch.verify_editable(input, output)

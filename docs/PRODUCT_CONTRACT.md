@@ -2,7 +2,7 @@
 
 Class: domain pack
 Maturity: early digital-model alpha
-Last reviewed: 2026-12-12
+Last reviewed: 2026-12-13
 
 ## Outcome
 
@@ -26,7 +26,7 @@ certification, machine control, robot control or fabrication authority.
 | In-process mock backend | available; fixture/reference evidence |
 | Durable MoonFlow v2 invoke/reconcile/health | available |
 | Rabbita spatial operator and named review | available |
-| Blender adapter | conditional on qualified Blender environment |
+| [Native building plans and scenes](NATIVE_SCENE.md) | default builder and native rendering |
 | Current building/primitive procedure fixtures | experimental |
 | [Native CAD recipes and assemblies](NATIVE_CAD.md) | bounded digital tessellation and export |
 | [Local editable design](EDITABLE_DESIGN.md) | named dimensions, scoped variants, directional gaps, explicit ranges, grouped choices, portable observations and continued histories |
@@ -37,8 +37,8 @@ certification, machine control, robot control or fabrication authority.
 
 Editable source, presentation, simulation and manufacturing-candidate artifacts
 are related siblings with explicit known losses. A rendered or printable output
-cannot silently replace engineering geometry. Mock evidence must never be
-labelled Blender evidence.
+cannot silently replace engineering geometry. Reference fixtures and native
+CAD builds retain distinct evidence classes.
 
 ## Pack and adapter contract
 
@@ -49,7 +49,7 @@ and the pack's Rabbita application projects its operator state.
 
 ## Authority and evidence
 
-The current authority ceiling is digital artifact creation. Every live adapter
+The current authority ceiling is digital artifact creation. Every adapter
 receipt records backend qualification, input digests, operation, outputs,
 validation and concrete unknowns. A manufacturing candidate is analysis data,
 not authority to start a printer, machine or robot.
@@ -66,11 +66,8 @@ npm run demo:transfer
 
 ## Release gates and next milestones
 
-- Connect the fixed Blender provider to the MoonBit adapter only after live
-  qualification, and never relabel mock output.
 - Expand beyond primitive/building procedures without adding arbitrary code
   execution.
-- Exercise interrupted-provider recovery and concurrent-writer exclusion in a
-  later live-provider qualification.
+- Exercise interrupted native builds and concurrent-writer exclusion.
 - Keep manufacturing and physical effects behind separate product-owned
   authority.

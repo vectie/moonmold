@@ -2,7 +2,7 @@
 
 > **Domain pack · early digital-model alpha.** Read the
 > [product contract](docs/PRODUCT_CONTRACT.md) for representation truth,
-> Blender qualification, authority limits, and release gates.
+> native CAD evidence, authority limits, and release gates.
 
 [Open and revise an assembly](docs/EDITABLE_DESIGN.md) in the local workbench.
 Compare keeping the current design with proposed edits. Track missing
@@ -18,12 +18,21 @@ readiness, or authority to trigger a physical effect.
 
 The public MoonBit package owns backend-neutral spatial artifacts,
 representation lineage, validation findings, and bounded semantic adapter
-requests. The runtime supports an in-process mock backend and an optional
-Blender adapter, with no public script or shell operation.
+requests. The runtime provides a reference state machine and a native CAD
+builder, with no public script or shell operation.
 
 The [native MoonBit CAD component](docs/NATIVE_CAD.md) owns reusable solid
 operations, bounded recipe evaluation, meshing, 3MF export, and rendering.
 MoonLink sends versioned integration data while CAD artifacts stay in MoonMold.
+
+Run `npm run operator` and open [the native workbench](http://127.0.0.1:4193/).
+Choose **Try a building** or **Open design** with a building plan or a
+`model.scene.json`. Edit a dimension or placement, preview and apply it,
+then select **Review file** to export the scene, 3MF, GLB, STL or PNG.
+**Save design** retains the original input and revision history.
+
+The `build` command and both standard demos use the native MoonBit solid
+engine and CPU renderer. See [native scenes](docs/NATIVE_SCENE.md).
 
 ```mbt check
 ///|
@@ -115,8 +124,8 @@ These bounded, digital-only workflows run with Node only unless noted otherwise.
   portable layout save and reopen. Use the
   [PLY workflow](docs/REFERENCE_PLY.md) and
   `fixtures/reference-binary-ply.layout.json` to place and export the supplied
-  pair as OBJ, STL, or GLB. This covers reference geometry only, with no live
-  Blender, engineering, or physical-readiness claim.
+  pair as OBJ, STL, or GLB. This covers reference geometry only, with no
+  engineering or physical-readiness claim.
 - **Saved-layout merging**: Reuse a complete saved arrangement inside the
   current layout, preserving its originals and relative placements, with
   [saved-layout merging](docs/REFERENCE_LAYOUT_MERGE.md).
@@ -191,12 +200,12 @@ The demos write ignored evidence only under this checkout's `evidence/generated`
 directory. Both fixtures run one general procedure with different topology and
 dimensions.
 
-Start the bounded stdio MCP adapter with `npm run mcp`. Blender is optional.
-When Blender is unavailable, live-backend requests fail explicitly and only
-mock-reference receipts can be produced.
+Start the bounded stdio MCP adapter with `npm run mcp`. Use
+`moonmold_native_building` for native CAD. The editable source is
+`model.scene.json`. Project files in .blend format are unsupported.
 
 The unattended product boundary is owned by `moonmold flow-adapter execute` and
-`moonmold flow-adapter attest`. Execution produces real Blender evidence, while
+`moonmold flow-adapter attest`. Execution produces native building evidence, while
 attestation re-hashes every declared output, preserves concrete unknowns, and
 publishes an immutable digital-only final artifact. `product-registry-entry.json`
 is the canonical MoonDesk registry entry for a suite installation.

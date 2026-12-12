@@ -10,47 +10,6 @@ fn safe_health_suffix(value : String) -> String {
 }
 
 ///|
-fn blender_qualification(workspace_root : String) -> Json {
-  let reference = "tools/blender/runtime-manifest.json"
-  let path = match resolve_ref(workspace_root, reference) {
-    Ok(value) => value
-    Err(_) => ""
-  }
-  if path == "" || !@fsx.path_exists(path) {
-    return {
-      "status": "not-installed",
-      "manifest_ref": reference,
-      "adapter_route_ready": false,
-      "evidence_class": "none",
-    }
-  }
-  match read_json(path) {
-    Ok(
-      {
-        "contract_id": String("moonsuite.workspace-tool-runtime.v1"),
-        "tool_id": String("blender"),
-        "physical_effects": False,
-        ..
-      },
-    ) =>
-      {
-        "status": "conditionally-discovered",
-        "manifest_ref": reference,
-        "adapter_route_ready": false,
-        "evidence_class": "manifest-only",
-        "message": "fixed Blender bridge still requires a live provider qualification run",
-      }
-    _ =>
-      {
-        "status": "invalid-manifest",
-        "manifest_ref": reference,
-        "adapter_route_ready": false,
-        "evidence_class": "none",
-      }
-  }
-}
-
-///|
 pub fn health_attestation(
   workspace_root : String,
   checked_at : String,
@@ -86,7 +45,6 @@ pub fn health_attestation(
       "production_qualified": false,
       "physical_authority": false,
     },
-    "blender_provider": blender_qualification(workspace_root),
     "capability": @suite_adapter.moonflow_adapter_capability_json(),
   }
   let evidence_text = evidence.stringify(indent=2) + "\n"

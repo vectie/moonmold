@@ -128,6 +128,26 @@ fn Index::query(tree : Index, lo : Vec, hi : Vec, out : Array[Vec]) -> Unit {
 
 ///|
 pub fn Solid::mesh(s : Solid) -> Mesh {
+  s.triangulate(false)
+}
+
+///|
+/// Triangulate convex CSG faces without center vertices where possible.
+/// Keep all split boundary points so adjacent faces still agree exactly.
+///
+/// ```mbt check
+/// test {
+///   let box = @solid.box(1, 2, 3).compact_mesh()
+///   assert_eq(box.triangles.length(), 12)
+///   assert_eq(box.vertices.length(), 8)
+/// }
+/// ```
+pub fn Solid::compact_mesh(s : Solid) -> Mesh {
+  s.triangulate(true)
+}
+
+///|
+fn Solid::triangulate(s : Solid, compact : Bool) -> Mesh {
   let vertices : Array[Vec] = []
   let ids : Map[(Int64, Int64, Int64), Array[Int32]] = Map([])
   fn register(p : Vec) -> Int32 {
@@ -182,7 +202,8 @@ pub fn Solid::mesh(s : Solid) -> Mesh {
       center = center.add(p)
     }
     center = center.scale(1.0 / poly.points.length().to_double())
-    let ci = register(center)
+    let ci = if compact { -1 } else { register(center) }
+    let boundary = []
     for i in 0..<poly.points.length() {
       let a = poly.points[i]
       let b = poly.points[(i + 1) % poly.points.length()]
@@ -228,6 +249,12 @@ pub fn Solid::mesh(s : Solid) -> Mesh {
       for j in 0..<(splits.length() - 1) {
         let ai = splits[j].1
         let bi = splits[j + 1].1
+        if compact {
+          if ai != bi {
+            boundary.push(ai)
+          }
+          continue
+        }
         if ai != bi &&
           ai != ci &&
           bi != ci &&
@@ -237,6 +264,20 @@ pub fn Solid::mesh(s : Solid) -> Mesh {
           .length() >
           0.0000000000000001 {
           triangles.push((ci, ai, bi))
+        }
+      }
+    }
+    if compact && boundary.length() >= 3 {
+      let clipped = clip_ring(vertices, boundary, poly.plane.normal)
+      if clipped is Some(faces) {
+        triangles.append(faces)
+      } else {
+        let mid = register(center)
+        for i, a in boundary {
+          let b = boundary[(i + 1) % boundary.length()]
+          if mid != a && mid != b && a != b {
+            triangles.push((mid, a, b))
+          }
         }
       }
     }
@@ -300,8 +341,8 @@ pub fn Mesh::defects(m : Mesh) -> Array[(Vec, Vec, Int32, Int32)] {
 ///|
 pub fn Mesh::stl(m : Mesh) -> Bytes {
   let out = @buffer.Buffer()
-  let header = b"MoonMold native MoonBit CAD; tessellated review geometry; not fabrication release"
-  out.write_bytesview(header[:])
+  let header = b"MoonMold native CAD; tessellated review geometry; no fabrication authority"
+  out.write_bytesview(header[:Int32::min(header.length(), 80)])
   for _ in header.length()..<80 {
     out.write_byte(b' ')
   }

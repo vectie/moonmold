@@ -25,6 +25,8 @@ pub fn frustum(Double, Double, Double, segments? : Int32) -> Solid
 
 pub fn identity() -> Frame
 
+pub fn loft(Array[Vec], Array[Vec]) -> Solid raise
+
 pub fn mirror_y() -> Frame
 
 pub fn prism(Array[Vec], Double) -> Solid
@@ -79,6 +81,7 @@ type Polygon
 pub struct Solid {
   faces : Array[Polygon]
 }
+pub fn Solid::compact_mesh(Self) -> Mesh
 pub fn Solid::intersect(Self, Self) -> Self
 pub fn Solid::mesh(Self) -> Mesh
 pub fn Solid::simplify(Self) -> Self

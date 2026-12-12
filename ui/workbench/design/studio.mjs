@@ -239,7 +239,8 @@ export async function openStudio(text) {
       b.title = name + " · " + id;
       b.setAttribute("aria-pressed", String(id === selection));
       b.disabled = !!draft || !!comparison;
-      element(b, "i").style.background = partPalette[i % partPalette.length];
+      element(b, "i").style.background =
+        projection.world.get(id)?.local.color ?? partPalette[i % partPalette.length];
       element(b, "span", name);
       element(b, "small", (envelope ? l("Env ", "占位 ") : "") + id);
     });
@@ -261,6 +262,8 @@ export async function openStudio(text) {
       );
   }
   function scene(p) {
+    if (p.files) for (const [id, item] of p.world)
+      viewer.setColor(id, item.local.color);
     const camera = structuredClone(viewer.camera);
     const keep = !!viewer.scene;
     const visible = isolated
@@ -274,7 +277,7 @@ export async function openStudio(text) {
       for (const id of visible) {
         viewer.setColor(
           id,
-          partPalette[doc.state.ids.indexOf(id) % partPalette.length],
+          p.world.get(id).local.color ?? partPalette[doc.state.ids.indexOf(id) % partPalette.length],
         );
       }
       viewer.setScene(subset, selection);
@@ -301,7 +304,9 @@ export async function openStudio(text) {
       (!visible || visible.some((id) => p.world.get(id).local.overview));
     get("scope").textContent = proxy
       ? l("Bounds overview · detail on request", "包围盒概览 · 按需载入原网格")
-      : l("Digital geometry · mm", "数字几何 · mm");
+      : p.files
+        ? l("STL surface · mm", "STL 表面 · mm")
+        : l("Digital geometry · mm", "数字几何 · mm");
     get("scope").classList.toggle("d-overview", proxy);
     get("size").textContent =
       viewer.scene.triangles.length.toLocaleString() +
@@ -470,7 +475,9 @@ export async function openStudio(text) {
       element(
         block,
         "p",
-        draft.p.requested.length
+        draft.p.files
+          ? l("Native assembly and views rebuilt", "已重建原生装配与视图")
+          : draft.p.requested.length
           ? l("Rebuilt · ", "重新计算 · ") + draft.p.requested.join(", ")
           : l("Local meshes reused", "沿用局部网格"),
       );

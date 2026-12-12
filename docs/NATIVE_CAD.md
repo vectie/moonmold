@@ -19,12 +19,17 @@ Its bounded operations are:
 
 ```text
 native_cad version
+native_cad scene-version
+native_cad scene REQUEST.json EMPTY_OUTPUT_DIRECTORY
 native_cad batch REQUEST.json EMPTY_OUTPUT_DIRECTORY
 native_cad verify REQUEST.json OUTPUT_DIRECTORY
 native_cad verify-editable REQUEST.json OUTPUT_DIRECTORY
 native_cad preview SELECTION.json MESHES.json
 native_cad recipe INPUT.recipe.json OUTPUT.3mf
 ```
+
+See [Native scenes](NATIVE_SCENE.md) for named multi-material assemblies,
+camera views, building-plan conversion, runtime packaging and rebuild checks.
 
 `version` returns `vectie.moonmold.native-cad.batch.v1`. `batch` accepts that exact
 schema, millimetres, a project identifier, 1–512 part records, up to 128 dimensional
@@ -86,10 +91,12 @@ Larger openings and remaining topology defects reject output. Presentation and
 manufacturing candidates remain derived siblings of editable intent. Volume
 agreement does not prove dimensional equivalence or physical qualification.
 
-The T1 acceptance export is under `evidence/native-cad/t1-r03/exports`. Its authored
+The archived T1 acceptance export belongs to the historical MoonMold
+evidence tree under `evidence/native-cad/t1-r03/exports`. Its authored
 models remain in [MoonLink](https://github.com/vectie/moonlink/tree/main/models/t1).
 Historical R02/R03 geometry and generating scripts are preserved byte-for-byte
-under `legacy/` for existing evidence hashes. They are not active CAD backends.
+under that archive's `legacy/` directory for existing evidence hashes.
+The current CAD kernel runs independently of the archive.
 No T1-specific model generation or actuator control code is part of this kernel.
 
 Consumers should exchange the versioned JSON and pin this component's Git

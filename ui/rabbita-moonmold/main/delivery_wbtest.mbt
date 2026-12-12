@@ -213,7 +213,7 @@ test "delivery SSR shows exact bindings mock limits and all native downloads" {
   for
     text in [
       "Freeze brief", "before Create model and Add box", "Build delivery from export",
-      "DETERMINISTIC MOCK REFERENCE", "FIXTURE EVIDENCE ONLY", "NOT BLENDER EVIDENCE",
+      "DETERMINISTIC MOCK REFERENCE", "FIXTURE EVIDENCE ONLY", "NO PHYSICAL AUTHORITY",
       "sha256:manifest-exact", "sha256:brief-exact", "sha256:file-exact", "Package review: pending",
       "not human approval", "Download portable JSON bundle", "JSON, not a ZIP archive",
       "Review this exact package",

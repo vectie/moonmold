@@ -179,6 +179,15 @@
   }
 }
 @media (max-width: 760px) {
+  /* The horizontal occurrence strip scrolls within the dialog. Its intrinsic
+     width must never expand the grid or displace the viewport and actions. */
+  .design .wb-app {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 56px auto auto;
+  }
+  .design .wb-main {
+    min-width: 0;
+  }
   .design .wb-topbar {
     justify-content: space-between;
   }

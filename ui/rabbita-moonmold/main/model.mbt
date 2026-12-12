@@ -240,7 +240,6 @@ enum Msg {
   SetIntent(String)
   SetReferences(String)
   SetConstraints(String)
-  SetBackend(String)
   SetMethod(String)
   SetParams(String)
   SetPrimitiveField(String, String)

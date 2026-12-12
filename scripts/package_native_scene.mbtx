@@ -1,0 +1,73 @@
+----
+import {
+  "moonbitlang/async@0.22.4/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/x/fs",
+}
+----
+
+///|
+async fn run(program : String, args : Array[String]) -> String {
+  let (code, out, err) = @process.collect_output(program, args)
+  guard code == 0 else { fail(err.text()) }
+  out.text().trim().to_owned()
+}
+
+///|
+/// Package only a native executable and the existing reference layout and
+/// drawing clients. Source repositories are never import roots at runtime.
+async fn main {
+  guard @env.args() is [_, target] &&
+    target.has_prefix("/Users/kq/moonsuite/") &&
+    !target.contains("..") &&
+    !@fs.path_exists(target) else {
+    fail(
+      "Choose a fresh MoonSuite directory for the portable native scene tools",
+    )
+  }
+  ignore(
+    run("moon", ["build", "--target", "native", "--release", "cmd/native_cad"]),
+  )
+  @fs.create_dir(target)
+  @fs.create_dir(target + "/bin")
+  @fs.create_dir(target + "/adapter")
+  let files = [
+    "bin/moonmold-native-cad", "bin/moonmold-reference-layout.mjs", "bin/moonmold-reference-drawing.mjs",
+    "adapter/protocol.mjs",
+  ]
+  for
+    name in [
+      "layout", "drawing", "glb", "placements", "layout-section", "mesh", "workbench",
+      "stl", "ply", "glb-import", "rotation", "section", "section-dxf", "section-export",
+    ] {
+    files.push("adapter/reference-" + name + ".mjs")
+  }
+  let entries : Array[Json] = []
+  for i, file in files {
+    let source = if i == 0 {
+      "_build/native/release/build/cmd/native_cad/native_cad.exe"
+    } else {
+      file
+    }
+    let dest = target + "/" + file
+    @fs.write_bytes_to_file(dest, @fs.read_file_to_bytes(source))
+    if i == 0 {
+      ignore(run("chmod", ["755", dest]))
+      assert_eq(run(dest, ["scene-version"]), "vectie.moonmold.native-scene.v1")
+    }
+    let sha = run("shasum", ["-a", "256", dest])
+      .split(" ")
+      .next()
+      .unwrap()
+      .to_owned()
+    entries.push({ "path": file, "sha256": sha })
+  }
+  let manifest : Json = {
+    "protocol": "vectie.moonmold.native-scene.v1",
+    "files": Json::array(entries),
+  }
+  let receipt = target + "/scene-runtime.json"
+  @fs.write_string_to_file(receipt, manifest.stringify(indent=2) + "\n")
+  println(run("shasum", ["-a", "256", receipt]))
+}

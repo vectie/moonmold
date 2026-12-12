@@ -76,7 +76,7 @@ fn retained_scene_panel(
       content.push(@html.p(scene.message))
       content.push(
         @html.small(
-          "As-of verified journal snapshot · fixture reference only · not Blender · no physical authority. Other workspace operations can make this snapshot stale.",
+          "As-of verified journal snapshot · fixture reference only · no physical authority. Other workspace operations can make this snapshot stale.",
         ),
       )
       if scene.workspace_parent_digest != model.expected_parent_digest {
@@ -98,7 +98,7 @@ fn retained_scene_panel(
           content.push(
             @html.img(
               src~,
-              alt="Illustrative retained primitives; not an engineering drawing or Blender evidence",
+              alt="Illustrative retained primitives for digital reference only",
               class="retained-preview",
             ),
           )

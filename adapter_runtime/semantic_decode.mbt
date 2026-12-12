@@ -145,6 +145,9 @@ fn semantic_operation(
         Ok(value) => value
         Err(error) => fail(error.message)
       }
+      if path.to_lower().has_suffix(".blend") {
+        fail("Unsupported output format. Choose a semantic JSON artifact.")
+      }
       ExportRepresentation(
         representation=representation_kind(
           json_string(params, "representation"),

@@ -720,6 +720,16 @@ pub fn invoke(
         ),
       )
     }
+    if spatial.backend_preference != "" &&
+      spatial.backend_preference != "mock-reference" {
+      return Err(
+        issue(
+          "provider-not-qualified",
+          spatial.backend_preference,
+          "Only mock-reference is supported for semantic operations",
+        ),
+      )
+    }
     let mapped = match adapter_request(workspace_root, request, spatial) {
       Ok(value) => value
       Err(error) => return Err(error)
@@ -757,16 +767,6 @@ pub fn invoke(
           )
       }
     } else {
-      if spatial.backend_preference != "" &&
-        spatial.backend_preference != "mock-reference" {
-        return Err(
-          issue(
-            "provider-not-qualified",
-            spatial.backend_preference,
-            "live Blender remains a separately qualified provider; the MoonBit adapter never substitutes mock evidence",
-          ),
-        )
-      }
       let journal = match load_journal(workspace_root) {
         Ok(value) => value
         Err(error) => return Err(error)

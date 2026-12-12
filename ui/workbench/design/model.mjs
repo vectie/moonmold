@@ -7,6 +7,8 @@ export const REVIEW = "moonmold.editable-design.v2";
 export const BATCH = "vectie.moonmold.native-cad.batch.v1";
 export const ASSEMBLY = "vectie.moonmold.assembly.v1";
 export const RECIPE = "vectie.moonmold.shape.v1";
+export const SCENE = "vectie.moonmold.native-scene.v1";
+export const BUILDING = "moonmold-building-plan-v1";
 const profiles = new Set([
   "moonmold.reference-profile-extrusion.v1",
   "moonmold.reference-profile-extrusion.v2",
@@ -36,6 +38,8 @@ export function kind(doc) {
   if ([DESIGN, REVIEW, INTENT].includes(doc?.schema)) return "design";
   if (doc?.schema === ASSEMBLY) return "snapshot";
   if (doc?.schema === BATCH) return "batch";
+  if (doc?.schema === SCENE) return "scene";
+  if (doc?.schema === BUILDING) return "building";
   if (doc?.schema === RECIPE || doc?.schema === "vectie.moonlink.shape.v1")
     return "recipe";
   if (profiles.has(doc?.contract_id)) return "profile";
@@ -62,11 +66,42 @@ export function initial(text, sourceHash) {
     );
   }
   expect(
-    ["batch", "recipe", "profile", "reference"].includes(type),
-    "Open a native batch, part recipe, profile or design.",
+    ["batch", "recipe", "profile", "reference", "scene", "building"].includes(type),
+    "Open a native scene, building plan, batch, part recipe, profile or design.",
   );
   let request = raw;
-  if (type === "reference") {
+  if (type === "building" || type === "scene") {
+    const building = type === "building";
+    const records = building ? raw.components : raw.objects;
+    expect(
+      raw.units === "mm" && Array.isArray(records) &&
+      records.length <= (building ? 32 : 128) &&
+      new Set(records.map(o => o.id)).size === records.length,
+      "Expected a bounded millimetre model with unique object IDs.",
+    );
+    const parts = [], instances = [];
+    for (const record of records) {
+      // Artwork participates in the native rendered views only. It cannot
+      // enter the list of measured bodies, even when following a reorder.
+      if (!building && record.presentation_only === true) continue;
+      const part = record.id;
+      const moved = !building && record.shape?.[0] === "Move";
+      if (moved) expect(record.shape.length === 3, "Invalid scene offset");
+      const pose = frame();
+      if (building) {
+        const {xMm, yMm, zMm} = record.position;
+        pose.origin = {x:xMm, y:yMm, z:zMm};
+      } else if (moved) pose.origin = record.shape[1];
+      const shape = building ? record.dimensions : moved ? record.shape[2] : record.shape;
+      parts.push({ part, shape, record, moved });
+      instances.push({ part, frame:pose });
+    }
+    request = {
+      units: raw.units, project: building ? raw.id : "model",
+      parts, envelopes: [],
+      assembly: {schema:ASSEMBLY, construction_release:false, instances},
+    };
+  } else if (type === "reference") {
     expect(
       Array.isArray(raw.instances) && raw.instances.length <= 16,
       "Expected a reference layout",
@@ -120,6 +155,7 @@ export function initial(text, sourceHash) {
   return {
     type,
     request,
+    ...(type === "building" || type === "scene" ? { nativeSource:raw } : {}),
     profile: type === "profile" ? raw : null,
     ids,
     sourceHash,
@@ -182,7 +218,13 @@ export function parameters(state, definition) {
       s[1].forEach((child, i) =>
         shape(child, label + "Join " + (i + 1) + " · ", depth + 1),
       );
-    else if (op === "Transform") {
+    else if (state.type === "scene" && op === "Move") {
+      vector(s[1], label + "Local");
+      shape(s[2], label, depth + 1);
+    } else if (state.type === "scene" && op === "Loft") {
+      for (const i of [1, 2])
+        s[i].forEach((p, k) => vector(p, label + (i === 1 ? "Lower" : "Upper") + " " + (k + 1)));
+    } else if (op === "Transform") {
       vector(s[1].origin, label + "Local");
       shape(s[2], label, depth + 1);
     } else if (Object.hasOwn(fields, op))
@@ -195,7 +237,12 @@ export function parameters(state, definition) {
         else add(s, i + 1, name);
       });
   }
-  if (state.profile) {
+  if (state.type === "building") {
+    for (const [key, label] of [
+      ["widthMm", "Width"], ["depthMm", "Depth"], ["radiusMm", "Radius"],
+      ["heightMm", "Height"], ["sides", "Facets"],
+    ]) add(definition.shape, key, label);
+  } else if (state.profile) {
     add(state.profile, "height", "Height (" + state.profile.units + ")");
     for (const key of ["vertices", "cutout"])
       state.profile[key]?.forEach((v, i) => {
@@ -404,7 +451,8 @@ export function apply(state, action) {
     case "move":
       expect(
         ["x", "y", "z"].includes(field) &&
-          Math.abs(value) <= (state.type === "reference" ? 1e9 : 10000),
+          Math.abs(value) <= (state.type === "reference" ? 1e9 :
+            state.type === "building" ? 1e6 : state.type === "scene" ? 2e6 : 10000),
         "Offset outside the model range",
       );
       item.frame.origin[field] = value;

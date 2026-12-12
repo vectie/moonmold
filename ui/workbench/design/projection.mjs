@@ -1,6 +1,7 @@
 import { MeshCache } from "./reuse.mjs";
 import { definitions, digest } from "./document.mjs";
 import { overview, transform } from "./overview.mjs";
+import { currentNative, reviewNative } from "./native-scene.mjs";
 const coordinates = (v) => [v.x, v.y, v.z];
 const reflected = ({ x, y, z }) =>
   x.x * (y.y * z.z - y.z * z.y) -
@@ -16,6 +17,29 @@ export async function post(path, input, signal) {
     body: JSON.stringify(input),
   });
   const result = await response.json();
+  if (!response.ok && path === "/api/design/native") {
+    const zh = globalThis.navigator?.language?.startsWith("zh");
+    const messages = {
+      "invalid-plan": [
+        "Check the dimensions, positions and reference metadata.",
+        "请核对尺寸、位置和参考资料。",
+      ],
+      "native-cad-failed": [
+        "Check the dimensions, solid geometry and camera settings.",
+        "请核对尺寸、实体几何和相机设置。",
+      ],
+      "unavailable-input": [
+        "Check the workspace and referenced files.",
+        "请核对工作区和引用的文件。",
+      ],
+      "review-limit": [
+        "Review exceeds 32 MiB. Use a smaller assembly or the native CLI.",
+        "审查文件超过 32 MiB。请缩小装配规模或使用原生命令行。",
+      ],
+    };
+    if (Object.hasOwn(messages, result.code))
+      throw Error(messages[result.code][zh ? 1 : 0]);
+  }
   if (!response.ok) throw Error(result.message || "Geometry unavailable");
   return result;
 }
@@ -31,6 +55,16 @@ function place(local, frame) {
 export async function project(state, previous, send = post, focus = []) {
   const { request, ids, profile } = state;
   if (previous?.sourceHash !== state.sourceHash) previous = null;
+  if (state.nativeSource) {
+    const review = await reviewNative(state, send);
+    return {
+      ...review,
+      sourceHash: state.sourceHash,
+      scene:placedScene(review.world, ids),
+      requested:request.assembly.instances.map(i => i.part),
+      large:false,
+    };
+  }
   if (state.type === "reference")
     return projectReference(state, previous, send);
   const defs = definitions(state),
@@ -210,6 +244,7 @@ async function projectReference(state, previous, send) {
 }
 
 export function activeSource(state) {
+  if (state.nativeSource) return currentNative(state);
   if (state.type === "reference") {
     const defs = definitions(state);
     return {

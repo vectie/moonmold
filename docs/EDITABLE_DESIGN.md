@@ -12,7 +12,30 @@ npm run operator -- --workspace "$PWD/.tmp/design" --port 4193
 
 Open [the local workbench](http://127.0.0.1:4193/). Choose **Try an assembly**
 or **Open design**. The existing reference tools remain available. Use
-`/index.html` for the separately built semantic operator.
+`/operations` for the separately built semantic operator.
+
+## Review a native scene or building plan
+
+1. Choose **Try a building**, or open a [native scene](NATIVE_SCENE.md)
+   such as `model.scene.json`. An image-referenced plan requires the
+   verified image under the operator workspace's `inputs` directory.
+2. Select a component. Edit its dimensions or coordinates. Building
+   positions use the component centre. Native scene translation uses a
+   top-level placement around the shape. **Preview change** rebuilds the
+   assembly and views. Apply the revision or cancel to retain the prior model.
+3. Choose **Review file** in Edit. Download the plan or scene, 3MF, GLB,
+   combined or selected STL, camera PNG, geometry report or file hashes.
+   Building plans additionally provide native build evidence. **Save design**
+   retains the original source and replayable history. Use **Changes** to
+   recover the original bytes.
+
+The server uses private temporary files and discards them after the response.
+The browser verifies SHA-256 for the returned files and displays the Z-up
+mm STL surfaces. Placement is already included in those coordinates.
+Presentation-only artwork remains in the source and camera renders and is
+excluded from the measured components. The browser accepts up to 32 MiB
+of compiled files per review. Use the scene CLI for larger assemblies.
+No Blender, simulation or manufacturing approval follows from these checks.
 
 ## Try one change
 
@@ -39,6 +62,8 @@ or **Open design**. The existing reference tools remain available. Use
 
 | Input | Local scope | Recovery |
 |---|---|---|
+| Native scene v1 | Solid parameters, placements and camera renders | Keep the scene for materials, views and presentation-only artwork. |
+| Building plan v1 | Box and cylinder dimensions and centres | Keep the plan for declared scale, provenance and unknowns. |
 | Native batch v1 | Parts, envelopes, frames, repeated occurrences, quantity and density | Keep the complete request. A standalone assembly lists unresolved definitions. |
 | Native shape v1 | Editable scalar dimensions and one local placement | Exporting the recipe alone omits placement. The CLI's legacy shape alias is also read when it has a part name. |
 | Extrusion v1 or v2 | Height, outline, cutout if present and local translation | Save the design for both pose and recipe. Retain any original drawing separately. |

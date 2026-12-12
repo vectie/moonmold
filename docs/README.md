@@ -9,6 +9,7 @@
 - [Editable design](EDITABLE_DESIGN.md) — local editing, proposals, digital
   inspection, save and recovery.
 - [Native CAD](NATIVE_CAD.md) — typed recipes, batch exports and verification.
+- [Native scenes](NATIVE_SCENE.md) — building plans, assembly rendering and export.
 - [Intent plan](project/INTENT_PLAN.md) — preview checks, measurement scope,
   source bindings and alternatives.
 - [Assembly plan](project/DESIGN_PLAN.md) — original product review,

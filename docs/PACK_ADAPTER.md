@@ -47,7 +47,7 @@ For every attempt it persists:
 Mutating semantic requests also enter
 `.moonsuite/products/moonmold/runtime/semantic-journal.json`. Restart recovery
 replays that typed journal through MoonMold’s deterministic MoonBit backend.
-An already-started attempt cannot execute again. Callers must reconcile it.
+An already-started attempt cannot execute again; callers must reconcile it.
 Reconciliation returns `recovered-succeeded` or `not-applied`, and only the
 latter permits a new attempt.
 
@@ -75,8 +75,6 @@ its exact bytes with SHA-256. The source bundle contains the product manifest,
 adapter declaration and health attestation required by MoonFlow’s executable
 capability compiler.
 
-Health of the deterministic semantic path is not Blender qualification. Its
-artifacts and receipts say `fixture-reference-only` and
-`production_qualified=false`. A discovered Blender runtime remains
-`conditionally-discovered` until the fixed bridge passes its separate live
-qualification. Mock bytes are never labelled Blender evidence.
+The semantic path records `fixture-reference-only` and
+`production_qualified=false`. Health covers that engine only.
+The [native CAD adapter](NATIVE_SCENE.md) has its own building evidence.

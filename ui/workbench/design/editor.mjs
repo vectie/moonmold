@@ -91,6 +91,9 @@ export function editPanel(panel, doc, id, view, preview, load, alert, compare) {
   );
   if (item.local.overview)
     button(intro, l("Load detailed geometry", "载入详细几何"), load);
+  else if (state.nativeSource)
+    element(intro, "p", number(item.local.volume_mm3) + " mm³ · " +
+      (state.type === "building" ? def.record.materialId : def.record.material));
   else if (state.type === "batch" && part)
     element(
       intro,
@@ -126,7 +129,9 @@ export function editPanel(panel, doc, id, view, preview, load, alert, compare) {
   element(
     pose,
     "h3",
-    reference
+    state.type === "building"
+      ? l("Component centre · mm", "部件中心 · mm")
+      : reference || state.type === "scene"
       ? l("Translation · mm", "平移 · mm")
       : l("This instance · origin in mm", "本实例 · 原点位置 mm"),
   );
@@ -148,7 +153,9 @@ export function editPanel(panel, doc, id, view, preview, load, alert, compare) {
       .match(/recipe ([a-f0-9]{64})/);
     if (hash)
       element(group, "p", l("Recipe digest · ", "配方摘要 · ") + hash[1]);
-  } else element(group, "h3", l("Shared definition", "共享定义"));
+  } else element(group, "h3", state.nativeSource
+    ? l("Component dimensions", "部件尺寸")
+    : l("Shared definition", "共享定义"));
   featureEditor(group, state, def, id, values);
   if (state.type === "batch" && part) {
     const inv = element(group, "details");
@@ -246,6 +253,10 @@ export function editPanel(panel, doc, id, view, preview, load, alert, compare) {
       input.value = "";
     }
   };
+  if (state.nativeSource) {
+    nativeFiles(panel, doc, view, item.local.file, dirty, alert);
+    return dirty;
+  }
   const files = section(panel);
   element(files, "h3", l("Source files", "来源文件"));
   if (state.type === "batch") {
@@ -309,6 +320,43 @@ function decisionHistory(parent, log) {
         );
       }
 }
+function nativeFiles(panel, doc, view, partName, dirty, alert) {
+  const files = section(panel);
+  const { state, log } = doc;
+  const rows = [
+    ["input-plan.json", l("Building plan", "建筑方案")],
+    ["model.scene.json", l("Editable scene", "可编辑场景")],
+    ["model.3mf", l("Assembly · 3MF", "装配 · 3MF")],
+    ["model.glb", l("Appearance · GLB", "外观 · GLB")],
+    ["model.stl", l("Assembly surface · STL", "装配表面 · STL")],
+    [partName, l("Selected part · STL", "选中部件 · STL")],
+    ...Array.from(view.files.keys()).filter(n => n.endsWith(".png")).map(n => [n, n]),
+    ["scene-manifest.json", l("Geometry report", "几何报告")],
+    ["native-evidence.json", l("Native build evidence", "原生构建记录")],
+  ].filter(([name]) => view.files.has(name));
+  rows.push(["lineage.json", l("Revision and file hashes", "修订与文件摘要")]);
+  const choice = select(files, l("Review file", "审查文件"), rows);
+  button(files, l("Download file", "下载文件"), () => {
+    if (dirty()) return alert(l(
+      "Preview and apply pending edits before downloading.",
+      "请先预览并应用未提交的修改，再下载文件。",
+    ));
+    const name = choice.value;
+    download(name, name === "lineage.json" ? {
+      ...view.lineage, revision:log.head, source_sha256:log.source_sha256,
+    } : view.files.get(name));
+  }).className = "d-source";
+  element(files, "p", l(
+    "Measurements use the STL surface. Save design keeps source and history.",
+    "测量使用 STL 表面。保存设计会保留原始来源与历史。",
+  ));
+  if (state.type === "building") {
+    const details = element(files, "details");
+    element(details, "summary", l("Unverified assumptions", "待核实事项"));
+    for (const text of state.nativeSource.unknowns) element(details, "p", text);
+  }
+}
+
 export function historyPanel(panel, doc, original, restore, continueHistory) {
   const block = section(panel),
     { log, state } = doc;

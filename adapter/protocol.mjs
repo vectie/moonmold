@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 
-export const PROTOCOL_VERSION = "moonmold.blender.v1";
+export const PROTOCOL_VERSION = "moonmold.semantic.v1";
 export const MOONSUITE_ROOT = process.env.MOONSUITE_ROOT ?? path.join(os.homedir(), "moonsuite");
 export const ALLOWED_AUTHORITIES = new Set([
   "observe",
@@ -85,7 +85,14 @@ export function assertWorkspaceRoot(root) {
   return resolved;
 }
 
+export function requireSupportedPath(candidate) {
+  if (typeof candidate === "string" && /\.blend\d*(?:\/|$)/i.test(candidate)) {
+    throw new AdapterRejection("unsupported-format", ".blend projects are unsupported. Use a building plan or native scene JSON.");
+  }
+}
+
 export function resolveScopedPath(root, candidate) {
+  requireSupportedPath(candidate);
   const resolvedRoot = assertWorkspaceRoot(root);
   if (typeof candidate !== "string" || candidate.includes("\0")) {
     throw new AdapterRejection("workspace-boundary", "output path is malformed");

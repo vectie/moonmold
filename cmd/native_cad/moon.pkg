@@ -2,6 +2,7 @@ import {
   "moonbitlang/x/fs",
   "moonbitlang/core/json",
   "vectie/moonmold/cad/batch",
+  "vectie/moonmold/cad/scene",
   "moonbitlang/core/env",
 }
 

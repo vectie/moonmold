@@ -15,6 +15,8 @@ export {
   BATCH,
   ASSEMBLY,
   RECIPE,
+  SCENE,
+  BUILDING,
   DESIGN,
   REVIEW,
   INTENT,

@@ -20,23 +20,22 @@ manufacturing, fabrication, or robot evidence.
 Build the Rabbita bundle once, then start the fixed local operator host:
 
 ```sh
-cd /Users/kq/moonsuite/development/sources/moonmold
+cd /Users/kq/Workspace/moonmold
 npm run ui:build
-mkdir -p .tmp/moonmold-ui-qualification
-npm run operator -- --workspace "$PWD/.tmp/moonmold-ui-qualification" --port 4193
+npm run operator -- --workspace /tmp/moonmold-ui-qualification --port 4193
 ```
 
 Open:
 
 ```text
-http://127.0.0.1:4193/index.html
+http://127.0.0.1:4193/
 ```
 
 The header must show `moonflow.adapter.v2`,
 `moonmold/spatial.operation.execute@0.2.0`, and
 `NO FABRICATION · NO PHYSICAL AUTHORITY`.
 
-## M1: positive semantic model and named review
+## M1 — positive semantic model and named review
 
 1. Confirm **Backend qualification** identifies deterministic mock/reference
    evidence and `production_qualified: false`.
@@ -47,7 +46,7 @@ The header must show `moonflow.adapter.v2`,
    - Reference: `references/approved-spatial-brief.json`
    - Constraint: `No physical authority`
 3. Click **Create model**.
-4. Verify semantic method becomes `scene.create-model`. Retain valid JSON
+4. Verify semantic method becomes `scene.create-model`; retain valid JSON
    parameters with explicit name, units, and coordinate frame.
 5. Click **Execute reference path**.
 6. Expect a terminal durable receipt and a new request/idempotency revision.
@@ -66,20 +65,20 @@ The header must show `moonflow.adapter.v2`,
 When reopening the shared qualification workspace used on 2026-07-31, recovery
 may project `editable-source` as the active exact receipt while also showing
 `engineering` as a derived sibling. Treat the active receipt and the sibling
-ledger as separate facts. The presence of an engineering sibling must not
+ledger as separate facts; the presence of an engineering sibling must not
 rewrite the recovered attempt identity.
 
 Expected evidence roots:
 
 ```text
-.tmp/moonmold-ui-qualification/.moonsuite/products/moonmold/operator-inputs/
-.tmp/moonmold-ui-qualification/.moonsuite/products/moonmold/operator-requests/
-.tmp/moonmold-ui-qualification/.moonsuite/products/moonmold/adapter-attempts/
-.tmp/moonmold-ui-qualification/.moonsuite/products/moonmold/projects/
-.tmp/moonmold-ui-qualification/.moonsuite/products/moonmold/reviews/
+/tmp/moonmold-ui-qualification/.moonsuite/products/moonmold/operator-inputs/
+/tmp/moonmold-ui-qualification/.moonsuite/products/moonmold/operator-requests/
+/tmp/moonmold-ui-qualification/.moonsuite/products/moonmold/adapter-attempts/
+/tmp/moonmold-ui-qualification/.moonsuite/products/moonmold/projects/
+/tmp/moonmold-ui-qualification/.moonsuite/products/moonmold/reviews/
 ```
 
-## M2: governed denials
+## M2 — governed denials
 
 ### No pre-execution self-approval
 
@@ -88,13 +87,11 @@ Expected evidence roots:
 3. Click **Record named review** before validation or execution.
 4. Expect: `Execute or validate before recording review.`
 
-### Live-provider truth
+### Backend selection
 
-1. Change backend preference to `live-blender`.
-2. Click **Validate** or **Execute reference path**.
-3. Expect an explicit backend-unavailable/provider-qualification error.
-4. Verify the host does not silently fall back and does not label output as
-   Blender evidence.
+1. Confirm the semantic operator exposes no external backend selector.
+2. Load a saved request with an unsupported backend preference.
+3. Verify it fails before mutation and keeps the previous request intact.
 
 ### Unsafe or malformed input
 
@@ -105,7 +102,7 @@ Expected evidence roots:
 5. Set a manufacturing candidate template and execute.
 6. Verify its claim ceiling remains analysis-only/no-machine-authority.
 
-## M3: restart recovery and exact reconciliation
+## M3 — restart recovery and exact reconciliation
 
 1. Complete M1 through an engineering export and named review.
 2. Click **Reconcile same attempt**.
@@ -126,7 +123,7 @@ ingestion package accepts an older composite
 `moonmold-portable-ingestion-v1` envelope using
 `editable-authoring-model` and `engineering-model`.
 
-The mismatch is structural, not only vocabulary. MoonRobo's envelope also
+The mismatch is structural, not merely vocabulary. MoonRobo's envelope also
 requires a manifest and transform record with exact editable-parent and
 engineering-child artifact identities/digests, spatial conventions,
 intended/forbidden consumers, an authority reference, declared losses,
@@ -145,35 +142,35 @@ authority, consumer, spatial, and known-loss semantics must remain exact.
 - Source/build validation: passed (`moon check --target all --warn-list +73`,
   MoonBit tests, 24 Node tests passed with 2 live-Blender tests skipped, UI
   production build, and `moon info`)
-- Operator host and static UI: passed at `/`. `/api/status` reported
+- Operator host and static UI: passed at `/`; `/api/status` reported
   `moonflow.adapter.v2`, mock evidence `production_qualified=false`, Blender
   unavailable, and `physical_authority=false`
 - Semantic API M1: passed create-model, `editable-source`, and `engineering`
   executions, exact reconciliation, recovery projection, and named review.
   The engineering attempt was
-  `attempt-qa-engineering-20260731-exec`. Its backend remained
+  `attempt-qa-engineering-20260731-exec`; its backend remained
   `fixture-reference-only` and its claim ceiling was
   `digital-engineering-candidate`.
 - Semantic API M2: passed explicit `provider-not-qualified` for
-  `live-blender` and `workspace-boundary` for `../outside.json`. No fallback
+  `live-blender` and `workspace-boundary` for `../outside.json`; no fallback
   occurred
 - Rabbita governed-error projection: fixed after browser qualification found
   that an HTTP 400 body was being decoded as a success payload. Pack-local
-  gateway parsing now preserves the server's exact `code: message`. Focused
+  gateway parsing now preserves the server's exact `code: message`; focused
   JS check, 5 UI tests, and production build passed.
 - Browser M1: passed reload recovery, exact reconciliation without replay, and
   a named digital-only review. Recovery showed `editable-source` as the active
-  receipt and `engineering` as a sibling. The UI did not conflate them.
-- Browser M2: passed. `../outside.json` rendered the exact
+  receipt and `engineering` as a sibling; the UI did not conflate them.
+- Browser M2: passed; `../outside.json` rendered the exact
   `workspace-boundary` denial after the gateway-parser fix
-- Browser M3: reload recovery passed. A process stop/start was not exercised
+- Browser M3: reload recovery passed; a process stop/start was not exercised
 - Browser evidence:
   [`named-digital-review.png`](../../_build/ui-to-ui/2026-07-31-consolidated/named-digital-review.png)
   and
   [`workspace-boundary-denial.png`](../../_build/ui-to-ui/2026-07-31-consolidated/workspace-boundary-denial.png)
-- Restart portion of M3: pending browser-host process restart. Exact reconcile,
+- Restart portion of M3: pending browser-host process restart; exact reconcile,
   reload recovery, and recovery reads passed without replay
 - Durable MoonBit adapter: passed consolidated qualification
-- Blender: not tested. Qualified provider absent
+- Blender: not tested; qualified provider absent
 - Direct MoonRobo operator handoff: not implemented / not tested
 - Fabrication and physical effects: excluded

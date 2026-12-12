@@ -175,7 +175,7 @@ fn delivery_panel(emit : @rabbita.Emit[Msg], model : Model) -> @rabbita.Html {
     @html.h2("Digital delivery package"),
     @html.strong(
       class="no-physical",
-      "DETERMINISTIC MOCK REFERENCE · FIXTURE EVIDENCE ONLY · NOT BLENDER EVIDENCE",
+      "DETERMINISTIC MOCK REFERENCE · FIXTURE EVIDENCE ONLY · NO PHYSICAL AUTHORITY",
     ),
     @html.p(
       "Digital box/cylinder visualization only. Cylinder radius/height are millimeters and sides must be an explicit integer from 8 through 256. Cylinders are faceted, not smooth CAD surfaces. No fabrication or physical authority. OBJ is a presentation sibling; editable-source.json remains the editable source.",

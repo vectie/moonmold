@@ -1,5 +1,29 @@
 # Working notes
 
+## Native CAD only · 2026-12-13
+
+- Building requests use [native scenes](../NATIVE_SCENE.md). The workbench,
+  CLI, MCP and Flow no longer discover or launch external modeling tools.
+  A .blend project cannot be opened or emitted. Preserve all existing
+  evidence under its original identity. Never reinterpret old requests.
+- Use `native-building` for Flow and `moonmold_native_building` for MCP.
+  The semantic protocol now identifies itself as `moonmold.semantic.v1`.
+  The governed operation pack remains a separate reference state machine.
+  Keep its evidence and any native CAD receipts in separate directories.
+- The current STL writer stores the triangle count at byte 80. Older files
+  with an 81-byte header need a rebuild from source. Browser review meshes
+  already include placement. Applying it again distorts measurements.
+  Presentation-only components stay outside the measured set.
+- Scene and assembly snapshot files have different contracts. A bare assembly
+  lacks shape definitions. Keep the editable scene or full batch alongside
+  exports and retain original bytes, including a UTF-8 BOM, in design history.
+- Use a fresh output path for an older demo receipt from another workspace.
+  A digest conflict protects the original evidence. For the integrated source
+  verification see `/Users/kq/moonsuite/development/integration/cad`.
+- The first native review can compile the CAD executable. Allow its full
+  deadline in browser tests and finish the MoonBit build before running
+  the Node suite to avoid contention for the same build directory.
+
 ## Decision workflow · 2026-12-13
 
 - [Implementation and acceptance](DECISION_PLAN.md) supersedes the baseline

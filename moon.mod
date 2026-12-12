@@ -8,7 +8,13 @@ repository = "git@github.com:vectie/moonmold.git"
 
 license = "Apache-2.0"
 
-keywords = [ "moonbit", "spatial-modeling", "lineage", "blender", "moonsuite" ]
+keywords = [
+  "moonbit",
+  "spatial-modeling",
+  "lineage",
+  "native-cad",
+  "moonsuite",
+]
 
 description = "Governed spatial modeling and representation validation for Moon Suite."
 

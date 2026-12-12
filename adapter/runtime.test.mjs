@@ -44,12 +44,11 @@ async function rejectCode(promise, expected) {
 
 test("capability discovery declares no script or physical surface", () => {
   const capabilities = new SemanticAdapterRuntime().capabilities();
-  assert.equal(capabilities.protocol, "moonmold.blender.v1");
+  assert.equal(capabilities.protocol, "moonmold.semantic.v1");
   assert.equal(capabilities.unrestrictedScripts, false);
   assert.equal(capabilities.physicalControl, false);
-  assert.ok(["fixed-semantic-bridge-only", "mock-reference-runtime"].includes(
-    capabilities.blender.executionMode,
-  ));
+  assert.equal(capabilities.backend, "mock");
+  assert.equal("blender" in capabilities, false);
 });
 
 test("capability operation returns discovery evidence without scene mutation", async () => {
@@ -224,7 +223,7 @@ test("MCP exposes one semantic tool and rejects non-allowlisted tools", async ()
   const listed = await handle({ jsonrpc: "2.0", id: 1, method: "tools/list" });
   assert.deepEqual(listed.result.tools.map((tool) => tool.name), [
     "moonmold_semantic_operation",
-    "moonmold_live_building"
+    "moonmold_native_building",
   ]);
   for (const tool of listed.result.tools) {
     const schema = tool.inputSchema;

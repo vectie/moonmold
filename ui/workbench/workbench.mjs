@@ -432,28 +432,37 @@ if (page === "layout" && openInput) {
     return true;
   };
   const zh = navigator.language.startsWith("zh");
+  $("wb-empty").querySelector("h2").textContent = zh ? "打开模型" : "Open a model";
   $("wb-empty").querySelector("p").textContent = zh
-    ? "打开原生 CAD 请求、零件配方、轮廓或已保存的布局。"
-    : "Open a native CAD request, part recipe, profile or saved layout.";
+    ? "打开原生 CAD 场景、建筑方案、装配请求、零件配方、轮廓或布局。"
+    : "Open a native scene, building plan, assembly request, part recipe, profile or layout.";
   $("wb-empty-open").textContent = zh ? "打开设计" : "Open design";
-  const sample = document.createElement("button");
-  sample.textContent = zh ? "试用装配示例" : "Try an assembly";
-  sample.id = "wb-example";
-  sample.onclick = async () => {
-    sample.disabled = true;
-    try {
-      const { openStudio } = await import("./design/studio.mjs");
-      await openStudio(
-        await (await fetch("/workbench/design/example.json")).text(),
-      );
-    } catch (error) {
-      liveError.textContent = error.message;
-      liveError.hidden = false;
-    } finally {
-      sample.disabled = false;
-    }
-  };
-  $("wb-empty").append(sample);
+  const examples = document.createElement("div");
+  examples.className = "wb-command";
+  for (const [id, text, file] of [
+    ["wb-building", zh ? "试用建筑方案" : "Try a building", "habitat-a.json"],
+    ["wb-example", zh ? "试用装配示例" : "Try an assembly", "example.json"],
+  ]) {
+    const sample = document.createElement("button");
+    sample.textContent = text;
+    sample.id = id;
+    sample.onclick = async () => {
+      examples.inert = true;
+      try {
+        const { openStudio } = await import("./design/studio.mjs");
+        const response = await fetch("/workbench/design/" + file);
+        if (!response.ok) throw Error(zh ? "无法载入示例。" : "Could not load example.");
+        await openStudio(await response.text());
+      } catch (error) {
+        liveError.textContent = error.message;
+        liveError.hidden = false;
+      } finally {
+        examples.inert = false;
+      }
+    };
+    examples.append(sample);
+  }
+  $("wb-empty").append(examples);
 }
 openInput?.addEventListener("change", () => {
   if (openInput.files.length) openInput.closest("form").requestSubmit();
@@ -635,7 +644,9 @@ globalThis.addEventListener("moonmold:preview", (event) => {
   currentName = name;
   currentSelection = selected;
   app.dataset.hasModel = String(!!scene);
-  $("wb-model-title").textContent = name;
+  const emptyLayout = page === "layout" && !scene;
+  const zh = navigator.language.startsWith("zh");
+  $("wb-model-title").textContent = emptyLayout ? (zh ? "原生 CAD" : "Native CAD") : name;
   $("wb-empty").hidden = !!scene;
   $("wb-brief-status").textContent = busy
     ? "Working…"
@@ -643,7 +654,7 @@ globalThis.addEventListener("moonmold:preview", (event) => {
       ? "Unapplied changes"
       : scene
         ? `${scene.bounds?.size?.map((n) => Number(n.toPrecision(5))).join(" × ")} mm`
-        : "Reference model";
+        : emptyLayout ? (zh ? "仅数字审查" : "Digital review only") : "Reference model";
   $("wb-open").disabled = busy;
   $("wb-add").disabled = busy;
   $("wb-export").disabled = !scene;
