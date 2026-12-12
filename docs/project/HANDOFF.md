@@ -1,7 +1,25 @@
 # Working notes
 
+## Reopening and inspecting assemblies · 2026-12-12
+
+- [Product review and acceptance cases](MOONMOLD_PRODUCT_REVIEW_2026-12-12.md)
+  records the Aqua, console and T1 trials. Route native requests, assembly
+  snapshots and editable recipes by document type. The reference layout
+  composer rejects all three. A derived OBJ can preserve the recipe digest
+  without preserving the editable profile.
+- The R01 console fills all 16 reference placements. Its two shells exceed
+  the surface-pair budget. Keep the original mesh for inspection. Offline
+  pruning results are experimental. Positive surface distance is compatible
+  with containment, and zero can indicate either contact or crossing.
+
 ## Native MoonBit CAD boundary
 
+- Verification scope at `2b9904e` (2026-12-12). The native batch verifier
+  checks the assembly 3MF and PNG but a copy without `assembly.json` still
+  passes. Check the delivery ledger and compare the assembly JSON to the
+  request before relying on the complete editable handoff. Five Aqua R03
+  kits shared identical parts and CAD evidence but carried distinct package
+  digests. Bind observations to the actual kit, even on a geometry cache hit.
 - `cad/solid`, `cad/recipe`, `cad/format` and `cad/batch` own the reusable CAD
   implementation. `cmd/native_cad` uses the exact JSON contracts documented in
   `docs/NATIVE_CAD.md`. It has no T1 parameters or sibling source imports.
