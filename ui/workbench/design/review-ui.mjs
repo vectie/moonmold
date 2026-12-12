@@ -1,3 +1,4 @@
+import { balanceSummary } from "./balance-ui.mjs";
 import { choiceLabel } from "./proposals.mjs";
 import { study } from "./limits.mjs";
 import { occurrence, definitions, parameters } from "./document.mjs";
@@ -140,6 +141,7 @@ export function outcome(parent, row, before) {
     );
 }
 export function reviewList(parent, doc, previous, targets = doc.state.checks) {
+  for (const b of doc.balances ?? []) balanceSummary(parent, b);
   if (!targets.length) return;
   element(
     parent,

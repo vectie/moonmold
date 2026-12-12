@@ -2,6 +2,7 @@ import { rectangle } from "./datums.mjs";
 // A local revision is an exact source and a chain of typed changes. Meshes,
 // handoff decisions and renderer state never enter the editable source.
 export const DESIGN = "moonmold.editable-design.v1";
+export const RELATIONS = "moonmold.editable-design.v4";
 export const INTENT = "moonmold.editable-design.v3";
 export const REVIEW = "moonmold.editable-design.v2";
 export const BATCH = "vectie.moonmold.native-cad.batch.v1";
@@ -35,7 +36,8 @@ export function keys(value, names) {
 }
 export function kind(doc) {
   if (doc?.contract_id === "moonmold.reference-layout.v1") return "reference";
-  if ([DESIGN, REVIEW, INTENT].includes(doc?.schema)) return "design";
+  if ([DESIGN, REVIEW, INTENT, RELATIONS].includes(doc?.schema))
+    return "design";
   if (doc?.schema === ASSEMBLY) return "snapshot";
   if (doc?.schema === BATCH) return "batch";
   if (doc?.schema === SCENE) return "scene";
@@ -164,6 +166,7 @@ export function initial(text, sourceHash) {
     datums: {},
     features: [],
     decisions: [],
+    balances: [],
   };
 }
 
@@ -263,6 +266,37 @@ export function apply(state, action) {
   const def = definitions(state).get(item.part);
   expect(def, "Missing definition");
   const value = action.value;
+  if (action.kind === "balance" || action.kind === "removeBalance") {
+    const remove = action.kind === "removeBalance";
+    keys(action, [
+      "kind",
+      "id",
+      "other",
+      "middle",
+      "axis",
+      ...(remove ? [] : ["tolerance"]),
+    ]);
+    const { middle, other, axis, tolerance } = action;
+    occurrence(state, middle);
+    occurrence(state, other);
+    expect(
+      new Set([id, middle, other]).size === 3 && ["x", "y", "z"].includes(axis),
+      "Select three distinct occurrences on a world axis",
+    );
+    const index = state.balances.findIndex(
+      (b) => balanceKey(b) === balanceKey(action),
+    );
+    if (remove) expect(index !== -1, "Unknown balance");
+    if (index !== -1) state.balances.splice(index, 1);
+    if (!remove) {
+      expect(
+        tolerance === null || (Number.isFinite(tolerance) && tolerance >= 0),
+        "Invalid gap difference",
+      );
+      state.balances.push(action);
+    }
+    return;
+  }
   if (action.kind === "decision") {
     keys(action, ["kind", "id", "value"]);
     expect(
@@ -588,6 +622,7 @@ export function proposal(text, doc, id) {
   return input.actions;
 }
 
+export const balanceKey = (c) => [c.id, c.middle, c.other, c.axis].join("|");
 export const surface = (c) => c.kind === "measure" || c.kind === "range";
 export function checkKey(c) {
   return [surface(c) ? "measure" : c.kind, c.id, c.other, c.name ?? ""].join(

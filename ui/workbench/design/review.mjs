@@ -1,3 +1,9 @@
+import {
+  balances,
+  trackActions,
+  dependencies,
+  participants,
+} from "./balance.mjs";
 import { trialFor } from "./reuse.mjs";
 import { coverage } from "./coverage.mjs";
 import { directional, role } from "./datums.mjs";
@@ -5,6 +11,7 @@ import {
   digest,
   REVIEW,
   INTENT,
+  RELATIONS,
   surface,
   checkKey,
   affectedChecks,
@@ -178,11 +185,16 @@ export async function review(
   const log = observations.length
     ? {
         ...doc.log,
-        schema: doc.log.schema === INTENT ? INTENT : REVIEW,
+        schema: [INTENT, RELATIONS].includes(doc.log.schema)
+          ? doc.log.schema
+          : REVIEW,
         observations: observations.slice(-256),
       }
     : doc.log;
-  return { doc: { ...doc, log, reviews }, view: selected };
+  return {
+    doc: { ...doc, log, reviews, balances: balances(doc.state, view, reviews) },
+    view: selected,
+  };
 }
 export async function candidate(doc, view, actions, options) {
   const next = await revise(doc, actions, doc.log.head);
@@ -220,6 +232,25 @@ export async function candidate(doc, view, actions, options) {
   };
 }
 export async function inspect(doc, view, check, options) {
+  if (["balance", "removeBalance"].includes(check.kind)) {
+    const actions = trackActions(doc.state, check);
+    const next = actions.length
+      ? await revise(doc, actions, doc.log.head)
+      : doc;
+    const targets =
+      check.kind === "balance"
+        ? dependencies(next.state, check).filter(Boolean)
+        : [];
+    const p =
+      targets.length && view.large
+        ? await project(next.state, view, options.send, participants(check))
+        : view;
+    const result = await review(next, p, { ...options, targets });
+    return {
+      ...result,
+      row: targets.length ? entryFor(result.doc, targets[0]) : {},
+    };
+  }
   if (check.kind === "retire") {
     const next = await revise(doc, [check], doc.log.head);
     return { ...(await review(next, view)), row: {} };

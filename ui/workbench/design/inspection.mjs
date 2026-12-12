@@ -1,3 +1,4 @@
+import { offerBalance, savedBalances } from "./balance-ui.mjs";
 import { checkKey, surface } from "./document.mjs";
 import { gapOptions, boxSpan } from "./alternatives.mjs";
 import { axes, readRect, extent } from "./scope-ui.mjs";
@@ -383,7 +384,7 @@ export function inspectPanel(panel, doc, id, report, measure, view, compare) {
     if (
       options &&
       report.check.kind === "measure" &&
-      r.distance_mm >= report.check.minimum
+      r.assessment?.status === "within"
     )
       element(
         output,
@@ -400,10 +401,18 @@ export function inspectPanel(panel, doc, id, report, measure, view, compare) {
         () => compare(options),
         false,
       );
+    offerBalance(
+      output,
+      doc,
+      report.check,
+      boxSpan(doc, view, report.check),
+      measure,
+    );
     button(output, l("Download observation", "下载观察报告"), () =>
       download("observation-" + report.revision.slice(0, 10) + ".json", report),
     );
   } else output.hidden = true;
+  savedBalances(panel, doc, measure, compare);
   if (state.checks.length) {
     const info = section(panel);
     element(info, "h3", l("Saved checks", "已保存检查"));

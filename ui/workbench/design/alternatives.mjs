@@ -88,6 +88,7 @@ export async function compare(doc, view, input, options) {
           span: row.report && boxSpan(result.next, result.p, row.check),
         })),
         targets: result.targets,
+        balances: result.next.balances,
       });
       retainTrial(
         rows.at(-1),

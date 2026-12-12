@@ -10,6 +10,7 @@ import {
   DESIGN,
   REVIEW,
   INTENT,
+  RELATIONS,
 } from "./model.mjs";
 export {
   BATCH,
@@ -20,6 +21,7 @@ export {
   DESIGN,
   REVIEW,
   INTENT,
+  RELATIONS,
   definitions,
   occurrence,
   parameters,
@@ -48,7 +50,8 @@ async function applyGroup(state, actions, parent) {
 export async function openDesign(text) {
   const raw = JSON.parse(text.replace(/^\uFEFF/, ""));
   const wrapped = kind(raw) === "design";
-  const v3 = raw?.schema === INTENT;
+  const v4 = raw?.schema === RELATIONS;
+  const v3 = v4 || raw?.schema === INTENT;
   const v2 = v3 || raw?.schema === REVIEW;
   if (wrapped)
     keys(raw, [
@@ -116,6 +119,10 @@ export async function openDesign(text) {
         v3 || !row.actions.some(needsIntent),
         "New operations require editable design v3",
       );
+      expect(
+        v4 || !row.actions.some(needsRelations),
+        "Relationship actions require editable design v4",
+      );
       await applyGroup(state, row.actions, row.parent);
       heads.add(head);
     }
@@ -150,6 +157,25 @@ export async function openDesign(text) {
   return { state, log };
 }
 
+const needsRelations = (a) =>
+  ["balance", "removeBalance", "trialChoice"].includes(a.kind);
+function envelope(log, actions) {
+  if (log.schema === RELATIONS || actions.some(needsRelations))
+    return {
+      schema: RELATIONS,
+      observations: log.observations ?? [],
+      chapters: log.chapters ?? [],
+    };
+  if (log.schema === INTENT || actions.some(needsIntent))
+    return {
+      schema: INTENT,
+      observations: log.observations ?? [],
+      chapters: log.chapters ?? [],
+    };
+  return actions.every(legacy)
+    ? {}
+    : { schema: REVIEW, observations: log.observations ?? [] };
+}
 const needsIntent = (a) => a.kind === "range" || a.kind === "choice";
 const chapterHead = (parent, ids, previous) =>
   digest(JSON.stringify(["continue-v1", parent, ids, previous]));
@@ -166,7 +192,7 @@ export async function continueDesign(doc) {
   return openDesign(
     JSON.stringify({
       ...log,
-      schema: INTENT,
+      schema: log.schema === RELATIONS ? RELATIONS : INTENT,
       head,
       changes: [],
       chapters: [
@@ -191,15 +217,7 @@ export async function revise(doc, actions, parent) {
     state,
     log: {
       ...doc.log,
-      ...(copy.some(needsIntent)
-        ? {
-            schema: INTENT,
-            observations: doc.log.observations ?? [],
-            chapters: doc.log.chapters ?? [],
-          }
-        : copy.every(legacy) || doc.log.schema === INTENT
-          ? {}
-          : { schema: REVIEW, observations: doc.log.observations ?? [] }),
+      ...envelope(doc.log, copy),
       head,
       changes: [...doc.log.changes, { parent, actions: copy, digest: head }],
     },

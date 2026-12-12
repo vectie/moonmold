@@ -137,3 +137,104 @@ test("numeric ambiguity is separate from lower, upper and preferred limits", () 
   assert.equal(criterion(c, 4.10000001, 1e-13).status, "above");
   assert.equal(criterion(c, 3.09999999, 1e-13).status, "below");
 });
+
+const range = {
+  kind: "range",
+  id: "i2",
+  other: "i3",
+  purpose: "clearance",
+  minimum: 70,
+  maximum: 73,
+  preferred: 70,
+};
+const rule = {
+  kind: "balance",
+  id: "i2",
+  other: "i3",
+  middle: "i4",
+  axis: "x",
+  tolerance: null,
+};
+async function desk(tolerance = null) {
+  const { doc, view } = await open();
+  const base = await candidate(
+    doc,
+    view,
+    [move("i2", 7), move("i3", 85)],
+    options,
+  );
+  const saved = await inspect(base.next, base.p, range, options);
+  assert.deepEqual(saved.doc.balances, []);
+  return inspect(saved.doc, saved.view, { ...rule, tolerance }, options);
+}
+test("ordered balance needs all three measurements and survives common translation", async () => {
+  const { doc, view } = await desk(0);
+  const [b] = doc.balances;
+  assert.equal(b.status, "within", JSON.stringify(b));
+  assert.deepEqual([b.left, b.right], [5, 5]);
+  assert.ok(b.bindings.every((x) => x.mesh && x.definition));
+  const { next, p } = await candidate(doc, view, [move("i4", 22)], options);
+  const copy = (await review(await openDesign(JSON.stringify(next.log)), p))
+    .doc;
+  const [c] = copy.balances;
+  assert.deepEqual(
+    [c.status, c.left, c.right, c.difference, c.offset],
+    ["outside", 7, 3, 4, 2],
+  );
+  const shifted = await candidate(
+    copy,
+    p,
+    [move("i2", 9), move("i3", 87), move("i4", 24)],
+    options,
+  );
+  assert.deepEqual({ ...shifted.next.balances[0], bindings: c.bindings }, c);
+  const changed = await inspect(
+    copy,
+    p,
+    { ...range, minimum: 69 },
+    { ...options, run: () => assert.fail("unexpected search") },
+  );
+  assert.equal(changed.doc.balances[0].goal.minimum, 69);
+  const lost = await inspect(
+    copy,
+    p,
+    { kind: "retire", id: "i2", other: "i4" },
+    options,
+  );
+  assert.equal(lost.doc.balances[0].problem, "missing");
+  const restored = await inspect(
+    lost.doc,
+    p,
+    { ...rule, tolerance: 4 },
+    options,
+  );
+  assert.equal(restored.doc.balances[0].status, "within");
+  const free = await inspect(copy, p, rule, options);
+  assert.equal(free.doc.balances[0].status, "preference");
+  const { tolerance, ...identity } = rule;
+  const removed = await inspect(
+    free.doc,
+    p,
+    { ...identity, kind: "removeBalance" },
+    options,
+  );
+  assert.deepEqual(removed.doc.balances, []);
+  assert.equal(removed.doc.state.checks.length, 3);
+  await assert.rejects(
+    openDesign(
+      JSON.stringify({ ...doc.log, schema: "moonmold.editable-design.v3" }),
+    ),
+    /v4/,
+  );
+});
+test("incompatible roles, crossed supports and absent common coverage stay unresolved", async () => {
+  const { doc, view } = await desk();
+  for (const [action, problem] of [
+    [{ kind: "role", id: "i4", value: "outline" }, "roles"],
+    [move("i4", 110), "order"],
+    [move("i4", 110, "y"), "coverage"],
+  ]) {
+    const result = await candidate(doc, view, [action], options);
+    assert.equal(result.next.balances[0].problem, problem);
+  }
+});

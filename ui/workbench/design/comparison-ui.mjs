@@ -1,3 +1,4 @@
+import { balanceSummary } from "./balance-ui.mjs";
 import {
   local as l,
   element,
@@ -44,6 +45,7 @@ export function comparisonPanel(panel, doc, comparison, preview, cancel) {
   );
   button(actions, l("Cancel", "取消"), cancel);
   const current = {
+    balances: doc.balances,
     reviews: doc.reviews ?? doc.state.checks.map((check) => ({ check })),
   };
   trialPanel(head, [
@@ -94,6 +96,7 @@ export function comparisonPanel(panel, doc, comparison, preview, cancel) {
       element(block, "p", choice.error);
       continue;
     }
+    for (const b of choice.balances ?? []) balanceSummary(block, b);
     for (const row of choice.reviews) {
       const r = row.report?.result;
       const miss =
