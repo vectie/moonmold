@@ -4,8 +4,7 @@ export { GROUP, alternatives };
 const axes = ["x", "y", "z"];
 import { retainTrial, selectTrial } from "./reuse.mjs";
 import { candidate } from "./review.mjs";
-import { closedBox } from "../../../geometry/proximity.mjs";
-import { role } from "./datums.mjs";
+import { role, verifiedBox } from "./datums.mjs";
 export function selectionActions(choice, reason = "") {
   const value = choice.name + (reason.trim() ? " · " + reason.trim() : "");
   const id = choice.edits[0].id;
@@ -28,7 +27,7 @@ export function boxSpan(doc, view, check) {
   const boxes = ids.map((id) => {
     const item = view.world.get(id);
     if (item.local.overview || role(doc.state, id) !== "model") return;
-    return closedBox(item.triangles.map((t) => t.map((i) => item.vertices[i])));
+    return verifiedBox(item);
   });
   if (boxes.some((b) => !b)) return;
   const [a, b] = boxes;

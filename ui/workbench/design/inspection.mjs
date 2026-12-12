@@ -362,6 +362,19 @@ export function inspectPanel(panel, doc, id, report, measure, view, compare) {
         ["移动 A", "移动 B", "两侧平分"],
       ),
     );
+    if (
+      options &&
+      report.check.kind === "measure" &&
+      r.distance_mm >= report.check.minimum
+    )
+      element(
+        output,
+        "p",
+        l(
+          "Minimum already met. Compare moves only to reach the boundary.",
+          "已满足下限。如需恰好达到下限，可比较位移方案。",
+        ),
+      );
     if (options)
       button(
         output,

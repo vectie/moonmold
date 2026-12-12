@@ -1,4 +1,14 @@
 import { closedBox } from "../../../geometry/proximity.mjs";
+const verifiedBoxes = new WeakMap();
+export function verifiedBox(p) {
+  if (p.local.overview) return;
+  if (!verifiedBoxes.has(p))
+    verifiedBoxes.set(
+      p,
+      closedBox(p.triangles.map((t) => t.map((k) => p.vertices[k]))),
+    );
+  return verifiedBoxes.get(p);
+}
 const axes = ["x", "y", "z"];
 export const planeAxes = (axis) => axes.filter((k) => k !== axis);
 export function rectangle(bounds) {
@@ -38,7 +48,7 @@ function plane(state, view, c, id, side) {
   if (role(state, id) !== "model") throw Error("Full model required · " + id);
   const p = view.world.get(id);
   if (p.local.overview) throw Error("Detailed geometry required");
-  const box = closedBox(p.triangles.map((t) => t.map((k) => p.vertices[k])));
+  const box = verifiedBox(p);
   if (!box) throw Error("Verified axis-aligned box required · " + id);
   const limits = (key) => uv.map((k) => box[key][axes.indexOf(k)]);
   return {

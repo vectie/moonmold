@@ -3,6 +3,7 @@ import {
   element,
   field,
   section,
+  row as buttons,
   button,
   download,
   fieldName,
@@ -37,10 +38,11 @@ export function comparisonPanel(panel, doc, comparison, preview, cancel) {
   );
   why.maxLength = 220;
   why.oninput = () => (comparison.reason = why.value);
-  button(head, l("Download alternatives", "下载方案"), () =>
+  const actions = buttons(head);
+  button(actions, l("Download alternatives", "下载方案"), () =>
     download("alternatives.json", comparison.input),
   );
-  button(head, l("Cancel", "取消"), cancel);
+  button(actions, l("Cancel", "取消"), cancel);
   const current = {
     reviews: doc.reviews ?? doc.state.checks.map((check) => ({ check })),
   };
@@ -56,6 +58,7 @@ export function comparisonPanel(panel, doc, comparison, preview, cancel) {
   ]);
   for (const choice of [current, ...comparison.rows]) {
     const block = section(panel);
+    block.classList.add("d-option");
 
     if (choice === current) {
       element(block, "h3", l("Current design", "当前设计"));
@@ -105,7 +108,12 @@ export function comparisonPanel(panel, doc, comparison, preview, cancel) {
       const line = element(block, "div", undefined, "d-comparison");
       element(line, "span", label);
       element(line, "strong", r ? number(r.distance_mm) + " mm" : summary(row));
-      if (miss || !r) line.classList.add("d-warning");
+      if (
+        miss ||
+        !r ||
+        (row.check.purpose === "contact" && r.finding !== "touching")
+      )
+        line.classList.add("d-warning");
       if (r && row.check.purpose === "clearance") {
         const { margin, offset } = limits(row.check, r.distance_mm);
         element(

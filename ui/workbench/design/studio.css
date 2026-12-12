@@ -294,3 +294,26 @@
 .design .d-section summary {
   overflow-wrap: anywhere;
 }
+
+.design .d-option small,
+.design .d-result small {
+  display: block;
+  overflow-wrap: anywhere;
+  margin: 4px 0 8px;
+}
+.design .d-section details button,
+.design .d-section .d-source + button {
+  margin: 4px 0 8px;
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.design .d-option > button {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  min-height: var(--control-height, 32px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

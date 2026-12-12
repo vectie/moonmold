@@ -109,7 +109,11 @@ export function outcome(parent, row, before) {
     );
     block.dataset.state ??= "unknown";
   }
-  if (check.purpose === "contact") element(block, "div", fieldName(r.finding));
+  if (check.purpose === "contact") {
+    element(block, "div", fieldName(r.finding));
+    if (r.distance_mm > 0 || r.finding === "overlap")
+      block.dataset.state = "miss";
+  }
   if (report.compared_at)
     element(
       block,
@@ -210,7 +214,7 @@ export function actionList(block, doc, next) {
         text = label + " · " + from + " → " + a.value;
       }
     }
-    element(block, "p", prefix + text);
+    element(block, "p", a.kind === "measure" ? text : prefix + text);
   }
 }
 

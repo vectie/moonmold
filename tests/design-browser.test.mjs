@@ -124,7 +124,20 @@ test("local assembly workbench across edit, inspection, recovery and small scree
         .count(),
       2,
     );
+    assert.match(await studio.innerText(), /Current design/);
     await capture("compare");
+    await studio
+      .locator("summary")
+      .filter({ hasText: "Test independent offsets" })
+      .click();
+    await studio.getByLabel("Offset per part").fill("0.25");
+    await btn("Run trials").click();
+    assert.match(await studio.innerText(), /71.5 mm/);
+    assert.match(await studio.innerText(), /69.5 mm · outside/);
+    await capture("trials");
+    await btn("Keep current design").click();
+    await btn("Compare moves to target").click();
+    await btn("Preview · Split equally").waitFor();
     const groupFile = root + "/alternatives.json";
     const groupDownload = page.waitForEvent("download");
     await btn("Download alternatives").click();
@@ -143,6 +156,12 @@ test("local assembly workbench across edit, inspection, recovery and small scree
     await btn("Apply revision").click();
     await btn("Changes").click();
     assert.match(await studio.innerText(), /Preserve symmetry/);
+    await studio
+      .locator("summary")
+      .filter({ hasText: "Preserve symmetry" })
+      .click();
+    await btn("Download compared proposals").waitFor();
+    await capture("choice");
     await btn("Undo").click();
     await idle();
     await btn("Edit").click();
@@ -178,6 +197,16 @@ test("local assembly workbench across edit, inspection, recovery and small scree
     await btn("Download observation").waitFor();
     assert.match(await studio.innerText(), /68 mm/);
     await capture("recovered");
+    await studio.getByLabel("Purpose", { exact: true }).selectOption("observe");
+    await btn("Measure & remember").click();
+    await idle();
+    assert.equal(
+      await studio.getByLabel("Purpose", { exact: true }).inputValue(),
+      "clearance",
+    );
+    await btn("Changes").click();
+    assert.match(await studio.innerText(), /short by 2 mm/);
+    await btn("Inspect").click();
     await studio.getByLabel("Purpose", { exact: true }).selectOption("axisGap");
     await studio.getByLabel("Goal name").fill("Leg span");
     await studio.getByLabel("Gap axis").selectOption("x");
@@ -261,6 +290,25 @@ test("local assembly workbench across edit, inspection, recovery and small scree
     await page.setViewportSize({ width: 390, height: 844 });
     await open("ui/workbench/design/example.json");
     await capture("mobile");
+    await studio.getByLabel("Z", { exact: true }).fill("29");
+    await btn("Preview change").click();
+    await studio
+      .locator("summary")
+      .filter({ hasText: "Unchecked neighbours" })
+      .click();
+    await capture("coverage");
+    await btn("Track intended contact · i1 ↔ i2").click();
+    await idle();
+    assert.match(await studio.innerText(), /0 → 5 mm/);
+    await studio
+      .locator("summary")
+      .filter({ hasText: "Unchecked neighbours" })
+      .click();
+    await btn("Track intended contact · i1 ↔ i3").click();
+    await idle();
+    assert.equal((await studio.innerText()).match(/0 → 5 mm/g)?.length, 2);
+    await capture("contacts");
+    await btn("Cancel").click();
     await studio.locator("[data-instance=i3]").click();
     await studio.getByLabel("Z", { exact: true }).fill("1");
     await btn("Preview change").click();
@@ -348,6 +396,31 @@ test("local assembly workbench across edit, inspection, recovery and small scree
     await zh.getByRole("button", { name: "应用修订" }).waitFor();
     assert.match(await zh.innerText(), /72 → 70 mm/);
     await chinese.screenshot({ path: root + "/zh-compare.png" });
+    await clickZh("应用修订");
+    await clickZh("变更");
+    await zh.locator("summary").filter({ hasText: "在新章节继续" }).click();
+    await clickZh("开启新章节");
+    await zh.getByRole("button", { name: "章节起点" }).waitFor();
+    await chinese.screenshot({ path: root + "/zh-chapter.png" });
+    const chapterFile = root + "/chapter.design.json";
+    const chapterDownload = chinese.waitForEvent("download");
+    await clickZh("保存设计");
+    await (await chapterDownload).saveAs(chapterFile);
+    await chinese.reload();
+    await chinese.locator("#layout-file").setInputFiles(chapterFile);
+    await zh.locator("[data-instance=i2]").click();
+    await clickZh("检查");
+    chinese.on("dialog", (d) => d.accept());
+    await zh.getByLabel("目标", { exact: true }).selectOption("range");
+    await zh.getByLabel("最小值 · mm").fill("69");
+    await zh.getByLabel("最大值 · mm").fill("72");
+    await zh.getByLabel("偏好值").fill("71");
+    await clickZh("测量并记录");
+    await zh.locator('.wb-app[aria-busy="false"]').waitFor();
+    await clickZh("变更");
+    assert.match(await zh.innerText(), /偏离偏好值 · -1 mm/);
+    assert.match(await zh.innerText(), /两侧平分/);
+    await chinese.screenshot({ path: root + "/zh-range.png" });
     await chinese.close();
     assert.deepEqual(errors, []);
   } catch (error) {
