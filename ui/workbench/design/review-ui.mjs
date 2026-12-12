@@ -1,3 +1,4 @@
+import { structural } from "./objects.mjs";
 import { balanceSummary } from "./balance-ui.mjs";
 import { choiceLabel } from "./proposals.mjs";
 import { study } from "./limits.mjs";
@@ -45,10 +46,18 @@ export function summary(row) {
     return text + l(" · unresolved", " · 未判定");
   return text + (reused_from ? l(" · reused", " · 已复用") : "");
 }
-export function outcome(parent, row, before) {
+export function outcome(parent, row, before, locate) {
   const { check, report } = row;
   const block = element(parent, "div", undefined, "d-result");
-  element(block, "strong", pair(check));
+  if (locate) {
+    const pick = button(block, pair(check), () => locate(row, pick));
+    pick.className = "d-locate";
+    pick.setAttribute("aria-pressed", "false");
+    pick.title = l(
+      "Isolate this pair or restore the full view",
+      "定位此配对或还原视图",
+    );
+  } else element(block, "strong", pair(check));
   const from = before?.report
     ? number(before.report.result.distance_mm) + " → "
     : "";
@@ -142,7 +151,13 @@ export function outcome(parent, row, before) {
       l("Measured at ", "测量版本 ") + report.reused_from.revision.slice(0, 10),
     );
 }
-export function reviewList(parent, doc, previous, targets = doc.state.checks) {
+export function reviewList(
+  parent,
+  doc,
+  previous,
+  targets = doc.state.checks,
+  locate,
+) {
   for (const b of doc.balances ?? []) balanceSummary(parent, b);
   if (!targets.length) return;
   element(
@@ -157,6 +172,7 @@ export function reviewList(parent, doc, previous, targets = doc.state.checks) {
       parent,
       entryFor(doc, c) ?? { check: c },
       previous && entryFor(previous, c),
+      locate,
     );
     if (reverseGoal(doc.state, c))
       element(
@@ -172,19 +188,24 @@ export function reviewList(parent, doc, previous, targets = doc.state.checks) {
 
 export function actionList(block, doc, next) {
   for (const a of next.log.changes.at(-1).actions) {
-    if(["addBox","addCylinder","duplicate","removeObject"].includes(a.kind)){
-     const base=a.kind==="removeObject"?doc.state:next.state;
-     element(block,"p",fieldName(a.kind)+" · "+occurrence(base,a.id).part+" · "+a.id);
-     continue;
+    if (a.kind === "measure") {
+      element(block, "p", goalText(a));
+      continue;
+    }
+    if (structural(a)) {
+      const base = a.kind === "removeObject" ? doc.state : next.state;
+      element(
+        block,
+        "p",
+        fieldName(a.kind) + " · " + occurrence(base, a.id).part + " · " + a.id,
+      );
+      continue;
     }
     const instance = occurrence(doc.state, a.id);
     const def = definitions(doc.state).get(instance.part);
     const prefix = instance.part + " · " + a.id + " · ";
     let text;
     switch (a.kind) {
-      case "measure":
-        text = goalText(a);
-        break;
       case "role":
         text = fieldName(a.value);
         break;
@@ -236,7 +257,7 @@ export function actionList(block, doc, next) {
         text = label + " · " + from + " → " + a.value;
       }
     }
-    element(block, "p", a.kind === "measure" ? text : prefix + text);
+    element(block, "p", prefix + text);
   }
 }
 

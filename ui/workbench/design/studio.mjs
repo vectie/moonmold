@@ -1,5 +1,9 @@
+import { witnessLines } from "./drawing.mjs";
+import { EMPTY } from "./objects.mjs";
+import { canvasTools } from "./canvas-tools.mjs";
+import { previewPanel } from "./preview-ui.mjs";
 import { compare } from "./alternatives.mjs";
-import { comparisonPanel } from "./comparison-ui.mjs";
+import { comparisonPanel, comparisonTable } from "./comparison-ui.mjs";
 import { SolidViewer, partPalette } from "../solid-viewer.mjs";
 import {
   continueDesign,
@@ -14,16 +18,14 @@ import {
   button,
   field,
   section,
-  row,
   download,
   layout,
 } from "./controls.mjs";
-import { changes, editPanel, historyPanel } from "./editor.mjs";
+import { editPanel, historyPanel } from "./editor.mjs";
 import { review, candidate, inspect, detailMissing } from "./review.mjs";
-import { reviewList, actionList, coveragePanel } from "./review-ui.mjs";
 import { Search, inspectPanel } from "./inspection.mjs";
 
-export async function openStudio(text) {
+export async function openStudio(text = EMPTY, initialTool) {
   const { dialog, get } = layout();
   const app = dialog.firstElementChild,
     panel = get("panel"),
@@ -35,7 +37,7 @@ export async function openStudio(text) {
     envelopes = true,
     isolated = false,
     redo = [];
-  let cancelPreview, comparison;
+  let cancelPreview, comparison, tools, heldLayer;
   let pending = () => false;
   const discard = () =>
     !pending() ||
@@ -46,7 +48,8 @@ export async function openStudio(text) {
     doc.log.head +
     "|" +
     (doc.log.observations ?? []).map((o) => o.sha256).join();
-  const unsaved = () => draft || pending() || identity() !== saved;
+  const unsaved = () =>
+    tools?.active || draft || pending() || identity() !== saved;
   const close = () => {
     if (busy) {
       cancelPreview?.();
@@ -78,7 +81,17 @@ export async function openStudio(text) {
   );
   dialog.oncancel = (e) => {
     e.preventDefault();
-    close();
+    if (busy) {
+      cancelPreview?.();
+      return;
+    }
+    if (draft || comparison) {
+      if (draft) draft = null;
+      else comparison = undefined;
+      render();
+      return;
+    }
+    if (!tools?.cancel()) close();
   };
   get("close").onclick = close;
   dialog.showModal();
@@ -92,13 +105,22 @@ export async function openStudio(text) {
     busy = value;
     app.setAttribute("aria-busy", String(value));
     for (const node of [
+      get("tools"),
+      get("actions"),
+      get("options"),
+      get("modes"),
       get("panel"),
       get("tabs"),
       get("filter"),
       get("tree"),
       get("save").parentElement,
     ])
-      node.inert = value;
+      node.inert =
+        value ||
+        Boolean(
+          tools?.active &&
+            [get("modes"), get("tree"), get("filter")].includes(node),
+        );
   }
   async function action(fn) {
     if (busy) return;
@@ -117,12 +139,18 @@ export async function openStudio(text) {
   lock(true);
   try {
     doc = await openDesign(text);
+    if (
+      doc.state.type === "scene" &&
+      (doc.log.changes.length || doc.log.chapters?.length)
+    )
+      mode = "history";
     source = (await openDesign(doc.log.source)).state;
     projection = await project(doc.state);
     doc = (await review(doc, projection)).doc;
     saved = identity();
     selection = doc.state.ids[0];
     viewer = new SolidViewer(dialog.querySelector("canvas"), {
+      onChange: () => tools?.update(),
       onError: (message) => notice(message, true),
     });
   } catch (error) {
@@ -133,7 +161,122 @@ export async function openStudio(text) {
   lock(false);
   notice("");
   window.addEventListener("beforeunload", unload);
-  get("title").textContent = doc.state.request.project;
+  get("title").textContent =
+    doc.log.source === EMPTY
+      ? l("Untitled", "未命名设计")
+      : doc.state.request.project;
+  function treeSize(collapsed) {
+    dialog.dataset.collapsed = String(collapsed);
+    get("objects").setAttribute("aria-expanded", String(!collapsed));
+  }
+  treeSize(
+    window.matchMedia("(min-width:761px) and (max-width:1080px)").matches,
+  );
+  get("objects").onclick = () => treeSize(dialog.dataset.collapsed !== "true");
+  function expand(value) {
+    dialog.dataset.expanded = String(value);
+    get("expand").setAttribute("aria-expanded", String(value));
+    get("expand").textContent = value
+      ? l("Show canvas", "返回画布")
+      : l("Expand details", "展开详情");
+  }
+  const viewport = window.visualViewport;
+  function fitKeyboard() {
+    const editing =
+      viewport &&
+      viewport.scale === 1 &&
+      viewport.height < window.innerHeight - 100;
+    app.style.height = editing ? viewport.height + "px" : "";
+    dialog.dataset.keyboard = String(!!editing);
+    if (editing) document.activeElement?.scrollIntoView({ block: "nearest" });
+  }
+  viewport?.addEventListener("resize", fitKeyboard);
+  dialog.addEventListener(
+    "close",
+    () => viewport?.removeEventListener("resize", fitKeyboard),
+    { once: true },
+  );
+  get("expand").onclick = () => expand(dialog.dataset.expanded !== "true");
+  const switchMode = (key) => {
+    if (busy || (!tools.active && mode === key) || !discard()) return;
+    mode = key;
+    report = null;
+    render();
+  };
+  const modeling = button(get("modes"), l("Model", "建模"), () =>
+    switchMode("edit"),
+  );
+  const reviewingMode = button(get("modes"), l("Review", "审阅"), () =>
+    switchMode("history"),
+  );
+  function choose(id) {
+    if (
+      busy ||
+      draft ||
+      comparison ||
+      tools.active ||
+      selection === id ||
+      !discard()
+    )
+      return;
+    selection = id;
+    report = null;
+    render();
+  }
+  tools = canvasTools({
+    viewer,
+    canvas: dialog.querySelector("canvas"),
+    get,
+    dialog,
+    choose,
+    allowed: (active) => !busy && !active && discard(),
+    submit: (actions) => preview(actions, null, true),
+    measure,
+    notice,
+    reset: render,
+  });
+  dialog.addEventListener("keydown", (e) => {
+    if (
+      busy ||
+      draft ||
+      comparison ||
+      tools.active ||
+      /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)
+    )
+      return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      get(e.shiftKey ? "redo" : "undo").click();
+    }
+  });
+  dialog.addEventListener("keydown", (e) => {
+    if (
+      !draft ||
+      busy ||
+      e.code !== "KeyB" ||
+      e.repeat ||
+      e.altKey ||
+      e.metaKey ||
+      e.ctrlKey ||
+      /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)
+    )
+      return;
+    heldLayer = get("tools").querySelector('[aria-pressed="true"]');
+    get("tools").querySelector('[data-layer="original"]').click();
+  });
+  function restoreLayer() {
+    if (!busy) heldLayer?.click();
+    heldLayer = null;
+  }
+  dialog.addEventListener("keyup", (e) => {
+    if (e.code === "KeyB") restoreLayer();
+  });
+  window.addEventListener("blur", restoreLayer);
+  dialog.addEventListener(
+    "close",
+    () => window.removeEventListener("blur", restoreLayer),
+    { once: true },
+  );
   for (const b of dialog.querySelectorAll("[data-view]"))
     b.onclick = () => viewer.view(b.dataset.view);
   get("fit").onclick = () => viewer.view("fit");
@@ -229,21 +372,19 @@ export async function openStudio(text) {
         !(name + " " + id).toLowerCase().includes(filter.value.toLowerCase())
       )
         return;
-      const b = button(list, "", () => {
-        if (selection === id || !discard()) return;
-        selection = id;
-        report = null;
-        render();
-      });
+      const b = button(list, "", () => choose(id));
       b.dataset.instance = id;
       b.title = name + " · " + id;
       b.setAttribute("aria-pressed", String(id === selection));
       b.disabled = !!draft || !!comparison;
       element(b, "i").style.background =
-        projection.world.get(id)?.local.color ?? partPalette[i % partPalette.length];
+        projection.world.get(id)?.local.color ??
+        partPalette[i % partPalette.length];
       element(b, "span", name);
       element(b, "small", (envelope ? l("Env ", "占位 ") : "") + id);
     });
+    if (!doc.state.ids.length)
+      element(list, "p", l("No objects yet.", "尚无对象。"));
     if (!list.childElementCount)
       element(list, "p", l("No matching instances.", "没有匹配的实例。"));
     list.scrollTop = position[0];
@@ -261,44 +402,62 @@ export async function openStudio(text) {
         l("Unplaced · ", "未放置 · ") + missing.map((p) => p.part).join(", "),
       );
   }
-  function scene(p) {
-    if (p.files) for (const [id, item] of p.world)
-      viewer.setColor(id, item.local.color);
-    const camera = structuredClone(viewer.camera);
+  let pairCamera;
+  function locate(row, control) {
+    expand(false);
+    const on = control.getAttribute("aria-pressed") !== "true";
+    if (draft) get("tools").querySelector('[data-layer="candidate"]').click();
+    const p = draft?.p ?? projection;
+    scene(p, on ? row : null);
+    const measured = on && row.report && !detailMissing(p, row.check);
+    tools.bindOverlay(measured ? [witnessLines(row.report.result)] : []);
+    if (on) control.setAttribute("aria-pressed", "true");
+  }
+  function scene(p, pair) {
+    for (const btn of panel.querySelectorAll(".d-locate[aria-pressed=true]"))
+      btn.setAttribute("aria-pressed", "false");
+    const marker = pair?.report ?? report;
+    if (p.files)
+      for (const [id, item] of p.world) viewer.setColor(id, item.local.color);
+    const camera = pairCamera ?? structuredClone(viewer.camera);
+    pairCamera = pair ? camera : null;
     const keep = !!viewer.scene;
-    const visible = isolated
-      ? report
-        ? [report.check.id, report.check.other]
-        : [selection]
-      : null;
-    if (!visible) viewer.setScene(p.scene, selection);
+    const visible = pair
+      ? [pair.check.id, pair.check.other]
+      : !draft && !comparison && isolated && p.world.has(selection)
+        ? report
+          ? [report.check.id, report.check.other]
+          : [selection]
+        : null;
+    if (!visible) viewer.setScene(p.scene, selection, draft?.frame);
     else {
       const subset = placedScene(p.world, visible);
       for (const id of visible) {
         viewer.setColor(
           id,
-          p.world.get(id).local.color ?? partPalette[doc.state.ids.indexOf(id) % partPalette.length],
+          p.world.get(id).local.color ??
+            partPalette[doc.state.ids.indexOf(id) % partPalette.length],
         );
       }
-      viewer.setScene(subset, selection);
+      viewer.setScene(subset, pair?.check.id ?? selection);
     }
-    if (keep) Object.assign(viewer.camera, camera);
+    if (keep && !pair) Object.assign(viewer.camera, camera);
     viewer.witnesses =
-      report?.result.a && !detailMissing(p, report.check)
+      marker?.result.a && !detailMissing(p, marker.check)
         ? [
             {
-              id: report.check.id,
-              triangle: report.result.a.triangle,
+              id: marker.check.id,
+              triangle: marker.result.a.triangle,
               color: "#43ebfa",
             },
             {
-              id: report.check.other,
-              triangle: report.result.b.triangle,
+              id: marker.check.other,
+              triangle: marker.result.b.triangle,
               color: "#ff8cca",
             },
           ]
         : [];
-    visibility();
+    if (!pair) visibility();
     const proxy =
       p.large &&
       (!visible || visible.some((id) => p.world.get(id).local.overview));
@@ -309,10 +468,17 @@ export async function openStudio(text) {
         : l("Digital geometry · mm", "数字几何 · mm");
     get("scope").classList.toggle("d-overview", proxy);
     get("size").textContent =
-      viewer.scene.triangles.length.toLocaleString() +
+      (viewer.scene?.triangles.length ?? 0).toLocaleString() +
       l(" triangles", " 个三角形");
   }
   function apply(next, p) {
+    const change = next.log.changes.at(-1)?.actions[0];
+    if (["addBox", "addCylinder", "duplicate"].includes(change?.kind)) {
+      selection = change.id;
+      filter.value = "";
+      isolated = false;
+      mode = "edit";
+    }
     doc = next;
     projection = p;
     draft = null;
@@ -321,7 +487,7 @@ export async function openStudio(text) {
     redo = [];
     render();
   }
-  function preview(actions, input) {
+  function preview(actions, input, direct = false) {
     if (!input && !actions.length) {
       notice(l("Change a value to preview it.", "请先修改一个数值。"));
       return;
@@ -345,7 +511,23 @@ export async function openStudio(text) {
         controller.signal.throwIfAborted();
         report = null;
         if (input) comparison = { input, rows: result, view: projection };
-        else draft = result;
+        else if (
+          direct &&
+          (actions[0].kind === "removeObject" ||
+            (!result.targets.length &&
+              !result.coverage.hints.length &&
+              !result.coverage.limited))
+        ) {
+          apply(result.next, result.p);
+          return;
+        } else {
+          draft = result;
+          if (viewer.prepared && !isolated)
+            draft.frame = {
+              center: viewer.prepared.center,
+              span: viewer.prepared.span,
+            };
+        }
         render();
       } finally {
         cancelPreview = null;
@@ -386,7 +568,7 @@ export async function openStudio(text) {
       render();
     });
   get("save").onclick = () => {
-    if (pending()) {
+    if (pending() || tools.active) {
       notice(
         l(
           "Preview and apply pending edits before saving.",
@@ -416,6 +598,7 @@ export async function openStudio(text) {
         run: (p, c) => search.run(p, c),
       });
       if (result.doc.log.head !== doc.log.head) redo = [];
+      if (tools.active === "measure") mode = "check";
       selection = result.row.check?.id ?? check.id;
       report = result.row.report;
       doc = result.doc;
@@ -429,9 +612,41 @@ export async function openStudio(text) {
     notice("");
     const r = doc.log.changes.length;
     const reviewing = !!draft || !!comparison;
+    for (const node of [get("modes"), get("tree"), get("filter")])
+      node.inert = busy;
+    dialog.dataset.review = String(reviewing);
+    expand(false);
+    dialog.dataset.empty = String(!doc.state.ids.length);
+    get("objects").hidden = reviewing || !doc.state.ids.length;
+    if (!doc.state.ids.includes(selection)) {
+      selection = doc.state.ids[0];
+      isolated = false;
+    }
+    heldLayer = null;
+    get("actions").replaceChildren();
+    get("picks").replaceChildren();
+    get("options").replaceChildren();
+    get("options").hidden = true;
+    get("tabs").hidden = !selection || reviewing;
+    get("focus").disabled = !selection || reviewing;
+    get("focus").setAttribute("aria-pressed", String(isolated));
+    modeling.disabled = reviewing;
+    reviewingMode.disabled = reviewing;
+    modeling.setAttribute(
+      "aria-pressed",
+      String(mode === "edit" && !reviewing),
+    );
+    reviewingMode.setAttribute(
+      "aria-pressed",
+      String(mode !== "edit" || reviewing),
+    );
+    get("filter").hidden = !selection || doc.state.ids.length < 2;
+    get("focus").textContent = isolated
+      ? l("Show all", "全部显示")
+      : l("Isolate", "单独显示");
     get("undo").disabled = !r || reviewing;
     get("redo").disabled = !redo.length || reviewing;
-    get("save").disabled = reviewing;
+    get("save").disabled = reviewing || !selection;
     get("revision").textContent = "r" + r + " · " + doc.log.head.slice(0, 10);
     get("status").textContent = reviewing
       ? l("Preview only · apply or cancel", "预览中 · 应用或取消")
@@ -457,51 +672,76 @@ export async function openStudio(text) {
     }
     tree();
     scene(draft?.p || projection);
+    tools.bind({
+      state: doc.state,
+      view: projection,
+      id: selection,
+      mode,
+      disabled: reviewing,
+    });
+    if (!reviewing && !selection) {
+      panel.replaceChildren();
+      const intro = section(panel);
+      element(intro, "h2", l("Start a solid", "创建实体"));
+      element(
+        intro,
+        "p",
+        l(
+          "Choose Box or Cylinder above the workplane.",
+          "在工作平面上方选择长方体或圆柱。",
+        ),
+      );
+      if (doc.log.changes.length)
+        historyPanel(panel, doc, source, jump, continueHistory);
+      pending = () => false;
+      return;
+    }
     pending = () => false;
     panel.replaceChildren();
     panel.parentElement.scrollTop = 0;
+    function dismissOptions() {
+      comparison = undefined;
+      draft = null;
+      render();
+    }
+    if (comparison) {
+      const index =
+        draft?.next.log.changes.at(-1).actions.find((a) => a.proposal)?.index ??
+        -1;
+      comparisonTable(
+        get("options"),
+        doc,
+        comparison,
+        preview,
+        dismissOptions,
+        index,
+      );
+    }
     if (draft) {
-      const block = section(panel);
-      element(block, "h2", l("Preview changes", "预览修改"));
-      actionList(block, doc, draft.next);
-      reviewList(
-        block,
-        draft.next,
-        { reviews: [...doc.reviews, ...draft.before] },
-        draft.targets,
-      );
-      coveragePanel(block, draft, preview);
-      changes(block, doc.state, draft.next.state);
-      element(
-        block,
-        "p",
-        draft.p.files
-          ? l("Native assembly and views rebuilt", "已重建原生装配与视图")
-          : draft.p.requested.length
-          ? l("Rebuilt · ", "重新计算 · ") + draft.p.requested.join(", ")
-          : l("Local meshes reused", "沿用局部网格"),
-      );
-      const buttons = row(block);
-      button(
-        buttons,
-        l("Apply revision", "应用修订"),
-        () => apply(draft.next, draft.p),
-        true,
-      );
-      button(
-        buttons,
-        comparison ? l("Back to options", "返回方案") : l("Cancel", "取消"),
-        () => {
+      previewPanel({
+        panel,
+        get,
+        doc,
+        draft,
+        projection,
+        comparison,
+        preview,
+        locate,
+        display: (p, lines) => {
+          scene(p);
+          tools.bindOverlay(lines);
+        },
+        apply: () => apply(draft.next, draft.p),
+        back: () => {
           draft = null;
           render();
         },
-      );
-    } else if (comparison)
-      comparisonPanel(panel, doc, comparison, preview, () => {
-        comparison = undefined;
-        render();
+        dismissOptions,
       });
-    else if (mode === "edit")
+    } else if (comparison) {
+      comparisonPanel(panel, doc, comparison, dismissOptions);
+      button(get("actions"), l("Keep original", "保留原版"), dismissOptions);
+    } else if (mode === "edit")
       pending = editPanel(
         panel,
         doc,
@@ -520,7 +760,7 @@ export async function openStudio(text) {
         compareOptions,
       );
     else if (mode === "history")
-      historyPanel(panel, doc, source, jump, continueHistory);
+      historyPanel(panel, doc, source, jump, continueHistory, locate);
     else {
       inspectPanel(
         panel,
@@ -535,6 +775,7 @@ export async function openStudio(text) {
   }
   try {
     render();
+    if (initialTool) tools.begin(initialTool);
   } catch (error) {
     close();
     throw error;

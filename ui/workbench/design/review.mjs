@@ -1,4 +1,4 @@
-import {STUDIO} from "./objects.mjs";
+import { STUDIO } from "./objects.mjs";
 import {
   balances,
   trackActions,
@@ -244,7 +244,12 @@ export async function candidate(doc, view, actions, options) {
   for (const check of actions.filter((a) => a.kind === "measure")) {
     // This disposable inspection provides the comparison only. It never
     // writes an extra revision or an observation into the applied parent.
-    if (!doc.state.checks.some((c) => checkKey(c) === checkKey(check))) {
+    // A newly added occurrence has no baseline surface.
+    if (
+      view.world.has(check.id) &&
+      view.world.has(check.other) &&
+      !doc.state.checks.some((c) => checkKey(c) === checkKey(check))
+    ) {
       before.push((await inspect(doc, view, check, options)).row);
     }
   }

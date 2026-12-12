@@ -1,7 +1,11 @@
 export const local = (en, zh) =>
   navigator.language.startsWith("zh") ? zh : en;
 const terms = {
-  addBox:"创建长方体",addCylinder:"创建圆柱",duplicate:"复制",removeObject:"删除对象",Box:"长方体",
+  addBox: "创建长方体",
+  addCylinder: "创建圆柱",
+  duplicate: "复制",
+  removeObject: "删除对象",
+  Box: "长方体",
   Base: "基体",
   Cut: "切除",
   Join: "并集",
@@ -60,8 +64,15 @@ const terms = {
   clearance: "最小间距",
   contact: "预期接触",
 };
+const english = {
+  addBox: "Create box",
+  addCylinder: "Create cylinder",
+  duplicate: "Duplicate",
+  removeObject: "Delete object",
+};
 export function fieldName(name) {
-  if (!navigator.language.startsWith("zh")) return name;
+  if (!navigator.language.startsWith("zh"))
+    return Object.hasOwn(english, name) ? english[name] : name;
   if (Object.hasOwn(terms, name)) return terms[name];
   return name.replace(/Base diameter|Top diameter|[A-Za-z_0-9]+/g, (word) =>
     Object.hasOwn(terms, word) ? terms[word] : word,
@@ -103,8 +114,17 @@ export const number = (n) => Number(n.toPrecision(8)).toString();
 export function download(name, data) {
   const url = URL.createObjectURL(
     new Blob(
-      [typeof data === "string" || data instanceof Uint8Array ? data : JSON.stringify(data, null, 2)],
-      { type: data instanceof Uint8Array ? "application/octet-stream" : "application/json" },
+      [
+        typeof data === "string" || data instanceof Uint8Array
+          ? data
+          : JSON.stringify(data, null, 2),
+      ],
+      {
+        type:
+          data instanceof Uint8Array
+            ? "application/octet-stream"
+            : "application/json",
+      },
     ),
   );
   const a = document.createElement("a");
@@ -122,20 +142,23 @@ export function layout() {
   dialog.innerHTML = `<div class="wb-app">
  <header class="wb-topbar">
    <button data-close>${l("Back", "返回")}</button><strong class="d-identity">MoonMold</strong>
-   <span class="wb-title" data-title></span>
+   <span class="wb-title" data-title></span><nav data-modes aria-label="${l("Workspace", "工作区")}"></nav>
    <div class="wb-command"><button data-undo>${l("Undo", "撤销")}</button><button data-redo>${l("Redo", "重做")}</button>
    <button data-save class="primary">${l("Save design", "保存设计")}</button></div>
  </header>
  <div class="wb-main">
   <aside class="wb-sources"><div class="wb-pane-head" data-count></div><div data-filter style="padding:10px 12px 0"></div><div class="d-tree" data-tree></div><div data-unused></div></aside>
   <section class="wb-stage">
-   <div class="wb-view-toolbar"><button data-view="iso">${l("Isometric", "等轴")}</button><button data-view="front">${l("Front", "前视")}</button><button data-view="top">${l("Top", "俯视")}</button><button data-view="right">${l("Side", "侧视")}</button><span class="spacer"></span><button data-focus aria-pressed="false">${l("Isolate", "单独显示")}</button><button data-fit>${l("Fit", "适应")}</button></div>
-   <div class="wb-viewport"><canvas tabindex="0" aria-label="${l("Drag to orbit, scroll to zoom", "拖动旋转，滚动缩放")}"></canvas></div>
+   <div data-tools></div>
+   <div class="wb-view-toolbar"><button data-objects>${l("Objects", "对象")}</button><button data-view="iso">${l("Isometric", "等轴")}</button><button data-view="front">${l("Front", "前视")}</button><button data-view="top">${l("Top", "俯视")}</button><button data-view="right">${l("Side", "侧视")}</button><span class="spacer"></span><button data-focus aria-pressed="false">${l("Isolate", "单独显示")}</button><button data-fit>${l("Fit", "适应")}</button></div>
+   <div class="wb-viewport"><canvas tabindex="0" aria-label="${l("Drag to orbit, scroll to zoom", "拖动旋转，滚动缩放")}"></canvas><div data-overlay></div><div data-picks></div></div>
    <div class="d-foot"><span data-scope></span><span data-size></span></div>
    <div class="d-notice" role="status" data-notice hidden></div>
+   <div data-options hidden></div>
   </section>
-  <aside class="wb-inspector"><div class="d-modes" data-tabs></div><div data-panel></div></aside>
+  <aside class="wb-inspector"><button data-expand aria-expanded="false">${l("Expand details", "展开详情")}</button><div class="d-modes" data-tabs></div><div data-panel></div></aside>
  </div>
+ <div data-actions></div>
  <footer class="wb-statusbar"><span data-status></span><small class="d-revision" data-revision></small></footer>
  </div>`;
   const get = (k) => dialog.querySelector("[data-" + k + "]");

@@ -18,7 +18,9 @@ import {
   download,
 } from "./controls.mjs";
 
-const terms = {added:"新增对象",removed:"移除对象",
+const terms = {
+  added: "新增对象",
+  removed: "移除对象",
   geometry: "几何",
   sections: "剖面",
   assembly: "装配",
@@ -93,8 +95,15 @@ export function editPanel(panel, doc, id, view, preview, load, alert, compare) {
   if (item.local.overview)
     button(intro, l("Load detailed geometry", "载入详细几何"), load);
   else if (state.nativeSource)
-    element(intro, "p", number(item.local.volume_mm3) + " mm³ · " +
-      (state.type === "building" ? def.record.materialId : def.record.material));
+    element(
+      intro,
+      "p",
+      number(item.local.volume_mm3) +
+        " mm³ · " +
+        (state.type === "building"
+          ? def.record.materialId
+          : def.record.material),
+    );
   else if (state.type === "batch" && part)
     element(
       intro,
@@ -133,8 +142,8 @@ export function editPanel(panel, doc, id, view, preview, load, alert, compare) {
     state.type === "building"
       ? l("Component centre · mm", "部件中心 · mm")
       : reference || state.type === "scene"
-      ? l("Translation · mm", "平移 · mm")
-      : l("This instance · origin in mm", "本实例 · 原点位置 mm"),
+        ? l("Translation · mm", "平移 · mm")
+        : l("This instance · origin in mm", "本实例 · 原点位置 mm"),
   );
   const grid = element(pose, "div", undefined, "wb-axis-row");
   for (const k of ["x", "y", "z"])
@@ -154,9 +163,14 @@ export function editPanel(panel, doc, id, view, preview, load, alert, compare) {
       .match(/recipe ([a-f0-9]{64})/);
     if (hash)
       element(group, "p", l("Recipe digest · ", "配方摘要 · ") + hash[1]);
-  } else element(group, "h3", state.nativeSource
-    ? l("Component dimensions", "部件尺寸")
-    : l("Shared definition", "共享定义"));
+  } else
+    element(
+      group,
+      "h3",
+      state.nativeSource
+        ? l("Component dimensions", "部件尺寸")
+        : l("Shared definition", "共享定义"),
+    );
   featureEditor(group, state, def, id, values);
   if (state.type === "batch" && part) {
     const inv = element(group, "details");
@@ -335,26 +349,42 @@ function nativeFiles(panel, doc, view, partName, dirty, alert) {
     ["model.glb", l("Appearance · GLB", "外观 · GLB")],
     ["model.stl", l("Assembly surface · STL", "装配表面 · STL")],
     [partName, l("Selected part · STL", "选中部件 · STL")],
-    ...Array.from(view.files.keys()).filter(n => n.endsWith(".png")).map(n => [n, n]),
+    ...Array.from(view.files.keys())
+      .filter((n) => n.endsWith(".png"))
+      .map((n) => [n, n]),
     ["scene-manifest.json", l("Geometry report", "几何报告")],
     ["native-evidence.json", l("Native build evidence", "原生构建记录")],
   ].filter(([name]) => view.files.has(name));
   rows.push(["lineage.json", l("Revision and file hashes", "修订与文件摘要")]);
   const choice = select(files, l("Review file", "审查文件"), rows);
   button(files, l("Download file", "下载文件"), () => {
-    if (dirty()) return alert(l(
-      "Preview and apply pending edits before downloading.",
-      "请先预览并应用未提交的修改，再下载文件。",
-    ));
+    if (dirty())
+      return alert(
+        l(
+          "Preview and apply pending edits before downloading.",
+          "请先预览并应用未提交的修改，再下载文件。",
+        ),
+      );
     const name = choice.value;
-    download(name, name === "lineage.json" ? {
-      ...view.lineage, revision:log.head, source_sha256:log.source_sha256,
-    } : view.files.get(name));
+    download(
+      name,
+      name === "lineage.json"
+        ? {
+            ...view.lineage,
+            revision: log.head,
+            source_sha256: log.source_sha256,
+          }
+        : view.files.get(name),
+    );
   }).className = "d-source";
-  element(files, "p", l(
-    "Measurements use the STL surface. Save design keeps source and history.",
-    "测量使用 STL 表面。保存设计会保留原始来源与历史。",
-  ));
+  element(
+    files,
+    "p",
+    l(
+      "Measurements use the STL surface. Save design keeps source and history.",
+      "测量使用 STL 表面。保存设计会保留原始来源与历史。",
+    ),
+  );
   if (state.type === "building") {
     const details = element(files, "details");
     element(details, "summary", l("Unverified assumptions", "待核实事项"));
@@ -362,20 +392,39 @@ function nativeFiles(panel, doc, view, partName, dirty, alert) {
   }
 }
 
-export function historyPanel(panel, doc, original, restore, continueHistory) {
+export function historyPanel(
+  panel,
+  doc,
+  original,
+  restore,
+  continueHistory,
+  locate,
+) {
   const block = section(panel),
     { log, state } = doc;
   element(block, "h3", l("Changes from original", "与原版比较"));
   changes(block, original, state);
-  reviewList(block, doc);
+  if (!log.changes.length && !log.chapters?.length)
+    element(block, "p", l("No revision to compare yet.", "尚无可比较的版本。"));
+  reviewList(block, doc, undefined, state.checks, locate);
   if (state.decisions.length) {
     element(block, "h3", l("Choices", "方案记录"));
     decisionHistory(block, doc);
   }
-  for(const x of state.detached??[])element(block,"p",l("Unresolved after deletion","移除后未判定")+" · "+x.part+" · "+[x.rule.id,x.rule.middle,x.rule.other].filter(Boolean).join(" / "));
-  if(original.ids.length)button(block, l("Download original", "下载原版"), () =>
-    download(state.request.project + ".original.json", log.source),
-  );
+  for (const x of state.detached ?? [])
+    element(
+      block,
+      "p",
+      l("Unresolved after deletion", "移除后未判定") +
+        " · " +
+        x.part +
+        " · " +
+        [x.rule.id, x.rule.middle, x.rule.other].filter(Boolean).join(" / "),
+    );
+  if (original.ids.length)
+    button(block, l("Download original", "下载原版"), () =>
+      download(state.request.project + ".original.json", log.source),
+    );
   const history = section(panel);
   element(
     history,

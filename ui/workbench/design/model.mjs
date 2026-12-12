@@ -1,4 +1,10 @@
-import {STUDIO,EMPTY,emptyScene,structural,mutateObjects} from "./objects.mjs";
+import {
+  STUDIO,
+  EMPTY,
+  emptyScene,
+  structural,
+  mutateObjects,
+} from "./objects.mjs";
 import { rectangle } from "./datums.mjs";
 // A local revision is an exact source and a chain of typed changes. Meshes,
 // handoff decisions and renderer state never enter the editable source.
@@ -55,7 +61,8 @@ const frame = () => ({
   z: { x: 0, y: 0, z: 1 },
 });
 export function initial(text, sourceHash) {
-  const raw = text===EMPTY ? emptyScene() : JSON.parse(text.replace(/^\uFEFF/, ""));
+  const raw =
+    text === EMPTY ? emptyScene() : JSON.parse(text.replace(/^\uFEFF/, ""));
   const type = kind(raw);
   if (type === "snapshot") {
     const names = [...new Set(raw.instances?.map((p) => p.part))];
@@ -69,7 +76,9 @@ export function initial(text, sourceHash) {
     );
   }
   expect(
-    ["batch", "recipe", "profile", "reference", "scene", "building"].includes(type),
+    ["batch", "recipe", "profile", "reference", "scene", "building"].includes(
+      type,
+    ),
     "Open a native scene, building plan, batch, part recipe, profile or design.",
   );
   let request = raw;
@@ -77,12 +86,14 @@ export function initial(text, sourceHash) {
     const building = type === "building";
     const records = building ? raw.components : raw.objects;
     expect(
-      raw.units === "mm" && Array.isArray(records) &&
-      records.length <= (building ? 32 : 128) &&
-      new Set(records.map(o => o.id)).size === records.length,
+      raw.units === "mm" &&
+        Array.isArray(records) &&
+        records.length <= (building ? 32 : 128) &&
+        new Set(records.map((o) => o.id)).size === records.length,
       "Expected a bounded millimetre model with unique object IDs.",
     );
-    const parts = [], instances = [];
+    const parts = [],
+      instances = [];
     for (const record of records) {
       // Artwork participates in the native rendered views only. It cannot
       // enter the list of measured bodies, even when following a reorder.
@@ -92,17 +103,23 @@ export function initial(text, sourceHash) {
       if (moved) expect(record.shape.length === 3, "Invalid scene offset");
       const pose = frame();
       if (building) {
-        const {xMm, yMm, zMm} = record.position;
-        pose.origin = {x:xMm, y:yMm, z:zMm};
+        const { xMm, yMm, zMm } = record.position;
+        pose.origin = { x: xMm, y: yMm, z: zMm };
       } else if (moved) pose.origin = record.shape[1];
-      const shape = building ? record.dimensions : moved ? record.shape[2] : record.shape;
+      const shape = building
+        ? record.dimensions
+        : moved
+          ? record.shape[2]
+          : record.shape;
       parts.push({ part, shape, record, moved });
-      instances.push({ part, frame:pose });
+      instances.push({ part, frame: pose });
     }
     request = {
-      units: raw.units, project: building ? raw.id : "model",
-      parts, envelopes: [],
-      assembly: {schema:ASSEMBLY, construction_release:false, instances},
+      units: raw.units,
+      project: building ? raw.id : "model",
+      parts,
+      envelopes: [],
+      assembly: { schema: ASSEMBLY, construction_release: false, instances },
     };
   } else if (type === "reference") {
     expect(
@@ -148,7 +165,7 @@ export function initial(text, sourceHash) {
       Array.isArray(request.parts) &&
       Array.isArray(request.envelopes) &&
       Array.isArray(request.assembly.instances) &&
-      (text===EMPTY||request.assembly.instances.length > 0) &&
+      (text === EMPTY || request.assembly.instances.length > 0) &&
       request.assembly.instances.length <= 4096,
     "Invalid digital assembly or units",
   );
@@ -158,10 +175,10 @@ export function initial(text, sourceHash) {
   return {
     type,
     request,
-    ...(type === "building" || type === "scene" ? { nativeSource:raw } : {}),
+    ...(type === "building" || type === "scene" ? { nativeSource: raw } : {}),
     profile: type === "profile" ? raw : null,
     ids,
-    ...(type==="scene"?{serial:ids.length,detached:[]}:{}),
+    ...(type === "scene" ? { serial: ids.length, detached: [] } : {}),
     sourceHash,
     checks: [],
     roles: {},
@@ -228,7 +245,9 @@ export function parameters(state, definition) {
       shape(s[2], label, depth + 1);
     } else if (state.type === "scene" && op === "Loft") {
       for (const i of [1, 2])
-        s[i].forEach((p, k) => vector(p, label + (i === 1 ? "Lower" : "Upper") + " " + (k + 1)));
+        s[i].forEach((p, k) =>
+          vector(p, label + (i === 1 ? "Lower" : "Upper") + " " + (k + 1)),
+        );
     } else if (op === "Transform") {
       vector(s[1].origin, label + "Local");
       shape(s[2], label, depth + 1);
@@ -244,9 +263,13 @@ export function parameters(state, definition) {
   }
   if (state.type === "building") {
     for (const [key, label] of [
-      ["widthMm", "Width"], ["depthMm", "Depth"], ["radiusMm", "Radius"],
-      ["heightMm", "Height"], ["sides", "Facets"],
-    ]) add(definition.shape, key, label);
+      ["widthMm", "Width"],
+      ["depthMm", "Depth"],
+      ["radiusMm", "Radius"],
+      ["heightMm", "Height"],
+      ["sides", "Facets"],
+    ])
+      add(definition.shape, key, label);
   } else if (state.profile) {
     add(state.profile, "height", "Height (" + state.profile.units + ")");
     for (const key of ["vertices", "cutout"])
@@ -263,7 +286,8 @@ const validLabel = (v) =>
 export const legacy = (a) =>
   ["measure", "move", "inventory", "parameter", "reorder"].includes(a.kind);
 export function apply(state, action) {
-  if(structural(action))return mutateObjects(state,action,{expect,keys,frame});
+  if (structural(action))
+    return mutateObjects(state, action, { expect, keys, frame });
   const id = action?.id,
     item = occurrence(state, id);
   const def = definitions(state).get(item.part);
@@ -488,8 +512,14 @@ export function apply(state, action) {
     case "move":
       expect(
         ["x", "y", "z"].includes(field) &&
-          Math.abs(value) <= (state.type === "reference" ? 1e9 :
-            state.type === "building" ? 1e6 : state.type === "scene" ? 2e6 : 10000),
+          Math.abs(value) <=
+            (state.type === "reference"
+              ? 1e9
+              : state.type === "building"
+                ? 1e6
+                : state.type === "scene"
+                  ? 2e6
+                  : 10000),
         "Offset outside the model range",
       );
       item.frame.origin[field] = value;
@@ -535,7 +565,7 @@ export function impacts(before, after) {
       result.push({
         part: name,
         ids,
-        change: after.type==="scene"?"added":"variant",
+        change: after.type === "scene" ? "added" : "variant",
         recheck: ["inventory", "assembly", "surface checks"],
       });
       continue;
@@ -565,7 +595,14 @@ export function impacts(before, after) {
         recheck: ["mass", "mass totals"],
       });
   }
-  for(const [i,id] of before.ids.entries())if(!after.ids.includes(id))result.push({part:before.request.assembly.instances[i].part,ids:[id],change:"removed",recheck:["assembly"]});
+  for (const [i, id] of before.ids.entries())
+    if (!after.ids.includes(id))
+      result.push({
+        part: before.request.assembly.instances[i].part,
+        ids: [id],
+        change: "removed",
+        recheck: ["assembly"],
+      });
   const prior = new Map(
     before.ids.map((id, i) => [id, before.request.assembly.instances[i]]),
   );
@@ -581,7 +618,7 @@ export function impacts(before, after) {
         change: "scope",
         recheck: ["surface checks"],
       });
-    if (!prior.has(id))continue;
+    if (!prior.has(id)) continue;
     if (JSON.stringify(prior.get(id).frame) !== JSON.stringify(current.frame))
       result.push({
         part: current.part,

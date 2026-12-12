@@ -1,3 +1,5 @@
+import { activeBalance } from "./movement.mjs";
+import { evaluate } from "./planning.mjs";
 import { outcomeText, currentTrial } from "./planning-ui.mjs";
 import { balanceSummary } from "./balance-ui.mjs";
 import {
@@ -21,7 +23,117 @@ import {
 } from "./review-ui.mjs";
 import { selectionActions, boxSpan } from "./alternatives.mjs";
 
-export function comparisonPanel(panel, doc, comparison, preview, cancel) {
+// Every row uses the same checks and units. Opening a row is a preview only.
+export function comparisonTable(
+  root,
+  doc,
+  comparison,
+  preview,
+  cancel,
+  index = -1,
+) {
+  root.hidden = false;
+  const { input, rows } = comparison,
+    scope = input.scope;
+  const table = element(root, "table");
+  const head = element(element(table, "thead"), "tr");
+  const cols = scope
+    ? [
+        l("Span", "跨度"),
+        l("Side gaps", "两侧间距"),
+        l("Worst margin", "最小余量"),
+        l("Max difference", "最大差值"),
+      ]
+    : doc.state.checks.slice(0, 3).map(pair);
+  for (const text of [
+    l("Option · mm", "方案 · mm"),
+    ...(cols.length ? cols : [l("Edits", "修改数")]),
+  ])
+    element(head, "th", text);
+  const body = element(table, "tbody");
+  const current = {
+    name: l("Current design", "当前设计"),
+    reviews: doc.reviews,
+    balances: doc.balances,
+  };
+  if (scope)
+    current.trial = { outcome: evaluate(activeBalance(doc, scope), scope) };
+  const opts = [];
+  for (const [i, option] of [current, ...rows].entries()) {
+    const tr = element(body, "tr");
+    tr.dataset.current = String(index === i - 1);
+    const cell = element(tr, "th");
+    cell.scope = "row";
+    const pick = button(
+      cell,
+      scope ? option.name.replace(/ · [\d.]+ mm$/, "") : option.name,
+      () =>
+        i === 0
+          ? cancel()
+          : preview(selectionActions(option, comparison.reason)),
+    );
+    pick.title = option.name;
+    pick.setAttribute(
+      "aria-label",
+      i === 0
+        ? l("Keep current design", "保留当前设计")
+        : l("Preview · ", "预览 · ") + option.name,
+    );
+    pick.setAttribute("aria-pressed", String(index === i - 1));
+    pick.disabled = !!option.error;
+    opts.push(pick);
+    if (option.error) {
+      element(tr, "td", l("Unavailable", "不可用")).colSpan = cols.length || 1;
+      continue;
+    }
+    if (scope) {
+      const b = activeBalance(option, scope),
+        { span, balance, passes } = option.trial.outcome;
+      for (const value of [
+        b.gap,
+        b.left + " / " + b.right,
+        span.margin,
+        balance.difference,
+      ])
+        element(tr, "td", value);
+      if (!passes) tr.className = "d-warning";
+    } else if (cols.length) {
+      for (const r of option.reviews.slice(0, cols.length)) {
+        const result = r.report?.result;
+        const cell = element(
+          tr,
+          "td",
+          result ? number(result.distance_mm) : "—",
+        );
+        if (
+          result?.assessment &&
+          (result.assessment.margin < 0 ||
+            result.assessment.status === "uncertain")
+        ) {
+          cell.className = "d-warning";
+          cell.append(result.assessment.status === "uncertain" ? " ?" : " !");
+        }
+      }
+    } else element(tr, "td", option.edits?.length ?? 0);
+    tr.onclick = (e) => {
+      if (!pick.contains(e.target)) pick.click();
+    };
+  }
+  table.onkeydown = (e) => {
+    const i = opts.indexOf(e.target);
+    if (i < 0 || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
+    e.preventDefault();
+    const delta = e.key === "ArrowUp" ? -1 : 1;
+    for (let j = i + delta; opts[j]; j += delta)
+      if (!opts[j].disabled) {
+        opts[j].focus();
+        break;
+      }
+  };
+  if (index >= 0) opts[index + 1]?.focus({ preventScroll: true });
+}
+
+export function comparisonPanel(panel, doc, comparison, cancel) {
   const head = section(panel);
   element(head, "h2", l("Compare alternatives", "比较方案"));
   element(
@@ -165,7 +277,7 @@ export function comparisonPanel(panel, doc, comparison, preview, cancel) {
     if (choice === current) {
       if (!choice.reviews.length)
         element(block, "p", l("No saved checks.", "尚未保存检查。"));
-      button(block, l("Keep current design", "保留当前设计"), cancel);
+
       continue;
     }
     if (!choice.targets.length)
@@ -174,11 +286,5 @@ export function comparisonPanel(panel, doc, comparison, preview, cancel) {
         "p",
         l("No saved spatial checks affected.", "未影响已保存的空间检查。"),
       );
-    button(
-      block,
-      l("Preview · ", "预览 · ") + choice.name,
-      () => preview(selectionActions(choice, why.value)),
-      false,
-    );
   }
 }

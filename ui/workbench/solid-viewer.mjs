@@ -24,7 +24,7 @@ export function colorRgb(hex) {
   return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 }
 
-export function prepareScene(scene) {
+export function prepareScene(scene, frame) {
   if (!scene?.vertices?.length || !scene.triangles?.length) return null;
   const min = [Infinity, Infinity, Infinity],
     max = [-Infinity, -Infinity, -Infinity];
@@ -36,8 +36,8 @@ export function prepareScene(scene) {
       max[i] = Math.max(max[i], n);
     });
   }
-  const center = min.map((n, i) => (n + max[i]) / 2),
-    span = Math.max(...min.map((n, i) => max[i] - n)) || 1;
+  const center = frame?.center ?? min.map((n, i) => (n + max[i]) / 2),
+    span = frame?.span ?? (Math.max(...min.map((n, i) => max[i] - n)) || 1);
   const point = (p) => [
     ((p[0] - center[0]) / span) * 2,
     ((p[2] - center[2]) / span) * 2,
@@ -291,7 +291,7 @@ export class SolidViewer {
     };
     const pointers = new Map();
     let pinch = null;
-    listen(canvas, "pointerdown", (e) => {
+    this.trackPointer = (e) => {
       canvas.focus({ preventScroll: true });
       pointers.set(e.pointerId, {
         x: e.clientX,
@@ -301,7 +301,8 @@ export class SolidViewer {
       canvas.setPointerCapture?.(e.pointerId);
       if (pointers.size === 2) pinch = [...pointers.values()];
       e.preventDefault();
-    });
+    };
+    listen(canvas, "pointerdown", this.trackPointer);
     listen(canvas, "pointermove", (e) => {
       const previous = pointers.get(e.pointerId);
       if (!previous) return;
@@ -426,15 +427,16 @@ export class SolidViewer {
     this.resize?.observe(canvas);
     this.invalidate();
   }
-  setScene(scene, selected = "") {
+  setScene(scene, selected = "", frame) {
     this.selected = selected;
-    if (scene === this.scene) {
+    if (scene === this.scene && frame === this.fixedFrame) {
       this.invalidate();
       return;
     }
     this.scene = scene;
     this.deleteMeshes();
-    this.prepared = prepareScene(scene);
+    this.fixedFrame = frame;
+    this.prepared = prepareScene(scene, frame);
     this.hidden.clear();
     if (this.prepared) {
       const gl = this.gl;

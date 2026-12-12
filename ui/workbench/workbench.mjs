@@ -432,11 +432,75 @@ if (page === "layout" && openInput) {
     return true;
   };
   const zh = navigator.language.startsWith("zh");
-  $("wb-empty").querySelector("h2").textContent = zh ? "打开模型" : "Open a model";
-  $("wb-empty").querySelector("p").textContent = zh
-    ? "打开原生 CAD 场景、建筑方案、装配请求、零件配方、轮廓或布局。"
-    : "Open a native scene, building plan, assembly request, part recipe, profile or layout.";
-  $("wb-empty-open").textContent = zh ? "打开设计" : "Open design";
+  const start = $("wb-empty");
+  start.querySelector("h2").textContent = zh ? "新建设计" : "New design";
+  start.querySelector("p").textContent = zh
+    ? "选择一个实体，在工作平面上画出底面。"
+    : "Choose a solid and draw its base on the workplane.";
+  const open = $("wb-empty-open");
+  open.textContent = zh ? "打开设计" : "Open design";
+  open.className = "";
+  const primitives = document.createElement("div");
+  primitives.className = "wb-command wb-primitives";
+  for (const [tool, title] of [
+    ["box", zh ? "长方体" : "Box"],
+    ["cylinder", zh ? "圆柱" : "Cylinder"],
+  ]) {
+    const create = document.createElement("button");
+    create.id = "wb-new-" + tool;
+    create.textContent = title;
+    create.className = "primary";
+    create.onclick = async () => {
+      primitives.inert = true;
+      try {
+        const { openStudio } = await import("./design/studio.mjs");
+        await openStudio(undefined, tool);
+      } catch (e) {
+        liveError.hidden = false;
+        liveError.textContent = e.message;
+      } finally {
+        primitives.inert = false;
+      }
+    };
+    primitives.append(create);
+  }
+  primitives.append(open);
+  start.append(primitives);
+  if (zh) {
+    document.documentElement.lang = "zh-CN";
+    const terms = {
+      Models: "模型",
+      Profile: "轮廓",
+      Operations: "操作",
+      Sources: "来源",
+      Open: "打开",
+      Export: "导出",
+      Object: "对象",
+      Inspect: "检查",
+      Tools: "工具",
+      "Open layout or recipe": "打开布局或配方",
+      "Import mesh": "导入网格",
+      "Import GLB": "导入 GLB",
+      Solid: "实体",
+      Wireframe: "线框",
+      Isometric: "等轴",
+      Front: "前视",
+      Top: "俯视",
+      Side: "侧视",
+      Bottom: "底视",
+      Explode: "分解",
+      Details: "详情",
+      "Drag to rotate · Scroll to zoom · Shift-drag to pan":
+        "拖动旋转 · 滚动缩放 · Shift 拖动平移",
+    };
+    for (const el of document.querySelectorAll(
+      ".wb-app button,.wb-app summary,.wb-app a,.wb-view-foot *,.wb-pane-head,.wb-pane-head span",
+    )) {
+      for (const n of el.childNodes)
+        if (n.nodeType === 3 && Object.hasOwn(terms, n.textContent.trim()))
+          n.textContent = terms[n.textContent.trim()];
+    }
+  }
   const examples = document.createElement("div");
   examples.className = "wb-command";
   for (const [id, text, file] of [
@@ -451,7 +515,8 @@ if (page === "layout" && openInput) {
       try {
         const { openStudio } = await import("./design/studio.mjs");
         const response = await fetch("/workbench/design/" + file);
-        if (!response.ok) throw Error(zh ? "无法载入示例。" : "Could not load example.");
+        if (!response.ok)
+          throw Error(zh ? "无法载入示例。" : "Could not load example.");
         await openStudio(await response.text());
       } catch (error) {
         liveError.textContent = error.message;
@@ -646,7 +711,11 @@ globalThis.addEventListener("moonmold:preview", (event) => {
   app.dataset.hasModel = String(!!scene);
   const emptyLayout = page === "layout" && !scene;
   const zh = navigator.language.startsWith("zh");
-  $("wb-model-title").textContent = emptyLayout ? (zh ? "原生 CAD" : "Native CAD") : name;
+  $("wb-model-title").textContent = emptyLayout
+    ? zh
+      ? "原生 CAD"
+      : "Native CAD"
+    : name;
   $("wb-empty").hidden = !!scene;
   $("wb-brief-status").textContent = busy
     ? "Working…"
@@ -654,7 +723,11 @@ globalThis.addEventListener("moonmold:preview", (event) => {
       ? "Unapplied changes"
       : scene
         ? `${scene.bounds?.size?.map((n) => Number(n.toPrecision(5))).join(" × ")} mm`
-        : emptyLayout ? (zh ? "仅数字审查" : "Digital review only") : "Reference model";
+        : emptyLayout
+          ? zh
+            ? "仅数字审查"
+            : "Digital review only"
+          : "Reference model";
   $("wb-open").disabled = busy;
   $("wb-add").disabled = busy;
   $("wb-export").disabled = !scene;

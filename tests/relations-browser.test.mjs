@@ -90,6 +90,29 @@ test("balance, constrained alternatives and historical reruns in desktop and mob
     await studio.getByLabel("Reason for choice").fill("Closest allowed span");
     await capture("comparison");
     await btn(first).click();
+    await btn("Original bounds").click();
+    assert.match(
+      await studio.innerText(),
+      /Nominal margin 0.5 mm · Worst trial 0 mm/,
+    );
+    assert.ok((await studio.locator("path.ghost").count()) > 0);
+    await page.keyboard.down("b");
+    assert.equal(await btn("Before").getAttribute("aria-pressed"), "true");
+    await page.keyboard.up("b");
+    assert.equal(
+      await btn("Original bounds").getAttribute("aria-pressed"),
+      "true",
+    );
+    const pair = studio.locator(".d-locate").first();
+    await pair.click();
+    assert.equal(await pair.getAttribute("aria-pressed"), "true");
+    await pair.click();
+    await btn("Back to options").click();
+    assert.equal(
+      await studio.getByLabel("Reason for choice").inputValue(),
+      "Closest allowed span",
+    );
+    await btn(first).click();
     await btn("Apply revision").click();
     await btn("Changes").click();
     await summary("Continue in a new chapter");
@@ -129,6 +152,18 @@ test("balance, constrained alternatives and historical reruns in desktop and mob
         .evaluate((el) => el.scrollWidth <= el.clientWidth),
     );
     await mobile.screenshot({ path: root + "/zh-comparison.png" });
+    await zh.getByRole("button", { name: /预览 · 最大跨度余量/ }).click();
+    const apply = zh.getByRole("button", { name: "应用修订" });
+    await apply.waitFor();
+    const rect = await apply.boundingBox();
+    assert.ok(rect.y + rect.height <= 844);
+    assert.ok((await zh.locator("canvas").boundingBox()).height >= 240);
+    assert.ok((await zh.locator(".wb-inspector").boundingBox()).height >= 110);
+    await zh.getByRole("button", { name: "展开详情" }).click();
+    assert.ok((await zh.locator(".wb-inspector").boundingBox()).height >= 600);
+    await zh.getByRole("button", { name: "返回画布" }).click();
+    await zh.getByRole("button", { name: "保留原版" }).click();
+    assert.equal(await apply.count(), 0);
     assert.deepEqual(errors, []);
   } catch (e) {
     console.log((await studio.innerText()).slice(-1100));
