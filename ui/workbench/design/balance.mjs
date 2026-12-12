@@ -62,6 +62,14 @@ function derive(state, view, reports, b) {
   const checks = dependencies(state, b);
   if (checks[0]?.purpose !== "clearance" || checks.some((c) => !c))
     return { problem: "missing" };
+  if (
+    checks.some((c) =>
+      state.checks.some(
+        (x) => surface(x) && x.id === c.other && x.other === c.id,
+      ),
+    )
+  )
+    return { problem: "ambiguous" };
   const parts = ids.map((id) => view.world.get(id));
   if (parts.some((p) => p.local.overview)) return { problem: "detail" };
   const boxes = parts.map(verifiedBox);
@@ -98,8 +106,9 @@ function derive(state, view, reports, b) {
     return { problem: "evidence" };
   const signed = mm(x - start - (end - y)),
     difference = Math.abs(signed);
+  const inputs = new Map(rows.flatMap((r) => r.inputs.map((x) => [x.id, x])));
   const bindings = ids.map((id, i) => {
-    const input = rows.flatMap((r) => r.inputs).find((f) => f.id === id);
+    const input = inputs.get(id);
     return {
       id,
       part: occurrence(state, id).part,

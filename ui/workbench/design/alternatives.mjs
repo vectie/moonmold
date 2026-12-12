@@ -1,10 +1,12 @@
+import { trialRecord } from "./trial-history.mjs";
+import { activeBalance } from "./movement.mjs";
 import { surface, occurrence, digest } from "./document.mjs";
 import { GROUP, alternatives } from "./proposals.mjs";
-export { GROUP, alternatives };
-const axes = ["x", "y", "z"];
 import { retainTrial, selectTrial } from "./reuse.mjs";
 import { candidate } from "./review.mjs";
 import { role, verifiedBox } from "./datums.mjs";
+export { GROUP, alternatives };
+const axes = ["x", "y", "z"];
 export function selectionActions(choice, reason = "") {
   const value = choice.name + (reason.trim() ? " · " + reason.trim() : "");
   const id = choice.edits[0].id;
@@ -12,7 +14,7 @@ export function selectionActions(choice, reason = "") {
   return [
     ...choice.edits,
     selectTrial(choice, {
-      kind: "choice",
+      kind: choice.record.trial ? "trialChoice" : "choice",
       id,
       ...choice.record,
       reason: reason.trim(),
@@ -71,18 +73,26 @@ export function gapOptions(
 }
 export async function compare(doc, view, input, options) {
   const rows = [];
-  for (const choice of alternatives(input, doc)) {
+  const choices = alternatives(input, doc);
+  if (input.scope) activeBalance(doc, input.scope);
+  for (const choice of choices) {
     options.signal?.throwIfAborted();
     try {
-      const result = await candidate(
-        doc,
-        view,
-        selectionActions(choice),
-        options,
-      );
+      const result = await candidate(doc, view, selectionActions(choice), {
+        ...options,
+        scope: input.scope,
+      });
       // Keep only the comparison, never one full assembly per option.
       rows.push({
         ...choice,
+        ...(input.scope
+          ? {
+              trial: trialRecord(
+                activeBalance(result.next, input.scope),
+                input.scope,
+              ),
+            }
+          : {}),
         reviews: result.next.reviews.map((row) => ({
           ...row,
           span: row.report && boxSpan(result.next, result.p, row.check),
@@ -114,6 +124,7 @@ export async function compare(doc, view, input, options) {
   rows.forEach((row, index) => {
     if (!row.error)
       row.record = {
+        ...(row.trial ? { trial: row.trial } : {}),
         proposal: input,
         sha256,
         index,

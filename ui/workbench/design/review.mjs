@@ -137,6 +137,17 @@ export async function review(
       }
       if (!wanted || !force)
         row.report = await recover(doc, detailed, check, observations);
+      if (
+        !row.report &&
+        check.kind === "axisGap" &&
+        observations.some(
+          ({ observation: o }) =>
+            o.policy === previousPolicy &&
+            o.check &&
+            checkKey(o.check) === checkKey(check),
+        )
+      )
+        row.legacyAxis = true;
       if (!wanted || row.report) continue;
       const matched =
         trial && !force && (await recover(doc, detailed, check, trial.entries));
@@ -200,7 +211,15 @@ export async function candidate(doc, view, actions, options) {
   const next = await revise(doc, actions, doc.log.head);
   const affected = impacts(doc.state, next.state);
   const targets = affectedChecks(next.state, affected);
-  const focus = [...new Set(actions.map((a) => a.id))];
+  const scope =
+    options.scope ??
+    actions.find((a) => a.kind === "trialChoice")?.proposal.scope;
+  const focus = [
+    ...new Set([
+      ...actions.map((a) => a.id),
+      ...(scope ? participants(scope) : []),
+    ]),
+  ];
   // A label or declared datum cannot change a validated mesh. Keep all
   // detailed occurrences and avoid a native projection for metadata alone.
   const metadataOnly = actions.every((a) =>

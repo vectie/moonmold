@@ -1,3 +1,4 @@
+import { isChoice } from "./proposals.mjs";
 // Only live selections can reuse trial measurements. JSON imports can
 // describe a historical comparison but cannot populate this in-memory map.
 const comparisons = new WeakMap(),
@@ -16,7 +17,7 @@ export function selectTrial(row, action) {
   return action;
 }
 export function trialFor(actions) {
-  const choice = actions.find((a) => a.kind === "choice");
+  const choice = actions.find(isChoice);
   const entries = selections.get(choice);
   if (entries?.length)
     return { entries, index: choice.index, proposal_sha256: choice.sha256 };

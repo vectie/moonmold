@@ -1,5 +1,7 @@
+import { validateRecord } from "./trial-history.mjs";
 import { SCOPED, validateScope, permitted } from "./movement.mjs";
 import { keys, occurrence, definitions, parameters, digest } from "./model.mjs";
+export const isChoice = (a) => a.kind === "choice" || a.kind === "trialChoice";
 export const GROUP = "moonmold.design-proposal.v2";
 const axes = ["x", "y", "z"];
 function requireValue(ok, msg = "Invalid group proposal") {
@@ -119,9 +121,14 @@ export function choiceLabel(action) {
 // Revalidate all numeric targets against the actual parent, before applying
 // any field. Additional contact questions belong to the designer.
 export async function validateChoice(state, parent, actions) {
-  const pos = actions.findIndex((a) => a.kind === "choice");
+  const pos = actions.findIndex(isChoice);
   if (pos < 0) return;
   const choice = actions[pos];
+  const scoped = choice.kind === "trialChoice";
+  requireValue(
+    scoped === (choice.proposal?.schema === SCOPED),
+    "Trial record required for scoped edits",
+  );
   keys(choice, [
     "kind",
     "id",
@@ -131,6 +138,7 @@ export async function validateChoice(state, parent, actions) {
     "checks",
     "values",
     "sha256",
+    ...(scoped ? ["trial"] : []),
   ]);
   const { proposal, index, reason, values } = choice;
   requireValue(
@@ -176,4 +184,5 @@ export async function validateChoice(state, parent, actions) {
       ),
     "Invalid comparison history",
   );
+  if (scoped) validateRecord(state, choice);
 }

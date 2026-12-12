@@ -1,4 +1,4 @@
-import { validateChoice, choiceLabel } from "./proposals.mjs";
+import { isChoice, validateChoice, choiceLabel } from "./proposals.mjs";
 import {
   initial,
   apply,
@@ -43,7 +43,7 @@ async function applyGroup(state, actions, parent) {
   );
   await validateChoice(state, parent, actions);
   for (const action of actions) {
-    if (action.kind === "choice") state.decisions.push(choiceLabel(action));
+    if (isChoice(action)) state.decisions.push(choiceLabel(action));
     else apply(state, action);
   }
 }

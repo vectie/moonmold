@@ -34,9 +34,11 @@ export function summary(row) {
   if (!row?.report)
     return row?.error
       ? l("Incomplete · ", "未完成 · ") + row.error
-      : row?.deferred
-        ? l("Load detail to verify", "加载详细几何后核验")
-        : l("Measurement needed", "需要测量");
+      : row?.legacyAxis
+        ? l("Earlier policy · measure again", "旧版判定规则 · 请重新测量")
+        : row?.deferred
+          ? l("Load detail to verify", "加载详细几何后核验")
+          : l("Measurement needed", "需要测量");
   const { result, reused_from } = row.report;
   const text = number(result.distance_mm) + " mm";
   if (result.assessment?.status === "uncertain")
@@ -200,6 +202,7 @@ export function actionList(block, doc, next) {
           " → " +
           (a.value || l("Remove name", "移除名称"));
         break;
+      case "trialChoice":
       case "choice":
         text = choiceLabel(a);
         break;

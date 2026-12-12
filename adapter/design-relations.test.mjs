@@ -4,7 +4,6 @@ import { readFileSync } from "node:fs";
 import {
   openDesign,
   revise,
-  restore,
   continueDesign,
   occurrence,
   digest,
@@ -106,6 +105,7 @@ async function verifyPlanes({ doc, view }, id, other) {
     "below minimum",
   );
   assert.equal(entryFor(historic.doc, check).report, undefined);
+  assert.equal(entryFor(historic.doc, check).legacyAxis, true);
 }
 test("declared decimal comparisons survive translation, source recovery and explicit remeasurement", async () =>
   verifyPlanes(await open(), "i2", "i3"));
@@ -170,6 +170,15 @@ async function desk(tolerance = null) {
 test("ordered balance needs all three measurements and survives common translation", async () => {
   const { doc, view } = await desk(0);
   const [b] = doc.balances;
+  const duplicate = await revise(
+    doc,
+    [{ ...range, id: "i3", other: "i2" }],
+    doc.log.head,
+  );
+  assert.equal(
+    (await review(duplicate, view)).doc.balances[0].problem,
+    "ambiguous",
+  );
   assert.equal(b.status, "within", JSON.stringify(b));
   assert.deepEqual([b.left, b.right], [5, 5]);
   assert.ok(b.bindings.every((x) => x.mesh && x.definition));
@@ -366,4 +375,119 @@ test("intersect permitted moves with range, fit, preference and worst-case balan
     plan(bound.doc, { ...fixed, movable: ["i2"] }).conflict,
     "fixed",
   );
+});
+
+import { rerun } from "../ui/workbench/design/trial-history.mjs";
+test("scoped choice binds evidence to the selected revision, keeps live reuse and reruns on changed positions", async () => {
+  const { doc, view } = await shiftedDesk();
+  const { proposal } = plan(doc, fixed);
+  const [first] = await compare(doc, view, proposal, options);
+  const actions = selectionActions(
+    first,
+    "Nearest preference with no negative margin",
+  );
+  const choice = actions.at(-1);
+  assert.equal(choice.kind, "trialChoice");
+  const result = await candidate(doc, view, actions, {
+    ...options,
+    run: () => assert.fail("must reuse"),
+  });
+  assert.equal(
+    result.next.reviews.every((x) => x.report != null),
+    true,
+  );
+  const chapter = await continueDesign(result.next);
+  const saved = await openDesign(JSON.stringify(chapter.log));
+  const recovered = (await review(saved, result.p)).doc;
+  const recorded = saved.log.chapters.at(-1).changes.at(-1).actions.at(-1);
+  assert.deepEqual(recorded, choice);
+  assert.deepEqual(rerun(recovered, recorded).current, recorded.trial);
+  assert.equal(
+    rerun(recovered, recorded, "linked").current.outcome.span.margin,
+    0.5,
+  );
+  const moved = await candidate(recovered, result.p, [move("i4", 23)], options);
+  assert.equal(
+    rerun(moved.next, recorded).current.outcome.balance.difference,
+    2.5,
+  );
+  const updated = await inspect(
+    moved.next,
+    moved.p,
+    { ...range, minimum: 69 },
+    options,
+  );
+  assert.equal(rerun(updated.doc, recorded).changed, true);
+  const replaced = await candidate(
+    recovered,
+    result.p,
+    [{ kind: "parameter", id: "i4", field: 0, value: 59 }],
+    options,
+  );
+  assert.deepEqual(rerun(replaced.next, recorded), { rebind: true });
+  for (const mutate of [
+    (a) => (a.trial.outcome.span.margin = 2),
+    (a) => (a.trial.left = 6),
+    (a) => (a.kind = "choice"),
+    (a) => (a.values[1][0] = 72),
+    (a) => (a.trial.script = "invalid"),
+  ]) {
+    const edits = structuredClone(actions);
+    mutate(edits.at(-1));
+    await assert.rejects(revise(doc, edits, doc.log.head));
+  }
+});
+
+test("boundary policy reinterprets legacy surface witnesses without overwriting their receipt", async () => {
+  const { doc, view } = await desk();
+  const log = structuredClone(doc.log);
+  const entry = log.observations.find(
+    (e) => e.observation.check.kind === "range",
+  );
+  const o = entry.observation;
+  o.policy = "placed-binary64-bvh-v1";
+  delete o.result.assessment;
+  o.result.finding = "below minimum";
+  entry.sha256 = await digest(JSON.stringify(o));
+  const reopened = (await review(await openDesign(JSON.stringify(log)), view))
+    .doc;
+  const result = entryFor(reopened, range).report;
+  assert.equal(result.reinterpreted_from.sha256, entry.sha256);
+  assert.equal(result.reinterpreted_from.finding, "below minimum");
+  assert.equal(result.result.assessment.status, "within");
+  assert.equal(result.result.assessment.margin, 0);
+  assert.equal(
+    JSON.stringify(reopened.log.observations),
+    JSON.stringify(log.observations),
+  );
+});
+test("decimal translations and exact parity survive trial selection and replay", async () => {
+  const { doc, view } = await shiftedDesk();
+  const decimal = await inspect(
+    doc,
+    view,
+    { ...range, preferred: 70.8 },
+    options,
+  );
+  const { proposal } = plan(decimal.doc, fixed);
+  const [first] = await compare(decimal.doc, view, proposal, options);
+  const saved = await revise(
+    decimal.doc,
+    selectionActions(first),
+    decimal.doc.log.head,
+  );
+  await openDesign(JSON.stringify(saved.log));
+  const odd = await inspect(
+    doc,
+    view,
+    { ...range, minimum: 70.000000001, maximum: 70.000000001, preferred: null },
+    options,
+  );
+  const exact = await inspect(
+    odd.doc,
+    view,
+    { ...rule, tolerance: 0 },
+    options,
+  );
+  assert.equal(plan(exact.doc, { ...fixed, shift: 0 }).conflict, "grid");
 });

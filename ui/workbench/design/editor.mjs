@@ -1,8 +1,9 @@
-import { GROUP } from "./alternatives.mjs";
+import { historyTrial } from "./planning-ui.mjs";
+import { isChoice, GROUP, choiceLabel } from "./proposals.mjs";
+import { SCOPED } from "./movement.mjs";
 import { featureEditor } from "./features.mjs";
 import { scopeFields } from "./scope-ui.mjs";
 import { definitions, occurrence, impacts, proposal } from "./document.mjs";
-import { choiceLabel } from "./proposals.mjs";
 import { reviewList, goalText } from "./review-ui.mjs";
 import { recipe, activeSource } from "./projection.mjs";
 import {
@@ -236,7 +237,9 @@ export function editPanel(panel, doc, id, view, preview, load, alert, compare) {
       const text = await file.text();
       if (!input.isConnected) return;
       const inputData = JSON.parse(text);
-      const edits = inputData.schema === GROUP ? null : proposal(text, doc, id);
+      const edits = [GROUP, SCOPED].includes(inputData.schema)
+        ? null
+        : proposal(text, doc, id);
       if (
         !dirty() ||
         confirm(
@@ -284,14 +287,16 @@ export function editPanel(panel, doc, id, view, preview, load, alert, compare) {
   return dirty;
 }
 
-function decisionHistory(parent, log) {
+function decisionHistory(parent, doc) {
+  const { log } = doc;
   for (const chapter of [...(log.chapters ?? []), log])
     for (const row of chapter.changes)
       for (const a of row.actions) {
         if (a.kind === "decision") element(parent, "p", a.value);
-        if (a.kind !== "choice") continue;
+        if (!isChoice(a)) continue;
         const box = element(parent, "details");
         element(box, "summary", choiceLabel(a));
+        if (a.trial) historyTrial(box, doc, a);
         element(
           box,
           "p",
@@ -365,7 +370,7 @@ export function historyPanel(panel, doc, original, restore, continueHistory) {
   reviewList(block, doc);
   if (state.decisions.length) {
     element(block, "h3", l("Choices", "方案记录"));
-    decisionHistory(block, log);
+    decisionHistory(block, doc);
   }
   button(block, l("Download original", "下载原版"), () =>
     download(state.request.project + ".original.json", log.source),

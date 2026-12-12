@@ -1,3 +1,4 @@
+import { outcomeText, currentTrial } from "./planning-ui.mjs";
 import { balanceSummary } from "./balance-ui.mjs";
 import {
   local as l,
@@ -48,16 +49,19 @@ export function comparisonPanel(panel, doc, comparison, preview, cancel) {
     balances: doc.balances,
     reviews: doc.reviews ?? doc.state.checks.map((check) => ({ check })),
   };
-  trialPanel(head, [
-    ...current.reviews.map((r) => ({
-      ...r,
-      title: l("Current", "当前"),
-      span: r.report && boxSpan(doc, comparison.view, r.check),
-    })),
-    ...comparison.rows.flatMap((choice) =>
-      (choice.reviews ?? []).map((r) => ({ ...r, title: choice.name })),
-    ),
-  ]);
+  const scope = comparison.input.scope;
+  if (scope) current.trial = { outcome: currentTrial(head, doc, scope) };
+  else
+    trialPanel(head, [
+      ...current.reviews.map((r) => ({
+        ...r,
+        title: l("Current", "当前"),
+        span: r.report && boxSpan(doc, comparison.view, r.check),
+      })),
+      ...comparison.rows.flatMap((choice) =>
+        (choice.reviews ?? []).map((r) => ({ ...r, title: choice.name })),
+      ),
+    ]);
   for (const choice of [current, ...comparison.rows]) {
     const block = section(panel);
     block.classList.add("d-option");
@@ -96,6 +100,7 @@ export function comparisonPanel(panel, doc, comparison, preview, cancel) {
       element(block, "p", choice.error);
       continue;
     }
+    if (choice.trial) outcomeText(block, choice.trial.outcome);
     for (const b of choice.balances ?? []) balanceSummary(block, b);
     for (const row of choice.reviews) {
       const r = row.report?.result;

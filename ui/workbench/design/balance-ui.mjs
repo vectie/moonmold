@@ -1,3 +1,4 @@
+import { planningControls } from "./planning-ui.mjs";
 import { participants } from "./balance.mjs";
 import { occurrence } from "./model.mjs";
 import { role, planeAxes } from "./datums.mjs";
@@ -13,6 +14,10 @@ import {
 
 function unavailable(code) {
   return {
+    ambiguous: l(
+      "Resolve duplicate pair goals in Saved checks.",
+      "请在已保存检查中解决重复的配对目标。",
+    ),
     missing: l(
       "Restore the span requirement and both side checks.",
       "请恢复跨度要求和两侧检查。",
@@ -211,6 +216,7 @@ export function savedBalances(panel, doc, measure, compare) {
   for (const b of doc.balances ?? []) {
     const box = section(panel);
     balanceSummary(box, b);
+    planningControls(box, doc, b, compare);
     const edit = element(box, "details");
     element(
       edit,
