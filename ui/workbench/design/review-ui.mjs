@@ -172,6 +172,11 @@ export function reviewList(parent, doc, previous, targets = doc.state.checks) {
 
 export function actionList(block, doc, next) {
   for (const a of next.log.changes.at(-1).actions) {
+    if(["addBox","addCylinder","duplicate","removeObject"].includes(a.kind)){
+     const base=a.kind==="removeObject"?doc.state:next.state;
+     element(block,"p",fieldName(a.kind)+" · "+occurrence(base,a.id).part+" · "+a.id);
+     continue;
+    }
     const instance = occurrence(doc.state, a.id);
     const def = definitions(doc.state).get(instance.part);
     const prefix = instance.part + " · " + a.id + " · ";

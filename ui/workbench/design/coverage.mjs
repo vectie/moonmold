@@ -14,6 +14,7 @@ function bounds(part) {
   return box;
 }
 function nearby(view, id, other) {
+  if(!view.world.has(id)||!view.world.has(other))return false;
   const a = bounds(view.world.get(id)),
     b = bounds(view.world.get(other));
   return a.lo.every((x, i) => x <= b.hi[i] && a.hi[i] >= b.lo[i]);
@@ -22,7 +23,7 @@ const pair = (a, b) => (a < b ? a + "|" + b : b + "|" + a);
 export function coverage(state, changes, before, after) {
   const changed = new Set(
     changes
-      .filter((c) => ["placement", "shape", "variant"].includes(c.change))
+      .filter((c) => ["placement", "shape", "variant","added"].includes(c.change))
       .flatMap((c) => c.ids),
   );
   const known = new Set(state.checks.map((c) => pair(c.id, c.other)));

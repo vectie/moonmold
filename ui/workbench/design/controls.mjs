@@ -1,13 +1,14 @@
 export const local = (en, zh) =>
   navigator.language.startsWith("zh") ? zh : en;
 const terms = {
+  addBox:"创建长方体",addCylinder:"创建圆柱",duplicate:"复制",removeObject:"删除对象",Box:"长方体",
   Base: "基体",
   Cut: "切除",
   Join: "并集",
   Local: "局部",
   Lower: "下轮廓",
   Upper: "上轮廓",
-  Box: "长方体",
+
   Cylinder: "圆柱体",
   Rounded: "圆角体",
   Width: "宽度",

@@ -1,3 +1,4 @@
+import { STUDIO, EMPTY, structural } from "./objects.mjs";
 import { isChoice, validateChoice, choiceLabel } from "./proposals.mjs";
 import {
   initial,
@@ -50,7 +51,8 @@ async function applyGroup(state, actions, parent) {
 export async function openDesign(text) {
   const raw = JSON.parse(text.replace(/^\uFEFF/, ""));
   const wrapped = kind(raw) === "design";
-  const v4 = raw?.schema === RELATIONS;
+  const v5 = raw?.schema === STUDIO;
+  const v4 = v5 || raw?.schema === RELATIONS;
   const v3 = v4 || raw?.schema === INTENT;
   const v2 = v3 || raw?.schema === REVIEW;
   if (wrapped)
@@ -79,11 +81,14 @@ export async function openDesign(text) {
     typeof source === "string" && encoder.encode(source).length <= 20_000_000,
     "Invalid source size",
   );
+  expect(!wrapped || source !== EMPTY || v5, "Blank designs require v5");
   const hash = await digest(source);
   const log = wrapped
     ? raw
     : {
-        schema: DESIGN,
+        ...(source === EMPTY
+          ? { schema: STUDIO, observations: [], chapters: [] }
+          : { schema: DESIGN }),
         source,
         source_sha256: hash,
         changes: [],
@@ -123,6 +128,7 @@ export async function openDesign(text) {
         v4 || !row.actions.some(needsRelations),
         "Relationship actions require editable design v4",
       );
+      expect(v5 || !row.actions.some(structural), "Object changes require v5");
       await applyGroup(state, row.actions, row.parent);
       heads.add(head);
     }
@@ -160,9 +166,15 @@ export async function openDesign(text) {
 const needsRelations = (a) =>
   ["balance", "removeBalance", "trialChoice"].includes(a.kind);
 function envelope(log, actions) {
-  if (log.schema === RELATIONS || actions.some(needsRelations))
+  if (
+    log.schema === STUDIO ||
+    actions.some(structural) ||
+    log.schema === RELATIONS ||
+    actions.some(needsRelations)
+  )
     return {
-      schema: RELATIONS,
+      schema:
+        log.schema === STUDIO || actions.some(structural) ? STUDIO : RELATIONS,
       observations: log.observations ?? [],
       chapters: log.chapters ?? [],
     };
@@ -192,7 +204,7 @@ export async function continueDesign(doc) {
   return openDesign(
     JSON.stringify({
       ...log,
-      schema: log.schema === RELATIONS ? RELATIONS : INTENT,
+      schema: [STUDIO, RELATIONS].includes(log.schema) ? log.schema : INTENT,
       head,
       changes: [],
       chapters: [

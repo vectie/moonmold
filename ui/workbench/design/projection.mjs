@@ -55,6 +55,7 @@ function place(local, frame) {
 export async function project(state, previous, send = post, focus = []) {
   const { request, ids, profile } = state;
   if (previous?.sourceHash !== state.sourceHash) previous = null;
+  if(state.type==="scene"&&!ids.length)return {world:new Map(),scene:null,requested:[],large:false,sourceHash:state.sourceHash};
   if (state.nativeSource) {
     const review = await reviewNative(state, send);
     return {

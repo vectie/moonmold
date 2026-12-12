@@ -18,7 +18,7 @@ import {
   download,
 } from "./controls.mjs";
 
-const terms = {
+const terms = {added:"新增对象",removed:"移除对象",
   geometry: "几何",
   sections: "剖面",
   assembly: "装配",
@@ -372,7 +372,8 @@ export function historyPanel(panel, doc, original, restore, continueHistory) {
     element(block, "h3", l("Choices", "方案记录"));
     decisionHistory(block, doc);
   }
-  button(block, l("Download original", "下载原版"), () =>
+  for(const x of state.detached??[])element(block,"p",l("Unresolved after deletion","移除后未判定")+" · "+x.part+" · "+[x.rule.id,x.rule.middle,x.rule.other].filter(Boolean).join(" / "));
+  if(original.ids.length)button(block, l("Download original", "下载原版"), () =>
     download(state.request.project + ".original.json", log.source),
   );
   const history = section(panel);

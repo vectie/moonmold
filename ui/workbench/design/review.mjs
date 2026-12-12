@@ -1,3 +1,4 @@
+import {STUDIO} from "./objects.mjs";
 import {
   balances,
   trackActions,
@@ -196,7 +197,7 @@ export async function review(
   const log = observations.length
     ? {
         ...doc.log,
-        schema: [INTENT, RELATIONS].includes(doc.log.schema)
+        schema: [INTENT, RELATIONS, STUDIO].includes(doc.log.schema)
           ? doc.log.schema
           : REVIEW,
         observations: observations.slice(-256),

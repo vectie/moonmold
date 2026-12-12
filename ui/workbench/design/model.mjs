@@ -1,3 +1,4 @@
+import {STUDIO,EMPTY,emptyScene,structural,mutateObjects} from "./objects.mjs";
 import { rectangle } from "./datums.mjs";
 // A local revision is an exact source and a chain of typed changes. Meshes,
 // handoff decisions and renderer state never enter the editable source.
@@ -36,7 +37,7 @@ export function keys(value, names) {
 }
 export function kind(doc) {
   if (doc?.contract_id === "moonmold.reference-layout.v1") return "reference";
-  if ([DESIGN, REVIEW, INTENT, RELATIONS].includes(doc?.schema))
+  if ([DESIGN, REVIEW, INTENT, RELATIONS, STUDIO].includes(doc?.schema))
     return "design";
   if (doc?.schema === ASSEMBLY) return "snapshot";
   if (doc?.schema === BATCH) return "batch";
@@ -54,7 +55,7 @@ const frame = () => ({
   z: { x: 0, y: 0, z: 1 },
 });
 export function initial(text, sourceHash) {
-  const raw = JSON.parse(text.replace(/^\uFEFF/, ""));
+  const raw = text===EMPTY ? emptyScene() : JSON.parse(text.replace(/^\uFEFF/, ""));
   const type = kind(raw);
   if (type === "snapshot") {
     const names = [...new Set(raw.instances?.map((p) => p.part))];
@@ -147,7 +148,7 @@ export function initial(text, sourceHash) {
       Array.isArray(request.parts) &&
       Array.isArray(request.envelopes) &&
       Array.isArray(request.assembly.instances) &&
-      request.assembly.instances.length > 0 &&
+      (text===EMPTY||request.assembly.instances.length > 0) &&
       request.assembly.instances.length <= 4096,
     "Invalid digital assembly or units",
   );
@@ -160,6 +161,7 @@ export function initial(text, sourceHash) {
     ...(type === "building" || type === "scene" ? { nativeSource:raw } : {}),
     profile: type === "profile" ? raw : null,
     ids,
+    ...(type==="scene"?{serial:ids.length,detached:[]}:{}),
     sourceHash,
     checks: [],
     roles: {},
@@ -261,6 +263,7 @@ const validLabel = (v) =>
 export const legacy = (a) =>
   ["measure", "move", "inventory", "parameter", "reorder"].includes(a.kind);
 export function apply(state, action) {
+  if(structural(action))return mutateObjects(state,action,{expect,keys,frame});
   const id = action?.id,
     item = occurrence(state, id);
   const def = definitions(state).get(item.part);
@@ -532,7 +535,7 @@ export function impacts(before, after) {
       result.push({
         part: name,
         ids,
-        change: "variant",
+        change: after.type==="scene"?"added":"variant",
         recheck: ["inventory", "assembly", "surface checks"],
       });
       continue;
@@ -562,6 +565,7 @@ export function impacts(before, after) {
         recheck: ["mass", "mass totals"],
       });
   }
+  for(const [i,id] of before.ids.entries())if(!after.ids.includes(id))result.push({part:before.request.assembly.instances[i].part,ids:[id],change:"removed",recheck:["assembly"]});
   const prior = new Map(
     before.ids.map((id, i) => [id, before.request.assembly.instances[i]]),
   );
@@ -577,6 +581,7 @@ export function impacts(before, after) {
         change: "scope",
         recheck: ["surface checks"],
       });
+    if (!prior.has(id))continue;
     if (JSON.stringify(prior.get(id).frame) !== JSON.stringify(current.frame))
       result.push({
         part: current.part,
