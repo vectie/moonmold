@@ -100,7 +100,7 @@
 <pre id="part-status" role="status" aria-live="polite"></pre>
 <form id="separation-form"><fieldset id="separation-controls" disabled><legend>Find the nearest gap between two reference surfaces</legend>
 <div class="row"><label>Surface A <select id="separation-a" required></select></label><label>Surface B <select id="separation-b" required></select></label><button>Measure nearest surface gap</button></div>
-<small>Finds the closest triangle points, including face interiors, in placed XYZ millimetres. Open meshes are allowed; orphan vertices are ignored. At most 250000 triangle pairs. The cyan/pink witnesses show one closest pair and their triangles. A positive gap does not rule out solid containment; zero is represented surface contact/intersection. No physical clearance, collision certification or fabrication authority. Apply placement changes first and save editable layout separately.</small>
+<small>Finds the closest triangle points, including face interiors, in placed XYZ millimetres. Open meshes are allowed; orphan vertices are ignored. At most 250000 exact triangle tests after spatial filtering. The cyan/pink witnesses show one closest pair and their triangles. A positive gap does not rule out solid containment; zero is represented surface contact/intersection. No physical clearance, collision certification or fabrication authority. Apply placement changes first and save editable layout separately.</small>
 <pre id="separation-status" role="status" aria-live="polite">Choose two different references in the applied layout.</pre><div id="separation-download"></div>
 </fieldset></form>
 <form id="surface-area-form"><fieldset id="surface-area-controls" disabled><legend>Explore surface area or closed-shell volume</legend>

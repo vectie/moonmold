@@ -65,11 +65,12 @@ termination. Ties retain the first encountered candidate. There may be many
 equally valid closest pairs. No persistent constraint or automatic movement is
 created.
 
-The product rejects more than **250000 triangle pairs** before enumerating them.
-For example, 500 × 500 is within budget. 501 × 501 is unavailable. The existing
-layout/import budgets still apply. Select smaller named parts or simplify the
-source separately. No approximate sampling or bounding-box answer substitutes
-for a refused calculation.
+Above 4,096 combinations, a bounding volume hierarchy excludes pairs whose
+conservative lower bound is beyond the best measured distance. Equal minima
+use original triangle order. Each query allows 250,000 exact triangle tests
+and 2,000,000 bound visits. Dense inputs may exhaust these budgets. An
+incomplete search returns an error without a partial minimum. Existing
+layout and import limits still apply.
 
 Unreferenced vertices do not participate. Existing importer rejection of invalid
 or degenerate source faces and transform rejection of triangles collapsed by
