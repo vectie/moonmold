@@ -2,6 +2,7 @@ import { surface, occurrence, digest } from "./document.mjs";
 import { GROUP, alternatives } from "./proposals.mjs";
 export { GROUP, alternatives };
 const axes = ["x", "y", "z"];
+import { retainTrial, selectTrial } from "./reuse.mjs";
 import { candidate } from "./review.mjs";
 import { closedBox } from "../../../geometry/proximity.mjs";
 import { role } from "./datums.mjs";
@@ -11,7 +12,12 @@ export function selectionActions(choice, reason = "") {
   if (!choice.record) return [...choice.edits, { kind: "decision", id, value }];
   return [
     ...choice.edits,
-    { kind: "choice", id, ...choice.record, reason: reason.trim() },
+    selectTrial(choice, {
+      kind: "choice",
+      id,
+      ...choice.record,
+      reason: reason.trim(),
+    }),
   ];
 }
 // The three translations are exact only for boxes separated on a single world axis.
@@ -84,6 +90,11 @@ export async function compare(doc, view, input, options) {
         })),
         targets: result.targets,
       });
+      retainTrial(
+        rows.at(-1),
+        result.next.log.observations ?? [],
+        result.next.log.head,
+      );
     } catch (error) {
       options.signal?.throwIfAborted();
       rows.push({ ...choice, error: error.message });

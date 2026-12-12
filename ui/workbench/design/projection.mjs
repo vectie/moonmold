@@ -1,3 +1,4 @@
+import { MeshCache } from "./reuse.mjs";
 import { definitions, digest } from "./document.mjs";
 import { overview, transform } from "./overview.mjs";
 const coordinates = (v) => [v.x, v.y, v.z];
@@ -29,6 +30,7 @@ function place(local, frame) {
 
 export async function project(state, previous, send = post, focus = []) {
   const { request, ids, profile } = state;
+  if (previous?.sourceHash !== state.sourceHash) previous = null;
   if (state.type === "reference")
     return projectReference(state, previous, send);
   const defs = definitions(state),
@@ -40,6 +42,9 @@ export async function project(state, previous, send = post, focus = []) {
     (ids.length > 32 ||
       defs.size > 32 ||
       JSON.stringify(request).length > 350000);
+  const cache = large
+    ? (previous?.cache ?? new MeshCache(state.sourceHash))
+    : undefined;
   const detail = new Set(
     focus.map((id) => request.assembly.instances[ids.indexOf(id)]?.part),
   );
@@ -53,7 +58,11 @@ export async function project(state, previous, send = post, focus = []) {
     keys.set(name, key);
     if (previous?.local.get(name)?.key === key)
       local.set(name, previous.local.get(name));
-    else if (!large || detail.has(name)) requested.push(name);
+    else if (!large || detail.has(name)) {
+      const cached = cache?.get(name, key);
+      if (cached) local.set(name, cached);
+      else requested.push(name);
+    }
   }
   if (profile) {
     if (requested.length) {
@@ -91,7 +100,10 @@ export async function project(state, previous, send = post, focus = []) {
           ? prior
           : { ...overview(def.shape), key: keys.get(name) },
       );
-      if (!detail.has(name)) local.delete(name);
+      if (!detail.has(name)) {
+        if (local.has(name)) cache.put(name, local.get(name));
+        local.delete(name);
+      }
     }
   let total = 0;
   for (const [i, instance] of request.assembly.instances.entries()) {
@@ -121,9 +133,11 @@ export async function project(state, previous, send = post, focus = []) {
         previous.world.get(id) === world.get(id),
     )
   )
-    return { ...previous, local, lightweight, requested };
+    return { ...previous, local, lightweight, requested, cache };
   return {
     scene: placedScene(world, ids),
+    sourceHash: state.sourceHash,
+    cache,
     local,
     world,
     requested,
@@ -186,7 +200,13 @@ async function projectReference(state, previous, send) {
         .map((face) => face.map((k) => k - a.start)),
     });
   }
-  return { scene, world, requested: [], large: false };
+  return {
+    scene,
+    world,
+    requested: [],
+    large: false,
+    sourceHash: state.sourceHash,
+  };
 }
 
 export function activeSource(state) {

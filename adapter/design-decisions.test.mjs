@@ -256,3 +256,98 @@ test("revision 128 continues with the original identity, scoped evidence and com
   assert.equal(other.state.checks.length, 0);
   assert.equal(other.state.features.length, 0);
 });
+
+import { MeshCache } from "../ui/workbench/design/reuse.mjs";
+test("choosing a compared edit revalidates the batch without repeating searches, serialized rows cannot inject measurements", async () => {
+  let { doc, view } = await desk();
+  for (const id of ["i2", "i3"])
+    doc = (
+      await inspect(
+        doc,
+        view,
+        { ...goal, id, other: "i4", purpose: "observe", minimum: 0 },
+        options,
+      )
+    ).doc;
+  let searches = 0,
+    validations = 0;
+  const counted = {
+    send(...args) {
+      validations++;
+      return send(...args);
+    },
+    run(...args) {
+      searches++;
+      return run(...args);
+    },
+  };
+  const rows = await compare(doc, view, gapOptions(doc, view, goal), counted);
+  assert.equal(searches, 7);
+  const next = await candidate(
+    doc,
+    view,
+    selectionActions(rows[2], "Nominal"),
+    counted,
+  );
+  assert.equal(searches, 7);
+  assert.equal(validations, 4);
+  assert.ok(
+    next.next.reviews.every(
+      (r) => r.report.compared_at?.proposal_sha256 === rows[2].record.sha256,
+    ),
+  );
+  const saved = await openDesign(JSON.stringify(next.next.log));
+  assert.equal(
+    entryFor((await review(saved, next.p)).doc, goal).report.result.distance_mm,
+    70,
+  );
+  await candidate(
+    doc,
+    view,
+    selectionActions(structuredClone(rows[2])),
+    counted,
+  );
+  assert.equal(searches, 10);
+  const changed = await project(doc.state, null, send);
+  changed.world.get("i2").local.vertices[0][0] += 0.1;
+  await candidate(doc, changed, selectionActions(rows[2]), counted);
+  // Both occurrences use this one local definition. All three pairs change.
+  assert.equal(changed.world.get("i2").local, changed.world.get("i3").local);
+  assert.equal(searches, 13);
+});
+test("mesh retention obeys byte limits, recency and shape identity", () => {
+  const item = { key: "a", vertices: [[1, 2, 3]], triangles: [[0, 0, 0]] };
+  const bytes = new TextEncoder().encode(JSON.stringify(item)).length;
+  const cache = new MeshCache("source", bytes * 2);
+  for (const key of ["a", "b"]) cache.put(key, item);
+  assert.deepEqual(cache.get("a", "a"), item);
+  cache.put("c", item);
+  assert.equal(cache.bytes, bytes * 2);
+  assert.equal(cache.get("b", "a"), undefined);
+  assert.equal(cache.get("a", "different"), undefined);
+  cache.put("d", { ...item, key: "a".repeat(512) });
+  assert.equal(cache.get("d", item.key), undefined);
+  assert.equal(cache.bytes, bytes);
+});
+test("switching focus retains exact detail, changing a definition or replacing the source requires projection", async () => {
+  const batch = JSON.parse(source);
+  while (batch.assembly.instances.length < 33)
+    batch.assembly.instances.push(batch.assembly.instances[3]);
+  const { state } = await openDesign(JSON.stringify(batch));
+  const a = await project(state, null, send, ["i1"]);
+  const b = await project(state, a, send, ["i2"]);
+  assert.ok(b.world.get("i1").local.overview);
+  const again = await project(state, b, send, ["i1"]);
+  assert.deepEqual(again.requested, []);
+  assert.deepEqual(again.world.get("i1").vertices, a.world.get("i1").vertices);
+  const edited = structuredClone(state);
+  edited.request.parts[0].shape[1]++;
+  assert.deepEqual((await project(edited, b, send, ["i1"])).requested, [
+    "deck",
+  ]);
+  const other = await openDesign(JSON.stringify(batch, null, 2));
+  assert.deepEqual(
+    (await project(other.state, again, send, ["i1"])).requested,
+    ["deck"],
+  );
+});

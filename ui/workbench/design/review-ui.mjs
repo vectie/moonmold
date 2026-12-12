@@ -110,6 +110,12 @@ export function outcome(parent, row, before) {
     block.dataset.state ??= "unknown";
   }
   if (check.purpose === "contact") element(block, "div", fieldName(r.finding));
+  if (report.compared_at)
+    element(
+      block,
+      "small",
+      l("Verified comparison reused", "已核验并复用方案测量"),
+    );
   if (report.reused_from)
     element(
       block,

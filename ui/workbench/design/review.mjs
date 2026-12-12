@@ -1,3 +1,4 @@
+import { trialFor } from "./reuse.mjs";
 import { coverage } from "./coverage.mjs";
 import { directional, role } from "./datums.mjs";
 import {
@@ -51,6 +52,7 @@ async function recover(doc, view, check, entries) {
   const options = entries.filter(
     ({ observation: o }) =>
       o.policy === policy &&
+      o.source_sha256 === doc.log.source_sha256 &&
       o.check &&
       checkKey(o.check) === checkKey(check) &&
       same(o.roles, scope(doc.state, check)),
@@ -83,7 +85,7 @@ async function recover(doc, view, check, entries) {
 export async function review(
   doc,
   view,
-  { run, send, targets = [], force = false, signal } = {},
+  { run, send, targets = [], force = false, signal, trial } = {},
 ) {
   const observations = [...(doc.log.observations ?? [])],
     reviews = [];
@@ -113,15 +115,27 @@ export async function review(
       if (!wanted || !force)
         row.report = await recover(doc, detailed, check, observations);
       if (!wanted || row.report) continue;
-      if (remaining-- <= 0)
+      const matched =
+        trial && !force && (await recover(doc, detailed, check, trial.entries));
+      if (!matched && remaining-- <= 0)
         throw Error("Preview limit reached. Inspect this pair separately.");
       signal?.throwIfAborted();
       const result =
-        check.kind === "axisGap"
+        matched?.result ??
+        (check.kind === "axisGap"
           ? directional(doc.state, detailed, check)
-          : await run(detailed, check);
+          : await run(detailed, check));
       signal?.throwIfAborted();
       const report = {
+        ...(matched
+          ? {
+              compared_at: {
+                ...matched.reused_from,
+                index: trial.index,
+                proposal_sha256: trial.proposal_sha256,
+              },
+            }
+          : {}),
         ...(await inspectionReport(doc, detailed, check, result)),
         ...(check.kind === "axisGap"
           ? {
@@ -168,7 +182,11 @@ export async function candidate(doc, view, actions, options) {
     ? { ...view, requested: [] }
     : await project(next.state, view, options.send, focus);
   options.signal?.throwIfAborted();
-  const reviewed = await review(next, p, { ...options, targets });
+  const reviewed = await review(next, p, {
+    ...options,
+    targets,
+    trial: trialFor(actions),
+  });
   const before = [];
   for (const check of actions.filter((a) => a.kind === "measure")) {
     // This disposable inspection provides the comparison only. It never
