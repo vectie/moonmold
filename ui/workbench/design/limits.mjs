@@ -1,13 +1,5 @@
-// Distance to the nearest hard boundary. Nominal preference never changes it.
-export function limits(c, value) {
-  const lower = value - c.minimum,
-    upper = c.kind === "range" ? c.maximum - value : Infinity;
-  return {
-    margin: Math.min(lower, upper),
-    above: upper < 0,
-    offset: c.preferred == null ? null : value - c.preferred,
-  };
-}
+import { limits } from "../../../geometry/criteria.mjs";
+export { limits };
 // Four translations of two verified boxes on their single separating axis.
 // At or past contact the separated-box distance formula no longer applies.
 export function study(span, c, shift) {

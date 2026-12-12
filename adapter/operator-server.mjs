@@ -991,7 +991,7 @@ export function createOperatorServer({
         sendJson(response, 200, composeReferenceLayout(await bodyJson(request, LAYOUT_MAX_FILE_BYTES)));
       } else if (request.method === "GET" && ["/", "/reference-layout"].includes(url.pathname)) {
         await serveStatic(response, path.join(REPO, "ui/reference-layout"), "/");
-      } else if (request.method === "GET" && ["/geometry/inspect.mjs","/geometry/triangles.mjs","/geometry/proximity.mjs"].includes(url.pathname)) {
+      } else if (request.method === "GET" && ["/geometry/criteria.mjs","/geometry/inspect.mjs","/geometry/triangles.mjs","/geometry/proximity.mjs"].includes(url.pathname)) {
         await serveStatic(response, REPO, url.pathname);
       } else if (request.method === "GET" && url.pathname === "/workbench/design/habitat-a.json") {
         await serveStatic(response, path.join(REPO, "fixtures"), "/habitat-a.json");

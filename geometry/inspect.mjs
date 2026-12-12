@@ -1,3 +1,4 @@
+import { verdict, meshPrecision } from "./criteria.mjs";
 import { nearest, solidRelation } from "./proximity.mjs";
 
 export function inspectSurfaces(a, b, check) {
@@ -17,18 +18,23 @@ export function inspectSurfaces(a, b, check) {
 
 export function interpret(result, check) {
   const { distance_mm: distance, relation } = result;
+  const { assessment: prior, ...measurement } = result;
   let finding = "observed";
   if (check.purpose === "clearance") {
-    if (distance < check.minimum) finding = "below minimum";
-    else if (check.kind === "range" && distance > check.maximum)
-      finding = "above maximum";
-    else if (relation === "unknown")
-      finding = "surface minimum met · solid relation unknown";
-    else
-      finding =
-        relation === "separated"
-          ? "meets minimum"
-          : "check solid overlap or contact";
+    const precision = meshPrecision(
+      distance,
+      result.a.point,
+      result.b.point,
+      relation === "separated",
+    );
+    const decision = verdict(check, distance, precision);
+    if (decision.assessment.status === "within") {
+      if (relation === "unknown")
+        decision.finding = "surface minimum met · solid relation unknown";
+      else if (relation !== "separated")
+        decision.finding = "check solid overlap or contact";
+    }
+    return { ...measurement, ...decision };
   }
   if (check.purpose === "contact") {
     finding =
@@ -40,5 +46,5 @@ export function interpret(result, check) {
             ? "contact or crossing unresolved"
             : "overlap";
   }
-  return { ...result, finding };
+  return { ...measurement, finding };
 }

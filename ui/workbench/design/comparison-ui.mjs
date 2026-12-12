@@ -9,7 +9,7 @@ import {
   fieldName,
   number,
 } from "./controls.mjs";
-import { limits } from "./limits.mjs";
+
 import {
   pair,
   summary,
@@ -99,7 +99,7 @@ export function comparisonPanel(panel, doc, comparison, preview, cancel) {
       const miss =
         r &&
         row.check.purpose === "clearance" &&
-        limits(row.check, r.distance_mm).margin < 0;
+        r.assessment.status !== "within";
       const label =
         pair(row.check) +
         (row.check.purpose === "clearance"
@@ -114,8 +114,14 @@ export function comparisonPanel(panel, doc, comparison, preview, cancel) {
         (row.check.purpose === "contact" && r.finding !== "touching")
       )
         line.classList.add("d-warning");
-      if (r && row.check.purpose === "clearance") {
-        const { margin, offset } = limits(row.check, r.distance_mm);
+      if (r?.assessment?.status === "uncertain")
+        element(
+          block,
+          "small",
+          l("Numeric boundary unresolved", "数值精度不足，临界值未判定"),
+        );
+      else if (r && row.check.purpose === "clearance") {
+        const { margin, offset } = r.assessment;
         element(
           block,
           "small",

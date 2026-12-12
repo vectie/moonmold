@@ -72,6 +72,7 @@ const zh = {
   "b-contains-a": "B 包含 A",
   overlap: "重叠",
   coincident: "重合",
+  "numeric boundary unresolved": "数值精度不足，临界值未判定",
   "above maximum": "高于最大值",
   "below minimum": "低于最小值",
   "surface minimum met · solid relation unknown":
@@ -343,6 +344,23 @@ export function inspectPanel(panel, doc, id, report, measure, view, compare) {
       );
     }
     element(output, "p", l(r.finding, zh[r.finding]));
+    if (r.assessment?.status === "uncertain")
+      element(
+        output,
+        "p",
+        l("Roundoff estimate · ", "舍入误差估计 · ") +
+          number(r.assessment.uncertainty_mm) +
+          " mm",
+      );
+    if (report.reinterpreted_from)
+      element(
+        output,
+        "p",
+        l(
+          "Current policy reapplied to earlier measurement",
+          "已按当前规则重新判读旧测量",
+        ),
+      );
     if (report.reused_from)
       element(
         output,

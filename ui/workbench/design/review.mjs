@@ -15,7 +15,8 @@ import { inputIdentities, inspectionReport, project } from "./projection.mjs";
 import { interpret } from "../../../geometry/inspect.mjs";
 
 // One receipt records one computation. Reinterpretation never rewrites its origin.
-const policy = "placed-binary64-bvh-v1";
+import { POLICY as policy } from "../../../geometry/criteria.mjs";
+const previousPolicy = "placed-binary64-bvh-v1";
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export const entryFor = (doc, c) =>
   doc.reviews?.find((row) => checkKey(row.check) === checkKey(c));
@@ -51,7 +52,7 @@ function scope(state, c) {
 async function recover(doc, view, check, entries) {
   const options = entries.filter(
     ({ observation: o }) =>
-      o.policy === policy &&
+      (o.policy === policy || o.policy === previousPolicy) &&
       o.source_sha256 === doc.log.source_sha256 &&
       o.check &&
       checkKey(o.check) === checkKey(check) &&
@@ -61,6 +62,7 @@ async function recover(doc, view, check, entries) {
   const inputs = await inputIdentities(view, check);
   for (const { observation: o, sha256 } of options.reverse()) {
     if (!same(inputs, o.inputs)) continue;
+    if (o.policy !== policy && check.kind === "axisGap") continue;
     if (check.kind === "axisGap") {
       if (
         !same(o.check, check) ||
@@ -70,11 +72,25 @@ async function recover(doc, view, check, entries) {
     } else if (!validResult(view, check, o.result)) continue;
     const report = {
       ...o,
+      policy,
+      ...(o.policy !== policy
+        ? {
+            reinterpreted_from: {
+              policy: o.policy,
+              finding: o.result.finding,
+              sha256,
+            },
+          }
+        : {}),
       check,
       revision: doc.log.head,
       result: check.kind === "axisGap" ? o.result : interpret(o.result, check),
     };
-    if (o.revision !== report.revision || !same(o.check, check))
+    if (
+      o.policy !== policy ||
+      o.revision !== report.revision ||
+      !same(o.check, check)
+    )
       report.reused_from = { revision: o.revision, sha256 };
     return report;
   }

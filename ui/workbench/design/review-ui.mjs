@@ -1,5 +1,5 @@
 import { choiceLabel } from "./proposals.mjs";
-import { limits, study } from "./limits.mjs";
+import { study } from "./limits.mjs";
 import { occurrence, definitions, parameters } from "./document.mjs";
 import { entryFor, reverseGoal } from "./review.mjs";
 import {
@@ -38,6 +38,8 @@ export function summary(row) {
         : l("Measurement needed", "需要测量");
   const { result, reused_from } = row.report;
   const text = number(result.distance_mm) + " mm";
+  if (result.assessment?.status === "uncertain")
+    return text + l(" · unresolved", " · 未判定");
   return text + (reused_from ? l(" · reused", " · 已复用") : "");
 }
 export function outcome(parent, row, before) {
@@ -70,8 +72,18 @@ export function outcome(parent, row, before) {
       l("Represented surfaces only · ", "仅限所示表面 · ") +
         report.roles.map(fieldName).join(" / "),
     );
-  if (check.purpose === "clearance") {
-    const { margin: delta, above, offset } = limits(check, r.distance_mm);
+  if (r.assessment?.status === "uncertain") {
+    block.dataset.state = "unknown";
+    element(
+      block,
+      "div",
+      l("Numeric boundary unresolved", "数值精度不足，临界值未判定") +
+        " · ±" +
+        number(r.assessment.uncertainty_mm) +
+        " mm",
+    );
+  } else if (check.purpose === "clearance") {
+    const { margin: delta, above, offset } = r.assessment;
     element(
       block,
       "div",

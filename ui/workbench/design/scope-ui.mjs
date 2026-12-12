@@ -1,5 +1,5 @@
 import { local as l, element, field, select, fieldName } from "./controls.mjs";
-import { role, planeAxes } from "./datums.mjs";
+import { role, planeAxes, placedDatum } from "./datums.mjs";
 export const axes = ["x", "y", "z"].map((k) => [k, k.toUpperCase()]);
 export function readRect(input) {
   if (!input.value.trim()) return [];
@@ -41,15 +41,16 @@ export function scopeFields(group, state, id) {
   for (const [axis, d] of Object.entries(state.datums[id] ?? {})) {
     const origin =
       state.request.assembly.instances[state.ids.indexOf(id)].frame.origin;
+    let coordinate;
+    try {
+      coordinate = placedDatum(d, origin, axis).level + " mm";
+    } catch {
+      coordinate = l("Redefine datum", "请重新定义基准面");
+    }
     element(
       details,
       "p",
-      d.name +
-        " · " +
-        axis.toUpperCase() +
-        " = " +
-        (d.level + (origin[axis] - d.origin[axis])) +
-        " mm",
+      d.name + " · " + axis.toUpperCase() + " = " + coordinate,
     );
   }
   const add = field(

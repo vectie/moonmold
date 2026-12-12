@@ -1,3 +1,9 @@
+import {
+  ticks,
+  mm,
+  verdict,
+  meshPrecision,
+} from "../../../geometry/criteria.mjs";
 import { closedBox } from "../../../geometry/proximity.mjs";
 const verifiedBoxes = new WeakMap();
 export function verifiedBox(p) {
@@ -31,6 +37,16 @@ export function role(state, id) {
         : "model")
   );
 }
+export function placedDatum(datum, origin, axis) {
+  const uv = planeAxes(axis);
+  const coordinate = (v, k) =>
+    mm(ticks(v) + ticks(origin[k] - datum.origin[k], true));
+  return {
+    name: datum.name,
+    level: coordinate(datum.level, axis),
+    extent: datum.extent.map((v, i) => coordinate(v, uv[i % 2])),
+  };
+}
 function plane(state, view, c, id, side) {
   const uv = planeAxes(c.axis);
   if (c.basis === "nominal") {
@@ -38,12 +54,7 @@ function plane(state, view, c, id, side) {
     if (!datum) throw Error("Missing nominal datum · " + id);
     const { origin } =
       state.request.assembly.instances[state.ids.indexOf(id)].frame;
-    const shift = (k) => origin[k] - datum.origin[k];
-    return {
-      name: datum.name,
-      level: datum.level + shift(c.axis),
-      extent: datum.extent.map((v, i) => v + shift(uv[i % 2])),
-    };
+    return placedDatum(datum, origin, c.axis);
   }
   if (role(state, id) !== "model") throw Error("Full model required · " + id);
   const p = view.world.get(id);
@@ -69,7 +80,13 @@ export function directional(state, view, c) {
       )
     )
       throw Error("Footprint exceeds datum coverage · " + p.name);
-  const distance_mm = b.level - a.level;
+  const nominal = c.basis === "nominal";
+  const distance_mm = nominal
+    ? mm(ticks(b.level) - ticks(a.level))
+    : b.level - a.level;
+  const error = nominal
+    ? 0
+    : meshPrecision(Math.abs(distance_mm), [a.level], [b.level], true);
   if (!Number.isFinite(distance_mm)) throw Error("Invalid datum separation");
   return {
     distance_mm,
@@ -77,6 +94,6 @@ export function directional(state, view, c) {
     axis: c.axis,
     footprint: c.footprint,
     basis: c.basis,
-    finding: distance_mm < c.minimum ? "below minimum" : "meets minimum",
+    ...verdict(c, distance_mm, error),
   };
 }
