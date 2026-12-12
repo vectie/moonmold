@@ -2,7 +2,8 @@ import { GROUP } from "./alternatives.mjs";
 import { featureEditor } from "./features.mjs";
 import { scopeFields } from "./scope-ui.mjs";
 import { definitions, occurrence, impacts, proposal } from "./document.mjs";
-import { reviewList } from "./review-ui.mjs";
+import { choiceLabel } from "./proposals.mjs";
+import { reviewList, goalText } from "./review-ui.mjs";
 import { recipe, activeSource } from "./projection.mjs";
 import {
   local as l,
@@ -272,7 +273,43 @@ export function editPanel(panel, doc, id, view, preview, load, alert, compare) {
   return dirty;
 }
 
-export function historyPanel(panel, doc, original, restore) {
+function decisionHistory(parent, log) {
+  for (const chapter of [...(log.chapters ?? []), log])
+    for (const row of chapter.changes)
+      for (const a of row.actions) {
+        if (a.kind === "decision") element(parent, "p", a.value);
+        if (a.kind !== "choice") continue;
+        const box = element(parent, "details");
+        element(box, "summary", choiceLabel(a));
+        element(
+          box,
+          "p",
+          l(
+            "Compared distances at the parent revision · mm. A dash means unavailable.",
+            "当时比较的距离 · mm。横线表示无法取得结果。",
+          ),
+        );
+        const names = [
+          l("Original", "原版"),
+          ...a.proposal.alternatives.map((x) => x.name),
+        ];
+        a.checks.forEach((c, i) => {
+          element(box, "p", goalText(c));
+          names.forEach((name, j) => {
+            const line = element(box, "div", undefined, "d-comparison");
+            element(line, "span", name);
+            const value = a.values[j][i];
+            element(line, "strong", value === null ? "—" : number(value));
+          });
+        });
+        element(box, "p", l("Parent", "父版本") + " · " + row.parent);
+        element(box, "p", "SHA-256 · " + a.sha256);
+        button(box, l("Download compared proposals", "下载当时的方案"), () =>
+          download("compared-" + row.parent.slice(0, 10) + ".json", a.proposal),
+        );
+      }
+}
+export function historyPanel(panel, doc, original, restore, continueHistory) {
   const block = section(panel),
     { log, state } = doc;
   element(block, "h3", l("Changes from original", "与原版比较"));
@@ -280,13 +317,53 @@ export function historyPanel(panel, doc, original, restore) {
   reviewList(block, doc);
   if (state.decisions.length) {
     element(block, "h3", l("Choices", "方案记录"));
-    for (const text of state.decisions) element(block, "p", text);
+    decisionHistory(block, log);
   }
   button(block, l("Download original", "下载原版"), () =>
     download(state.request.project + ".original.json", log.source),
   );
   const history = section(panel);
-  element(history, "h3", l("Local revisions", "本地修订"));
+  element(
+    history,
+    "h3",
+    l("Local revisions", "本地修订") + " · " + log.changes.length + "/128",
+  );
+  if (log.chapters?.length) {
+    const past = element(history, "details");
+    element(
+      past,
+      "summary",
+      l("Previous chapters", "历史章节") + " · " + log.chapters.length,
+    );
+    for (const [i, part] of log.chapters.entries())
+      element(
+        past,
+        "p",
+        l("Chapter ", "章节 ") +
+          (i + 1) +
+          " · " +
+          part.changes.length +
+          l(
+            " edits · previous design SHA-256 ",
+            " 次修订 · 上一设计 SHA-256 ",
+          ) +
+          part.previous,
+      );
+  }
+  if (log.changes.length && (log.chapters?.length ?? 0) < 32) {
+    const start = element(history, "details");
+    start.open = log.changes.length >= 128;
+    element(start, "summary", l("Continue in a new chapter", "在新章节继续"));
+    element(
+      start,
+      "p",
+      l(
+        "Keep the earlier journal, checks and choices. Undo starts here. Save a copy to keep the earlier undo history separately.",
+        "保留此前的记录、检查和选择。撤销从新章节开始。如需单独回退旧版本，请先保存副本。",
+      ),
+    );
+    button(start, l("Start chapter", "开启新章节"), continueHistory);
+  }
   for (let i = log.changes.length; i >= 0; i--) {
     const change = log.changes[i - 1];
     const b = button(
@@ -296,7 +373,9 @@ export function historyPanel(panel, doc, original, restore) {
             i +
             " · " +
             change.actions.map((a) => a.id + " " + fieldName(a.kind)).join(", ")
-        : l("Original", "原版"),
+        : log.chapters?.length
+          ? l("Chapter start", "章节起点")
+          : l("Original", "原版"),
       () => restore(i),
     );
     b.disabled = i === log.changes.length;
@@ -308,7 +387,11 @@ export function historyPanel(panel, doc, original, restore) {
   element(
     refs,
     "p",
-    l("Parent", "父版本") + " · " + (log.changes.at(-1)?.parent || "—"),
+    l("Parent", "父版本") +
+      " · " +
+      (log.changes.at(-1)?.parent ??
+        log.chapters?.at(-1)?.changes.at(-1).digest ??
+        "—"),
   );
   element(refs, "p", l("Current", "当前") + " · " + log.head);
 }

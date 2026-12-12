@@ -144,7 +144,11 @@ test("a preferred value guides the move without changing the inclusive interval 
   assert.deepEqual(saved.state.checks, [exact]);
   await assert.rejects(
     openDesign(
-      JSON.stringify({ ...fixed.log, schema: "moonmold.editable-design.v2" }),
+      JSON.stringify({
+        ...fixed.log,
+        chapters: undefined,
+        schema: "moonmold.editable-design.v2",
+      }),
     ),
     /v3/,
   );
@@ -177,4 +181,78 @@ test("a preferred value guides the move without changing the inclusive interval 
   assert.ok(study(c, goal, 50).some((x) => x.gap === null));
   assert.equal(study(undefined, goal, 1), undefined);
   assert.equal(doc.log.changes.length, 1);
+});
+
+import { continueDesign, digest } from "../ui/workbench/design/document.mjs";
+test("revision 128 continues with the original identity, scoped evidence and compared alternatives", async () => {
+  const { doc, view } = await desk();
+  const input = gapOptions(doc, view, goal);
+  const rows = await compare(doc, view, input, options);
+  const actions = selectionActions(rows[2], "Nominal 70 and equal sides");
+  const chosen = await candidate(doc, view, actions, options);
+  const bad = structuredClone(actions);
+  bad[0].value += 1;
+  await assert.rejects(revise(doc, bad, doc.log.head), /match/);
+  const altered = structuredClone(actions);
+  altered.at(-1).proposal.alternatives[0].name = "Other";
+  await assert.rejects(revise(doc, altered, doc.log.head), /digest/);
+  const labels = [
+    { kind: "feature", id: "i2", field: 0, value: "Leg width" },
+    { kind: "role", id: "i4", value: "outline" },
+    {
+      kind: "datum",
+      id: "i2",
+      axis: "z",
+      level: 24,
+      name: "Top",
+      extent: [7, 5, 15, 55],
+    },
+    { kind: "reorder", id: "i2", field: "position", value: 0 },
+  ];
+  let last = await revise(chosen.next, labels, chosen.next.log.head);
+  while (last.log.changes.length < 128)
+    last = await revise(
+      last,
+      [
+        {
+          kind: "inventory",
+          id: "i2",
+          field: "quantity",
+          value: 2 + (last.log.changes.length % 2),
+        },
+      ],
+      last.log.head,
+    );
+  await assert.rejects(revise(last, [move], last.log.head), /chapter/);
+  const resumed = await continueDesign(last);
+  assert.deepEqual(resumed.state, last.state);
+  assert.equal(resumed.log.changes.length, 0);
+  assert.equal(
+    resumed.log.chapters[0].previous,
+    await digest(JSON.stringify(last.log)),
+  );
+  const choice = resumed.log.chapters[0].changes[1].actions.at(-1);
+  assert.deepEqual(choice.proposal, input);
+  assert.deepEqual(choice.values, [[72], [70], [70], [70]]);
+  assert.equal(choice.index, 2);
+  const current = await review(
+    resumed,
+    await project(resumed.state, null, send),
+  );
+  assert.equal(entryFor(current.doc, goal).report.result.distance_mm, 70);
+  const edited = await candidate(current.doc, current.view, [move], options);
+  const reopened = await openDesign(JSON.stringify(edited.next.log));
+  assert.deepEqual(reopened.state.decisions, [
+    "Split equally · Nominal 70 and equal sides",
+  ]);
+  assert.deepEqual((await restore(reopened)).state, last.state);
+  const broken = structuredClone(edited.next.log);
+  broken.chapters[0].ids.reverse();
+  await assert.rejects(openDesign(JSON.stringify(broken)), /mapping/);
+  const changed = structuredClone(edited.next.log);
+  changed.chapters[0].previous = "0".repeat(64);
+  await assert.rejects(openDesign(JSON.stringify(changed)), /digest/);
+  const other = await openDesign(JSON.stringify(resumed.state.request));
+  assert.equal(other.state.checks.length, 0);
+  assert.equal(other.state.features.length, 0);
 });

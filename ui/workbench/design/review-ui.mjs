@@ -1,3 +1,4 @@
+import { choiceLabel } from "./proposals.mjs";
 import { limits, study } from "./limits.mjs";
 import { occurrence, definitions, parameters } from "./document.mjs";
 import { entryFor, reverseGoal } from "./review.mjs";
@@ -174,6 +175,9 @@ export function actionList(block, doc, next) {
           fieldName(parameters(doc.state, def)[a.field].label) +
           " → " +
           (a.value || l("Remove name", "移除名称"));
+        break;
+      case "choice":
+        text = choiceLabel(a);
         break;
       case "decision":
         text = a.value;

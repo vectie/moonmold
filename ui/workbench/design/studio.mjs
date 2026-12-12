@@ -1,7 +1,12 @@
 import { compare } from "./alternatives.mjs";
 import { comparisonPanel } from "./comparison-ui.mjs";
 import { SolidViewer, partPalette } from "../solid-viewer.mjs";
-import { openDesign, restore, occurrence } from "./document.mjs";
+import {
+  continueDesign,
+  openDesign,
+  restore,
+  occurrence,
+} from "./document.mjs";
 import { post, project, placedScene } from "./projection.mjs";
 import {
   local as l,
@@ -112,7 +117,7 @@ export async function openStudio(text) {
   lock(true);
   try {
     doc = await openDesign(text);
-    source = (await restore(doc)).state;
+    source = (await openDesign(doc.log.source)).state;
     projection = await project(doc.state);
     doc = (await review(doc, projection)).doc;
     saved = identity();
@@ -343,6 +348,13 @@ export async function openStudio(text) {
     });
   }
   const compareOptions = (input) => preview([], input);
+  function continueHistory() {
+    action(async () => {
+      const next = await continueDesign(doc);
+      const checked = await review(next, projection);
+      apply(checked.doc, projection);
+    });
+  }
   function jump(count) {
     if (!discard()) return;
     action(async () => {
@@ -418,12 +430,17 @@ export async function openStudio(text) {
     get("revision").textContent = "r" + r + " · " + doc.log.head.slice(0, 10);
     get("status").textContent = reviewing
       ? l("Preview only · apply or cancel", "预览中 · 应用或取消")
-      : identity() === saved
-        ? l("Local design · digital review only", "本地设计 · 仅数字审查")
-        : l(
-            "Unsaved local revision · no review inherited",
-            "本地修订未保存 · 不继承原评审",
-          );
+      : r >= 128
+        ? l(
+            "Revision limit · start a chapter in Changes",
+            "修订已满，请在变更中开启新章节",
+          )
+        : identity() === saved
+          ? l("Local design · digital review only", "本地设计 · 仅数字审查")
+          : l(
+              "Unsaved local revision · no review inherited",
+              "本地修订未保存 · 不继承原评审",
+            );
     for (const [key, b] of tabs) {
       b.disabled = !!draft || !!comparison;
       b.setAttribute("aria-pressed", String(mode === key));
@@ -495,7 +512,8 @@ export async function openStudio(text) {
         (msg) => notice(msg, true),
         compareOptions,
       );
-    else if (mode === "history") historyPanel(panel, doc, source, jump);
+    else if (mode === "history")
+      historyPanel(panel, doc, source, jump, continueHistory);
     else {
       inspectPanel(
         panel,

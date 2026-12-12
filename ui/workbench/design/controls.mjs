@@ -33,6 +33,8 @@ const terms = {
   unspecified: "未指定",
   feature: "命名尺寸",
   variant: "单件变体",
+  range: "允许区间",
+  choice: "方案选择",
   decision: "方案选择",
   role: "几何用途",
   datum: "基准面",
