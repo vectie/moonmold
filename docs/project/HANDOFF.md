@@ -1,5 +1,22 @@
 # Working notes
 
+## Decision workflow · 2026-12-13
+
+- [Implementation and acceptance](DECISION_PLAN.md) supersedes the baseline
+  immediately below. Preserve literal v1/v2 replay. Protect requirements
+  at the point of observation. A named directional gap keeps its own scope.
+- A saved design carries the original source, archived chapters and active
+  rows. Restore zero means the current chapter start. To compare against
+  the original, open the original source. Batch export still omits intent.
+- A local definition can supply several occurrences. Changing a shared leg
+  mesh invalidates both side distances and the span. Reuse comparisons
+  only after checking the detailed placed inputs. Historical numbers in
+  the choice record are explanatory.
+- Test both leaving and returning to a part and repeating the same focus.
+  The 16 MiB limit covers encoded cached payloads. Active meshes, browser
+  memory and native jobs are separate. When temporary writes fail with
+  ENOSPC, inspect disk availability before interpreting test failures.
+
 ## Decision review at 0589b9a · 2026-12-12
 
 - [Review and reproduction](DESIGN_REVIEW_AFTER_0589B9A.md). The desk

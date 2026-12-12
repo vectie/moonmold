@@ -29,7 +29,7 @@ certification, machine control, robot control or fabrication authority.
 | Blender adapter | conditional on qualified Blender environment |
 | Current building/primitive procedure fixtures | experimental |
 | [Native CAD recipes and assemblies](NATIVE_CAD.md) | bounded digital tessellation and export |
-| [Local editable design](EDITABLE_DESIGN.md) | named dimensions, scoped variants, grouped previews, directional gaps and portable observations |
+| [Local editable design](EDITABLE_DESIGN.md) | named dimensions, scoped variants, directional gaps, explicit ranges, grouped choices, portable observations and continued histories |
 | General parametric constraints and solid collision | outside the current implementation |
 | Fabrication authorization | excluded |
 

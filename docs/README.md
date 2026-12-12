@@ -1,5 +1,7 @@
 # MoonMold documentation
 
+- [Decision plan and acceptance](project/DECISION_PLAN.md) — saved goals,
+  uncovered pairs, offset trials, continuation and reuse.
 - [Design decision review](project/DESIGN_REVIEW_AFTER_0589B9A.md) — where
   an edit loses intent, which relationships are missing and when to keep
   the current design.

@@ -43,7 +43,7 @@ or **Open design**. The existing reference tools remain available. Use
 | Native shape v1 | Editable scalar dimensions and one local placement | Exporting the recipe alone omits placement. The CLI's legacy shape alias is also read when it has a part name. |
 | Extrusion v1 or v2 | Height, outline, cutout if present and local translation | Save the design for both pose and recipe. Retain any original drawing separately. |
 | Reference layout v1 | Embedded sources, existing transforms and translation edits | Use **Export → Continue in design** from the layout. A derived OBJ may identify a recipe by digest only. Open the source recipe for shape edits. |
-| Editable design v1 or v2 | Original input and ordered operations | Opening checks the source, parent chain, action digests and current head, then projects the result. |
+| Editable design v1, v2 or v3 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
 
 **Continue in design** from the profile editor starts with the current
 extrusion recipe. Both bridges start independent local histories. Back returns
@@ -86,9 +86,40 @@ For example, declare two Z planes at 11.5 and 14.6 with coverage
 A wider footprint beyond either boundary gives an unresolved check. A wire
 or cropped section alone can never establish this nominal result.
 
-Reversed surface pairs ask which goal to keep. Directional checks preserve
-order and distinguish names. Repeating a named directional check on the same
-ordered pair replaces its goal. Original decisions remain in the journal.
+### Observe, change or retire a requirement
+
+On a pair with an existing requirement, choosing **Observe distance** and
+**Measure & remember** remeasures the saved requirement, even when the
+selection is reversed. The original witness order stays visible. A 68 mm
+result still shows a 2 mm miss after reopening a 70 mm minimum. Explicit
+changes to the requirement show the old and new goal. Use **Retire
+requirement** to remove a surface goal. Undo restores it. Old journals
+replay their original actions, including historical replacements.
+
+**Allowed range** uses inclusive surface-distance limits. Equal limits
+specify an exact nominal value. A preferred distance inside the interval
+guides the suggested movements. Its deviation is separate from the margin
+to the nearer limit. For 69–72 mm with a preference for 71, a 70 mm
+observation has 1 mm margin and −1 mm deviation. A threshold change can
+reinterpret the original measurement. Directional gaps keep their order,
+footprint, name and independent minimum.
+
+### Find relationships missing from a preview
+
+In a fresh example, preview moving the deck from Z24 to Z29. Expand
+**Unchecked neighbours**. The old bounds intersect both leg bounds.
+**Track intended contact** adds a saved check to this candidate and
+measures the detailed surfaces before and after. Add both legs to see
+two changes from 0 to 5 mm. The initial solid relation remains unknown.
+Cancelling drops those questions with the candidate. Applying includes
+them in the same undo step.
+
+The shortlist covers intersecting bounds before or after placement, shape
+or variant changes. It excludes already tracked pairs. It shows up to six
+suggestions and stops after 8,192 candidate pair checks. Add at most three
+contact questions in a preview within the 24-action group limit. For
+other questions use **Inspect**. This search cannot certify coverage or
+detect every crossing along a movement path.
 
 ## Edit a shared definition
 
@@ -131,14 +162,29 @@ With the example legs measured at 72 mm and a 70 mm minimum, choose
 A, B or both for full boxes separated on exactly one world axis. For the side
 effects, first save two additional surface observations from i2 and i3 to the
 space envelope i4. Compare the two moves with the equal split. X7 and X85
-leave 5 mm on each side. Only saved questions enter this comparison.
+leave 5 mm on each side. The unchanged design has 6 mm on each side and
+a 2 mm margin over the minimum. **Keep current design** exits without a
+revision. Choose the equal split only if reaching 70 mm matters. A satisfied
+minimum remains a lower bound. The proposed moves explicitly explore the
+boundary or the preferred value.
+
+**Test independent offsets** works on detailed, verified full-model boxes
+separated on a single world axis. Enter 0.25 and choose **Run trials**.
+Each row gives A and B offsets and the resulting distance. The four
+combinations reach a minimum of 71.5 mm for the original and 69.5 mm for
+the split. This uses the analytic translation of the two faces. At or
+beyond contact the trial shows unresolved. These optional local trials
+change no requirements, journal entries or manufacturing limits.
 
 Use **Download alternatives** to exchange the proposals with a reviewer or
 assistant. Import the file in **Review a proposed edit**. Each option uses the
 same current head. Edit values are absolute. Every action names its previous
 numeric value in `from`. Select an option and preview the entire edit before
 applying. The name and optional reason appear under **Changes**. Undo removes
-the group as one revision. Local generation uses geometric rules. The
+the group as one revision. Expand a recorded choice to see the distances
+at comparison time and download the parent-bound proposals. Historical
+values are for comparison only. A dash means no result was available.
+Local generation uses geometric rules. The
 workbench does not call a language model or send designs to another service.
 
 ```json
@@ -192,7 +238,7 @@ flowchart LR
 
 - `moonmold.editable-design.v1` embeds source text up to 20 MB. The initial
   head is SHA-256 of that UTF-8 text. Each row hashes UTF-8
-  `JSON.stringify([parent, actions])` in stored key order. Limit 128 rows.
+  `JSON.stringify([parent, actions])` in stored key order. Limit 128 rows per chapter.
   Digests support replay and mismatch detection. They authenticate no author.
 - Opening more than 32 definitions or placements, or a serialized native
   request longer than 350,000 characters, uses conservative display bounds.
@@ -244,5 +290,40 @@ or unavailable geometry produces no partial answer. **Measure & remember**
 allows an explicit repeat on a selected pair. Choosing a new revision never
 transfers an earlier human review or construction release.
 
-See the [intent plan](project/INTENT_PLAN.md) and [earlier assembly
+## Continue without losing the design history
+
+At 128 revisions, open **Changes → Continue in a new chapter → Start chapter**.
+This is also available earlier after an edit. Save the design. The source,
+ordered edits, occurrence identities, scoped checks, feature names, roles,
+datums and choices remain in the file. Undo and restore stop at the start
+of the current chapter. Save a copy before continuing if you want to branch
+inside the earlier chapter. A batch or recipe export alone omits this context.
+
+`moonmold.editable-design.v3` adds a flat list of up to 32 prior chapters
+to the v2 envelope. Each stores the earlier rows, ordered occurrence IDs,
+a SHA-256 of the preceding in-memory log serialized with JSON.stringify
+and a continuation digest. The digest hashes the JSON array
+`["continue-v1", parentHead, ids, previous]`. Replay verifies each chain
+and occurrence order from the same original bytes. A different import
+starts with its own identities. Evidence is still capped at 256 records
+for the whole design and requires matching inputs. No approval transfers.
+
+New range, choice and continuation records use v3. Earlier files open
+without a migration step. A new grouped choice includes the exact typed
+proposal, its JSON digest, selected index, optional reason, parent checks
+and the distance matrix in check order. The current design occupies the
+first row. Following rows match the proposal order. Selection revalidates
+the expected edits against the parent. During an open comparison only,
+the workbench may reuse matching trial results after verifying detailed
+input identities, scope and policy. A `compared_at` reference records the
+trial revision, observation digest, option and proposal digest. Loading a
+proposal or the historical matrix alone cannot seed the measurement cache.
+
+Large native assemblies retain up to 16 MiB of encoded local definition
+meshes in a session cache with at most 32 entries. Active geometry and
+browser buffers are separate. A changed source starts a new cache. A
+definition mismatch or eviction requires a fresh mesh. A cache hit still
+runs native validation. Only selected occurrences use detail for display.
+
+See the [decision plan](project/DECISION_PLAN.md), [intent plan](project/INTENT_PLAN.md) and [earlier assembly
 acceptance record](project/DESIGN_PLAN.md) for tested cases.

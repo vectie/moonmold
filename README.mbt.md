@@ -5,10 +5,10 @@
 > Blender qualification, authority limits, and release gates.
 
 [Open and revise an assembly](docs/EDITABLE_DESIGN.md) in the local workbench.
-Try the included assembly, set a minimum gap and preview how each option
-changes it. Name a dimension, make a local variant and reopen the design with
-its original source and measurement witnesses.
-See the [intent plan and acceptance record](docs/project/INTENT_PLAN.md).
+Compare keeping the current design with proposed edits. Track missing
+relationships, separate limits from preferences and test small offsets.
+Reopen the design with its original source, measurements and earlier choices.
+See the [decision plan and acceptance record](docs/project/DECISION_PLAN.md).
 
 MoonMold is a first-class installable MoonSuite domain pack. It turns governed
 spatial intent, references, constraints, and procedures into editable digital
