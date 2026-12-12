@@ -1,5 +1,7 @@
 # MoonMold
 
+[中文文档](README_CN.md)
+
 > **Domain pack · early digital-model alpha.** Read the
 > [product contract](docs/PRODUCT_CONTRACT.md) for representation truth,
 > native CAD evidence, authority limits, and release gates.
