@@ -1,5 +1,8 @@
 # MoonMold documentation
 
+- [Review of saved choices](project/DESIGN_REVIEW_AFTER_1377E2F.md) —
+  nominal boundaries, centering, fixed references and reproducible trials.
+
 - [Decision plan and acceptance](project/DECISION_PLAN.md) — saved goals,
   uncovered pairs, offset trials, continuation and reuse.
 - [Design decision review](project/DESIGN_REVIEW_AFTER_0589B9A.md) — where

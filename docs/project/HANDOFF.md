@@ -1,5 +1,16 @@
 # Working notes
 
+## After 1377e2f · 2026-12-13
+
+- [Design review and exit tests](DESIGN_REVIEW_AFTER_1377E2F.md). Recheck
+  nominal boundary decisions after translating both participants. The
+  declared pairs 11.5/14.6 and 13/16.1 currently display the same 3.1 mm
+  while returning opposite findings at an illustrative inclusive 3.10 mm.
+- Two observed gaps do not express a centering goal. Translating only the
+  desk envelope by +2 mm changes 5/5 to 7/3 without missing any saved
+  check. Fixed references and trial offsets must be supplied separately
+  when interpreting a saved choice. Avoid inferring requirements from text.
+
 ## Native CAD only · 2026-12-13
 
 - Building requests use [native scenes](../NATIVE_SCENE.md). The workbench,
