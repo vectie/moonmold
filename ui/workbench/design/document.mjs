@@ -1,0 +1,189 @@
+// A local revision is an exact source and a chain of typed changes. Meshes,
+// handoff decisions and renderer state never enter the editable source.
+export const DESIGN = 'moonmold.editable-design.v1';
+export const BATCH = 'vectie.moonmold.native-cad.batch.v1';
+export const ASSEMBLY = 'vectie.moonmold.assembly.v1';
+export const RECIPE = 'vectie.moonmold.shape.v1';
+const profiles = new Set(['moonmold.reference-profile-extrusion.v1','moonmold.reference-profile-extrusion.v2']);
+const encoder = new TextEncoder();
+export async function digest(text) {
+ const bytes = await crypto.subtle.digest('SHA-256',encoder.encode(text));
+ return Array.from(new Uint8Array(bytes), b=>b.toString(16).padStart(2,'0')).join('');
+}
+function expect(ok,message='Invalid editable design') { if(!ok)throw Error(message); }
+function keys(value,names) {
+ expect(value && typeof value==='object' && !Array.isArray(value) && Object.keys(value).length===names.length &&
+ names.every(n=>Object.hasOwn(value,n)),'Unexpected or missing revision field');
+}
+export function kind(doc){
+ if(doc?.schema===DESIGN)return 'design';
+ if(doc?.schema===ASSEMBLY)return 'snapshot';
+ if(doc?.schema===BATCH)return 'batch';
+ if(doc?.schema===RECIPE)return 'recipe';
+ if(profiles.has(doc?.contract_id))return 'profile';
+ return null;
+}
+const frame=()=>({origin:{x:0,y:0,z:0},x:{x:1,y:0,z:0},y:{x:0,y:1,z:0},z:{x:0,y:0,z:1}});
+function initial(text,sourceHash) {
+ const raw=JSON.parse(text);
+ const type=kind(raw);
+ if(type==='snapshot'){
+   const names=[...new Set(raw.instances?.map(p=>p.part))];
+   throw Error('Assembly snapshot · '+names.length+' unresolved definitions ('+names.slice(0,6).join(', ')+(names.length>6?'…':'')+'). Open the original batch request to recover parts and envelopes.');
+ }
+ expect(['batch','recipe','profile'].includes(type),'Open a native batch, part recipe, profile or design.');
+ let request=raw;
+ if(type!=='batch'){
+  const part=type==='profile'?raw.name:raw.part;
+  if(type==='recipe')expect(raw.units==='mm','Native recipes require millimetres.');
+  request={schema:BATCH,project:part,units:'mm',parts:[{part,shape:raw.shape,quantity:1,density_kg_per_mm3:1}],envelopes:[],
+    assembly:{schema:ASSEMBLY,construction_release:false,instances:[{part,frame:frame()}]}};
+ }
+ expect(request.units==='mm' && request.assembly?.schema===ASSEMBLY && request.assembly.construction_release===false &&
+ Array.isArray(request.parts)&& Array.isArray(request.envelopes)&& Array.isArray(request.assembly.instances) &&
+ request.assembly.instances.length>0 && request.assembly.instances.length<=4096,'Invalid digital assembly or units');
+ // Keys belong to the immutable imported source. Reordering changes the view,
+ // never the original slot. An unrelated import starts new identities.
+ const ids=request.assembly.instances.map((_,i)=>'i'+(i+1));
+ return {type,request,profile:type==='profile'?raw:null,ids,sourceHash,checks:[]};
+}
+
+export function definitions(state){
+ return new Map([...state.request.parts,...state.request.envelopes].map(p=>[p.part,p]));
+}
+export function occurrence(state,id){
+ const i=state.ids.indexOf(id);
+ expect(i>=0,'Missing occurrence. Select it again.');
+ return state.request.assembly.instances[i];
+}
+const fields={Box:['Width','Depth','Height'],Rounded:['Width','Depth','Height','Radius'],Cylinder:['Base diameter','Top diameter','Height','Facets'],Rod:['Start','End','Diameter'],Capsule:['Start','End','Diameter','Height'],Hull:['Points','Height']};
+// Only existing, numeric shape leaves are editable. No user-supplied property
+// names, formulas or paths are evaluated.
+export function parameters(state,definition){
+ const out=[];
+ function add(object,key,label){
+   if(Number.isFinite(object[key]))out.push({label,value:object[key],set:v=>{object[key]=v}});
+ }
+ function vector(v,label){for (const k of ['x','y','z'])add(v,k,label+' '+k.toUpperCase())}
+ function shape(s,label,depth=0){
+   expect(depth<=64 && Array.isArray(s),'Invalid shape');
+   const op=s[0];
+   if(op==='Cut'){
+     shape(s[1],label+'Base · ',depth+1);
+     s[2].forEach((child,i)=>shape(child,label+'Cut '+(i+1)+' · ',depth+1));
+   } else if(op==='Join')s[1].forEach((child,i)=>shape(child,label+'Join '+(i+1)+' · ',depth+1));
+   else if(op==='Transform'){vector(s[1].origin,label+'Local');shape(s[2],label,depth+1)}
+   else if(Object.hasOwn(fields,op))fields[op].forEach((field,i)=>{
+     const value=s[i+1],name=label+op+' · '+field;
+     if(field==='Points')value.forEach((p,k)=>vector(p,name+' '+(k+1)));
+     else if(typeof value==='object')vector(value,name);
+     else add(s,i+1,name);
+   });
+ }
+ if(state.profile){
+   add(state.profile,'height','Height ('+state.profile.units+')');
+   for(const key of ['vertices','cutout'])state.profile[key]?.forEach((v,i)=>{for(let k=0;k<2;k++)add(v,k,key+' '+(i+1)+' '+'XY'[k])});
+ } else shape(definition.shape,'');
+ return out;
+}
+
+function apply(state,action){
+ const id=action?.id, item=occurrence(state,id);
+ const def=definitions(state).get(item.part);
+ expect(def,'Missing definition');
+ const value=action.value;
+ if(action.kind==='measure'){
+   keys(action,['kind','id','other','purpose','minimum']);
+   occurrence(state,action.other);
+   expect(id!==action.other && ['observe','clearance','contact'].includes(action.purpose) && Number.isFinite(action.minimum)&&action.minimum>=0,'Invalid inspection intent');
+   state.checks=state.checks.filter(c=>c.id!==id||c.other!==action.other);
+   state.checks.push(action);
+   return;
+ }
+ keys(action,['kind','id','value','field']);
+ const field=action.field;
+ if(action.kind==='reorder'){
+   expect(field==='position'&&Number.isInteger(value)&&value>=0&&value<state.ids.length);
+   const index=state.ids.indexOf(id);
+   for(const list of [state.request.assembly.instances,state.ids])list.splice(value,0,list.splice(index,1)[0]);
+   return;
+ }
+ expect(Number.isFinite(value),'Expected a finite number');
+ switch(action.kind){
+  case 'move':
+   expect(['x','y','z'].includes(field)&&Math.abs(value)<=10000,'Offset outside the model range');
+   item.frame.origin[field]=value;break;
+  case 'parameter':{
+   const p=parameters(state,def);
+   expect(Number.isInteger(field)&&field>=0&&field<p.length,'Unknown parameter');
+   p[field].set(value); break;
+  }
+  case 'inventory':
+   expect(state.type==='batch'&&state.request.parts.includes(def));
+   expect((field==='quantity'&&Number.isInteger(value)&&value>0&&value<=100000)||
+    (field==='density_kg_per_mm3'&&value>0&&value<=1),'Invalid quantity or density');
+   def[field]=value;break;
+  default: throw Error('Unsupported design change');
+ }
+}
+const nextHash=(parent,actions)=>digest(JSON.stringify([parent,actions]));
+function applyGroup(state,actions){
+ expect(Array.isArray(actions)&&actions.length>0&&actions.length<=24,'Select a bounded set of changes');
+ for(const action of actions)apply(state,action);
+}
+export async function openDesign(text){
+ const raw=JSON.parse(text);
+ const wrapped=kind(raw)==='design';
+ if(wrapped)keys(raw,['schema','source','source_sha256','changes','head','construction_release']);
+ const source=wrapped?raw.source:text;
+ expect(typeof source==='string'&&encoder.encode(source).length<=20_000_000,'Invalid source size');
+ const hash=await digest(source);
+ const log=wrapped?raw:{schema:DESIGN,source,source_sha256:hash,changes:[],head:hash,construction_release:false};
+ expect(log.construction_release===false&&log.source_sha256===hash,'Source digest or authority mismatch');
+ expect(Array.isArray(log.changes)&&log.changes.length<=128,'Too many revisions');
+ const state=initial(source,hash);
+ let head=hash;
+ for(const row of log.changes){
+   keys(row,['parent','actions','digest']);
+   expect(row.parent===head,'Revision parent mismatch');
+   head=await nextHash(head,row.actions);
+   expect(row.digest===head,'Change digest mismatch');
+   applyGroup(state,row.actions);
+ }
+ expect(head===log.head,'Revision head mismatch');
+ return {state,log};
+}
+
+export async function revise(doc,actions,parent){
+ expect(doc.log.head===parent,'Stale design. Reopen the current revision.');
+ expect(doc.log.changes.length<128,'Revision limit reached. Export the source to start a new history.');
+ const state=structuredClone(doc.state);
+ const copy=structuredClone(actions);
+ applyGroup(state,copy);
+ const head=await nextHash(parent,copy);
+ return {state,log:{...doc.log,head,changes:[...doc.log.changes,{parent,actions:copy,digest:head}]}};
+}
+export function restore(doc,count=0){
+ expect(Number.isInteger(count)&&count>=0&&count<=doc.log.changes.length);
+ const changes=doc.log.changes.slice(0,count);
+ return openDesign(JSON.stringify({...doc.log,changes,head:changes.at(-1)?.digest??doc.log.source_sha256}));
+}
+export function impacts(before,after){
+ const result=[], previous=definitions(before);
+ for(const [name,d] of definitions(after)){
+   const old=previous.get(name);
+   const ids=after.ids.filter((_,i)=>after.request.assembly.instances[i].part===name);
+   if(JSON.stringify(before.profile||old.shape)!==JSON.stringify(after.profile||d.shape))
+     result.push({part:name,ids,change:'shape',recheck:['geometry','sections','assembly','surface checks','mass']});
+   if(old.quantity!==d.quantity)result.push({part:name,ids,change:'quantity',recheck:['inventory','placed count','mass totals']});
+   if(old.density_kg_per_mm3!==d.density_kg_per_mm3)result.push({part:name,ids,change:'density',recheck:['mass','mass totals']});
+ }
+ const prior=new Map(before.ids.map((id,i)=>[id,before.request.assembly.instances[i]]));
+ for(const [i,id] of after.ids.entries()){
+   const current=after.request.assembly.instances[i];
+   if(JSON.stringify(prior.get(id).frame)!==JSON.stringify(current.frame))
+     result.push({part:current.part,ids:[id],change:'placement',recheck:['assembly','sections','surface checks']});
+ }
+ if(before.ids.join()!==after.ids.join())result.push({change:'order',ids:[],recheck:['assembly order']});
+ return result;
+}
