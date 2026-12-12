@@ -109,3 +109,72 @@ test("old and new bounds suggest the deck neighbours, tracking is opt-in and use
   );
   assert.ok(lowered.coverage.hints.every((h) => !h.was && h.now));
 });
+
+import { limits, study } from "../ui/workbench/design/limits.mjs";
+import {
+  boxSpan,
+  gapOptions,
+  compare,
+  selectionActions,
+} from "../ui/workbench/design/alternatives.mjs";
+test("a preferred value guides the move without changing the inclusive interval or the minimum", async () => {
+  const { doc, view } = await desk();
+  const interval = { ...goal, kind: "range", maximum: 73, preferred: 71 };
+  const change = await inspect(doc, view, interval, {
+    send,
+    run() {
+      throw Error("unneeded search");
+    },
+  });
+  assert.equal(change.doc.log.schema, "moonmold.editable-design.v3");
+  assert.equal(change.row.report.result.finding, "meets minimum");
+  assert.deepEqual(limits(interval, 72), {
+    margin: 1,
+    above: false,
+    offset: 1,
+  });
+  assert.equal(
+    gapOptions(change.doc, view, interval).alternatives[0].actions[0].value,
+    7,
+  );
+  const exact = { ...interval, maximum: 70, preferred: null };
+  const { doc: fixed, row } = await inspect(change.doc, view, exact, options);
+  assert.equal(row.report.result.finding, "above maximum");
+  const saved = await openDesign(JSON.stringify(fixed.log));
+  assert.deepEqual(saved.state.checks, [exact]);
+  await assert.rejects(
+    openDesign(
+      JSON.stringify({ ...fixed.log, schema: "moonmold.editable-design.v2" }),
+    ),
+    /v3/,
+  );
+  await assert.rejects(
+    revise(doc, [{ ...interval, preferred: 80 }], doc.log.head),
+    /interval/,
+  );
+  const initial = boxSpan(doc, view, goal);
+  const choices = await compare(
+    doc,
+    view,
+    gapOptions(doc, view, goal),
+    options,
+  );
+  const c = choices[2].reviews[0].span;
+  assert.equal(Math.min(...study(initial, goal, 0.25).map((r) => r.gap)), 71.5);
+  assert.deepEqual(
+    study(c, goal, 0.25).filter((t) => t.margin < 0),
+    [
+      {
+        a: 0.25,
+        b: -0.25,
+        gap: 69.5,
+        margin: -0.5,
+        above: false,
+        offset: null,
+      },
+    ],
+  );
+  assert.ok(study(c, goal, 50).some((x) => x.gap === null));
+  assert.equal(study(undefined, goal, 1), undefined);
+  assert.equal(doc.log.changes.length, 1);
+});

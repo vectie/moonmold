@@ -20,6 +20,8 @@ export function interpret(result, check) {
   let finding = "observed";
   if (check.purpose === "clearance") {
     if (distance < check.minimum) finding = "below minimum";
+    else if (check.kind === "range" && distance > check.maximum)
+      finding = "above maximum";
     else if (relation === "unknown")
       finding = "surface minimum met · solid relation unknown";
     else

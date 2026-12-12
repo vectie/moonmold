@@ -1,4 +1,10 @@
-import { keys, occurrence, definitions, parameters } from "./document.mjs";
+import {
+  surface,
+  keys,
+  occurrence,
+  definitions,
+  parameters,
+} from "./document.mjs";
 import { candidate } from "./review.mjs";
 import { closedBox } from "../../../geometry/proximity.mjs";
 import { role } from "./datums.mjs";
@@ -86,13 +92,8 @@ export function selectionActions(choice, reason = "") {
 }
 // The three translations are exact only for boxes separated on a single world axis.
 // Run the regular checks anyway so rounding and secondary relationships stay visible.
-export function gapOptions(
-  doc,
-  view,
-  check,
-  names = ["Move A", "Move B", "Split equally"],
-) {
-  if (check.kind !== "measure" || check.purpose !== "clearance") return;
+export function boxSpan(doc, view, check) {
+  if (!surface(check) || check.purpose !== "clearance") return;
   const ids = [check.id, check.other];
   const boxes = ids.map((id) => {
     const item = view.world.get(id);
@@ -107,7 +108,22 @@ export function gapOptions(
   if (gaps.filter((x) => x > 0).length !== 1) return;
   const k = gaps.findIndex((x) => x > 0),
     field = axes[k];
-  const delta = (gaps[k] - check.minimum) * (b.lo[k] > a.hi[k] ? 1 : -1);
+  return { axis: field, gap: gaps[k], sign: b.lo[k] > a.hi[k] ? 1 : -1 };
+}
+export function gapOptions(
+  doc,
+  view,
+  check,
+  names = ["Move A", "Move B", "Split equally"],
+) {
+  const span = boxSpan(doc, view, check);
+  if (!span) return;
+  const ids = [check.id, check.other],
+    field = span.axis;
+  const target =
+    check.preferred ??
+    (span.gap > check.maximum ? check.maximum : check.minimum);
+  const delta = (span.gap - target) * span.sign;
   if (!delta) return;
   const alternatives = [
     [delta, 0],
@@ -138,7 +154,10 @@ export async function compare(doc, view, input, options) {
       // Keep only the comparison, never one full assembly per option.
       rows.push({
         ...choice,
-        reviews: result.next.reviews,
+        reviews: result.next.reviews.map((row) => ({
+          ...row,
+          span: row.report && boxSpan(result.next, result.p, row.check),
+        })),
         targets: result.targets,
       });
     } catch (error) {

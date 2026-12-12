@@ -1,5 +1,5 @@
-import { checkKey } from "./document.mjs";
-import { gapOptions } from "./alternatives.mjs";
+import { checkKey, surface } from "./document.mjs";
+import { gapOptions, boxSpan } from "./alternatives.mjs";
 import { axes, readRect, extent } from "./scope-ui.mjs";
 import { role } from "./datums.mjs";
 import {
@@ -15,7 +15,7 @@ import {
 } from "./controls.mjs";
 
 import { entryFor, reverseGoal, detailMissing } from "./review.mjs";
-import { summary, pair, goalText } from "./review-ui.mjs";
+import { summary, pair, goalText, trialPanel } from "./review-ui.mjs";
 export class Search {
   reset() {
     this.reject?.(new DOMException("Cancelled", "AbortError"));
@@ -72,6 +72,7 @@ const zh = {
   "b-contains-a": "B 包含 A",
   overlap: "重叠",
   coincident: "重合",
+  "above maximum": "高于最大值",
   "below minimum": "低于最小值",
   "surface minimum met · solid relation unknown":
     "表面间距达标，实体关系未判定",
@@ -106,11 +107,28 @@ export function inspectPanel(panel, doc, id, report, measure, view, compare) {
   const intent = select(part, l("Purpose", "目标"), [
     ["observe", l("Observe distance", "观察距离")],
     ["clearance", l("Minimum gap", "最小间距")],
+    ["range", l("Allowed range", "允许区间")],
     ["contact", l("Intended contact", "预期接触")],
     ["axisGap", l("Directional gap", "定向间距")],
   ]);
   const minimum = field(part, l("Minimum · mm", "最小值 · mm"), 0);
   minimum.min = 0;
+  const rangeFields = element(part, "div");
+  const maximum = field(rangeFields, l("Maximum · mm", "最大值 · mm"), 0);
+  const preferred = field(
+    rangeFields,
+    l("Preferred · mm (optional)", "偏好值 · mm（可选）"),
+    "",
+  );
+  preferred.required = false;
+  element(
+    rangeFields,
+    "p",
+    l(
+      "Inclusive limits. Equal limits specify an exact nominal. A preference is optional.",
+      "含上下限。两端相等表示指定名义值。偏好值仅供比较。",
+    ),
+  );
   const axisFields = element(part, "div");
   const name = field(axisFields, l("Goal name", "目标名称"), "", "text");
   const basis = select(axisFields, l("Reference surfaces", "参考面"), [
@@ -138,10 +156,7 @@ export function inspectPanel(panel, doc, id, report, measure, view, compare) {
   const changes = element(part, "p");
   function update() {
     const saved = previous.find(
-      (c) =>
-        c.kind === "measure" &&
-        c.other === other.value &&
-        c.purpose !== "observe",
+      (c) => surface(c) && c.other === other.value && c.purpose !== "observe",
     );
     changes.hidden = !saved || intent.value !== "observe";
     changes.textContent = l(
@@ -149,7 +164,9 @@ export function inspectPanel(panel, doc, id, report, measure, view, compare) {
       "再次测量会保留已存要求。",
     );
     const directional = intent.value === "axisGap";
-    minimum.parentElement.hidden = !directional && intent.value !== "clearance";
+    rangeFields.hidden = intent.value !== "range";
+    minimum.parentElement.hidden =
+      !directional && rangeFields.hidden && intent.value !== "clearance";
     axisFields.hidden = !directional;
     note.textContent = [id, other.value]
       .map((k) => k + " · " + fieldName(role(state, k)))
@@ -157,7 +174,13 @@ export function inspectPanel(panel, doc, id, report, measure, view, compare) {
   }
   function populate(value) {
     intent.value =
-      value?.kind === "axisGap" ? "axisGap" : (value?.purpose ?? "observe");
+      value?.kind === "range"
+        ? "range"
+        : value?.kind === "axisGap"
+          ? "axisGap"
+          : (value?.purpose ?? "observe");
+    maximum.value = value?.maximum ?? value?.minimum ?? 0;
+    preferred.value = value?.preferred ?? "";
     minimum.value = value?.minimum ?? 0;
     name.value = value?.name ?? "";
     basis.value = value?.basis ?? "boxes";
@@ -183,6 +206,7 @@ export function inspectPanel(panel, doc, id, report, measure, view, compare) {
     clear();
   };
   minimum.oninput = clear;
+  rangeFields.oninput = clear;
   axisFields.oninput = clear;
   button(
     part,
@@ -190,25 +214,42 @@ export function inspectPanel(panel, doc, id, report, measure, view, compare) {
     () => {
       if (!minimum.parentElement.hidden && !minimum.reportValidity()) return;
       const directional = intent.value === "axisGap";
-      const check = directional
+      const range = intent.value === "range";
+      if (range) {
+        maximum.min = minimum.value;
+        preferred.min = minimum.value;
+        preferred.max = maximum.value;
+        if (!maximum.reportValidity() || !preferred.reportValidity()) return;
+      }
+      const check = range
         ? {
-            kind: "axisGap",
+            kind: "range",
             id,
             other: other.value,
-            name: name.value.trim(),
-            axis: axis.value,
-            basis: basis.value,
-            footprint: readRect(rect),
             purpose: "clearance",
             minimum: minimum.valueAsNumber,
+            maximum: maximum.valueAsNumber,
+            preferred: preferred.value === "" ? null : preferred.valueAsNumber,
           }
-        : {
-            kind: "measure",
-            id,
-            other: other.value,
-            purpose: intent.value,
-            minimum: intent.value === "clearance" ? minimum.valueAsNumber : 0,
-          };
+        : directional
+          ? {
+              kind: "axisGap",
+              id,
+              other: other.value,
+              name: name.value.trim(),
+              axis: axis.value,
+              basis: basis.value,
+              footprint: readRect(rect),
+              purpose: "clearance",
+              minimum: minimum.valueAsNumber,
+            }
+          : {
+              kind: "measure",
+              id,
+              other: other.value,
+              purpose: intent.value,
+              minimum: intent.value === "clearance" ? minimum.valueAsNumber : 0,
+            };
       const saved = state.checks.find((c) => checkKey(c) === checkKey(check));
       if (
         check.purpose !== "observe" &&
@@ -309,6 +350,9 @@ export function inspectPanel(panel, doc, id, report, measure, view, compare) {
         l("Reused measurement · ", "复用测量 · ") +
           report.reused_from.revision.slice(0, 10),
       );
+    trialPanel(output, [
+      { check: report.check, report, span: boxSpan(doc, view, report.check) },
+    ]);
     const options = gapOptions(
       doc,
       view,
@@ -323,7 +367,7 @@ export function inspectPanel(panel, doc, id, report, measure, view, compare) {
         output,
         l("Compare moves to target", "比较达到目标的位移"),
         () => compare(options),
-        true,
+        false,
       );
     button(output, l("Download observation", "下载观察报告"), () =>
       download("observation-" + report.revision.slice(0, 10) + ".json", report),
@@ -347,7 +391,7 @@ export function inspectPanel(panel, doc, id, report, measure, view, compare) {
           return;
         measure(c, !!reverse);
       }).className = "d-source";
-      if (c.kind === "measure" && c.purpose !== "observe") {
+      if (surface(c) && c.purpose !== "observe") {
         const remove = button(info, l("Retire requirement", "移除要求"), () => {
           if (confirm(l("Retire requirement? ", "移除要求？ ") + goalText(c)))
             measure({ kind: "retire", id: c.id, other: c.other });

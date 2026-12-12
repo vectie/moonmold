@@ -1,13 +1,33 @@
+import { limits, study } from "./limits.mjs";
 import { occurrence, definitions, parameters } from "./document.mjs";
 import { entryFor, reverseGoal } from "./review.mjs";
-import { local as l, number, element, fieldName, button } from "./controls.mjs";
+import {
+  local as l,
+  number,
+  element,
+  fieldName,
+  button,
+  field,
+} from "./controls.mjs";
 export const pair = (c) =>
   c.name ? c.name + " · " + c.id + " → " + c.other : c.id + " ↔ " + c.other;
+export function boundary(c) {
+  return c.kind === "range"
+    ? c.minimum === c.maximum
+      ? "= " + number(c.minimum)
+      : number(c.minimum) + " – " + number(c.maximum)
+    : "≥ " + number(c.minimum);
+}
+export function preference(c) {
+  return c.preferred == null
+    ? ""
+    : l(" · prefer ", " · 偏好 ") + number(c.preferred) + " mm";
+}
 export const goalText = (c) =>
   pair(c) +
   " · " +
-  fieldName(c.purpose) +
-  (c.purpose === "clearance" ? " ≥ " + number(c.minimum) + " mm" : "");
+  (c.kind === "range" ? l("Range", "区间") : fieldName(c.purpose)) +
+  (c.purpose === "clearance" ? " " + boundary(c) + " mm" + preference(c) : "");
 export function summary(row) {
   if (!row?.report)
     return row?.error
@@ -50,17 +70,29 @@ export function outcome(parent, row, before) {
         report.roles.map(fieldName).join(" / "),
     );
   if (check.purpose === "clearance") {
-    const delta = r.distance_mm - check.minimum;
+    const { margin: delta, above, offset } = limits(check, r.distance_mm);
     element(
       block,
       "div",
-      l("Target ≥ ", "目标 ≥ ") +
-        number(check.minimum) +
+      l("Target ", "目标 ") +
+        boundary(check) +
         " mm · " +
-        (delta < 0 ? l("short by ", "不足 ") : l("margin ", "余量 ")) +
+        (above
+          ? l("over by ", "超出 ")
+          : delta < 0
+            ? l("short by ", "不足 ")
+            : l("margin ", "余量 ")) +
         number(Math.abs(delta)) +
         " mm",
     );
+    if (offset !== null)
+      element(
+        block,
+        "div",
+        l("Deviation from preference · ", "偏离偏好值 · ") +
+          number(offset) +
+          " mm",
+      );
     if (delta < 0) block.dataset.state = "miss";
   }
   if (
@@ -232,4 +264,64 @@ export function coveragePanel(parent, draft, preview) {
       "p",
       l("Use Inspect for more pairs.", "请在检查中添加其他配对。"),
     );
+}
+
+export function trialPanel(parent, rows) {
+  const supported = rows.filter((x) => x.span && x.report);
+  if (!supported.length) return;
+  const box = element(parent, "details");
+  element(box, "summary", l("Test independent offsets", "测试独立偏移"));
+  element(
+    box,
+    "p",
+    l(
+      "Each box shifts both ways on its separating axis. Four digital trials per pair. No change to the model.",
+      "两个长方体分别沿分离轴正负移动，每对四组数字试验。不会修改模型。",
+    ),
+  );
+  const shift = field(box, l("Offset per part · ±mm", "每件偏移 · ±mm"), "");
+  shift.min = 0;
+  shift.max = 10000;
+  const results = element(box, "div");
+  shift.oninput = () => {
+    results.replaceChildren();
+    shift.setCustomValidity("");
+  };
+  button(box, l("Run trials", "运行试验"), () => {
+    results.replaceChildren();
+    if (shift.valueAsNumber <= 0)
+      shift.setCustomValidity(
+        l("Enter a positive offset.", "请输入正偏移量。"),
+      );
+    if (!shift.reportValidity()) return;
+    for (const { check, span, title } of supported) {
+      const cases = study(span, check, shift.valueAsNumber);
+      element(
+        results,
+        "p",
+        (title ? title + " · " : "") +
+          pair(check) +
+          " · " +
+          span.axis.toUpperCase() +
+          " · " +
+          boundary(check) +
+          " mm",
+      );
+      for (const t of cases) {
+        const line = element(results, "div", undefined, "d-comparison");
+        element(line, "span", number(t.a) + " / " + number(t.b));
+        element(
+          line,
+          "strong",
+          t.gap === null
+            ? l("Unresolved", "未判定")
+            : number(t.gap) +
+                " mm" +
+                (t.margin < 0 ? l(" · outside", " · 越界") : ""),
+        );
+        if (t.gap === null || t.margin < 0) line.classList.add("d-warning");
+      }
+    }
+  });
+  box.append(results);
 }

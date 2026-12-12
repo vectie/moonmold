@@ -2,6 +2,7 @@ import { rectangle } from "./datums.mjs";
 // A local revision is an exact source and a chain of typed changes. Meshes,
 // handoff decisions and renderer state never enter the editable source.
 export const DESIGN = "moonmold.editable-design.v1";
+export const INTENT = "moonmold.editable-design.v3";
 export const REVIEW = "moonmold.editable-design.v2";
 export const BATCH = "vectie.moonmold.native-cad.batch.v1";
 export const ASSEMBLY = "vectie.moonmold.assembly.v1";
@@ -32,7 +33,7 @@ export function keys(value, names) {
 }
 export function kind(doc) {
   if (doc?.contract_id === "moonmold.reference-layout.v1") return "reference";
-  if (doc?.schema === DESIGN || doc?.schema === REVIEW) return "design";
+  if ([DESIGN, REVIEW, INTENT].includes(doc?.schema)) return "design";
   if (doc?.schema === ASSEMBLY) return "snapshot";
   if (doc?.schema === BATCH) return "batch";
   if (doc?.schema === RECIPE || doc?.schema === "vectie.moonlink.shape.v1")
@@ -343,14 +344,33 @@ function apply(state, action) {
   if (action.kind === "retire") {
     keys(action, ["kind", "id", "other"]);
     const i = state.checks.findIndex(
-      (c) => c.kind === "measure" && c.id === id && c.other === action.other,
+      (c) => surface(c) && c.id === id && c.other === action.other,
     );
     expect(i >= 0, "Unknown goal");
     state.checks.splice(i, 1);
     return;
   }
-  if (action.kind === "measure") {
-    keys(action, ["kind", "id", "other", "purpose", "minimum"]);
+  if (surface(action)) {
+    const range = action.kind === "range";
+    keys(action, [
+      "kind",
+      "id",
+      "other",
+      "purpose",
+      "minimum",
+      ...(range ? ["maximum", "preferred"] : []),
+    ]);
+    if (range)
+      expect(
+        action.purpose === "clearance" &&
+          Number.isFinite(action.maximum) &&
+          action.maximum >= action.minimum &&
+          (action.preferred === null ||
+            (Number.isFinite(action.preferred) &&
+              action.preferred >= action.minimum &&
+              action.preferred <= action.maximum)),
+        "Expected a valid interval and a preference within it",
+      );
     occurrence(state, action.other);
     expect(
       id !== action.other &&
@@ -360,7 +380,7 @@ function apply(state, action) {
       "Invalid inspection intent",
     );
     state.checks = state.checks.filter(
-      (c) => c.kind !== "measure" || c.id !== id || c.other !== action.other,
+      (c) => !surface(c) || c.id !== id || c.other !== action.other,
     );
     state.checks.push(action);
     return;
@@ -429,7 +449,8 @@ function applyGroup(state, actions) {
 export async function openDesign(text) {
   const raw = JSON.parse(text.replace(/^\uFEFF/, ""));
   const wrapped = kind(raw) === "design";
-  const v2 = raw?.schema === REVIEW;
+  const v3 = raw?.schema === INTENT;
+  const v2 = v3 || raw?.schema === REVIEW;
   if (wrapped)
     keys(raw, [
       "schema",
@@ -480,6 +501,10 @@ export async function openDesign(text) {
       v2 || row.actions.every(legacy),
       "New operations require editable design v2",
     );
+    expect(
+      v3 || !row.actions.some(needsIntent),
+      "New operations require editable design v3",
+    );
     applyGroup(state, row.actions);
   }
   expect(head === log.head, "Revision head mismatch");
@@ -502,6 +527,7 @@ export async function openDesign(text) {
   return { state, log };
 }
 
+const needsIntent = (a) => a.kind === "range";
 export async function revise(doc, actions, parent) {
   expect(doc.log.head === parent, "Stale design. Reopen the current revision.");
   expect(
@@ -516,9 +542,11 @@ export async function revise(doc, actions, parent) {
     state,
     log: {
       ...doc.log,
-      ...(copy.every(legacy)
-        ? {}
-        : { schema: REVIEW, observations: doc.log.observations ?? [] }),
+      ...(copy.some(needsIntent)
+        ? { schema: INTENT, observations: doc.log.observations ?? [] }
+        : copy.every(legacy) || doc.log.schema === INTENT
+          ? {}
+          : { schema: REVIEW, observations: doc.log.observations ?? [] }),
       head,
       changes: [...doc.log.changes, { parent, actions: copy, digest: head }],
     },
@@ -639,8 +667,11 @@ export function proposal(text, doc, id) {
   return input.actions;
 }
 
+export const surface = (c) => c.kind === "measure" || c.kind === "range";
 export function checkKey(c) {
-  return [c.kind, c.id, c.other, c.name ?? ""].join("|");
+  return [surface(c) ? "measure" : c.kind, c.id, c.other, c.name ?? ""].join(
+    "|",
+  );
 }
 export function affectedChecks(state, changes) {
   const impacted = new Set(

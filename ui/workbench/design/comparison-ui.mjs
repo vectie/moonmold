@@ -8,8 +8,15 @@ import {
   fieldName,
   number,
 } from "./controls.mjs";
-import { pair, summary } from "./review-ui.mjs";
-import { selectionActions } from "./alternatives.mjs";
+import { limits } from "./limits.mjs";
+import {
+  pair,
+  summary,
+  boundary,
+  preference,
+  trialPanel,
+} from "./review-ui.mjs";
+import { selectionActions, boxSpan } from "./alternatives.mjs";
 
 export function comparisonPanel(panel, doc, comparison, preview, cancel) {
   const head = section(panel);
@@ -37,6 +44,16 @@ export function comparisonPanel(panel, doc, comparison, preview, cancel) {
   const current = {
     reviews: doc.reviews ?? doc.state.checks.map((check) => ({ check })),
   };
+  trialPanel(head, [
+    ...current.reviews.map((r) => ({
+      ...r,
+      title: l("Current", "当前"),
+      span: r.report && boxSpan(doc, comparison.view, r.check),
+    })),
+    ...comparison.rows.flatMap((choice) =>
+      (choice.reviews ?? []).map((r) => ({ ...r, title: choice.name })),
+    ),
+  ]);
   for (const choice of [current, ...comparison.rows]) {
     const block = section(panel);
 
@@ -79,16 +96,29 @@ export function comparisonPanel(panel, doc, comparison, preview, cancel) {
       const miss =
         r &&
         row.check.purpose === "clearance" &&
-        r.distance_mm < row.check.minimum;
+        limits(row.check, r.distance_mm).margin < 0;
       const label =
         pair(row.check) +
         (row.check.purpose === "clearance"
-          ? " ≥ " + number(row.check.minimum)
+          ? " " + boundary(row.check) + preference(row.check)
           : "");
       const line = element(block, "div", undefined, "d-comparison");
       element(line, "span", label);
       element(line, "strong", r ? number(r.distance_mm) + " mm" : summary(row));
       if (miss || !r) line.classList.add("d-warning");
+      if (r && row.check.purpose === "clearance") {
+        const { margin, offset } = limits(row.check, r.distance_mm);
+        element(
+          block,
+          "small",
+          l("Margin ", "余量 ") +
+            number(margin) +
+            " mm" +
+            (offset === null
+              ? ""
+              : l(" · deviation ", " · 偏差 ") + number(offset) + " mm"),
+        );
+      }
       if (r?.planes)
         element(
           block,

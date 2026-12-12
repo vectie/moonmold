@@ -334,7 +334,7 @@ export async function openStudio(text) {
           : await candidate(doc, projection, actions, options);
         controller.signal.throwIfAborted();
         report = null;
-        if (input) comparison = { input, rows: result };
+        if (input) comparison = { input, rows: result, view: projection };
         else draft = result;
         render();
       } finally {

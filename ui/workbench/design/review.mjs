@@ -3,6 +3,8 @@ import { directional, role } from "./datums.mjs";
 import {
   digest,
   REVIEW,
+  INTENT,
+  surface,
   checkKey,
   affectedChecks,
   impacts,
@@ -18,10 +20,8 @@ export const entryFor = (doc, c) =>
   doc.reviews?.find((row) => checkKey(row.check) === checkKey(c));
 export function reverseGoal(state, c) {
   return (
-    c.kind === "measure" &&
-    state.checks.find(
-      (x) => x.kind === c.kind && x.id === c.other && x.other === c.id,
-    )
+    surface(c) &&
+    state.checks.find((x) => surface(x) && x.id === c.other && x.other === c.id)
   );
 }
 export function detailMissing(view, check) {
@@ -146,7 +146,11 @@ export async function review(
   }
   signal?.throwIfAborted();
   const log = observations.length
-    ? { ...doc.log, schema: REVIEW, observations: observations.slice(-256) }
+    ? {
+        ...doc.log,
+        schema: doc.log.schema === INTENT ? INTENT : REVIEW,
+        observations: observations.slice(-256),
+      }
     : doc.log;
   return { doc: { ...doc, log, reviews }, view: selected };
 }
