@@ -20,15 +20,16 @@ manufacturing, fabrication, or robot evidence.
 Build the Rabbita bundle once, then start the fixed local operator host:
 
 ```sh
-cd /Users/kq/Workspace/moonmold
+cd /Users/kq/moonsuite/development/sources/moonmold
 npm run ui:build
-npm run operator -- --workspace /tmp/moonmold-ui-qualification --port 4193
+mkdir -p .tmp/moonmold-ui-qualification
+npm run operator -- --workspace "$PWD/.tmp/moonmold-ui-qualification" --port 4193
 ```
 
 Open:
 
 ```text
-http://127.0.0.1:4193/
+http://127.0.0.1:4193/index.html
 ```
 
 The header must show `moonflow.adapter.v2`,
@@ -71,11 +72,11 @@ rewrite the recovered attempt identity.
 Expected evidence roots:
 
 ```text
-/tmp/moonmold-ui-qualification/.moonsuite/products/moonmold/operator-inputs/
-/tmp/moonmold-ui-qualification/.moonsuite/products/moonmold/operator-requests/
-/tmp/moonmold-ui-qualification/.moonsuite/products/moonmold/adapter-attempts/
-/tmp/moonmold-ui-qualification/.moonsuite/products/moonmold/projects/
-/tmp/moonmold-ui-qualification/.moonsuite/products/moonmold/reviews/
+.tmp/moonmold-ui-qualification/.moonsuite/products/moonmold/operator-inputs/
+.tmp/moonmold-ui-qualification/.moonsuite/products/moonmold/operator-requests/
+.tmp/moonmold-ui-qualification/.moonsuite/products/moonmold/adapter-attempts/
+.tmp/moonmold-ui-qualification/.moonsuite/products/moonmold/projects/
+.tmp/moonmold-ui-qualification/.moonsuite/products/moonmold/reviews/
 ```
 
 ## M2: governed denials

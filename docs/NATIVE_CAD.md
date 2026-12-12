@@ -21,6 +21,8 @@ Its bounded operations are:
 native_cad version
 native_cad batch REQUEST.json EMPTY_OUTPUT_DIRECTORY
 native_cad verify REQUEST.json OUTPUT_DIRECTORY
+native_cad verify-editable REQUEST.json OUTPUT_DIRECTORY
+native_cad preview SELECTION.json MESHES.json
 native_cad recipe INPUT.recipe.json OUTPUT.3mf
 ```
 
@@ -64,6 +66,19 @@ bytes with CRC32, verifies quantities/densities, volume/mass arithmetic, recipe
 identity and closed, consistently oriented manifold parts. CRC32 detects
 accidental changes. It is not cryptographic provenance. MoonLink separately pins
 the Git revision and records the installed executable's SHA-256 digest.
+
+Use `verify-editable` for a delivery that must reopen. In addition to the
+existing checks it requires each part recipe and verifies that the parsed
+`assembly.json` equals the assembly in the input. Retain the original request
+alongside the delivery. Assembly JSON alone lacks shape and envelope definitions.
+The original `verify` keeps its v1 coverage for existing callers.
+
+The [design workbench](EDITABLE_DESIGN.md) uses `preview` via a fixed local
+adapter. The input has two fields, `request` holding the batch and `names`
+holding unique part or envelope names. An empty list only validates the
+request. Results map requested names to local meshes and, for parts, volume and
+numerical repair diagnostics. The limit is 500,000 returned triangles per
+selection. Preview creates no delivery manifest or approval.
 
 Mesh cleanup welds within 0.00001 mm, cancels coincident triangles and seals only
 isolated numerical boundary loops spanning at most 0.001 mm. Repairs are reported.

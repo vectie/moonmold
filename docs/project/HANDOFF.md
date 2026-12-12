@@ -1,6 +1,28 @@
 # Working notes
 
-## Reopening and inspecting assemblies · 2026-12-12
+## Editable workbench · 2026-12-12
+
+- [Run the design loop](../EDITABLE_DESIGN.md) and see the
+  [acceptance record](DESIGN_PLAN.md). The review below describes the earlier
+  baseline. For an editable delivery use `verify-editable` with the exact
+  request. Keep `verify` available for v1 consumers.
+- A native assembly snapshot has frames but lacks definitions. A reference
+  mesh can have a recipe digest without any editable parameters. Never
+  guess the source. Use the original request or recipe to branch.
+- T1 has 171 placements and about 1.94 million triangles across local
+  definitions. Load detail for the requested occurrence or measured pair.
+  Overview boxes are display aids. They cannot enter measurement or export.
+- Preserve file bytes when reading a design, including a UTF-8 BOM. Keep
+  the reference-only form's text input path. Requiring binary input in the
+  shared layout loader broke existing text-only consumers.
+- The indexed R01 run matched all 120 exhaustive results, including the 17
+  above the old limit. The budget now applies to exact tests and traversal.
+  The two quantities differ from total possible combinations.
+- A stored check represents the question. A separate observation binds the
+  answer to a particular revision, posed meshes and triangle indices.
+  Preserve unresolved results for unsupported solid relations.
+
+## Reopening and inspecting assemblies · baseline 2b9904e
 
 - [Product review and acceptance cases](MOONMOLD_PRODUCT_REVIEW_2026-12-12.md)
   records the Aqua, console and T1 trials. Route native requests, assembly

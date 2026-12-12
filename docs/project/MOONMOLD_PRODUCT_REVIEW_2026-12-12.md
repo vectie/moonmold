@@ -2,6 +2,9 @@
 
 **Proposed direction · based on native CAD revision `2b9904e`.** The reference workspace also exists in the `b1fd280` checkout. These observations cover the local samples below. The experiments did not change shipped behavior.
 
+Read the [phased implementation record](DESIGN_PLAN.md) and
+[workbench guide](../EDITABLE_DESIGN.md) for the subsequent changes.
+
 ## What someone should be able to do
 
 Open yesterday's assembly, select a particular occurrence of a part, find its editable definition, try one change, see which relationships it affects and save a revision someone else can verify. Preserve the original. The next person should be able to explain both a result and its limits without reconstructing the previous conversation.
