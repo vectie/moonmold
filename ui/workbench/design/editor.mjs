@@ -1,11 +1,6 @@
+import { featureEditor } from "./features.mjs";
 import { scopeFields } from "./scope-ui.mjs";
-import {
-  definitions,
-  occurrence,
-  parameters,
-  impacts,
-  proposal,
-} from "./document.mjs";
+import { definitions, occurrence, impacts, proposal } from "./document.mjs";
 import { reviewList } from "./review-ui.mjs";
 import { recipe, activeSource } from "./projection.mjs";
 import {
@@ -30,6 +25,7 @@ const terms = {
   "placed count": "放置数",
   "mass totals": "总质量",
   "assembly order": "装配顺序",
+  variant: "单件变体",
   scope: "几何用途或基准",
   shape: "形状",
   placement: "位置",
@@ -151,47 +147,7 @@ export function editPanel(panel, doc, id, view, preview, load, alert) {
     if (hash)
       element(group, "p", l("Recipe digest · ", "配方摘要 · ") + hash[1]);
   } else element(group, "h3", l("Shared definition", "共享定义"));
-  if (placed > 1)
-    element(
-      group,
-      "p",
-      l(
-        "Shape changes affect all " + placed + " occurrences.",
-        "形状修改影响全部 " + placed + " 个实例。",
-      ),
-    );
-  const params = parameters(state, def);
-  if (params.length) {
-    const choose = select(
-      group,
-      l("Parameter", "参数"),
-      params.map((p, i) => [i, i + 1 + " · " + fieldName(p.label)]),
-    );
-    const value = field(group, l("New value", "新数值"), params[0].value);
-    const pending = new Map();
-    const count = element(group, "small");
-    value.oninput = () => {
-      const i = choose.selectedIndex;
-      if (value.valueAsNumber === params[i].value) pending.delete(i);
-      else pending.set(i, value.value);
-      count.textContent = pending.size
-        ? l("Changed parameters · ", "已修改参数 · ") +
-          [...pending.keys()].map((i) => i + 1).join(", ")
-        : "";
-    };
-    choose.onchange = () => {
-      value.value =
-        pending.get(choose.selectedIndex) ?? params[choose.selectedIndex].value;
-    };
-    values.push(() =>
-      [...pending].map(([field, v]) => ({
-        id,
-        kind: "parameter",
-        field,
-        value: v === "" ? NaN : Number(v),
-      })),
-    );
-  }
+  featureEditor(group, state, def, id, values);
   if (state.type === "batch" && part) {
     const inv = element(group, "details");
     element(inv, "summary", l("Inventory and density", "清单和密度"));

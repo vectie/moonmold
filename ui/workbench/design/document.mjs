@@ -215,6 +215,63 @@ function apply(state, action) {
   const def = definitions(state).get(item.part);
   expect(def, "Missing definition");
   const value = action.value;
+  if (action.kind === "feature") {
+    keys(action, ["kind", "id", "field", "value"]);
+    const p = parameters(state, def)[action.field];
+    expect(
+      Number.isInteger(action.field) &&
+        p &&
+        (value === "" || validLabel(value)),
+      "Select a scalar and supply a short name",
+    );
+    state.features = state.features.filter(
+      (f) => f.part !== def.part || f.field !== action.field,
+    );
+    if (value) {
+      expect(
+        !state.features.some((f) => f.part === def.part && f.name === value),
+        "Choose a unique name for this definition",
+      );
+      state.features.push({
+        part: def.part,
+        field: action.field,
+        label: p.label,
+        name: value,
+        unit: p.label.endsWith("Facets")
+          ? "count"
+          : (state.profile?.units ?? "mm"),
+      });
+    }
+    return;
+  }
+  if (action.kind === "variant") {
+    keys(action, ["kind", "id", "value"]);
+    const parts = state.request.parts;
+    expect(
+      state.type === "batch" &&
+        parts.includes(def) &&
+        parts.length < 512 &&
+        def.quantity > 1 &&
+        state.request.assembly.instances.filter((i) => i.part === def.part)
+          .length > 1,
+      "A local variant needs a repeated part with spare inventory",
+    );
+    expect(
+      typeof value === "string" &&
+        /^[a-zA-Z0-9_-]{1,64}$/.test(value) &&
+        !definitions(state).has(value),
+      "Choose a new part identifier",
+    );
+    parts.push({ ...structuredClone(def), part: value, quantity: 1 });
+    def.quantity--;
+    item.part = value;
+    state.features.push(
+      ...state.features
+        .filter((f) => f.part === def.part)
+        .map((f) => ({ ...f, part: value })),
+    );
+    return;
+  }
   if (action.kind === "role") {
     keys(action, ["kind", "id", "value"]);
     expect(
@@ -479,6 +536,15 @@ export function impacts(before, after) {
     const ids = after.ids.filter(
       (_, i) => after.request.assembly.instances[i].part === name,
     );
+    if (!old) {
+      result.push({
+        part: name,
+        ids,
+        change: "variant",
+        recheck: ["inventory", "assembly", "surface checks"],
+      });
+      continue;
+    }
     if (
       JSON.stringify(before.profile || old.shape) !==
       JSON.stringify(after.profile || d.shape)

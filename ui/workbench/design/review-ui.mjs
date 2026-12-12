@@ -1,3 +1,4 @@
+import { occurrence, definitions, parameters } from "./document.mjs";
 import { entryFor, reverseGoal } from "./review.mjs";
 import { local as l, number, element, fieldName } from "./controls.mjs";
 export const pair = (c) =>
@@ -84,5 +85,63 @@ export function reviewList(parent, doc, previous, targets = doc.state.checks) {
           "此配对有两个目标，请在检查中确认保留项。",
         ),
       );
+  }
+}
+
+export function actionList(block, doc, next) {
+  for (const a of next.log.changes.at(-1).actions) {
+    const instance = occurrence(doc.state, a.id);
+    const def = definitions(doc.state).get(instance.part);
+    const prefix = instance.part + " · " + a.id + " · ";
+    let text;
+    switch (a.kind) {
+      case "role":
+        text = fieldName(a.value);
+        break;
+      case "datum":
+        text =
+          a.name +
+          " · " +
+          a.axis.toUpperCase() +
+          " = " +
+          a.level +
+          " mm · " +
+          a.extent.join(", ");
+        break;
+      case "variant":
+        text = l("One unit → ", "分配一件至 ") + a.value;
+        break;
+      case "feature":
+        text =
+          fieldName(parameters(doc.state, def)[a.field].label) +
+          " → " +
+          (a.value || l("Remove name", "移除名称"));
+        break;
+      case "decision":
+        text = a.value;
+        break;
+      default: {
+        const p =
+          a.kind === "parameter" ? parameters(doc.state, def)[a.field] : null;
+        const alias =
+          p &&
+          next.state.features.find(
+            (f) =>
+              f.part === occurrence(next.state, a.id).part &&
+              f.field === a.field,
+          );
+        const label = alias
+          ? alias.name + " (" + alias.unit + ")"
+          : fieldName(
+              p?.label ??
+                (a.kind === "move" ? a.field.toUpperCase() + " (mm)" : a.field),
+            );
+        const from =
+          p?.value ??
+          (a.kind === "move" ? instance.frame.origin[a.field] : def[a.field]);
+        text = label + " · " + from + " → " + a.value;
+      }
+    }
+    element(block, "p", prefix + text);
   }
 }

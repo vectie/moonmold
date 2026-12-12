@@ -1,15 +1,8 @@
 import { SolidViewer, partPalette } from "../solid-viewer.mjs";
-import {
-  openDesign,
-  restore,
-  occurrence,
-  parameters,
-  definitions,
-} from "./document.mjs";
+import { openDesign, restore, occurrence } from "./document.mjs";
 import { project, placedScene } from "./projection.mjs";
 import {
   local as l,
-  fieldName,
   element,
   button,
   field,
@@ -20,7 +13,7 @@ import {
 } from "./controls.mjs";
 import { changes, editPanel, historyPanel } from "./editor.mjs";
 import { review, candidate, inspect } from "./review.mjs";
-import { reviewList } from "./review-ui.mjs";
+import { reviewList, actionList } from "./review-ui.mjs";
 import { Search, inspectPanel } from "./inspection.mjs";
 
 export async function openStudio(text) {
@@ -430,53 +423,7 @@ export async function openStudio(text) {
     if (draft) {
       const block = section(panel);
       element(block, "h2", l("Preview changes", "预览修改"));
-      const instance = occurrence(doc.state, selection);
-      const definition = definitions(doc.state).get(instance.part);
-      for (const a of draft.next.log.changes.at(-1).actions) {
-        if (a.kind === "role" || a.kind === "datum") {
-          element(
-            block,
-            "p",
-            a.id +
-              " · " +
-              (a.kind === "role"
-                ? fieldName(a.value)
-                : a.name +
-                  " · " +
-                  a.axis.toUpperCase() +
-                  " = " +
-                  a.level +
-                  " mm · " +
-                  a.extent.join(", ")),
-          );
-          continue;
-        }
-        const p =
-          a.kind === "parameter"
-            ? parameters(doc.state, definition)[a.field]
-            : null;
-        const label =
-          p?.label ??
-          (a.kind === "move" ? a.field.toUpperCase() + " (mm)" : a.field);
-        const from =
-          p?.value ??
-          (a.kind === "move"
-            ? instance.frame.origin[a.field]
-            : definition[a.field]);
-        element(
-          block,
-          "p",
-          instance.part +
-            " · " +
-            a.id +
-            " · " +
-            fieldName(label) +
-            " · " +
-            from +
-            " → " +
-            a.value,
-        );
-      }
+      actionList(block, doc, draft.next);
       reviewList(block, draft.next, doc, draft.targets);
       changes(block, doc.state, draft.next.state);
       element(

@@ -246,3 +246,71 @@ if (process.env.MOONMOLD_ASSEMBLY_TRIAL === "1")
       }
     }
   });
+const alias = (id, field, value) => ({ kind: "feature", id, field, value });
+const variant = (id, value) => ({ kind: "variant", id, value });
+const parameter = (id, field, value) => ({
+  kind: "parameter",
+  id,
+  field,
+  value,
+});
+test("author labels stay bound to the source and a variant splits inventory once", async () => {
+  const { doc, view } = await desk();
+  const local = await candidate(
+    doc,
+    view,
+    [
+      alias("i2", 0, "Leg width"),
+      variant("i2", "left-leg"),
+      parameter("i2", 0, 9),
+    ],
+    options,
+  );
+  const copy = await openDesign(JSON.stringify(local.next.log));
+  const defs = definitions(copy.state);
+  assert.equal(defs.get("leg").quantity, 1);
+  assert.equal(defs.get("leg").shape[1], 8);
+  assert.equal(defs.get("left-leg").quantity, 1);
+  assert.equal(defs.get("left-leg").shape[1], 9);
+  assert.equal(occurrence(copy.state, "i2").part, "left-leg");
+  assert.equal(copy.state.features.length, 2);
+  assert.equal(copy.state.features[1].name, "Leg width");
+  assert.equal(entryFor(local.next, gap).report.result.distance_mm, 71);
+  assert.equal((await load()).doc.state.features.length, 0);
+  await assert.rejects(
+    revise(doc, [variant("i2", "leg")], doc.log.head),
+    /identifier/,
+  );
+});
+if (process.env.MOONMOLD_ASSEMBLY_TRIAL === "1")
+  test("T1 shared W-SUPPORT and an isolated local branch", async () => {
+    const { doc, view } = await load(".tmp/t1.request.json");
+    const ids = doc.state.ids.filter(
+      (id) => occurrence(doc.state, id).part === "W-SUPPORT",
+    );
+    assert.equal(ids.length, 4);
+    const [id] = ids,
+      fields = parameters(doc.state, definitions(doc.state).get("W-SUPPORT"));
+    assert.equal(fields.length, 1024);
+    const shared = await candidate(
+      doc,
+      view,
+      [alias(id, 2, "Cylinder height"), parameter(id, 2, 4.01)],
+      options,
+    );
+    assert.equal(shared.next.state.features[0].unit, "mm");
+    assert.deepEqual(shared.p.requested, ["W-SUPPORT"]);
+    const local = await candidate(
+      shared.next,
+      shared.p,
+      [variant(id, "W-local"), parameter(id, 2, 4)],
+      options,
+    );
+    assert.equal(definitions(local.next.state).get("W-SUPPORT").quantity, 3);
+    for (const other of ids.slice(1)) {
+      const def = definitions(local.next.state).get(
+        occurrence(local.next.state, other).part,
+      );
+      assert.equal(parameters(local.next.state, def)[2].value, 4.01);
+    }
+  });
