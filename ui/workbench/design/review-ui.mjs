@@ -3,6 +3,11 @@ import { entryFor, reverseGoal } from "./review.mjs";
 import { local as l, number, element, fieldName } from "./controls.mjs";
 export const pair = (c) =>
   c.name ? c.name + " · " + c.id + " → " + c.other : c.id + " ↔ " + c.other;
+export const goalText = (c) =>
+  pair(c) +
+  " · " +
+  fieldName(c.purpose) +
+  (c.purpose === "clearance" ? " ≥ " + number(c.minimum) + " mm" : "");
 export function summary(row) {
   if (!row?.report)
     return row?.error

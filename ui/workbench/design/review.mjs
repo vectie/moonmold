@@ -167,6 +167,19 @@ export async function candidate(doc, view, actions, options) {
   return { next: reviewed.doc, p, targets };
 }
 export async function inspect(doc, view, check, options) {
+  if (check.kind === "retire") {
+    const next = await revise(doc, [check], doc.log.head);
+    return { ...(await review(next, view)), row: {} };
+  }
+  // Observing a saved pair must never demote its requirement. Legacy
+  // journal replay remains literal. Use the original order for witnesses.
+  if (check.kind === "measure" && check.purpose === "observe") {
+    const saved =
+      doc.state.checks.find((c) => checkKey(c) === checkKey(check)) ??
+      reverseGoal(doc.state, check);
+    if (saved) check = saved;
+    options = { ...options, replaceReverse: false };
+  }
   const existing = doc.state.checks.some((c) => same(c, check));
   const reverse = reverseGoal(doc.state, check);
   const actions =

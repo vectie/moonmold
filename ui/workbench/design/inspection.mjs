@@ -1,3 +1,4 @@
+import { checkKey } from "./document.mjs";
 import { gapOptions } from "./alternatives.mjs";
 import { axes, readRect, extent } from "./scope-ui.mjs";
 import { role } from "./datums.mjs";
@@ -14,7 +15,7 @@ import {
 } from "./controls.mjs";
 
 import { entryFor, reverseGoal, detailMissing } from "./review.mjs";
-import { summary, pair } from "./review-ui.mjs";
+import { summary, pair, goalText } from "./review-ui.mjs";
 export class Search {
   reset() {
     this.reject?.(new DOMException("Cancelled", "AbortError"));
@@ -134,7 +135,19 @@ export function inspectPanel(panel, doc, id, report, measure, view, compare) {
   const previous = state.checks.filter((c) => c.id === id);
   const current = report?.check ?? previous.at(-1);
   if (current) other.value = current.other;
+  const changes = element(part, "p");
   function update() {
+    const saved = previous.find(
+      (c) =>
+        c.kind === "measure" &&
+        c.other === other.value &&
+        c.purpose !== "observe",
+    );
+    changes.hidden = !saved || intent.value !== "observe";
+    changes.textContent = l(
+      "Measuring again keeps the saved requirement.",
+      "再次测量会保留已存要求。",
+    );
     const directional = intent.value === "axisGap";
     minimum.parentElement.hidden = !directional && intent.value !== "clearance";
     axisFields.hidden = !directional;
@@ -196,7 +209,21 @@ export function inspectPanel(panel, doc, id, report, measure, view, compare) {
             purpose: intent.value,
             minimum: intent.value === "clearance" ? minimum.valueAsNumber : 0,
           };
-      const reverse = reverseGoal(state, check);
+      const saved = state.checks.find((c) => checkKey(c) === checkKey(check));
+      if (
+        check.purpose !== "observe" &&
+        saved &&
+        saved.purpose !== "observe" &&
+        JSON.stringify(saved) !== JSON.stringify(check) &&
+        !confirm(
+          l("Change requirement? ", "更改要求？ ") +
+            goalText(saved) +
+            " → " +
+            goalText(check),
+        )
+      )
+        return;
+      const reverse = check.purpose !== "observe" && reverseGoal(state, check);
       if (
         reverse &&
         !confirm(
@@ -307,28 +334,26 @@ export function inspectPanel(panel, doc, id, report, measure, view, compare) {
     element(info, "h3", l("Saved checks", "已保存检查"));
     for (const c of state.checks) {
       const reverse = reverseGoal(state, c);
-      button(
-        info,
-        pair(c) +
-          " · " +
-          fieldName(c.purpose) +
-          (c.purpose === "clearance" ? " ≥ " + c.minimum + " mm" : "") +
-          " · " +
-          summary(entryFor(doc, c)),
-        () => {
-          if (
-            reverse &&
-            !confirm(
-              l(
-                "Keep this goal and retire the reverse?",
-                "保留此目标并移除反向目标？",
-              ),
-            )
+      button(info, goalText(c) + " · " + summary(entryFor(doc, c)), () => {
+        if (
+          reverse &&
+          !confirm(
+            l(
+              "Keep this goal and retire the reverse?",
+              "保留此目标并移除反向目标？",
+            ),
           )
-            return;
-          measure(c, !!reverse);
-        },
-      ).className = "d-source";
+        )
+          return;
+        measure(c, !!reverse);
+      }).className = "d-source";
+      if (c.kind === "measure" && c.purpose !== "observe") {
+        const remove = button(info, l("Retire requirement", "移除要求"), () => {
+          if (confirm(l("Retire requirement? ", "移除要求？ ") + goalText(c)))
+            measure({ kind: "retire", id: c.id, other: c.other });
+        });
+        remove.setAttribute("aria-label", remove.textContent + " · " + pair(c));
+      }
       if (reverse)
         element(
           info,

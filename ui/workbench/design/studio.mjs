@@ -399,7 +399,7 @@ export async function openStudio(text) {
         run: (p, c) => search.run(p, c),
       });
       if (result.doc.log.head !== doc.log.head) redo = [];
-      selection = check.id;
+      selection = result.row.check?.id ?? check.id;
       report = result.row.report;
       doc = result.doc;
       projection = result.view;

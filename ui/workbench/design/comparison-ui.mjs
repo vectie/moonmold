@@ -1,4 +1,3 @@
-import { checkKey } from "./document.mjs";
 import {
   local as l,
   element,
@@ -19,8 +18,8 @@ export function comparisonPanel(panel, doc, comparison, preview, cancel) {
     head,
     "p",
     l(
-      "Only saved checks are evaluated. Choose a candidate to inspect its complete edit.",
-      "仅评估已保存的检查。选择方案后预览全部修改。",
+      "Compare saved checks with the current design. Keeping it creates no revision.",
+      "以当前设计为基准比较已保存检查。保留原设计不会创建修订。",
     ),
   );
   const why = field(
@@ -35,44 +34,47 @@ export function comparisonPanel(panel, doc, comparison, preview, cancel) {
     download("alternatives.json", comparison.input),
   );
   button(head, l("Cancel", "取消"), cancel);
-  const affected = new Set(
-    comparison.rows.flatMap((choice) => (choice.targets ?? []).map(checkKey)),
-  );
-  for (const choice of comparison.rows) {
+  const current = {
+    reviews: doc.reviews ?? doc.state.checks.map((check) => ({ check })),
+  };
+  for (const choice of [current, ...comparison.rows]) {
     const block = section(panel);
 
-    const source = comparison.input.alternatives.find(
-      (a) => a.name === choice.name,
-    );
-    const edits = element(block, "details");
-    element(
-      edits,
-      "summary",
-      choice.name +
-        " · " +
-        choice.edits.length +
-        l(choice.edits.length === 1 ? " edit" : " edits", " 项修改"),
-    );
-    for (const a of source.actions)
+    if (choice === current) {
+      element(block, "h3", l("Current design", "当前设计"));
+    } else {
+      const source = comparison.input.alternatives.find(
+        (a) => a.name === choice.name,
+      );
+      const edits = element(block, "details");
       element(
         edits,
-        "p",
-        a.id +
+        "summary",
+        choice.name +
           " · " +
-          fieldName(a.kind) +
-          " " +
-          a.field +
-          " · " +
-          a.from +
-          " → " +
-          a.value,
+          choice.edits.length +
+          l(choice.edits.length === 1 ? " edit" : " edits", " 项修改"),
       );
+      for (const a of source.actions)
+        element(
+          edits,
+          "p",
+          a.id +
+            " · " +
+            fieldName(a.kind) +
+            " " +
+            a.field +
+            " · " +
+            a.from +
+            " → " +
+            a.value,
+        );
+    }
     if (choice.error) {
       element(block, "p", choice.error);
       continue;
     }
     for (const row of choice.reviews) {
-      if (!affected.has(checkKey(row.check))) continue;
       const r = row.report?.result;
       const miss =
         r &&
@@ -107,6 +109,12 @@ export function comparisonPanel(panel, doc, comparison, preview, cancel) {
         else if (row.report.roles.some((x) => x !== "model"))
           element(block, "small", l("Surface only", "仅限表面"));
       }
+    }
+    if (choice === current) {
+      if (!choice.reviews.length)
+        element(block, "p", l("No saved checks.", "尚未保存检查。"));
+      button(block, l("Keep current design", "保留当前设计"), cancel);
+      continue;
     }
     if (!choice.targets.length)
       element(
