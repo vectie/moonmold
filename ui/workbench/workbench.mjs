@@ -351,6 +351,30 @@ const labels = {
   "Inspection report": "Inspection report",
 };
 const nativeDownloads = $("downloads");
+let branch;
+if (page === "profile" || page === "layout") {
+  branch = document.createElement("button");
+  branch.textContent = navigator.language.startsWith("zh")
+    ? "在设计中继续"
+    : "Continue in design";
+  branch.disabled = true;
+  branch.onclick = async () => {
+    try {
+      const { openStudio } = await import("./design/studio.mjs");
+      await openStudio(
+        JSON.stringify(
+          page === "profile"
+            ? currentScene.extrusion.recipe
+            : currentScene.layout,
+        ),
+      );
+    } catch (error) {
+      liveError.textContent = error.message;
+      liveError.hidden = false;
+    }
+  };
+  $("wb-panel-export").prepend(branch);
+}
 if (nativeDownloads)
   new MutationObserver(() => {
     for (const a of nativeDownloads.querySelectorAll("a"))
@@ -394,6 +418,43 @@ const openInput = $(
         ? "recipe-file"
         : "source-file",
 );
+if (page === "layout" && openInput) {
+  openInput.openDesign = async (document, text) => {
+    if (
+      !document?.schema &&
+      !document?.contract_id?.startsWith(
+        "moonmold.reference-profile-extrusion.",
+      )
+    )
+      return false;
+    const { openStudio } = await import("./design/studio.mjs");
+    await openStudio(text);
+    return true;
+  };
+  const zh = navigator.language.startsWith("zh");
+  $("wb-empty").querySelector("p").textContent = zh
+    ? "打开原生 CAD 请求、零件配方、轮廓或已保存的布局。"
+    : "Open a native CAD request, part recipe, profile or saved layout.";
+  $("wb-empty-open").textContent = zh ? "打开设计" : "Open design";
+  const sample = document.createElement("button");
+  sample.textContent = zh ? "试用装配示例" : "Try an assembly";
+  sample.id = "wb-example";
+  sample.onclick = async () => {
+    sample.disabled = true;
+    try {
+      const { openStudio } = await import("./design/studio.mjs");
+      await openStudio(
+        await (await fetch("/workbench/design/example.json")).text(),
+      );
+    } catch (error) {
+      liveError.textContent = error.message;
+      liveError.hidden = false;
+    } finally {
+      sample.disabled = false;
+    }
+  };
+  $("wb-empty").append(sample);
+}
 openInput?.addEventListener("change", () => {
   if (openInput.files.length) openInput.closest("form").requestSubmit();
 });
@@ -566,6 +627,11 @@ globalThis.addEventListener("moonmold:preview", (event) => {
   const changed = scene !== currentScene;
   if (changed && !graphicsFailed && !error) liveError.hidden = true;
   currentScene = scene;
+  if (branch)
+    branch.disabled =
+      busy ||
+      dirty ||
+      !(page === "profile" ? scene?.extrusion?.recipe : scene?.layout);
   currentName = name;
   currentSelection = selected;
   app.dataset.hasModel = String(!!scene);

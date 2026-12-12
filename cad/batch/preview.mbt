@@ -1,5 +1,7 @@
 ///|
-fn inspected_mesh(p : Part) -> (@solid.Mesh, Int32, Double, Double) raise {
+fn inspected_mesh(
+  p : Part,
+) -> (@solid.Mesh, Int32, Double, Double, @solid.Topology) raise {
   let solid = p.shape.mesh()
   let (mesh, repaired, span) = solid.mesh().seal_numerical_gaps()
   let volume = solid.volume()
@@ -15,7 +17,7 @@ fn inspected_mesh(p : Part) -> (@solid.Mesh, Int32, Double, Double) raise {
     0,
     msg="inconsistent mesh orientation: " + p.part,
   )
-  (mesh, repaired, span, volume)
+  (mesh, repaired, span, volume, topology)
 }
 
 ///|
@@ -39,7 +41,7 @@ pub fn preview(request : String, names : Array[String]) -> Json raise {
   let mut count = 0
   for part in parts {
     if pending.contains(part.part) {
-      let (mesh, repairs, span, volume) = inspected_mesh(part)
+      let (mesh, repairs, span, volume, _) = inspected_mesh(part)
       count += mesh.triangles.length()
       assert_true(count <= 500000, msg="select fewer definitions for preview")
       rows[part.part] = {

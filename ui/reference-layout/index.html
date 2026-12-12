@@ -2,7 +2,7 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MoonMold · Reference layout</title>
 <style>body{font:16px system-ui;max-width:1100px;margin:2rem auto;padding:0 1rem;background:#10212b;color:#edf6f7}label{display:block;margin:.6rem 0}select,input,button{font:inherit;padding:.45rem}input[type=number]{width:7rem}button{cursor:pointer;margin:.4rem}pre{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#91e1cf}.row{display:flex;gap:1rem;flex-wrap:wrap}small{color:#b2c7d2}canvas{width:100%;height:360px;background:#09161e;border:1px solid #476170}fieldset{margin:1rem 0;border:1px solid #476170}button:disabled{cursor:wait}h1{margin-bottom:.3rem}</style>
-<link rel="stylesheet" href="/workbench/workbench.css"><body data-workbench="layout">
+<link rel="stylesheet" href="/workbench/workbench.css"><link rel="stylesheet" href="/workbench/design/studio.css"><body data-workbench="layout">
 <h1>Reference layout</h1>
 <p>Place several OBJ, STL or PLY references together. Save the editable layout with its originals, or export the combined millimetre geometry.</p>
 <p><a href="/reference-mesh">Single-reference workbench and sections</a> · <a href="/reference-profile">Create geometry from an editable profile</a></p>
@@ -1092,8 +1092,15 @@ $('glb-import-form').addEventListener('submit', e => { e.preventDefault(); retur
 }); });
 $('add-form').addEventListener('submit', e => { e.preventDefault(); return action(async () => { const id = nextId(), source = await sourceFromFile($('mesh-file').files[0]); const candidate = copy(layout); candidate.instances.push({ id, source, transform: {} }); await commit(candidate,id); }); });
 $('load-form').addEventListener('submit', e => { e.preventDefault(); return action(async () => {
- const file = $('layout-file').files[0]; if (!file || file.size > 3100000) throw Error('Choose layout or recipe JSON no larger than 3100000 bytes');
- const document = JSON.parse(await file.text());
+ const input = $('layout-file'), file = input.files[0];
+ if (!file || file.size > 48000000) throw Error('Choose a design JSON file up to 48 MB');
+ // Design histories hash the full UTF-8 source, including a leading BOM.
+ const text = input.openDesign
+   ? new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(await file.arrayBuffer())
+   : await file.text();
+ const document = JSON.parse(text.replace(/^\uFEFF/,''));
+ if (input.openDesign && await input.openDesign(document,text)) { input.value=''; return; }
+ if (file.size > 3100000) throw Error('Choose layout or recipe JSON no larger than 3100000 bytes');
  if (document.contract_id === 'moonmold.reference-layout-cut.v1') {
   const response = await fetch('/api/reference-layout/cut', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(document) });
   const next = await response.json(); if (!response.ok) throw Error(next.message); show(next, '', false);

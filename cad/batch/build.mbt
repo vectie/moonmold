@@ -15,8 +15,7 @@ pub fn build(input_path : String, output : String) -> Unit raise {
   let rows : Array[Json] = []
   for p in parts {
     println("MoonMold: \{p.part}")
-    let (mesh, repaired, span, volume) = inspected_mesh(p)
-    let topology = mesh.topology()
+    let (mesh, repaired, span, volume, topology) = inspected_mesh(p)
     meshes[p.part] = mesh
     let archive = @format.three_mf(mesh)
     let preview = @format.png(mesh)

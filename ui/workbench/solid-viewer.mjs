@@ -530,6 +530,27 @@ export class SolidViewer {
       gl.uniform3fv(this.uniforms.uColor, rgb);
       gl.drawArrays(gl.TRIANGLES, 0, m.positions.length / 3);
     }
+    // Draw only the inspected source triangles through the surrounding model.
+    // Their original local indices address three contiguous buffer vertices.
+    if (this.witnesses?.length) {
+      gl.disable(gl.DEPTH_TEST);
+      for (const { id, triangle, color } of this.witnesses) {
+        const m = this.meshes.find((part) => part.id === id);
+        if (!m || this.hidden.has(id) || triangle * 9 >= m.positions.length)
+          continue;
+        for (const [attr, buffer] of [
+          [this.attributes.position, m.positionBuffer],
+          [this.attributes.normal, m.normalBuffer],
+        ]) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+          gl.vertexAttribPointer(attr, 3, gl.FLOAT, false, 0, 0);
+        }
+        gl.uniform3fv(this.uniforms.uOffset, [0, 0, 0]);
+        gl.uniform3fv(this.uniforms.uColor, colorRgb(color));
+        gl.drawArrays(gl.TRIANGLES, triangle * 3, 3);
+      }
+      gl.enable(gl.DEPTH_TEST);
+    }
     c.dataset.yaw = this.camera.yaw.toFixed(4);
     c.dataset.pitch = this.camera.pitch.toFixed(4);
     c.dataset.distance = this.camera.distance.toFixed(4);

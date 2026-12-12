@@ -1,0 +1,111 @@
+export const local = (en, zh) =>
+  navigator.language.startsWith("zh") ? zh : en;
+const terms = {
+  Base: "基体",
+  Cut: "切除",
+  Join: "并集",
+  Local: "局部",
+  Width: "宽度",
+  Depth: "深度",
+  Height: "高度",
+  Radius: "半径",
+  Facets: "分段数",
+  Start: "起点",
+  End: "终点",
+  Diameter: "直径",
+  Points: "点",
+  vertices: "顶点",
+  cutout: "开孔",
+  "Base diameter": "底部直径",
+  "Top diameter": "顶部直径",
+  quantity: "数量",
+  density_kg_per_mm3: "密度 kg/mm³",
+  move: "平移",
+  inventory: "清单",
+  measure: "测量",
+  parameter: "参数",
+  reorder: "排序",
+  observe: "观察距离",
+  clearance: "最小间距",
+  contact: "预期接触",
+};
+export function fieldName(name) {
+  if (!navigator.language.startsWith("zh")) return name;
+  return name.replace(/Base diameter|Top diameter|[A-Za-z_0-9]+/g, (word) =>
+    Object.hasOwn(terms, word) ? terms[word] : word,
+  );
+}
+export function element(parent, tag, text, cls) {
+  const el = document.createElement(tag);
+  if (text !== undefined) el.textContent = text;
+  if (cls) el.className = cls;
+  parent.append(el);
+  return el;
+}
+export function button(parent, label, click, primary = false) {
+  const el = element(parent, "button", label, primary ? "primary" : "");
+  el.type = "button";
+  el.onclick = click;
+  return el;
+}
+export function field(parent, label, value, type = "number") {
+  const input = element(element(parent, "label", label), "input");
+  input.type = type;
+  if (type === "number") {
+    input.required = true;
+    input.step = "any";
+  }
+  input.value = value;
+  return input;
+}
+export function select(parent, label, options) {
+  const el = element(element(parent, "label", label), "select");
+  el.setAttribute("aria-label", label);
+  for (const [value, text] of options) el.add(new Option(text, value));
+  return el;
+}
+export const section = (parent) =>
+  element(parent, "div", undefined, "d-section");
+export const row = (parent) => element(parent, "div", undefined, "d-row");
+export const number = (n) => Number(n.toPrecision(8)).toString();
+export function download(name, data) {
+  const url = URL.createObjectURL(
+    new Blob(
+      [typeof data === "string" ? data : JSON.stringify(data, null, 2)],
+      { type: "application/json" },
+    ),
+  );
+  const a = document.createElement("a");
+  a.download = name;
+  a.href = url;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+export function layout() {
+  const l = local;
+  const dialog = element(document.body, "dialog", undefined, "design");
+  dialog.setAttribute("aria-label", l("Editable design", "可编辑设计"));
+  // Translated UI strings only. Imported names are assigned via textContent.
+  dialog.innerHTML = `<div class="wb-app">
+ <header class="wb-topbar">
+   <button data-close>${l("Back", "返回")}</button><strong class="d-identity">MoonMold</strong>
+   <span class="wb-title" data-title></span>
+   <div class="wb-command"><button data-undo>${l("Undo", "撤销")}</button><button data-redo>${l("Redo", "重做")}</button>
+   <button data-save class="primary">${l("Save design", "保存设计")}</button></div>
+ </header>
+ <div class="wb-main">
+  <aside class="wb-sources"><div class="wb-pane-head" data-count></div><div data-filter style="padding:10px 12px 0"></div><div class="d-tree" data-tree></div><div data-unused></div></aside>
+  <section class="wb-stage">
+   <div class="wb-view-toolbar"><button data-view="iso">${l("Isometric", "等轴")}</button><button data-view="front">${l("Front", "前视")}</button><button data-view="top">${l("Top", "俯视")}</button><button data-view="right">${l("Side", "侧视")}</button><span class="spacer"></span><button data-focus aria-pressed="false">${l("Isolate", "单独显示")}</button><button data-fit>${l("Fit", "适应")}</button></div>
+   <div class="wb-viewport"><canvas tabindex="0" aria-label="${l("Drag to orbit, scroll to zoom", "拖动旋转，滚动缩放")}"></canvas></div>
+   <div class="d-foot"><span data-scope></span><span data-size></span></div>
+   <div class="d-notice" role="status" data-notice hidden></div>
+  </section>
+  <aside class="wb-inspector"><div class="d-modes" data-tabs></div><div data-panel></div></aside>
+ </div>
+ <footer class="wb-statusbar"><span data-status></span><small class="d-revision" data-revision></small></footer>
+ </div>`;
+  const get = (k) => dialog.querySelector("[data-" + k + "]");
+  return { dialog, get };
+}
