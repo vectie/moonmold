@@ -1,6 +1,6 @@
 import { occurrence, definitions, parameters } from "./document.mjs";
 import { entryFor, reverseGoal } from "./review.mjs";
-import { local as l, number, element, fieldName } from "./controls.mjs";
+import { local as l, number, element, fieldName, button } from "./controls.mjs";
 export const pair = (c) =>
   c.name ? c.name + " · " + c.id + " → " + c.other : c.id + " ↔ " + c.other;
 export const goalText = (c) =>
@@ -118,6 +118,9 @@ export function actionList(block, doc, next) {
     const prefix = instance.part + " · " + a.id + " · ";
     let text;
     switch (a.kind) {
+      case "measure":
+        text = goalText(a);
+        break;
       case "role":
         text = fieldName(a.value);
         break;
@@ -167,4 +170,66 @@ export function actionList(block, doc, next) {
     }
     element(block, "p", prefix + text);
   }
+}
+
+export function coveragePanel(parent, draft, preview) {
+  const { uncovered, hints, limited } = draft.coverage;
+  if (!uncovered.length && !hints.length && !limited) return;
+  const box = element(parent, "div", undefined, "d-result");
+  box.dataset.state = "unknown";
+  if (uncovered.length)
+    element(
+      box,
+      "div",
+      l("No saved checks for ", "以下实例没有已保存检查：") +
+        uncovered.slice(0, 6).join(", ") +
+        (uncovered.length > 6 ? "…" : ""),
+    );
+  if (limited)
+    element(box, "p", l("Partial neighbourhood scan.", "仅列出部分邻近关系。"));
+  if (!hints.length) return;
+  const list = element(box, "details");
+  element(
+    list,
+    "summary",
+    l("Unchecked neighbours", "未检查的邻近关系") + " · " + hints.length,
+  );
+  element(
+    list,
+    "p",
+    l(
+      "Bounds only. Add a contact check to this edit to compare detailed surfaces.",
+      "仅依据包围盒。将预期接触加入本次修改，可比较详细表面。",
+    ),
+  );
+  const actions = draft.next.log.changes.at(-1).actions;
+  for (const { id, other, was, now } of hints) {
+    const title = pair({ id, other });
+    element(
+      list,
+      "div",
+      title +
+        " · " +
+        (was && now
+          ? l("before and after", "修改前后")
+          : was
+            ? l("before only", "仅修改前")
+            : l("after only", "仅修改后")),
+    );
+    if (actions.length < 24 && draft.before.length < 3) {
+      const b = button(list, l("Track intended contact", "跟踪预期接触"), () =>
+        preview([
+          ...actions,
+          { kind: "measure", id, other, purpose: "contact", minimum: 0 },
+        ]),
+      );
+      b.setAttribute("aria-label", b.textContent + " · " + title);
+    }
+  }
+  if (actions.length >= 24 || draft.before.length >= 3)
+    element(
+      list,
+      "p",
+      l("Use Inspect for more pairs.", "请在检查中添加其他配对。"),
+    );
 }

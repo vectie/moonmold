@@ -60,3 +60,52 @@ test("ad hoc observations keep either orientation of a saved goal, explicit reti
     observe,
   ]);
 });
+
+test("old and new bounds suggest the deck neighbours, tracking is opt-in and uses detailed surfaces", async () => {
+  const { doc, view } = await desk();
+  const lift = { kind: "move", id: "i1", field: "z", value: 29 };
+  const result = await candidate(doc, view, [lift], options);
+  assert.equal(result.targets.length, 0);
+  assert.deepEqual(result.coverage.uncovered, ["i1"]);
+  assert.deepEqual(
+    result.coverage.hints.map((h) => [h.other, h.was, h.now]),
+    [
+      ["i2", true, false],
+      ["i3", true, false],
+    ],
+  );
+  const tracked = await candidate(
+    doc,
+    view,
+    [
+      lift,
+      ...result.coverage.hints.map(({ id, other }) => ({
+        kind: "measure",
+        id,
+        other,
+        purpose: "contact",
+        minimum: 0,
+      })),
+    ],
+    options,
+  );
+  assert.deepEqual(
+    tracked.before.map((r) => r.report.result.distance_mm),
+    [0, 0],
+  );
+  assert.deepEqual(
+    tracked.targets.map(
+      (c) => entryFor(tracked.next, c).report.result.distance_mm,
+    ),
+    [5, 5],
+  );
+  assert.equal(tracked.coverage.hints.length, 0);
+  assert.equal(doc.state.checks.length, 1);
+  const lowered = await candidate(
+    result.next,
+    result.p,
+    [{ ...lift, value: 24 }],
+    options,
+  );
+  assert.ok(lowered.coverage.hints.every((h) => !h.was && h.now));
+});

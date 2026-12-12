@@ -15,7 +15,7 @@ import {
 } from "./controls.mjs";
 import { changes, editPanel, historyPanel } from "./editor.mjs";
 import { review, candidate, inspect, detailMissing } from "./review.mjs";
-import { reviewList, actionList } from "./review-ui.mjs";
+import { reviewList, actionList, coveragePanel } from "./review-ui.mjs";
 import { Search, inspectPanel } from "./inspection.mjs";
 
 export async function openStudio(text) {
@@ -442,7 +442,13 @@ export async function openStudio(text) {
       const block = section(panel);
       element(block, "h2", l("Preview changes", "预览修改"));
       actionList(block, doc, draft.next);
-      reviewList(block, draft.next, doc, draft.targets);
+      reviewList(
+        block,
+        draft.next,
+        { reviews: [...doc.reviews, ...draft.before] },
+        draft.targets,
+      );
+      coveragePanel(block, draft, preview);
       changes(block, doc.state, draft.next.state);
       element(
         block,

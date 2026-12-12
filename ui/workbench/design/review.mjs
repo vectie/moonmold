@@ -1,3 +1,4 @@
+import { coverage } from "./coverage.mjs";
 import { directional, role } from "./datums.mjs";
 import {
   digest,
@@ -164,7 +165,21 @@ export async function candidate(doc, view, actions, options) {
     : await project(next.state, view, options.send, focus);
   options.signal?.throwIfAborted();
   const reviewed = await review(next, p, { ...options, targets });
-  return { next: reviewed.doc, p, targets };
+  const before = [];
+  for (const check of actions.filter((a) => a.kind === "measure")) {
+    // This disposable inspection provides the comparison only. It never
+    // writes an extra revision or an observation into the applied parent.
+    if (!doc.state.checks.some((c) => checkKey(c) === checkKey(check))) {
+      before.push((await inspect(doc, view, check, options)).row);
+    }
+  }
+  return {
+    next: reviewed.doc,
+    p,
+    targets,
+    before,
+    coverage: coverage(next.state, affected, view, p),
+  };
 }
 export async function inspect(doc, view, check, options) {
   if (check.kind === "retire") {
