@@ -299,14 +299,17 @@ test("local assembly workbench across edit, inspection, recovery and small scree
       assert.equal(await studio.locator("[data-instance]").count(), 171);
       const started = performance.now();
       await btn("Load detailed geometry").click();
-      await idle();
+      // Wait for the native job's own 90 s deadline, then allow UI cleanup.
+      await studio
+        .locator('.wb-app[aria-busy="false"]')
+        .waitFor({ timeout: 95_000 });
+      assert.equal(await btn("Load detailed geometry").count(), 0);
       console.log(
         "T1 detailed geometry in Chrome (ms)",
         Math.round(performance.now() - started),
       );
       await btn("Isolate").click();
       await capture("detail");
-      assert.equal(await btn("Load detailed geometry").count(), 0);
       await studio.locator("[data-instance=i58]").click();
       assert.match(await studio.innerText(), /i58, i70, i123, i135/);
       await studio
