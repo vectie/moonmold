@@ -307,3 +307,63 @@ test("movement scope filters legacy groups before projection and rejects out-of-
     /Stale/,
   );
 });
+
+import { plan, evaluate } from "../ui/workbench/design/planning.mjs";
+import {
+  compare,
+  selectionActions,
+} from "../ui/workbench/design/alternatives.mjs";
+test("intersect permitted moves with range, fit, preference and worst-case balance", async () => {
+  const { doc, view } = await shiftedDesk();
+  const { interval, proposal, current } = plan(doc, fixed);
+  assert.deepEqual(interval, [70.5, 72.5]);
+  assert.equal(current.span.margin, -0.5);
+  assert.deepEqual(current.span.shifts, [0.25, -0.25]);
+  assert.deepEqual(
+    proposal.alternatives.map((x) => x.actions.map((a) => a.value)),
+    [
+      [8.75, 87.25],
+      [8.25, 87.75],
+    ],
+  );
+  const rows = await compare(doc, view, proposal, options);
+  assert.deepEqual(
+    rows.map((row) => row.balances[0].gap),
+    [70.5, 71.5],
+  );
+  for (const [i, row] of rows.entries()) {
+    const trial = evaluate(row.balances[0], fixed);
+    assert.equal(trial.span.margin, i);
+    assert.equal(trial.balance.difference, 0.5);
+    assert.equal(trial.passes, true);
+  }
+  assert.equal(occurrence(doc.state, "i4").frame.origin.x, 22);
+  const linked = plan(doc, { ...fixed, mode: "linked" });
+  assert.deepEqual(linked.interval, [70, 73]);
+  assert.equal(linked.current.span.margin, 0);
+  assert.equal(linked.current.balance.difference, 4.5);
+  assert.equal(plan(doc, { ...fixed, movable: ["i4"] }).conflict, "fixed");
+  const center = plan(doc, { ...fixed, mode: "linked", movable: ["i4"] });
+  assert.equal(center.proposal.alternatives.length, 1);
+  assert.equal(center.proposal.alternatives[0].actions[0].value, 20);
+  for (const id of ["i2", "i3"]) {
+    const single = plan(doc, { ...fixed, movable: [id] });
+    assert.deepEqual(
+      single.proposal.alternatives.map((a) => a.actions.map((x) => x.id)),
+      [[id], [id]],
+    );
+  }
+  assert.equal(plan(doc, { ...fixed, shift: 1 }).conflict, "span");
+  const exact = await inspect(doc, view, { ...rule, tolerance: 0 }, options);
+  for (const mode of ["independent", "linked"]) {
+    const impossible = plan(exact.doc, { ...fixed, mode });
+    assert.equal(impossible.conflict, "difference");
+    assert.equal(impossible.required, 0.5);
+  }
+  const bound = await inspect(doc, view, { ...rule, tolerance: 0.5 }, options);
+  assert.deepEqual(plan(bound.doc, fixed).interval, [70.5, 72.5]);
+  assert.equal(
+    plan(bound.doc, { ...fixed, movable: ["i2"] }).conflict,
+    "fixed",
+  );
+});
