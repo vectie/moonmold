@@ -1,5 +1,18 @@
 # Working notes
 
+## Decision review at 0589b9a · 2026-12-12
+
+- [Review and reproduction](DESIGN_REVIEW_AFTER_0589B9A.md). The desk
+  already meets its 70 mm minimum with symmetric sides. Reaching exactly
+  70 mm is an additional preference. Include the unchanged design.
+- Measure & remember with Observe on the same ordered pair replaces an
+  active minimum. A moved occurrence with no checks can change a nearby
+  relationship while the affected list is empty. Test both cases.
+- Keep the saved design before starting another history. The batch export
+  suggested at 128 revisions omits goals, bindings and observations.
+- T1 returns to an unfocused definition by rebuilding it. Distinguish
+  repeat requests for the same selection from a return after another part.
+
 ## Intent-aware previews · 2026-12-12
 
 - [Intent plan](INTENT_PLAN.md) and [operator guide](../EDITABLE_DESIGN.md)

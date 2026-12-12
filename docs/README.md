@@ -1,5 +1,9 @@
 # MoonMold documentation
 
+- [Design decision review](project/DESIGN_REVIEW_AFTER_0589B9A.md) — where
+  an edit loses intent, which relationships are missing and when to keep
+  the current design.
+
 - [Editable design](EDITABLE_DESIGN.md) — local editing, proposals, digital
   inspection, save and recovery.
 - [Native CAD](NATIVE_CAD.md) — typed recipes, batch exports and verification.
