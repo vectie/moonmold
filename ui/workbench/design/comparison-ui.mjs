@@ -48,7 +48,10 @@ export function comparisonPanel(panel, doc, comparison, preview, cancel) {
     element(
       edits,
       "summary",
-      choice.name + " · " + choice.edits.length + l(" edits", " 项修改"),
+      choice.name +
+        " · " +
+        choice.edits.length +
+        l(choice.edits.length === 1 ? " edit" : " edits", " 项修改"),
     );
     for (const a of source.actions)
       element(

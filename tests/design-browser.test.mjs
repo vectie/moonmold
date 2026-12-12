@@ -340,7 +340,7 @@ test("local assembly workbench across edit, inspection, recovery and small scree
       zh.getByRole("button", { name, exact: true }).click();
     await clickZh("检查");
     await zh.getByLabel("第二个实例").selectOption("i3");
-    await zh.getByLabel("目标").selectOption("clearance");
+    await zh.getByLabel("目标", { exact: true }).selectOption("clearance");
     await zh.getByLabel("最小值 · mm").fill("70");
     await clickZh("测量并记录");
     await clickZh("比较达到目标的位移");
