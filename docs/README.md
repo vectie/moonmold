@@ -1,5 +1,8 @@
 # MoonMold documentation
 
+- [Canvas redesign and acceptance](project/STUDIO_PLAN.md) — blank creation,
+  direct manipulation, measured comparisons and mobile review.
+
 - [Relationship plan and acceptance](project/RELATION_PLAN.md) — numerical
   interpretation, ordered clearances, feasible spans and trial replay.
 - [Review of saved choices](project/DESIGN_REVIEW_AFTER_1377E2F.md) —

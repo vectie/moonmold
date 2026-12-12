@@ -1,4 +1,4 @@
-# Open, revise and inspect a digital assembly
+# Create, revise and inspect a digital model
 
 Start the operator from a MoonMold checkout under `/Users/kq/moonsuite`.
 Use Node 20+, a WebGL2 browser and a local MoonBit installation with the native
@@ -10,9 +10,44 @@ mkdir -p .tmp/design
 npm run operator -- --workspace "$PWD/.tmp/design" --port 4193
 ```
 
-Open [the local workbench](http://127.0.0.1:4193/). Choose **Try an assembly**
-or **Open design**. The existing reference tools remain available. Use
+Open [the local workbench](http://127.0.0.1:4193/). Choose **Box** or **Cylinder** to
+start from a blank plane. **Open design** accepts existing files. **Try an
+assembly** opens a small example. The existing reference tools remain available. Use
 `/operations` for the separately built semantic operator.
+
+## Draw a part and check the result
+
+1. Choose **Box**. Drag the footprint or tap two opposite corners on XY.
+   Enter 100, 60 and 5 for width, depth and height in mm. For a cylinder,
+   pick the base centre and rim. The fields also work without pointing.
+2. **Finish** validates the source. Click the height label, enter 6 and
+   press Enter. Undo twice to reach the blank plane, then redo twice.
+   **Save design** downloads the confirmed model and its history.
+   Reopen the file and choose **Model** to keep editing.
+3. Use **Resize** for all six box faces. Pulling the negative X face holds
+   positive X fixed and updates both width and origin in one revision.
+   Circular cylinders have diameter and height handles. Other shapes keep
+   their source parameters. **Move** uses world coordinates. **Duplicate**
+   makes an independent copy in a native scene.
+4. Drag the background to orbit, Shift-drag to pan or scroll to zoom.
+   Hold Space with the canvas focused to navigate during drawing.
+   Two fingers pan and zoom. Escape cancels a gesture or the active tool.
+   If objects overlap under the pointer, use the hit list or object tree.
+5. **Measure** between two different objects. Opposing faces of verified
+   axis-aligned solid boxes with a common footprint give a directional gap.
+   Otherwise the prompt identifies a whole-surface measurement.
+   **Measure & remember** records the question. Inspect sets a target.
+6. When an edit affects checks or suggests unchecked neighbours, review
+   the preview. Bounds only identify possible neighbours. Add a contact
+   check if useful. Select a check to isolate the pair, then select it again
+   to restore the view. **Before**, **Candidate** and **Original bounds**
+   share the same framing. Hold B to see the original temporarily.
+   **Apply revision** confirms the change. Returning to options preserves
+   the reason. **Keep original** closes the comparison without a revision.
+
+At tablet width use **Objects** to reveal the tree. At phone width use
+**Expand details** and **Show canvas** to switch between full evidence and
+the split view. See [implementation and measurements](project/STUDIO_PLAN.md).
 
 ## Review a native scene or building plan
 
@@ -68,7 +103,7 @@ No Blender, simulation or manufacturing approval follows from these checks.
 | Native shape v1 | Editable scalar dimensions and one local placement | Exporting the recipe alone omits placement. The CLI's legacy shape alias is also read when it has a part name. |
 | Extrusion v1 or v2 | Height, outline, cutout if present and local translation | Save the design for both pose and recipe. Retain any original drawing separately. |
 | Reference layout v1 | Embedded sources, existing transforms and translation edits | Use **Export → Continue in design** from the layout. A derived OBJ may identify a recipe by digest only. Open the source recipe for shape edits. |
-| Editable design v1 through v4 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
+| Editable design v1 through v5 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
 
 **Continue in design** from the profile editor starts with the current
 extrusion recipe. Both bridges start independent local histories. Back returns
@@ -443,6 +478,31 @@ runs native validation. Only selected occurrences use detail for display.
 
 See the [decision plan](project/DECISION_PLAN.md), [intent plan](project/INTENT_PLAN.md) and [earlier assembly
 acceptance record](project/DESIGN_PLAN.md) for tested cases.
+
+### Native scene history
+
+`moonmold.editable-design.v5` retains the v4 envelope. The local design
+journal accepts these exact structural actions in a native scene. They do
+not extend the pack's public adapter operations.
+
+| kind | Other required fields |
+| --- | --- |
+| `addBox` | id, origin, width, depth, height |
+| `addCylinder` | id, origin, diameter, height |
+| `duplicate` | id, source, origin |
+| `removeObject` | id |
+
+Origin has x, y and z in mm. Source identifies the copied occurrence.
+New ids advance through the replayed history even after removal. Deleting
+an occurrence lists dependent checks and balance rules and retains them
+as unresolved history. Undo restores the dependencies. Artwork keeps its
+relative order and stays outside solid picking.
+
+A blank design starts from the exact local source string
+`{"schema":"moonmold.blank.v1","units":"mm"}`. The first confirmed object
+creates a valid native scene. A blank editor can redo a prior creation or
+start again. Compiling and saving require an object. Earlier design versions
+remain readable. A structural change upgrades the journal to v5.
 
 ### Scoped proposal and journal formats
 

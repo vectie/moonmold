@@ -1,5 +1,22 @@
 # Working notes
 
+## Canvas authoring and review · 2026-12-13
+
+- [Delivery and QA](STUDIO_PLAN.md). A blank editor has no native projection.
+  Keep the exact blank source, v5 envelope and serial through replay and chapter
+  changes. Derive the next id from the history, never the visible count.
+  A contact check on a new object has no measurement in the parent revision.
+  Render its goal before looking up any parent occurrence.
+- Invert the rounded camera view and Z-up normalization for picking. A
+  transpose alone drifts after pan and zoom. Use CSS pixels. Original and
+  candidate need the same centre and scale as well as the same camera.
+- Mobile comparison can leave a large canvas and a zero-height inspector
+  if the tablet grid wins the cascade. Assert both heights and the bottom
+  action position. A second touch must return both pointers to the camera.
+- Keep visible bounds, original triangle witnesses and declared planes
+  separate. A draft can affect neighbours even when no saved check mentions
+  the selection. Test adding an object and tracking contact in one revision.
+
 ## Ordered clearances and trials · 2026-12-13
 
 - [Implementation and acceptance](RELATION_PLAN.md) supersedes the baseline

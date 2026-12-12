@@ -24,11 +24,11 @@ MoonMold 的本地 Web 工作台接收原生 CAD 场景、建筑方案、装配�
 
 ## Capabilities and Constraints
 
-原生场景使用毫米和右手 Z 向上坐标，包含 1–128 个对象。当前工作台能打开、查看、修改参数和位置、检查、比较和回放。下版拟议的新建和直接操控尚未交付。工程模型、展示、仿真、制造候选具有不同用途。数字审阅不产生制造授权。
+原生场景使用毫米和右手 Z 向上坐标，包含 1–128 个对象。当前工作台能打开、查看、修改参数和位置、检查、比较和回放。原生场景可从空白创建长方体和圆柱，在画布上移动、改尺寸、复制、删除并测量。复杂形状保留源参数编辑。工程模型、展示、仿真、制造候选具有不同用途。数字审阅不产生制造授权。
 
 ## Evidence on Hand
 
-[主线操作指南](https://github.com/vectie/moonmold/blob/db042e5/docs/EDITABLE_DESIGN.md) · [原生场景](https://github.com/vectie/moonmold/blob/db042e5/docs/NATIVE_SCENE.md)
+[主线操作指南](docs/EDITABLE_DESIGN.md) · [原生场景](docs/NATIVE_SCENE.md) · [工作台改版与验收](docs/project/STUDIO_PLAN.md)
 
 ## Product Principles
 
