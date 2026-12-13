@@ -10,6 +10,19 @@
 <form id="build-form"><fieldset id="controls"><legend>Editable radius–height profile</legend>
 <label>Name <input id="name" value="stepped-collar" required></label>
 <label>Source units <select id="units"><option>mm</option><option>cm</option><option>m</option><option>in</option></select></label>
+<details id="collar-dimensions">
+  <summary>Stepped collar dimensions</summary>
+  <div class="row">
+    <label>Outside diameter <input id="collar-outside" type="number" min="0" step="any" value="72"></label>
+    <label>Seat diameter <input id="collar-seat" type="number" min="0" step="any" value="65.6"></label>
+    <label>Through bore <input id="collar-bore" type="number" min="0" step="any" value="48"></label>
+    <label>Total length <input id="collar-length" type="number" min="0" step="any" value="10"></label>
+    <label>Lip thickness <input id="collar-lip" type="number" min="0" step="any" value="2"></label>
+  </div>
+  <small>Dimensions use the selected source units. The seat opens at the positive end of Z.</small>
+  <button type="button" id="collar-build">Build stepped collar</button>
+  <p id="collar-status" role="status"></p>
+</details>
 <label>Radius,height pairs in boundary order <textarea id="points" required>[[10,0],[20,0],[20,5],[15,5],[15,15],[10,15]]</textarea></label>
 <label>Angular segments for full 360° sweep <input id="segments" type="number" min="8" max="64" step="1" value="32" required></label>
 <p>Radius must be at least 0.001 mm after conversion; both coordinates are bounded to 100000 mm. Units reinterpret all entered numbers. The angular seam is joined; both boundary windings are accepted. More segments reduce faceting.</p>
@@ -21,7 +34,24 @@
 const el = id => document.getElementById(id), fields = ['name','units','points','segments'];
 let result = null, busy = false, revision = 0, urls = [];
 function controls() { el('controls').disabled = busy; el('open-controls').disabled = busy; el('restore').disabled = busy || !result; }
-function fill(r) { el('name').value = r.name; el('units').value = r.units; el('points').value = JSON.stringify(r.vertices, null, 2); el('segments').value = String(r.segments); }
+const collarFields = ['collar-outside', 'collar-seat', 'collar-bore', 'collar-length', 'collar-lip'];
+function collarProfile(outside, seat, bore, length, lip) {
+  return [[bore / 2, 0], [outside / 2, 0], [outside / 2, length],
+    [seat / 2, length], [seat / 2, lip], [bore / 2, lip]];
+}
+function fill(r) {
+  el('name').value = r.name;
+  el('units').value = r.units;
+  el('points').value = JSON.stringify(r.vertices, null, 2);
+  el('segments').value = String(r.segments);
+  if (r.vertices.length === 6) {
+    const [base, outer, top, seat, lip] = r.vertices;
+    const dimensions = [outer[0] * 2, seat[0] * 2, base[0] * 2, top[1], lip[1]];
+    if (JSON.stringify(collarProfile(...dimensions)) === JSON.stringify(r.vertices)) {
+      collarFields.forEach((id, i) => { el(id).value = String(dimensions[i]); });
+    }
+  }
+}
 function draft() { if (!el('segments').value.trim()) throw Error('Enter explicit angular segments'); return { contract_id: 'moonmold.reference-revolution.v1', name: el('name').value, units: el('units').value, coordinate_frame: 'radius-z', vertices: JSON.parse(el('points').value), segments: Number(el('segments').value) }; }
 function draw(mesh) {
   if(typeof globalThis.dispatchEvent==='function'&&typeof CustomEvent==='function')globalThis.dispatchEvent(new CustomEvent('moonmold:preview',{detail:{scene:mesh,name:el('name').value,selected:'',busy}}));
@@ -51,6 +81,23 @@ async function build(read, opened = false) {
   finally {busy=false;controls();}
 }
 el('build-form').addEventListener('submit',e=>{e.preventDefault();return build(draft);});
+el('collar-build').addEventListener('click', () => {
+  if (busy) return;
+  const dimensions = collarFields.map(id => Number(el(id).value));
+  const [outside, seat, bore, length, lip] = dimensions;
+  if (!dimensions.every(Number.isFinite) || !(outside > seat && seat > bore && bore > 0 && length > lip && lip > 0)) {
+    el('collar-status').textContent = 'Use outside diameter > seat > bore > 0, and length > lip > 0.';
+    return;
+  }
+  if (!el('name').reportValidity() || !el('segments').reportValidity()) return;
+  el('collar-status').textContent = '';
+  el('points').value = JSON.stringify(collarProfile(...dimensions), null, 2);
+  return build(draft);
+});
+for (const id of collarFields) el(id).addEventListener('input', () => {
+  el('collar-status').textContent = '';
+  revision++;
+});
 el('open-form').addEventListener('submit',e=>{e.preventDefault();return build(async()=>{const f=el('recipe-file').files[0];if(!f || f.size>16000)throw Error('Choose a recipe up to 16000 bytes');const bytes=await f.arrayBuffer();if(bytes.byteLength>16000)throw Error('Recipe exceeds 16000 bytes');return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));},true);});
 for(const id of fields)el(id).addEventListener(id==='units'?'change':'input',()=>{revision++;el('status').textContent='Unbuilt edits. Preview and downloads still show the last successful build.';});
 el('recipe-file').addEventListener('change',()=>{revision++;});

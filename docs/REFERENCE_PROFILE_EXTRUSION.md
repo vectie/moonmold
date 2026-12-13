@@ -120,3 +120,21 @@ page handlers run in DOM/canvas doubles for edits, file opening, failures,
 single-flight submission and stale reply suppression. These are not graphical
 browser or screenshot checks. Broader inherited live Blender/image failures remain
 separate and do not become qualified through this reference workflow.
+
+## Profiles with multiple openings
+
+The native CLI accepts `moonmold.reference-profile-extrusion.v3` recipes with
+`vertices` and a `cutouts` array. Each opening is an independent, ordered,
+strictly interior XY ring. The profile accepts at most 32 openings and 512
+total vertices. Touching, overlapping or nested openings reject. The native
+export retains the ordered rings and reports each cutout area in square
+millimetres. The browser's single-cutout editor uses the earlier recipe.
+
+## Profiles with a retaining shoulder
+
+The v4 recipe adds a `stem` ring and `shoulder_height` to the common
+extrusion fields. The stem must sit strictly within the base `vertices` ring.
+The base starts at Z0, the shoulder joins the two outlines at
+`shoulder_height`, and the stem ends at `height`. Each section must have
+positive thickness after unit conversion. The native CLI retains both rings
+and exports one closed mesh with the shoulder and stem connected.

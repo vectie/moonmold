@@ -74,20 +74,21 @@ function clearDiagonal(a, b, points, edges, epsilon) {
   return true;
 }
 
-function verifyCaps(points, outer, hole, caps, epsilon, area) {
-  if (caps.length !== points.length) return false;
+function verifyCaps(points, outer, holes, caps, epsilon, area) {
+  if (caps.length !== points.length + 2 * holes.length - 2) return false;
   const edges = new Map(), key = (a, b) => `${Math.min(a, b)},${Math.max(a, b)}`;
   let actualArea = 0;
   for (const [a, b, c] of caps) {
     actualArea += cross(points[a], points[b], points[c]) / 2;
     const center = [0, 1].map(axis => (points[a][axis] + points[b][axis] + points[c][axis]) / 3);
-    if (membership(center, points, outer, epsilon) !== 'inside' || membership(center, points, hole, epsilon) !== 'outside') return false;
+    if (membership(center, points, outer, epsilon) !== 'inside' ||
+      holes.some(hole => membership(center, points, hole, epsilon) !== 'outside')) return false;
     for (const edge of [[a, b], [b, c], [c, a]]) {
       const id = key(...edge); if (!edges.has(id)) edges.set(id, []); edges.get(id).push(edge);
     }
   }
   const boundary = new Map();
-  for (const ring of [outer, hole]) for (let i = 0; i < ring.length; i++) {
+  for (const ring of [outer, ...holes]) for (let i = 0; i < ring.length; i++) {
     const edge = [ring[i], ring[(i + 1) % ring.length]]; boundary.set(key(...edge), edge);
   }
   for (const [id, uses] of edges) {
@@ -102,42 +103,68 @@ function verifyCaps(points, outer, hole, caps, epsilon, area) {
 
 // One simple outer ring plus at most one simple, strictly interior polygon.
 // A visible bridge is only a triangulation device, never an authored edge.
-export function triangulateReferenceProfile(outerPoints, holePoints = null) {
-  const points = [...outerPoints, ...(holePoints ?? [])];
+export function triangulateReferenceProfile(outerPoints, holePoints = null, additionalHoles = []) {
+  const inputHoles = holePoints ? [holePoints, ...additionalHoles] : additionalHoles;
+  const points = [...outerPoints, ...inputHoles.flat()];
   const span = Math.max(...[0, 1].map(axis => Math.max(...points.map(p => p[axis])) - Math.min(...points.map(p => p[axis]))));
   const epsilon = span * span * 1e-12;
   if (!span) reject('Collinear or numerically ambiguous corners are unsupported; simplify the outline');
-  const outer = outerPoints.map((_, i) => i), hole = (holePoints ?? []).map((_, i) => i + outer.length);
+  const outer = outerPoints.map((_, i) => i);
+  let nextIndex = outer.length;
+  const holes = inputHoles.map(ring => ring.map(() => nextIndex++));
   const outerArea = validateRing(points, outer, epsilon, 'Outer');
   if (outerArea < 0) outer.reverse();
-  if (!hole.length) {
+  if (!holes.length) {
     const caps = clipEars(points, outer, epsilon);
     if (!caps) reject('Profile cannot be triangulated reliably at this precision; simplify the outline');
-    return { points, rings: [outer], caps, outerArea, holeArea: 0, area: Math.abs(outerArea) / 2 };
+    return { points, rings: [outer], caps, outerArea, holeArea: 0, holeAreas: [], area: Math.abs(outerArea) / 2 };
   }
-  const holeArea = validateRing(points, hole, epsilon, 'Cutout');
-  if (holeArea > 0) hole.reverse();
-  const boundary = [outer, hole].flatMap(ring => ring.map((a, i) => [a, ring[(i + 1) % ring.length]]));
-  for (const a of outer) for (const b of hole) {
-    const nextA = outer[(outer.indexOf(a) + 1) % outer.length], nextB = hole[(hole.indexOf(b) + 1) % hole.length];
-    if (intersects(points[a], points[nextA], points[b], points[nextB], epsilon)) reject('Cutout must be strictly inside the outer profile: rings intersect, touch or are numerically ambiguous');
+  const holeAreas = holes.map(hole => {
+    const signed = validateRing(points, hole, epsilon, 'Cutout');
+    if (signed > 0) hole.reverse();
+    return signed;
+  });
+  const rings = [outer, ...holes];
+  const edges = rings.map(ring => ring.map((a, i) => [a, ring[(i + 1) % ring.length]]));
+  for (const [i, hole] of holes.entries()) {
+    if (hole.some(j => membership(points[j], points, outer, epsilon) !== 'inside')) reject('Cutout must be strictly inside the outer profile');
+    for (let j = 0; j <= i; j++) {
+      if (edges[i + 1].some(([a, b]) => edges[j].some(([c, d]) => intersects(points[a], points[b], points[c], points[d], epsilon)))) {
+        reject('Cutout must be strictly inside the outer profile and disjoint: rings intersect, touch or are numerically ambiguous');
+      }
+      if (j > 0 && (membership(points[hole[0]], points, rings[j], epsilon) !== 'outside' ||
+        membership(points[rings[j][0]], points, hole, epsilon) !== 'outside')) reject('Nested cutouts are unsupported');
+    }
   }
-  if (hole.some(i => membership(points[i], points, outer, epsilon) !== 'inside')) reject('Cutout must be strictly inside the outer profile');
-  const area = (Math.abs(outerArea) - Math.abs(holeArea)) / 2;
+  const area = (Math.abs(outerArea) - holeAreas.reduce((total, value) => total + Math.abs(value), 0)) / 2;
   if (area <= epsilon) reject('Remaining profile area is zero or numerically ambiguous');
-  // Deterministic shortest visible vertex bridge. The bounded search can reject
-  // ambiguous input instead of repairing it or introducing inferred vertices.
-  const candidates = outer.flatMap((a, oi) => hole.map((b, hi) => ({ a, b, oi, hi, distance: Math.hypot(points[a][0] - points[b][0], points[a][1] - points[b][1]) })));
-  candidates.sort((a, b) => a.distance - b.distance || a.a - b.a || a.b - b.b);
-  let attempts = 0;
-  for (const { a, b, oi, hi } of candidates) {
-    if (!clearDiagonal(a, b, points, boundary, epsilon)) continue;
-    const middle = [0, 1].map(axis => (points[a][axis] + points[b][axis]) / 2);
-    if (membership(middle, points, outer, epsilon) !== 'inside' || membership(middle, points, hole, epsilon) !== 'outside') continue;
-    if (attempts++ === 8) break;
-    const bridged = [...outer.slice(0, oi + 1), ...hole.slice(hi), ...hole.slice(0, hi + 1), a, ...outer.slice(oi + 1)];
-    const caps = clipEars(points, bridged, epsilon);
-    if (caps && verifyCaps(points, outer, hole, caps, epsilon, area)) return { points, rings: [outer, hole], caps, outerArea, holeArea, area };
+
+  const boundary = edges.flat();
+  let budget = holes.length === 1 ? 8 : 96;
+  function bridge(index, traversal, used, bridges) {
+    if (index === holes.length) {
+      const caps = clipEars(points, traversal, epsilon);
+      return caps && verifyCaps(points, outer, holes, caps, epsilon, area) ? caps : null;
+    }
+    const hole = holes[index], barriers = [...boundary, ...bridges];
+    const candidates = traversal.flatMap((a, oi) => used.has(a) ? [] : hole.map((b, hi) => ({
+      a, b, oi, hi, distance: Math.hypot(points[a][0] - points[b][0], points[a][1] - points[b][1])
+    })));
+    candidates.sort((a, b) => a.distance - b.distance || a.a - b.a || a.b - b.b);
+    for (const { a, b, oi, hi } of candidates) {
+      if (budget <= 0) return null;
+      if (!clearDiagonal(a, b, points, barriers, epsilon)) continue;
+      const middle = [0, 1].map(axis => (points[a][axis] + points[b][axis]) / 2);
+      if (membership(middle, points, outer, epsilon) !== 'inside' ||
+        holes.some(ring => membership(middle, points, ring, epsilon) !== 'outside')) continue;
+      budget--;
+      const bridged = [...traversal.slice(0, oi + 1), ...hole.slice(hi), ...hole.slice(0, hi + 1), a, ...traversal.slice(oi + 1)];
+      const caps = bridge(index + 1, bridged, new Set([...used, a, b]), [...bridges, [a, b]]);
+      if (caps) return caps;
+    }
+    return null;
   }
+  const caps = bridge(0, outer, new Set(), []);
+  if (caps) return { points, rings, caps, outerArea, holeArea: holeAreas[0], holeAreas, area };
   reject('Cutout profile cannot be triangulated reliably at this precision; simplify or separate ambiguous corners');
 }

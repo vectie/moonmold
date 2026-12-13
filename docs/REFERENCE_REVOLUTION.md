@@ -11,6 +11,13 @@ The example makes a stepped collar with a central opening.
 5. Reopen the recipe to revise dimensions. Open the derived layout in the existing
    layout workbench for placement, combination and other supported exports.
 
+For a stepped collar, expand **Stepped collar dimensions** and enter outside,
+seat and through-bore diameters plus total length and lip thickness. **Build
+stepped collar** derives the six radius–height points and builds the same
+portable recipe. Reopening an unchanged stepped collar restores the dimension
+fields. The [T1 wrist recipe](../fixtures/t1-wrist65.revolution.json) is an
+example with a 72 mm outside diameter and 65.6 mm seat.
+
 Recipe contract: `moonmold.reference-revolution.v1`, with exactly `name`, `units`
 (`mm`, `cm`, `m`, `in`), `coordinate_frame: "radius-z"`, `vertices` and `segments`
 besides `contract_id`. `vertices` is one simple closed boundary, written as

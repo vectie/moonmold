@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { extrudeReferenceProfile, EXTRUSION_CUTOUT_CONTRACT } from './reference-extrusion.mjs';
+import { extrudeReferenceProfile, EXTRUSION_CUTOUT_CONTRACT, EXTRUSION_MULTI_CUTOUT_CONTRACT, EXTRUSION_SHOULDER_CONTRACT } from './reference-extrusion.mjs';
 import { canonicalJson } from './protocol.mjs';
 import { composeReferenceLayout } from './reference-layout.mjs';
 import { importReferenceMesh } from './reference-mesh.mjs';
@@ -32,7 +32,8 @@ function inside(p, ring) {
 }
 function oracle(result, expectedArea, expectedHeight) {
   const recipe = result.extrusion.recipe, factor = { mm: 1, cm: 10, m: 1000, in: 25.4 }[recipe.units];
-  const outer = recipe.vertices.map(p => p.map(n => n * factor)), hole = recipe.cutout?.map(p => p.map(n => n * factor));
+  const outer = recipe.vertices.map(p => p.map(n => n * factor));
+  const holes = (recipe.cutouts ?? (recipe.cutout ? [recipe.cutout] : [])).map(ring => ring.map(p => p.map(n => n * factor)));
   const edges = new Map(); let top = 0, bottom = 0, volume = 0, innerWallTriangles = 0;
   for (const [index, face] of result.triangles.entries()) {
     const [a, b, c] = face.map(i => result.vertices[i]);
@@ -46,7 +47,7 @@ function oracle(result, expectedArea, expectedHeight) {
       if (lineage.kind === 'top') top += normal[2] / 2; else bottom -= normal[2] / 2;
       const center = [0, 1].map(axis => (a[axis] + b[axis] + c[axis]) / 3);
       assert.ok(inside(center, outer), 'cap lies inside outer outline');
-      if (hole) assert.ok(!inside(center, hole), 'cap never fills the opening');
+      assert.ok(holes.every(hole => !inside(center, hole)), 'cap never fills an opening');
     } else {
       assert.ok(normal[2] === 0);
       const [start, end] = lineage.profile_edge.map(i => result.vertices[i]);
@@ -60,11 +61,42 @@ function oracle(result, expectedArea, expectedHeight) {
   }
   for (const uses of edges.values()) assert.deepEqual(uses.sort(), [-1, 1], 'two opposite directed uses per mesh edge');
   near(top, expectedArea); near(bottom, expectedArea); near(volume, expectedArea * expectedHeight);
-  assert.equal(innerWallTriangles, (hole?.length ?? 0) * 2);
+  assert.equal(innerWallTriangles, holes.reduce((total, hole) => total + hole.length * 2, 0));
   near(result.extrusion.profile_area_mm2, expectedArea);
-  assert.equal(result.vertex_count - edges.size + result.triangle_count, hole ? 0 : 2, 'one through opening has Euler characteristic zero');
+  assert.equal(result.vertex_count - edges.size + result.triangle_count, 2 - holes.length * 2);
 }
 
+test('v3 exports a closed plate with separately editable openings and exact cutout areas', () => {
+  const { cutout, ...base } = plate;
+  const cutouts = [[[2, 2], [8, 2], [8, 5], [2, 5]], [[12, 17], [19, 17], [19, 23], [12, 23]], [[25, 5], [35, 5], [35, 20], [25, 20]]];
+  const input = { ...base, contract_id: EXTRUSION_MULTI_CUTOUT_CONTRACT, cutouts };
+  const result = extrudeReferenceProfile(input);
+  oracle(result, 990, 8);
+  assert.deepEqual(result.extrusion.cutout_areas_mm2, [18, 42, 150]);
+  assert.deepEqual(JSON.parse(result.exports.recipe), input);
+  for (const bad of [cutouts[0], [[3, 3], [4, 3], [4, 4], [3, 4]], [[0, 3], [4, 3], [4, 4], [0, 4]]]) {
+    assert.throws(() => extrudeReferenceProfile({ ...input, cutouts: [...cutouts, bad] }), /disjoint|Nested|strictly inside/);
+  }
+});
+
+test('v4 produces one closed shell and the exact volume of a retaining shoulder', () => {
+  const recipe = {
+    contract_id: EXTRUSION_SHOULDER_CONTRACT, name: 'shouldered-test',
+    coordinate_frame: 'xy-z-up', units: 'mm', height: 5, shoulder_height: 1,
+    vertices: [[-5, -4], [5, -4], [5, 4], [-5, 4]],
+    stem: [[-3, -2], [-3, 2], [3, 2], [3, -2]]
+  };
+  const mesh = extrudeReferenceProfile(recipe);
+  const report = measureReferenceVolume({ layout: mesh.layout, instance_ids: [recipe.name] });
+  assert.equal(report.parts[0].components.length, 1);
+  assert.deepEqual(Object.values(report.parts[0].topology).slice(0, 3), [0, 0, 0]);
+  near(report.shell_sum_volume_mm3, 176);
+  near(mesh.extrusion.profile_volume_mm3, 176);
+  assert.deepEqual(JSON.parse(mesh.exports.recipe), recipe);
+  assert.throws(() => extrudeReferenceProfile({ ...recipe, shoulder_height: 5 }), /shoulder_height/);
+  assert.throws(() => extrudeReferenceProfile({ ...recipe, stem: recipe.vertices }), /strictly inside/);
+  assert.throws(() => extrudeReferenceProfile({ ...recipe, cutouts: [] }), /Unexpected/);
+});
 test('v2 plate retains an editable opening, net area, exact recipe lineage and outward inner walls', () => {
   const original = structuredClone(plate), result = extrudeReferenceProfile(plate);
   assert.deepEqual(plate, original); assert.deepEqual(result.bounds.size, [40, 30, 8]);

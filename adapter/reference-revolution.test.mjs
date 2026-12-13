@@ -45,7 +45,7 @@ test('units, winding and refinement remain explicit; unsupported profiles are re
 
 function harness(html,base){
   const nodes=new Map(),blobs=new Map();let serial=0;const state={hold:null,mismatch:false};
-  const el=id=>{if(!nodes.has(id))nodes.set(id,{value:'',disabled:false,children:[],files:[],handlers:{},width:800,height:460,textContent:'',addEventListener(type,fn){this.handlers[type]=fn;},replaceChildren(){this.children=[];},append(a){this.children.push(a);},getContext(){return{clearRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){}};}});return nodes.get(id);};
+  const el=id=>{if(!nodes.has(id))nodes.set(id,{value:'',disabled:false,children:[],files:[],handlers:{},width:800,height:460,textContent:'',reportValidity(){return true;},addEventListener(type,fn){this.handlers[type]=fn;},replaceChildren(){this.children=[];},append(a){this.children.push(a);},getContext(){return{clearRect(){},beginPath(){},moveTo(){},lineTo(){},stroke(){}};}});return nodes.get(id);};
   el('name').value=recipe.name;el('units').value=recipe.units;el('points').value=JSON.stringify(recipe.vertices);el('segments').value='32';
   runInNewContext(html.match(/<script type="module">([\s\S]*?)<\/script>/)[1],{document:{getElementById:el,createElement:()=>({})},Blob,TextDecoder,
     URL:{createObjectURL(blob){const id='blob:'+ ++serial;blobs.set(id,blob);return id;},revokeObjectURL(){}},
@@ -70,6 +70,16 @@ test('actual UI over loopback HTTP builds, revises, saves, reopens and retains g
   const independent=harness(html,base);await independent.open(revised);assert.deepEqual(await independent.saved('.revolution.json'),revised);
   assert.equal(independent.el('segments').value,'64');
   const layout=await independent.saved('.layout.json');assert.equal(composeReferenceLayout(layout).geometry_sha256,(await independent.saved('.report.json')).geometry_sha256);
+  const wrist = JSON.parse(await readFile(new URL('../fixtures/t1-wrist65.revolution.json', import.meta.url), 'utf8'));
+  await independent.open(wrist);
+  assert.equal(independent.el('collar-seat').value, '65.6');
+  independent.change('collar-seat', 73);
+  await independent.el('collar-build').handlers.click();
+  assert.match(independent.el('collar-status').textContent, /outside diameter/);
+  assert.deepEqual(await independent.saved('.revolution.json'), wrist);
+  independent.change('collar-seat', 66);
+  await independent.el('collar-build').handlers.click();
+  assert.deepEqual((await independent.saved('.revolution.json')).vertices[3], [33, 10]);
   ui.change('points','[[0,0],[20,0],[20,5]]');await ui.build();assert.match(ui.el('status').textContent,/axis/);assert.deepEqual(await ui.saved('.revolution.json'),revised);
   ui.el('restore').handlers.click();assert.deepEqual(JSON.parse(ui.el('points').value),recipe.vertices);
   ui.state.mismatch=true;await ui.build();assert.match(ui.el('status').textContent,/does not match/);assert.deepEqual(await ui.saved('.revolution.json'),revised);ui.state.mismatch=false;
