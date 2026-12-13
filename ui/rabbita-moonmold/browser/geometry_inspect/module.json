@@ -5,6 +5,7 @@
     "interpret"
   ],
   "imports": [
+    "./criteria.mjs",
     "./proximity.mjs"
   ],
   "dynamic": {}

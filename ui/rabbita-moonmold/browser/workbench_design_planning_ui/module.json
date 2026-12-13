@@ -1,0 +1,18 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "outcomeText",
+    "currentTrial",
+    "planningControls",
+    "historyTrial"
+  ],
+  "imports": [
+    "./controls.mjs",
+    "./balance.mjs",
+    "./movement.mjs",
+    "./planning.mjs",
+    "./proposals.mjs",
+    "./trial-history.mjs"
+  ],
+  "dynamic": {}
+}

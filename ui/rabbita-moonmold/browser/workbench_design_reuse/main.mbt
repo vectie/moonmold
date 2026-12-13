@@ -15,10 +15,14 @@ using @host {
   same,
   combine,
   obj,
+  merge,
   fallback,
   coalesce,
   default_value,
 }
+
+///|
+let api_bindings : V = obj([])
 
 ///|
 let comparisons : Ref[V] = Ref(undef())
@@ -54,7 +58,7 @@ fn select_trial(row : V, action : V) -> V {
 ///|
 fn trial_for(actions : V) -> V {
   let choice : V = call(actions, "find", [
-    v(fn(a : V) -> V { return v(same(prop(a, "kind"), v("choice"))) }),
+    prop(prop(api_bindings, "dependency_0"), "isChoice"),
   ])
   let entries_value : V = call(selections.val, "get", [choice])
   if truthy(opt(entries_value, "length")) {
@@ -202,7 +206,8 @@ pub fn mesh_cache_get_value(receiver : V, name : V, key : V) -> V {
 
 ///|
 #export_name("initialize")
-pub fn initialize(_bindings : V) -> V {
+pub fn initialize(bindings : V) -> V {
+  ignore(merge([api_bindings, bindings]))
   comparisons.val = make(global_value("WeakMap"), [])
   selections.val = make(global_value("WeakMap"), [])
   obj([

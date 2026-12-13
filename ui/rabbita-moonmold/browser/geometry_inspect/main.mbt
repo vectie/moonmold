@@ -4,12 +4,13 @@ using @host {
   v,
   prop,
   invoke,
+  put,
   truthy,
   number,
   same,
   obj,
+  without,
   merge,
-  then_value,
 }
 
 ///|
@@ -17,16 +18,16 @@ let api_bindings : V = obj([])
 
 ///|
 fn inspect_surfaces(a : V, b : V, check : V) -> V {
-  let group_114 : V = invoke(
-    prop(prop(api_bindings, "dependency_0"), "nearest"),
+  let group_171 : V = invoke(
+    prop(prop(api_bindings, "dependency_1"), "nearest"),
     [a, b],
   )
-  let best : V = prop(group_114, "best")
-  let index_a : V = prop(group_114, "indexA")
-  let index_b : V = prop(group_114, "indexB")
-  let examined : V = prop(group_114, "examined")
+  let best : V = prop(group_171, "best")
+  let index_a : V = prop(group_171, "indexA")
+  let index_b : V = prop(group_171, "indexB")
+  let examined : V = prop(group_171, "examined")
   let relation : V = invoke(
-    prop(prop(api_bindings, "dependency_0"), "solidRelation"),
+    prop(prop(api_bindings, "dependency_1"), "solidRelation"),
     [a, b],
   )
   return interpret(
@@ -43,44 +44,42 @@ fn inspect_surfaces(a : V, b : V, check : V) -> V {
 
 ///|
 fn interpret(result_value : V, check : V) -> V {
-  let group_467 : V = result_value
-  let distance : V = prop(group_467, "distance_mm")
-  let relation : V = prop(group_467, "relation")
+  let group_524 : V = result_value
+  let distance : V = prop(group_524, "distance_mm")
+  let relation : V = prop(group_524, "relation")
+  let group_578 : V = result_value
+  let _prior : V = prop(group_578, "assessment")
+  let measurement : V = without(group_578, ["assessment"])
   let mut finding : V = v("observed")
   if truthy(v(same(prop(check, "purpose"), v("clearance")))) {
-    if truthy(v(number(distance) < number(prop(check, "minimum")))) {
-      ({
-        finding = v("below minimum")
-        finding
-      })
-      |> ignore
-    } else if truthy(
-        then_value(v(same(prop(check, "kind"), v("range"))), () => {
-          v(number(distance) > number(prop(check, "maximum")))
-        }),
+    let precision : V = invoke(
+      prop(prop(api_bindings, "dependency_0"), "meshPrecision"),
+      [
+        distance,
+        prop(prop(result_value, "a"), "point"),
+        prop(prop(result_value, "b"), "point"),
+        v(same(relation, v("separated"))),
+      ],
+    )
+    let decision : V = invoke(
+      prop(prop(api_bindings, "dependency_0"), "verdict"),
+      [check, distance, precision],
+    )
+    if truthy(
+        v(same(prop(prop(decision, "assessment"), "status"), v("within"))),
       ) {
-      ({
-        finding = v("above maximum")
-        finding
-      })
-      |> ignore
-    } else if truthy(v(same(relation, v("unknown")))) {
-      ({
-        finding = v("surface minimum met · solid relation unknown")
-        finding
-      })
-      |> ignore
-    } else {
-      ({
-        finding = if truthy(v(same(relation, v("separated")))) {
-          v("meets minimum")
-        } else {
-          v("check solid overlap or contact")
-        }
-        finding
-      })
-      |> ignore
+      if truthy(v(same(relation, v("unknown")))) {
+        put(
+          decision,
+          "finding",
+          v("surface minimum met · solid relation unknown"),
+        )
+        |> ignore
+      } else if truthy(v(!same(relation, v("separated")))) {
+        put(decision, "finding", v("check solid overlap or contact")) |> ignore
+      }
     }
+    return merge([obj([]), measurement, obj([]), decision, obj([])])
   }
   if truthy(v(same(prop(check, "purpose"), v("contact")))) {
     ({
@@ -97,7 +96,7 @@ fn interpret(result_value : V, check : V) -> V {
     })
     |> ignore
   }
-  return merge([obj([]), result_value, obj([("finding", finding)])])
+  return merge([obj([]), measurement, obj([("finding", finding)])])
 }
 
 ///|

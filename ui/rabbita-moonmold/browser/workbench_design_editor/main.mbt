@@ -41,10 +41,10 @@ let terms : Ref[V] = Ref(undef())
 ///|
 fn changes(parent : V, base : V, target : V) -> V {
   let affected : V = invoke(
-    prop(prop(api_bindings, "dependency_3"), "impacts"),
+    prop(prop(api_bindings, "dependency_5"), "impacts"),
     [base, target],
   )
-  let list : V = invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+  let list : V = invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
     parent,
     v("ul"),
     undef(),
@@ -56,7 +56,7 @@ fn changes(parent : V, base : V, target : V) -> V {
         sequence([
           prop(item, "part"),
           call(prop(item, "ids"), "join", [v(", ")]),
-          invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+          invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
             prop(item, "change"),
             lookup(terms.val, prop(item, "change")),
           ]),
@@ -67,7 +67,7 @@ fn changes(parent : V, base : V, target : V) -> V {
       "join",
       [v(" · ")],
     )
-    invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
       list,
       v("li"),
       combine(
@@ -75,7 +75,7 @@ fn changes(parent : V, base : V, target : V) -> V {
         call(
           call(prop(item, "recheck"), "map", [
             v(fn(k : V) -> V {
-              return invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+              return invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
                 k,
                 lookup(terms.val, k),
               ])
@@ -89,10 +89,10 @@ fn changes(parent : V, base : V, target : V) -> V {
     |> ignore
   }
   if truthy(v(!truthy(prop(affected, "length")))) {
-    invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
       parent,
       v("p"),
-      invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
         v("No changes to shape, placement or inventory."),
         v("形状、位置和清单未改变。"),
       ]),
@@ -115,11 +115,11 @@ fn edit_panel(
 ) -> V {
   let state : V = prop(doc, "state")
   let instance : V = invoke(
-    prop(prop(api_bindings, "dependency_3"), "occurrence"),
+    prop(prop(api_bindings, "dependency_5"), "occurrence"),
     [state, id],
   )
   let def : V = call(
-    invoke(prop(prop(api_bindings, "dependency_3"), "definitions"), [state]),
+    invoke(prop(prop(api_bindings, "dependency_5"), "definitions"), [state]),
     "get",
     [prop(instance, "part")],
   )
@@ -134,16 +134,16 @@ fn edit_panel(
     "length",
   )
   let item : V = call(prop(view, "world"), "get", [id])
-  let intro : V = invoke(prop(prop(api_bindings, "dependency_7"), "section"), [
+  let intro : V = invoke(prop(prop(api_bindings, "dependency_8"), "section"), [
     panel,
   ])
-  invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+  invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
     intro,
     v("h2"),
     prop(instance, "part"),
   ])
   |> ignore
-  invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+  invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
     intro,
     v("p"),
     combine(
@@ -152,17 +152,17 @@ fn edit_panel(
           combine(
             combine(id, v(" · ")),
             if truthy(prop(state, "profile")) {
-              invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+              invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
                 v("Profile"),
                 v("轮廓"),
               ])
             } else if truthy(part) {
-              invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+              invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
                 v("Part"),
                 v("零件"),
               ])
             } else {
-              invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+              invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
                 v("Envelope"),
                 v("占位体"),
               ])
@@ -172,7 +172,7 @@ fn edit_panel(
         ),
         placed,
       ),
-      invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
         v(" placed"),
         v(" 个实例"),
       ]),
@@ -180,9 +180,9 @@ fn edit_panel(
   ])
   |> ignore
   if truthy(prop(prop(item, "local"), "overview")) {
-    invoke(prop(prop(api_bindings, "dependency_7"), "button"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "button"), [
       intro,
-      invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
         v("Load detailed geometry"),
         v("载入详细几何"),
       ]),
@@ -190,12 +190,12 @@ fn edit_panel(
     ])
     |> ignore
   } else if truthy(prop(state, "nativeSource")) {
-    invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
       intro,
       v("p"),
       combine(
         combine(
-          invoke(prop(prop(api_bindings, "dependency_7"), "number"), [
+          invoke(prop(prop(api_bindings, "dependency_8"), "number"), [
             prop(prop(item, "local"), "volume_mm3"),
           ]),
           v(" mm³ · "),
@@ -211,19 +211,19 @@ fn edit_panel(
   } else if truthy(
       then_value(v(same(prop(state, "type"), v("batch"))), () => part),
     ) {
-    invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
       intro,
       v("p"),
       combine(
         combine(
           combine(
             combine(
-              invoke(prop(prop(api_bindings, "dependency_7"), "number"), [
+              invoke(prop(prop(api_bindings, "dependency_8"), "number"), [
                 prop(prop(item, "local"), "volume_mm3"),
               ]),
               v(" mm³ · "),
             ),
-            invoke(prop(prop(api_bindings, "dependency_7"), "number"), [
+            invoke(prop(prop(api_bindings, "dependency_8"), "number"), [
               v(
                 number(prop(prop(item, "local"), "volume_mm3")) *
                 number(prop(def, "density_kg_per_mm3")) *
@@ -233,7 +233,7 @@ fn edit_panel(
           ),
           v(" g "),
         ),
-        invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
           v("each"),
           v("每件"),
         ]),
@@ -242,12 +242,12 @@ fn edit_panel(
     |> ignore
   }
   if truthy(prop(prop(item, "local"), "sealed_numerical_loops")) {
-    invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
       intro,
       v("p"),
       combine(
         combine(
-          invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+          invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
             v("Sealed numerical loops"),
             v("已封闭的数值小环"),
           ]),
@@ -258,7 +258,7 @@ fn edit_panel(
     ])
     |> ignore
   }
-  let form : V = invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+  let form : V = invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
     panel,
     v("form"),
   ])
@@ -274,7 +274,7 @@ fn edit_panel(
     return v(scalar(invoke(collect, []), "length") > 0.0)
   })
   fn numeric(parent : V, label : V, kind : V, key : V, n : V) -> V {
-    let input : V = invoke(prop(prop(api_bindings, "dependency_7"), "field"), [
+    let input : V = invoke(prop(prop(api_bindings, "dependency_8"), "field"), [
       parent, label, n,
     ])
     call(values, "push", [
@@ -294,33 +294,33 @@ fn edit_panel(
     |> ignore
     return input
   }
-  let pose : V = invoke(prop(prop(api_bindings, "dependency_7"), "section"), [
+  let pose : V = invoke(prop(prop(api_bindings, "dependency_8"), "section"), [
     form,
   ])
-  invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+  invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
     pose,
     v("h3"),
     if truthy(v(same(prop(state, "type"), v("building")))) {
-      invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
         v("Component centre · mm"),
         v("部件中心 · mm"),
       ])
     } else if truthy(
         fallback(reference, () => v(same(prop(state, "type"), v("scene")))),
       ) {
-      invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
         v("Translation · mm"),
         v("平移 · mm"),
       ])
     } else {
-      invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
         v("This instance · origin in mm"),
         v("本实例 · 原点位置 mm"),
       ])
     },
   ])
   |> ignore
-  let grid : V = invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+  let grid : V = invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
     pose,
     v("div"),
     undef(),
@@ -337,14 +337,14 @@ fn edit_panel(
     |> ignore
   }
   let group_value : V = invoke(
-    prop(prop(api_bindings, "dependency_7"), "section"),
+    prop(prop(api_bindings, "dependency_8"), "section"),
     [form],
   )
   if truthy(reference) {
-    invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
       group_value,
       v("p"),
-      invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
         v("Placement only. To change the shape, open the original recipe."),
         v("这里只修改位置。修改形状请打开原始配方。"),
       ]),
@@ -360,11 +360,11 @@ fn edit_panel(
       [make(global_value("RegExp"), [v("recipe ([a-f0-9]{64})"), v("")])],
     )
     if truthy(hash) {
-      invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+      invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
         group_value,
         v("p"),
         combine(
-          invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+          invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
             v("Recipe digest · "),
             v("配方摘要 · "),
           ]),
@@ -374,16 +374,16 @@ fn edit_panel(
       |> ignore
     }
   } else {
-    invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
       group_value,
       v("h3"),
       if truthy(prop(state, "nativeSource")) {
-        invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
           v("Component dimensions"),
           v("部件尺寸"),
         ])
       } else {
-        invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
           v("Shared definition"),
           v("共享定义"),
         ])
@@ -391,19 +391,19 @@ fn edit_panel(
     ])
     |> ignore
   }
-  invoke(prop(prop(api_bindings, "dependency_1"), "featureEditor"), [
+  invoke(prop(prop(api_bindings, "dependency_3"), "featureEditor"), [
     group_value, state, def, id, values,
   ])
   |> ignore
   if truthy(then_value(v(same(prop(state, "type"), v("batch"))), () => part)) {
-    let inv : V = invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+    let inv : V = invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
       group_value,
       v("details"),
     ])
-    invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
       inv,
       v("summary"),
-      invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
         v("Inventory and density"),
         v("清单和密度"),
       ]),
@@ -412,7 +412,7 @@ fn edit_panel(
     put(
       numeric(
         inv,
-        invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
           v("Quantity"),
           v("数量"),
         ]),
@@ -426,7 +426,7 @@ fn edit_panel(
     |> ignore
     numeric(
       inv,
-      invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
         v("Density · kg/mm³"),
         v("密度 · kg/mm³"),
       ]),
@@ -436,10 +436,10 @@ fn edit_panel(
     )
     |> ignore
     if truthy(v(!same(placed, prop(def, "quantity")))) {
-      invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+      invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
         group_value,
         v("p"),
-        invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
           v(
             "Inventory differs from placed count. Check the scope of this view.",
           ),
@@ -450,15 +450,15 @@ fn edit_panel(
     }
   }
   call(values, "push", [
-    invoke(prop(prop(api_bindings, "dependency_2"), "scopeFields"), [
+    invoke(prop(prop(api_bindings, "dependency_4"), "scopeFields"), [
       group_value, state, id,
     ]),
   ])
   |> ignore
-  let submit : V = invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+  let submit : V = invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
     group_value,
     v("button"),
-    invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
       v("Preview change"),
       v("预览修改"),
     ]),
@@ -476,22 +476,22 @@ fn edit_panel(
   )
   |> ignore
   let suggest : V = invoke(
-    prop(prop(api_bindings, "dependency_7"), "element"),
+    prop(prop(api_bindings, "dependency_8"), "element"),
     [group_value, v("details")],
   )
-  invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+  invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
     suggest,
     v("summary"),
-    invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
       v("Review a proposed edit"),
       v("审核修改建议"),
     ]),
   ])
   |> ignore
-  invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+  invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
     suggest,
     v("p"),
-    invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
       v(
         "Load a single-instance edit or compare grouped alternatives for this revision.",
       ),
@@ -501,9 +501,9 @@ fn edit_panel(
     ]),
   ])
   |> ignore
-  invoke(prop(prop(api_bindings, "dependency_7"), "button"), [
+  invoke(prop(prop(api_bindings, "dependency_8"), "button"), [
     suggest,
-    invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
       v("Download proposed changes"),
       v("下载修改建议"),
     ]),
@@ -543,13 +543,13 @@ fn edit_panel(
           ),
         ) {
         return invoke(alert, [
-          invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+          invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
             v("Change 1–24 numeric values first."),
             v("请先修改 1–24 个数值。"),
           ]),
         ])
       }
-      invoke(prop(prop(api_bindings, "dependency_7"), "download"), [
+      invoke(prop(prop(api_bindings, "dependency_8"), "download"), [
         combine(prop(def, "part"), v(".proposal.json")),
         obj([
           ("schema", v("moonmold.design-proposal.v1")),
@@ -562,9 +562,9 @@ fn edit_panel(
     }),
   ])
   |> ignore
-  let input : V = invoke(prop(prop(api_bindings, "dependency_7"), "field"), [
+  let input : V = invoke(prop(prop(api_bindings, "dependency_8"), "field"), [
     suggest,
-    invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
       v("Proposal JSON"),
       v("建议 JSON"),
     ]),
@@ -596,16 +596,18 @@ fn edit_panel(
           })
           let edits : V = @host.checked(() => {
             if truthy(
-                v(
-                  same(
-                    prop(input_data, "schema"),
-                    prop(prop(api_bindings, "dependency_0"), "GROUP"),
-                  ),
+                call(
+                  sequence([
+                    prop(prop(api_bindings, "dependency_1"), "GROUP"),
+                    prop(prop(api_bindings, "dependency_2"), "SCOPED"),
+                  ]),
+                  "includes",
+                  [prop(input_data, "schema")],
                 ),
               ) {
               absent
             } else {
-              invoke(prop(prop(api_bindings, "dependency_3"), "proposal"), [
+              invoke(prop(prop(api_bindings, "dependency_5"), "proposal"), [
                 text, doc, id,
               ])
             }
@@ -614,7 +616,7 @@ fn edit_panel(
               @host.checked(() => {
                 fallback(v(!truthy(invoke(dirty, []))), () => {
                   invoke(global_value("confirm"), [
-                    invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+                    invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
                       v("Replace pending edits with this proposal?"),
                       v("用建议替换尚未预览的修改？"),
                     ]),
@@ -666,13 +668,13 @@ fn edit_panel(
     |> ignore
     return dirty
   }
-  let files : V = invoke(prop(prop(api_bindings, "dependency_7"), "section"), [
+  let files : V = invoke(prop(prop(api_bindings, "dependency_8"), "section"), [
     panel,
   ])
-  invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+  invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
     files,
     v("h3"),
-    invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
       v("Source files"),
       v("来源文件"),
     ]),
@@ -680,16 +682,16 @@ fn edit_panel(
   |> ignore
   if truthy(v(same(prop(state, "type"), v("batch")))) {
     put(
-      invoke(prop(prop(api_bindings, "dependency_7"), "button"), [
+      invoke(prop(prop(api_bindings, "dependency_8"), "button"), [
         files,
-        invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
           v("Part recipe"),
           v("单件配方"),
         ]),
         v(fn() -> V {
-          return invoke(prop(prop(api_bindings, "dependency_7"), "download"), [
+          return invoke(prop(prop(api_bindings, "dependency_8"), "download"), [
             combine(prop(def, "part"), v(".recipe.json")),
-            invoke(prop(prop(api_bindings, "dependency_6"), "recipe"), [def]),
+            invoke(prop(prop(api_bindings, "dependency_7"), "recipe"), [def]),
           ])
         }),
       ]),
@@ -699,28 +701,28 @@ fn edit_panel(
     |> ignore
   }
   put(
-    invoke(prop(prop(api_bindings, "dependency_7"), "button"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "button"), [
       files,
       if truthy(reference) {
-        invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
           v("Current layout"),
           v("当前布局"),
         ])
       } else if truthy(v(same(prop(state, "type"), v("batch")))) {
-        invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
           v("Current batch request"),
           v("当前装配请求"),
         ])
       } else {
-        invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
           v("Current recipe"),
           v("当前配方"),
         ])
       },
       v(fn() -> V {
-        return invoke(prop(prop(api_bindings, "dependency_7"), "download"), [
+        return invoke(prop(prop(api_bindings, "dependency_8"), "download"), [
           combine(prop(def, "part"), v(".source.json")),
-          invoke(prop(prop(api_bindings, "dependency_6"), "activeSource"), [
+          invoke(prop(prop(api_bindings, "dependency_7"), "activeSource"), [
             state,
           ]),
         ])
@@ -730,10 +732,10 @@ fn edit_panel(
     v("d-source"),
   )
   |> ignore
-  invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+  invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
     files,
     v("p"),
-    invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
       v(
         "Save design keeps the placement, original source and history. Standalone recipes carry only the definition.",
       ),
@@ -747,7 +749,9 @@ fn edit_panel(
 }
 
 ///|
-fn decision_history(parent : V, log : V) -> V {
+fn decision_history(parent : V, doc : V) -> V {
+  let group_8101 : V = doc
+  let log : V = prop(group_8101, "log")
   for
     chapter in entries(
       sequence(
@@ -764,30 +768,42 @@ fn decision_history(parent : V, log : V) -> V {
     for row in entries(prop(chapter, "changes")) {
       for a in entries(prop(row, "actions")) {
         if truthy(v(same(prop(a, "kind"), v("decision")))) {
-          invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+          invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
             parent,
             v("p"),
             prop(a, "value"),
           ])
           |> ignore
         }
-        if truthy(v(!same(prop(a, "kind"), v("choice")))) {
+        if truthy(
+            v(
+              !truthy(
+                invoke(prop(prop(api_bindings, "dependency_1"), "isChoice"), [a]),
+              ),
+            ),
+          ) {
           continue
         }
         let box : V = invoke(
-          prop(prop(api_bindings, "dependency_7"), "element"),
+          prop(prop(api_bindings, "dependency_8"), "element"),
           [parent, v("details")],
         )
-        invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+        invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
           box,
           v("summary"),
-          invoke(prop(prop(api_bindings, "dependency_4"), "choiceLabel"), [a]),
+          invoke(prop(prop(api_bindings, "dependency_1"), "choiceLabel"), [a]),
         ])
         |> ignore
-        invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+        if truthy(prop(a, "trial")) {
+          invoke(prop(prop(api_bindings, "dependency_0"), "historyTrial"), [
+            box, doc, a,
+          ])
+          |> ignore
+        }
+        invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
           box,
           v("p"),
-          invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+          invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
             v(
               "Compared distances at the parent revision · mm. A dash means unavailable.",
             ),
@@ -798,7 +814,7 @@ fn decision_history(parent : V, log : V) -> V {
         let names : V = sequence(
           spread([
             sequence([
-              invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+              invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
                 v("Original"),
                 v("原版"),
               ]),
@@ -814,32 +830,32 @@ fn decision_history(parent : V, log : V) -> V {
         )
         call(prop(a, "checks"), "forEach", [
           v(fn(c : V, i : V) -> V {
-            invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+            invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
               box,
               v("p"),
-              invoke(prop(prop(api_bindings, "dependency_5"), "goalText"), [c]),
+              invoke(prop(prop(api_bindings, "dependency_6"), "goalText"), [c]),
             ])
             |> ignore
             call(names, "forEach", [
               v(fn(name : V, j : V) -> V {
                 let line : V = invoke(
-                  prop(prop(api_bindings, "dependency_7"), "element"),
+                  prop(prop(api_bindings, "dependency_8"), "element"),
                   [box, v("div"), undef(), v("d-comparison")],
                 )
-                invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+                invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
                   line,
                   v("span"),
                   name,
                 ])
                 |> ignore
                 let value : V = lookup(lookup(prop(a, "values"), j), i)
-                invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+                invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
                   line,
                   v("strong"),
                   if truthy(v(same(value, absent))) {
                     v("—")
                   } else {
-                    invoke(prop(prop(api_bindings, "dependency_7"), "number"), [
+                    invoke(prop(prop(api_bindings, "dependency_8"), "number"), [
                       value,
                     ])
                   },
@@ -853,12 +869,12 @@ fn decision_history(parent : V, log : V) -> V {
           }),
         ])
         |> ignore
-        invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+        invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
           box,
           v("p"),
           combine(
             combine(
-              invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+              invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
                 v("Parent"),
                 v("父版本"),
               ]),
@@ -868,21 +884,21 @@ fn decision_history(parent : V, log : V) -> V {
           ),
         ])
         |> ignore
-        invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+        invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
           box,
           v("p"),
           combine(v("SHA-256 · "), prop(a, "sha256")),
         ])
         |> ignore
-        invoke(prop(prop(api_bindings, "dependency_7"), "button"), [
+        invoke(prop(prop(api_bindings, "dependency_8"), "button"), [
           box,
-          invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+          invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
             v("Download compared proposals"),
             v("下载当时的方案"),
           ]),
           v(fn() -> V {
             return invoke(
-              prop(prop(api_bindings, "dependency_7"), "download"),
+              prop(prop(api_bindings, "dependency_8"), "download"),
               [
                 combine(
                   combine(
@@ -912,19 +928,19 @@ fn native_files(
   dirty : V,
   alert : V,
 ) -> V {
-  let files : V = invoke(prop(prop(api_bindings, "dependency_7"), "section"), [
+  let files : V = invoke(prop(prop(api_bindings, "dependency_8"), "section"), [
     panel,
   ])
-  let group_9312 : V = doc
-  let state : V = prop(group_9312, "state")
-  let log : V = prop(group_9312, "log")
+  let group_9604 : V = doc
+  let state : V = prop(group_9604, "state")
+  let log : V = prop(group_9604, "log")
   let rows : V = call(
     sequence(
       spread([
         sequence([
           sequence([
             v("input-plan.json"),
-            invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+            invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
               v("Building plan"),
               v("建筑方案"),
             ]),
@@ -933,7 +949,7 @@ fn native_files(
         sequence([
           sequence([
             v("model.scene.json"),
-            invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+            invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
               v("Editable scene"),
               v("可编辑场景"),
             ]),
@@ -942,7 +958,7 @@ fn native_files(
         sequence([
           sequence([
             v("model.3mf"),
-            invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+            invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
               v("Assembly · 3MF"),
               v("装配 · 3MF"),
             ]),
@@ -951,7 +967,7 @@ fn native_files(
         sequence([
           sequence([
             v("model.glb"),
-            invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+            invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
               v("Appearance · GLB"),
               v("外观 · GLB"),
             ]),
@@ -960,7 +976,7 @@ fn native_files(
         sequence([
           sequence([
             v("model.stl"),
-            invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+            invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
               v("Assembly surface · STL"),
               v("装配表面 · STL"),
             ]),
@@ -969,7 +985,7 @@ fn native_files(
         sequence([
           sequence([
             part_name,
-            invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+            invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
               v("Selected part · STL"),
               v("选中部件 · STL"),
             ]),
@@ -993,7 +1009,7 @@ fn native_files(
         sequence([
           sequence([
             v("scene-manifest.json"),
-            invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+            invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
               v("Geometry report"),
               v("几何报告"),
             ]),
@@ -1002,7 +1018,7 @@ fn native_files(
         sequence([
           sequence([
             v("native-evidence.json"),
-            invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+            invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
               v("Native build evidence"),
               v("原生构建记录"),
             ]),
@@ -1013,8 +1029,8 @@ fn native_files(
     "filter",
     [
       v(fn(arg_0 : V) -> V {
-        let group_9910 : V = arg_0
-        let name : V = opt(group_9910, "0")
+        let group_10220 : V = arg_0
+        let name : V = opt(group_10220, "0")
         return call(prop(view, "files"), "has", [name])
       }),
     ],
@@ -1022,39 +1038,39 @@ fn native_files(
   call(rows, "push", [
     sequence([
       v("lineage.json"),
-      invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
         v("Revision and file hashes"),
         v("修订与文件摘要"),
       ]),
     ]),
   ])
   |> ignore
-  let choice : V = invoke(prop(prop(api_bindings, "dependency_7"), "select"), [
+  let choice : V = invoke(prop(prop(api_bindings, "dependency_8"), "select"), [
     files,
-    invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
       v("Review file"),
       v("审查文件"),
     ]),
     rows,
   ])
   put(
-    invoke(prop(prop(api_bindings, "dependency_7"), "button"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "button"), [
       files,
-      invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
         v("Download file"),
         v("下载文件"),
       ]),
       v(fn() -> V {
         if truthy(invoke(dirty, [])) {
           return invoke(alert, [
-            invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+            invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
               v("Preview and apply pending edits before downloading."),
               v("请先预览并应用未提交的修改，再下载文件。"),
             ]),
           ])
         }
         let name : V = prop(choice, "value")
-        invoke(prop(prop(api_bindings, "dependency_7"), "download"), [
+        invoke(prop(prop(api_bindings, "dependency_8"), "download"), [
           name,
           if truthy(v(same(name, v("lineage.json")))) {
             merge([
@@ -1077,10 +1093,10 @@ fn native_files(
     v("d-source"),
   )
   |> ignore
-  invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+  invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
     files,
     v("p"),
-    invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
       v(
         "Measurements use the STL surface. Save design keeps source and history.",
       ),
@@ -1092,20 +1108,20 @@ fn native_files(
   |> ignore
   if truthy(v(same(prop(state, "type"), v("building")))) {
     let details : V = invoke(
-      prop(prop(api_bindings, "dependency_7"), "element"),
+      prop(prop(api_bindings, "dependency_8"), "element"),
       [files, v("details")],
     )
-    invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
       details,
       v("summary"),
-      invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
         v("Unverified assumptions"),
         v("待核实事项"),
       ]),
     ])
     |> ignore
     for text in entries(prop(prop(state, "nativeSource"), "unknowns")) {
-      invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+      invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
         details,
         v("p"),
         text,
@@ -1123,62 +1139,121 @@ fn history_panel(
   original : V,
   restore : V,
   continue_history : V,
+  locate : V,
 ) -> V {
-  let block : V = invoke(prop(prop(api_bindings, "dependency_7"), "section"), [
+  let block : V = invoke(prop(prop(api_bindings, "dependency_8"), "section"), [
     panel,
   ])
-  let group_10979 : V = doc
-  let log : V = prop(group_10979, "log")
-  let state : V = prop(group_10979, "state")
-  invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+  let group_11443 : V = doc
+  let log : V = prop(group_11443, "log")
+  let state : V = prop(group_11443, "state")
+  invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
     block,
     v("h3"),
-    invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
       v("Changes from original"),
       v("与原版比较"),
     ]),
   ])
   |> ignore
   changes(block, original, state) |> ignore
-  invoke(prop(prop(api_bindings, "dependency_5"), "reviewList"), [block, doc])
+  if truthy(
+      then_value(v(!truthy(prop(prop(log, "changes"), "length"))), () => {
+        v(!truthy(opt(prop(log, "chapters"), "length")))
+      }),
+    ) {
+    invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
+      block,
+      v("p"),
+      invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
+        v("No revision to compare yet."),
+        v("尚无可比较的版本。"),
+      ]),
+    ])
+    |> ignore
+  }
+  invoke(prop(prop(api_bindings, "dependency_6"), "reviewList"), [
+    block,
+    doc,
+    undef(),
+    prop(state, "checks"),
+    locate,
+  ])
   |> ignore
   if truthy(prop(prop(state, "decisions"), "length")) {
-    invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
       block,
       v("h3"),
-      invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
         v("Choices"),
         v("方案记录"),
       ]),
     ])
     |> ignore
-    decision_history(block, log) |> ignore
+    decision_history(block, doc) |> ignore
   }
-  invoke(prop(prop(api_bindings, "dependency_7"), "button"), [
-    block,
-    invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
-      v("Download original"),
-      v("下载原版"),
-    ]),
-    v(fn() -> V {
-      return invoke(prop(prop(api_bindings, "dependency_7"), "download"), [
-        combine(prop(prop(state, "request"), "project"), v(".original.json")),
-        prop(log, "source"),
-      ])
-    }),
-  ])
-  |> ignore
+  for x in entries(coalesce(prop(state, "detached"), () => sequence([]))) {
+    invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
+      block,
+      v("p"),
+      combine(
+        combine(
+          combine(
+            combine(
+              invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
+                v("Unresolved after deletion"),
+                v("移除后未判定"),
+              ]),
+              v(" · "),
+            ),
+            prop(x, "part"),
+          ),
+          v(" · "),
+        ),
+        call(
+          call(
+            sequence([
+              prop(prop(x, "rule"), "id"),
+              prop(prop(x, "rule"), "middle"),
+              prop(prop(x, "rule"), "other"),
+            ]),
+            "filter",
+            [global_value("Boolean")],
+          ),
+          "join",
+          [v(" / ")],
+        ),
+      ),
+    ])
+    |> ignore
+  }
+  if truthy(prop(prop(original, "ids"), "length")) {
+    invoke(prop(prop(api_bindings, "dependency_8"), "button"), [
+      block,
+      invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
+        v("Download original"),
+        v("下载原版"),
+      ]),
+      v(fn() -> V {
+        return invoke(prop(prop(api_bindings, "dependency_8"), "download"), [
+          combine(prop(prop(state, "request"), "project"), v(".original.json")),
+          prop(log, "source"),
+        ])
+      }),
+    ])
+    |> ignore
+  }
   let history : V = invoke(
-    prop(prop(api_bindings, "dependency_7"), "section"),
+    prop(prop(api_bindings, "dependency_8"), "section"),
     [panel],
   )
-  invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+  invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
     history,
     v("h3"),
     combine(
       combine(
         combine(
-          invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+          invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
             v("Local revisions"),
             v("本地修订"),
           ]),
@@ -1191,16 +1266,16 @@ fn history_panel(
   ])
   |> ignore
   if truthy(opt(prop(log, "chapters"), "length")) {
-    let past : V = invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+    let past : V = invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
       history,
       v("details"),
     ])
-    invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
       past,
       v("summary"),
       combine(
         combine(
-          invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+          invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
             v("Previous chapters"),
             v("历史章节"),
           ]),
@@ -1210,11 +1285,11 @@ fn history_panel(
       ),
     ])
     |> ignore
-    for element_11720 in entries(call(prop(log, "chapters"), "entries", [])) {
-      let group_11720 : V = element_11720
-      let i : V = opt(group_11720, "0")
-      let part : V = opt(group_11720, "1")
-      invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+    for element_12634 in entries(call(prop(log, "chapters"), "entries", [])) {
+      let group_12634 : V = element_12634
+      let i : V = opt(group_12634, "0")
+      let part : V = opt(group_12634, "1")
+      invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
         past,
         v("p"),
         combine(
@@ -1222,7 +1297,7 @@ fn history_panel(
             combine(
               combine(
                 combine(
-                  invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+                  invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
                     v("Chapter "),
                     v("章节 "),
                   ]),
@@ -1232,7 +1307,7 @@ fn history_panel(
               ),
               prop(prop(part, "changes"), "length"),
             ),
-            invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+            invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
               v(" edits · previous design SHA-256 "),
               v(" 次修订 · 上一设计 SHA-256 "),
             ]),
@@ -1252,24 +1327,24 @@ fn history_panel(
       }),
     ) {
     let start : V = invoke(
-      prop(prop(api_bindings, "dependency_7"), "element"),
+      prop(prop(api_bindings, "dependency_8"), "element"),
       [history, v("details")],
     )
     put(start, "open", v(scalar(prop(log, "changes"), "length") >= 128.0))
     |> ignore
-    invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
       start,
       v("summary"),
-      invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
         v("Continue in a new chapter"),
         v("在新章节继续"),
       ]),
     ])
     |> ignore
-    invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
       start,
       v("p"),
-      invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
         v(
           "Keep the earlier journal, checks and choices. Undo starts here. Save a copy to keep the earlier undo history separately.",
         ),
@@ -1279,9 +1354,9 @@ fn history_panel(
       ]),
     ])
     |> ignore
-    invoke(prop(prop(api_bindings, "dependency_7"), "button"), [
+    invoke(prop(prop(api_bindings, "dependency_8"), "button"), [
       start,
-      invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
         v("Start chapter"),
         v("开启新章节"),
       ]),
@@ -1293,7 +1368,7 @@ fn history_panel(
       truthy(v(number(i) >= 0.0))
       i = v(number(i) - 1.0) {
     let change : V = lookup(prop(log, "changes"), v(number(i) - 1.0))
-    let b : V = invoke(prop(prop(api_bindings, "dependency_7"), "button"), [
+    let b : V = invoke(prop(prop(api_bindings, "dependency_8"), "button"), [
       history,
       if truthy(change) {
         combine(
@@ -1304,7 +1379,7 @@ fn history_panel(
                 return combine(
                   combine(prop(a, "id"), v(" ")),
                   invoke(
-                    prop(prop(api_bindings, "dependency_7"), "fieldName"),
+                    prop(prop(api_bindings, "dependency_8"), "fieldName"),
                     [prop(a, "kind")],
                   ),
                 )
@@ -1315,12 +1390,12 @@ fn history_panel(
           ),
         )
       } else if truthy(opt(prop(log, "chapters"), "length")) {
-        invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
           v("Chapter start"),
           v("章节起点"),
         ])
       } else {
-        invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
           v("Original"),
           v("原版"),
         ])
@@ -1331,22 +1406,22 @@ fn history_panel(
     |> ignore
     put(b, "className", v("d-source")) |> ignore
   }
-  let refs : V = invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+  let refs : V = invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
     history,
     v("details"),
   ])
-  invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+  invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
     refs,
     v("summary"),
     v("SHA-256"),
   ])
   |> ignore
-  invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+  invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
     refs,
     v("p"),
     combine(
       combine(
-        invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
           v("Source"),
           v("来源"),
         ]),
@@ -1356,12 +1431,12 @@ fn history_panel(
     ),
   ])
   |> ignore
-  invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+  invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
     refs,
     v("p"),
     combine(
       combine(
-        invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
           v("Parent"),
           v("父版本"),
         ]),
@@ -1386,12 +1461,12 @@ fn history_panel(
     ),
   ])
   |> ignore
-  invoke(prop(prop(api_bindings, "dependency_7"), "element"), [
+  invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
     refs,
     v("p"),
     combine(
       combine(
-        invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
           v("Current"),
           v("当前"),
         ]),
@@ -1409,6 +1484,8 @@ fn history_panel(
 pub fn initialize(bindings : V) -> V {
   ignore(merge([api_bindings, bindings]))
   terms.val = obj([
+    ("added", v("新增对象")),
+    ("removed", v("移除对象")),
     ("geometry", v("几何")),
     ("sections", v("剖面")),
     ("assembly", v("装配")),

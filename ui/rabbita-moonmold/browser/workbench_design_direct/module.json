@@ -1,0 +1,21 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "axes",
+    "snap",
+    "coordinates",
+    "hits",
+    "faceGap",
+    "body",
+    "dimensions",
+    "edits",
+    "resize"
+  ],
+  "imports": [
+    "./coverage.mjs",
+    "./model.mjs",
+    "./objects.mjs",
+    "./datums.mjs"
+  ],
+  "dynamic": {}
+}

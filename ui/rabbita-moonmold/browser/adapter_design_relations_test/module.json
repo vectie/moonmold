@@ -1,0 +1,24 @@
+{
+  "asynchronous": false,
+  "exports": [],
+  "imports": [
+    "node:test",
+    "node:assert/strict",
+    "node:fs",
+    "../ui/workbench/design/document.mjs",
+    "../ui/workbench/design/review.mjs",
+    "../ui/workbench/design/projection.mjs",
+    "./native-preview.mjs",
+    "../geometry/inspect.mjs",
+    "../geometry/criteria.mjs",
+    "../ui/workbench/design/proposals.mjs",
+    "../ui/workbench/design/movement.mjs",
+    "../ui/workbench/design/planning.mjs",
+    "../ui/workbench/design/alternatives.mjs",
+    "../ui/workbench/design/trial-history.mjs"
+  ],
+  "dynamic": {
+    "load_0": "./native-building.mjs",
+    "load_1": "node:fs/promises"
+  }
+}

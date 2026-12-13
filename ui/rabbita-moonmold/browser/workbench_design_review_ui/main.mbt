@@ -40,19 +40,19 @@ fn boundary(c : V) -> V {
     if truthy(v(same(prop(c, "minimum"), prop(c, "maximum")))) {
       combine(
         v("= "),
-        invoke(prop(prop(api_bindings, "dependency_4"), "number"), [
+        invoke(prop(prop(api_bindings, "dependency_6"), "number"), [
           prop(c, "minimum"),
         ]),
       )
     } else {
       combine(
         combine(
-          invoke(prop(prop(api_bindings, "dependency_4"), "number"), [
+          invoke(prop(prop(api_bindings, "dependency_6"), "number"), [
             prop(c, "minimum"),
           ]),
           v(" – "),
         ),
-        invoke(prop(prop(api_bindings, "dependency_4"), "number"), [
+        invoke(prop(prop(api_bindings, "dependency_6"), "number"), [
           prop(c, "maximum"),
         ]),
       )
@@ -60,7 +60,7 @@ fn boundary(c : V) -> V {
   } else {
     combine(
       v("≥ "),
-      invoke(prop(prop(api_bindings, "dependency_4"), "number"), [
+      invoke(prop(prop(api_bindings, "dependency_6"), "number"), [
         prop(c, "minimum"),
       ]),
     )
@@ -74,11 +74,11 @@ fn preference(c : V) -> V {
   } else {
     combine(
       combine(
-        invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
           v(" · prefer "),
           v(" · 偏好 "),
         ]),
-        invoke(prop(prop(api_bindings, "dependency_4"), "number"), [
+        invoke(prop(prop(api_bindings, "dependency_6"), "number"), [
           prop(c, "preferred"),
         ]),
       ),
@@ -95,37 +95,53 @@ fn summary(row : V) -> V {
   if truthy(v(!truthy(opt(row, "report")))) {
     return if truthy(opt(row, "error")) {
       combine(
-        invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
           v("Incomplete · "),
           v("未完成 · "),
         ]),
         prop(row, "error"),
       )
+    } else if truthy(opt(row, "legacyAxis")) {
+      invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
+        v("Earlier policy · measure again"),
+        v("旧版判定规则 · 请重新测量"),
+      ])
     } else if truthy(opt(row, "deferred")) {
-      invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
         v("Load detail to verify"),
         v("加载详细几何后核验"),
       ])
     } else {
-      invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
         v("Measurement needed"),
         v("需要测量"),
       ])
     }
   }
-  let group_1211 : V = prop(row, "report")
-  let result_value : V = prop(group_1211, "result")
-  let reused_from : V = prop(group_1211, "reused_from")
+  let group_1392 : V = prop(row, "report")
+  let result_value : V = prop(group_1392, "result")
+  let reused_from : V = prop(group_1392, "reused_from")
   let text : V = combine(
-    invoke(prop(prop(api_bindings, "dependency_4"), "number"), [
+    invoke(prop(prop(api_bindings, "dependency_6"), "number"), [
       prop(result_value, "distance_mm"),
     ]),
     v(" mm"),
   )
+  if truthy(
+      v(same(opt(prop(result_value, "assessment"), "status"), v("uncertain"))),
+    ) {
+    return combine(
+      text,
+      invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
+        v(" · unresolved"),
+        v(" · 未判定"),
+      ]),
+    )
+  }
   return combine(
     text,
     if truthy(reused_from) {
-      invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
         v(" · reused"),
         v(" · 已复用"),
       ])
@@ -136,25 +152,45 @@ fn summary(row : V) -> V {
 }
 
 ///|
-fn outcome(parent : V, row : V, before : V) -> V {
-  let group_1420 : V = row
-  let check : V = prop(group_1420, "check")
-  let report : V = prop(group_1420, "report")
-  let block : V = invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+fn outcome(parent : V, row : V, before : V, locate : V) -> V {
+  let group_1706 : V = row
+  let check : V = prop(group_1706, "check")
+  let report : V = prop(group_1706, "report")
+  let block : V = invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
     parent,
     v("div"),
     undef(),
     v("d-result"),
   ])
-  invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
-    block,
-    v("strong"),
-    invoke(pair.val, [check]),
-  ])
-  |> ignore
+  if truthy(locate) {
+    let mut pick : V = undef()
+    pick = invoke(prop(prop(api_bindings, "dependency_6"), "button"), [
+      block,
+      invoke(pair.val, [check]),
+      v(fn() -> V { return invoke(locate, [row, pick]) }),
+    ])
+    put(pick, "className", v("d-locate")) |> ignore
+    call(pick, "setAttribute", [v("aria-pressed"), v("false")]) |> ignore
+    put(
+      pick,
+      "title",
+      invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
+        v("Isolate this pair or restore the full view"),
+        v("定位此配对或还原视图"),
+      ]),
+    )
+    |> ignore
+  } else {
+    invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
+      block,
+      v("strong"),
+      invoke(pair.val, [check]),
+    ])
+    |> ignore
+  }
   let from_value : V = if truthy(opt(before, "report")) {
     combine(
-      invoke(prop(prop(api_bindings, "dependency_4"), "number"), [
+      invoke(prop(prop(api_bindings, "dependency_6"), "number"), [
         prop(prop(prop(before, "report"), "result"), "distance_mm"),
       ]),
       v(" → "),
@@ -162,7 +198,7 @@ fn outcome(parent : V, row : V, before : V) -> V {
   } else {
     v("")
   }
-  invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+  invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
     block,
     v("div"),
     combine(from_value, summary(row)),
@@ -172,21 +208,21 @@ fn outcome(parent : V, row : V, before : V) -> V {
     put(prop(block, "dataset"), "state", v("unknown")) |> ignore
     return undef()
   }
-  let group_1768 : V = report
-  let r : V = prop(group_1768, "result")
+  let group_2327 : V = report
+  let r : V = prop(group_2327, "result")
   if truthy(prop(r, "planes")) {
-    invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
       block,
       v("small"),
       combine(
         combine(call(prop(r, "axis"), "toUpperCase", []), v(" · ")),
         if truthy(v(same(prop(r, "basis"), v("nominal")))) {
-          invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+          invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
             v("Declared planes"),
             v("名义平面"),
           ])
         } else {
-          invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+          invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
             v("Box faces"),
             v("长方体表面"),
           ])
@@ -199,17 +235,17 @@ fn outcome(parent : V, row : V, before : V) -> V {
         v(fn(role : V) -> V { return v(!same(role, v("model"))) }),
       ]),
     ) {
-    invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
       block,
       v("small"),
       combine(
-        invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
           v("Represented surfaces only · "),
           v("仅限所示表面 · "),
         ]),
         call(
           call(prop(report, "roles"), "map", [
-            prop(prop(api_bindings, "dependency_4"), "fieldName"),
+            prop(prop(api_bindings, "dependency_6"), "fieldName"),
           ]),
           "join",
           [v(" / ")],
@@ -218,15 +254,34 @@ fn outcome(parent : V, row : V, before : V) -> V {
     ])
     |> ignore
   }
-  if truthy(v(same(prop(check, "purpose"), v("clearance")))) {
-    let group_2270 : V = invoke(
-      prop(prop(api_bindings, "dependency_1"), "limits"),
-      [check, prop(r, "distance_mm")],
-    )
-    let delta : V = prop(group_2270, "margin")
-    let above : V = prop(group_2270, "above")
-    let offset : V = prop(group_2270, "offset")
-    invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+  if truthy(v(same(opt(prop(r, "assessment"), "status"), v("uncertain")))) {
+    put(prop(block, "dataset"), "state", v("unknown")) |> ignore
+    invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
+      block,
+      v("div"),
+      combine(
+        combine(
+          combine(
+            invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
+              v("Numeric boundary unresolved"),
+              v("数值精度不足，临界值未判定"),
+            ]),
+            v(" · ±"),
+          ),
+          invoke(prop(prop(api_bindings, "dependency_6"), "number"), [
+            prop(prop(r, "assessment"), "uncertainty_mm"),
+          ]),
+        ),
+        v(" mm"),
+      ),
+    ])
+    |> ignore
+  } else if truthy(v(same(prop(check, "purpose"), v("clearance")))) {
+    let group_3101 : V = prop(r, "assessment")
+    let delta : V = prop(group_3101, "margin")
+    let above : V = prop(group_3101, "above")
+    let offset : V = prop(group_3101, "offset")
+    invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
       block,
       v("div"),
       combine(
@@ -234,7 +289,7 @@ fn outcome(parent : V, row : V, before : V) -> V {
           combine(
             combine(
               combine(
-                invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+                invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
                   v("Target "),
                   v("目标 "),
                 ]),
@@ -243,23 +298,23 @@ fn outcome(parent : V, row : V, before : V) -> V {
               v(" mm · "),
             ),
             if truthy(above) {
-              invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+              invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
                 v("over by "),
                 v("超出 "),
               ])
             } else if truthy(v(number(delta) < 0.0)) {
-              invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+              invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
                 v("short by "),
                 v("不足 "),
               ])
             } else {
-              invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+              invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
                 v("margin "),
                 v("余量 "),
               ])
             },
           ),
-          invoke(prop(prop(api_bindings, "dependency_4"), "number"), [
+          invoke(prop(prop(api_bindings, "dependency_6"), "number"), [
             call(global_value("Math"), "abs", [delta]),
           ]),
         ),
@@ -268,16 +323,16 @@ fn outcome(parent : V, row : V, before : V) -> V {
     ])
     |> ignore
     if truthy(v(!same(offset, absent))) {
-      invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+      invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
         block,
         v("div"),
         combine(
           combine(
-            invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+            invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
               v("Deviation from preference · "),
               v("偏离偏好值 · "),
             ]),
-            invoke(prop(prop(api_bindings, "dependency_4"), "number"), [offset]),
+            invoke(prop(prop(api_bindings, "dependency_6"), "number"), [offset]),
           ),
           v(" mm"),
         ),
@@ -299,15 +354,15 @@ fn outcome(parent : V, row : V, before : V) -> V {
         () => optional_method(prop(r, "relation"), "includes", [v("contains")]),
       ),
     ) {
-    invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
       block,
       v("div"),
       combine(
-        invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
           v("Solid relation · "),
           v("实体关系 · "),
         ]),
-        invoke(prop(prop(api_bindings, "dependency_4"), "fieldName"), [
+        invoke(prop(prop(api_bindings, "dependency_6"), "fieldName"), [
           prop(r, "relation"),
         ]),
       ),
@@ -321,10 +376,10 @@ fn outcome(parent : V, row : V, before : V) -> V {
     |> ignore
   }
   if truthy(v(same(prop(check, "purpose"), v("contact")))) {
-    invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
       block,
       v("div"),
-      invoke(prop(prop(api_bindings, "dependency_4"), "fieldName"), [
+      invoke(prop(prop(api_bindings, "dependency_6"), "fieldName"), [
         prop(r, "finding"),
       ]),
     ])
@@ -338,10 +393,10 @@ fn outcome(parent : V, row : V, before : V) -> V {
     }
   }
   if truthy(prop(report, "compared_at")) {
-    invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
       block,
       v("small"),
-      invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
         v("Verified comparison reused"),
         v("已核验并复用方案测量"),
       ]),
@@ -349,11 +404,11 @@ fn outcome(parent : V, row : V, before : V) -> V {
     |> ignore
   }
   if truthy(prop(report, "reused_from")) {
-    invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
       block,
       v("small"),
       combine(
-        invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
           v("Measured at "),
           v("测量版本 "),
         ]),
@@ -369,23 +424,29 @@ fn outcome(parent : V, row : V, before : V) -> V {
 }
 
 ///|
-fn review_list(parent : V, doc : V, previous : V, arg_3 : V) -> V {
+fn review_list(parent : V, doc : V, previous : V, arg_3 : V, locate : V) -> V {
   let targets : V = default_value(arg_3, () => {
     prop(prop(doc, "state"), "checks")
   })
+  for b in entries(coalesce(prop(doc, "balances"), () => sequence([]))) {
+    invoke(prop(prop(api_bindings, "dependency_1"), "balanceSummary"), [
+      parent, b,
+    ])
+    |> ignore
+  }
   if truthy(v(!truthy(prop(targets, "length")))) {
     return undef()
   }
-  invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+  invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
     parent,
     v("h3"),
     if truthy(previous) {
-      invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
         v("Effect on checks"),
         v("对检查的影响"),
       ])
     } else {
-      invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
         v("Current checks"),
         v("当前检查"),
       ])
@@ -396,26 +457,27 @@ fn review_list(parent : V, doc : V, previous : V, arg_3 : V) -> V {
     outcome(
       parent,
       coalesce(
-        invoke(prop(prop(api_bindings, "dependency_3"), "entryFor"), [doc, c]),
+        invoke(prop(prop(api_bindings, "dependency_5"), "entryFor"), [doc, c]),
         () => obj([("check", c)]),
       ),
       then_value(previous, () => {
-        invoke(prop(prop(api_bindings, "dependency_3"), "entryFor"), [
+        invoke(prop(prop(api_bindings, "dependency_5"), "entryFor"), [
           previous, c,
         ])
       }),
+      locate,
     )
     |> ignore
     if truthy(
-        invoke(prop(prop(api_bindings, "dependency_3"), "reverseGoal"), [
+        invoke(prop(prop(api_bindings, "dependency_5"), "reverseGoal"), [
           prop(doc, "state"),
           c,
         ]),
       ) {
-      invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+      invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
         parent,
         v("p"),
-        invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
           v("Two goals for this pair. Resolve them in Inspect."),
           v("此配对有两个目标，请在检查中确认保留项。"),
         ]),
@@ -432,12 +494,57 @@ fn action_list(block : V, doc : V, next : V) -> V {
     a in entries(
       prop(call(prop(prop(next, "log"), "changes"), "at", [v(-1.0)]), "actions"),
     ) {
+    if truthy(v(same(prop(a, "kind"), v("measure")))) {
+      invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
+        block,
+        v("p"),
+        invoke(goal_text.val, [a]),
+      ])
+      |> ignore
+      continue
+    }
+    if truthy(
+        invoke(prop(prop(api_bindings, "dependency_0"), "structural"), [a]),
+      ) {
+      let base : V = if truthy(v(same(prop(a, "kind"), v("removeObject")))) {
+        prop(doc, "state")
+      } else {
+        prop(next, "state")
+      }
+      invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
+        block,
+        v("p"),
+        combine(
+          combine(
+            combine(
+              combine(
+                invoke(prop(prop(api_bindings, "dependency_6"), "fieldName"), [
+                  prop(a, "kind"),
+                ]),
+                v(" · "),
+              ),
+              prop(
+                invoke(prop(prop(api_bindings, "dependency_4"), "occurrence"), [
+                  base,
+                  prop(a, "id"),
+                ]),
+                "part",
+              ),
+            ),
+            v(" · "),
+          ),
+          prop(a, "id"),
+        ),
+      ])
+      |> ignore
+      continue
+    }
     let instance : V = invoke(
-      prop(prop(api_bindings, "dependency_2"), "occurrence"),
+      prop(prop(api_bindings, "dependency_4"), "occurrence"),
       [prop(doc, "state"), prop(a, "id")],
     )
     let def : V = call(
-      invoke(prop(prop(api_bindings, "dependency_2"), "definitions"), [
+      invoke(prop(prop(api_bindings, "dependency_4"), "definitions"), [
         prop(doc, "state"),
       ]),
       "get",
@@ -449,15 +556,9 @@ fn action_list(block : V, doc : V, next : V) -> V {
     )
     let mut text : V = undef()
     let variant_code = prop(a, "kind")
-    if same(variant_code, v("measure")) {
+    if same(variant_code, v("role")) {
       ({
-        text = invoke(goal_text.val, [a])
-        text
-      })
-      |> ignore
-    } else if same(variant_code, v("role")) {
-      ({
-        text = invoke(prop(prop(api_bindings, "dependency_4"), "fieldName"), [
+        text = invoke(prop(prop(api_bindings, "dependency_6"), "fieldName"), [
           prop(a, "value"),
         ])
         text
@@ -487,7 +588,7 @@ fn action_list(block : V, doc : V, next : V) -> V {
     } else if same(variant_code, v("variant")) {
       ({
         text = combine(
-          invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+          invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
             v("One unit → "),
             v("分配一件至 "),
           ]),
@@ -500,11 +601,11 @@ fn action_list(block : V, doc : V, next : V) -> V {
       ({
         text = combine(
           combine(
-            invoke(prop(prop(api_bindings, "dependency_4"), "fieldName"), [
+            invoke(prop(prop(api_bindings, "dependency_6"), "fieldName"), [
               prop(
                 lookup(
                   invoke(
-                    prop(prop(api_bindings, "dependency_2"), "parameters"),
+                    prop(prop(api_bindings, "dependency_4"), "parameters"),
                     [prop(doc, "state"), def],
                   ),
                   prop(a, "field"),
@@ -515,7 +616,7 @@ fn action_list(block : V, doc : V, next : V) -> V {
             v(" → "),
           ),
           fallback(prop(a, "value"), () => {
-            invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+            invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
               v("Remove name"),
               v("移除名称"),
             ])
@@ -524,9 +625,10 @@ fn action_list(block : V, doc : V, next : V) -> V {
         text
       })
       |> ignore
-    } else if same(variant_code, v("choice")) {
+    } else if same(variant_code, v("trialChoice")) ||
+      same(variant_code, v("choice")) {
       ({
-        text = invoke(prop(prop(api_bindings, "dependency_0"), "choiceLabel"), [
+        text = invoke(prop(prop(api_bindings, "dependency_2"), "choiceLabel"), [
           a,
         ])
         text
@@ -541,7 +643,7 @@ fn action_list(block : V, doc : V, next : V) -> V {
     } else {
       let p : V = if truthy(v(same(prop(a, "kind"), v("parameter")))) {
         lookup(
-          invoke(prop(prop(api_bindings, "dependency_2"), "parameters"), [
+          invoke(prop(prop(api_bindings, "dependency_4"), "parameters"), [
             prop(doc, "state"),
             def,
           ]),
@@ -559,7 +661,7 @@ fn action_list(block : V, doc : V, next : V) -> V {
                   prop(f, "part"),
                   prop(
                     invoke(
-                      prop(prop(api_bindings, "dependency_2"), "occurrence"),
+                      prop(prop(api_bindings, "dependency_4"), "occurrence"),
                       [prop(next, "state"), prop(a, "id")],
                     ),
                     "part",
@@ -580,7 +682,7 @@ fn action_list(block : V, doc : V, next : V) -> V {
           v(")"),
         )
       } else {
-        invoke(prop(prop(api_bindings, "dependency_4"), "fieldName"), [
+        invoke(prop(prop(api_bindings, "dependency_6"), "fieldName"), [
           coalesce(opt(p, "label"), () => {
             if truthy(v(same(prop(a, "kind"), v("move")))) {
               combine(call(prop(a, "field"), "toUpperCase", []), v(" (mm)"))
@@ -606,14 +708,10 @@ fn action_list(block : V, doc : V, next : V) -> V {
       })
       |> ignore
     }
-    invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
       block,
       v("p"),
-      if truthy(v(same(prop(a, "kind"), v("measure")))) {
-        text
-      } else {
-        combine(prefix, text)
-      },
+      combine(prefix, text),
     ])
     |> ignore
   }
@@ -622,10 +720,10 @@ fn action_list(block : V, doc : V, next : V) -> V {
 
 ///|
 fn coverage_panel(parent : V, draft : V, preview : V) -> V {
-  let group_6157 : V = prop(draft, "coverage")
-  let uncovered : V = prop(group_6157, "uncovered")
-  let hints : V = prop(group_6157, "hints")
-  let limited : V = prop(group_6157, "limited")
+  let group_7347 : V = prop(draft, "coverage")
+  let uncovered : V = prop(group_7347, "uncovered")
+  let hints : V = prop(group_7347, "hints")
+  let limited : V = prop(group_7347, "limited")
   if truthy(
       then_value(
         then_value(v(!truthy(prop(uncovered, "length"))), () => {
@@ -636,7 +734,7 @@ fn coverage_panel(parent : V, draft : V, preview : V) -> V {
     ) {
     return undef()
   }
-  let box : V = invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+  let box : V = invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
     parent,
     v("div"),
     undef(),
@@ -644,12 +742,12 @@ fn coverage_panel(parent : V, draft : V, preview : V) -> V {
   ])
   put(prop(box, "dataset"), "state", v("unknown")) |> ignore
   if truthy(prop(uncovered, "length")) {
-    invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
       box,
       v("div"),
       combine(
         combine(
-          invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+          invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
             v("No saved checks for "),
             v("以下实例没有已保存检查："),
           ]),
@@ -665,10 +763,10 @@ fn coverage_panel(parent : V, draft : V, preview : V) -> V {
     |> ignore
   }
   if truthy(limited) {
-    invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
       box,
       v("p"),
-      invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
         v("Partial neighbourhood scan."),
         v("仅列出部分邻近关系。"),
       ]),
@@ -678,16 +776,16 @@ fn coverage_panel(parent : V, draft : V, preview : V) -> V {
   if truthy(v(!truthy(prop(hints, "length")))) {
     return undef()
   }
-  let list : V = invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+  let list : V = invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
     box,
     v("details"),
   ])
-  invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+  invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
     list,
     v("summary"),
     combine(
       combine(
-        invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
           v("Unchecked neighbours"),
           v("未检查的邻近关系"),
         ]),
@@ -697,10 +795,10 @@ fn coverage_panel(parent : V, draft : V, preview : V) -> V {
     ),
   ])
   |> ignore
-  invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+  invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
     list,
     v("p"),
-    invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
       v(
         "Bounds only. Add a contact check to this edit to compare detailed surfaces.",
       ),
@@ -714,30 +812,30 @@ fn coverage_panel(parent : V, draft : V, preview : V) -> V {
     call(prop(prop(prop(draft, "next"), "log"), "changes"), "at", [v(-1.0)]),
     "actions",
   )
-  for element_7068 in entries(hints) {
-    let group_7068 : V = element_7068
-    let id : V = prop(group_7068, "id")
-    let other : V = prop(group_7068, "other")
-    let was : V = prop(group_7068, "was")
-    let now : V = prop(group_7068, "now")
+  for element_8258 in entries(hints) {
+    let group_8258 : V = element_8258
+    let id : V = prop(group_8258, "id")
+    let other : V = prop(group_8258, "other")
+    let was : V = prop(group_8258, "was")
+    let now : V = prop(group_8258, "now")
     let title : V = invoke(pair.val, [obj([("id", id), ("other", other)])])
-    invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
       list,
       v("div"),
       combine(
         combine(title, v(" · ")),
         if truthy(then_value(was, () => now)) {
-          invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+          invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
             v("before and after"),
             v("修改前后"),
           ])
         } else if truthy(was) {
-          invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+          invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
             v("before only"),
             v("仅修改前"),
           ])
         } else {
-          invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+          invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
             v("after only"),
             v("仅修改后"),
           ])
@@ -750,9 +848,9 @@ fn coverage_panel(parent : V, draft : V, preview : V) -> V {
           v(scalar(prop(draft, "before"), "length") < 3.0)
         }),
       ) {
-      let b : V = invoke(prop(prop(api_bindings, "dependency_4"), "button"), [
+      let b : V = invoke(prop(prop(api_bindings, "dependency_6"), "button"), [
         list,
-        invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
           v("Track intended contact"),
           v("跟踪预期接触"),
         ]),
@@ -787,10 +885,10 @@ fn coverage_panel(parent : V, draft : V, preview : V) -> V {
         v(scalar(prop(draft, "before"), "length") >= 3.0)
       }),
     ) {
-    invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
       list,
       v("p"),
-      invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
         v("Use Inspect for more pairs."),
         v("请在检查中添加其他配对。"),
       ]),
@@ -810,23 +908,23 @@ fn trial_panel(parent : V, rows : V) -> V {
   if truthy(v(!truthy(prop(supported, "length")))) {
     return undef()
   }
-  let box : V = invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+  let box : V = invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
     parent,
     v("details"),
   ])
-  invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+  invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
     box,
     v("summary"),
-    invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
       v("Test independent offsets"),
       v("测试独立偏移"),
     ]),
   ])
   |> ignore
-  invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+  invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
     box,
     v("p"),
-    invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
       v(
         "Each box shifts both ways on its separating axis. Four digital trials per pair. No change to the model.",
       ),
@@ -836,9 +934,9 @@ fn trial_panel(parent : V, rows : V) -> V {
     ]),
   ])
   |> ignore
-  let shift : V = invoke(prop(prop(api_bindings, "dependency_4"), "field"), [
+  let shift : V = invoke(prop(prop(api_bindings, "dependency_6"), "field"), [
     box,
-    invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
       v("Offset per part · ±mm"),
       v("每件偏移 · ±mm"),
     ]),
@@ -847,7 +945,7 @@ fn trial_panel(parent : V, rows : V) -> V {
   put(shift, "min", v(0)) |> ignore
   put(shift, "max", v(10000)) |> ignore
   let results : V = invoke(
-    prop(prop(api_bindings, "dependency_4"), "element"),
+    prop(prop(api_bindings, "dependency_6"), "element"),
     [box, v("div")],
   )
   put(
@@ -860,9 +958,9 @@ fn trial_panel(parent : V, rows : V) -> V {
     }),
   )
   |> ignore
-  invoke(prop(prop(api_bindings, "dependency_4"), "button"), [
+  invoke(prop(prop(api_bindings, "dependency_6"), "button"), [
     box,
-    invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
       v("Run trials"),
       v("运行试验"),
     ]),
@@ -870,7 +968,7 @@ fn trial_panel(parent : V, rows : V) -> V {
       call(results, "replaceChildren", []) |> ignore
       if truthy(v(number(prop(shift, "valueAsNumber")) <= 0.0)) {
         call(shift, "setCustomValidity", [
-          invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+          invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
             v("Enter a positive offset."),
             v("请输入正偏移量。"),
           ]),
@@ -880,16 +978,16 @@ fn trial_panel(parent : V, rows : V) -> V {
       if truthy(v(!truthy(call(shift, "reportValidity", [])))) {
         return undef()
       }
-      for element_8831 in entries(supported) {
-        let group_8831 : V = element_8831
-        let check : V = prop(group_8831, "check")
-        let span : V = prop(group_8831, "span")
-        let title : V = prop(group_8831, "title")
+      for element_10021 in entries(supported) {
+        let group_10021 : V = element_10021
+        let check : V = prop(group_10021, "check")
+        let span : V = prop(group_10021, "span")
+        let title : V = prop(group_10021, "title")
         let cases : V = invoke(
-          prop(prop(api_bindings, "dependency_1"), "study"),
+          prop(prop(api_bindings, "dependency_3"), "study"),
           [span, check, prop(shift, "valueAsNumber")],
         )
-        invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+        invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
           results,
           v("p"),
           combine(
@@ -919,43 +1017,43 @@ fn trial_panel(parent : V, rows : V) -> V {
         |> ignore
         for t in entries(cases) {
           let line : V = invoke(
-            prop(prop(api_bindings, "dependency_4"), "element"),
+            prop(prop(api_bindings, "dependency_6"), "element"),
             [results, v("div"), undef(), v("d-comparison")],
           )
-          invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+          invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
             line,
             v("span"),
             combine(
               combine(
-                invoke(prop(prop(api_bindings, "dependency_4"), "number"), [
+                invoke(prop(prop(api_bindings, "dependency_6"), "number"), [
                   prop(t, "a"),
                 ]),
                 v(" / "),
               ),
-              invoke(prop(prop(api_bindings, "dependency_4"), "number"), [
+              invoke(prop(prop(api_bindings, "dependency_6"), "number"), [
                 prop(t, "b"),
               ]),
             ),
           ])
           |> ignore
-          invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+          invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
             line,
             v("strong"),
             if truthy(v(same(prop(t, "gap"), absent))) {
-              invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+              invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
                 v("Unresolved"),
                 v("未判定"),
               ])
             } else {
               combine(
                 combine(
-                  invoke(prop(prop(api_bindings, "dependency_4"), "number"), [
+                  invoke(prop(prop(api_bindings, "dependency_6"), "number"), [
                     prop(t, "gap"),
                   ]),
                   v(" mm"),
                 ),
                 if truthy(v(number(prop(t, "margin")) < 0.0)) {
-                  invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+                  invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
                     v(" · outside"),
                     v(" · 越界"),
                   ])
@@ -1005,12 +1103,12 @@ pub fn initialize(bindings : V) -> V {
       combine(
         combine(invoke(pair.val, [c]), v(" · ")),
         if truthy(v(same(prop(c, "kind"), v("range")))) {
-          invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+          invoke(prop(prop(api_bindings, "dependency_6"), "local"), [
             v("Range"),
             v("区间"),
           ])
         } else {
-          invoke(prop(prop(api_bindings, "dependency_4"), "fieldName"), [
+          invoke(prop(prop(api_bindings, "dependency_6"), "fieldName"), [
             prop(c, "purpose"),
           ])
         },

@@ -11,6 +11,7 @@ using @host {
   invoke,
   make,
   put,
+  lookup,
   truthy,
   number,
   same,
@@ -35,7 +36,7 @@ using @host {
 let api_bindings : V = obj([])
 
 ///|
-let policy : Ref[V] = Ref(undef())
+let previous_policy : Ref[V] = Ref(undef())
 
 ///|
 let same_value : Ref[V] = Ref(undef())
@@ -46,13 +47,13 @@ let entry_for : Ref[V] = Ref(undef())
 ///|
 fn reverse_goal(state : V, c : V) -> V {
   return then_value(
-    invoke(prop(prop(api_bindings, "dependency_3"), "surface"), [c]),
+    invoke(prop(prop(api_bindings, "dependency_5"), "surface"), [c]),
     () => {
       call(prop(state, "checks"), "find", [
         v(fn(x : V) -> V {
           return then_value(
             then_value(
-              invoke(prop(prop(api_bindings, "dependency_3"), "surface"), [x]),
+              invoke(prop(prop(api_bindings, "dependency_5"), "surface"), [x]),
               () => v(same(prop(x, "id"), prop(c, "other"))),
             ),
             () => v(same(prop(x, "other"), prop(c, "id"))),
@@ -97,9 +98,9 @@ fn valid_result(view : V, check : V, r : V) -> V {
     "every",
     [
       v(fn(arg_0 : V) -> V {
-        let group_1171 : V = arg_0
-        let p : V = opt(group_1171, "0")
-        let id : V = opt(group_1171, "1")
+        let group_1392 : V = arg_0
+        let p : V = opt(group_1392, "0")
+        let id : V = opt(group_1392, "1")
         return then_value(
           then_value(
             then_value(
@@ -137,7 +138,7 @@ fn valid_result(view : V, check : V, r : V) -> V {
 fn scope(state : V, c : V) -> V {
   return call(sequence([prop(c, "id"), prop(c, "other")]), "map", [
     v(fn(id : V) -> V {
-      return invoke(prop(prop(api_bindings, "dependency_2"), "role"), [
+      return invoke(prop(prop(api_bindings, "dependency_4"), "role"), [
         state, id,
       ])
     }),
@@ -150,30 +151,41 @@ fn recover(doc : V, view : V, check : V, entries_value : V) -> V {
     let options : V = @host.checked(() => {
       call(entries_value, "filter", [
         v(fn(arg_0 : V) -> V {
-          let group_1587 : V = arg_0
-          let o : V = prop(group_1587, "observation")
+          let group_1808 : V = arg_0
+          let o : V = prop(group_1808, "observation")
           return then_value(
             then_value(
               then_value(
-                then_value(v(same(prop(o, "policy"), policy.val)), () => {
-                  v(
-                    same(
-                      prop(o, "source_sha256"),
-                      prop(prop(doc, "log"), "source_sha256"),
+                then_value(
+                  fallback(
+                    v(
+                      same(
+                        prop(o, "policy"),
+                        prop(prop(api_bindings, "dependency_8"), "POLICY"),
+                      ),
                     ),
-                  )
-                }),
+                    () => v(same(prop(o, "policy"), previous_policy.val)),
+                  ),
+                  () => {
+                    v(
+                      same(
+                        prop(o, "source_sha256"),
+                        prop(prop(doc, "log"), "source_sha256"),
+                      ),
+                    )
+                  },
+                ),
                 () => prop(o, "check"),
               ),
               () => {
                 v(
                   same(
                     invoke(
-                      prop(prop(api_bindings, "dependency_3"), "checkKey"),
+                      prop(prop(api_bindings, "dependency_5"), "checkKey"),
                       [prop(o, "check")],
                     ),
                     invoke(
-                      prop(prop(api_bindings, "dependency_3"), "checkKey"),
+                      prop(prop(api_bindings, "dependency_5"), "checkKey"),
                       [check],
                     ),
                   ),
@@ -194,20 +206,33 @@ fn recover(doc : V, view : V, check : V, entries_value : V) -> V {
       return undef()
     }
     let inputs : V = wait(() => {
-      invoke(prop(prop(api_bindings, "dependency_4"), "inputIdentities"), [
+      invoke(prop(prop(api_bindings, "dependency_6"), "inputIdentities"), [
         view, check,
       ])
     })
-    for element_1902 in entries(call(options, "reverse", [])) {
-      let group_1902 : V = element_1902
-      let o : V = prop(group_1902, "observation")
-      let sha256 : V = prop(group_1902, "sha256")
+    for element_2156 in entries(call(options, "reverse", [])) {
+      let group_2156 : V = element_2156
+      let o : V = prop(group_2156, "observation")
+      let sha256 : V = prop(group_2156, "sha256")
       if truthy(
           @host.checked(() => {
             v(!truthy(invoke(same_value.val, [inputs, prop(o, "inputs")])))
           }),
         ) {
         continue
+      }
+      if truthy(
+          then_value(
+            v(
+              !same(
+                prop(o, "policy"),
+                prop(prop(api_bindings, "dependency_8"), "POLICY"),
+              ),
+            ),
+            () => v(same(prop(check, "kind"), v("axisGap"))),
+          ),
+        ) {
+        return undef()
       }
       if truthy(v(same(prop(check, "kind"), v("axisGap")))) {
         if truthy(
@@ -221,7 +246,7 @@ fn recover(doc : V, view : V, check : V, entries_value : V) -> V {
                         prop(o, "result"),
                         invoke(
                           prop(
-                            prop(api_bindings, "dependency_2"),
+                            prop(api_bindings, "dependency_4"),
                             "directional",
                           ),
                           [prop(doc, "state"), view, check],
@@ -242,6 +267,28 @@ fn recover(doc : V, view : V, check : V, entries_value : V) -> V {
         merge([
           obj([]),
           o,
+          obj([("policy", prop(prop(api_bindings, "dependency_8"), "POLICY"))]),
+          if truthy(
+              v(
+                !same(
+                  prop(o, "policy"),
+                  prop(prop(api_bindings, "dependency_8"), "POLICY"),
+                ),
+              ),
+            ) {
+            obj([
+              (
+                "reinterpreted_from",
+                obj([
+                  ("policy", prop(o, "policy")),
+                  ("finding", prop(prop(o, "result"), "finding")),
+                  ("sha256", sha256),
+                ]),
+              ),
+            ])
+          } else {
+            obj([])
+          },
           obj([
             ("check", check),
             ("revision", prop(prop(doc, "log"), "head")),
@@ -250,7 +297,7 @@ fn recover(doc : V, view : V, check : V, entries_value : V) -> V {
               if truthy(v(same(prop(check, "kind"), v("axisGap")))) {
                 prop(o, "result")
               } else {
-                invoke(prop(prop(api_bindings, "dependency_5"), "interpret"), [
+                invoke(prop(prop(api_bindings, "dependency_7"), "interpret"), [
                   prop(o, "result"),
                   check,
                 ])
@@ -261,9 +308,20 @@ fn recover(doc : V, view : V, check : V, entries_value : V) -> V {
       })
       if truthy(
           @host.checked(() => {
-            fallback(v(!same(prop(o, "revision"), prop(report, "revision"))), () => {
-              v(!truthy(invoke(same_value.val, [prop(o, "check"), check])))
-            })
+            fallback(
+              fallback(
+                v(
+                  !same(
+                    prop(o, "policy"),
+                    prop(prop(api_bindings, "dependency_8"), "POLICY"),
+                  ),
+                ),
+                () => v(!same(prop(o, "revision"), prop(report, "revision"))),
+              ),
+              () => {
+                v(!truthy(invoke(same_value.val, [prop(o, "check"), check])))
+              },
+            )
           }),
         ) {
         @host.checked(() => {
@@ -284,15 +342,15 @@ fn recover(doc : V, view : V, check : V, entries_value : V) -> V {
 ///|
 fn review(doc : V, view : V, arg_2 : V) -> V {
   promise(() => {
-    let group_2720 : V = default_value(arg_2, () => obj([]))
-    let run : V = prop(group_2720, "run")
-    let send : V = prop(group_2720, "send")
-    let targets : V = default_value(prop(group_2720, "targets"), () => {
+    let group_3315 : V = default_value(arg_2, () => obj([]))
+    let run : V = prop(group_3315, "run")
+    let send : V = prop(group_3315, "send")
+    let targets : V = default_value(prop(group_3315, "targets"), () => {
       sequence([])
     })
-    let force : V = default_value(prop(group_2720, "force"), () => v(false))
-    let signal : V = prop(group_2720, "signal")
-    let trial : V = prop(group_2720, "trial")
+    let force : V = default_value(prop(group_3315, "force"), () => v(false))
+    let signal : V = prop(group_3315, "signal")
+    let trial : V = prop(group_3315, "trial")
     let observations : V = @host.checked(() => {
       sequence(
         spread([
@@ -310,7 +368,7 @@ fn review(doc : V, view : V, arg_2 : V) -> V {
     let requested : V = @host.checked(() => {
       make(global_value("Set"), [
         call(targets, "map", [
-          prop(prop(api_bindings, "dependency_3"), "checkKey"),
+          prop(prop(api_bindings, "dependency_5"), "checkKey"),
         ]),
       ])
     })
@@ -323,7 +381,7 @@ fn review(doc : V, view : V, arg_2 : V) -> V {
       @host.checked(() => call(reviews, "push", [row])) |> ignore
       let wanted : V = @host.checked(() => {
         call(requested, "has", [
-          invoke(prop(prop(api_bindings, "dependency_3"), "checkKey"), [check]),
+          invoke(prop(prop(api_bindings, "dependency_5"), "checkKey"), [check]),
         ])
       })
       let attempted = wrap_async(() => {
@@ -342,7 +400,7 @@ fn review(doc : V, view : V, arg_2 : V) -> V {
           }
           ({
             detailed = wait(() => {
-              invoke(prop(prop(api_bindings, "dependency_4"), "project"), [
+              invoke(prop(prop(api_bindings, "dependency_6"), "project"), [
                 prop(doc, "state"),
                 selected,
                 send,
@@ -365,6 +423,51 @@ fn review(doc : V, view : V, arg_2 : V) -> V {
             wait(() => recover(doc, detailed, check, observations)),
           )
           |> ignore
+        }
+        if truthy(
+            @host.checked(() => {
+              then_value(
+                then_value(v(!truthy(prop(row, "report"))), () => {
+                  v(same(prop(check, "kind"), v("axisGap")))
+                }),
+                () => {
+                  call(observations, "some", [
+                    v(fn(arg_0 : V) -> V {
+                      let group_4362 : V = arg_0
+                      let o : V = prop(group_4362, "observation")
+                      return then_value(
+                        then_value(
+                          v(same(prop(o, "policy"), previous_policy.val)),
+                          () => prop(o, "check"),
+                        ),
+                        () => {
+                          v(
+                            same(
+                              invoke(
+                                prop(
+                                  prop(api_bindings, "dependency_5"),
+                                  "checkKey",
+                                ),
+                                [prop(o, "check")],
+                              ),
+                              invoke(
+                                prop(
+                                  prop(api_bindings, "dependency_5"),
+                                  "checkKey",
+                                ),
+                                [check],
+                              ),
+                            ),
+                          )
+                        },
+                      )
+                    }),
+                  ])
+                },
+              )
+            }),
+          ) {
+          @host.checked(() => put(row, "legacyAxis", v(true))) |> ignore
         }
         if truthy(fallback(v(!truthy(wanted)), () => prop(row, "report"))) {
           return @host.fallthrough
@@ -409,7 +512,7 @@ fn review(doc : V, view : V, arg_2 : V) -> V {
             condition
           } else if truthy(v(same(prop(check, "kind"), v("axisGap")))) {
             @host.checked(() => {
-              invoke(prop(prop(api_bindings, "dependency_2"), "directional"), [
+              invoke(prop(prop(api_bindings, "dependency_4"), "directional"), [
                 prop(doc, "state"),
                 detailed,
                 check,
@@ -444,7 +547,7 @@ fn review(doc : V, view : V, arg_2 : V) -> V {
           obj([]),
           wait(() => {
             invoke(
-              prop(prop(api_bindings, "dependency_4"), "inspectionReport"),
+              prop(prop(api_bindings, "dependency_6"), "inspectionReport"),
               [doc, detailed, check, result_value],
             )
           }),
@@ -465,13 +568,13 @@ fn review(doc : V, view : V, arg_2 : V) -> V {
             obj([])
           },
           obj([
-            ("policy", policy.val),
+            ("policy", prop(prop(api_bindings, "dependency_8"), "POLICY")),
             ("roles", @host.checked(() => scope(prop(doc, "state"), check))),
           ]),
         ])
 
         let sha256 : V = wait(() => {
-          invoke(prop(prop(api_bindings, "dependency_3"), "digest"), [
+          invoke(prop(prop(api_bindings, "dependency_5"), "digest"), [
             call(global_value("JSON"), "stringify", [report]),
           ])
         })
@@ -518,16 +621,19 @@ fn review(doc : V, view : V, arg_2 : V) -> V {
             (
               "schema",
               if truthy(
-                  v(
-                    same(
-                      prop(prop(doc, "log"), "schema"),
-                      prop(prop(api_bindings, "dependency_3"), "INTENT"),
-                    ),
+                  call(
+                    sequence([
+                      prop(prop(api_bindings, "dependency_5"), "INTENT"),
+                      prop(prop(api_bindings, "dependency_5"), "RELATIONS"),
+                      prop(prop(api_bindings, "dependency_0"), "STUDIO"),
+                    ]),
+                    "includes",
+                    [prop(prop(doc, "log"), "schema")],
                   ),
                 ) {
-                prop(prop(api_bindings, "dependency_3"), "INTENT")
+                prop(prop(doc, "log"), "schema")
               } else {
-                prop(prop(api_bindings, "dependency_3"), "REVIEW")
+                prop(prop(api_bindings, "dependency_5"), "REVIEW")
               },
             ),
             ("observations", call(observations, "slice", [v(-256.0)])),
@@ -538,7 +644,27 @@ fn review(doc : V, view : V, arg_2 : V) -> V {
       }
     })
     return obj([
-      ("doc", merge([obj([]), doc, obj([("log", log), ("reviews", reviews)])])),
+      (
+        "doc",
+        merge([
+          obj([]),
+          doc,
+          obj([
+            ("log", log),
+            ("reviews", reviews),
+            (
+              "balances",
+              wait(() => {
+                invoke(prop(prop(api_bindings, "dependency_1"), "balances"), [
+                  prop(doc, "state"),
+                  view,
+                  reviews,
+                ])
+              }),
+            ),
+          ]),
+        ]),
+      ),
       ("view", selected),
     ])
   })
@@ -548,23 +674,38 @@ fn review(doc : V, view : V, arg_2 : V) -> V {
 fn candidate(doc : V, view : V, actions : V, options : V) -> V {
   promise(() => {
     let next : V = wait(() => {
-      invoke(prop(prop(api_bindings, "dependency_3"), "revise"), [
+      invoke(prop(prop(api_bindings, "dependency_5"), "revise"), [
         doc,
         actions,
         prop(prop(doc, "log"), "head"),
       ])
     })
     let affected : V = @host.checked(() => {
-      invoke(prop(prop(api_bindings, "dependency_3"), "impacts"), [
+      invoke(prop(prop(api_bindings, "dependency_5"), "impacts"), [
         prop(doc, "state"),
         prop(next, "state"),
       ])
     })
     let targets : V = @host.checked(() => {
-      invoke(prop(prop(api_bindings, "dependency_3"), "affectedChecks"), [
+      invoke(prop(prop(api_bindings, "dependency_5"), "affectedChecks"), [
         prop(next, "state"),
         affected,
       ])
+    })
+    let scope : V = @host.checked(() => {
+      coalesce(prop(options, "scope"), () => {
+        opt(
+          opt(
+            call(actions, "find", [
+              v(fn(a : V) -> V {
+                return v(same(prop(a, "kind"), v("trialChoice")))
+              }),
+            ]),
+            "proposal",
+          ),
+          "scope",
+        )
+      })
     })
     let focus : V = @host.checked(() => {
       sequence(
@@ -572,9 +713,32 @@ fn candidate(doc : V, view : V, actions : V, options : V) -> V {
           v(
             call(global_value("Array"), "from", [
               make(global_value("Set"), [
-                call(actions, "map", [
-                  v(fn(a : V) -> V { return prop(a, "id") }),
-                ]),
+                sequence(
+                  spread([
+                    v(
+                      call(global_value("Array"), "from", [
+                        call(actions, "map", [
+                          v(fn(a : V) -> V { return prop(a, "id") }),
+                        ]),
+                      ]),
+                    ),
+                    v(
+                      call(global_value("Array"), "from", [
+                        if truthy(v(scope)) {
+                          invoke(
+                            prop(
+                              prop(api_bindings, "dependency_1"),
+                              "participants",
+                            ),
+                            [v(scope)],
+                          )
+                        } else {
+                          sequence([])
+                        },
+                      ]),
+                    ),
+                  ]).cast(),
+                ),
               ]),
             ]),
           ),
@@ -596,7 +760,7 @@ fn candidate(doc : V, view : V, actions : V, options : V) -> V {
       merge([obj([]), view, obj([("requested", sequence([]))])])
     } else {
       wait(() => {
-        invoke(prop(prop(api_bindings, "dependency_4"), "project"), [
+        invoke(prop(prop(api_bindings, "dependency_6"), "project"), [
           prop(next, "state"),
           view,
           prop(options, "send"),
@@ -619,7 +783,7 @@ fn candidate(doc : V, view : V, actions : V, options : V) -> V {
             ("targets", targets),
             (
               "trial",
-              invoke(prop(prop(api_bindings, "dependency_0"), "trialFor"), [
+              invoke(prop(prop(api_bindings, "dependency_2"), "trialFor"), [
                 actions,
               ]),
             ),
@@ -636,25 +800,39 @@ fn candidate(doc : V, view : V, actions : V, options : V) -> V {
       ) {
       if truthy(
           @host.checked(() => {
-            v(
-              !truthy(
-                call(prop(prop(doc, "state"), "checks"), "some", [
-                  v(fn(c : V) -> V {
-                    return v(
-                      same(
-                        invoke(
-                          prop(prop(api_bindings, "dependency_3"), "checkKey"),
-                          [c],
-                        ),
-                        invoke(
-                          prop(prop(api_bindings, "dependency_3"), "checkKey"),
-                          [check],
-                        ),
-                      ),
-                    )
-                  }),
-                ]),
+            then_value(
+              then_value(
+                call(prop(view, "world"), "has", [prop(check, "id")]),
+                () => call(prop(view, "world"), "has", [prop(check, "other")]),
               ),
+              () => {
+                v(
+                  !truthy(
+                    call(prop(prop(doc, "state"), "checks"), "some", [
+                      v(fn(c : V) -> V {
+                        return v(
+                          same(
+                            invoke(
+                              prop(
+                                prop(api_bindings, "dependency_5"),
+                                "checkKey",
+                              ),
+                              [c],
+                            ),
+                            invoke(
+                              prop(
+                                prop(api_bindings, "dependency_5"),
+                                "checkKey",
+                              ),
+                              [check],
+                            ),
+                          ),
+                        )
+                      }),
+                    ]),
+                  ),
+                )
+              },
             )
           }),
         ) {
@@ -672,7 +850,7 @@ fn candidate(doc : V, view : V, actions : V, options : V) -> V {
         ("before", before),
         (
           "coverage",
-          invoke(prop(prop(api_bindings, "dependency_1"), "coverage"), [
+          invoke(prop(prop(api_bindings, "dependency_3"), "coverage"), [
             prop(next, "state"),
             affected,
             view,
@@ -689,9 +867,86 @@ fn inspect(doc : V, view : V, check : V, options : V) -> V {
   promise(() => {
     let mut check = check
     let mut options = options
+    if truthy(
+        @host.checked(() => {
+          call(sequence([v("balance"), v("removeBalance")]), "includes", [
+            prop(check, "kind"),
+          ])
+        }),
+      ) {
+      let actions : V = @host.checked(() => {
+        invoke(prop(prop(api_bindings, "dependency_1"), "trackActions"), [
+          prop(doc, "state"),
+          check,
+        ])
+      })
+      let next : V = if truthy(prop(actions, "length")) {
+        wait(() => {
+          invoke(prop(prop(api_bindings, "dependency_5"), "revise"), [
+            doc,
+            actions,
+            prop(prop(doc, "log"), "head"),
+          ])
+        })
+      } else {
+        doc
+      }
+      let targets : V = @host.checked(() => {
+        if truthy(v(same(prop(check, "kind"), v("balance")))) {
+          call(
+            invoke(prop(prop(api_bindings, "dependency_1"), "dependencies"), [
+              prop(next, "state"),
+              check,
+            ]),
+            "filter",
+            [global_value("Boolean")],
+          )
+        } else {
+          sequence([])
+        }
+      })
+      let p : V = if truthy(
+          then_value(prop(targets, "length"), () => prop(view, "large")),
+        ) {
+        wait(() => {
+          invoke(prop(prop(api_bindings, "dependency_6"), "project"), [
+            prop(next, "state"),
+            view,
+            prop(options, "send"),
+            invoke(prop(prop(api_bindings, "dependency_1"), "participants"), [
+              check,
+            ]),
+          ])
+        })
+      } else {
+        view
+      }
+      let result_value : V = wait(() => {
+        review(next, p, merge([obj([]), options, obj([("targets", targets)])]))
+      })
+      return @host.checked(() => {
+        merge([
+          obj([]),
+          result_value,
+          obj([
+            (
+              "row",
+              if truthy(prop(targets, "length")) {
+                invoke(entry_for.val, [
+                  prop(result_value, "doc"),
+                  lookup(targets, v(0)),
+                ])
+              } else {
+                obj([])
+              },
+            ),
+          ]),
+        ])
+      })
+    }
     if truthy(v(same(prop(check, "kind"), v("retire")))) {
       let next : V = wait(() => {
-        invoke(prop(prop(api_bindings, "dependency_3"), "revise"), [
+        invoke(prop(prop(api_bindings, "dependency_5"), "revise"), [
           doc,
           sequence([check]),
           prop(prop(doc, "log"), "head"),
@@ -714,10 +969,10 @@ fn inspect(doc : V, view : V, check : V, options : V) -> V {
             v(fn(c : V) -> V {
               return v(
                 same(
-                  invoke(prop(prop(api_bindings, "dependency_3"), "checkKey"), [
+                  invoke(prop(prop(api_bindings, "dependency_5"), "checkKey"), [
                     c,
                   ]),
-                  invoke(prop(prop(api_bindings, "dependency_3"), "checkKey"), [
+                  invoke(prop(prop(api_bindings, "dependency_5"), "checkKey"), [
                     check,
                   ]),
                 ),
@@ -768,7 +1023,7 @@ fn inspect(doc : V, view : V, check : V, options : V) -> V {
       doc
     } else {
       wait(() => {
-        invoke(prop(prop(api_bindings, "dependency_3"), "revise"), [
+        invoke(prop(prop(api_bindings, "dependency_5"), "revise"), [
           doc,
           actions,
           prop(prop(doc, "log"), "head"),
@@ -800,7 +1055,7 @@ fn inspect(doc : V, view : V, check : V, options : V) -> V {
 #export_name("initialize")
 pub fn initialize(bindings : V) -> V {
   ignore(merge([api_bindings, bindings]))
-  policy.val = v("placed-binary64-bvh-v1")
+  previous_policy.val = v("placed-binary64-bvh-v1")
   same_value.val = v(fn(a : V, b : V) -> V {
     return v(
       same(
@@ -814,10 +1069,10 @@ pub fn initialize(bindings : V) -> V {
       v(fn(row : V) -> V {
         return v(
           same(
-            invoke(prop(prop(api_bindings, "dependency_3"), "checkKey"), [
+            invoke(prop(prop(api_bindings, "dependency_5"), "checkKey"), [
               prop(row, "check"),
             ]),
-            invoke(prop(prop(api_bindings, "dependency_3"), "checkKey"), [c]),
+            invoke(prop(prop(api_bindings, "dependency_5"), "checkKey"), [c]),
           ),
         )
       }),

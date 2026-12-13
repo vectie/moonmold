@@ -36,7 +36,7 @@ pub fn solid_viewer_set_color(@js.Value, @js.Value, @js.Value) -> @js.Value
 
 pub fn solid_viewer_set_explode(@js.Value, @js.Value) -> @js.Value
 
-pub fn solid_viewer_set_scene(@js.Value, @js.Value, @js.Value) -> @js.Value
+pub fn solid_viewer_set_scene(@js.Value, @js.Value, @js.Value, @js.Value) -> @js.Value
 
 pub fn solid_viewer_set_visibility(@js.Value, @js.Value, @js.Value) -> @js.Value
 

@@ -12,7 +12,6 @@ using @host {
   put,
   lookup,
   truthy,
-  number,
   same,
   combine,
   obj,
@@ -101,8 +100,8 @@ pub fn search_run(receiver : V, view : V, check : V) -> V {
         prop(receiver, "worker"),
         "onmessage",
         v(fn(arg_0 : V) -> V {
-          let group_1565 : V = arg_0
-          let data : V = prop(group_1565, "data")
+          let group_1629 : V = arg_0
+          let data : V = prop(group_1629, "data")
           if truthy(prop(data, "error")) {
             return invoke(fail, [prop(data, "error")])
           }
@@ -141,9 +140,9 @@ fn inspect_panel(
   view : V,
   compare : V,
 ) -> V {
-  let group_2357 : V = doc
-  let state : V = prop(group_2357, "state")
-  let part : V = invoke(prop(prop(api_bindings, "dependency_4"), "section"), [
+  let group_2471 : V = doc
+  let state : V = prop(group_2471, "state")
+  let part : V = invoke(prop(prop(api_bindings, "dependency_5"), "section"), [
     panel,
   ])
   let options : V = call(prop(state, "ids"), "flatMap", [
@@ -172,20 +171,20 @@ fn inspect_panel(
       }
     }),
   ])
-  invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+  invoke(prop(prop(api_bindings, "dependency_5"), "element"), [
     part,
     v("h3"),
-    invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
       v("Check a relationship"),
       v("检查零件关系"),
     ]),
   ])
   |> ignore
   if truthy(v(!truthy(prop(options, "length")))) {
-    invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_5"), "element"), [
       part,
       v("p"),
-      invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
         v("Open an assembly with at least two instances."),
         v("请打开至少包含两个实例的装配。"),
       ]),
@@ -193,61 +192,61 @@ fn inspect_panel(
     |> ignore
     return undef()
   }
-  let other : V = invoke(prop(prop(api_bindings, "dependency_4"), "select"), [
+  let other : V = invoke(prop(prop(api_bindings, "dependency_5"), "select"), [
     part,
-    invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
       v("Second instance"),
       v("第二个实例"),
     ]),
     options,
   ])
-  let intent : V = invoke(prop(prop(api_bindings, "dependency_4"), "select"), [
+  let intent : V = invoke(prop(prop(api_bindings, "dependency_5"), "select"), [
     part,
-    invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
       v("Purpose"),
       v("目标"),
     ]),
     sequence([
       sequence([
         v("observe"),
-        invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
           v("Observe distance"),
           v("观察距离"),
         ]),
       ]),
       sequence([
         v("clearance"),
-        invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
           v("Minimum gap"),
           v("最小间距"),
         ]),
       ]),
       sequence([
         v("range"),
-        invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
           v("Allowed range"),
           v("允许区间"),
         ]),
       ]),
       sequence([
         v("contact"),
-        invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
           v("Intended contact"),
           v("预期接触"),
         ]),
       ]),
       sequence([
         v("axisGap"),
-        invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
           v("Directional gap"),
           v("定向间距"),
         ]),
       ]),
     ]),
   ])
-  let minimum : V = invoke(prop(prop(api_bindings, "dependency_4"), "field"), [
+  let minimum : V = invoke(prop(prop(api_bindings, "dependency_5"), "field"), [
     part,
-    invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
       v("Minimum · mm"),
       v("最小值 · mm"),
     ]),
@@ -255,22 +254,22 @@ fn inspect_panel(
   ])
   put(minimum, "min", v(0)) |> ignore
   let range_fields : V = invoke(
-    prop(prop(api_bindings, "dependency_4"), "element"),
+    prop(prop(api_bindings, "dependency_5"), "element"),
     [part, v("div")],
   )
-  let maximum : V = invoke(prop(prop(api_bindings, "dependency_4"), "field"), [
+  let maximum : V = invoke(prop(prop(api_bindings, "dependency_5"), "field"), [
     range_fields,
-    invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
       v("Maximum · mm"),
       v("最大值 · mm"),
     ]),
     v(0),
   ])
   let preferred : V = invoke(
-    prop(prop(api_bindings, "dependency_4"), "field"),
+    prop(prop(api_bindings, "dependency_5"), "field"),
     [
       range_fields,
-      invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
         v("Preferred · mm (optional)"),
         v("偏好值 · mm（可选）"),
       ]),
@@ -278,10 +277,10 @@ fn inspect_panel(
     ],
   )
   put(preferred, "required", v(false)) |> ignore
-  invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+  invoke(prop(prop(api_bindings, "dependency_5"), "element"), [
     range_fields,
     v("p"),
-    invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
       v(
         "Inclusive limits. Equal limits specify an exact nominal. A preference is optional.",
       ),
@@ -292,61 +291,61 @@ fn inspect_panel(
   ])
   |> ignore
   let axis_fields : V = invoke(
-    prop(prop(api_bindings, "dependency_4"), "element"),
+    prop(prop(api_bindings, "dependency_5"), "element"),
     [part, v("div")],
   )
-  let name : V = invoke(prop(prop(api_bindings, "dependency_4"), "field"), [
+  let name : V = invoke(prop(prop(api_bindings, "dependency_5"), "field"), [
     axis_fields,
-    invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
       v("Goal name"),
       v("目标名称"),
     ]),
     v(""),
     v("text"),
   ])
-  let basis : V = invoke(prop(prop(api_bindings, "dependency_4"), "select"), [
+  let basis : V = invoke(prop(prop(api_bindings, "dependency_5"), "select"), [
     axis_fields,
-    invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
       v("Reference surfaces"),
       v("参考面"),
     ]),
     sequence([
       sequence([
         v("boxes"),
-        invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
           v("Full box faces"),
           v("完整长方体表面"),
         ]),
       ]),
       sequence([
         v("nominal"),
-        invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
           v("Declared nominal planes"),
           v("已定义的名义基准面"),
         ]),
       ]),
     ]),
   ])
-  let axis : V = invoke(prop(prop(api_bindings, "dependency_4"), "select"), [
+  let axis : V = invoke(prop(prop(api_bindings, "dependency_5"), "select"), [
     axis_fields,
-    invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
       v("Gap axis"),
       v("间距方向"),
     ]),
-    prop(prop(api_bindings, "dependency_2"), "axes"),
+    prop(prop(api_bindings, "dependency_3"), "axes"),
   ])
-  let rect : V = invoke(prop(prop(api_bindings, "dependency_2"), "extent"), [
+  let rect : V = invoke(prop(prop(api_bindings, "dependency_3"), "extent"), [
     axis_fields,
     axis,
-    invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
       v("Required footprint"),
       v("要求覆盖的矩形"),
     ]),
   ])
-  invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+  invoke(prop(prop(api_bindings, "dependency_5"), "element"), [
     axis_fields,
     v("p"),
-    invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
       v(
         "B minus A along the world axis. Both faces must span the rectangle. Define nominal planes in Edit.",
       ),
@@ -356,7 +355,7 @@ fn inspect_panel(
     ]),
   ])
   |> ignore
-  let note : V = invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+  let note : V = invoke(prop(prop(api_bindings, "dependency_5"), "element"), [
     part,
     v("p"),
   ])
@@ -370,7 +369,7 @@ fn inspect_panel(
     put(other, "value", prop(current_value, "other")) |> ignore
   }
   let changes : V = invoke(
-    prop(prop(api_bindings, "dependency_4"), "element"),
+    prop(prop(api_bindings, "dependency_5"), "element"),
     [part, v("p")],
   )
   fn update() -> V {
@@ -378,7 +377,7 @@ fn inspect_panel(
       v(fn(c : V) -> V {
         return then_value(
           then_value(
-            invoke(prop(prop(api_bindings, "dependency_0"), "surface"), [c]),
+            invoke(prop(prop(api_bindings, "dependency_1"), "surface"), [c]),
             () => v(same(prop(c, "other"), prop(other, "value"))),
           ),
           () => v(!same(prop(c, "purpose"), v("observe"))),
@@ -396,7 +395,7 @@ fn inspect_panel(
     put(
       changes,
       "textContent",
-      invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
         v("Measuring again keeps the saved requirement."),
         v("再次测量会保留已存要求。"),
       ]),
@@ -423,8 +422,8 @@ fn inspect_panel(
           v(fn(k : V) -> V {
             return combine(
               combine(k, v(" · ")),
-              invoke(prop(prop(api_bindings, "dependency_4"), "fieldName"), [
-                invoke(prop(prop(api_bindings, "dependency_3"), "role"), [
+              invoke(prop(prop(api_bindings, "dependency_5"), "fieldName"), [
+                invoke(prop(prop(api_bindings, "dependency_4"), "role"), [
                   state, k,
                 ]),
               ]),
@@ -480,7 +479,7 @@ fn inspect_panel(
     undef()
   }
   populate(current_value) |> ignore
-  let output : V = invoke(prop(prop(api_bindings, "dependency_4"), "section"), [
+  let output : V = invoke(prop(prop(api_bindings, "dependency_5"), "section"), [
     panel,
   ])
   let clear : V = v(fn() -> V {
@@ -520,9 +519,9 @@ fn inspect_panel(
   put(minimum, "oninput", clear) |> ignore
   put(range_fields, "oninput", clear) |> ignore
   put(axis_fields, "oninput", clear) |> ignore
-  invoke(prop(prop(api_bindings, "dependency_4"), "button"), [
+  invoke(prop(prop(api_bindings, "dependency_5"), "button"), [
     part,
-    invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+    invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
       v("Measure & remember"),
       v("测量并记录"),
     ]),
@@ -576,7 +575,7 @@ fn inspect_panel(
           ("basis", prop(basis, "value")),
           (
             "footprint",
-            invoke(prop(prop(api_bindings, "dependency_2"), "readRect"), [rect]),
+            invoke(prop(prop(api_bindings, "dependency_3"), "readRect"), [rect]),
           ),
           ("purpose", v("clearance")),
           ("minimum", prop(minimum, "valueAsNumber")),
@@ -601,8 +600,8 @@ fn inspect_panel(
         v(fn(c : V) -> V {
           return v(
             same(
-              invoke(prop(prop(api_bindings, "dependency_0"), "checkKey"), [c]),
-              invoke(prop(prop(api_bindings, "dependency_0"), "checkKey"), [
+              invoke(prop(prop(api_bindings, "dependency_1"), "checkKey"), [c]),
+              invoke(prop(prop(api_bindings, "dependency_1"), "checkKey"), [
                 check,
               ]),
             ),
@@ -634,18 +633,18 @@ fn inspect_panel(
                       combine(
                         combine(
                           invoke(
-                            prop(prop(api_bindings, "dependency_4"), "local"),
+                            prop(prop(api_bindings, "dependency_5"), "local"),
                             [v("Change requirement? "), v("更改要求？ ")],
                           ),
                           invoke(
-                            prop(prop(api_bindings, "dependency_6"), "goalText"),
+                            prop(prop(api_bindings, "dependency_7"), "goalText"),
                             [saved],
                           ),
                         ),
                         v(" → "),
                       ),
                       invoke(
-                        prop(prop(api_bindings, "dependency_6"), "goalText"),
+                        prop(prop(api_bindings, "dependency_7"), "goalText"),
                         [check],
                       ),
                     ),
@@ -660,7 +659,7 @@ fn inspect_panel(
       let reverse : V = then_value(
         v(!same(prop(check, "purpose"), v("observe"))),
         () => {
-          invoke(prop(prop(api_bindings, "dependency_5"), "reverseGoal"), [
+          invoke(prop(prop(api_bindings, "dependency_6"), "reverseGoal"), [
             state, check,
           ])
         },
@@ -678,7 +677,7 @@ fn inspect_panel(
                             combine(
                               invoke(
                                 prop(
-                                  prop(api_bindings, "dependency_4"),
+                                  prop(api_bindings, "dependency_5"),
                                   "local",
                                 ),
                                 [
@@ -687,7 +686,7 @@ fn inspect_panel(
                                 ],
                               ),
                               invoke(
-                                prop(prop(api_bindings, "dependency_6"), "pair"),
+                                prop(prop(api_bindings, "dependency_7"), "pair"),
                                 [reverse],
                               ),
                             ),
@@ -695,7 +694,7 @@ fn inspect_panel(
                           ),
                           invoke(
                             prop(
-                              prop(api_bindings, "dependency_4"),
+                              prop(api_bindings, "dependency_5"),
                               "fieldName",
                             ),
                             [prop(reverse, "purpose")],
@@ -721,9 +720,9 @@ fn inspect_panel(
   ])
   |> ignore
   if truthy(v(same(opt(opt(report, "check"), "id"), id))) {
-    let group_8540 : V = report
-    let r : V = prop(group_8540, "result")
-    invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+    let group_8654 : V = report
+    let r : V = prop(group_8654, "result")
+    invoke(prop(prop(api_bindings, "dependency_5"), "element"), [
       output,
       v("h3"),
       combine(
@@ -732,20 +731,20 @@ fn inspect_panel(
             if truthy(prop(r, "planes")) {
               combine(
                 call(prop(r, "axis"), "toUpperCase", []),
-                invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+                invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
                   v(" gap"),
                   v(" 向间距"),
                 ]),
               )
             } else {
-              invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+              invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
                 v("Surface distance"),
                 v("表面距离"),
               ])
             },
             v(" · "),
           ),
-          invoke(prop(prop(api_bindings, "dependency_4"), "number"), [
+          invoke(prop(prop(api_bindings, "dependency_5"), "number"), [
             prop(r, "distance_mm"),
           ]),
         ),
@@ -754,23 +753,23 @@ fn inspect_panel(
     ])
     |> ignore
     if truthy(prop(r, "planes")) {
-      invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+      invoke(prop(prop(api_bindings, "dependency_5"), "element"), [
         output,
         v("p"),
         if truthy(v(same(prop(r, "basis"), v("nominal")))) {
-          invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+          invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
             v("Declared planes only"),
             v("仅依据声明的名义平面"),
           ])
         } else {
-          invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+          invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
             v("Verified box faces"),
             v("已验证的长方体表面"),
           ])
         },
       ])
       |> ignore
-      invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+      invoke(prop(prop(api_bindings, "dependency_5"), "element"), [
         output,
         v("p"),
         call(
@@ -779,7 +778,7 @@ fn inspect_panel(
               return combine(
                 combine(
                   combine(prop(p, "name"), v(" · ")),
-                  invoke(prop(prop(api_bindings, "dependency_4"), "number"), [
+                  invoke(prop(prop(api_bindings, "dependency_5"), "number"), [
                     prop(p, "level"),
                   ]),
                 ),
@@ -793,18 +792,18 @@ fn inspect_panel(
       ])
       |> ignore
     } else {
-      invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+      invoke(prop(prop(api_bindings, "dependency_5"), "element"), [
         output,
         v("p"),
         combine(
           combine(
-            invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+            invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
               v("Solid relation"),
               v("实体关系"),
             ]),
             v(" · "),
           ),
-          invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+          invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
             prop(r, "relation"),
             lookup(zh.val, prop(r, "relation")),
           ]),
@@ -813,7 +812,7 @@ fn inspect_panel(
       ])
       |> ignore
       for k in entries(sequence([v("a"), v("b")])) {
-        invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+        invoke(prop(prop(api_bindings, "dependency_5"), "element"), [
           output,
           v("p"),
           combine(
@@ -822,7 +821,7 @@ fn inspect_panel(
                 combine(
                   combine(
                     combine(call(k, "toUpperCase", []), v(" · ")),
-                    invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+                    invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
                       v("triangle "),
                       v("三角形 "),
                     ]),
@@ -833,7 +832,7 @@ fn inspect_panel(
               ),
               call(
                 call(prop(lookup(r, k), "point"), "map", [
-                  prop(prop(api_bindings, "dependency_4"), "number"),
+                  prop(prop(api_bindings, "dependency_5"), "number"),
                 ]),
                 "join",
                 [v(", ")],
@@ -844,21 +843,21 @@ fn inspect_panel(
         ])
         |> ignore
       }
-      invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+      invoke(prop(prop(api_bindings, "dependency_5"), "element"), [
         output,
         v("p"),
         if truthy(
-            invoke(prop(prop(api_bindings, "dependency_5"), "detailMissing"), [
+            invoke(prop(prop(api_bindings, "dependency_6"), "detailMissing"), [
               view,
               prop(report, "check"),
             ]),
           ) {
-          invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+          invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
             v("Measure to load the detailed witness meshes."),
             v("请重新测量以载入详细见证网格。"),
           ])
         } else {
-          invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+          invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
             v(
               "Cyan and pink mark the measured surfaces. A mesh gap cannot establish clearance over a footprint.",
             ),
@@ -870,21 +869,51 @@ fn inspect_panel(
       ])
       |> ignore
     }
-    invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_5"), "element"), [
       output,
       v("p"),
-      invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
         prop(r, "finding"),
         lookup(zh.val, prop(r, "finding")),
       ]),
     ])
     |> ignore
-    if truthy(prop(report, "reused_from")) {
-      invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+    if truthy(v(same(opt(prop(r, "assessment"), "status"), v("uncertain")))) {
+      invoke(prop(prop(api_bindings, "dependency_5"), "element"), [
         output,
         v("p"),
         combine(
-          invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+          combine(
+            invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
+              v("Roundoff estimate · "),
+              v("舍入误差估计 · "),
+            ]),
+            invoke(prop(prop(api_bindings, "dependency_5"), "number"), [
+              prop(prop(r, "assessment"), "uncertainty_mm"),
+            ]),
+          ),
+          v(" mm"),
+        ),
+      ])
+      |> ignore
+    }
+    if truthy(prop(report, "reinterpreted_from")) {
+      invoke(prop(prop(api_bindings, "dependency_5"), "element"), [
+        output,
+        v("p"),
+        invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
+          v("Current policy reapplied to earlier measurement"),
+          v("已按当前规则重新判读旧测量"),
+        ]),
+      ])
+      |> ignore
+    }
+    if truthy(prop(report, "reused_from")) {
+      invoke(prop(prop(api_bindings, "dependency_5"), "element"), [
+        output,
+        v("p"),
+        combine(
+          invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
             v("Reused measurement · "),
             v("复用测量 · "),
           ]),
@@ -896,7 +925,7 @@ fn inspect_panel(
       ])
       |> ignore
     }
-    invoke(prop(prop(api_bindings, "dependency_6"), "trialPanel"), [
+    invoke(prop(prop(api_bindings, "dependency_7"), "trialPanel"), [
       output,
       sequence([
         obj([
@@ -904,7 +933,7 @@ fn inspect_panel(
           ("report", report),
           (
             "span",
-            invoke(prop(prop(api_bindings, "dependency_1"), "boxSpan"), [
+            invoke(prop(prop(api_bindings, "dependency_2"), "boxSpan"), [
               doc,
               view,
               prop(report, "check"),
@@ -915,12 +944,12 @@ fn inspect_panel(
     ])
     |> ignore
     let options : V = invoke(
-      prop(prop(api_bindings, "dependency_1"), "gapOptions"),
+      prop(prop(api_bindings, "dependency_2"), "gapOptions"),
       [
         doc,
         view,
         prop(report, "check"),
-        invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
           sequence([v("Move A"), v("Move B"), v("Split equally")]),
           sequence([v("移动 A"), v("移动 B"), v("两侧平分")]),
         ]),
@@ -931,18 +960,13 @@ fn inspect_panel(
           then_value(options, () => {
             v(same(prop(prop(report, "check"), "kind"), v("measure")))
           }),
-          () => {
-            v(
-              number(prop(r, "distance_mm")) >=
-              number(prop(prop(report, "check"), "minimum")),
-            )
-          },
+          () => v(same(opt(prop(r, "assessment"), "status"), v("within"))),
         ),
       ) {
-      invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+      invoke(prop(prop(api_bindings, "dependency_5"), "element"), [
         output,
         v("p"),
-        invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
           v("Minimum already met. Compare moves only to reach the boundary."),
           v(
             "已满足下限。如需恰好达到下限，可比较位移方案。",
@@ -952,9 +976,9 @@ fn inspect_panel(
       |> ignore
     }
     if truthy(options) {
-      invoke(prop(prop(api_bindings, "dependency_4"), "button"), [
+      invoke(prop(prop(api_bindings, "dependency_5"), "button"), [
         output,
-        invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+        invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
           v("Compare moves to target"),
           v("比较达到目标的位移"),
         ]),
@@ -963,14 +987,26 @@ fn inspect_panel(
       ])
       |> ignore
     }
-    invoke(prop(prop(api_bindings, "dependency_4"), "button"), [
+    invoke(prop(prop(api_bindings, "dependency_0"), "offerBalance"), [
       output,
-      invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+      doc,
+      prop(report, "check"),
+      invoke(prop(prop(api_bindings, "dependency_2"), "boxSpan"), [
+        doc,
+        view,
+        prop(report, "check"),
+      ]),
+      measure,
+    ])
+    |> ignore
+    invoke(prop(prop(api_bindings, "dependency_5"), "button"), [
+      output,
+      invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
         v("Download observation"),
         v("下载观察报告"),
       ]),
       v(fn() -> V {
-        return invoke(prop(prop(api_bindings, "dependency_4"), "download"), [
+        return invoke(prop(prop(api_bindings, "dependency_5"), "download"), [
           combine(
             combine(
               v("observation-"),
@@ -986,14 +1022,18 @@ fn inspect_panel(
   } else {
     put(output, "hidden", v(true)) |> ignore
   }
+  invoke(prop(prop(api_bindings, "dependency_0"), "savedBalances"), [
+    panel, doc, measure, compare,
+  ])
+  |> ignore
   if truthy(prop(prop(state, "checks"), "length")) {
-    let info : V = invoke(prop(prop(api_bindings, "dependency_4"), "section"), [
+    let info : V = invoke(prop(prop(api_bindings, "dependency_5"), "section"), [
       panel,
     ])
-    invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+    invoke(prop(prop(api_bindings, "dependency_5"), "element"), [
       info,
       v("h3"),
-      invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+      invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
         v("Saved checks"),
         v("已保存检查"),
       ]),
@@ -1001,19 +1041,19 @@ fn inspect_panel(
     |> ignore
     for c in entries(prop(state, "checks")) {
       let reverse : V = invoke(
-        prop(prop(api_bindings, "dependency_5"), "reverseGoal"),
+        prop(prop(api_bindings, "dependency_6"), "reverseGoal"),
         [state, c],
       )
       put(
-        invoke(prop(prop(api_bindings, "dependency_4"), "button"), [
+        invoke(prop(prop(api_bindings, "dependency_5"), "button"), [
           info,
           combine(
             combine(
-              invoke(prop(prop(api_bindings, "dependency_6"), "goalText"), [c]),
+              invoke(prop(prop(api_bindings, "dependency_7"), "goalText"), [c]),
               v(" · "),
             ),
-            invoke(prop(prop(api_bindings, "dependency_6"), "summary"), [
-              invoke(prop(prop(api_bindings, "dependency_5"), "entryFor"), [
+            invoke(prop(prop(api_bindings, "dependency_7"), "summary"), [
+              invoke(prop(prop(api_bindings, "dependency_6"), "entryFor"), [
                 doc, c,
               ]),
             ]),
@@ -1025,7 +1065,7 @@ fn inspect_panel(
                     !truthy(
                       invoke(global_value("confirm"), [
                         invoke(
-                          prop(prop(api_bindings, "dependency_4"), "local"),
+                          prop(prop(api_bindings, "dependency_5"), "local"),
                           [
                             v("Keep this goal and retire the reverse?"),
                             v("保留此目标并移除反向目标？"),
@@ -1048,15 +1088,15 @@ fn inspect_panel(
       |> ignore
       if truthy(
           then_value(
-            invoke(prop(prop(api_bindings, "dependency_0"), "surface"), [c]),
+            invoke(prop(prop(api_bindings, "dependency_1"), "surface"), [c]),
             () => v(!same(prop(c, "purpose"), v("observe"))),
           ),
         ) {
         let remove : V = invoke(
-          prop(prop(api_bindings, "dependency_4"), "button"),
+          prop(prop(api_bindings, "dependency_5"), "button"),
           [
             info,
-            invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+            invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
               v("Retire requirement"),
               v("移除要求"),
             ]),
@@ -1065,11 +1105,11 @@ fn inspect_panel(
                   invoke(global_value("confirm"), [
                     combine(
                       invoke(
-                        prop(prop(api_bindings, "dependency_4"), "local"),
+                        prop(prop(api_bindings, "dependency_5"), "local"),
                         [v("Retire requirement? "), v("移除要求？ ")],
                       ),
                       invoke(
-                        prop(prop(api_bindings, "dependency_6"), "goalText"),
+                        prop(prop(api_bindings, "dependency_7"), "goalText"),
                         [c],
                       ),
                     ),
@@ -1092,16 +1132,16 @@ fn inspect_panel(
           v("aria-label"),
           combine(
             combine(prop(remove, "textContent"), v(" · ")),
-            invoke(prop(prop(api_bindings, "dependency_6"), "pair"), [c]),
+            invoke(prop(prop(api_bindings, "dependency_7"), "pair"), [c]),
           ),
         ])
         |> ignore
       }
       if truthy(reverse) {
-        invoke(prop(prop(api_bindings, "dependency_4"), "element"), [
+        invoke(prop(prop(api_bindings, "dependency_5"), "element"), [
           info,
           v("p"),
-          invoke(prop(prop(api_bindings, "dependency_4"), "local"), [
+          invoke(prop(prop(api_bindings, "dependency_5"), "local"), [
             v("Conflicting pair. Choose the goal to keep."),
             v("配对目标重复，选择要保留的目标。"),
           ]),
@@ -1126,6 +1166,10 @@ pub fn initialize(bindings : V) -> V {
     ("b-contains-a", v("B 包含 A")),
     ("overlap", v("重叠")),
     ("coincident", v("重合")),
+    (
+      "numeric boundary unresolved",
+      v("数值精度不足，临界值未判定"),
+    ),
     ("above maximum", v("高于最大值")),
     ("below minimum", v("低于最小值")),
     (

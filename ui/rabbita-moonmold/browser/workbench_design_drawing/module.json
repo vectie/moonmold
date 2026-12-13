@@ -1,0 +1,17 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "xyz",
+    "frameFor",
+    "boundsShape",
+    "outline",
+    "witnessLines",
+    "overlay"
+  ],
+  "imports": [
+    "./coverage.mjs",
+    "./direct.mjs",
+    "./controls.mjs"
+  ],
+  "dynamic": {}
+}

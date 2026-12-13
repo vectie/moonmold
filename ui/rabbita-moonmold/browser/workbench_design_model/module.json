@@ -2,6 +2,7 @@
   "asynchronous": false,
   "exports": [
     "DESIGN",
+    "RELATIONS",
     "INTENT",
     "REVIEW",
     "BATCH",
@@ -21,11 +22,13 @@
     "apply",
     "impacts",
     "proposal",
+    "balanceKey",
     "surface",
     "checkKey",
     "affectedChecks"
   ],
   "imports": [
+    "./objects.mjs",
     "./datums.mjs"
   ],
   "dynamic": {}

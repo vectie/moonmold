@@ -38,7 +38,7 @@ fn verified_box(p : V) -> V {
   if truthy(v(!truthy(call(verified_boxes.val, "has", [p])))) {
     call(verified_boxes.val, "set", [
       p,
-      invoke(prop(prop(api_bindings, "dependency_0"), "closedBox"), [
+      invoke(prop(prop(api_bindings, "dependency_1"), "closedBox"), [
         call(prop(p, "triangles"), "map", [
           v(fn(t : V) -> V {
             return call(t, "map", [
@@ -100,6 +100,36 @@ fn role(state : V, id : V) -> V {
 }
 
 ///|
+fn placed_datum(datum : V, origin : V, axis : V) -> V {
+  let uv : V = invoke(plane_axes.val, [axis])
+  let coordinate : V = v(fn(v_value : V, k : V) -> V {
+    return invoke(prop(prop(api_bindings, "dependency_0"), "mm"), [
+      combine(
+        invoke(prop(prop(api_bindings, "dependency_0"), "ticks"), [v_value]),
+        invoke(prop(prop(api_bindings, "dependency_0"), "ticks"), [
+          v(
+            number(lookup(origin, k)) - number(lookup(prop(datum, "origin"), k)),
+          ),
+          v(true),
+        ]),
+      ),
+    ])
+  })
+  return obj([
+    ("name", prop(datum, "name")),
+    ("level", invoke(coordinate, [prop(datum, "level"), axis])),
+    (
+      "extent",
+      call(prop(datum, "extent"), "map", [
+        v(fn(v_value : V, i : V) -> V {
+          return invoke(coordinate, [v_value, lookup(uv, v(number(i).mod(2.0)))])
+        }),
+      ]),
+    ),
+  ])
+}
+
+///|
 fn plane(state : V, view : V, c : V, id : V, side : V) -> V {
   let uv : V = invoke(plane_axes.val, [prop(c, "axis")])
   if truthy(v(same(prop(c, "basis"), v("nominal")))) {
@@ -114,34 +144,15 @@ fn plane(state : V, view : V, c : V, id : V, side : V) -> V {
         ]),
       )
     }
-    let group_1164 : V = prop(
+    let group_1578 : V = prop(
       lookup(
         prop(prop(prop(state, "request"), "assembly"), "instances"),
         call(prop(state, "ids"), "indexOf", [id]),
       ),
       "frame",
     )
-    let origin : V = prop(group_1164, "origin")
-    let shift : V = v(fn(k : V) -> V {
-      return v(
-        number(lookup(origin, k)) - number(lookup(prop(datum, "origin"), k)),
-      )
-    })
-    return obj([
-      ("name", prop(datum, "name")),
-      ("level", combine(prop(datum, "level"), invoke(shift, [prop(c, "axis")]))),
-      (
-        "extent",
-        call(prop(datum, "extent"), "map", [
-          v(fn(v_value : V, i : V) -> V {
-            return combine(
-              v_value,
-              invoke(shift, [lookup(uv, v(number(i).mod(2.0)))]),
-            )
-          }),
-        ]),
-      ),
-    ])
+    let origin : V = prop(group_1578, "origin")
+    return placed_datum(datum, origin, prop(c, "axis"))
   }
   if truthy(v(!same(role(state, id), v("model")))) {
     return throw_value(
@@ -214,26 +225,52 @@ fn directional(state : V, view : V, c : V) -> V {
       )
     }
   }
-  let distance_mm : V = v(number(prop(b, "level")) - number(prop(a, "level")))
+  let nominal : V = v(same(prop(c, "basis"), v("nominal")))
+  let distance_mm : V = if truthy(nominal) {
+    invoke(prop(prop(api_bindings, "dependency_0"), "mm"), [
+      v(
+        number(
+          invoke(prop(prop(api_bindings, "dependency_0"), "ticks"), [
+            prop(b, "level"),
+          ]),
+        ) -
+        number(
+          invoke(prop(prop(api_bindings, "dependency_0"), "ticks"), [
+            prop(a, "level"),
+          ]),
+        ),
+      ),
+    ])
+  } else {
+    v(number(prop(b, "level")) - number(prop(a, "level")))
+  }
+  let error_value : V = if truthy(nominal) {
+    v(0)
+  } else {
+    invoke(prop(prop(api_bindings, "dependency_0"), "meshPrecision"), [
+      call(global_value("Math"), "abs", [distance_mm]),
+      sequence([prop(a, "level")]),
+      sequence([prop(b, "level")]),
+      v(true),
+    ])
+  }
   if truthy(v(!truthy(call(global_value("Number"), "isFinite", [distance_mm])))) {
     return throw_value(
       invoke(global_value("Error"), [v("Invalid datum separation")]),
     )
   }
-  return obj([
-    ("distance_mm", distance_mm),
-    ("planes", sequence([a, b])),
-    ("axis", prop(c, "axis")),
-    ("footprint", prop(c, "footprint")),
-    ("basis", prop(c, "basis")),
-    (
-      "finding",
-      if truthy(v(number(distance_mm) < number(prop(c, "minimum")))) {
-        v("below minimum")
-      } else {
-        v("meets minimum")
-      },
-    ),
+  return merge([
+    obj([
+      ("distance_mm", distance_mm),
+      ("planes", sequence([a, b])),
+      ("axis", prop(c, "axis")),
+      ("footprint", prop(c, "footprint")),
+      ("basis", prop(c, "basis")),
+    ]),
+    invoke(prop(prop(api_bindings, "dependency_0"), "verdict"), [
+      c, distance_mm, error_value,
+    ]),
+    obj([]),
   ])
 }
 
@@ -254,6 +291,7 @@ pub fn initialize(bindings : V) -> V {
     ("planeAxes", plane_axes.val),
     ("rectangle", v(rectangle)),
     ("role", v(role)),
+    ("placedDatum", v(placed_datum)),
     ("directional", v(directional)),
   ])
 }

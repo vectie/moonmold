@@ -1,0 +1,14 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "evaluate",
+    "plan"
+  ],
+  "imports": [
+    "./model.mjs",
+    "./movement.mjs",
+    "./balance.mjs",
+    "../../../geometry/criteria.mjs"
+  ],
+  "dynamic": {}
+}

@@ -5,9 +5,11 @@
     "planeAxes",
     "rectangle",
     "role",
+    "placedDatum",
     "directional"
   ],
   "imports": [
+    "../../../geometry/criteria.mjs",
     "../../../geometry/proximity.mjs"
   ],
   "dynamic": {}

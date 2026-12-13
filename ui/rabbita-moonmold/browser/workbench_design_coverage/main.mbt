@@ -61,6 +61,13 @@ fn bounds(part : V) -> V {
 
 ///|
 fn nearby(view : V, id : V, other : V) -> V {
+  if truthy(
+      fallback(v(!truthy(call(prop(view, "world"), "has", [id]))), () => {
+        v(!truthy(call(prop(view, "world"), "has", [other])))
+      }),
+    ) {
+    return v(false)
+  }
   let a : V = bounds(call(prop(view, "world"), "get", [id]))
   let b : V = bounds(call(prop(view, "world"), "get", [other]))
   return call(prop(a, "lo"), "every", [
@@ -82,7 +89,7 @@ fn coverage(state : V, changes : V, before : V, after : V) -> V {
       call(changes, "filter", [
         v(fn(c : V) -> V {
           return call(
-            sequence([v("placement"), v("shape"), v("variant")]),
+            sequence([v("placement"), v("shape"), v("variant"), v("added")]),
             "includes",
             [prop(c, "change")],
           )
@@ -165,5 +172,5 @@ pub fn initialize(_bindings : V) -> V {
       combine(combine(b, v("|")), a)
     }
   })
-  obj([("coverage", v(coverage))])
+  obj([("bounds", v(bounds)), ("coverage", v(coverage))])
 }

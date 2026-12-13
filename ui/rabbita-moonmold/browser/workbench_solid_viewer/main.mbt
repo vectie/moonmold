@@ -22,6 +22,7 @@ using @host {
   entries,
   spread,
   fallback,
+  coalesce,
   then_value,
   default_value,
   optional_method,
@@ -67,7 +68,7 @@ fn color_rgb(hex : V) -> V {
 }
 
 ///|
-fn prepare_scene(scene : V) -> V {
+fn prepare_scene(scene : V, frame : V) -> V {
   if truthy(
       fallback(v(!truthy(opt(opt(scene, "vertices"), "length"))), () => {
         v(!truthy(opt(prop(scene, "triangles"), "length")))
@@ -118,29 +119,33 @@ fn prepare_scene(scene : V) -> V {
     ])
     |> ignore
   }
-  let center : V = call(min, "map", [
-    v(fn(n : V, i : V) -> V {
-      return v(number(combine(n, lookup(max, i))) / 2.0)
-    }),
-  ])
-  let span : V = fallback(
-    call(
-      global_value("Math"),
-      "max",
-      spread([
-        v(
-          call(global_value("Array"), "from", [
-            call(min, "map", [
-              v(fn(n : V, i : V) -> V {
-                return v(number(lookup(max, i)) - number(n))
-              }),
+  let center : V = coalesce(opt(frame, "center"), () => {
+    call(min, "map", [
+      v(fn(n : V, i : V) -> V {
+        return v(number(combine(n, lookup(max, i))) / 2.0)
+      }),
+    ])
+  })
+  let span : V = coalesce(opt(frame, "span"), () => {
+    fallback(
+      call(
+        global_value("Math"),
+        "max",
+        spread([
+          v(
+            call(global_value("Array"), "from", [
+              call(min, "map", [
+                v(fn(n : V, i : V) -> V {
+                  return v(number(lookup(max, i)) - number(n))
+                }),
+              ]),
             ]),
-          ]),
-        ),
-      ]).cast(),
-    ),
-    () => v(1),
-  )
+          ),
+        ]).cast(),
+      ),
+      () => v(1),
+    )
+  })
   let point : V = v(fn(p : V) -> V {
     return sequence([
       v(
@@ -186,9 +191,9 @@ fn prepare_scene(scene : V) -> V {
       }
       let positions : V = sequence([])
       let normals : V = sequence([])
-      let group_1802 : V = prop(part, "triangle_range")
-      let start : V = prop(group_1802, "start")
-      let count : V = prop(group_1802, "count")
+      let group_1843 : V = prop(part, "triangle_range")
+      let start : V = prop(group_1843, "start")
+      let count : V = prop(group_1843, "count")
       if truthy(
           fallback(
             fallback(
@@ -603,11 +608,11 @@ let fragment_shader : Ref[V] = Ref(undef())
 ///|
 #export_name("ctor__SolidViewer__Object__2")
 pub fn solid_viewer_init(receiver : V, canvas : V, input_1 : V) -> V {
-  let group_6187 : V = default_value(input_1, () => obj([]))
-  let on_error : V = default_value(prop(group_6187, "onError"), () => {
+  let group_6228 : V = default_value(input_1, () => obj([]))
+  let on_error : V = default_value(prop(group_6228, "onError"), () => {
     v(fn() -> V { undef() })
   })
-  let on_change : V = default_value(prop(group_6187, "onChange"), () => {
+  let on_change : V = default_value(prop(group_6228, "onChange"), () => {
     v(fn() -> V { undef() })
   })
   put(receiver, "canvas", canvas) |> ignore
@@ -709,9 +714,9 @@ pub fn solid_viewer_init(receiver : V, canvas : V, input_1 : V) -> V {
   })
   let pointers : V = make(global_value("Map"), [])
   let mut pinch : V = absent
-  invoke(listen, [
-    canvas,
-    v("pointerdown"),
+  put(
+    receiver,
+    "trackPointer",
     v(fn(e : V) -> V {
       call(canvas, "focus", [obj([("preventScroll", v(true))])]) |> ignore
       call(pointers, "set", [
@@ -751,7 +756,9 @@ pub fn solid_viewer_init(receiver : V, canvas : V, input_1 : V) -> V {
       call(e, "preventDefault", []) |> ignore
       undef()
     }),
-  ])
+  )
+  |> ignore
+  invoke(listen, [canvas, v("pointerdown"), prop(receiver, "trackPointer")])
   |> ignore
   invoke(listen, [
     canvas,
@@ -1004,17 +1011,27 @@ pub fn solid_viewer_init(receiver : V, canvas : V, input_1 : V) -> V {
 }
 
 ///|
-#export_name("method__SolidViewer__setScene__2")
-pub fn solid_viewer_set_scene(receiver : V, scene : V, input_1 : V) -> V {
+#export_name("method__SolidViewer__setScene__3")
+pub fn solid_viewer_set_scene(
+  receiver : V,
+  scene : V,
+  input_1 : V,
+  frame : V,
+) -> V {
   let selected : V = default_value(input_1, () => v(""))
   put(receiver, "selected", selected) |> ignore
-  if truthy(v(same(scene, prop(receiver, "scene")))) {
+  if truthy(
+      then_value(v(same(scene, prop(receiver, "scene"))), () => {
+        v(same(frame, prop(receiver, "fixedFrame")))
+      }),
+    ) {
     call(receiver, "invalidate", []) |> ignore
     return undef()
   }
   put(receiver, "scene", scene) |> ignore
   call(receiver, "deleteMeshes", []) |> ignore
-  put(receiver, "prepared", prepare_scene(scene)) |> ignore
+  put(receiver, "fixedFrame", frame) |> ignore
+  put(receiver, "prepared", prepare_scene(scene, frame)) |> ignore
   call(prop(receiver, "hidden"), "clear", []) |> ignore
   if truthy(prop(receiver, "prepared")) {
     let gl : V = prop(receiver, "gl")
@@ -1192,11 +1209,11 @@ pub fn solid_viewer_draw(receiver : V) -> V {
   call(gl, "enable", [prop(gl, "DEPTH_TEST")]) |> ignore
   call(gl, "disable", [prop(gl, "CULL_FACE")]) |> ignore
   call(gl, "useProgram", [prop(receiver, "program")]) |> ignore
-  let group_14254 : V = call(prop(receiver, "camera"), "matrices", [
+  let group_14410 : V = call(prop(receiver, "camera"), "matrices", [
     v(number(w) / number(h)),
   ])
-  let view : V = prop(group_14254, "view")
-  let projection : V = prop(group_14254, "projection")
+  let view : V = prop(group_14410, "view")
+  let projection : V = prop(group_14410, "projection")
   call(gl, "uniformMatrix4fv", [
     prop(prop(receiver, "uniforms"), "uView"),
     v(false),
@@ -1222,7 +1239,7 @@ pub fn solid_viewer_draw(receiver : V) -> V {
       continue
     }
     for
-      element_14611 in entries(
+      element_14767 in entries(
         sequence([
           sequence([
             prop(prop(receiver, "attributes"), "position"),
@@ -1234,9 +1251,9 @@ pub fn solid_viewer_draw(receiver : V) -> V {
           ]),
         ]),
       ) {
-      let group_14611 : V = element_14611
-      let attribute : V = opt(group_14611, "0")
-      let buffer : V = opt(group_14611, "1")
+      let group_14767 : V = element_14767
+      let attribute : V = opt(group_14767, "0")
+      let buffer : V = opt(group_14767, "1")
       call(gl, "bindBuffer", [prop(gl, "ARRAY_BUFFER"), buffer]) |> ignore
       call(gl, "enableVertexAttribArray", [attribute]) |> ignore
       call(gl, "vertexAttribPointer", [
@@ -1286,11 +1303,11 @@ pub fn solid_viewer_draw(receiver : V) -> V {
   }
   if truthy(opt(prop(receiver, "witnesses"), "length")) {
     call(gl, "disable", [prop(gl, "DEPTH_TEST")]) |> ignore
-    for element_15587 in entries(prop(receiver, "witnesses")) {
-      let group_15587 : V = element_15587
-      let id : V = prop(group_15587, "id")
-      let triangle : V = prop(group_15587, "triangle")
-      let color : V = prop(group_15587, "color")
+    for element_15743 in entries(prop(receiver, "witnesses")) {
+      let group_15743 : V = element_15743
+      let id : V = prop(group_15743, "id")
+      let triangle : V = prop(group_15743, "triangle")
+      let color : V = prop(group_15743, "color")
       let m : V = call(prop(receiver, "meshes"), "find", [
         v(fn(part : V) -> V { return v(same(prop(part, "id"), id)) }),
       ])
@@ -1309,7 +1326,7 @@ pub fn solid_viewer_draw(receiver : V) -> V {
         continue
       }
       for
-        element_15810 in entries(
+        element_15966 in entries(
           sequence([
             sequence([
               prop(prop(receiver, "attributes"), "position"),
@@ -1321,9 +1338,9 @@ pub fn solid_viewer_draw(receiver : V) -> V {
             ]),
           ]),
         ) {
-        let group_15810 : V = element_15810
-        let attr : V = opt(group_15810, "0")
-        let buffer : V = opt(group_15810, "1")
+        let group_15966 : V = element_15966
+        let attr : V = opt(group_15966, "0")
+        let buffer : V = opt(group_15966, "1")
         call(gl, "bindBuffer", [prop(gl, "ARRAY_BUFFER"), buffer]) |> ignore
         call(gl, "vertexAttribPointer", [
           attr,

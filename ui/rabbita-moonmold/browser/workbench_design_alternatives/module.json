@@ -9,6 +9,8 @@
     "compare"
   ],
   "imports": [
+    "./trial-history.mjs",
+    "./movement.mjs",
     "./document.mjs",
     "./proposals.mjs",
     "./reuse.mjs",

@@ -13,6 +13,8 @@
     "trialPanel"
   ],
   "imports": [
+    "./objects.mjs",
+    "./balance-ui.mjs",
     "./proposals.mjs",
     "./limits.mjs",
     "./document.mjs",

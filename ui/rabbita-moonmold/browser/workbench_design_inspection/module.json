@@ -4,6 +4,7 @@
     "inspectPanel"
   ],
   "imports": [
+    "./balance-ui.mjs",
     "./document.mjs",
     "./alternatives.mjs",
     "./scope-ui.mjs",

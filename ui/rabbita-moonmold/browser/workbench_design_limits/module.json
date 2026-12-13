@@ -4,6 +4,8 @@
     "limits",
     "study"
   ],
-  "imports": [],
+  "imports": [
+    "../../../geometry/criteria.mjs"
+  ],
   "dynamic": {}
 }

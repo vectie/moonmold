@@ -5,6 +5,8 @@
     "selectTrial",
     "trialFor"
   ],
-  "imports": [],
+  "imports": [
+    "./proposals.mjs"
+  ],
   "dynamic": {}
 }

@@ -1,0 +1,16 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "SCOPED",
+    "movement",
+    "validateScope",
+    "permitted",
+    "activeBalance"
+  ],
+  "imports": [
+    "./model.mjs",
+    "./balance.mjs",
+    "../../../geometry/criteria.mjs"
+  ],
+  "dynamic": {}
+}

@@ -1,6 +1,7 @@
 {
   "asynchronous": false,
   "exports": [
+    "bounds",
     "coverage"
   ],
   "imports": [],

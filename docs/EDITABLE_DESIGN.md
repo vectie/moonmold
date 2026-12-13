@@ -1,4 +1,4 @@
-# Open, revise and inspect a digital assembly
+# Create, revise and inspect a digital model
 
 Start the operator from a MoonMold checkout under `/Users/kq/moonsuite`.
 Use Node 20+, a WebGL2 browser and a local MoonBit installation with the native
@@ -10,9 +10,44 @@ mkdir -p .tmp/design
 npm run operator -- --workspace "$PWD/.tmp/design" --port 4193
 ```
 
-Open [the local workbench](http://127.0.0.1:4193/). Choose **Try an assembly**
-or **Open design**. The existing reference tools remain available. Use
+Open [the local workbench](http://127.0.0.1:4193/). Choose **Box** or **Cylinder** to
+start from a blank plane. **Open design** accepts existing files. **Try an
+assembly** opens a small example. The existing reference tools remain available. Use
 `/operations` for the separately built semantic operator.
+
+## Draw a part and check the result
+
+1. Choose **Box**. Drag the footprint or tap two opposite corners on XY.
+   Enter 100, 60 and 5 for width, depth and height in mm. For a cylinder,
+   pick the base centre and rim. The fields also work without pointing.
+2. **Finish** validates the source. Click the height label, enter 6 and
+   press Enter. Undo twice to reach the blank plane, then redo twice.
+   **Save design** downloads the confirmed model and its history.
+   Reopen the file and choose **Model** to keep editing.
+3. Use **Resize** for all six box faces. Pulling the negative X face holds
+   positive X fixed and updates both width and origin in one revision.
+   Circular cylinders have diameter and height handles. Other shapes keep
+   their source parameters. **Move** uses world coordinates. **Duplicate**
+   makes an independent copy in a native scene.
+4. Drag the background to orbit, Shift-drag to pan or scroll to zoom.
+   Hold Space with the canvas focused to navigate during drawing.
+   Two fingers pan and zoom. Escape cancels a gesture or the active tool.
+   If objects overlap under the pointer, use the hit list or object tree.
+5. **Measure** between two different objects. Opposing faces of verified
+   axis-aligned solid boxes with a common footprint give a directional gap.
+   Otherwise the prompt identifies a whole-surface measurement.
+   **Measure & remember** records the question. Inspect sets a target.
+6. When an edit affects checks or suggests unchecked neighbours, review
+   the preview. Bounds only identify possible neighbours. Add a contact
+   check if useful. Select a check to isolate the pair, then select it again
+   to restore the view. **Before**, **Candidate** and **Original bounds**
+   share the same framing. Hold B to see the original temporarily.
+   **Apply revision** confirms the change. Returning to options preserves
+   the reason. **Keep original** closes the comparison without a revision.
+
+At tablet width use **Objects** to reveal the tree. At phone width use
+**Expand details** and **Show canvas** to switch between full evidence and
+the split view. See [implementation and measurements](project/STUDIO_PLAN.md).
 
 ## Review a native scene or building plan
 
@@ -68,7 +103,7 @@ No Blender, simulation or manufacturing approval follows from these checks.
 | Native shape v1 | Editable scalar dimensions and one local placement | Exporting the recipe alone omits placement. The CLI's legacy shape alias is also read when it has a part name. |
 | Extrusion v1 or v2 | Height, outline, cutout if present and local translation | Save the design for both pose and recipe. Retain any original drawing separately. |
 | Reference layout v1 | Embedded sources, existing transforms and translation edits | Use **Export → Continue in design** from the layout. A derived OBJ may identify a recipe by digest only. Open the source recipe for shape edits. |
-| Editable design v1, v2 or v3 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
+| Editable design v1 through v5 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
 
 **Continue in design** from the profile editor starts with the current
 extrusion recipe. Both bridges start independent local histories. Back returns
@@ -234,11 +269,79 @@ to the same shared scalar are rejected, even through different occurrences.
 An option that fails projection is unavailable. An incomplete check remains
 visible so an exploratory decision cannot be mistaken for verification.
 
+### Keep a middle part centered
+
+In the desk example select **i2 → Inspect**, choose i3 and set **Allowed
+range** to 70–73 mm with preference 70. Choose **Measure & remember**.
+Expand **Compare side gaps** and choose the space envelope i4. Choose a
+preference for equal gaps, exact equality, or a maximum absolute difference
+in millimetres. **Track balance** saves the relationship and adds observations
+for missing sides. Existing side requirements keep their own meanings.
+
+The example starts with two 6 mm gaps. Try X7 on i2 and X85 on i3. Both
+sides now measure 5 mm. Move only i4 from X20 to X22. The span stays 70 mm,
+but the sides become 7 and 3 mm. Their difference is 4 mm. The signed
+center offset is +2 mm toward i3. Requiring a 5 mm minimum on each side
+is a separate design choice. An old note about symmetry creates no rule.
+
+The positive world axis orders the three instances from low to high. Both
+supports must be full models. The middle may be a model or envelope.
+Inspect the opposing faces and the common rectangle in **Opposing faces &
+overlap**. Each shape must be a detailed, closed, axis-aligned box with a
+verified surface measurement for each pair. Missing detail, inconsistent
+pair goals, lost coverage or a part outside the supports leaves the relation
+unresolved. Use **Edit or recheck balance** to restore missing observations.
+Removing only the balance keeps the individual checks.
+
+### Find placements under a digital trial
+
+1. Under the saved relation open **Find feasible spans**. Use **Prefer equal
+   gaps** for this exercise. Permit i2 and i3 to move on X. All other parts
+   including i4 stay fixed for this comparison. You can instead allow one
+   support or just the middle to move.
+2. Set the support shift to 0.25 mm, choose **Independent** and **Calculate
+   spans**. The trial always shifts the two outer supports about their
+   proposed positions and holds the middle still. This setting has no
+   effect on other editing sessions.
+3. Choose **Compare feasible moves**. Check the other saved requirements
+   and review uncovered pairs in the preview. You can keep the current
+   design without recording an edit. To try the first alternative, record
+   a reason, preview and apply it, then save the design.
+
+| Shifted desk | i2 / i3 X (mm) | Sides (mm) | Worst span margin (mm) | Largest side difference (mm) |
+|---|---|---|---:|---:|
+| Current | 7 / 85 | 7 / 3 | −0.5 | 4.5 |
+| Nearest preference | 8.75 / 87.25 | 5.25 / 5.25 | 0 | 0.5 |
+| Largest span margin | 8.25 / 87.75 | 5.75 / 5.75 | 1 | 0.5 |
+
+Each result lists the two signed offsets in support order. Independent
+shifts by ±e change the span by up to 2e. **Move together** keeps the
+span unchanged. Either mode can increase the gap difference by 2e.
+Each nominal side must have at least e of room. For this example the
+independent trial leaves 70.5–72.5 mm feasible. Requiring exact equality
+at all corners is impossible. Even centered supports shifted together
+by +0.25 mm yield a 0.5 mm difference.
+
+These calculations cover the selected span, side fit and balance.
+Other saved checks remain independent. A trial result carries no
+manufacturing tolerance, probability or release decision.
+
+### Reopen a trial
+
+Under **Changes → Choices** expand the saved choice. The recorded trial
+retains the movement scope, ordered inputs, limits, policy and decisive
+offsets. **Rerun on current design** uses today's verified faces and goals.
+Try **Move together** on the 70.5 mm choice. The worst span margin becomes
+0.5 mm. Changing the motion here leaves the recorded run intact. A new
+definition or role needs a fresh reference. Return to **Inspect** to
+confirm the participants and make a new comparison. A choice made without
+a scoped trial has no inferred offsets.
+
 ## Architecture and evidence
 
 ```mermaid
 flowchart LR
-  Input["Batch / recipe / profile / layout"] --> Read["Source text + SHA-256"]
+  Input["Scene / building / batch / recipe / profile / layout"] --> Read["Source text + SHA-256"]
   Saved["Saved design"] --> Read
   Read --> Doc["Definitions + occurrences + check intent"]
   Proposal["Typed proposal or manual change"] --> Preview["Candidate revision"]
@@ -249,6 +352,11 @@ flowchart LR
   Mesh --> Pair["Two detailed surfaces"]
   Pair --> Report["Observation + witnesses + limits"]
   Report --> Decide["Human review"]
+  Report --> Balance["Ordered faces + common footprint"]
+  Doc --> Balance
+  Balance --> Trial["Movement scope + offset cases"]
+  Trial --> Proposal
+  Decide -->|selected scope and reason| Saved
   Decide --> Proposal
   Preview --> Diff["Affected instances and checks"]
   Diff --> Pair
@@ -289,6 +397,24 @@ flowchart LR
   A positive surface distance can occur inside a larger object. Zero can
   represent touching or crossing. Views, witnesses and manufacturing candidates
   carry no physical authority. Construction release stays false.
+
+### Numerical interpretation
+
+The policy `placed-bvh-decimal-datums-v2` evaluates declared nominal planes
+on a 0.000000001 mm decimal grid within the safe integer range. A datum
+coordinate or extent outside the grid needs redefinition. Translation
+deltas resolve to this precision. A common shift of 1.5 mm leaves both
+11.5 → 14.6 and 13 → 16.1 at exactly 3.10 mm.
+
+Surface evidence keeps the raw binary distance. A roundoff estimate uses
+16 machine epsilons times the largest witness coordinate magnitude or
+1 mm, whichever is greater. Exact single-axis subtraction on verified
+separated boxes can have zero residual. A limit inside the estimated
+roundoff band is unresolved. This estimate addresses arithmetic only.
+It cannot quantify tessellation error or physical tolerances. Display
+rounding never determines the finding. Earlier surface receipts retain
+their old result and identify a new interpretation. Earlier directional
+checks require remeasurement.
 
 ## Recover and verify evidence
 
@@ -333,7 +459,7 @@ and occurrence order from the same original bytes. A different import
 starts with its own identities. Evidence is still capped at 256 records
 for the whole design and requires matching inputs. No approval transfers.
 
-New range, choice and continuation records use v3. Earlier files open
+Range, choice and continuation records require at least v3. Earlier files open
 without a migration step. A new grouped choice includes the exact typed
 proposal, its JSON digest, selected index, optional reason, parent checks
 and the distance matrix in check order. The current design occupies the
@@ -352,3 +478,58 @@ runs native validation. Only selected occurrences use detail for display.
 
 See the [decision plan](project/DECISION_PLAN.md), [intent plan](project/INTENT_PLAN.md) and [earlier assembly
 acceptance record](project/DESIGN_PLAN.md) for tested cases.
+
+### Native scene history
+
+`moonmold.editable-design.v5` retains the v4 envelope. The local design
+journal accepts these exact structural actions in a native scene. They do
+not extend the pack's public adapter operations.
+
+| kind | Other required fields |
+| --- | --- |
+| `addBox` | id, origin, width, depth, height |
+| `addCylinder` | id, origin, diameter, height |
+| `duplicate` | id, source, origin |
+| `removeObject` | id |
+
+Origin has x, y and z in mm. Source identifies the copied occurrence.
+New ids advance through the replayed history even after removal. Deleting
+an occurrence lists dependent checks and balance rules and retains them
+as unresolved history. Undo restores the dependencies. Artwork keeps its
+relative order and stays outside solid picking.
+
+A blank design starts from the exact local source string
+`{"schema":"moonmold.blank.v1","units":"mm"}`. The first confirmed object
+creates a valid native scene. A blank editor can redo a prior creation or
+start again. Compiling and saving require an object. Earlier design versions
+remain readable. A structural change upgrades the journal to v5.
+
+### Scoped proposal and journal formats
+
+`moonmold.editable-design.v4` keeps the v3 envelope and adds three typed
+actions. `balance` stores id, middle, other, axis and tolerance. A null
+tolerance is a preference. Zero requires equality. `removeBalance` uses
+the same identity without tolerance. `trialChoice` extends the choice with
+its selected trial. Input identities include definition or reference and
+placed mesh digests. For a native scene or plan the local shape is hashed
+separately because the STL already includes the current placement. The history verifies the recorded arithmetic against
+the choice matrix and applied translations. Current measurements still
+require a match to live geometry.
+
+`moonmold.design-proposal.v3` adds a scope to the grouped v2 format.
+For the example the scope is
+
+```json
+{
+  "id": "i2", "middle": "i4", "other": "i3", "axis": "x",
+  "movable": ["i2", "i3"], "shift": 0.25, "mode": "independent"
+}
+```
+
+The mode is `independent` or `linked`. Only absolute translations of
+permitted instances on that axis are accepted. A fixed occurrence, stale
+parent, mismatched starting value or unrelated field invalidates a scoped
+proposal. **Filter grouped proposals** can exclude incompatible v2 options
+before comparison at the same parent. A new relationship changes the
+parent. Regenerate earlier proposals from the new revision. Unscoped
+proposals retain their original behavior.

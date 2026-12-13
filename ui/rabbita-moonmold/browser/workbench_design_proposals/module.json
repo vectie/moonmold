@@ -1,12 +1,16 @@
 {
   "asynchronous": false,
   "exports": [
+    "isChoice",
     "GROUP",
     "alternatives",
+    "restrictGroup",
     "choiceLabel",
     "validateChoice"
   ],
   "imports": [
+    "./trial-history.mjs",
+    "./movement.mjs",
     "./model.mjs"
   ],
   "dynamic": {}

@@ -1,11 +1,15 @@
 {
   "asynchronous": false,
   "exports": [
+    "comparisonTable",
     "comparisonPanel"
   ],
   "imports": [
+    "./movement.mjs",
+    "./planning.mjs",
+    "./planning-ui.mjs",
+    "./balance-ui.mjs",
     "./controls.mjs",
-    "./limits.mjs",
     "./review-ui.mjs",
     "./alternatives.mjs"
   ],

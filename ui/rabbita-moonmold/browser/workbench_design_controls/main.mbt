@@ -31,6 +31,9 @@ let local_value : Ref[V] = Ref(undef())
 let terms : Ref[V] = Ref(undef())
 
 ///|
+let english : Ref[V] = Ref(undef())
+
+///|
 fn field_name(name : V) -> V {
   if truthy(
       v(
@@ -41,7 +44,13 @@ fn field_name(name : V) -> V {
         ),
       ),
     ) {
-    return name
+    return if truthy(
+        call(global_value("Object"), "hasOwn", [english.val, name]),
+      ) {
+      lookup(english.val, name)
+    } else {
+      name
+    }
   }
   if truthy(call(global_value("Object"), "hasOwn", [terms.val, name])) {
     return lookup(terms.val, name)
@@ -209,13 +218,17 @@ fn layout() -> V {
     v(
       "<div class=\"wb-app\">\n <header class=\"wb-topbar\">\n   <button data-close>" +
       string(invoke(l, [v("Back"), v("返回")])) +
-      "</button><strong class=\"d-identity\">MoonMold</strong>\n   <span class=\"wb-title\" data-title></span>\n   <div class=\"wb-command\"><button data-undo>" +
+      "</button><strong class=\"d-identity\">MoonMold</strong>\n   <span class=\"wb-title\" data-title></span><nav data-modes aria-label=\"" +
+      string(invoke(l, [v("Workspace"), v("工作区")])) +
+      "\"></nav>\n   <div class=\"wb-command\"><button data-undo>" +
       string(invoke(l, [v("Undo"), v("撤销")])) +
       "</button><button data-redo>" +
       string(invoke(l, [v("Redo"), v("重做")])) +
       "</button>\n   <button data-save class=\"primary\">" +
       string(invoke(l, [v("Save design"), v("保存设计")])) +
-      "</button></div>\n </header>\n <div class=\"wb-main\">\n  <aside class=\"wb-sources\"><div class=\"wb-pane-head\" data-count></div><div data-filter style=\"padding:10px 12px 0\"></div><div class=\"d-tree\" data-tree></div><div data-unused></div></aside>\n  <section class=\"wb-stage\">\n   <div class=\"wb-view-toolbar\"><button data-view=\"iso\">" +
+      "</button></div>\n </header>\n <div class=\"wb-main\">\n  <aside class=\"wb-sources\"><div class=\"wb-pane-head\" data-count></div><div data-filter style=\"padding:10px 12px 0\"></div><div class=\"d-tree\" data-tree></div><div data-unused></div></aside>\n  <section class=\"wb-stage\">\n   <div data-tools></div>\n   <div class=\"wb-view-toolbar\"><button data-objects>" +
+      string(invoke(l, [v("Objects"), v("对象")])) +
+      "</button><button data-view=\"iso\">" +
       string(invoke(l, [v("Isometric"), v("等轴")])) +
       "</button><button data-view=\"front\">" +
       string(invoke(l, [v("Front"), v("前视")])) +
@@ -234,7 +247,9 @@ fn layout() -> V {
           v("拖动旋转，滚动缩放"),
         ]),
       ) +
-      "\"></canvas></div>\n   <div class=\"d-foot\"><span data-scope></span><span data-size></span></div>\n   <div class=\"d-notice\" role=\"status\" data-notice hidden></div>\n  </section>\n  <aside class=\"wb-inspector\"><div class=\"d-modes\" data-tabs></div><div data-panel></div></aside>\n </div>\n <footer class=\"wb-statusbar\"><span data-status></span><small class=\"d-revision\" data-revision></small></footer>\n </div>",
+      "\"></canvas><div data-overlay></div><div data-picks></div></div>\n   <div class=\"d-foot\"><span data-scope></span><span data-size></span></div>\n   <div class=\"d-notice\" role=\"status\" data-notice hidden></div>\n   <div data-options hidden></div>\n  </section>\n  <aside class=\"wb-inspector\"><button data-expand aria-expanded=\"false\">" +
+      string(invoke(l, [v("Expand details"), v("展开详情")])) +
+      "</button><div class=\"d-modes\" data-tabs></div><div data-panel></div></aside>\n </div>\n <div data-actions></div>\n <footer class=\"wb-statusbar\"><span data-status></span><small class=\"d-revision\" data-revision></small></footer>\n </div>",
     ),
   )
   |> ignore
@@ -261,13 +276,17 @@ pub fn initialize(_bindings : V) -> V {
     }
   })
   terms.val = obj([
+    ("addBox", v("创建长方体")),
+    ("addCylinder", v("创建圆柱")),
+    ("duplicate", v("复制")),
+    ("removeObject", v("删除对象")),
+    ("Box", v("长方体")),
     ("Base", v("基体")),
     ("Cut", v("切除")),
     ("Join", v("并集")),
     ("Local", v("局部")),
     ("Lower", v("下轮廓")),
     ("Upper", v("上轮廓")),
-    ("Box", v("长方体")),
     ("Cylinder", v("圆柱体")),
     ("Rounded", v("圆角体")),
     ("Width", v("宽度")),
@@ -299,6 +318,9 @@ pub fn initialize(_bindings : V) -> V {
     ("feature", v("命名尺寸")),
     ("variant", v("单件变体")),
     ("range", v("允许区间")),
+    ("balance", v("居中关系")),
+    ("removeBalance", v("移除居中关系")),
+    ("trialChoice", v("试验方案选择")),
     ("choice", v("方案选择")),
     ("decision", v("方案选择")),
     ("role", v("几何用途")),
@@ -315,6 +337,12 @@ pub fn initialize(_bindings : V) -> V {
     ("overlap", v("重叠")),
     ("clearance", v("最小间距")),
     ("contact", v("预期接触")),
+  ])
+  english.val = obj([
+    ("addBox", v("Create box")),
+    ("addCylinder", v("Create cylinder")),
+    ("duplicate", v("Duplicate")),
+    ("removeObject", v("Delete object")),
   ])
   section.val = v(fn(parent : V) -> V {
     return element(parent, v("div"), undef(), v("d-section"))

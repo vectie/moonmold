@@ -4,6 +4,10 @@
     "openStudio"
   ],
   "imports": [
+    "./drawing.mjs",
+    "./objects.mjs",
+    "./canvas-tools.mjs",
+    "./preview-ui.mjs",
     "./alternatives.mjs",
     "./comparison-ui.mjs",
     "../solid-viewer.mjs",
@@ -12,7 +16,6 @@
     "./controls.mjs",
     "./editor.mjs",
     "./review.mjs",
-    "./review-ui.mjs",
     "./inspection.mjs"
   ],
   "dynamic": {}

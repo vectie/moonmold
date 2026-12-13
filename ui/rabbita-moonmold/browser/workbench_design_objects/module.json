@@ -1,0 +1,14 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "STUDIO",
+    "EMPTY",
+    "emptyScene",
+    "structural",
+    "nextId",
+    "related",
+    "mutateObjects"
+  ],
+  "imports": [],
+  "dynamic": {}
+}

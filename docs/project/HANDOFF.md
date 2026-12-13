@@ -14,6 +14,57 @@
 - When testing the Chrome workbench, read properties through Playwright
   handles. A callback serialized into the page cannot see compiled host helpers.
   Finish native builds before running the full adapter suite.
+- Bind canvas and inspector callbacks through closures when initialization
+  precedes the handler definition. Test dragging a grip, pressing Escape and
+  starting another edit. A stale handler leaves the previous tool disabled.
+- Keep the right gap in ticks separate from the right check index during
+  trial replay. Both are numeric, but only the index selects an observation.
+
+## Canvas authoring and review · 2026-12-13
+
+- [Delivery and QA](STUDIO_PLAN.md). A blank editor has no native projection.
+  Keep the exact blank source, v5 envelope and serial through replay and chapter
+  changes. Derive the next id from the history, never the visible count.
+  A contact check on a new object has no measurement in the parent revision.
+  Render its goal before looking up any parent occurrence.
+- Invert the rounded camera view and Z-up normalization for picking. A
+  transpose alone drifts after pan and zoom. Use CSS pixels. Original and
+  candidate need the same centre and scale as well as the same camera.
+- Mobile comparison can leave a large canvas and a zero-height inspector
+  if the tablet grid wins the cascade. Assert both heights and the bottom
+  action position. A second touch must return both pointers to the camera.
+- Keep visible bounds, original triangle witnesses and declared planes
+  separate. A draft can affect neighbours even when no saved check mentions
+  the selection. Test adding an object and tracking contact in one revision.
+
+## Ordered clearances and trials · 2026-12-13
+
+- [Implementation and acceptance](RELATION_PLAN.md) supersedes the baseline
+  below. Nominal datums now share a decimal calculation and inclusive verdict.
+  Keep raw surface measurements separate. A prior directional observation
+  needs remeasurement. JSON drops undefined fields, so compare saved
+  receipts in their serialized form.
+- A translated instance has a new placed mesh digest even when the definition
+  and gap are unchanged. Check live measurements against the new mesh.
+  A historical rerun may follow the same definition to its new pose.
+  Replacing the part, role or definition requires a new comparison.
+  Native scene review keys include placement. For reruns, hash the local
+  shape separately and keep the placed STL digest with the observation.
+- A comparison's permitted edits and the supports shifted by the trial are
+  different inputs. A common support shift preserves span and changes balance.
+  Never import a stale v2 group by silently changing its parent after adding
+  a relationship. Keep v4 when starting a chapter or refreshing receipts.
+
+## Baseline at 1377e2f · 2026-12-13
+
+- [Design review and exit tests](DESIGN_REVIEW_AFTER_1377E2F.md). Recheck
+  nominal boundary decisions after translating both participants. The
+  declared pairs 11.5/14.6 and 13/16.1 displayed the same 3.1 mm
+  while returning opposite findings at an illustrative inclusive 3.10 mm.
+- Two observed gaps do not express a centering goal. Translating only the
+  desk envelope by +2 mm changes 5/5 to 7/3 without missing any saved
+  check. Fixed references and trial offsets must be supplied separately
+  when interpreting a saved choice. Avoid inferring requirements from text.
 
 ## Native CAD only · 2026-12-13
 

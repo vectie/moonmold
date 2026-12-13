@@ -1,0 +1,17 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "participants",
+    "pairCheck",
+    "dependencies",
+    "trackActions",
+    "grid",
+    "balances"
+  ],
+  "imports": [
+    "./model.mjs",
+    "./datums.mjs",
+    "../../../geometry/criteria.mjs"
+  ],
+  "dynamic": {}
+}

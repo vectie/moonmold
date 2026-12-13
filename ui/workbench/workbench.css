@@ -844,3 +844,62 @@ form > small {
     display: none;
   }
 }
+
+/* The layout entry opens either native authoring or a reference import. */
+body[data-workbench="layout"] > .wb-app[data-has-model="false"] .wb-main {
+  grid-template-columns: 220px minmax(0, 1fr);
+}
+body[data-workbench="layout"]
+  > .wb-app[data-has-model="false"]
+  :is(
+    .wb-inspector,
+    .wb-view-toolbar,
+    .wb-view-foot,
+    #wb-export,
+    #wb-history-actions
+  ) {
+  display: none;
+}
+body[data-workbench="layout"] > .wb-app[data-has-model="false"] .wb-stage {
+  grid-template-rows: minmax(0, 1fr);
+}
+.wb-empty:has(.wb-primitives) {
+  background: var(--canvas);
+  gap: 16px;
+}
+.wb-empty:has(.wb-primitives) .wb-icon {
+  width: 40px;
+  flex-basis: 40px;
+  color: var(--accent);
+}
+.wb-empty:has(.wb-primitives) h2 {
+  font-size: 22px;
+}
+.wb-empty:has(.wb-primitives) p {
+  max-width: 360px;
+  margin: 0 0 8px;
+}
+.wb-empty .wb-primitives {
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.wb-empty .wb-primitives button {
+  padding: 8px 18px;
+}
+.wb-empty .wb-command:not(.wb-primitives) button {
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+.wb-empty .wb-command:not(.wb-primitives) button:hover {
+  color: var(--ink);
+}
+@media (max-width: 760px) {
+  .wb-empty .wb-primitives button {
+    padding: 5px 10px;
+  }
+  .wb-empty:has(.wb-primitives) {
+    padding: 12px;
+  }
+}

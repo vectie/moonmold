@@ -31,13 +31,17 @@ Start with a read-only native assembly view alongside the existing reference and
 
 Keep raw source bytes, parent digests, derived outputs, losses and required companion files in a portable manifest. Preserve unrelated prior work if opening fails. Use the existing typed inputs. A design generated upstream needs an explicit local branch or an upstream parameter change before a revision can supersede it.
 
-**Exit test** — Reopen the Aqua request, identify all 15 placements, locate the bezel and its recipe, then reopen it offline. With only assembly JSON, list unresolved definitions. Open the stepped profile, move its placement and revise height from 8 to 12 mm. Recover the original height and pose after restart. No GLB round trip.
+#### Exit test
+
+Reopen the Aqua request, identify all 15 placements, locate the bezel and its recipe, then reopen it offline. With only assembly JSON, list unresolved definitions. Open the stepped profile, move its placement and revise height from 8 to 12 mm. Recover the original height and pose after restart. No GLB round trip.
 
 ### 2. Make verification explain coverage
 
 The native [builder](../../cad/batch/build.mbt) writes assembly JSON. The [verifier](../../cad/batch/verify.mbt) checks assembly mesh and preview checksums. A copy without assembly JSON passed native verification. The original integration ledger covers that file. Preserve existing consumers and implement a clearly scoped completeness check for the editable delivery, including agreement of the exported assembly with the request. Keep file integrity, geometric observations, interpretation and review separately visible.
 
-**Exit test** — An unchanged package passes. A missing assembly, a changed occurrence frame, a missing recipe and a wrong parent each identify the affected file or occurrence. A partial inspection may still be useful and must never appear as complete. A rebuild does not inherit a signed review.
+#### Exit test
+
+An unchanged package passes. A missing assembly, a changed occurrence frame, a missing recipe and a wrong parent each identify the affected file or occurrence. A partial inspection may still be useful and must never appear as complete. A rebuild does not inherit a signed review.
 
 ### 3. Make large-assembly inspection practical
 
@@ -45,13 +49,17 @@ Use instance bounds and a reusable bounding volume hierarchy over local triangle
 
 An offline experiment scanned all 21,726,832 box pairs in the console model. It invoked the original triangle routine 110,912 times. Of the 14,679,136 front/rear combinations, 12,277 reached the routine. All 103 pairs within the old limit agreed with an exhaustive reference on distance and both triangle indices. The 17 larger results remain experimental. This scan still has quadratic broad-phase cost. Counts do not establish wall-clock speed.
 
-**Exit test** — Confirm the remaining pairs independently before shipping. Test equal minima, nearly coplanar triangles, empty selections, interrupted work and dense worst cases. Compare cold load, repeated selection, edit latency and peak memory on R01 and T1. Viewing T1 must not require flattening 171 instances into a 16-placement layout.
+#### Exit test
+
+Confirm the remaining pairs independently before shipping. Test equal minima, nearly coplanar triangles, empty selections, interrupted work and dense worst cases. Compare cold load, repeated selection, edit latency and peak memory on R01 and T1. Viewing T1 must not require flattening 171 instances into a 16-placement layout.
 
 ### 4. Carry geometric intent through edits
 
 Give a named measurement a purpose, for example observe distance, maintain minimum clearance or check intended contact. Anchor it to occurrences, local geometry and source revision. A surface gap alone cannot establish containment, penetration or fit. Use explicit unknowns for invalid or unsupported solids. If editing invalidates a selected face, request a new selection instead of silently binding another face.
 
-**Exit test** — The four cube cases above keep their true surface numbers. A solid check either distinguishes the cases with supported evidence or reports why it cannot. Open or inconsistent surfaces never imply a passing solid check. An intended mating face is not automatically a defect.
+#### Exit test
+
+The four cube cases above keep their true surface numbers. A solid check either distinguishes the cases with supported evidence or reports why it cannot. Open or inconsistent surfaces never imply a passing solid check. An intended mating face is not automatically a defect.
 
 ### 5. Explain change and reuse only what still applies
 
@@ -65,7 +73,9 @@ Start with comparisons and a visible dependency list before caching execution. P
 | Bezel quantity 1 to 2 | Manifest | Inventory versus placed count and view purpose |
 | Separate geometry study | Only bezel changed among four delivered parts | Derived assembly, support proof and relevant views |
 
-**Exit test** — Distinguish the first, second and fourth rows even though the same filename changed. A moved bezel retains its local shape and invalidates world-space findings. A changed recipe identifies all its occurrences. Reordering repeated occurrences preserves their identity or requests resolution. Original review stays tied to its exact revision.
+#### Exit test
+
+Distinguish the first, second and fourth rows even though the same filename changed. A moved bezel retains its local shape and invalidates world-space findings. A changed recipe identifies all its occurrences. Reordering repeated occurrences preserves their identity or requests resolution. Original review stays tied to its exact revision.
 
 ## What to defer
 

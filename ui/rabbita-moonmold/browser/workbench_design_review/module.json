@@ -9,12 +9,15 @@
     "inspect"
   ],
   "imports": [
+    "./objects.mjs",
+    "./balance.mjs",
     "./reuse.mjs",
     "./coverage.mjs",
     "./datums.mjs",
     "./document.mjs",
     "./projection.mjs",
-    "../../../geometry/inspect.mjs"
+    "../../../geometry/inspect.mjs",
+    "../../../geometry/criteria.mjs"
   ],
   "dynamic": {}
 }

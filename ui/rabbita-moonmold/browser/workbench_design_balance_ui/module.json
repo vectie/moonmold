@@ -1,0 +1,16 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "balanceSummary",
+    "offerBalance",
+    "savedBalances"
+  ],
+  "imports": [
+    "./planning-ui.mjs",
+    "./balance.mjs",
+    "./model.mjs",
+    "./datums.mjs",
+    "./controls.mjs"
+  ],
+  "dynamic": {}
+}

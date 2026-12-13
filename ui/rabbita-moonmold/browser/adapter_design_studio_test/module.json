@@ -1,0 +1,17 @@
+{
+  "asynchronous": false,
+  "exports": [],
+  "imports": [
+    "node:test",
+    "node:assert/strict",
+    "node:fs/promises",
+    "../ui/workbench/design/document.mjs",
+    "../ui/workbench/design/objects.mjs",
+    "../ui/workbench/design/projection.mjs",
+    "./native-building.mjs",
+    "../ui/workbench/design/review.mjs",
+    "../ui/workbench/design/direct.mjs",
+    "../ui/workbench/solid-viewer.mjs"
+  ],
+  "dynamic": {}
+}

@@ -62,10 +62,20 @@ fn selection_actions(choice : V, arg_1 : V) -> V {
     spread([
       v(call(global_value("Array"), "from", [prop(choice, "edits")])),
       sequence([
-        invoke(prop(prop(api_bindings, "dependency_2"), "selectTrial"), [
+        invoke(prop(prop(api_bindings, "dependency_4"), "selectTrial"), [
           choice,
           merge([
-            obj([("kind", v("choice")), ("id", id)]),
+            obj([
+              (
+                "kind",
+                if truthy(prop(prop(choice, "record"), "trial")) {
+                  v("trialChoice")
+                } else {
+                  v("choice")
+                },
+              ),
+              ("id", id),
+            ]),
             prop(choice, "record"),
             obj([("reason", call(reason, "trim", []))]),
           ]),
@@ -81,7 +91,7 @@ fn box_span(doc : V, view : V, check : V) -> V {
       fallback(
         v(
           !truthy(
-            invoke(prop(prop(api_bindings, "dependency_0"), "surface"), [check]),
+            invoke(prop(prop(api_bindings, "dependency_2"), "surface"), [check]),
           ),
         ),
         () => v(!same(prop(check, "purpose"), v("clearance"))),
@@ -97,7 +107,7 @@ fn box_span(doc : V, view : V, check : V) -> V {
           fallback(prop(prop(item, "local"), "overview"), () => {
             v(
               !same(
-                invoke(prop(prop(api_bindings, "dependency_4"), "role"), [
+                invoke(prop(prop(api_bindings, "dependency_6"), "role"), [
                   prop(doc, "state"),
                   id,
                 ]),
@@ -108,7 +118,7 @@ fn box_span(doc : V, view : V, check : V) -> V {
         ) {
         return undef()
       }
-      return invoke(prop(prop(api_bindings, "dependency_4"), "verifiedBox"), [
+      return invoke(prop(prop(api_bindings, "dependency_6"), "verifiedBox"), [
         item,
       ])
     }),
@@ -116,9 +126,9 @@ fn box_span(doc : V, view : V, check : V) -> V {
   if truthy(call(boxes, "some", [v(fn(b : V) -> V { return v(!truthy(b)) })])) {
     return undef()
   }
-  let group_1274 : V = boxes
-  let a : V = opt(group_1274, "0")
-  let b : V = opt(group_1274, "1")
+  let group_1411 : V = boxes
+  let a : V = opt(group_1411, "0")
+  let b : V = opt(group_1411, "1")
   let gaps : V = call(axes.val, "map", [
     v(fn(__value : V, i : V) -> V {
       return call(global_value("Math"), "max", [
@@ -205,7 +215,7 @@ fn gap_options(doc : V, view : V, check : V, arg_3 : V) -> V {
                   prop(
                     prop(
                       invoke(
-                        prop(prop(api_bindings, "dependency_0"), "occurrence"),
+                        prop(prop(api_bindings, "dependency_2"), "occurrence"),
                         [prop(doc, "state"), id],
                       ),
                       "frame",
@@ -235,7 +245,7 @@ fn gap_options(doc : V, view : V, check : V, arg_3 : V) -> V {
     ],
   )
   return obj([
-    ("schema", prop(prop(api_bindings, "dependency_1"), "GROUP")),
+    ("schema", prop(prop(api_bindings, "dependency_3"), "GROUP")),
     ("parent", prop(prop(doc, "log"), "head")),
     ("alternatives", alternatives),
   ])
@@ -245,23 +255,32 @@ fn gap_options(doc : V, view : V, check : V, arg_3 : V) -> V {
 fn compare(doc : V, view : V, input : V, options : V) -> V {
   promise(() => {
     let rows : V = sequence([])
-    for
-      choice in entries(
-        invoke(prop(prop(api_bindings, "dependency_1"), "alternatives"), [
-          input, doc,
-        ]),
-      ) {
+    let choices : V = @host.checked(() => {
+      invoke(prop(prop(api_bindings, "dependency_3"), "alternatives"), [
+        input, doc,
+      ])
+    })
+    if truthy(prop(input, "scope")) {
+      @host.checked(() => {
+        invoke(prop(prop(api_bindings, "dependency_1"), "activeBalance"), [
+          doc,
+          prop(input, "scope"),
+        ])
+      })
+      |> ignore
+    }
+    for choice in entries(choices) {
       @host.checked(() => {
         optional_method(prop(options, "signal"), "throwIfAborted", [])
       })
       |> ignore
       let attempted = wrap_async(() => {
         let result_value : V = wait(() => {
-          invoke(prop(prop(api_bindings, "dependency_3"), "candidate"), [
+          invoke(prop(prop(api_bindings, "dependency_5"), "candidate"), [
             doc,
             view,
             selection_actions(choice, undef()),
-            options,
+            merge([obj([]), options, obj([("scope", prop(input, "scope"))])]),
           ])
         })
         @host.checked(() => {
@@ -269,6 +288,29 @@ fn compare(doc : V, view : V, input : V, options : V) -> V {
             merge([
               obj([]),
               choice,
+              obj([]),
+              if truthy(prop(input, "scope")) {
+                obj([
+                  (
+                    "trial",
+                    invoke(
+                      prop(prop(api_bindings, "dependency_0"), "trialRecord"),
+                      [
+                        invoke(
+                          prop(
+                            prop(api_bindings, "dependency_1"),
+                            "activeBalance",
+                          ),
+                          [prop(result_value, "next"), prop(input, "scope")],
+                        ),
+                        prop(input, "scope"),
+                      ],
+                    ),
+                  ),
+                ])
+              } else {
+                obj([])
+              },
               obj([
                 (
                   "reviews",
@@ -294,13 +336,14 @@ fn compare(doc : V, view : V, input : V, options : V) -> V {
                   ]),
                 ),
                 ("targets", prop(result_value, "targets")),
+                ("balances", prop(prop(result_value, "next"), "balances")),
               ]),
             ]),
           ])
         })
         |> ignore
         @host.checked(() => {
-          invoke(prop(prop(api_bindings, "dependency_2"), "retainTrial"), [
+          invoke(prop(prop(api_bindings, "dependency_4"), "retainTrial"), [
             call(rows, "at", [v(-1.0)]),
             coalesce(
               prop(prop(prop(result_value, "next"), "log"), "observations"),
@@ -363,7 +406,7 @@ fn compare(doc : V, view : V, input : V, options : V) -> V {
       )
     })
     let sha256 : V = wait(() => {
-      invoke(prop(prop(api_bindings, "dependency_0"), "digest"), [
+      invoke(prop(prop(api_bindings, "dependency_2"), "digest"), [
         call(global_value("JSON"), "stringify", [input]),
       ])
     })
@@ -374,12 +417,20 @@ fn compare(doc : V, view : V, input : V, options : V) -> V {
             put(
               row,
               "record",
-              obj([
-                ("proposal", input),
-                ("sha256", sha256),
-                ("index", index),
-                ("checks", prop(prop(doc, "state"), "checks")),
-                ("values", values),
+              merge([
+                obj([]),
+                if truthy(prop(row, "trial")) {
+                  obj([("trial", prop(row, "trial"))])
+                } else {
+                  obj([])
+                },
+                obj([
+                  ("proposal", input),
+                  ("sha256", sha256),
+                  ("index", index),
+                  ("checks", prop(prop(doc, "state"), "checks")),
+                  ("values", values),
+                ]),
               ]),
             )
             |> ignore
@@ -399,8 +450,8 @@ pub fn initialize(bindings : V) -> V {
   ignore(merge([api_bindings, bindings]))
   axes.val = sequence([v("x"), v("y"), v("z")])
   obj([
-    ("GROUP", prop(prop(api_bindings, "dependency_1"), "GROUP")),
-    ("alternatives", prop(prop(api_bindings, "dependency_1"), "alternatives")),
+    ("GROUP", prop(prop(api_bindings, "dependency_3"), "GROUP")),
+    ("alternatives", prop(prop(api_bindings, "dependency_3"), "alternatives")),
     ("selectionActions", v(selection_actions)),
     ("boxSpan", v(box_span)),
     ("gapOptions", v(gap_options)),

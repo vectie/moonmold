@@ -350,16 +350,16 @@ fn start_viewer() -> V {
       call(viewer.val, "setScene", [current_scene.val, current_selection.val])
       |> ignore
     }
-    for element_21451 in entries(colors.val) {
-      let group_21451 : V = element_21451
-      let name : V = opt(group_21451, "0")
-      let value : V = opt(group_21451, "1")
+    for element_23264 in entries(colors.val) {
+      let group_23264 : V = element_23264
+      let name : V = opt(group_23264, "0")
+      let value : V = opt(group_23264, "1")
       call(viewer.val, "setColor", [name, value]) |> ignore
     }
-    for element_21521 in entries(visibility.val) {
-      let group_21521 : V = element_21521
-      let name : V = opt(group_21521, "0")
-      let visible : V = opt(group_21521, "1")
+    for element_23334 in entries(visibility.val) {
+      let group_23334 : V = element_23334
+      let name : V = opt(group_23334, "0")
+      let visible : V = opt(group_23334, "1")
       let ids : V = call(
         call(
           sequence(
@@ -432,10 +432,10 @@ fn update_groups(scene : V, selected : V) -> V {
   })
   |> ignore
   let mut index : V = v(0)
-  for element_22911 in entries(groups) {
-    let group_22911 : V = element_22911
-    let name : V = opt(group_22911, "0")
-    let ids : V = opt(group_22911, "1")
+  for element_24724 in entries(groups) {
+    let group_24724 : V = element_24724
+    let name : V = opt(group_24724, "0")
+    let ids : V = opt(group_24724, "1")
     let row : V = call(global_value("document"), "createElement", [v("div")])
     put(row, "className", v("wb-object-row")) |> ignore
     let check : V = call(global_value("document"), "createElement", [v("input")])
@@ -545,10 +545,10 @@ fn update_groups(scene : V, selected : V) -> V {
 
 ///|
 fn highlight_groups(selected : V) -> V {
-  for element_24305 in entries(call(group_nodes.val, "values", [])) {
-    let group_24305 : V = element_24305
-    let row : V = prop(group_24305, "row")
-    let ids : V = prop(group_24305, "ids")
+  for element_26118 in entries(call(group_nodes.val, "values", [])) {
+    let group_26118 : V = element_26118
+    let row : V = prop(group_26118, "row")
+    let ids : V = prop(group_26118, "ids")
     call(prop(row, "classList"), "toggle", [
       v("is-selected"),
       call(ids, "includes", [selected]),
@@ -1470,32 +1470,30 @@ pub fn initialize(bindings : V) -> V {
       "startsWith",
       [v("zh")],
     )
+    let start : V = invoke(query_node.val, [v("wb-empty")])
     put(
-      call(invoke(query_node.val, [v("wb-empty")]), "querySelector", [v("h2")]),
+      call(start, "querySelector", [v("h2")]),
       "textContent",
       if truthy(zh) {
-        v("打开模型")
+        v("新建设计")
       } else {
-        v("Open a model")
+        v("New design")
       },
     )
     |> ignore
     put(
-      call(invoke(query_node.val, [v("wb-empty")]), "querySelector", [v("p")]),
+      call(start, "querySelector", [v("p")]),
       "textContent",
       if truthy(zh) {
-        v(
-          "打开原生 CAD 场景、建筑方案、装配请求、零件配方、轮廓或布局。",
-        )
+        v("选择一个实体，在工作平面上画出底面。")
       } else {
-        v(
-          "Open a native scene, building plan, assembly request, part recipe, profile or layout.",
-        )
+        v("Choose a solid and draw its base on the workplane.")
       },
     )
     |> ignore
+    let open_value : V = invoke(query_node.val, [v("wb-empty-open")])
     put(
-      invoke(query_node.val, [v("wb-empty-open")]),
+      open_value,
       "textContent",
       if truthy(zh) {
         v("打开设计")
@@ -1504,12 +1502,140 @@ pub fn initialize(bindings : V) -> V {
       },
     )
     |> ignore
+    put(open_value, "className", v("")) |> ignore
+    let primitives : V = call(global_value("document"), "createElement", [
+      v("div"),
+    ])
+    put(primitives, "className", v("wb-command wb-primitives")) |> ignore
+    for
+      element_18421 in entries(
+        sequence([
+          sequence([
+            v("box"),
+            if truthy(zh) {
+              v("长方体")
+            } else {
+              v("Box")
+            },
+          ]),
+          sequence([
+            v("cylinder"),
+            if truthy(zh) {
+              v("圆柱")
+            } else {
+              v("Cylinder")
+            },
+          ]),
+        ]),
+      ) {
+      let group_18421 : V = element_18421
+      let tool : V = opt(group_18421, "0")
+      let title : V = opt(group_18421, "1")
+      let create : V = call(global_value("document"), "createElement", [
+        v("button"),
+      ])
+      put(create, "id", combine(v("wb-new-"), tool)) |> ignore
+      put(create, "textContent", title) |> ignore
+      put(create, "className", v("primary")) |> ignore
+      put(
+        create,
+        "onclick",
+        v(fn() -> V {
+          promise(() => {
+            @host.checked(() => put(primitives, "inert", v(true))) |> ignore
+            let attempted = wrap_async(() => {
+              let group_18767 : V = wait(() => {
+                invoke(prop(api_bindings, "load_2"), [])
+              })
+              let open_studio : V = prop(group_18767, "openStudio")
+              wait(() => invoke(open_studio, [undef(), tool])) |> ignore
+              fallthrough
+            })
+            @host.checked(() => put(primitives, "inert", v(false))) |> ignore
+            match attempted {
+              Ok(value) => if !same(value, fallthrough) { return value }
+              Err(thrown) => {
+                let e = thrown
+                @host.checked(() => put(live_error.val, "hidden", v(false)))
+                |> ignore
+                @host.checked(() => {
+                  put(live_error.val, "textContent", prop(e, "message"))
+                })
+                |> ignore
+              }
+            }
+            undef()
+          })
+        }),
+      )
+      |> ignore
+      call(primitives, "append", [create]) |> ignore
+    }
+    call(primitives, "append", [open_value]) |> ignore
+    call(start, "append", [primitives]) |> ignore
+    if truthy(zh) {
+      put(prop(global_value("document"), "documentElement"), "lang", v("zh-CN"))
+      |> ignore
+      let terms : V = obj([
+        ("Models", v("模型")),
+        ("Profile", v("轮廓")),
+        ("Operations", v("操作")),
+        ("Sources", v("来源")),
+        ("Open", v("打开")),
+        ("Export", v("导出")),
+        ("Object", v("对象")),
+        ("Inspect", v("检查")),
+        ("Tools", v("工具")),
+        ("Open layout or recipe", v("打开布局或配方")),
+        ("Import mesh", v("导入网格")),
+        ("Import GLB", v("导入 GLB")),
+        ("Solid", v("实体")),
+        ("Wireframe", v("线框")),
+        ("Isometric", v("等轴")),
+        ("Front", v("前视")),
+        ("Top", v("俯视")),
+        ("Side", v("侧视")),
+        ("Bottom", v("底视")),
+        ("Explode", v("分解")),
+        ("Details", v("详情")),
+        (
+          "Drag to rotate · Scroll to zoom · Shift-drag to pan",
+          v("拖动旋转 · 滚动缩放 · Shift 拖动平移"),
+        ),
+      ])
+      for
+        el in entries(
+          call(global_value("document"), "querySelectorAll", [
+            v(
+              ".wb-app button,.wb-app summary,.wb-app a,.wb-view-foot *,.wb-pane-head,.wb-pane-head span",
+            ),
+          ]),
+        ) {
+        for n in entries(prop(el, "childNodes")) {
+          if truthy(
+              then_value(v(same(prop(n, "nodeType"), v(3))), () => {
+                call(global_value("Object"), "hasOwn", [
+                  terms,
+                  call(prop(n, "textContent"), "trim", []),
+                ])
+              }),
+            ) {
+            put(
+              n,
+              "textContent",
+              lookup(terms, call(prop(n, "textContent"), "trim", [])),
+            )
+            |> ignore
+          }
+        }
+      }
+    }
     let examples : V = call(global_value("document"), "createElement", [
       v("div"),
     ])
     put(examples, "className", v("wb-command")) |> ignore
     for
-      element_18396 in entries(
+      element_20199 in entries(
         sequence([
           sequence([
             v("wb-building"),
@@ -1531,10 +1657,10 @@ pub fn initialize(bindings : V) -> V {
           ]),
         ]),
       ) {
-      let group_18396 : V = element_18396
-      let id : V = opt(group_18396, "0")
-      let text : V = opt(group_18396, "1")
-      let file : V = opt(group_18396, "2")
+      let group_20199 : V = element_20199
+      let id : V = opt(group_20199, "0")
+      let text : V = opt(group_20199, "1")
+      let file : V = opt(group_20199, "2")
       let sample : V = call(global_value("document"), "createElement", [
         v("button"),
       ])
@@ -1547,10 +1673,10 @@ pub fn initialize(bindings : V) -> V {
           promise(() => {
             @host.checked(() => put(examples, "inert", v(true))) |> ignore
             let attempted = wrap_async(() => {
-              let group_18763 : V = wait(() => {
-                invoke(prop(api_bindings, "load_2"), [])
+              let group_20566 : V = wait(() => {
+                invoke(prop(api_bindings, "load_3"), [])
               })
-              let open_studio : V = prop(group_18763, "openStudio")
+              let open_studio : V = prop(group_20566, "openStudio")
               let response : V = wait(() => {
                 invoke(global_value("fetch"), [
                   combine(v("/workbench/design/"), file),
@@ -1751,15 +1877,15 @@ pub fn initialize(bindings : V) -> V {
   call(global_value("globalThis"), "addEventListener", [
     v("moonmold:preview"),
     v(fn(event : V) -> V {
-      let group_24478 : V = prop(event, "detail")
-      let scene : V = prop(group_24478, "scene")
-      let selected : V = default_value(prop(group_24478, "selected"), () => {
+      let group_26291 : V = prop(event, "detail")
+      let scene : V = prop(group_26291, "scene")
+      let selected : V = default_value(prop(group_26291, "selected"), () => {
         v("")
       })
-      let name : V = default_value(prop(group_24478, "name"), () => v(""))
-      let busy : V = default_value(prop(group_24478, "busy"), () => v(false))
-      let dirty : V = default_value(prop(group_24478, "dirty"), () => v(false))
-      let error_value : V = prop(group_24478, "error")
+      let name : V = default_value(prop(group_26291, "name"), () => v(""))
+      let busy : V = default_value(prop(group_26291, "busy"), () => v(false))
+      let dirty : V = default_value(prop(group_26291, "dirty"), () => v(false))
+      let error_value : V = prop(group_26291, "error")
       if truthy(error_value) {
         put(live_error.val, "textContent", error_value) |> ignore
         put(live_error.val, "hidden", v(false)) |> ignore

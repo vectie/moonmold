@@ -1,0 +1,14 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "POLICY",
+    "ticks",
+    "mm",
+    "limits",
+    "criterion",
+    "meshPrecision",
+    "verdict"
+  ],
+  "imports": [],
+  "dynamic": {}
+}

@@ -6,9 +6,9 @@ using @host {
   global_value,
   undef,
   call,
+  invoke,
   truthy,
   number,
-  same,
   combine,
   obj,
   merge,
@@ -18,26 +18,7 @@ using @host {
 }
 
 ///|
-fn limits(c : V, value : V) -> V {
-  let lower : V = v(number(value) - number(prop(c, "minimum")))
-  let upper : V = if truthy(v(same(prop(c, "kind"), v("range")))) {
-    v(number(prop(c, "maximum")) - number(value))
-  } else {
-    global_value("Infinity")
-  }
-  return obj([
-    ("margin", call(global_value("Math"), "min", [lower, upper])),
-    ("above", v(number(upper) < 0.0)),
-    (
-      "offset",
-      if truthy(v(!@host.exists(prop(c, "preferred")))) {
-        absent
-      } else {
-        v(number(value) - number(prop(c, "preferred")))
-      },
-    ),
-  ])
-}
+let api_bindings : V = obj([])
 
 ///|
 fn study(span : V, c : V, shift : V) -> V {
@@ -65,7 +46,9 @@ fn study(span : V, c : V, shift : V) -> V {
           return if truthy(v(number(gap) > 0.0)) {
             merge([
               obj([("a", a), ("b", b), ("gap", gap)]),
-              limits(c, gap),
+              invoke(prop(prop(api_bindings, "dependency_0"), "limits"), [
+                c, gap,
+              ]),
               obj([]),
             ])
           } else {
@@ -79,6 +62,10 @@ fn study(span : V, c : V, shift : V) -> V {
 
 ///|
 #export_name("initialize")
-pub fn initialize(_bindings : V) -> V {
-  obj([("limits", v(limits)), ("study", v(study))])
+pub fn initialize(bindings : V) -> V {
+  ignore(merge([api_bindings, bindings]))
+  obj([
+    ("limits", prop(prop(api_bindings, "dependency_0"), "limits")),
+    ("study", v(study)),
+  ])
 }

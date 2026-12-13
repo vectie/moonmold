@@ -12,7 +12,6 @@ using @host {
   put,
   lookup,
   truthy,
-  number,
   same,
   combine,
   obj,
@@ -20,6 +19,8 @@ using @host {
   sequence,
   entries,
   coalesce,
+  wrap_exception,
+  fallthrough,
 }
 
 ///|
@@ -55,15 +56,15 @@ fn extent(parent : V, axis : V, label : V) -> V {
     v("small"),
   ])
   let update : V = v(fn() -> V {
-    let group_517 : V = call(
+    let group_530 : V = call(
       invoke(prop(prop(api_bindings, "dependency_1"), "planeAxes"), [
         prop(axis, "value"),
       ]),
       "map",
       [v(fn(x : V) -> V { return call(x, "toUpperCase", []) })],
     )
-    let u : V = opt(group_517, "0")
-    let v_value : V = opt(group_517, "1")
+    let u : V = opt(group_530, "0")
+    let v_value : V = opt(group_530, "1")
     put(
       hint,
       "textContent",
@@ -144,14 +145,14 @@ fn scope_fields(group_value : V, state : V, id : V) -> V {
   )
   |> ignore
   for
-    element_1312 in entries(
+    element_1325 in entries(
       call(global_value("Object"), "entries", [
         coalesce(lookup(prop(state, "datums"), id), () => obj([])),
       ]),
     ) {
-    let group_1312 : V = element_1312
-    let axis : V = opt(group_1312, "0")
-    let d : V = opt(group_1312, "1")
+    let group_1325 : V = element_1325
+    let axis : V = opt(group_1325, "0")
+    let d : V = opt(group_1325, "1")
     let origin : V = prop(
       prop(
         lookup(
@@ -162,27 +163,49 @@ fn scope_fields(group_value : V, state : V, id : V) -> V {
       ),
       "origin",
     )
+    let mut coordinate : V = undef()
+    let attempted = wrap_exception(() => {
+      ({
+        coordinate = combine(
+          prop(
+            invoke(prop(prop(api_bindings, "dependency_1"), "placedDatum"), [
+              d, origin, axis,
+            ]),
+            "level",
+          ),
+          v(" mm"),
+        )
+        coordinate
+      })
+      |> ignore
+      fallthrough
+    })
+    match attempted {
+      Ok(value) => if !same(value, fallthrough) { return value }
+      Err(thrown) => {
+        ignore(thrown)
+        ({
+          coordinate = invoke(
+            prop(prop(api_bindings, "dependency_0"), "local"),
+            [v("Redefine datum"), v("请重新定义基准面")],
+          )
+          coordinate
+        })
+        |> ignore
+      }
+    }
     invoke(prop(prop(api_bindings, "dependency_0"), "element"), [
       details,
       v("p"),
       combine(
         combine(
           combine(
-            combine(
-              combine(prop(d, "name"), v(" · ")),
-              call(axis, "toUpperCase", []),
-            ),
-            v(" = "),
+            combine(prop(d, "name"), v(" · ")),
+            call(axis, "toUpperCase", []),
           ),
-          combine(
-            prop(d, "level"),
-            v(
-              number(lookup(origin, axis)) -
-              number(lookup(prop(d, "origin"), axis)),
-            ),
-          ),
+          v(" = "),
         ),
-        v(" mm"),
+        coordinate,
       ),
     ])
     |> ignore

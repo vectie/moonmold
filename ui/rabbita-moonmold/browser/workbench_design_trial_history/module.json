@@ -1,0 +1,17 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "trialRecord",
+    "validateRecord",
+    "rerun"
+  ],
+  "imports": [
+    "./model.mjs",
+    "./balance.mjs",
+    "./movement.mjs",
+    "./planning.mjs",
+    "./datums.mjs",
+    "../../../geometry/criteria.mjs"
+  ],
+  "dynamic": {}
+}

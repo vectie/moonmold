@@ -42,6 +42,9 @@ let api_bindings : V = obj([])
 let k_design : Ref[V] = Ref(undef())
 
 ///|
+let k_relations : Ref[V] = Ref(undef())
+
+///|
 let k_intent : Ref[V] = Ref(undef())
 
 ///|
@@ -139,9 +142,17 @@ fn kind(doc : V) -> V {
     return v("reference")
   }
   if truthy(
-      call(sequence([k_design.val, k_review.val, k_intent.val]), "includes", [
-        opt(doc, "schema"),
-      ]),
+      call(
+        sequence([
+          k_design.val,
+          k_review.val,
+          k_intent.val,
+          k_relations.val,
+          prop(prop(api_bindings, "dependency_0"), "STUDIO"),
+        ]),
+        "includes",
+        [opt(doc, "schema")],
+      ),
     ) {
     return v("design")
   }
@@ -175,12 +186,18 @@ let frame : Ref[V] = Ref(undef())
 
 ///|
 fn initial(text : V, source_hash : V) -> V {
-  let raw_value : V = call(global_value("JSON"), "parse", [
-    call(text, "replace", [
-      make(global_value("RegExp"), [v("^\\uFEFF"), v("")]),
-      v(""),
-    ]),
-  ])
+  let raw_value : V = if truthy(
+      v(same(text, prop(prop(api_bindings, "dependency_0"), "EMPTY"))),
+    ) {
+    invoke(prop(prop(api_bindings, "dependency_0"), "emptyScene"), [])
+  } else {
+    call(global_value("JSON"), "parse", [
+      call(text, "replace", [
+        make(global_value("RegExp"), [v("^\\uFEFF"), v("")]),
+        v(""),
+      ]),
+    ])
+  }
   let type_value : V = kind(raw_value)
   if truthy(v(same(type_value, v("snapshot")))) {
     let names : V = sequence(
@@ -305,10 +322,10 @@ fn initial(text : V, source_hash : V) -> V {
       }
       let pose : V = invoke(frame.val, [])
       if truthy(building) {
-        let group_3691 : V = prop(record, "position")
-        let x_mm : V = prop(group_3691, "xMm")
-        let y_mm : V = prop(group_3691, "yMm")
-        let z_mm : V = prop(group_3691, "zMm")
+        let group_3936 : V = prop(record, "position")
+        let x_mm : V = prop(group_3936, "xMm")
+        let y_mm : V = prop(group_3936, "yMm")
+        let z_mm : V = prop(group_3936, "zMm")
         put(pose, "origin", obj([("x", x_mm), ("y", y_mm), ("z", z_mm)]))
         |> ignore
       } else if truthy(moved) {
@@ -374,13 +391,13 @@ fn initial(text : V, source_hash : V) -> V {
     ])
     let instances : V = call(prop(raw_value, "instances"), "map", [
       v(fn(item : V) -> V {
-        let group_4529 : V = coalesce(
+        let group_4834 : V = coalesce(
           opt(prop(item, "transform"), "translation_mm"),
           () => sequence([v(0), v(0), v(0)]),
         )
-        let x : V = opt(group_4529, "0")
-        let y : V = opt(group_4529, "1")
-        let z : V = opt(group_4529, "2")
+        let x : V = opt(group_4834, "0")
+        let y : V = opt(group_4834, "1")
+        let z : V = opt(group_4834, "2")
         return obj([
           ("part", prop(item, "id")),
           (
@@ -499,8 +516,14 @@ fn initial(text : V, source_hash : V) -> V {
           },
         ),
         () => {
-          v(
-            scalar(prop(prop(request, "assembly"), "instances"), "length") > 0.0,
+          fallback(
+            v(same(text, prop(prop(api_bindings, "dependency_0"), "EMPTY"))),
+            () => {
+              v(
+                scalar(prop(prop(request, "assembly"), "instances"), "length") >
+                0.0,
+              )
+            },
           )
         },
       ),
@@ -538,12 +561,20 @@ fn initial(text : V, source_hash : V) -> V {
         },
       ),
       ("ids", ids),
+    ]),
+    if truthy(v(same(type_value, v("scene")))) {
+      obj([("serial", prop(ids, "length")), ("detached", sequence([]))])
+    } else {
+      obj([])
+    },
+    obj([
       ("sourceHash", source_hash),
       ("checks", sequence([])),
       ("roles", obj([])),
       ("datums", obj([])),
       ("features", sequence([])),
       ("decisions", sequence([])),
+      ("balances", sequence([])),
     ]),
   ])
 }
@@ -734,7 +765,7 @@ fn parameters(state : V, definition : V) -> V {
   }
   if truthy(v(same(prop(state, "type"), v("building")))) {
     for
-      element_8776 in entries(
+      element_9211 in entries(
         sequence([
           sequence([v("widthMm"), v("Width")]),
           sequence([v("depthMm"), v("Depth")]),
@@ -743,9 +774,9 @@ fn parameters(state : V, definition : V) -> V {
           sequence([v("sides"), v("Facets")]),
         ]),
       ) {
-      let group_8776 : V = element_8776
-      let key : V = opt(group_8776, "0")
-      let label : V = opt(group_8776, "1")
+      let group_9211 : V = element_9211
+      let key : V = opt(group_9211, "0")
+      let label : V = opt(group_9211, "1")
       add(prop(definition, "shape"), key, label) |> ignore
     }
   } else if truthy(prop(state, "profile")) {
@@ -791,11 +822,98 @@ let legacy : Ref[V] = Ref(undef())
 
 ///|
 fn apply_value(state : V, action : V) -> V {
+  if truthy(
+      invoke(prop(prop(api_bindings, "dependency_0"), "structural"), [action]),
+    ) {
+    return invoke(prop(prop(api_bindings, "dependency_0"), "mutateObjects"), [
+      state,
+      action,
+      obj([("expect", v(expect)), ("keys", v(keys)), ("frame", frame.val)]),
+    ])
+  }
   let id : V = opt(action, "id")
   let item : V = occurrence(state, id)
   let def : V = call(definitions(state), "get", [prop(item, "part")])
   expect(def, v("Missing definition")) |> ignore
   let value : V = prop(action, "value")
+  if truthy(
+      fallback(v(same(prop(action, "kind"), v("balance"))), () => {
+        v(same(prop(action, "kind"), v("removeBalance")))
+      }),
+    ) {
+    let remove : V = v(same(prop(action, "kind"), v("removeBalance")))
+    keys(
+      action,
+      sequence(
+        spread([
+          sequence([v("kind")]),
+          sequence([v("id")]),
+          sequence([v("other")]),
+          sequence([v("middle")]),
+          sequence([v("axis")]),
+          v(
+            call(global_value("Array"), "from", [
+              if truthy(remove) {
+                sequence([])
+              } else {
+                sequence([v("tolerance")])
+              },
+            ]),
+          ),
+        ]).cast(),
+      ),
+    )
+    |> ignore
+    let group_10549 : V = action
+    let middle : V = prop(group_10549, "middle")
+    let other : V = prop(group_10549, "other")
+    let axis : V = prop(group_10549, "axis")
+    let tolerance : V = prop(group_10549, "tolerance")
+    occurrence(state, middle) |> ignore
+    occurrence(state, other) |> ignore
+    expect(
+      then_value(
+        v(
+          same(
+            prop(
+              make(global_value("Set"), [sequence([id, middle, other])]),
+              "size",
+            ),
+            v(3),
+          ),
+        ),
+        () => call(sequence([v("x"), v("y"), v("z")]), "includes", [axis]),
+      ),
+      v("Select three distinct occurrences on a world axis"),
+    )
+    |> ignore
+    let index : V = call(prop(state, "balances"), "findIndex", [
+      v(fn(b : V) -> V {
+        return v(
+          same(invoke(balance_key.val, [b]), invoke(balance_key.val, [action])),
+        )
+      }),
+    ])
+    if truthy(remove) {
+      expect(v(!same(index, v(-1.0))), v("Unknown balance")) |> ignore
+    }
+    if truthy(v(!same(index, v(-1.0)))) {
+      call(prop(state, "balances"), "splice", [index, v(1)]) |> ignore
+    }
+    if truthy(v(!truthy(remove))) {
+      expect(
+        fallback(v(same(tolerance, absent)), () => {
+          then_value(call(global_value("Number"), "isFinite", [tolerance]), () => {
+            v(number(tolerance) >= 0.0)
+          })
+        }),
+        v("Invalid gap difference"),
+      )
+      |> ignore
+      call(prop(state, "balances"), "push", [action]) |> ignore
+    }
+    return undef()
+  }
   if truthy(v(same(prop(action, "kind"), v("decision")))) {
     keys(action, sequence([v("kind"), v("id"), v("value")])) |> ignore
     expect(
@@ -992,9 +1110,9 @@ fn apply_value(state : V, action : V) -> V {
         v(same(prop(action, "kind"), v("axisGap")))
       }),
     ) {
-    let group_12076 : V = action
-    let axis : V = prop(group_12076, "axis")
-    let name : V = prop(group_12076, "name")
+    let group_13587 : V = action
+    let axis : V = prop(group_13587, "axis")
+    let name : V = prop(group_13587, "name")
     expect(
       then_value(call(sequence([v("x"), v("y"), v("z")]), "includes", [axis]), () => {
         invoke(valid_label.val, [name])
@@ -1017,7 +1135,7 @@ fn apply_value(state : V, action : V) -> V {
       |> ignore
       expect(
         then_value(
-          invoke(prop(prop(api_bindings, "dependency_0"), "rectangle"), [
+          invoke(prop(prop(api_bindings, "dependency_1"), "rectangle"), [
             prop(action, "extent"),
           ]),
           () => {
@@ -1077,7 +1195,7 @@ fn apply_value(state : V, action : V) -> V {
                 () => v(same(prop(action, "purpose"), v("clearance"))),
               ),
               () => {
-                invoke(prop(prop(api_bindings, "dependency_0"), "rectangle"), [
+                invoke(prop(prop(api_bindings, "dependency_1"), "rectangle"), [
                   prop(action, "footprint"),
                 ])
               },
@@ -1355,10 +1473,10 @@ fn apply_value(state : V, action : V) -> V {
 fn impacts(before : V, after : V) -> V {
   let result_value : V = sequence([])
   let previous : V = definitions(before)
-  for element_16549 in entries(definitions(after)) {
-    let group_16549 : V = element_16549
-    let name : V = opt(group_16549, "0")
-    let d : V = opt(group_16549, "1")
+  for element_18156 in entries(definitions(after)) {
+    let group_18156 : V = element_18156
+    let name : V = opt(group_18156, "0")
+    let d : V = opt(group_18156, "1")
     let old : V = call(previous, "get", [name])
     let ids : V = call(prop(after, "ids"), "filter", [
       v(fn(__value : V, i : V) -> V {
@@ -1381,7 +1499,14 @@ fn impacts(before : V, after : V) -> V {
         obj([
           ("part", name),
           ("ids", ids),
-          ("change", v("variant")),
+          (
+            "change",
+            if truthy(v(same(prop(after, "type"), v("scene")))) {
+              v("added")
+            } else {
+              v("variant")
+            },
+          ),
           (
             "recheck",
             sequence([v("inventory"), v("assembly"), v("surface checks")]),
@@ -1450,6 +1575,31 @@ fn impacts(before : V, after : V) -> V {
       |> ignore
     }
   }
+  for element_19242 in entries(call(prop(before, "ids"), "entries", [])) {
+    let group_19242 : V = element_19242
+    let i : V = opt(group_19242, "0")
+    let id : V = opt(group_19242, "1")
+    if truthy(v(!truthy(call(prop(after, "ids"), "includes", [id])))) {
+      call(result_value, "push", [
+        obj([
+          (
+            "part",
+            prop(
+              lookup(
+                prop(prop(prop(before, "request"), "assembly"), "instances"),
+                i,
+              ),
+              "part",
+            ),
+          ),
+          ("ids", sequence([id])),
+          ("change", v("removed")),
+          ("recheck", sequence([v("assembly")])),
+        ]),
+      ])
+      |> ignore
+    }
+  }
   let prior : V = make(global_value("Map"), [
     call(prop(before, "ids"), "map", [
       v(fn(id : V, i : V) -> V {
@@ -1463,10 +1613,10 @@ fn impacts(before : V, after : V) -> V {
       }),
     ]),
   ])
-  for element_17705 in entries(call(prop(after, "ids"), "entries", [])) {
-    let group_17705 : V = element_17705
-    let i : V = opt(group_17705, "0")
-    let id : V = opt(group_17705, "1")
+  for element_19590 in entries(call(prop(after, "ids"), "entries", [])) {
+    let group_19590 : V = element_19590
+    let i : V = opt(group_19590, "0")
+    let id : V = opt(group_19590, "1")
     let current_value : V = lookup(
       prop(prop(prop(after, "request"), "assembly"), "instances"),
       i,
@@ -1502,6 +1652,9 @@ fn impacts(before : V, after : V) -> V {
         ]),
       ])
       |> ignore
+    }
+    if truthy(v(!truthy(call(prior, "has", [id])))) {
+      continue
     }
     if truthy(
         v(
@@ -1601,6 +1754,9 @@ fn proposal(text : V, doc : V, id : V) -> V {
 }
 
 ///|
+let balance_key : Ref[V] = Ref(undef())
+
+///|
 let surface : Ref[V] = Ref(undef())
 
 ///|
@@ -1649,6 +1805,7 @@ pub fn initialize(bindings : V) -> V {
   ignore(merge([api_bindings, bindings]))
   @host.set_thrower(prop(bindings, "throwValue"))
   k_design.val = v("moonmold.editable-design.v1")
+  k_relations.val = v("moonmold.editable-design.v4")
   k_intent.val = v("moonmold.editable-design.v3")
   k_review.val = v("moonmold.editable-design.v2")
   k_batch.val = v("vectie.moonmold.native-cad.batch.v1")
@@ -1703,6 +1860,18 @@ pub fn initialize(bindings : V) -> V {
       [prop(a, "kind")],
     )
   })
+  balance_key.val = v(fn(c : V) -> V {
+    return call(
+      sequence([
+        prop(c, "id"),
+        prop(c, "middle"),
+        prop(c, "other"),
+        prop(c, "axis"),
+      ]),
+      "join",
+      [v("|")],
+    )
+  })
   surface.val = v(fn(c : V) -> V {
     return fallback(v(same(prop(c, "kind"), v("measure"))), () => {
       v(same(prop(c, "kind"), v("range")))
@@ -1710,6 +1879,7 @@ pub fn initialize(bindings : V) -> V {
   })
   obj([
     ("DESIGN", k_design.val),
+    ("RELATIONS", k_relations.val),
     ("INTENT", k_intent.val),
     ("REVIEW", k_review.val),
     ("BATCH", k_batch.val),
@@ -1729,6 +1899,7 @@ pub fn initialize(bindings : V) -> V {
     ("apply", v(apply_value)),
     ("impacts", v(impacts)),
     ("proposal", v(proposal)),
+    ("balanceKey", balance_key.val),
     ("surface", surface.val),
     ("checkKey", v(check_key)),
     ("affectedChecks", v(affected_checks)),

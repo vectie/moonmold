@@ -4341,6 +4341,7 @@ fn create_operator_server(arg_0 : V) -> V {
                   then_value(v(same(prop(request, "method"), v("GET"))), () => {
                     call(
                       sequence([
+                        v("/geometry/criteria.mjs"),
                         v("/geometry/inspect.mjs"),
                         v("/geometry/triangles.mjs"),
                         v("/geometry/proximity.mjs"),

@@ -9,6 +9,7 @@
     "DESIGN",
     "REVIEW",
     "INTENT",
+    "RELATIONS",
     "definitions",
     "occurrence",
     "parameters",
@@ -26,6 +27,7 @@
     "restore"
   ],
   "imports": [
+    "./objects.mjs",
     "./proposals.mjs",
     "./model.mjs",
     "./model.mjs"

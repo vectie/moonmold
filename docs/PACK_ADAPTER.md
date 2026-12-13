@@ -47,7 +47,7 @@ For every attempt it persists:
 Mutating semantic requests also enter
 `.moonsuite/products/moonmold/runtime/semantic-journal.json`. Restart recovery
 replays that typed journal through MoonMold’s deterministic MoonBit backend.
-An already-started attempt cannot execute again; callers must reconcile it.
+An already-started attempt cannot execute again, so callers must reconcile it.
 Reconciliation returns `recovered-succeeded` or `not-applied`, and only the
 latter permits a new attempt.
 

@@ -1,0 +1,14 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "canvasTools"
+  ],
+  "imports": [
+    "./direct.mjs",
+    "./drawing.mjs",
+    "./controls.mjs",
+    "./objects.mjs",
+    "./datums.mjs"
+  ],
+  "dynamic": {}
+}

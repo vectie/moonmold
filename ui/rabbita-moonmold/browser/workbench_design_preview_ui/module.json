@@ -1,0 +1,17 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "previewPanel"
+  ],
+  "imports": [
+    "./movement.mjs",
+    "./planning.mjs",
+    "./review.mjs",
+    "./direct.mjs",
+    "./drawing.mjs",
+    "./editor.mjs",
+    "./review-ui.mjs",
+    "./controls.mjs"
+  ],
+  "dynamic": {}
+}

@@ -175,6 +175,21 @@ fn project(state : V, previous : V, arg_2 : V, arg_3 : V) -> V {
       })
       |> ignore
     }
+    if truthy(
+        then_value(v(same(prop(state, "type"), v("scene"))), () => {
+          v(!truthy(prop(ids, "length")))
+        }),
+      ) {
+      return @host.checked(() => {
+        obj([
+          ("world", make(global_value("Map"), [])),
+          ("scene", absent),
+          ("requested", sequence([])),
+          ("large", v(false)),
+          ("sourceHash", prop(state, "sourceHash")),
+        ])
+      })
+    }
     if truthy(prop(state, "nativeSource")) {
       let review : V = wait(() => {
         invoke(prop(prop(api_bindings, "dependency_3"), "reviewNative"), [
@@ -253,10 +268,10 @@ fn project(state : V, previous : V, arg_2 : V, arg_3 : V) -> V {
       ])
     })
     let lightweight : V = @host.checked(() => make(global_value("Map"), []))
-    for element_2814 in entries(defs) {
-      let group_2814 : V = element_2814
-      let name : V = opt(group_2814, "0")
-      let d : V = opt(group_2814, "1")
+    for element_3004 in entries(defs) {
+      let group_3004 : V = element_3004
+      let name : V = opt(group_3004, "0")
+      let d : V = opt(group_3004, "1")
       let key : V = @host.checked(() => {
         call(global_value("JSON"), "stringify", [
           sequence([
@@ -332,9 +347,9 @@ fn project(state : V, previous : V, arg_2 : V, arg_3 : V) -> V {
             ]),
           )
         }
-        let group_3830 : V = lookup(rows, name)
-        let mesh : V = prop(group_3830, "mesh")
-        let facts : V = without(group_3830, ["mesh"])
+        let group_4020 : V = lookup(rows, name)
+        let mesh : V = prop(group_4020, "mesh")
+        let facts : V = without(group_4020, ["mesh"])
         @host.checked(() => {
           call(local_value, "set", [
             name,
@@ -356,10 +371,10 @@ fn project(state : V, previous : V, arg_2 : V, arg_3 : V) -> V {
     }
     let world : V = @host.checked(() => make(global_value("Map"), []))
     if truthy(large) {
-      for element_4094 in entries(defs) {
-        let group_4094 : V = element_4094
-        let name : V = opt(group_4094, "0")
-        let def : V = opt(group_4094, "1")
+      for element_4284 in entries(defs) {
+        let group_4284 : V = element_4284
+        let name : V = opt(group_4284, "0")
+        let def : V = opt(group_4284, "1")
         let prior : V = optional_method(opt(previous, "lightweight"), "get", [
           name,
         ])
@@ -393,15 +408,15 @@ fn project(state : V, previous : V, arg_2 : V, arg_3 : V) -> V {
     }
     let mut total : V = v(0)
     for
-      element_4499 in entries(
+      element_4689 in entries(
         call(prop(prop(request, "assembly"), "instances"), "entries", []),
       ) {
-      let group_4499 : V = element_4499
-      let i : V = opt(group_4499, "0")
-      let instance : V = opt(group_4499, "1")
-      let group_4566 : V = instance
-      let part : V = prop(group_4566, "part")
-      let frame : V = prop(group_4566, "frame")
+      let group_4689 : V = element_4689
+      let i : V = opt(group_4689, "0")
+      let instance : V = opt(group_4689, "1")
+      let group_4756 : V = instance
+      let part : V = prop(group_4756, "part")
+      let frame : V = prop(group_4756, "frame")
       let id : V = lookup(ids, i)
       let shape : V = @host.checked(() => {
         if truthy(
@@ -557,10 +572,10 @@ fn project_reference(state : V, previous : V, send : V) -> V {
       ("triangles", prop(projection, "triangles")),
       ("parts", sequence([])),
     ])
-    for element_6471 in entries(call(prop(projection, "parts"), "entries", [])) {
-      let group_6471 : V = element_6471
-      let i : V = opt(group_6471, "0")
-      let p : V = opt(group_6471, "1")
+    for element_6661 in entries(call(prop(projection, "parts"), "entries", [])) {
+      let group_6661 : V = element_6661
+      let i : V = opt(group_6661, "0")
+      let p : V = opt(group_6661, "1")
       let id : V = lookup(prop(state, "ids"), i)
       let pose : V = @host.checked(() => {
         call(global_value("JSON"), "stringify", [prop(p, "transform")])
@@ -663,9 +678,9 @@ fn active_source(state : V) -> V {
           "map",
           [
             v(fn(arg_0 : V) -> V {
-              let group_7691 : V = arg_0
-              let part : V = prop(group_7691, "part")
-              let frame : V = prop(group_7691, "frame")
+              let group_7881 : V = arg_0
+              let part : V = prop(group_7881, "part")
+              let frame : V = prop(group_7881, "frame")
               let item : V = prop(call(defs, "get", [part]), "reference")
               return merge([
                 obj([]),
@@ -724,10 +739,10 @@ fn input_identities(projection : V, check : V) -> V {
             let surface : V = @host.checked(() => {
               call(prop(projection, "world"), "get", [id])
             })
-            let group_8459 : V = surface
-            let part : V = prop(group_8459, "part")
-            let pose : V = prop(group_8459, "pose")
-            let local_value : V = prop(group_8459, "local")
+            let group_8649 : V = surface
+            let part : V = prop(group_8649, "part")
+            let pose : V = prop(group_8649, "pose")
+            let local_value : V = prop(group_8649, "local")
             if truthy(
                 @host.checked(() => call(identities.val, "has", [surface])),
               ) {

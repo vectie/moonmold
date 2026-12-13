@@ -6,11 +6,12 @@
     "historyPanel"
   ],
   "imports": [
-    "./alternatives.mjs",
+    "./planning-ui.mjs",
+    "./proposals.mjs",
+    "./movement.mjs",
     "./features.mjs",
     "./scope-ui.mjs",
     "./document.mjs",
-    "./proposals.mjs",
     "./review-ui.mjs",
     "./projection.mjs",
     "./controls.mjs"

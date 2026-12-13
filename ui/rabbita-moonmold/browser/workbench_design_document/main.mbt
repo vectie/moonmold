@@ -42,7 +42,7 @@ let next_hash : Ref[V] = Ref(undef())
 fn apply_group(state : V, actions : V, parent : V) -> V {
   promise(() => {
     @host.checked(() => {
-      invoke(prop(prop(api_bindings, "dependency_1"), "expect"), [
+      invoke(prop(prop(api_bindings, "dependency_2"), "expect"), [
         then_value(
           then_value(call(global_value("Array"), "isArray", [actions]), () => {
             v(scalar(actions, "length") > 0.0)
@@ -54,16 +54,22 @@ fn apply_group(state : V, actions : V, parent : V) -> V {
     })
     |> ignore
     wait(() => {
-      invoke(prop(prop(api_bindings, "dependency_0"), "validateChoice"), [
+      invoke(prop(prop(api_bindings, "dependency_1"), "validateChoice"), [
         state, parent, actions,
       ])
     })
     |> ignore
     for action in entries(actions) {
-      if truthy(v(same(prop(action, "kind"), v("choice")))) {
+      if truthy(
+          @host.checked(() => {
+            invoke(prop(prop(api_bindings, "dependency_1"), "isChoice"), [
+              action,
+            ])
+          }),
+        ) {
         @host.checked(() => {
           call(prop(state, "decisions"), "push", [
-            invoke(prop(prop(api_bindings, "dependency_0"), "choiceLabel"), [
+            invoke(prop(prop(api_bindings, "dependency_1"), "choiceLabel"), [
               action,
             ]),
           ])
@@ -71,7 +77,7 @@ fn apply_group(state : V, actions : V, parent : V) -> V {
         |> ignore
       } else {
         @host.checked(() => {
-          invoke(prop(prop(api_bindings, "dependency_1"), "apply"), [
+          invoke(prop(prop(api_bindings, "dependency_2"), "apply"), [
             state, action,
           ])
         })
@@ -96,28 +102,44 @@ fn open_design(text : V) -> V {
     let wrapped : V = @host.checked(() => {
       v(
         same(
-          invoke(prop(prop(api_bindings, "dependency_1"), "kind"), [raw_value]),
+          invoke(prop(prop(api_bindings, "dependency_2"), "kind"), [raw_value]),
           v("design"),
         ),
       )
     })
-    let v3 : V = v(
+    let v5 : V = v(
       same(
         opt(raw_value, "schema"),
-        prop(prop(api_bindings, "dependency_1"), "INTENT"),
+        prop(prop(api_bindings, "dependency_0"), "STUDIO"),
       ),
     )
+    let v4 : V = fallback(v5, () => {
+      v(
+        same(
+          opt(raw_value, "schema"),
+          prop(prop(api_bindings, "dependency_2"), "RELATIONS"),
+        ),
+      )
+    })
+    let v3 : V = fallback(v4, () => {
+      v(
+        same(
+          opt(raw_value, "schema"),
+          prop(prop(api_bindings, "dependency_2"), "INTENT"),
+        ),
+      )
+    })
     let v2 : V = fallback(v3, () => {
       v(
         same(
           opt(raw_value, "schema"),
-          prop(prop(api_bindings, "dependency_1"), "REVIEW"),
+          prop(prop(api_bindings, "dependency_2"), "REVIEW"),
         ),
       )
     })
     if truthy(wrapped) {
       @host.checked(() => {
-        invoke(prop(prop(api_bindings, "dependency_1"), "keys"), [
+        invoke(prop(prop(api_bindings, "dependency_2"), "keys"), [
           raw_value,
           sequence(
             spread([
@@ -153,7 +175,7 @@ fn open_design(text : V) -> V {
     }
     if truthy(v3) {
       @host.checked(() => {
-        invoke(prop(prop(api_bindings, "dependency_1"), "expect"), [
+        invoke(prop(prop(api_bindings, "dependency_2"), "expect"), [
           then_value(
             call(global_value("Array"), "isArray", [prop(raw_value, "chapters")]),
             () => v(scalar(prop(raw_value, "chapters"), "length") <= 32.0),
@@ -165,7 +187,7 @@ fn open_design(text : V) -> V {
     }
     if truthy(v2) {
       @host.checked(() => {
-        invoke(prop(prop(api_bindings, "dependency_1"), "expect"), [
+        invoke(prop(prop(api_bindings, "dependency_2"), "expect"), [
           then_value(
             call(global_value("Array"), "isArray", [
               prop(raw_value, "observations"),
@@ -183,7 +205,7 @@ fn open_design(text : V) -> V {
       text
     }
     @host.checked(() => {
-      invoke(prop(prop(api_bindings, "dependency_1"), "expect"), [
+      invoke(prop(prop(api_bindings, "dependency_2"), "expect"), [
         then_value(v(same(v(type_name(source)), v("string"))), () => {
           v(
             scalar(call(encoder.val, "encode", [source]), "length") <=
@@ -194,23 +216,48 @@ fn open_design(text : V) -> V {
       ])
     })
     |> ignore
+    @host.checked(() => {
+      invoke(prop(prop(api_bindings, "dependency_2"), "expect"), [
+        fallback(
+          fallback(v(!truthy(wrapped)), () => {
+            v(!same(source, prop(prop(api_bindings, "dependency_0"), "EMPTY")))
+          }),
+          () => v5,
+        ),
+        v("Blank designs require v5"),
+      ])
+    })
+    |> ignore
     let hash : V = wait(() => {
-      invoke(prop(prop(api_bindings, "dependency_1"), "digest"), [source])
+      invoke(prop(prop(api_bindings, "dependency_2"), "digest"), [source])
     })
     let log : V = if truthy(wrapped) {
       raw_value
     } else {
-      obj([
-        ("schema", prop(prop(api_bindings, "dependency_1"), "DESIGN")),
-        ("source", source),
-        ("source_sha256", hash),
-        ("changes", sequence([])),
-        ("head", hash),
-        ("construction_release", v(false)),
+      merge([
+        obj([]),
+        if truthy(
+            v(same(source, prop(prop(api_bindings, "dependency_0"), "EMPTY"))),
+          ) {
+          obj([
+            ("schema", prop(prop(api_bindings, "dependency_0"), "STUDIO")),
+            ("observations", sequence([])),
+            ("chapters", sequence([])),
+          ])
+        } else {
+          obj([("schema", prop(prop(api_bindings, "dependency_2"), "DESIGN"))])
+        },
+        obj([
+          ("source", source),
+          ("source_sha256", hash),
+          ("changes", sequence([])),
+          ("head", hash),
+          ("construction_release", v(false)),
+        ]),
       ])
     }
     @host.checked(() => {
-      invoke(prop(prop(api_bindings, "dependency_1"), "expect"), [
+      invoke(prop(prop(api_bindings, "dependency_2"), "expect"), [
         then_value(v(same(prop(log, "construction_release"), v(false))), () => {
           v(same(prop(log, "source_sha256"), hash))
         }),
@@ -219,7 +266,7 @@ fn open_design(text : V) -> V {
     })
     |> ignore
     let state : V = @host.checked(() => {
-      invoke(prop(prop(api_bindings, "dependency_1"), "initial"), [source, hash])
+      invoke(prop(prop(api_bindings, "dependency_2"), "initial"), [source, hash])
     })
     let heads : V = @host.checked(() => make(global_value("Set"), []))
     let mut head : V = hash
@@ -239,7 +286,7 @@ fn open_design(text : V) -> V {
       let archived : V = v(!same(chapter, log))
       if truthy(archived) {
         @host.checked(() => {
-          invoke(prop(prop(api_bindings, "dependency_1"), "keys"), [
+          invoke(prop(prop(api_bindings, "dependency_2"), "keys"), [
             chapter,
             sequence([v("changes"), v("ids"), v("digest"), v("previous")]),
           ])
@@ -247,7 +294,7 @@ fn open_design(text : V) -> V {
         |> ignore
       }
       @host.checked(() => {
-        invoke(prop(prop(api_bindings, "dependency_1"), "expect"), [
+        invoke(prop(prop(api_bindings, "dependency_2"), "expect"), [
           then_value(
             then_value(
               call(global_value("Array"), "isArray", [prop(chapter, "changes")]),
@@ -265,14 +312,14 @@ fn open_design(text : V) -> V {
       |> ignore
       for row in entries(prop(chapter, "changes")) {
         @host.checked(() => {
-          invoke(prop(prop(api_bindings, "dependency_1"), "keys"), [
+          invoke(prop(prop(api_bindings, "dependency_2"), "keys"), [
             row,
             sequence([v("parent"), v("actions"), v("digest")]),
           ])
         })
         |> ignore
         @host.checked(() => {
-          invoke(prop(prop(api_bindings, "dependency_1"), "expect"), [
+          invoke(prop(prop(api_bindings, "dependency_2"), "expect"), [
             v(same(prop(row, "parent"), head)),
             v("Revision parent mismatch"),
           ])
@@ -284,17 +331,17 @@ fn open_design(text : V) -> V {
         })
         |> ignore
         @host.checked(() => {
-          invoke(prop(prop(api_bindings, "dependency_1"), "expect"), [
+          invoke(prop(prop(api_bindings, "dependency_2"), "expect"), [
             v(same(prop(row, "digest"), head)),
             v("Change digest mismatch"),
           ])
         })
         |> ignore
         @host.checked(() => {
-          invoke(prop(prop(api_bindings, "dependency_1"), "expect"), [
+          invoke(prop(prop(api_bindings, "dependency_2"), "expect"), [
             fallback(v2, () => {
               call(prop(row, "actions"), "every", [
-                prop(prop(api_bindings, "dependency_1"), "legacy"),
+                prop(prop(api_bindings, "dependency_2"), "legacy"),
               ])
             }),
             v("New operations require editable design v2"),
@@ -302,11 +349,39 @@ fn open_design(text : V) -> V {
         })
         |> ignore
         @host.checked(() => {
-          invoke(prop(prop(api_bindings, "dependency_1"), "expect"), [
+          invoke(prop(prop(api_bindings, "dependency_2"), "expect"), [
             fallback(v3, () => {
               v(!truthy(call(prop(row, "actions"), "some", [needs_intent.val])))
             }),
             v("New operations require editable design v3"),
+          ])
+        })
+        |> ignore
+        @host.checked(() => {
+          invoke(prop(prop(api_bindings, "dependency_2"), "expect"), [
+            fallback(v4, () => {
+              v(
+                !truthy(
+                  call(prop(row, "actions"), "some", [needs_relations.val]),
+                ),
+              )
+            }),
+            v("Relationship actions require editable design v4"),
+          ])
+        })
+        |> ignore
+        @host.checked(() => {
+          invoke(prop(prop(api_bindings, "dependency_2"), "expect"), [
+            fallback(v5, () => {
+              v(
+                !truthy(
+                  call(prop(row, "actions"), "some", [
+                    prop(prop(api_bindings, "dependency_0"), "structural"),
+                  ]),
+                ),
+              )
+            }),
+            v("Object changes require v5"),
           ])
         })
         |> ignore
@@ -316,7 +391,7 @@ fn open_design(text : V) -> V {
       }
       if truthy(archived) {
         @host.checked(() => {
-          invoke(prop(prop(api_bindings, "dependency_1"), "expect"), [
+          invoke(prop(prop(api_bindings, "dependency_2"), "expect"), [
             then_value(
               then_value(
                 v(
@@ -355,7 +430,7 @@ fn open_design(text : V) -> V {
         })
         |> ignore
         @host.checked(() => {
-          invoke(prop(prop(api_bindings, "dependency_1"), "expect"), [
+          invoke(prop(prop(api_bindings, "dependency_2"), "expect"), [
             v(same(head, prop(chapter, "digest"))),
             v("Continuation digest mismatch"),
           ])
@@ -365,7 +440,7 @@ fn open_design(text : V) -> V {
       }
     }
     @host.checked(() => {
-      invoke(prop(prop(api_bindings, "dependency_1"), "expect"), [
+      invoke(prop(prop(api_bindings, "dependency_2"), "expect"), [
         v(same(head, prop(log, "head"))),
         v("Revision head mismatch"),
       ])
@@ -391,7 +466,7 @@ fn open_design(text : V) -> V {
                     prop(entry, "sha256"),
                     wait(() => {
                       invoke(
-                        prop(prop(api_bindings, "dependency_1"), "digest"),
+                        prop(prop(api_bindings, "dependency_2"), "digest"),
                         [call(global_value("JSON"), "stringify", [o])],
                       )
                     }),
@@ -416,6 +491,97 @@ fn open_design(text : V) -> V {
 }
 
 ///|
+let needs_relations : Ref[V] = Ref(undef())
+
+///|
+fn envelope(log : V, actions : V) -> V {
+  if truthy(
+      fallback(
+        fallback(
+          fallback(
+            v(
+              same(
+                prop(log, "schema"),
+                prop(prop(api_bindings, "dependency_0"), "STUDIO"),
+              ),
+            ),
+            () => {
+              call(actions, "some", [
+                prop(prop(api_bindings, "dependency_0"), "structural"),
+              ])
+            },
+          ),
+          () => {
+            v(
+              same(
+                prop(log, "schema"),
+                prop(prop(api_bindings, "dependency_2"), "RELATIONS"),
+              ),
+            )
+          },
+        ),
+        () => call(actions, "some", [needs_relations.val]),
+      ),
+    ) {
+    return obj([
+      (
+        "schema",
+        if truthy(
+            fallback(
+              v(
+                same(
+                  prop(log, "schema"),
+                  prop(prop(api_bindings, "dependency_0"), "STUDIO"),
+                ),
+              ),
+              () => {
+                call(actions, "some", [
+                  prop(prop(api_bindings, "dependency_0"), "structural"),
+                ])
+              },
+            ),
+          ) {
+          prop(prop(api_bindings, "dependency_0"), "STUDIO")
+        } else {
+          prop(prop(api_bindings, "dependency_2"), "RELATIONS")
+        },
+      ),
+      ("observations", coalesce(prop(log, "observations"), () => sequence([]))),
+      ("chapters", coalesce(prop(log, "chapters"), () => sequence([]))),
+    ])
+  }
+  if truthy(
+      fallback(
+        v(
+          same(
+            prop(log, "schema"),
+            prop(prop(api_bindings, "dependency_2"), "INTENT"),
+          ),
+        ),
+        () => call(actions, "some", [needs_intent.val]),
+      ),
+    ) {
+    return obj([
+      ("schema", prop(prop(api_bindings, "dependency_2"), "INTENT")),
+      ("observations", coalesce(prop(log, "observations"), () => sequence([]))),
+      ("chapters", coalesce(prop(log, "chapters"), () => sequence([]))),
+    ])
+  }
+  return if truthy(
+      call(actions, "every", [
+        prop(prop(api_bindings, "dependency_2"), "legacy"),
+      ]),
+    ) {
+    obj([])
+  } else {
+    obj([
+      ("schema", prop(prop(api_bindings, "dependency_2"), "REVIEW")),
+      ("observations", coalesce(prop(log, "observations"), () => sequence([]))),
+    ])
+  }
+}
+
+///|
 let needs_intent : Ref[V] = Ref(undef())
 
 ///|
@@ -424,12 +590,12 @@ let chapter_head : Ref[V] = Ref(undef())
 ///|
 fn continue_design(doc : V) -> V {
   promise(() => {
-    let group_4359 : V = doc
-    let log : V = prop(group_4359, "log")
-    let state : V = prop(group_4359, "state")
+    let group_5666 : V = doc
+    let log : V = prop(group_5666, "log")
+    let state : V = prop(group_5666, "state")
     let chapters : V = coalesce(prop(log, "chapters"), () => sequence([]))
     @host.checked(() => {
-      invoke(prop(prop(api_bindings, "dependency_1"), "expect"), [
+      invoke(prop(prop(api_bindings, "dependency_2"), "expect"), [
         then_value(v(scalar(prop(log, "changes"), "length") > 0.0), () => {
           v(scalar(chapters, "length") < 32.0)
         }),
@@ -438,7 +604,7 @@ fn continue_design(doc : V) -> V {
     })
     |> ignore
     let previous : V = wait(() => {
-      invoke(prop(prop(api_bindings, "dependency_1"), "digest"), [
+      invoke(prop(prop(api_bindings, "dependency_2"), "digest"), [
         call(global_value("JSON"), "stringify", [log]),
       ])
     })
@@ -453,7 +619,23 @@ fn continue_design(doc : V) -> V {
             obj([]),
             log,
             obj([
-              ("schema", prop(prop(api_bindings, "dependency_1"), "INTENT")),
+              (
+                "schema",
+                if truthy(
+                    call(
+                      sequence([
+                        prop(prop(api_bindings, "dependency_0"), "STUDIO"),
+                        prop(prop(api_bindings, "dependency_2"), "RELATIONS"),
+                      ]),
+                      "includes",
+                      [prop(log, "schema")],
+                    ),
+                  ) {
+                  prop(log, "schema")
+                } else {
+                  prop(prop(api_bindings, "dependency_2"), "INTENT")
+                },
+              ),
               ("head", head),
               ("changes", sequence([])),
               (
@@ -488,14 +670,14 @@ fn continue_design(doc : V) -> V {
 fn revise(doc : V, actions : V, parent : V) -> V {
   promise(() => {
     @host.checked(() => {
-      invoke(prop(prop(api_bindings, "dependency_1"), "expect"), [
+      invoke(prop(prop(api_bindings, "dependency_2"), "expect"), [
         v(same(prop(prop(doc, "log"), "head"), parent)),
         v("Stale design. Reopen the current revision."),
       ])
     })
     |> ignore
     @host.checked(() => {
-      invoke(prop(prop(api_bindings, "dependency_1"), "expect"), [
+      invoke(prop(prop(api_bindings, "dependency_2"), "expect"), [
         v(scalar(prop(prop(doc, "log"), "changes"), "length") < 128.0),
         v("Revision limit reached. Start a chapter in Changes."),
       ])
@@ -518,49 +700,7 @@ fn revise(doc : V, actions : V, parent : V) -> V {
             obj([]),
             prop(doc, "log"),
             obj([]),
-            if truthy(call(copy, "some", [needs_intent.val])) {
-              obj([
-                ("schema", prop(prop(api_bindings, "dependency_1"), "INTENT")),
-                (
-                  "observations",
-                  coalesce(prop(prop(doc, "log"), "observations"), () => {
-                    sequence([])
-                  }),
-                ),
-                (
-                  "chapters",
-                  coalesce(prop(prop(doc, "log"), "chapters"), () => {
-                    sequence([])
-                  }),
-                ),
-              ])
-            } else if truthy(
-                fallback(
-                  call(copy, "every", [
-                    prop(prop(api_bindings, "dependency_1"), "legacy"),
-                  ]),
-                  () => {
-                    v(
-                      same(
-                        prop(prop(doc, "log"), "schema"),
-                        prop(prop(api_bindings, "dependency_1"), "INTENT"),
-                      ),
-                    )
-                  },
-                ),
-              ) {
-              obj([])
-            } else {
-              obj([
-                ("schema", prop(prop(api_bindings, "dependency_1"), "REVIEW")),
-                (
-                  "observations",
-                  coalesce(prop(prop(doc, "log"), "observations"), () => {
-                    sequence([])
-                  }),
-                ),
-              ])
-            },
+            envelope(prop(doc, "log"), copy),
             obj([
               ("head", head),
               (
@@ -593,7 +733,7 @@ fn revise(doc : V, actions : V, parent : V) -> V {
 ///|
 fn restore(doc : V, arg_1 : V) -> V {
   let count : V = default_value(arg_1, () => v(0))
-  invoke(prop(prop(api_bindings, "dependency_1"), "expect"), [
+  invoke(prop(prop(api_bindings, "dependency_2"), "expect"), [
     then_value(
       then_value(call(global_value("Number"), "isInteger", [count]), () => {
         v(number(count) >= 0.0)
@@ -641,9 +781,16 @@ pub fn initialize(bindings : V) -> V {
   ignore(merge([api_bindings, bindings]))
   encoder.val = make(global_value("TextEncoder"), [])
   next_hash.val = v(fn(parent : V, actions : V) -> V {
-    return invoke(prop(prop(api_bindings, "dependency_1"), "digest"), [
+    return invoke(prop(prop(api_bindings, "dependency_2"), "digest"), [
       call(global_value("JSON"), "stringify", [sequence([parent, actions])]),
     ])
+  })
+  needs_relations.val = v(fn(a : V) -> V {
+    return call(
+      sequence([v("balance"), v("removeBalance"), v("trialChoice")]),
+      "includes",
+      [prop(a, "kind")],
+    )
   })
   needs_intent.val = v(fn(a : V) -> V {
     return fallback(v(same(prop(a, "kind"), v("range"))), () => {
@@ -651,35 +798,36 @@ pub fn initialize(bindings : V) -> V {
     })
   })
   chapter_head.val = v(fn(parent : V, ids : V, previous : V) -> V {
-    return invoke(prop(prop(api_bindings, "dependency_1"), "digest"), [
+    return invoke(prop(prop(api_bindings, "dependency_2"), "digest"), [
       call(global_value("JSON"), "stringify", [
         sequence([v("continue-v1"), parent, ids, previous]),
       ]),
     ])
   })
   obj([
-    ("BATCH", prop(prop(api_bindings, "dependency_2"), "BATCH")),
-    ("ASSEMBLY", prop(prop(api_bindings, "dependency_2"), "ASSEMBLY")),
-    ("RECIPE", prop(prop(api_bindings, "dependency_2"), "RECIPE")),
-    ("SCENE", prop(prop(api_bindings, "dependency_2"), "SCENE")),
-    ("BUILDING", prop(prop(api_bindings, "dependency_2"), "BUILDING")),
-    ("DESIGN", prop(prop(api_bindings, "dependency_2"), "DESIGN")),
-    ("REVIEW", prop(prop(api_bindings, "dependency_2"), "REVIEW")),
-    ("INTENT", prop(prop(api_bindings, "dependency_2"), "INTENT")),
-    ("definitions", prop(prop(api_bindings, "dependency_2"), "definitions")),
-    ("occurrence", prop(prop(api_bindings, "dependency_2"), "occurrence")),
-    ("parameters", prop(prop(api_bindings, "dependency_2"), "parameters")),
-    ("proposal", prop(prop(api_bindings, "dependency_2"), "proposal")),
-    ("impacts", prop(prop(api_bindings, "dependency_2"), "impacts")),
+    ("BATCH", prop(prop(api_bindings, "dependency_3"), "BATCH")),
+    ("ASSEMBLY", prop(prop(api_bindings, "dependency_3"), "ASSEMBLY")),
+    ("RECIPE", prop(prop(api_bindings, "dependency_3"), "RECIPE")),
+    ("SCENE", prop(prop(api_bindings, "dependency_3"), "SCENE")),
+    ("BUILDING", prop(prop(api_bindings, "dependency_3"), "BUILDING")),
+    ("DESIGN", prop(prop(api_bindings, "dependency_3"), "DESIGN")),
+    ("REVIEW", prop(prop(api_bindings, "dependency_3"), "REVIEW")),
+    ("INTENT", prop(prop(api_bindings, "dependency_3"), "INTENT")),
+    ("RELATIONS", prop(prop(api_bindings, "dependency_3"), "RELATIONS")),
+    ("definitions", prop(prop(api_bindings, "dependency_3"), "definitions")),
+    ("occurrence", prop(prop(api_bindings, "dependency_3"), "occurrence")),
+    ("parameters", prop(prop(api_bindings, "dependency_3"), "parameters")),
+    ("proposal", prop(prop(api_bindings, "dependency_3"), "proposal")),
+    ("impacts", prop(prop(api_bindings, "dependency_3"), "impacts")),
     (
       "affectedChecks",
-      prop(prop(api_bindings, "dependency_2"), "affectedChecks"),
+      prop(prop(api_bindings, "dependency_3"), "affectedChecks"),
     ),
-    ("checkKey", prop(prop(api_bindings, "dependency_2"), "checkKey")),
-    ("surface", prop(prop(api_bindings, "dependency_2"), "surface")),
-    ("kind", prop(prop(api_bindings, "dependency_2"), "kind")),
-    ("keys", prop(prop(api_bindings, "dependency_2"), "keys")),
-    ("digest", prop(prop(api_bindings, "dependency_2"), "digest")),
+    ("checkKey", prop(prop(api_bindings, "dependency_3"), "checkKey")),
+    ("surface", prop(prop(api_bindings, "dependency_3"), "surface")),
+    ("kind", prop(prop(api_bindings, "dependency_3"), "kind")),
+    ("keys", prop(prop(api_bindings, "dependency_3"), "keys")),
+    ("digest", prop(prop(api_bindings, "dependency_3"), "digest")),
     ("openDesign", v(open_design)),
     ("continueDesign", v(continue_design)),
     ("revise", v(revise)),
