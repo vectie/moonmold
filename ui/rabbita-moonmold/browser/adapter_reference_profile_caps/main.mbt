@@ -21,7 +21,6 @@ using @host {
   entries,
   spread,
   fallback,
-  coalesce,
   then_value,
   default_value,
   scalar,
@@ -525,12 +524,24 @@ fn clear_diagonal(a : V, b : V, points : V, edges : V, epsilon : V) -> V {
 fn verify_caps(
   points : V,
   outer : V,
-  hole : V,
+  holes : V,
   caps : V,
   epsilon : V,
   area : V,
 ) -> V {
-  if truthy(v(!same(prop(caps, "length"), prop(points, "length")))) {
+  if truthy(
+      v(
+        !same(
+          prop(caps, "length"),
+          v(
+            number(
+              combine(prop(points, "length"), v(2.0 * scalar(holes, "length"))),
+            ) -
+            2.0,
+          ),
+        ),
+      ),
+    ) {
     return v(false)
   }
   let edges : V = make(global_value("Map"), [])
@@ -542,11 +553,11 @@ fn verify_caps(
     )
   })
   let mut actual_area : V = v(0)
-  for element_4527 in entries(caps) {
-    let group_4527 : V = element_4527
-    let a : V = opt(group_4527, "0")
-    let b : V = opt(group_4527, "1")
-    let c : V = opt(group_4527, "2")
+  for element_4551 in entries(caps) {
+    let group_4551 : V = element_4551
+    let a : V = opt(group_4551, "0")
+    let b : V = opt(group_4551, "1")
+    let c : V = opt(group_4551, "2")
     ({
       actual_area = combine(
         actual_area,
@@ -584,7 +595,13 @@ fn verify_caps(
         fallback(
           v(!same(membership(center, points, outer, epsilon), v("inside"))),
           () => {
-            v(!same(membership(center, points, hole, epsilon), v("outside")))
+            call(holes, "some", [
+              v(fn(hole : V) -> V {
+                return v(
+                  !same(membership(center, points, hole, epsilon), v("outside")),
+                )
+              }),
+            ])
           },
         ),
       ) {
@@ -605,7 +622,15 @@ fn verify_caps(
     }
   }
   let boundary : V = make(global_value("Map"), [])
-  for ring in entries(sequence([outer, hole])) {
+  for
+    ring in entries(
+      sequence(
+        spread([
+          sequence([outer]),
+          v(call(global_value("Array"), "from", [holes])),
+        ]).cast(),
+      ),
+    ) {
     for i = v(0)
         truthy(v(number(i) < scalar(ring, "length")))
         i = v(number(i) + 1.0) {
@@ -623,10 +648,10 @@ fn verify_caps(
       |> ignore
     }
   }
-  for element_5217 in entries(edges) {
-    let group_5217 : V = element_5217
-    let id : V = opt(group_5217, "0")
-    let uses : V = opt(group_5217, "1")
+  for element_5271 in entries(edges) {
+    let group_5271 : V = element_5271
+    let id : V = opt(group_5271, "0")
+    let uses : V = opt(group_5271, "1")
     let edge : V = call(boundary, "get", [id])
     if truthy(
         if truthy(edge) {
@@ -685,9 +710,9 @@ fn verify_caps(
   if truthy(
       call(unique_edges, "some", [
         v(fn(arg_0 : V, i : V) -> V {
-          let group_5614 : V = arg_0
-          let a : V = opt(group_5614, "0")
-          let b : V = opt(group_5614, "1")
+          let group_5668 : V = arg_0
+          let a : V = opt(group_5668, "0")
+          let b : V = opt(group_5668, "1")
           return v(
             !truthy(
               clear_diagonal(
@@ -713,16 +738,23 @@ fn verify_caps(
 }
 
 ///|
-fn triangulate_reference_profile(outer_points : V, arg_1 : V) -> V {
+fn triangulate_reference_profile(outer_points : V, arg_1 : V, arg_2 : V) -> V {
   let hole_points : V = default_value(arg_1, () => absent)
+  let additional_holes : V = default_value(arg_2, () => sequence([]))
+  let input_holes : V = if truthy(hole_points) {
+    sequence(
+      spread([
+        sequence([hole_points]),
+        v(call(global_value("Array"), "from", [additional_holes])),
+      ]).cast(),
+    )
+  } else {
+    additional_holes
+  }
   let points : V = sequence(
     spread([
       v(call(global_value("Array"), "from", [outer_points])),
-      v(
-        call(global_value("Array"), "from", [
-          coalesce(hole_points, () => sequence([])),
-        ]),
-      ),
+      v(call(global_value("Array"), "from", [call(input_holes, "flat", [])])),
     ]).cast(),
   )
   let span : V = call(
@@ -783,14 +815,29 @@ fn triangulate_reference_profile(outer_points : V, arg_1 : V) -> V {
   let outer : V = call(outer_points, "map", [
     v(fn(__value : V, i : V) -> V { return i }),
   ])
-  let hole : V = call(coalesce(hole_points, () => sequence([])), "map", [
-    v(fn(__value : V, i : V) -> V { return combine(i, prop(outer, "length")) }),
+  let mut next_index : V = prop(outer, "length")
+  let holes : V = call(input_holes, "map", [
+    v(fn(ring : V) -> V {
+      return call(ring, "map", [
+        v(fn() -> V {
+          return {
+            let prior = next_index
+            ({
+              next_index = combine(next_index, v(1))
+              next_index
+            })
+            |> ignore
+            prior
+          }
+        }),
+      ])
+    }),
   ])
   let outer_area : V = validate_ring(points, outer, epsilon, v("Outer"))
   if truthy(v(number(outer_area) < 0.0)) {
     call(outer, "reverse", []) |> ignore
   }
-  if truthy(v(!truthy(prop(hole, "length")))) {
+  if truthy(v(!truthy(prop(holes, "length")))) {
     let caps : V = clip_ears(points, outer, epsilon)
     if truthy(v(!truthy(caps))) {
       invoke(reject.val, [
@@ -806,14 +853,23 @@ fn triangulate_reference_profile(outer_points : V, arg_1 : V) -> V {
       ("caps", caps),
       ("outerArea", outer_area),
       ("holeArea", v(0)),
+      ("holeAreas", sequence([])),
       ("area", v(number(call(global_value("Math"), "abs", [outer_area])) / 2.0)),
     ])
   }
-  let hole_area : V = validate_ring(points, hole, epsilon, v("Cutout"))
-  if truthy(v(number(hole_area) > 0.0)) {
-    call(hole, "reverse", []) |> ignore
-  }
-  let boundary : V = call(sequence([outer, hole]), "flatMap", [
+  let hole_areas : V = call(holes, "map", [
+    v(fn(hole : V) -> V {
+      let signed : V = validate_ring(points, hole, epsilon, v("Cutout"))
+      if truthy(v(number(signed) > 0.0)) {
+        call(hole, "reverse", []) |> ignore
+      }
+      return signed
+    }),
+  ])
+  let rings : V = sequence(
+    spread([sequence([outer]), v(call(global_value("Array"), "from", [holes]))]).cast(),
+  )
+  let edges : V = call(rings, "map", [
     v(fn(ring : V) -> V {
       return call(ring, "map", [
         v(fn(a : V, i : V) -> V {
@@ -828,61 +884,101 @@ fn triangulate_reference_profile(outer_points : V, arg_1 : V) -> V {
       ])
     }),
   ])
-  for a in entries(outer) {
-    for b in entries(hole) {
-      let next_a : V = lookup(
-        outer,
-        v(
-          number(combine(call(outer, "indexOf", [a]), v(1))).mod(
-            scalar(outer, "length"),
-          ),
-        ),
-      )
-      let next_b : V = lookup(
-        hole,
-        v(
-          number(combine(call(hole, "indexOf", [b]), v(1))).mod(
-            scalar(hole, "length"),
-          ),
-        ),
-      )
+  for element_7352 in entries(call(holes, "entries", [])) {
+    let group_7352 : V = element_7352
+    let i : V = opt(group_7352, "0")
+    let hole : V = opt(group_7352, "1")
+    if truthy(
+        call(hole, "some", [
+          v(fn(j : V) -> V {
+            return v(
+              !same(
+                membership(lookup(points, j), points, outer, epsilon),
+                v("inside"),
+              ),
+            )
+          }),
+        ]),
+      ) {
+      invoke(reject.val, [v("Cutout must be strictly inside the outer profile")])
+      |> ignore
+    }
+    for j = v(0); truthy(v(number(j) <= number(i))); j = v(number(j) + 1.0) {
       if truthy(
-          intersects(
-            lookup(points, a),
-            lookup(points, next_a),
-            lookup(points, b),
-            lookup(points, next_b),
-            epsilon,
-          ),
+          call(lookup(edges, combine(i, v(1))), "some", [
+            v(fn(arg_0 : V) -> V {
+              let group_7592 : V = arg_0
+              let a : V = opt(group_7592, "0")
+              let b : V = opt(group_7592, "1")
+              return call(lookup(edges, j), "some", [
+                v(fn(arg_0 : V) -> V {
+                  let group_7618 : V = arg_0
+                  let c : V = opt(group_7618, "0")
+                  let d : V = opt(group_7618, "1")
+                  return intersects(
+                    lookup(points, a),
+                    lookup(points, b),
+                    lookup(points, c),
+                    lookup(points, d),
+                    epsilon,
+                  )
+                }),
+              ])
+            }),
+          ]),
         ) {
         invoke(reject.val, [
           v(
-            "Cutout must be strictly inside the outer profile: rings intersect, touch or are numerically ambiguous",
+            "Cutout must be strictly inside the outer profile and disjoint: rings intersect, touch or are numerically ambiguous",
           ),
         ])
         |> ignore
       }
+      if truthy(
+          then_value(v(number(j) > 0.0), () => {
+            fallback(
+              v(
+                !same(
+                  membership(
+                    lookup(points, lookup(hole, v(0))),
+                    points,
+                    lookup(rings, j),
+                    epsilon,
+                  ),
+                  v("outside"),
+                ),
+              ),
+              () => {
+                v(
+                  !same(
+                    membership(
+                      lookup(points, lookup(lookup(rings, j), v(0))),
+                      points,
+                      hole,
+                      epsilon,
+                    ),
+                    v("outside"),
+                  ),
+                )
+              },
+            )
+          }),
+        ) {
+        invoke(reject.val, [v("Nested cutouts are unsupported")]) |> ignore
+      }
     }
-  }
-  if truthy(
-      call(hole, "some", [
-        v(fn(i : V) -> V {
-          return v(
-            !same(
-              membership(lookup(points, i), points, outer, epsilon),
-              v("inside"),
-            ),
-          )
-        }),
-      ]),
-    ) {
-    invoke(reject.val, [v("Cutout must be strictly inside the outer profile")])
-    |> ignore
   }
   let area : V = v(
     (
       number(call(global_value("Math"), "abs", [outer_area])) -
-      number(call(global_value("Math"), "abs", [hole_area]))
+      number(
+        call(hole_areas, "reduce", [
+          v(fn(total : V, value : V) -> V {
+            return combine(total, call(global_value("Math"), "abs", [value]))
+          }),
+          v(0),
+        ]),
+      )
     ) /
     2.0,
   )
@@ -892,131 +988,191 @@ fn triangulate_reference_profile(outer_points : V, arg_1 : V) -> V {
     ])
     |> ignore
   }
-  let candidates : V = call(outer, "flatMap", [
-    v(fn(a : V, oi : V) -> V {
-      return call(hole, "map", [
-        v(fn(b : V, hi : V) -> V {
-          return obj([
-            ("a", a),
-            ("b", b),
-            ("oi", oi),
-            ("hi", hi),
-            (
-              "distance",
-              call(global_value("Math"), "hypot", [
-                v(
-                  number(lookup(lookup(points, a), v(0))) -
-                  number(lookup(lookup(points, b), v(0))),
-                ),
-                v(
-                  number(lookup(lookup(points, a), v(1))) -
-                  number(lookup(lookup(points, b), v(1))),
-                ),
-              ]),
-            ),
-          ])
-        }),
-      ])
-    }),
-  ])
-  call(candidates, "sort", [
-    v(fn(a : V, b : V) -> V {
-      return fallback(
-        fallback(v(number(prop(a, "distance")) - number(prop(b, "distance"))), () => {
-          v(scalar(a, "a") - scalar(b, "a"))
-        }),
-        () => v(scalar(a, "b") - scalar(b, "b")),
-      )
-    }),
-  ])
-  |> ignore
-  let mut attempts : V = v(0)
-  for element_8133 in entries(candidates) {
-    let group_8133 : V = element_8133
-    let a : V = prop(group_8133, "a")
-    let b : V = prop(group_8133, "b")
-    let oi : V = prop(group_8133, "oi")
-    let hi : V = prop(group_8133, "hi")
-    if truthy(v(!truthy(clear_diagonal(a, b, points, boundary, epsilon)))) {
-      continue
+  let boundary : V = call(edges, "flat", [])
+  let mut budget : V = if truthy(v(same(prop(holes, "length"), v(1)))) {
+    v(8)
+  } else {
+    v(96)
+  }
+  fn bridge(index : V, traversal : V, used : V, bridges : V) -> V {
+    if truthy(v(same(index, prop(holes, "length")))) {
+      let caps : V = clip_ears(points, traversal, epsilon)
+      return if truthy(
+          then_value(caps, () => {
+            verify_caps(points, outer, holes, caps, epsilon, area)
+          }),
+        ) {
+        caps
+      } else {
+        absent
+      }
     }
-    let middle : V = call(sequence([v(0), v(1)]), "map", [
-      v(fn(axis : V) -> V {
-        return v(
-          number(
-            combine(
-              lookup(lookup(points, a), axis),
-              lookup(lookup(points, b), axis),
-            ),
-          ) /
-          2.0,
+    let hole : V = lookup(holes, index)
+    let barriers : V = sequence(
+      spread([
+        v(call(global_value("Array"), "from", [boundary])),
+        v(call(global_value("Array"), "from", [bridges])),
+      ]).cast(),
+    )
+    let candidates : V = call(traversal, "flatMap", [
+      v(fn(a : V, oi : V) -> V {
+        return if truthy(call(used, "has", [a])) {
+          sequence([])
+        } else {
+          call(hole, "map", [
+            v(fn(b : V, hi : V) -> V {
+              return obj([
+                ("a", a),
+                ("b", b),
+                ("oi", oi),
+                ("hi", hi),
+                (
+                  "distance",
+                  call(global_value("Math"), "hypot", [
+                    v(
+                      number(lookup(lookup(points, a), v(0))) -
+                      number(lookup(lookup(points, b), v(0))),
+                    ),
+                    v(
+                      number(lookup(lookup(points, a), v(1))) -
+                      number(lookup(lookup(points, b), v(1))),
+                    ),
+                  ]),
+                ),
+              ])
+            }),
+          ])
+        }
+      }),
+    ])
+    call(candidates, "sort", [
+      v(fn(a : V, b : V) -> V {
+        return fallback(
+          fallback(
+            v(number(prop(a, "distance")) - number(prop(b, "distance"))),
+            () => v(scalar(a, "a") - scalar(b, "a")),
+          ),
+          () => v(scalar(a, "b") - scalar(b, "b")),
         )
       }),
     ])
-    if truthy(
-        fallback(
-          v(!same(membership(middle, points, outer, epsilon), v("inside"))),
-          () => {
-            v(!same(membership(middle, points, hole, epsilon), v("outside")))
-          },
-        ),
-      ) {
-      continue
-    }
-    if truthy(
-        v(
-          same(
-            {
-              let prior = attempts
-              ({
-                attempts = combine(attempts, v(1))
-                attempts
-              })
-              |> ignore
-              prior
-            },
-            v(8),
-          ),
-        ),
-      ) {
-      break
-    }
-    let bridged : V = sequence(
-      spread([
-        v(
-          call(global_value("Array"), "from", [
-            call(outer, "slice", [v(0), combine(oi, v(1))]),
-          ]),
-        ),
-        v(call(global_value("Array"), "from", [call(hole, "slice", [hi])])),
-        v(
-          call(global_value("Array"), "from", [
-            call(hole, "slice", [v(0), combine(hi, v(1))]),
-          ]),
-        ),
-        sequence([a]),
-        v(
-          call(global_value("Array"), "from", [
-            call(outer, "slice", [combine(oi, v(1))]),
-          ]),
-        ),
-      ]).cast(),
-    )
-    let caps : V = clip_ears(points, bridged, epsilon)
-    if truthy(
-        then_value(caps, () => {
-          verify_caps(points, outer, hole, caps, epsilon, area)
+    |> ignore
+    for element_8947 in entries(candidates) {
+      let group_8947 : V = element_8947
+      let a : V = prop(group_8947, "a")
+      let b : V = prop(group_8947, "b")
+      let oi : V = prop(group_8947, "oi")
+      let hi : V = prop(group_8947, "hi")
+      if truthy(v(number(budget) <= 0.0)) {
+        return absent
+      }
+      if truthy(v(!truthy(clear_diagonal(a, b, points, barriers, epsilon)))) {
+        continue
+      }
+      let middle : V = call(sequence([v(0), v(1)]), "map", [
+        v(fn(axis : V) -> V {
+          return v(
+            number(
+              combine(
+                lookup(lookup(points, a), axis),
+                lookup(lookup(points, b), axis),
+              ),
+            ) /
+            2.0,
+          )
         }),
-      ) {
-      return obj([
-        ("points", points),
-        ("rings", sequence([outer, hole])),
-        ("caps", caps),
-        ("outerArea", outer_area),
-        ("holeArea", hole_area),
-        ("area", area),
       ])
+      if truthy(
+          fallback(
+            v(!same(membership(middle, points, outer, epsilon), v("inside"))),
+            () => {
+              call(holes, "some", [
+                v(fn(ring : V) -> V {
+                  return v(
+                    !same(
+                      membership(middle, points, ring, epsilon),
+                      v("outside"),
+                    ),
+                  )
+                }),
+              ])
+            },
+          ),
+        ) {
+        continue
+      }
+      ({
+        let prior = budget
+        ({
+          budget = v(number(budget) - number(v(1)))
+          budget
+        })
+        |> ignore
+        prior
+      })
+      |> ignore
+      let bridged : V = sequence(
+        spread([
+          v(
+            call(global_value("Array"), "from", [
+              call(traversal, "slice", [v(0), combine(oi, v(1))]),
+            ]),
+          ),
+          v(call(global_value("Array"), "from", [call(hole, "slice", [hi])])),
+          v(
+            call(global_value("Array"), "from", [
+              call(hole, "slice", [v(0), combine(hi, v(1))]),
+            ]),
+          ),
+          sequence([a]),
+          v(
+            call(global_value("Array"), "from", [
+              call(traversal, "slice", [combine(oi, v(1))]),
+            ]),
+          ),
+        ]).cast(),
+      )
+      let caps : V = bridge(
+        combine(index, v(1)),
+        bridged,
+        make(global_value("Set"), [
+          sequence(
+            spread([
+              v(call(global_value("Array"), "from", [used])),
+              sequence([a]),
+              sequence([b]),
+            ]).cast(),
+          ),
+        ]),
+        sequence(
+          spread([
+            v(call(global_value("Array"), "from", [bridges])),
+            sequence([sequence([a, b])]),
+          ]).cast(),
+        ),
+      )
+      if truthy(caps) {
+        return caps
+      }
     }
+    return absent
+  }
+  let caps : V = bridge(
+    v(0),
+    outer,
+    make(global_value("Set"), []),
+    sequence([]),
+  )
+  if truthy(caps) {
+    return obj([
+      ("points", points),
+      ("rings", rings),
+      ("caps", caps),
+      ("outerArea", outer_area),
+      ("holeArea", lookup(hole_areas, v(0))),
+      ("holeAreas", hole_areas),
+      ("area", area),
+    ])
   }
   invoke(reject.val, [
     v(

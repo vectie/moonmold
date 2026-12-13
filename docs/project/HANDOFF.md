@@ -205,6 +205,15 @@
   cache and exchange portable JSON. Keep CAD output out of MoonLink. This adds
   no robot execution, Blender claims or fabrication authority to old adapters.
 
+## Console plate profiles
+
+- The v3 extrusion CLI accepts disjoint through cutouts. The v1 and v2 recipe
+  formats remain available. Retain the v3 recipes with the assembled layout
+  because layout export bakes the triangulations into reference meshes.
+- Seam or partial depth slots require separate pieces with positioned profiles.
+  Reference layouts and their mesh-separation reports give nominal geometry
+  checks. Print tolerances and wiring still need first-article measurements.
+
 ## Model workspace and 3D preview
 
 - The legacy reference-layout page exposed every specialist operation as a

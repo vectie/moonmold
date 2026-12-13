@@ -25,7 +25,6 @@ using @host {
   fallback,
   coalesce,
   then_value,
-  optional_method,
   wait,
   promise,
   scalar,
@@ -110,31 +109,45 @@ fn oracle(result_value : V, expected_area : V, expected_height : V) -> V {
       ])
     }),
   ])
-  let hole : V = optional_method(prop(recipe, "cutout"), "map", [
-    v(fn(p : V) -> V {
-      return call(p, "map", [
-        v(fn(n : V) -> V { return v(number(n) * number(factor)) }),
-      ])
+  let holes : V = call(
+    coalesce(prop(recipe, "cutouts"), () => {
+      if truthy(prop(recipe, "cutout")) {
+        sequence([prop(recipe, "cutout")])
+      } else {
+        sequence([])
+      }
     }),
-  ])
+    "map",
+    [
+      v(fn(ring : V) -> V {
+        return call(ring, "map", [
+          v(fn(p : V) -> V {
+            return call(p, "map", [
+              v(fn(n : V) -> V { return v(number(n) * number(factor)) }),
+            ])
+          }),
+        ])
+      }),
+    ],
+  )
   let edges : V = make(global_value("Map"), [])
   let mut top : V = v(0)
   let mut bottom : V = v(0)
   let mut volume : V = v(0)
   let mut inner_wall_triangles : V = v(0)
   for
-    element_2236 in entries(
+    element_2369 in entries(
       call(prop(result_value, "triangles"), "entries", []),
     ) {
-    let group_2236 : V = element_2236
-    let index : V = opt(group_2236, "0")
-    let face : V = opt(group_2236, "1")
-    let group_2293 : V = call(face, "map", [
+    let group_2369 : V = element_2369
+    let index : V = opt(group_2369, "0")
+    let face : V = opt(group_2369, "1")
+    let group_2426 : V = call(face, "map", [
       v(fn(i : V) -> V { return lookup(prop(result_value, "vertices"), i) }),
     ])
-    let a : V = opt(group_2293, "0")
-    let b : V = opt(group_2293, "1")
-    let c : V = opt(group_2293, "2")
+    let a : V = opt(group_2426, "0")
+    let b : V = opt(group_2426, "1")
+    let c : V = opt(group_2426, "2")
     let normal : V = invoke(cross.val, [
       call(b, "map", [
         v(fn(n : V, i : V) -> V { return v(number(n) - number(lookup(a, i))) }),
@@ -250,23 +263,23 @@ fn oracle(result_value : V, expected_area : V, expected_height : V) -> V {
         v("cap lies inside outer outline"),
       ])
       |> ignore
-      if truthy(hole) {
-        call(prop(prop(api_bindings, "dependency_0"), "default"), "ok", [
-          v(!truthy(inside(center, hole))),
-          v("cap never fills the opening"),
-        ])
-        |> ignore
-      }
+      call(prop(prop(api_bindings, "dependency_0"), "default"), "ok", [
+        call(holes, "every", [
+          v(fn(hole : V) -> V { return v(!truthy(inside(center, hole))) }),
+        ]),
+        v("cap never fills an opening"),
+      ])
+      |> ignore
     } else {
       call(prop(prop(api_bindings, "dependency_0"), "default"), "ok", [
         v(same(lookup(normal, v(2)), v(0))),
       ])
       |> ignore
-      let group_3222 : V = call(prop(lineage, "profile_edge"), "map", [
+      let group_3365 : V = call(prop(lineage, "profile_edge"), "map", [
         v(fn(i : V) -> V { return lookup(prop(result_value, "vertices"), i) }),
       ])
-      let start : V = opt(group_3222, "0")
-      let end : V = opt(group_3222, "1")
+      let start : V = opt(group_3365, "0")
+      let end : V = opt(group_3365, "1")
       call(prop(prop(api_bindings, "dependency_0"), "default"), "ok", [
         v(
           number(lookup(normal, v(0))) *
@@ -328,7 +341,12 @@ fn oracle(result_value : V, expected_area : V, expected_height : V) -> V {
   |> ignore
   call(prop(prop(api_bindings, "dependency_0"), "default"), "equal", [
     inner_wall_triangles,
-    v(number(coalesce(opt(hole, "length"), () => v(0))) * 2.0),
+    call(holes, "reduce", [
+      v(fn(total : V, hole : V) -> V {
+        return combine(total, v(scalar(hole, "length") * 2.0))
+      }),
+      v(0),
+    ]),
   ])
   |> ignore
   invoke(near.val, [
@@ -343,12 +361,7 @@ fn oracle(result_value : V, expected_area : V, expected_height : V) -> V {
       ),
       prop(result_value, "triangle_count"),
     ),
-    if truthy(hole) {
-      v(0)
-    } else {
-      v(2)
-    },
-    v("one through opening has Euler characteristic zero"),
+    v(2.0 - scalar(holes, "length") * 2.0),
   ])
   |> ignore
   undef()
@@ -440,6 +453,278 @@ pub fn initialize(bindings : V) -> V {
         ),
       ])
     })
+    @host.checked(() => {
+      invoke(prop(prop(api_bindings, "dependency_1"), "default"), [
+        v(
+          "v3 exports a closed plate with separately editable openings and exact cutout areas",
+        ),
+        v(fn() -> V {
+          let group_4389 : V = plate.val
+          let _cutout : V = prop(group_4389, "cutout")
+          let base : V = without(group_4389, ["cutout"])
+          let cutouts : V = sequence([
+            sequence([
+              sequence([v(2), v(2)]),
+              sequence([v(8), v(2)]),
+              sequence([v(8), v(5)]),
+              sequence([v(2), v(5)]),
+            ]),
+            sequence([
+              sequence([v(12), v(17)]),
+              sequence([v(19), v(17)]),
+              sequence([v(19), v(23)]),
+              sequence([v(12), v(23)]),
+            ]),
+            sequence([
+              sequence([v(25), v(5)]),
+              sequence([v(35), v(5)]),
+              sequence([v(35), v(20)]),
+              sequence([v(25), v(20)]),
+            ]),
+          ])
+          let input : V = merge([
+            obj([]),
+            base,
+            obj([
+              (
+                "contract_id",
+                prop(
+                  prop(api_bindings, "dependency_7"),
+                  "EXTRUSION_MULTI_CUTOUT_CONTRACT",
+                ),
+              ),
+              ("cutouts", cutouts),
+            ]),
+          ])
+          let result_value : V = invoke(
+            prop(prop(api_bindings, "dependency_7"), "extrudeReferenceProfile"),
+            [input],
+          )
+          oracle(result_value, v(990), v(8)) |> ignore
+          call(
+            prop(prop(api_bindings, "dependency_0"), "default"),
+            "deepEqual",
+            [
+              prop(prop(result_value, "extrusion"), "cutout_areas_mm2"),
+              sequence([v(18), v(42), v(150)]),
+            ],
+          )
+          |> ignore
+          call(
+            prop(prop(api_bindings, "dependency_0"), "default"),
+            "deepEqual",
+            [
+              call(global_value("JSON"), "parse", [
+                prop(prop(result_value, "exports"), "recipe"),
+              ]),
+              input,
+            ],
+          )
+          |> ignore
+          for
+            bad in entries(
+              sequence([
+                lookup(cutouts, v(0)),
+                sequence([
+                  sequence([v(3), v(3)]),
+                  sequence([v(4), v(3)]),
+                  sequence([v(4), v(4)]),
+                  sequence([v(3), v(4)]),
+                ]),
+                sequence([
+                  sequence([v(0), v(3)]),
+                  sequence([v(4), v(3)]),
+                  sequence([v(4), v(4)]),
+                  sequence([v(0), v(4)]),
+                ]),
+              ]),
+            ) {
+            call(
+              prop(prop(api_bindings, "dependency_0"), "default"),
+              "throws",
+              [
+                v(fn() -> V {
+                  return invoke(
+                    prop(
+                      prop(api_bindings, "dependency_7"),
+                      "extrudeReferenceProfile",
+                    ),
+                    [
+                      merge([
+                        obj([]),
+                        input,
+                        obj([
+                          (
+                            "cutouts",
+                            sequence(
+                              spread([
+                                v(
+                                  call(global_value("Array"), "from", [cutouts]),
+                                ),
+                                sequence([bad]),
+                              ]).cast(),
+                            ),
+                          ),
+                        ]),
+                      ]),
+                    ],
+                  )
+                }),
+                make(global_value("RegExp"), [
+                  v("disjoint|Nested|strictly inside"),
+                  v(""),
+                ]),
+              ],
+            )
+            |> ignore
+          }
+          undef()
+        }),
+      ])
+    })
+    |> ignore
+    @host.checked(() => {
+      invoke(prop(prop(api_bindings, "dependency_1"), "default"), [
+        v(
+          "v4 produces one closed shell and the exact volume of a retaining shoulder",
+        ),
+        v(fn() -> V {
+          let recipe : V = obj([
+            (
+              "contract_id",
+              prop(
+                prop(api_bindings, "dependency_7"),
+                "EXTRUSION_SHOULDER_CONTRACT",
+              ),
+            ),
+            ("name", v("shouldered-test")),
+            ("coordinate_frame", v("xy-z-up")),
+            ("units", v("mm")),
+            ("height", v(5)),
+            ("shoulder_height", v(1)),
+            (
+              "vertices",
+              sequence([
+                sequence([v(-5.0), v(-4.0)]),
+                sequence([v(5), v(-4.0)]),
+                sequence([v(5), v(4)]),
+                sequence([v(-5.0), v(4)]),
+              ]),
+            ),
+            (
+              "stem",
+              sequence([
+                sequence([v(-3.0), v(-2.0)]),
+                sequence([v(-3.0), v(2)]),
+                sequence([v(3), v(2)]),
+                sequence([v(3), v(-2.0)]),
+              ]),
+            ),
+          ])
+          let mesh : V = invoke(
+            prop(prop(api_bindings, "dependency_7"), "extrudeReferenceProfile"),
+            [recipe],
+          )
+          let report : V = invoke(
+            prop(prop(api_bindings, "dependency_11"), "measureReferenceVolume"),
+            [
+              obj([
+                ("layout", prop(mesh, "layout")),
+                ("instance_ids", sequence([prop(recipe, "name")])),
+              ]),
+            ],
+          )
+          call(prop(prop(api_bindings, "dependency_0"), "default"), "equal", [
+            prop(
+              prop(lookup(prop(report, "parts"), v(0)), "components"),
+              "length",
+            ),
+            v(1),
+          ])
+          |> ignore
+          call(
+            prop(prop(api_bindings, "dependency_0"), "default"),
+            "deepEqual",
+            [
+              call(
+                call(global_value("Object"), "values", [
+                  prop(lookup(prop(report, "parts"), v(0)), "topology"),
+                ]),
+                "slice",
+                [v(0), v(3)],
+              ),
+              sequence([v(0), v(0), v(0)]),
+            ],
+          )
+          |> ignore
+          invoke(near.val, [prop(report, "shell_sum_volume_mm3"), v(176)])
+          |> ignore
+          invoke(near.val, [
+            prop(prop(mesh, "extrusion"), "profile_volume_mm3"),
+            v(176),
+          ])
+          |> ignore
+          call(
+            prop(prop(api_bindings, "dependency_0"), "default"),
+            "deepEqual",
+            [
+              call(global_value("JSON"), "parse", [
+                prop(prop(mesh, "exports"), "recipe"),
+              ]),
+              recipe,
+            ],
+          )
+          |> ignore
+          call(prop(prop(api_bindings, "dependency_0"), "default"), "throws", [
+            v(fn() -> V {
+              return invoke(
+                prop(
+                  prop(api_bindings, "dependency_7"),
+                  "extrudeReferenceProfile",
+                ),
+                [merge([obj([]), recipe, obj([("shoulder_height", v(5))])])],
+              )
+            }),
+            make(global_value("RegExp"), [v("shoulder_height"), v("")]),
+          ])
+          |> ignore
+          call(prop(prop(api_bindings, "dependency_0"), "default"), "throws", [
+            v(fn() -> V {
+              return invoke(
+                prop(
+                  prop(api_bindings, "dependency_7"),
+                  "extrudeReferenceProfile",
+                ),
+                [
+                  merge([
+                    obj([]),
+                    recipe,
+                    obj([("stem", prop(recipe, "vertices"))]),
+                  ]),
+                ],
+              )
+            }),
+            make(global_value("RegExp"), [v("strictly inside"), v("")]),
+          ])
+          |> ignore
+          call(prop(prop(api_bindings, "dependency_0"), "default"), "throws", [
+            v(fn() -> V {
+              return invoke(
+                prop(
+                  prop(api_bindings, "dependency_7"),
+                  "extrudeReferenceProfile",
+                ),
+                [merge([obj([]), recipe, obj([("cutouts", sequence([]))])])],
+              )
+            }),
+            make(global_value("RegExp"), [v("Unexpected"), v("")]),
+          ])
+          |> ignore
+          undef()
+        }),
+      ])
+    })
+    |> ignore
     @host.checked(() => {
       invoke(prop(prop(api_bindings, "dependency_1"), "default"), [
         v(
@@ -742,7 +1027,7 @@ pub fn initialize(bindings : V) -> V {
         ),
         v(fn() -> V {
           for
-            element_6506 in entries(
+            element_8535 in entries(
               call(global_value("Object"), "entries", [
                 obj([
                   ("mm", v(1)),
@@ -752,9 +1037,9 @@ pub fn initialize(bindings : V) -> V {
                 ]),
               ]),
             ) {
-            let group_6506 : V = element_6506
-            let units : V = opt(group_6506, "0")
-            let factor : V = opt(group_6506, "1")
+            let group_8535 : V = element_8535
+            let units : V = opt(group_8535, "0")
+            let factor : V = opt(group_8535, "1")
             oracle(
               invoke(
                 prop(
@@ -771,9 +1056,9 @@ pub fn initialize(bindings : V) -> V {
           let translate : V = v(fn(ring : V) -> V {
             return call(ring, "map", [
               v(fn(arg_0 : V) -> V {
-                let group_6707 : V = arg_0
-                let x : V = opt(group_6707, "0")
-                let y : V = opt(group_6707, "1")
+                let group_8736 : V = arg_0
+                let x : V = opt(group_8736, "0")
+                let y : V = opt(group_8736, "1")
                 return sequence([combine(x, v(900000)), v(number(y) - 900000.0)])
               }),
             ])
@@ -987,9 +1272,9 @@ pub fn initialize(bindings : V) -> V {
           "v1 stays strict, while explicit v2 null removes the opening without losing version intent",
         ),
         v(fn() -> V {
-          let group_8243 : V = plate.val
-          let cutout : V = prop(group_8243, "cutout")
-          let rest : V = without(group_8243, ["cutout"])
+          let group_10272 : V = plate.val
+          let cutout : V = prop(group_10272, "cutout")
+          let rest : V = without(group_10272, ["cutout"])
           let v1 : V = merge([
             obj([]),
             rest,

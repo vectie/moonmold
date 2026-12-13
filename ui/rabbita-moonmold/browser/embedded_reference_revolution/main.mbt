@@ -65,6 +65,21 @@ fn controls() -> V {
 }
 
 ///|
+let collar_fields : Ref[V] = Ref(undef())
+
+///|
+fn collar_profile(outside : V, seat : V, bore : V, length : V, lip : V) -> V {
+  return sequence([
+    sequence([v(number(bore) / 2.0), v(0)]),
+    sequence([v(number(outside) / 2.0), v(0)]),
+    sequence([v(number(outside) / 2.0), length]),
+    sequence([v(number(seat) / 2.0), length]),
+    sequence([v(number(seat) / 2.0), lip]),
+    sequence([v(number(bore) / 2.0), lip]),
+  ])
+}
+
+///|
 fn fill(r : V) -> V {
   put(invoke(el.val, [v("name")]), "value", prop(r, "name")) |> ignore
   put(invoke(el.val, [v("units")]), "value", prop(r, "units")) |> ignore
@@ -80,6 +95,47 @@ fn fill(r : V) -> V {
     invoke(global_value("String"), [prop(r, "segments")]),
   )
   |> ignore
+  if truthy(v(same(prop(prop(r, "vertices"), "length"), v(6)))) {
+    let group_801 : V = prop(r, "vertices")
+    let base : V = opt(group_801, "0")
+    let outer : V = opt(group_801, "1")
+    let top : V = opt(group_801, "2")
+    let seat : V = opt(group_801, "3")
+    let lip : V = opt(group_801, "4")
+    let dimensions : V = sequence([
+      v(number(lookup(outer, v(0))) * 2.0),
+      v(number(lookup(seat, v(0))) * 2.0),
+      v(number(lookup(base, v(0))) * 2.0),
+      lookup(top, v(1)),
+      lookup(lip, v(1)),
+    ])
+    if truthy(
+        v(
+          same(
+            call(global_value("JSON"), "stringify", [
+              invoke(
+                v(collar_profile),
+                spread([v(call(global_value("Array"), "from", [dimensions]))]).cast(),
+              ),
+            ]),
+            call(global_value("JSON"), "stringify", [prop(r, "vertices")]),
+          ),
+        ),
+      ) {
+      call(collar_fields.val, "forEach", [
+        v(fn(id : V, i : V) -> V {
+          put(
+            invoke(el.val, [id]),
+            "value",
+            invoke(global_value("String"), [lookup(dimensions, i)]),
+          )
+          |> ignore
+          undef()
+        }),
+      ])
+      |> ignore
+    }
+  }
   undef()
 }
 
@@ -151,10 +207,10 @@ fn draw(mesh : V) -> V {
   let ctx : V = call(c, "getContext", [v("2d")])
   let p : V = call(prop(mesh, "vertices"), "map", [
     v(fn(arg_0 : V) -> V {
-      let group_1095 : V = arg_0
-      let x : V = opt(group_1095, "0")
-      let y : V = opt(group_1095, "1")
-      let z : V = opt(group_1095, "2")
+      let group_1737 : V = arg_0
+      let x : V = opt(group_1737, "0")
+      let y : V = opt(group_1737, "1")
+      let z : V = opt(group_1737, "2")
       return sequence([
         v(
           (number(x) - number(y)) *
@@ -385,7 +441,7 @@ fn build(read : V, arg_1 : V) -> V {
       })
       |> ignore
       for
-        element_2708 in entries(
+        element_3350 in entries(
           sequence([
             sequence([
               v("revolution.json"),
@@ -418,10 +474,10 @@ fn build(read : V, arg_1 : V) -> V {
             ]),
           ]),
         ) {
-        let group_2708 : V = element_2708
-        let suffix : V = opt(group_2708, "0")
-        let text : V = opt(group_2708, "1")
-        let label : V = opt(group_2708, "2")
+        let group_3350 : V = element_3350
+        let suffix : V = opt(group_3350, "0")
+        let text : V = opt(group_3350, "1")
+        let label : V = opt(group_3350, "2")
         let a : V = @host.checked(() => {
           call(global_value("document"), "createElement", [v("a")])
         })
@@ -541,6 +597,13 @@ pub fn initialize(bindings : V) -> V {
   busy.val = v(false)
   revision.val = v(0)
   urls.val = sequence([])
+  collar_fields.val = sequence([
+    v("collar-outside"),
+    v("collar-seat"),
+    v("collar-bore"),
+    v("collar-length"),
+    v("collar-lip"),
+  ])
   call(invoke(el.val, [v("build-form")]), "addEventListener", [
     v("submit"),
     v(fn(e : V) -> V {
@@ -549,6 +612,115 @@ pub fn initialize(bindings : V) -> V {
     }),
   ])
   |> ignore
+  call(invoke(el.val, [v("collar-build")]), "addEventListener", [
+    v("click"),
+    v(fn() -> V {
+      if truthy(busy.val) {
+        return undef()
+      }
+      let dimensions : V = call(collar_fields.val, "map", [
+        v(fn(id : V) -> V {
+          return invoke(global_value("Number"), [
+            prop(invoke(el.val, [id]), "value"),
+          ])
+        }),
+      ])
+      let group_4729 : V = dimensions
+      let outside : V = opt(group_4729, "0")
+      let seat : V = opt(group_4729, "1")
+      let bore : V = opt(group_4729, "2")
+      let length : V = opt(group_4729, "3")
+      let lip : V = opt(group_4729, "4")
+      if truthy(
+          fallback(
+            v(
+              !truthy(
+                call(dimensions, "every", [
+                  prop(global_value("Number"), "isFinite"),
+                ]),
+              ),
+            ),
+            () => {
+              v(
+                !truthy(
+                  then_value(
+                    then_value(
+                      then_value(
+                        then_value(v(number(outside) > number(seat)), () => {
+                          v(number(seat) > number(bore))
+                        }),
+                        () => v(number(bore) > 0.0),
+                      ),
+                      () => v(number(length) > number(lip)),
+                    ),
+                    () => v(number(lip) > 0.0),
+                  ),
+                ),
+              )
+            },
+          ),
+        ) {
+        put(
+          invoke(el.val, [v("collar-status")]),
+          "textContent",
+          v("Use outside diameter > seat > bore > 0, and length > lip > 0."),
+        )
+        |> ignore
+        return undef()
+      }
+      if truthy(
+          fallback(
+            v(!truthy(call(invoke(el.val, [v("name")]), "reportValidity", []))),
+            () => {
+              v(
+                !truthy(
+                  call(invoke(el.val, [v("segments")]), "reportValidity", []),
+                ),
+              )
+            },
+          ),
+        ) {
+        return undef()
+      }
+      put(invoke(el.val, [v("collar-status")]), "textContent", v("")) |> ignore
+      put(
+        invoke(el.val, [v("points")]),
+        "value",
+        call(global_value("JSON"), "stringify", [
+          invoke(
+            v(collar_profile),
+            spread([v(call(global_value("Array"), "from", [dimensions]))]).cast(),
+          ),
+          absent,
+          v(2),
+        ]),
+      )
+      |> ignore
+      return build(v(draft), undef())
+    }),
+  ])
+  |> ignore
+  for id in entries(collar_fields.val) {
+    call(invoke(el.val, [id]), "addEventListener", [
+      v("input"),
+      v(fn() -> V {
+        put(invoke(el.val, [v("collar-status")]), "textContent", v(""))
+        |> ignore
+        ({
+          let prior = revision.val
+          ({
+            revision.val = combine(revision.val, v(1))
+            revision.val
+          })
+          |> ignore
+          prior
+        })
+        |> ignore
+        undef()
+      }),
+    ])
+    |> ignore
+  }
   call(invoke(el.val, [v("open-form")]), "addEventListener", [
     v("submit"),
     v(fn(e : V) -> V {

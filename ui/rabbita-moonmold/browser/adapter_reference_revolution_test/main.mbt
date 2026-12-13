@@ -59,6 +59,7 @@ fn harness(html : V, base : V) -> V {
           ("width", v(800)),
           ("height", v(460)),
           ("textContent", v("")),
+          ("reportValidity", v(fn() -> V { return v(true) })),
           (
             "addEventListener",
             @host.wrap_method(fn(receiver : V, args_list : V) -> V {
@@ -1011,6 +1012,93 @@ pub fn initialize(bindings : V) -> V {
                 "geometry_sha256",
               ),
             ])
+            |> ignore
+            let wrist : V = call(global_value("JSON"), "parse", [
+              wait(() => {
+                invoke(prop(prop(api_bindings, "dependency_2"), "readFile"), [
+                  make(global_value("URL"), [
+                    v("../fixtures/t1-wrist65.revolution.json"),
+                    prop(prop(api_bindings, "meta"), "url"),
+                  ]),
+                  v("utf8"),
+                ])
+              }),
+            ])
+            wait(() => call(independent, "open", [wrist])) |> ignore
+            @host.checked(() => {
+              call(
+                prop(prop(api_bindings, "dependency_0"), "default"),
+                "equal",
+                [
+                  prop(call(independent, "el", [v("collar-seat")]), "value"),
+                  v("65.6"),
+                ],
+              )
+            })
+            |> ignore
+            @host.checked(() => {
+              call(independent, "change", [v("collar-seat"), v(73)])
+            })
+            |> ignore
+            wait(() => {
+              call(
+                prop(call(independent, "el", [v("collar-build")]), "handlers"),
+                "click",
+                [],
+              )
+            })
+            |> ignore
+            @host.checked(() => {
+              call(
+                prop(prop(api_bindings, "dependency_0"), "default"),
+                "match",
+                [
+                  prop(
+                    call(independent, "el", [v("collar-status")]),
+                    "textContent",
+                  ),
+                  make(global_value("RegExp"), [v("outside diameter"), v("")]),
+                ],
+              )
+            })
+            |> ignore
+            call(
+              prop(prop(api_bindings, "dependency_0"), "default"),
+              "deepEqual",
+              [
+                wait(() => call(independent, "saved", [v(".revolution.json")])),
+                wrist,
+              ],
+            )
+            |> ignore
+            @host.checked(() => {
+              call(independent, "change", [v("collar-seat"), v(66)])
+            })
+            |> ignore
+            wait(() => {
+              call(
+                prop(call(independent, "el", [v("collar-build")]), "handlers"),
+                "click",
+                [],
+              )
+            })
+            |> ignore
+            call(
+              prop(prop(api_bindings, "dependency_0"), "default"),
+              "deepEqual",
+              [
+                lookup(
+                  prop(
+                    wait(() => {
+                      call(independent, "saved", [v(".revolution.json")])
+                    }),
+                    "vertices",
+                  ),
+                  v(3),
+                ),
+                sequence([v(33), v(10)]),
+              ],
+            )
             |> ignore
             @host.checked(() => {
               call(ui, "change", [v("points"), v("[[0,0],[20,0],[20,5]]")])

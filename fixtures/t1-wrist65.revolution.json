@@ -1,0 +1,8 @@
+{
+  "contract_id": "moonmold.reference-revolution.v1",
+  "name": "t1-wrist65-r01",
+  "units": "mm",
+  "coordinate_frame": "radius-z",
+  "vertices": [[24, 0], [36, 0], [36, 10], [32.8, 10], [32.8, 2], [24, 2]],
+  "segments": 64
+}

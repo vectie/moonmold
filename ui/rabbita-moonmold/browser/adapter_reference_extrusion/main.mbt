@@ -39,6 +39,12 @@ let k_extrusion_contract : Ref[V] = Ref(undef())
 let k_extrusion_cutout_contract : Ref[V] = Ref(undef())
 
 ///|
+let k_extrusion_multi_cutout_contract : Ref[V] = Ref(undef())
+
+///|
+let k_extrusion_shoulder_contract : Ref[V] = Ref(undef())
+
+///|
 let k_extrusion_max_file_bytes : Ref[V] = Ref(undef())
 
 ///|
@@ -62,19 +68,21 @@ fn extrude_reference_profile(input : V) -> V {
   let v2 : V = v(
     same(prop(input, "contract_id"), k_extrusion_cutout_contract.val),
   )
+  let v3 : V = v(
+    same(prop(input, "contract_id"), k_extrusion_multi_cutout_contract.val),
+  )
+  let shoulder : V = v(
+    same(prop(input, "contract_id"), k_extrusion_shoulder_contract.val),
+  )
   if truthy(
-      then_value(v(!truthy(v2)), () => {
-        v(!same(prop(input, "contract_id"), k_extrusion_contract.val))
-      }),
-    ) {
-    invoke(reject.val, [
-      v(
-        "contract_id must be " +
-        string(k_extrusion_contract.val) +
-        " or " +
-        string(k_extrusion_cutout_contract.val),
+      then_value(
+        then_value(then_value(v(!truthy(v2)), () => v(!truthy(v3))), () => {
+          v(!truthy(shoulder))
+        }),
+        () => v(!same(prop(input, "contract_id"), k_extrusion_contract.val)),
       ),
-    ])
+    ) {
+    invoke(reject.val, [v("Unrecognized profile extrusion contract_id")])
     |> ignore
   }
   if truthy(
@@ -95,6 +103,24 @@ fn extrude_reference_profile(input : V) -> V {
                       call(global_value("Array"), "from", [
                         if truthy(v2) {
                           sequence([v("cutout")])
+                        } else {
+                          sequence([])
+                        },
+                      ]),
+                    ),
+                    v(
+                      call(global_value("Array"), "from", [
+                        if truthy(v3) {
+                          sequence([v("cutouts")])
+                        } else {
+                          sequence([])
+                        },
+                      ]),
+                    ),
+                    v(
+                      call(global_value("Array"), "from", [
+                        if truthy(shoulder) {
+                          sequence([v("stem"), v("shoulder_height")])
                         } else {
                           sequence([])
                         },
@@ -121,6 +147,23 @@ fn extrude_reference_profile(input : V) -> V {
       v(
         "v2 requires cutout: null for no opening, or one ordered XY point array",
       ),
+    ])
+    |> ignore
+  }
+  if truthy(
+      then_value(v3, () => {
+        fallback(
+          v(
+            !truthy(
+              call(global_value("Array"), "isArray", [prop(input, "cutouts")]),
+            ),
+          ),
+          () => v(scalar(prop(input, "cutouts"), "length") > 32.0),
+        )
+      }),
+    ) {
+    invoke(reject.val, [
+      v("v3 requires a cutouts array with at most 32 ordered XY rings"),
     ])
     |> ignore
   }
@@ -241,6 +284,36 @@ fn extrude_reference_profile(input : V) -> V {
   } else {
     absent
   }
+  let additional_holes : V = if truthy(v3) {
+    call(prop(input, "cutouts"), "map", [
+      v(fn(ring : V, i : V) -> V {
+        return invoke(read_ring, [ring, v("cutouts[" + string(i) + "]")])
+      }),
+    ])
+  } else {
+    sequence([])
+  }
+  if truthy(
+      then_value(v3, () => {
+        v(
+          number(
+            combine(
+              prop(outer_points, "length"),
+              call(additional_holes, "reduce", [
+                v(fn(total : V, ring : V) -> V {
+                  return combine(total, prop(ring, "length"))
+                }),
+                v(0),
+              ]),
+            ),
+          ) >
+          512.0,
+        )
+      }),
+    ) {
+    invoke(reject.val, [v("v3 allows at most 512 vertices across all rings")])
+    |> ignore
+  }
   let height : V = v(number(prop(input, "height")) * number(factor))
   if truthy(
       fallback(
@@ -260,16 +333,48 @@ fn extrude_reference_profile(input : V) -> V {
     ])
     |> ignore
   }
-  let group_2947 : V = invoke(
+  if truthy(shoulder) {
+    let step : V = v(number(prop(input, "shoulder_height")) * number(factor))
+    if truthy(
+        fallback(
+          fallback(
+            fallback(
+              v(
+                !same(v(type_name(prop(input, "shoulder_height"))), v("number")),
+              ),
+              () => v(!truthy(call(global_value("Number"), "isFinite", [step]))),
+            ),
+            () => v(number(step) < 0.000001),
+          ),
+          () => v(number(height) - number(step) < 0.000001),
+        ),
+      ) {
+      invoke(reject.val, [
+        v(
+          "shoulder_height must leave two positive sections of at least 0.000001 mm",
+        ),
+      ])
+      |> ignore
+    }
+    return stepped_reference(
+      input,
+      outer_points,
+      invoke(read_ring, [prop(input, "stem"), v("stem")]),
+      step,
+      height,
+    )
+  }
+  let group_4102 : V = invoke(
     prop(prop(api_bindings, "dependency_3"), "triangulateReferenceProfile"),
-    [outer_points, hole_points],
+    [outer_points, hole_points, additional_holes],
   )
-  let points : V = prop(group_2947, "points")
-  let rings : V = prop(group_2947, "rings")
-  let caps : V = prop(group_2947, "caps")
-  let outer_area : V = prop(group_2947, "outerArea")
-  let hole_area : V = prop(group_2947, "holeArea")
-  let area : V = prop(group_2947, "area")
+  let points : V = prop(group_4102, "points")
+  let rings : V = prop(group_4102, "rings")
+  let caps : V = prop(group_4102, "caps")
+  let outer_area : V = prop(group_4102, "outerArea")
+  let hole_area : V = prop(group_4102, "holeArea")
+  let hole_areas : V = prop(group_4102, "holeAreas")
+  let area : V = prop(group_4102, "area")
   let count : V = prop(points, "length")
   let vertices : V = sequence(
     spread([
@@ -277,9 +382,9 @@ fn extrude_reference_profile(input : V) -> V {
         call(global_value("Array"), "from", [
           call(points, "map", [
             v(fn(arg_0 : V) -> V {
-              let group_3120 : V = arg_0
-              let x : V = opt(group_3120, "0")
-              let y : V = opt(group_3120, "1")
+              let group_4303 : V = arg_0
+              let x : V = opt(group_4303, "0")
+              let y : V = opt(group_4303, "1")
               return sequence([x, y, v(0)])
             }),
           ]),
@@ -289,9 +394,9 @@ fn extrude_reference_profile(input : V) -> V {
         call(global_value("Array"), "from", [
           call(points, "map", [
             v(fn(arg_0 : V) -> V {
-              let group_3158 : V = arg_0
-              let x : V = opt(group_3158, "0")
-              let y : V = opt(group_3158, "1")
+              let group_4341 : V = arg_0
+              let x : V = opt(group_4341, "0")
+              let y : V = opt(group_4341, "1")
               return sequence([x, y, height])
             }),
           ]),
@@ -333,10 +438,10 @@ fn extrude_reference_profile(input : V) -> V {
     ])
     |> ignore
   }
-  for element_3504 in entries(call(rings, "entries", [])) {
-    let group_3504 : V = element_3504
-    let ring_index : V = opt(group_3504, "0")
-    let ring : V = opt(group_3504, "1")
+  for element_4687 in entries(call(rings, "entries", [])) {
+    let group_4687 : V = element_4687
+    let ring_index : V = opt(group_4687, "0")
+    let ring : V = opt(group_4687, "1")
     for i = v(0)
         truthy(v(number(i) < scalar(ring, "length")))
         i = v(number(i) + 1.0) {
@@ -352,7 +457,7 @@ fn extrude_reference_profile(input : V) -> V {
       |> ignore
       let lineage : V = merge([
         obj([("kind", v("side")), ("profile_edge", sequence([a, b]))]),
-        if truthy(v2) {
+        if truthy(fallback(v2, () => v3)) {
           obj([
             (
               "ring",
@@ -363,6 +468,12 @@ fn extrude_reference_profile(input : V) -> V {
               },
             ),
           ])
+        } else {
+          obj([])
+        },
+        obj([]),
+        if truthy(then_value(v3, () => v(number(ring_index) > 0.0))) {
+          obj([("cutout_index", v(number(ring_index) - 1.0))])
         } else {
           obj([])
         },
@@ -425,6 +536,27 @@ fn extrude_reference_profile(input : V) -> V {
               }),
             ])
           },
+        ),
+      ])
+    } else {
+      obj([])
+    },
+    obj([]),
+    if truthy(v3) {
+      obj([
+        (
+          "cutouts",
+          call(prop(input, "cutouts"), "map", [
+            v(fn(ring : V) -> V {
+              return call(ring, "map", [
+                v(fn(point : V) -> V {
+                  return sequence(
+                    spread([v(call(global_value("Array"), "from", [point]))]).cast(),
+                  )
+                }),
+              ])
+            }),
+          ]),
         ),
       ])
     } else {
@@ -526,7 +658,15 @@ fn extrude_reference_profile(input : V) -> V {
           "contract_id",
           v(
             "moonmold.reference-profile-extrusion-report." +
-            string(if truthy(v2) { v("v2") } else { v("v1") }),
+            string(
+              if truthy(v3) {
+                v("v3")
+              } else if truthy(v2) {
+                v("v2")
+              } else {
+                v("v1")
+              },
+            ),
           ),
         ),
         ("recipe_sha256", recipe_hash),
@@ -599,6 +739,23 @@ fn extrude_reference_profile(input : V) -> V {
       } else {
         obj([])
       },
+      obj([]),
+      if truthy(v3) {
+        obj([
+          (
+            "cutout_areas_mm2",
+            call(hole_areas, "map", [
+              v(fn(value : V) -> V {
+                return v(
+                  number(call(global_value("Math"), "abs", [value])) / 2.0,
+                )
+              }),
+            ]),
+          ),
+        ])
+      } else {
+        obj([])
+      },
       obj([
         ("cap_triangle_count", prop(caps, "length")),
         ("triangle_lineage", faces),
@@ -608,7 +765,11 @@ fn extrude_reference_profile(input : V) -> V {
             v(
               "OBJ/STL and ordinary layout contain triangulated reference geometry; retain the profile recipe to edit the outline or height",
             ),
-            if truthy(v2) {
+            if truthy(v3) {
+              v(
+                "One simple outer ring and disjoint interior cutouts; no nested islands, curves, bevels or solid boolean operations",
+              )
+            } else if truthy(v2) {
               v(
                 "One simple outer ring and at most one strictly interior polygon cutout; no multiple openings, nested islands, curves, bevels, parametric CAD constraints or solid boolean operations",
               )
@@ -642,12 +803,252 @@ fn extrude_reference_profile(input : V) -> V {
 }
 
 ///|
+fn stepped_reference(
+  recipe : V,
+  base : V,
+  stem : V,
+  shoulder : V,
+  height : V,
+) -> V {
+  let lower : V = invoke(
+    prop(prop(api_bindings, "dependency_3"), "triangulateReferenceProfile"),
+    [base],
+  )
+  let ledge : V = invoke(
+    prop(prop(api_bindings, "dependency_3"), "triangulateReferenceProfile"),
+    [base, stem],
+  )
+  let upper : V = invoke(
+    prop(prop(api_bindings, "dependency_3"), "triangulateReferenceProfile"),
+    [stem],
+  )
+  let n : V = prop(base, "length")
+  let m : V = prop(stem, "length")
+  let layer : V = v(fn(ring : V, z : V) -> V {
+    return call(ring, "map", [
+      v(fn(arg_0 : V) -> V {
+        let group_8306 : V = arg_0
+        let x : V = opt(group_8306, "0")
+        let y : V = opt(group_8306, "1")
+        return sequence([x, y, z])
+      }),
+    ])
+  })
+  let vertices : V = sequence(
+    spread([
+      v(call(global_value("Array"), "from", [invoke(layer, [base, v(0)])])),
+      v(call(global_value("Array"), "from", [invoke(layer, [base, shoulder])])),
+      v(call(global_value("Array"), "from", [invoke(layer, [stem, shoulder])])),
+      v(call(global_value("Array"), "from", [invoke(layer, [stem, height])])),
+    ]).cast(),
+  )
+  let faces : V = sequence(
+    spread([
+      v(
+        call(global_value("Array"), "from", [
+          call(prop(lower, "caps"), "map", [
+            v(fn(arg_0 : V) -> V {
+              let group_8486 : V = arg_0
+              let a : V = opt(group_8486, "0")
+              let b : V = opt(group_8486, "1")
+              let c : V = opt(group_8486, "2")
+              return sequence([c, b, a])
+            }),
+          ]),
+        ]),
+      ),
+      v(
+        call(global_value("Array"), "from", [
+          call(prop(ledge, "caps"), "map", [
+            v(fn(cap : V) -> V {
+              return call(cap, "map", [
+                v(fn(i : V) -> V { return combine(i, n) }),
+              ])
+            }),
+          ]),
+        ]),
+      ),
+      v(
+        call(global_value("Array"), "from", [
+          call(prop(upper, "caps"), "map", [
+            v(fn(cap : V) -> V {
+              return call(cap, "map", [
+                v(fn(i : V) -> V {
+                  return combine(combine(i, v(2.0 * number(n))), m)
+                }),
+              ])
+            }),
+          ]),
+        ]),
+      ),
+    ]).cast(),
+  )
+  for
+    element_8639 in entries(
+      sequence([
+        sequence([lookup(prop(lower, "rings"), v(0)), v(0), n]),
+        sequence([
+          lookup(prop(upper, "rings"), v(0)),
+          v(2.0 * number(n)),
+          combine(v(2.0 * number(n)), m),
+        ]),
+      ]),
+    ) {
+    let group_8639 : V = element_8639
+    let ring : V = opt(group_8639, "0")
+    let bottom : V = opt(group_8639, "1")
+    let top : V = opt(group_8639, "2")
+    for element_8741 in entries(call(ring, "entries", [])) {
+      let group_8741 : V = element_8741
+      let i : V = opt(group_8741, "0")
+      let a : V = opt(group_8741, "1")
+      let b : V = lookup(
+        ring,
+        v(number(combine(i, v(1))).mod(scalar(ring, "length"))),
+      )
+      call(faces, "push", [
+        sequence([combine(a, bottom), combine(b, bottom), combine(b, top)]),
+        sequence([combine(a, bottom), combine(b, top), combine(a, top)]),
+      ])
+      |> ignore
+    }
+  }
+  let recipe_sha : V = call(
+    call(
+      invoke(prop(prop(api_bindings, "dependency_0"), "createHash"), [
+        v("sha256"),
+      ]),
+      "update",
+      [
+        invoke(prop(prop(api_bindings, "dependency_1"), "canonicalJson"), [
+          recipe,
+        ]),
+      ],
+    ),
+    "digest",
+    [v("hex")],
+  )
+  let text : V = combine(
+    combine(
+      combine(
+        combine(
+          v(
+            "# MoonMold shouldered extrusion; mm; recipe " +
+            string(recipe_sha) +
+            "\n",
+          ),
+          call(
+            call(vertices, "map", [
+              v(fn(p : V) -> V {
+                return v("v " + string(call(p, "join", [v(" ")])))
+              }),
+            ]),
+            "join",
+            [v("\n")],
+          ),
+        ),
+        v("\n"),
+      ),
+      call(
+        call(faces, "map", [
+          v(fn(face : V) -> V {
+            return v(
+              "f " +
+              string(
+                call(
+                  call(face, "map", [
+                    v(fn(i : V) -> V { return combine(i, v(1)) }),
+                  ]),
+                  "join",
+                  [v(" ")],
+                ),
+              ),
+            )
+          }),
+        ]),
+        "join",
+        [v("\n")],
+      ),
+    ),
+    v("\n"),
+  )
+  let result_value : V = invoke(
+    prop(prop(api_bindings, "dependency_2"), "composeReferenceLayout"),
+    [
+      obj([
+        ("contract_id", v("moonmold.reference-layout.v1")),
+        ("name", prop(recipe, "name")),
+        (
+          "instances",
+          sequence([
+            obj([
+              ("id", prop(recipe, "name")),
+              (
+                "source",
+                obj([
+                  ("input_format", v("obj")),
+                  ("units", v("mm")),
+                  ("name", prop(recipe, "name")),
+                  ("text", text),
+                ]),
+              ),
+            ]),
+          ]),
+        ),
+      ]),
+    ],
+  )
+  put(
+    result_value,
+    "extrusion",
+    obj([
+      ("contract_id", v("moonmold.reference-profile-extrusion-report.v4")),
+      ("recipe_sha256", recipe_sha),
+      ("layout_sha256", prop(result_value, "layout_sha256")),
+      ("geometry_sha256", prop(result_value, "geometry_sha256")),
+      ("recipe", invoke(global_value("structuredClone"), [recipe])),
+      ("height_mm", height),
+      ("shoulder_height_mm", shoulder),
+      ("base_area_mm2", prop(lower, "area")),
+      ("stem_area_mm2", prop(upper, "area")),
+      (
+        "profile_volume_mm3",
+        combine(
+          v(number(prop(lower, "area")) * number(shoulder)),
+          v(number(prop(upper, "area")) * (number(height) - number(shoulder))),
+        ),
+      ),
+      ("qualification", qualification.val),
+      ("physical_authority", v(false)),
+    ]),
+  )
+  |> ignore
+  put(
+    prop(result_value, "exports"),
+    "recipe",
+    combine(
+      call(global_value("JSON"), "stringify", [recipe, absent, v(2)]),
+      v("\n"),
+    ),
+  )
+  |> ignore
+  put(result_value, "qualification", qualification.val) |> ignore
+  return result_value
+}
+
+///|
 #export_name("initialize")
 pub fn initialize(bindings : V) -> V {
   ignore(merge([api_bindings, bindings]))
   @host.set_thrower(prop(bindings, "throwValue"))
   k_extrusion_contract.val = v("moonmold.reference-profile-extrusion.v1")
   k_extrusion_cutout_contract.val = v("moonmold.reference-profile-extrusion.v2")
+  k_extrusion_multi_cutout_contract.val = v(
+    "moonmold.reference-profile-extrusion.v3",
+  )
+  k_extrusion_shoulder_contract.val = v(
+    "moonmold.reference-profile-extrusion.v4",
+  )
   k_extrusion_max_file_bytes.val = v(32000)
   reject.val = v(fn(message : V) -> V {
     return throw_value(
@@ -663,6 +1064,8 @@ pub fn initialize(bindings : V) -> V {
   obj([
     ("EXTRUSION_CONTRACT", k_extrusion_contract.val),
     ("EXTRUSION_CUTOUT_CONTRACT", k_extrusion_cutout_contract.val),
+    ("EXTRUSION_MULTI_CUTOUT_CONTRACT", k_extrusion_multi_cutout_contract.val),
+    ("EXTRUSION_SHOULDER_CONTRACT", k_extrusion_shoulder_contract.val),
     ("EXTRUSION_MAX_FILE_BYTES", k_extrusion_max_file_bytes.val),
     ("extrudeReferenceProfile", v(extrude_reference_profile)),
   ])
