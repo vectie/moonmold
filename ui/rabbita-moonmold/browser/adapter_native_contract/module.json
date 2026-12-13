@@ -1,0 +1,14 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "reject",
+    "identifier",
+    "validateNativeRequest",
+    "validateNativeMetadata",
+    "validatePrimitivePlan"
+  ],
+  "imports": [
+    "./protocol.mjs"
+  ],
+  "dynamic": {}
+}

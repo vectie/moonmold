@@ -1,0 +1,10 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "retainTrial",
+    "selectTrial",
+    "trialFor"
+  ],
+  "imports": [],
+  "dynamic": {}
+}

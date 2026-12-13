@@ -1,0 +1,14 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "REVISION_MAX_REQUEST_BYTES",
+    "compareReferenceRevisions"
+  ],
+  "imports": [
+    "node:crypto",
+    "./protocol.mjs",
+    "./reference-layout.mjs",
+    "./reference-drawing.mjs"
+  ],
+  "dynamic": {}
+}

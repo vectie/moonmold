@@ -1,0 +1,11 @@
+{
+  "asynchronous": true,
+  "exports": [],
+  "imports": [
+    "node:fs/promises",
+    "../adapter/reference-surface-area.mjs",
+    "../adapter/reference-volume.mjs",
+    "../adapter/reference-layout.mjs"
+  ],
+  "dynamic": {}
+}

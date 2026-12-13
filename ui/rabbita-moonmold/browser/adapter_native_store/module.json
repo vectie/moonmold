@@ -1,0 +1,20 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "hash",
+    "scoped",
+    "bytesAt",
+    "jsonAt",
+    "maybeJson",
+    "immutable",
+    "artifactDigest"
+  ],
+  "imports": [
+    "node:crypto",
+    "node:fs/promises",
+    "node:path",
+    "./protocol.mjs",
+    "./native-contract.mjs"
+  ],
+  "dynamic": {}
+}

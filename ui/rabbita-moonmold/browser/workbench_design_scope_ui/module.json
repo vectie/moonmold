@@ -1,0 +1,14 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "axes",
+    "readRect",
+    "extent",
+    "scopeFields"
+  ],
+  "imports": [
+    "./controls.mjs",
+    "./datums.mjs"
+  ],
+  "dynamic": {}
+}

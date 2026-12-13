@@ -1,0 +1,16 @@
+{
+  "asynchronous": false,
+  "exports": [],
+  "imports": [
+    "node:assert/strict",
+    "node:test",
+    "node:fs/promises",
+    "node:os",
+    "node:path",
+    "node:vm",
+    "./operator-server.mjs",
+    "./reference-path.mjs",
+    "./reference-layout.mjs"
+  ],
+  "dynamic": {}
+}

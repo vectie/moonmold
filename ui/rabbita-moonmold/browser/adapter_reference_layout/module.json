@@ -1,0 +1,16 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "LAYOUT_CONTRACT",
+    "LAYOUT_MAX_JSON_BYTES",
+    "LAYOUT_MAX_FILE_BYTES",
+    "composeReferenceLayout"
+  ],
+  "imports": [
+    "node:crypto",
+    "./protocol.mjs",
+    "./reference-workbench.mjs",
+    "./reference-mesh.mjs"
+  ],
+  "dynamic": {}
+}

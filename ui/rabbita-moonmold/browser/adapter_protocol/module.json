@@ -1,0 +1,23 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "PROTOCOL_VERSION",
+    "MOONSUITE_ROOT",
+    "ALLOWED_AUTHORITIES",
+    "METHODS",
+    "canonicalJson",
+    "digest",
+    "assertWorkspaceRoot",
+    "requireSupportedPath",
+    "resolveScopedPath",
+    "validateEnvelope",
+    "validateMethodParameters",
+    "requestFingerprint"
+  ],
+  "imports": [
+    "node:crypto",
+    "node:os",
+    "node:path"
+  ],
+  "dynamic": {}
+}

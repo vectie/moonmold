@@ -1,0 +1,11 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "distributeReferenceLayout"
+  ],
+  "imports": [
+    "./protocol.mjs",
+    "./reference-layout.mjs"
+  ],
+  "dynamic": {}
+}

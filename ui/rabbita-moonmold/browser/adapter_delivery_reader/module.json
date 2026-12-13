@@ -1,0 +1,10 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "readableDeliveryReports"
+  ],
+  "imports": [
+    "./delivery-report-schema.mjs"
+  ],
+  "dynamic": {}
+}

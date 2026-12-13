@@ -1,0 +1,11 @@
+{
+  "asynchronous": true,
+  "exports": [],
+  "imports": [
+    "node:fs/promises",
+    "node:path",
+    "../adapter/reference-replacement.mjs",
+    "../adapter/reference-layout.mjs"
+  ],
+  "dynamic": {}
+}

@@ -1,0 +1,8 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "supportedDeliveryReport"
+  ],
+  "imports": [],
+  "dynamic": {}
+}

@@ -1,0 +1,19 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "changes",
+    "editPanel",
+    "historyPanel"
+  ],
+  "imports": [
+    "./alternatives.mjs",
+    "./features.mjs",
+    "./scope-ui.mjs",
+    "./document.mjs",
+    "./proposals.mjs",
+    "./review-ui.mjs",
+    "./projection.mjs",
+    "./controls.mjs"
+  ],
+  "dynamic": {}
+}

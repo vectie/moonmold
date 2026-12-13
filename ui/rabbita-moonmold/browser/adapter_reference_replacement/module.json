@@ -1,0 +1,11 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "replaceReferenceSources"
+  ],
+  "imports": [
+    "./protocol.mjs",
+    "./reference-layout.mjs"
+  ],
+  "dynamic": {}
+}

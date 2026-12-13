@@ -4,13 +4,14 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "predev": "moon build --target js --release",
+    "predev": "moon build --target js --release main",
     "dev": "vite",
-    "prebuild": "moon build --target js --release",
+    "prebuild": "moon build --target js --release main",
     "build": "vite build",
     "preview": "vite preview"
   },
   "devDependencies": {
+    "esbuild": "0.25.12",
     "vite": "^6.1.0",
     "jsdom": "30.0.0"
   },

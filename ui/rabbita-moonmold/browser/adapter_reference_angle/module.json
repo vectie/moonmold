@@ -1,0 +1,13 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "ANGLE_CONTRACT",
+    "measureReferenceAngle"
+  ],
+  "imports": [
+    "./protocol.mjs",
+    "./reference-layout.mjs",
+    "./reference-measurement.mjs"
+  ],
+  "dynamic": {}
+}

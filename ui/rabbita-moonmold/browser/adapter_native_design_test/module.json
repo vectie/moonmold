@@ -1,0 +1,16 @@
+{
+  "asynchronous": false,
+  "exports": [],
+  "imports": [
+    "node:assert/strict",
+    "node:fs/promises",
+    "node:path",
+    "node:os",
+    "node:test",
+    "./operator-server.mjs",
+    "./native-building.mjs",
+    "../ui/workbench/design/document.mjs",
+    "../ui/workbench/design/projection.mjs"
+  ],
+  "dynamic": {}
+}

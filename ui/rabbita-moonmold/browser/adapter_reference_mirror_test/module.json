@@ -1,0 +1,15 @@
+{
+  "asynchronous": true,
+  "exports": [],
+  "imports": [
+    "node:assert/strict",
+    "node:fs/promises",
+    "node:child_process",
+    "node:os",
+    "node:path",
+    "node:test",
+    "./reference-mirror.mjs",
+    "./reference-layout.mjs"
+  ],
+  "dynamic": {}
+}

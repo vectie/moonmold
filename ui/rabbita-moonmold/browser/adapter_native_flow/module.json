@@ -1,0 +1,13 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "nativeFlow"
+  ],
+  "imports": [
+    "./protocol.mjs",
+    "./native-contract.mjs",
+    "./native-store.mjs",
+    "./native-building.mjs"
+  ],
+  "dynamic": {}
+}

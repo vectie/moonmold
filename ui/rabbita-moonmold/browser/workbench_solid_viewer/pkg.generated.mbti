@@ -1,0 +1,51 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vectie/moonmold-rabbita/browser/workbench_solid_viewer"
+
+import {
+  "moonbit-community/rabbita/js",
+}
+
+// Values
+pub fn initialize(@js.Value) -> @js.Value
+
+pub fn orbit_camera_init(@js.Value) -> @js.Value
+
+pub fn orbit_camera_matrices(@js.Value, @js.Value) -> @js.Value
+
+pub fn orbit_camera_move_value(@js.Value, @js.Value, @js.Value, @js.Value) -> @js.Value
+
+pub fn orbit_camera_orbit(@js.Value, @js.Value, @js.Value) -> @js.Value
+
+pub fn orbit_camera_reset(@js.Value) -> @js.Value
+
+pub fn orbit_camera_view(@js.Value, @js.Value) -> @js.Value
+
+pub fn orbit_camera_zoom(@js.Value, @js.Value) -> @js.Value
+
+pub fn solid_viewer_delete_meshes(@js.Value) -> @js.Value
+
+pub fn solid_viewer_dispose(@js.Value) -> @js.Value
+
+pub fn solid_viewer_draw(@js.Value) -> @js.Value
+
+pub fn solid_viewer_init(@js.Value, @js.Value, @js.Value) -> @js.Value
+
+pub fn solid_viewer_invalidate(@js.Value) -> @js.Value
+
+pub fn solid_viewer_set_color(@js.Value, @js.Value, @js.Value) -> @js.Value
+
+pub fn solid_viewer_set_explode(@js.Value, @js.Value) -> @js.Value
+
+pub fn solid_viewer_set_scene(@js.Value, @js.Value, @js.Value) -> @js.Value
+
+pub fn solid_viewer_set_visibility(@js.Value, @js.Value, @js.Value) -> @js.Value
+
+pub fn solid_viewer_view(@js.Value, @js.Value) -> @js.Value
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

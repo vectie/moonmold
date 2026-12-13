@@ -1,9 +1,2 @@
-import { nativeFlow } from "./native-flow.mjs";
-
-export function executeFlow({ workspace, requestRef, resultRef, draftRef }) {
-  return nativeFlow({ workspace, requestRef, resultRef, draftRef });
-}
-
-export function attestFlow({ workspace, requestRef, resultRef, draftRef, attestationRef, attestorId, finalRef }) {
-  return nativeFlow({ workspace, requestRef, resultRef, draftRef, attestationRef, attestorId, finalRef, attest: true });
-}
+// Generated from ui/rabbita-moonmold/browser/adapter_flow by moon run build-browser.mbtx
+function s(t,e){this.buf=t,this.len=e}var d=()=>globalThis,w=(t,e)=>t[e],p=(t,e,n)=>{t[e]=n},M=(t,e)=>t(...e),P=(t,e,n)=>t[e](...n),y=()=>new Object,j=d(),u=b(new s([],0));function v(t,e){return w(t,e)}function R(t,e){return M(t,e)}function F(t,e,n){return P(t,e,n)}function h(t,e,n){p(t,e,n)}function o(t,e){return v(t,e)}function V(t){return o(j,t)}function k(t,e,n){return F(t,e,n)}function c(t,e){return R(t,e)}function b(t){let e=y(),n=t.len,a=t.buf,i=0;for(;;){let r=i;if(r<n){let _=a[r],m=_._0,f=_._1;h(e,m,f),i=r+1|0;continue}else break}return e}function q(t){return k(V("Object"),"assign",t)}function E(t){let e=o(t,"workspace"),n=o(t,"requestRef"),a=o(t,"resultRef"),i=o(t,"draftRef");return c(o(o(u,"dependency_0"),"nativeFlow"),[b(new s([{_0:"workspace",_1:e},{_0:"requestRef",_1:n},{_0:"resultRef",_1:a},{_0:"draftRef",_1:i}],4))])}function x(t){let e=o(t,"workspace"),n=o(t,"requestRef"),a=o(t,"resultRef"),i=o(t,"draftRef"),r=o(t,"attestationRef"),_=o(t,"attestorId"),m=o(t,"finalRef");return c(o(o(u,"dependency_0"),"nativeFlow"),[b(new s([{_0:"workspace",_1:e},{_0:"requestRef",_1:n},{_0:"resultRef",_1:a},{_0:"draftRef",_1:i},{_0:"attestationRef",_1:r},{_0:"attestorId",_1:_},{_0:"finalRef",_1:m},{_0:"attest",_1:!0}],8))])}function l(t){return q([u,t]),b(new s([{_0:"executeFlow",_1:E},{_0:"attestFlow",_1:x}],2))}import*as O from"./native-flow.mjs";var{executeFlow:T,attestFlow:g}=l({throwValue(t){throw t},meta:import.meta,dependency_0:O});export{g as attestFlow,T as executeFlow};

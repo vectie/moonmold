@@ -1,0 +1,12 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "circularArrayReferenceLayout"
+  ],
+  "imports": [
+    "./protocol.mjs",
+    "./reference-layout.mjs",
+    "./reference-arrangement.mjs"
+  ],
+  "dynamic": {}
+}

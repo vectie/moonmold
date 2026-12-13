@@ -1,0 +1,12 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "referenceWireframe",
+    "drawReferenceLayout",
+    "drawComposedReferenceLayout"
+  ],
+  "imports": [
+    "./reference-layout.mjs"
+  ],
+  "dynamic": {}
+}

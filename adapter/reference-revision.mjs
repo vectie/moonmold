@@ -1,130 +1,22 @@
-import { createHash } from 'node:crypto';
-import { AdapterRejection, canonicalJson } from './protocol.mjs';
-import { composeReferenceLayout } from './reference-layout.mjs';
-import { referenceWireframe } from './reference-drawing.mjs';
-
-export const REVISION_MAX_REQUEST_BYTES = 6_100_000;
-const hash = value => createHash('sha256').update(canonicalJson(value)).digest('hex');
-const equal = (a, b) => canonicalJson(a) === canonicalJson(b);
-const xml = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;');
-const num = value => Number(value.toPrecision(9)).toString();
-const sheetNum = value => Number(value.toFixed(6)).toString();
-
-function describePart(composed, part, index) {
-  const vertices = composed.vertices.slice(part.vertex_range.start, part.vertex_range.start + part.vertex_range.count);
-  const triangles = composed.triangles.slice(part.triangle_range.start, part.triangle_range.start + part.triangle_range.count)
-    .map(face => face.map(i => i - part.vertex_range.start));
-  const source = composed.layout.instances[index].source;
-  return { index, source_sha256: part.source_sha256,
-    source: { name: source.name, input_format: source.input_format, units: source.units,
-      part_ids: source.part_ids ?? null, node_ids: source.node_ids ?? null },
-    transform: part.transform, bounds: part.bounds,
-    vertex_count: vertices.length, triangle_count: triangles.length,
-    placed_geometry_sha256: hash({ units: 'mm', vertices, triangles }),
-    source_losses: part.losses };
-}
-
-// Compare retained source revisions, not an automatic geometric correspondence.
-// Recomposition is shared with the actual layout editor and source importers.
-export function compareReferenceRevisions(input) {
-  if (!input || typeof input !== 'object' || Array.isArray(input) ||
-      Object.keys(input).some(key => !['before', 'after', 'same_world_frame'].includes(key))) {
-    throw new AdapterRejection('invalid-reference-revision', 'Expected before and after editable layouts and same_world_frame only');
-  }
-  if (input.same_world_frame !== true) throw new AdapterRejection('invalid-reference-revision', 'Declare same_world_frame: true only after establishing matching intended origin and axes');
-  const before = composeReferenceLayout(input.before), after = composeReferenceLayout(input.after);
-  const oldParts = new Map(before.parts.map((p, i) => [p.id, describePart(before, p, i)]));
-  const newParts = new Map(after.parts.map((p, i) => [p.id, describePart(after, p, i)]));
-  const ids = [...oldParts.keys(), ...[...newParts.keys()].filter(id => !oldParts.has(id))];
-  const changes = ids.map(id => {
-    const a = oldParts.get(id) ?? null, b = newParts.get(id) ?? null, changed_fields = [];
-    if (a && b) {
-      if (a.source_sha256 !== b.source_sha256) changed_fields.push('source-bytes');
-      for (const key of ['name', 'input_format', 'units', 'part_ids', 'node_ids']) {
-        if (!equal(a.source[key], b.source[key])) changed_fields.push(`source-${key}`);
-      }
-      if (!equal(a.transform, b.transform)) changed_fields.push('placement');
-      if (a.placed_geometry_sha256 !== b.placed_geometry_sha256) changed_fields.push('indexed-placed-geometry');
-      if (a.index !== b.index) changed_fields.push('export-index');
-    }
-    const bounds_delta_mm = a && b ? Object.fromEntries(['min', 'max', 'size'].map(key =>
-      [key, b.bounds[key].map((n, i) => n - a.bounds[key][i])])) : null;
-    return { id, status: !a ? 'added' : !b ? 'removed' : changed_fields.length ? 'changed' : 'unchanged',
-      changed_fields, before: a, after: b, bounds_delta_mm };
-  });
-  const revision = composed => ({ name: composed.name, layout_sha256: composed.layout_sha256,
-    geometry_sha256: composed.geometry_sha256, bounds: composed.bounds,
-    instance_order: composed.parts.map(p => p.id) });
-  const min = before.bounds.min.map((v, i) => Math.min(v, after.bounds.min[i]));
-  const max = before.bounds.max.map((v, i) => Math.max(v, after.bounds.max[i]));
-  const bounds = { min, max, size: max.map((v, i) => v - min[i]) };
-  const center = min.map((v, i) => v + bounds.size[i] / 2);
-  const scale = 280 / Math.max(...bounds.size, 1e-12);
-  const views = [['top', [0, 1]], ['front', [0, 2]], ['right', [1, 2]]].map(([id, axes], i) => ({
-    id, projected_axes: axes.map(a => ['x', 'y', 'z'][a]),
-    sheet_center: [240 + i * 470, 360], center_uv_mm: axes.map(a => center[a]), sheet_units_per_mm: scale,
-  }));
-  const report = {
-    contract_id: 'moonmold.reference-revision-comparison.v1', units: 'mm', coordinate_frame: 'right-handed XYZ; Z up',
-    before: revision(before), after: revision(after), same_world_frame_declared: true,
-    name_changed: before.name !== after.name,
-    instance_order_changed: !equal(before.parts.map(p => p.id), after.parts.map(p => p.id)),
-    summary: Object.fromEntries(['added', 'removed', 'changed', 'unchanged'].map(status => [status, changes.filter(c => c.status === status).length])),
-    bounds_delta_mm: Object.fromEntries(['min', 'max', 'size'].map(key => [key, after.bounds[key].map((n, i) => n - before.bounds[key][i])])),
-    changes, overlay_bounds_mm: bounds, views,
-    matching_policy: 'Exact instance IDs only; renaming appears as removal plus addition. No inferred source, vertex or object correspondence.',
-    comparison_policy: 'Exact normalized declarations and binary64 indexed placed geometry, without tolerances. Index order changes can change a digest even when the represented surface is equivalent.',
-    frame_policy: 'Both inputs use the layout contract right-handed XYZ / Z-up frame after explicit source-unit conversion to millimetres. No registration or reprojection; caller must establish the same intended world origin and axes.',
-    overlay_policy: 'Before is orange dashed, after is blue solid. Same common auto-fit scale and world origin in all views; all triangle edges, including hidden edges, plus orphan vertex dots. Not print scale.',
-    losses: ['Projection removes depth; overlaps do not establish contact or clearance.',
-      'SVG coordinates round to six decimals, labels to nine significant digits; exact values remain in JSON metadata.',
-      'Comparison omits original source bytes; keep both editable layout files to reopen and reproduce.',
-      'Source comments and unused vertices affect identity; geometry equality does not establish design or physical equivalence.'],
-    backend: 'deterministic reference recomposition; no Blender execution',
-    qualification: 'Digital revision inspection only; no engineering acceptance, design tolerance, collision, clearance or physical suitability assessment.',
-    physical_authority: false,
-  };
-  report.comparison_sha256 = hash(report);
-  return { ...report, exports: { svg: renderComparison(report, before, after) } };
-}
-
-function renderComparison(report, before, after) {
-  const height = 855 + 76 * report.changes.length;
-  const text = (x, y, value, size = 14) => `<text x="${x}" y="${y}" font-size="${size}">${xml(value)}</text>`;
-  const wires = [before, after].map(c => c.parts.map(p => referenceWireframe(c, p)));
-  const panels = report.views.map((view, v) => {
-    const axes = view.projected_axes.map(a => ['x', 'y', 'z'].indexOf(a));
-    const project = p => [view.sheet_center[0] + (p[axes[0]] - view.center_uv_mm[0]) * view.sheet_units_per_mm,
-      view.sheet_center[1] - (p[axes[1]] - view.center_uv_mm[1]) * view.sheet_units_per_mm];
-    const layers = [before, after].map((c, revision) => c.parts.map((part, i) => {
-      const wire = wires[revision][i], color = revision ? '#146b82' : '#a7461b';
-      const path = wire.edges.map(([a, b]) => `M${project(c.vertices[a]).map(sheetNum).join(' ')}L${project(c.vertices[b]).map(sheetNum).join(' ')}`).join('');
-      return `<g data-revision="${revision ? 'after' : 'before'}" data-instance-id="${xml(part.id)}" stroke="${color}" fill="${color}"><title>${xml(part.id)}</title><path data-edge-count="${wire.edges.length}" d="${path}" fill="none" stroke-width="${revision ? 1.3 : 2}"${revision ? '' : ' stroke-dasharray="5 3"'}/>${wire.orphanIndices.map(i => { const [x,y] = project(c.vertices[i]); return `<circle cx="${sheetNum(x)}" cy="${sheetNum(y)}" r="${revision ? 2 : 3}"/>`; }).join('')}</g>`;
-    }).join('')).join('');
-    return `<g id="view-${view.id}"><rect x="${20 + v * 470}" y="175" width="440" height="405" fill="#f8fafb" stroke="#c7d3da"/>${text(36 + v * 470, 203, `${view.id.toUpperCase()}: +${view.projected_axes[0]} right, +${view.projected_axes[1]} up`, 18)}${layers}</g>`;
-  }).join('');
-  const ledger = report.changes.map((item, i) => {
-    const y = 689 + i * 76;
-    return `<g data-change-id="${xml(item.id)}">${text(24, y, `${item.id}: ${item.status} ${item.changed_fields.join(', ')}`, 13)}
-${text(24, y + 20, `Before source: ${item.before?.source_sha256 ?? '(absent)'}`, 12)}
-${text(24, y + 38, `After source:  ${item.after?.source_sha256 ?? '(absent)'}`, 12)}
-${text(24, y + 56, item.bounds_delta_mm ? `World bound span change XYZ: ${item.bounds_delta_mm.size.map(num).join(', ')} mm` : 'No paired bound delta for an added or removed ID.', 12)}</g>`;
-  }).join('');
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="${height}" viewBox="0 0 1440 ${height}" role="img" aria-labelledby="revision-title revision-desc">
-<title id="revision-title">Layout revision comparison</title><desc id="revision-desc">${xml(report.overlay_policy + ' ' + report.qualification)}</desc><metadata>${xml(JSON.stringify(report))}</metadata>
-<rect width="1440" height="${height}" fill="white"/><g font-family="sans-serif" fill="#18313e">
-${text(24, 34, 'Saved layout revision → current applied layout', 23)}
-${text(24, 59, `Before: ${report.before.name} · orange dashed | After: ${report.after.name} · blue solid`, 14)}
-${text(24, 84, `Before layout SHA-256: ${report.before.layout_sha256}`, 12)}
-${text(24, 104, `After layout SHA-256:  ${report.after.layout_sha256}`, 12)}
-${text(24, 128, 'Millimetres · shared XYZ world frame · common auto-fit · NOT print scale · no automatic registration', 14)}
-${text(24, 151, `Added ${report.summary.added} · Removed ${report.summary.removed} · Changed ${report.summary.changed} · Unchanged ${report.summary.unchanged}`, 14)}
-${panels}${text(24, 610, 'Orange dashes may be covered by identical blue edges. All hidden edges and triangulation diagonals remain visible.', 14)}
-${text(24, 634, 'Matched by exact instance ID. Renames are removals/additions. Exact indexed geometry; no tolerances or physical claims.', 14)}
-${text(24, 658, `Layout name changed: ${report.name_changed}; instance list/order changed: ${report.instance_order_changed}`, 13)}
-${ledger}${text(24, height - 76, `Comparison SHA-256: ${report.comparison_sha256}`, 12)}
-${text(24, height - 53, 'Keep both editable layouts. JSON metadata contains exact changes, transforms, bounds, identities and source-loss notes.', 14)}
-${text(24, height - 30, report.qualification, 13)}
-</g></svg>\n`;
-}
+// Generated from ui/rabbita-moonmold/browser/adapter_reference_revision by moon run build-browser.mbtx
+function j(t,o){this.buf=t,this.len=o}function ro(t){this.val=t}var io=()=>globalThis,Dn=(t,o)=>t[o],Ln=(t,o,r)=>{t[o]=r},Bt=(t,o)=>t(...o),Hn=(t,o,r)=>t[o](...r),po=(t,o)=>new t(...o),mo=()=>new Object,$o=()=>null,lo=()=>{},uo=t=>Object.is(typeof t,"boolean"),Qn=t=>Object.is(t,null),dn=t=>Object.is(t,void 0),Mt=t=>Object.is(typeof t,"number"),$n=t=>Object.is(typeof t,"string"),bo=t=>Object.is(typeof t,"symbol"),Wn=L(C()),yt=L(C()),kt=L(C()),fo=io(),A=x(new j([],0)),ln=L(C()),ho=Eo(),gt=ho,Kn=L(C()),D=L(C()),Un=L(C());function L(t){return new ro(t)}function vo(t,o){return Dn(t,o)}function yo(t,o){return Dn(t,o)}function go(t,o,r){Ln(t,o,r)}function Mo(t,o){return Bt(t,o)}function Po(t,o){return Bt(t,o)}function wo(t,o){return Bt(t,o)}function jo(t,o){return Bt(t,o)}function xo(t,o,r){return Hn(t,o,r)}function to(t,o,r){return Hn(t,o,r)}function Vo(t,o){return po(t,o)}function Fo(){return lo()}function Ro(t,o,r){Ln(t,o,r)}function Eo(){return $o()}function n(t,o){return vo(t,o)}function u(t){return n(fo,t)}function C(){return Fo()}function un(t){return!Qn(t)&&!dn(t)}function z(t,o){return un(t)?n(t,o):C()}function e(t,o,r){return xo(t,o,r)}function c(t,o){return Mo(t,o)}function Nt(t,o){return Vo(t,o)}function Ao(t,o,r){return go(t,o,r),r}function _(t){return Po(u("String"),[t])}function i(t,o){return Mt(o)?yo(t,o):n(t,_(o))}function m(t){return jo(u("Boolean"),[t])}function p(t){return Mt(t)?t:wo(u("Number"),[t])}function I(t,o){return Mt(t)&&Mt(o)?p(t)===p(o):to(u("Object"),"is",[t,o])}function w(t,o){return $n(t)||$n(o)?`${_(t)}${_(o)}`:p(t)+p(o)}function x(t){let o=mo(),r=t.len,v=t.buf,b=0;for(;;){let O=b;if(O<r){let $=v[O],h=$._0,M=$._1;Ro(o,h,M),b=O+1|0;continue}else break}return o}function no(t){return e(u("Object"),"assign",t)}function Oo(t){return to(u("Array"),"isArray",[t])?t:e(u("Array"),"from",[t])}function pn(t){return e(t,"flat",[])}function mn(t,o){return m(t)?t:o()}function st(t,o){return un(t)?t:o()}function Xn(t,o){return m(t)?o():t}function So(t,o){return dn(t)?o():t}function Go(t){return Mt(t)?"number":uo(t)?"boolean":$n(t)?"string":dn(t)?"undefined":bo(t)?"symbol":!Qn(t)&&un(z(t,"call"))?"function":"object"}function zo(t,o){return p(n(t,o))}function Yn(t){return c(Kn.val,[t])}function Zn(t,o,r){let v=e(n(t,"vertices"),"slice",[n(n(o,"vertex_range"),"start"),w(n(n(o,"vertex_range"),"start"),n(n(o,"vertex_range"),"count"))]),b=e(n(t,"triangles"),"slice",[n(n(o,"triangle_range"),"start"),w(n(n(o,"triangle_range"),"start"),n(n(o,"triangle_range"),"count"))]),$=e(b,"map",[W=>e(W,"map",[K=>p(K)-p(n(n(o,"vertex_range"),"start"))])]),h=n(i(n(n(t,"layout"),"instances"),r),"source"),M={_0:"index",_1:r},N={_0:"source_sha256",_1:n(o,"source_sha256")},k={_0:"source",_1:x(new j([{_0:"name",_1:n(h,"name")},{_0:"input_format",_1:n(h,"input_format")},{_0:"units",_1:n(h,"units")},{_0:"part_ids",_1:st(n(h,"part_ids"),()=>gt)},{_0:"node_ids",_1:st(n(h,"node_ids"),()=>gt)}],5))},H={_0:"transform",_1:n(o,"transform")},J={_0:"bounds",_1:n(o,"bounds")},ct={_0:"vertex_count",_1:n(v,"length")},U={_0:"triangle_count",_1:n($,"length")},Q=ln.val,at="mm";return x(new j([M,N,k,H,J,ct,U,{_0:"placed_geometry_sha256",_1:c(Q,[x(new j([{_0:"units",_1:at},{_0:"vertices",_1:v},{_0:"triangles",_1:$}],3))])},{_0:"source_losses",_1:n(o,"losses")}],9))}function No(t,o,r){let v=76*zo(n(t,"changes"),"length"),b=w(855,v),$=(d,S,B,F)=>{let T=So(F,()=>14);return`<text x="${_(d)}" y="${_(S)}" font-size="${_(T)}">${_(c(D.val,[B]))}</text>`},h=[o,r],N=e(h,"map",[d=>{let S=n(d,"parts");return e(S,"map",[F=>c(n(n(A,"dependency_3"),"referenceWireframe"),[d,F])])}]),k=n(t,"views"),J=e(k,"map",[(d,S)=>{let B=n(d,"projected_axes"),T=e(B,"map",[V=>e(["x","y","z"],"indexOf",[V])]),X=V=>{let g=i(n(d,"sheet_center"),0),nt=(p(i(V,i(T,0)))-p(i(n(d,"center_uv_mm"),0)))*p(n(d,"sheet_units_per_mm")),ut=w(g,nt),bt=p(i(n(d,"sheet_center"),1))-(p(i(V,i(T,1)))-p(i(n(d,"center_uv_mm"),1)))*p(n(d,"sheet_units_per_mm"));return[ut,bt]},$t=[o,r],Vt=e($t,"map",[(V,g)=>{let nt=n(V,"parts"),bt=e(nt,"map",[(Gt,Kt)=>{let ft=i(i(N,g),Kt),ot;m(g)?ot="#146b82":ot="#a7461b";let An=n(ft,"edges"),Sn=e(An,"map",[f=>{let R=z(f,"0"),P=z(f,"1"),G=e(c(X,[i(n(V,"vertices"),R)]),"map",[yt.val]),q=_(e(G,"join",[" "])),Y=e(c(X,[i(n(V,"vertices"),P)]),"map",[yt.val]);return`M${q}L${_(e(Y,"join",[" "]))}`}]),zn=e(Sn,"join",[""]),ht;m(g)?ht="after":ht="before";let Nn=_(ht),tn=_(c(D.val,[n(Gt,"id")])),kn=_(ot),Bn=_(ot),Tn=_(c(D.val,[n(Gt,"id")])),qn=_(n(n(ft,"edges"),"length")),nn=_(zn),In=_(m(g)?1.3:2),vt;m(g)?vt="":vt=' stroke-dasharray="5 3"';let on=_(vt),et=n(ft,"orphanIndices"),a=e(et,"map",[f=>{let R=c(X,[i(n(V,"vertices"),f)]),P=z(R,"0"),G=z(R,"1");return`<circle cx="${_(c(yt.val,[P]))}" cy="${_(c(yt.val,[G]))}" r="${_(m(g)?2:3)}"/>`}]);return`<g data-revision="${Nn}" data-instance-id="${tn}" stroke="${kn}" fill="${Bn}"><title>${Tn}</title><path data-edge-count="${qn}" d="${nn}" fill="none" stroke-width="${In}"${on}/>${_(e(a,"join",[""]))}</g>`}]);return e(bt,"join",[""])}]),dt=e(Vt,"join",[""]),Rt=_(n(d,"id")),Et=p(S)*470,At=_(w(20,Et)),Ot=p(S)*470,lt=w(36,Ot),St=`${_(e(n(d,"id"),"toUpperCase",[]))}: +${_(i(n(d,"projected_axes"),0))} right, +${_(i(n(d,"projected_axes"),1))} up`;return`<g id="view-${Rt}"><rect x="${At}" y="175" width="440" height="405" fill="#f8fafb" stroke="#c7d3da"/>${_(c($,[lt,203,St,18]))}${_(dt)}</g>`}]),U=e(J,"join",[""]),Q=n(t,"changes"),W=e(Q,"map",[(d,S)=>{let B=p(S)*76,F=w(689,B),T=_(c(D.val,[n(d,"id")])),xt=_(n(d,"id")),X=_(n(d,"status")),$t=n(d,"changed_fields"),Vt=`${xt}: ${X} ${_(e($t,"join",[", "]))}`,Ft=_(c($,[24,F,Vt,13])),dt=w(F,20),Rt=`Before source: ${_(st(z(n(d,"before"),"source_sha256"),()=>"(absent)"))}`,Et=_(c($,[24,dt,Rt,12])),At=w(F,38),Ot=`After source:  ${_(st(z(n(d,"after"),"source_sha256"),()=>"(absent)"))}`,lt=_(c($,[24,At,Ot,12])),St=w(F,56),tt;if(m(n(d,"bounds_delta_mm"))){let g=e(n(n(d,"bounds_delta_mm"),"size"),"map",[Wn.val]);tt=`World bound span change XYZ: ${_(e(g,"join",[", "]))} mm`}else tt="No paired bound delta for an added or removed ID.";return`<g data-change-id="${T}">${Ft}
+${Et}
+${lt}
+${_(c($,[24,St,tt,12]))}</g>`}]),K=e(W,"join",[""]),rt=_(b),it=_(b),Tt=D.val,wt=n(t,"overlay_policy"),fn=_(c(Tt,[w(w(wt," "),n(t,"qualification"))])),pt=_(c(D.val,[e(u("JSON"),"stringify",[t])])),qt=_(b),jt=_(c($,[24,34,"Saved layout revision → current applied layout",23])),It=`Before: ${_(n(n(t,"before"),"name"))} · orange dashed | After: ${_(n(n(t,"after"),"name"))} · blue solid`,Ct=_(c($,[24,59,It,14])),Jt=`Before layout SHA-256: ${_(n(n(t,"before"),"layout_sha256"))}`,mt=_(c($,[24,84,Jt,12])),hn=`After layout SHA-256:  ${_(n(n(t,"after"),"layout_sha256"))}`,Ut=_(c($,[24,104,hn,12])),Xt=_(c($,[24,128,"Millimetres · shared XYZ world frame · common auto-fit · NOT print scale · no automatic registration",14])),yn=`Added ${_(n(n(t,"summary"),"added"))} · Removed ${_(n(n(t,"summary"),"removed"))} · Changed ${_(n(n(t,"summary"),"changed"))} · Unchanged ${_(n(n(t,"summary"),"unchanged"))}`,Yt=_(c($,[24,151,yn,14])),gn=_(U),Pn=_(c($,[24,610,"Orange dashes may be covered by identical blue edges. All hidden edges and triangulation diagonals remain visible.",14])),jn=_(c($,[24,634,"Matched by exact instance ID. Renames are removals/additions. Exact indexed geometry; no tolerances or physical claims.",14])),Zt=`Layout name changed: ${_(n(t,"name_changed"))}; instance list/order changed: ${_(n(t,"instance_order_changed"))}`,xn=_(c($,[24,658,Zt,13])),Dt=_(K),Vn=p(b)-76,Lt=`Comparison SHA-256: ${_(n(t,"comparison_sha256"))}`,Fn=_(c($,[24,Vn,Lt,12])),Ht=p(b)-53,Qt=_(c($,[24,Ht,"Keep both editable layouts. JSON metadata contains exact changes, transforms, bounds, identities and source-loss notes.",14])),Wt=p(b)-30;return`<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="${rt}" viewBox="0 0 1440 ${it}" role="img" aria-labelledby="revision-title revision-desc">
+<title id="revision-title">Layout revision comparison</title><desc id="revision-desc">${fn}</desc><metadata>${pt}</metadata>
+<rect width="1440" height="${qt}" fill="white"/><g font-family="sans-serif" fill="#18313e">
+${jt}
+${Ct}
+${mt}
+${Ut}
+${Xt}
+${Yt}
+${gn}${Pn}
+${jn}
+${xn}
+${Dt}${Fn}
+${Qt}
+${_(c($,[24,Wt,n(t,"qualification"),13]))}
+</g></svg>
+`}function ko(t){let o=!m(t);if(m(mn(mn(mn(o,()=>{let s=Go(t);return!I(s,"object")}),()=>e(u("Array"),"isArray",[t])),()=>{let s=e(u("Object"),"keys",[t]);return e(s,"some",[l=>!m(e(["before","after","same_world_frame"],"includes",[l]))])}))){let s=n(n(A,"dependency_1"),"AdapterRejection");return Yn(Nt(s,["invalid-reference-revision","Expected before and after editable layouts and same_world_frame only"]))}let r=!I(n(t,"same_world_frame"),!0);if(m(r)){let s=n(n(A,"dependency_1"),"AdapterRejection");return Yn(Nt(s,["invalid-reference-revision","Declare same_world_frame: true only after establishing matching intended origin and axes"]))}let v=c(n(n(A,"dependency_2"),"composeReferenceLayout"),[n(t,"before")]),b=c(n(n(A,"dependency_2"),"composeReferenceLayout"),[n(t,"after")]),O=u("Map"),$=n(v,"parts"),M=Nt(O,[e($,"map",[(s,a)=>[n(s,"id"),Zn(v,s,a)]])]),N=u("Map"),k=n(b,"parts"),J=Nt(N,[e(k,"map",[(s,a)=>[n(s,"id"),Zn(b,s,a)]])]),ct=e(u("Array"),"from",[e(M,"keys",[])]),U=u("Array"),Q=e(u("Array"),"from",[e(J,"keys",[])]),at=pn([Q]),Pt=e(U,"from",[e(at,"filter",[s=>!m(e(M,"has",[s]))])]),K=pn([ct,Pt]),it=e(K,"map",[s=>{let a=st(e(M,"get",[s]),()=>gt),l=st(e(J,"get",[s]),()=>gt),y=[];if(m(Xn(a,()=>l))){let E=!I(n(a,"source_sha256"),n(l,"source_sha256"));m(E)&&e(y,"push",["source-bytes"]);let _t=Oo(["name","input_format","units","part_ids","node_ids"]),_n=_t.length,sn=0;for(;;){let Z=sn;if(Z<_n){let rn=_t[Z],co=!m(c(kt.val,[i(n(a,"source"),rn),i(n(l,"source"),rn)]));if(m(co)){let ao=`source-${_(rn)}`;e(y,"push",[ao])}sn=Z+1|0;continue}else break}let cn=!m(c(kt.val,[n(a,"transform"),n(l,"transform")]));m(cn)&&e(y,"push",["placement"]);let an=!I(n(a,"placed_geometry_sha256"),n(l,"placed_geometry_sha256"));m(an)&&e(y,"push",["indexed-placed-geometry"]);let Jn=!I(n(a,"index"),n(l,"index"));m(Jn)&&e(y,"push",["export-index"])}let f;if(m(Xn(a,()=>l))){let E=u("Object"),zt=["min","max","size"];f=e(E,"fromEntries",[e(zt,"map",[_t=>{let _n=i(n(l,"bounds"),_t);return[_t,e(_n,"map",[(cn,an)=>p(cn)-p(i(i(n(a,"bounds"),_t),an))])]}])])}else f=gt;let R={_0:"id",_1:s},P,G=!m(a);if(m(G))P="added";else{let E=!m(l);m(E)?P="removed":m(n(y,"length"))?P="changed":P="unchanged"}return x(new j([R,{_0:"status",_1:P},{_0:"changed_fields",_1:y},{_0:"before",_1:a},{_0:"after",_1:l},{_0:"bounds_delta_mm",_1:f}],6))}]),wt=s=>{let a={_0:"name",_1:n(s,"name")},l={_0:"layout_sha256",_1:n(s,"layout_sha256")},y={_0:"geometry_sha256",_1:n(s,"geometry_sha256")},f={_0:"bounds",_1:n(s,"bounds")},R=n(s,"parts"),P=G=>n(G,"id");return x(new j([a,l,y,f,{_0:"instance_order",_1:e(R,"map",[P])}],5))},bn=n(n(v,"bounds"),"min"),pt=e(bn,"map",[(s,a)=>e(u("Math"),"min",[s,i(n(n(b,"bounds"),"min"),a)])]),qt=n(n(v,"bounds"),"max"),jt=e(qt,"map",[(s,a)=>e(u("Math"),"max",[s,i(n(n(b,"bounds"),"max"),a)])]),It={_0:"min",_1:pt},Ct={_0:"max",_1:jt},Jt=(s,a)=>p(s)-p(i(pt,a)),mt=x(new j([It,Ct,{_0:"size",_1:e(jt,"map",[Jt])}],3)),Ut=e(pt,"map",[(s,a)=>{let l=p(i(n(mt,"size"),a))/2;return w(s,l)}]),vn=u("Math"),Xt=e(u("Array"),"from",[n(mt,"size")]),Yt=280/p(e(vn,"max",pn([Xt,[1e-12]]))),Mn=["top",[0,1]],wn=["front",[0,2]],Zt=[Mn,wn,["right",[1,2]]],Dt=e(Zt,"map",[(s,a)=>{let l=z(s,"0"),y=z(s,"1"),f={_0:"id",_1:l},P={_0:"projected_axes",_1:e(y,"map",[Y=>i(["x","y","z"],Y)])},G=p(a)*470,E={_0:"sheet_center",_1:[w(240,G),360]},q=Y=>i(Ut,Y);return x(new j([f,P,E,{_0:"center_uv_mm",_1:e(y,"map",[q])},{_0:"sheet_units_per_mm",_1:Yt}],5))}]),Lt={_0:"contract_id",_1:"moonmold.reference-revision-comparison.v1"},Ht={_0:"units",_1:"mm"},Qt={_0:"coordinate_frame",_1:"right-handed XYZ; Z up"},Wt={_0:"before",_1:c(wt,[v])},Rn={_0:"after",_1:c(wt,[b])},d={_0:"same_world_frame_declared",_1:!0},B={_0:"name_changed",_1:!I(n(v,"name"),n(b,"name"))},F=kt.val,T=n(v,"parts"),X=e(T,"map",[s=>n(s,"id")]),$t=n(b,"parts"),Ft={_0:"instance_order_changed",_1:!m(c(F,[X,e($t,"map",[s=>n(s,"id")])]))},dt=u("Object"),lt=["added","removed","changed","unchanged"],tt={_0:"summary",_1:e(dt,"fromEntries",[e(lt,"map",[s=>[s,n(e(it,"filter",[l=>I(n(l,"status"),s)]),"length")]])])},V=u("Object"),bt=["min","max","size"],Gt={_0:"bounds_delta_mm",_1:e(V,"fromEntries",[e(bt,"map",[s=>{let a=i(n(b,"bounds"),s);return[s,e(a,"map",[(y,f)=>p(y)-p(i(i(n(v,"bounds"),s),f))])]}])])},Kt={_0:"changes",_1:it},ft={_0:"overlay_bounds_mm",_1:mt},ot={_0:"views",_1:Dt},On={_0:"matching_policy",_1:"Exact instance IDs only; renaming appears as removal plus addition. No inferred source, vertex or object correspondence."},Gn={_0:"comparison_policy",_1:"Exact normalized declarations and binary64 indexed placed geometry, without tolerances. Index order changes can change a digest even when the represented surface is equivalent."},ht={_0:"frame_policy",_1:"Both inputs use the layout contract right-handed XYZ / Z-up frame after explicit source-unit conversion to millimetres. No registration or reprojection; caller must establish the same intended world origin and axes."},tn={_0:"overlay_policy",_1:"Before is orange dashed, after is blue solid. Same common auto-fit scale and world origin in all views; all triangle edges, including hidden edges, plus orphan vertex dots. Not print scale."},nn={_0:"losses",_1:["Projection removes depth; overlaps do not establish contact or clearance.","SVG coordinates round to six decimals, labels to nine significant digits; exact values remain in JSON metadata.","Comparison omits original source bytes; keep both editable layout files to reopen and reproduce.","Source comments and unused vertices affect identity; geometry equality does not establish design or physical equivalence."]},vt={_0:"backend",_1:"deterministic reference recomposition; no Blender execution"},on="Digital revision inspection only; no engineering acceptance, design tolerance, collision, clearance or physical suitability assessment.",et=x(new j([Lt,Ht,Qt,Wt,Rn,d,B,Ft,tt,Gt,Kt,ft,ot,On,Gn,ht,tn,nn,vt,{_0:"qualification",_1:on},{_0:"physical_authority",_1:!1}],21));return Ao(et,"comparison_sha256",c(ln.val,[et])),no([x(new j([],0)),et,x(new j([{_0:"exports",_1:x(new j([{_0:"svg",_1:No(et,v,b)}],1))}],1))])}function oo(t){no([A,t]);let o=n(t,"throwValue");Kn.val=o,Un.val=61e5;let r=h=>{let M=n(n(A,"dependency_0"),"createHash"),k=e(c(M,["sha256"]),"update",[c(n(n(A,"dependency_1"),"canonicalJson"),[h])]);return e(k,"digest",["hex"])};ln.val=r;let v=(h,M)=>I(c(n(n(A,"dependency_1"),"canonicalJson"),[h]),c(n(n(A,"dependency_1"),"canonicalJson"),[M]));kt.val=v;let b=h=>{let M=c(u("String"),[h]),H=e(M,"replaceAll",["&","&amp;"]),U=e(H,"replaceAll",["<","&lt;"]),W=e(U,"replaceAll",[">","&gt;"]),rt=e(W,"replaceAll",['"',"&quot;"]);return e(rt,"replaceAll",["'","&apos;"])};D.val=b;let O=h=>e(c(u("Number"),[e(h,"toPrecision",[9])]),"toString",[]);Wn.val=O;let $=h=>e(c(u("Number"),[e(h,"toFixed",[6])]),"toString",[]);return yt.val=$,x(new j([{_0:"REVISION_MAX_REQUEST_BYTES",_1:Un.val},{_0:"compareReferenceRevisions",_1:ko}],2))}import*as To from"node:crypto";import*as qo from"./protocol.mjs";import*as Io from"./reference-layout.mjs";import*as Co from"./reference-drawing.mjs";var{REVISION_MAX_REQUEST_BYTES:Jo,compareReferenceRevisions:Uo}=oo({throwValue(t){throw t},meta:import.meta,dependency_0:To,dependency_1:qo,dependency_2:Io,dependency_3:Co});export{Jo as REVISION_MAX_REQUEST_BYTES,Uo as compareReferenceRevisions};

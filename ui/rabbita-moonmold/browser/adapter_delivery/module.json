@@ -1,0 +1,19 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "freezeDeliveryBrief",
+    "verifiedDelivery",
+    "buildDelivery",
+    "deliveryProjection",
+    "latestDeliveryId"
+  ],
+  "imports": [
+    "node:crypto",
+    "node:fs/promises",
+    "node:path",
+    "./protocol.mjs",
+    "./delivery-geometry.mjs",
+    "./delivery-reader.mjs"
+  ],
+  "dynamic": {}
+}

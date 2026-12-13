@@ -1,0 +1,8 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "sectionDxf"
+  ],
+  "imports": [],
+  "dynamic": {}
+}

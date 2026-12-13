@@ -1,0 +1,19 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "openStudio"
+  ],
+  "imports": [
+    "./alternatives.mjs",
+    "./comparison-ui.mjs",
+    "../solid-viewer.mjs",
+    "./document.mjs",
+    "./projection.mjs",
+    "./controls.mjs",
+    "./editor.mjs",
+    "./review.mjs",
+    "./review-ui.mjs",
+    "./inspection.mjs"
+  ],
+  "dynamic": {}
+}

@@ -1,0 +1,14 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "SEPARATION_CONTRACT",
+    "SEPARATION_MAX_TRIANGLE_PAIRS",
+    "measureReferenceSeparation"
+  ],
+  "imports": [
+    "../geometry/proximity.mjs",
+    "./protocol.mjs",
+    "./reference-layout.mjs"
+  ],
+  "dynamic": {}
+}

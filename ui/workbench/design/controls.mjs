@@ -1,139 +1,20 @@
-export const local = (en, zh) =>
-  navigator.language.startsWith("zh") ? zh : en;
-const terms = {
-  Base: "基体",
-  Cut: "切除",
-  Join: "并集",
-  Local: "局部",
-  Lower: "下轮廓",
-  Upper: "上轮廓",
-  Box: "长方体",
-  Cylinder: "圆柱体",
-  Rounded: "圆角体",
-  Width: "宽度",
-  Depth: "深度",
-  Height: "高度",
-  Radius: "半径",
-  Facets: "分段数",
-  Start: "起点",
-  End: "终点",
-  Diameter: "直径",
-  Points: "点",
-  vertices: "顶点",
-  cutout: "开孔",
-  "Base diameter": "底部直径",
-  "Top diameter": "顶部直径",
-  quantity: "数量",
-  density_kg_per_mm3: "密度 kg/mm³",
-  move: "平移",
-  inventory: "清单",
-  measure: "测量",
-  parameter: "参数",
-  reorder: "排序",
-  observe: "观察距离",
-  model: "完整模型",
-  outline: "轮廓示意",
-  envelope: "占位体",
-  section: "剖面",
-  unspecified: "未指定",
-  feature: "命名尺寸",
-  variant: "单件变体",
-  range: "允许区间",
-  choice: "方案选择",
-  decision: "方案选择",
-  role: "几何用途",
-  datum: "基准面",
-  axisGap: "定向间距",
-  retire: "移除目标",
-  unknown: "未判定",
-  coincident: "重合",
-  touching: "接触",
-  "a-contains-b": "A 包含 B",
-  "b-contains-a": "B 包含 A",
-  "surfaces apart": "表面分离",
-  "contact or crossing unresolved": "接触或相交未判定",
-  overlap: "重叠",
-  clearance: "最小间距",
-  contact: "预期接触",
-};
-export function fieldName(name) {
-  if (!navigator.language.startsWith("zh")) return name;
-  if (Object.hasOwn(terms, name)) return terms[name];
-  return name.replace(/Base diameter|Top diameter|[A-Za-z_0-9]+/g, (word) =>
-    Object.hasOwn(terms, word) ? terms[word] : word,
-  );
-}
-export function element(parent, tag, text, cls) {
-  const el = document.createElement(tag);
-  if (text !== undefined) el.textContent = text;
-  if (cls) el.className = cls;
-  parent.append(el);
-  return el;
-}
-export function button(parent, label, click, primary = false) {
-  const el = element(parent, "button", label, primary ? "primary" : "");
-  el.type = "button";
-  el.onclick = click;
-  return el;
-}
-export function field(parent, label, value, type = "number") {
-  const input = element(element(parent, "label", label), "input");
-  input.type = type;
-  if (type === "number") {
-    input.required = true;
-    input.step = "any";
-  }
-  input.value = value;
-  return input;
-}
-export function select(parent, label, options) {
-  const el = element(element(parent, "label", label), "select");
-  el.setAttribute("aria-label", label);
-  for (const [value, text] of options) el.add(new Option(text, value));
-  return el;
-}
-export const section = (parent) =>
-  element(parent, "div", undefined, "d-section");
-export const row = (parent) => element(parent, "div", undefined, "d-row");
-export const number = (n) => Number(n.toPrecision(8)).toString();
-export function download(name, data) {
-  const url = URL.createObjectURL(
-    new Blob(
-      [typeof data === "string" || data instanceof Uint8Array ? data : JSON.stringify(data, null, 2)],
-      { type: data instanceof Uint8Array ? "application/octet-stream" : "application/json" },
-    ),
-  );
-  const a = document.createElement("a");
-  a.download = name;
-  a.href = url;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
-}
-
-export function layout() {
-  const l = local;
-  const dialog = element(document.body, "dialog", undefined, "design");
-  dialog.setAttribute("aria-label", l("Editable design", "可编辑设计"));
-  // Translated UI strings only. Imported names are assigned via textContent.
-  dialog.innerHTML = `<div class="wb-app">
+// Generated from ui/rabbita-moonmold/browser/workbench_design_controls by moon run build-browser.mbtx
+function $o(t){this.val=t}var uo=()=>globalThis,dt=(t,o)=>t[o],vt=(t,o,n)=>{t[o]=n},G=(t,o)=>t(...o),ft=(t,o,n)=>t[o](...n),lo=(t,o)=>new t(...o),vo=()=>new Object,fo=()=>null,Mo=()=>{},wo=t=>Object.is(typeof t,"boolean"),Mt=t=>Object.is(t,null),W=t=>Object.is(t,void 0),F=t=>Object.is(typeof t,"number"),C=t=>Object.is(typeof t,"string"),yo=t=>Object.is(typeof t,"symbol");function k(t,o){this.buf=t,this.len=o}var Po=uo(),q=R(a()),ho=To(),jo=ho,V=R(a()),bt=R(a()),mt=R(a()),$t=R(a());function R(t){return new $o(t)}function go(t,o){return dt(t,o)}function Vo(t,o){return dt(t,o)}function Fo(t,o,n){vt(t,o,n)}function Ro(t,o){return G(t,o)}function ko(t,o){return G(t,o)}function Eo(t,o){return G(t,o)}function Oo(t,o){return G(t,o)}function Go(t,o,n){return ft(t,o,n)}function wt(t,o,n){return ft(t,o,n)}function xo(t,o){return lo(t,o)}function Ao(){return Mo()}function Bo(t,o,n){vt(t,o,n)}function To(){return fo()}function y(t,o){return go(t,o)}function _(t){return y(Po,t)}function a(){return Ao()}function yt(t){return!Mt(t)&&!W(t)}function D(t,o){return yt(t)?y(t,o):a()}function e(t,o,n){return Go(t,o,n)}function $(t,o){return Ro(t,o)}function H(t,o){return xo(t,o)}function v(t,o,n){return Fo(t,o,n),n}function u(t){return ko(_("String"),[t])}function ut(t,o){return F(o)?Vo(t,o):y(t,u(o))}function l(t){return Oo(_("Boolean"),[t])}function E(t){return F(t)?t:Eo(_("Number"),[t])}function I(t,o){return F(t)&&F(o)?E(t)===E(o):wt(_("Object"),"is",[t,o])}function lt(t,o){return C(t)||C(o)?`${u(t)}${u(o)}`:E(t)+E(o)}function O(t){let o=vo(),n=t.len,c=t.buf,s=0;for(;;){let i=s;if(i<n){let r=c[i],m=r._0,p=r._1;Bo(o,m,p),s=i+1|0;continue}else break}return o}function Uo(t){return wt(_("Array"),"isArray",[t])?t:e(_("Array"),"from",[t])}function zo(t,o){return l(t)?t:o()}function Pt(t,o){return W(t)?o():t}function Lo(t){return F(t)?"number":wo(t)?"boolean":C(t)?"string":W(t)?"undefined":yo(t)?"symbol":!Mt(t)&&yt(D(t,"call"))?"function":"object"}function No(t){let o=y(_("navigator"),"language"),c=!l(e(o,"startsWith",["zh"]));if(l(c))return t;if(l(e(_("Object"),"hasOwn",[V.val,t])))return ut(V.val,t);let s=_("RegExp"),m=H(s,["Base diameter|Top diameter|[A-Za-z_0-9]+","g"]);return e(t,"replace",[m,b=>l(e(_("Object"),"hasOwn",[V.val,b]))?ut(V.val,b):b])}function M(t,o,n,c){let s=e(_("document"),"createElement",[o]),i=!I(n,a());return l(i)&&v(s,"textContent",n),l(c)&&v(s,"className",c),e(t,"append",[s]),s}function So(t,o,n,c){let s=Pt(c,()=>!1),i="button",r;l(s)?r="primary":r="";let m=M(t,i,o,r);return v(m,"type","button"),v(m,"onclick",n),m}function Co(t,o,n,c){let s=Pt(c,()=>"number"),r=M(t,"label",o,a()),p=M(r,"input",a(),a());v(p,"type",s);let f=I(s,"number");return l(f)&&(v(p,"required",!0),v(p,"step","any")),v(p,"value",n),p}function qo(t,o,n){let s=M(t,"label",o,a()),r=M(s,"select",a(),a());e(r,"setAttribute",["aria-label",o]);let p=Uo(n),b=p.length,f=0;for(;;){let d=f;if(d<b){let j=p[d],w=D(j,"0"),h=D(j,"1");e(r,"add",[H(_("Option"),[h,w])]),f=d+1|0;continue}else break}return r}function Do(t,o){let n=_("URL"),c=_("Blob"),s,i=Lo(o),m=I(i,"string");l(zo(m,()=>e(y(_("Uint8Array"),"prototype"),"isPrototypeOf",[o])))?s=o:s=e(_("JSON"),"stringify",[o,jo,2]);let p=[s],b;l(e(y(_("Uint8Array"),"prototype"),"isPrototypeOf",[o]))?b="application/octet-stream":b="application/json";let f=e(n,"createObjectURL",[H(c,[p,O(new k([{_0:"type",_1:b}],1))])]),d=_("document"),w=e(d,"createElement",["a"]);v(w,"download",t),v(w,"href",f),e(w,"click",[]);let h=_("setTimeout");return $(h,[()=>e(_("URL"),"revokeObjectURL",[f]),1e4]),a()}function Wo(){let t=q.val,o=y(_("document"),"body"),n="dialog",c=a(),i=M(o,n,c,"design");e(i,"setAttribute",["aria-label",$(t,["Editable design","可编辑设计"])]);let d=u($(t,["Back","返回"])),h=u($(t,["Undo","撤销"])),B=u($(t,["Redo","重做"])),Z=u($(t,["Save design","保存设计"])),T=u($(t,["Isometric","等轴"])),X=u($(t,["Front","前视"])),U=u($(t,["Top","俯视"])),ot=u($(t,["Side","侧视"])),z=u($(t,["Isolate","单独显示"])),st=u($(t,["Fit","适应"])),L=`<div class="wb-app">
  <header class="wb-topbar">
-   <button data-close>${l("Back", "返回")}</button><strong class="d-identity">MoonMold</strong>
+   <button data-close>${d}</button><strong class="d-identity">MoonMold</strong>
    <span class="wb-title" data-title></span>
-   <div class="wb-command"><button data-undo>${l("Undo", "撤销")}</button><button data-redo>${l("Redo", "重做")}</button>
-   <button data-save class="primary">${l("Save design", "保存设计")}</button></div>
+   <div class="wb-command"><button data-undo>${h}</button><button data-redo>${B}</button>
+   <button data-save class="primary">${Z}</button></div>
  </header>
  <div class="wb-main">
   <aside class="wb-sources"><div class="wb-pane-head" data-count></div><div data-filter style="padding:10px 12px 0"></div><div class="d-tree" data-tree></div><div data-unused></div></aside>
   <section class="wb-stage">
-   <div class="wb-view-toolbar"><button data-view="iso">${l("Isometric", "等轴")}</button><button data-view="front">${l("Front", "前视")}</button><button data-view="top">${l("Top", "俯视")}</button><button data-view="right">${l("Side", "侧视")}</button><span class="spacer"></span><button data-focus aria-pressed="false">${l("Isolate", "单独显示")}</button><button data-fit>${l("Fit", "适应")}</button></div>
-   <div class="wb-viewport"><canvas tabindex="0" aria-label="${l("Drag to orbit, scroll to zoom", "拖动旋转，滚动缩放")}"></canvas></div>
+   <div class="wb-view-toolbar"><button data-view="iso">${T}</button><button data-view="front">${X}</button><button data-view="top">${U}</button><button data-view="right">${ot}</button><span class="spacer"></span><button data-focus aria-pressed="false">${z}</button><button data-fit>${st}</button></div>
+   <div class="wb-viewport"><canvas tabindex="0" aria-label="${u($(t,["Drag to orbit, scroll to zoom","拖动旋转，滚动缩放"]))}"></canvas></div>
    <div class="d-foot"><span data-scope></span><span data-size></span></div>
    <div class="d-notice" role="status" data-notice hidden></div>
   </section>
   <aside class="wb-inspector"><div class="d-modes" data-tabs></div><div data-panel></div></aside>
  </div>
  <footer class="wb-statusbar"><span data-status></span><small class="d-revision" data-revision></small></footer>
- </div>`;
-  const get = (k) => dialog.querySelector("[data-" + k + "]");
-  return { dialog, get };
-}
+ </div>`;v(i,"innerHTML",L);let N=it=>{let at=lt("[data-",it);return e(i,"querySelector",[lt(at,"]")])};return O(new k([{_0:"dialog",_1:i},{_0:"get",_1:N}],2))}function ht(t){let o=(P,S)=>{let g=y(_("navigator"),"language");return l(e(g,"startsWith",["zh"]))?S:P};q.val=o;let c={_0:"Base",_1:"基体"},i={_0:"Cut",_1:"切除"},m={_0:"Join",_1:"并集"},b={_0:"Local",_1:"局部"},d={_0:"Lower",_1:"下轮廓"},w={_0:"Upper",_1:"上轮廓"},x={_0:"Box",_1:"长方体"},B={_0:"Cylinder",_1:"圆柱体"},J={_0:"Rounded",_1:"圆角体"},K={_0:"Width",_1:"宽度"},T={_0:"Depth",_1:"深度"},Q={_0:"Height",_1:"高度"},Y={_0:"Radius",_1:"半径"},U={_0:"Facets",_1:"分段数"},tt={_0:"Start",_1:"起点"},nt={_0:"End",_1:"终点"},z={_0:"Diameter",_1:"直径"},_t={_0:"Points",_1:"点"},et={_0:"vertices",_1:"顶点"},L={_0:"cutout",_1:"开孔"},N={_0:"Base diameter",_1:"底部直径"},ct={_0:"Top diameter",_1:"顶部直径"},rt={_0:"quantity",_1:"数量"},xt={_0:"density_kg_per_mm3",_1:"密度 kg/mm³"},At={_0:"move",_1:"平移"},Bt={_0:"inventory",_1:"清单"},Tt={_0:"measure",_1:"测量"},Ut={_0:"parameter",_1:"参数"},zt={_0:"reorder",_1:"排序"},Lt={_0:"observe",_1:"观察距离"},Nt={_0:"model",_1:"完整模型"},St={_0:"outline",_1:"轮廓示意"},Ct={_0:"envelope",_1:"占位体"},qt={_0:"section",_1:"剖面"},Dt={_0:"unspecified",_1:"未指定"},Wt={_0:"feature",_1:"命名尺寸"},Ht={_0:"variant",_1:"单件变体"},It={_0:"range",_1:"允许区间"},Jt={_0:"choice",_1:"方案选择"},Zt={_0:"decision",_1:"方案选择"},Kt={_0:"role",_1:"几何用途"},Qt={_0:"datum",_1:"基准面"},Xt={_0:"axisGap",_1:"定向间距"},Yt={_0:"retire",_1:"移除目标"},to={_0:"unknown",_1:"未判定"},oo={_0:"coincident",_1:"重合"},no={_0:"touching",_1:"接触"},_o={_0:"a-contains-b",_1:"A 包含 B"},so={_0:"b-contains-a",_1:"B 包含 A"},eo={_0:"surfaces apart",_1:"表面分离"},io={_0:"contact or crossing unresolved",_1:"接触或相交未判定"},co={_0:"overlap",_1:"重叠"},ao={_0:"clearance",_1:"最小间距"},ro="预期接触";V.val=O(new k([c,i,m,b,d,w,x,B,J,K,T,Q,Y,U,tt,nt,z,_t,et,L,N,ct,rt,xt,At,Bt,Tt,Ut,zt,Lt,Nt,St,Ct,qt,Dt,Wt,Ht,It,Jt,Zt,Kt,Qt,Xt,Yt,to,oo,no,_o,so,eo,io,co,ao,{_0:"contact",_1:ro}],54));let po=P=>{let g=a();return M(P,"div",g,"d-section")};bt.val=po;let bo=P=>{let g=a();return M(P,"div",g,"d-row")};mt.val=bo;let mo=P=>e($(_("Number"),[e(P,"toPrecision",[8])]),"toString",[]);return $t.val=mo,O(new k([{_0:"local",_1:q.val},{_0:"fieldName",_1:No},{_0:"element",_1:M},{_0:"button",_1:So},{_0:"field",_1:Co},{_0:"select",_1:qo},{_0:"section",_1:bt.val},{_0:"row",_1:mt.val},{_0:"number",_1:$t.val},{_0:"download",_1:Do},{_0:"layout",_1:Wo}],11))}var{local:jn,fieldName:gn,element:Vn,button:Fn,field:Rn,select:kn,section:En,row:On,number:Gn,download:xn,layout:An}=ht({throwValue(t){throw t},meta:import.meta});export{Fn as button,xn as download,Vn as element,Rn as field,gn as fieldName,An as layout,jn as local,Gn as number,On as row,En as section,kn as select};

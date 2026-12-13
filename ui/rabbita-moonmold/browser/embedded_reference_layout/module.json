@@ -1,0 +1,6 @@
+{
+  "asynchronous": false,
+  "exports": ["clearDimensions"],
+  "imports": [],
+  "dynamic": {}
+}

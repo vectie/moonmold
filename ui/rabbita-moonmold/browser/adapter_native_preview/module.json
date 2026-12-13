@@ -1,0 +1,15 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "nativePreview"
+  ],
+  "imports": [
+    "node:child_process",
+    "node:util",
+    "node:fs/promises",
+    "node:path",
+    "node:url",
+    "./protocol.mjs"
+  ],
+  "dynamic": {}
+}

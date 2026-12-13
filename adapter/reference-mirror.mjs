@@ -1,76 +1,12 @@
-import { createHash } from 'node:crypto';
-import { AdapterRejection, canonicalJson } from './protocol.mjs';
-import { composeReferenceLayout } from './reference-layout.mjs';
-
-export const MIRROR_CONTRACT = 'moonmold.reference-layout-mirror.v1';
-export const MIRROR_MAX_FILE_BYTES = 3_100_000;
-const reject = message => { throw new AdapterRejection('invalid-reference-mirror', message); };
-const hash = value => createHash('sha256').update(canonicalJson(value)).digest('hex');
-function object(value, fields, label) {
-  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key => !fields.includes(key))) reject(`${label} must be an object with only ${fields.join(', ')}`);
-}
-
-// Reflection has negative determinant: swap two triangle indices so front faces
-// reflect with the geometry. The ordinary positive-scale placement schema stays
-// unchanged; mirrored copies are millimetre OBJ siblings of the original sources.
-export function mirrorReferenceLayout(input) {
-  object(input, ['contract_id', 'layout', 'instance_ids', 'plane', 'suffix'], 'mirror request');
-  if (input.contract_id !== undefined && input.contract_id !== MIRROR_CONTRACT) reject(`contract_id must be ${MIRROR_CONTRACT}`);
-  const ids = input.instance_ids;
-  if (!Array.isArray(ids) || ids.length < 1 || ids.length > 15 || ids.some(id => typeof id !== 'string') || new Set(ids).size !== ids.length) reject('instance_ids needs 1 through 15 unique instance IDs');
-  object(input.plane, ['axis', 'position_mm'], 'plane');
-  const { axis, position_mm } = input.plane;
-  if (!['x', 'y', 'z'].includes(axis)) reject('plane axis must be x, y or z');
-  if (typeof position_mm !== 'number' || !Number.isFinite(position_mm) || Math.abs(position_mm) > 1e9) reject('plane position_mm must be finite and within ±1000000000');
-  if (typeof input.suffix !== 'string' || !/^[a-zA-Z0-9._-]{1,79}$/.test(input.suffix)) reject('suffix needs 1 through 79 alphanumeric, dot, dash or underscore characters');
-  const before = composeReferenceLayout(input.layout);
-  if (ids.some(id => !before.parts.some(part => part.id === id))) reject('Every mirror instance must exist in the layout');
-  if (before.instance_count + ids.length > 16) reject('Originals plus mirrored copies exceed 16 instances');
-  const selected = before.parts.filter(part => ids.includes(part.id));
-  for (const part of selected) {
-    if (part.id.length + input.suffix.length > 80) reject(`Mirrored instance ID exceeds 80 characters: ${part.id}`);
-    if (before.parts.some(other => other.id === part.id + input.suffix)) reject(`Mirrored instance ID already exists: ${part.id + input.suffix}`);
-  }
-  const plane = { axis, position_mm: position_mm === 0 ? 0 : position_mm };
-  const instance_ids = selected.map(part => part.id);
-  const recipe = { contract_id: MIRROR_CONTRACT, layout: before.layout, instance_ids, plane, suffix: input.suffix };
-  const recipeHash = hash(recipe), recipeText = JSON.stringify(recipe, null, 2) + '\n';
-  if (Buffer.byteLength(recipeText) > MIRROR_MAX_FILE_BYTES) reject('Saved mirror recipe exceeds 3100000 bytes');
-  const instances = [...before.layout.instances], observations = [], coordinate = ['x', 'y', 'z'].indexOf(axis);
-  for (const part of selected) {
-    const id = part.id + input.suffix;
-    const vertices = before.vertices.slice(part.vertex_range.start, part.vertex_range.start + part.vertex_range.count).map(point => point.map((n, i) => {
-      const reflected = i === coordinate ? 2 * plane.position_mm - n : n;
-      if (!Number.isFinite(reflected) || Math.abs(reflected) > 1e9) reject(`${id}: reflected coordinate exceeds ±1000000000 mm`);
-      return reflected === 0 ? 0 : reflected;
-    }));
-    const triangles = before.triangles.slice(part.triangle_range.start, part.triangle_range.start + part.triangle_range.count)
-      .map(face => [face[0], face[2], face[1]].map(index => index - part.vertex_range.start));
-    const obj = `# MoonMold mirrored reference copy; units mm; triangle winding reversed\n# parent layout ${before.layout_sha256}\n# source bytes ${part.source_sha256}\n# mirror recipe ${recipeHash}\n# world ${axis} = ${plane.position_mm} mm\n` +
-      vertices.map(point => `v ${point.join(' ')}`).join('\n') + '\n' + triangles.map(face => `f ${face.map(n => n + 1).join(' ')}`).join('\n') + '\n';
-    if (Buffer.byteLength(obj) > 400_000) reject(`${id}: derived mirror source exceeds 400000 bytes; use a smaller reference`);
-    instances.push({ id, source: { name: id, input_format: 'obj', units: 'mm', text: obj } });
-    observations.push({ instance_id: id, parent_instance_id: part.id, source_sha256: part.source_sha256,
-      source_format: part.source_format, source_units: part.source_units, source_transform: part.transform, source_losses: part.losses,
-      parent_vertex_range: part.vertex_range, parent_triangle_range: part.triangle_range,
-      vertex_correspondence: 'Same local vertex index in the parent placed instance and mirrored copy, including unused vertices',
-      triangle_correspondence: 'Same local triangle index; local corners [0,1,2] become [0,2,1]', winding_reversed: true });
-  }
-  const result = composeReferenceLayout({ ...before.layout, instances });
-  result.mirror = { contract_id: 'moonmold.reference-layout-mirror-report.v1',
-    recipe_sha256: recipeHash, parent_layout_sha256: before.layout_sha256, parent_geometry_sha256: before.geometry_sha256,
-    layout_sha256: result.layout_sha256, geometry_sha256: result.geometry_sha256, instance_ids, plane, suffix: input.suffix,
-    parts: observations.map(observation => {
-      const part = result.parts.find(item => item.id === observation.instance_id);
-      return { ...observation, derived_source_sha256: part.source_sha256, vertex_range: part.vertex_range, triangle_range: part.triangle_range };
-    }),
-    coordinate_frame: 'Right-handed world XYZ in millimetres, Z-up; plane evaluated after the complete original placement',
-    operation: 'Keep all originals, append mirrored copies in original layout order; reflect the chosen coordinate as 2 * plane position - coordinate',
-    losses: ['Mirrored copies bake source units, selection and placement into new millimetre OBJ sources with identity transforms',
-      'Copy triangle winding is reversed; source normals, materials, texture coordinates and object/group labels are not retained',
-      'Keep the separate mirror recipe to reopen original bytes, selections and transforms and change the reflection plane',
-      'Copies are independent editable references; there is no persistent symmetry link, welding or removal of plane-coincident duplicates'],
-    qualification: 'Reference surface reflection only; no solid union, collision, topology repair, engineering or manufacturing assessment', physical_authority: false };
-  result.exports.recipe = recipeText;
-  return result;
-}
+// Generated from ui/rabbita-moonmold/browser/adapter_reference_mirror by moon run build-browser.mbtx
+function y(t,o){this.buf=t,this.len=o}function An(t){this.val=t}var kn=()=>globalThis,yt=(t,o)=>t[o],vt=(t,o,i)=>{t[o]=i},X=(t,o)=>t(...o),ht=(t,o,i)=>t[o](...i),Tn=(t,o)=>new t(...o),In=()=>new Object,zn=()=>null,Cn=()=>{},Ln=t=>Object.is(typeof t,"boolean"),Mt=t=>Object.is(t,null),Pt=t=>Object.is(t,void 0),S=t=>Object.is(typeof t,"number"),Q=t=>Object.is(typeof t,"string"),Sn=t=>Object.is(typeof t,"symbol"),I=v(new y([],0)),Bn=kn(),gt=B(V()),W=B(V()),wt=B(V()),u=B(V()),L=B(V()),Nn=no(),qn=Nn;function B(t){return new An(t)}function Dn(t,o){return yt(t,o)}function Jn(t,o){return yt(t,o)}function Xn(t,o,i){vt(t,o,i)}function Yn(t,o){return X(t,o)}function Zn(t,o){return X(t,o)}function Kn(t,o){return X(t,o)}function Hn(t,o){return X(t,o)}function Un(t,o,i){return ht(t,o,i)}function jt(t,o,i){return ht(t,o,i)}function Qn(t,o){return Tn(t,o)}function Wn(){return Cn()}function to(t,o,i){vt(t,o,i)}function no(){return zn()}function n(t,o){return Dn(t,o)}function a(t){return n(Bn,t)}function V(){return Wn()}function xt(t){return!Mt(t)&&!Pt(t)}function oo(t,o){return xt(t)?n(t,o):V()}function e(t,o,i){return Un(t,o,i)}function c(t,o){return Yn(t,o)}function tt(t,o){return Qn(t,o)}function lt(t,o,i){return Xn(t,o,i),i}function p(t){return Zn(a("String"),[t])}function U(t,o){return S(o)?Jn(t,o):n(t,p(o))}function s(t){return Hn(a("Boolean"),[t])}function m(t){return S(t)?t:Kn(a("Number"),[t])}function l(t,o){return S(t)&&S(o)?m(t)===m(o):jt(a("Object"),"is",[t,o])}function b(t,o){return Q(t)||Q(o)?`${p(t)}${p(o)}`:m(t)+m(o)}function v(t){let o=In(),i=t.len,E=t.buf,h=0;for(;;){let M=h;if(M<i){let $=E[M],F=$._0,z=$._1;to(o,F,z),h=M+1|0;continue}else break}return o}function nt(t){return e(a("Object"),"assign",t)}function $t(t){return jt(a("Array"),"isArray",[t])?t:e(a("Array"),"from",[t])}function eo(t){return e(t,"flat",[])}function g(t,o){return s(t)?t:o()}function _o(t,o){return s(t)?o():t}function J(t){return S(t)?"number":Ln(t)?"boolean":Q(t)?"string":Pt(t)?"undefined":Sn(t)?"symbol":!Mt(t)&&xt(oo(t,"call"))?"function":"object"}function dt(t,o){return m(n(t,o))}function ro(t){return c(wt.val,[t])}function ft(t,o,i){let E=!s(t);if(s(g(g(g(E,()=>{let h=J(t);return!l(h,"object")}),()=>e(a("Array"),"isArray",[t])),()=>{let h=e(a("Object"),"keys",[t]);return e(h,"some",[$=>!s(e(o,"includes",[$]))])}))){let h=u.val,F=`${p(i)} must be an object with only ${p(e(o,"join",[", "]))}`;c(h,[F])}return V()}function so(t){let $=["contract_id","layout","instance_ids","plane","suffix"];ft(t,$,"mirror request");let z=!l(n(t,"contract_id"),V());if(s(_o(z,()=>!l(n(t,"contract_id"),L.val)))){let _=u.val,r=`contract_id must be ${p(L.val)}`;c(_,[r])}let w=n(t,"instance_ids"),Vt=!s(e(a("Array"),"isArray",[w]));if(s(g(g(g(g(Vt,()=>dt(w,"length")<1),()=>dt(w,"length")>15),()=>e(w,"some",[r=>{let f=J(r);return!l(f,"string")}])),()=>!l(n(tt(a("Set"),[w]),"size"),n(w,"length"))))){let _=u.val;c(_,["instance_ids needs 1 through 15 unique instance IDs"])}let Ft=n(t,"plane"),Et=["axis","position_mm"];ft(Ft,Et,"plane");let ot=n(t,"plane"),N=n(ot,"axis"),C=n(ot,"position_mm"),Ot=!s(e(["x","y","z"],"includes",[N]));if(s(Ot)){let _=u.val;c(_,["plane axis must be x, y or z"])}let Gt=J(C),At=!l(Gt,"number");if(s(g(g(At,()=>!s(e(a("Number"),"isFinite",[C]))),()=>m(e(a("Math"),"abs",[C]))>1e9))){let _=u.val;c(_,["plane position_mm must be finite and within ±1000000000"])}let kt=J(n(t,"suffix")),Tt=!l(kt,"string");if(s(g(Tt,()=>{let _=a("RegExp");return!s(e(tt(_,["^[a-zA-Z0-9._-]{1,79}$",""]),"test",[n(t,"suffix")]))}))){let _=u.val;c(_,["suffix needs 1 through 79 alphanumeric, dot, dash or underscore characters"])}let d=c(n(n(I,"dependency_2"),"composeReferenceLayout"),[n(t,"layout")]);if(s(e(w,"some",[_=>{let r=n(d,"parts");return!s(e(r,"some",[G=>l(n(G,"id"),_)]))}]))){let _=u.val;c(_,["Every mirror instance must exist in the layout"])}let It=m(b(n(d,"instance_count"),n(w,"length")))>16;if(s(It)){let _=u.val;c(_,["Originals plus mirrored copies exceed 16 instances"])}let zt=n(d,"parts"),Y=e(zt,"filter",[_=>e(w,"includes",[n(_,"id")])]),et=$t(Y),Ct=et.length,_t=0;for(;;){let _=_t;if(_<Ct){let r=et[_],f=m(b(n(n(r,"id"),"length"),n(n(t,"suffix"),"length")))>80;if(s(f)){let x=u.val,A=`Mirrored instance ID exceeds 80 characters: ${p(n(r,"id"))}`;c(x,[A])}let j=n(d,"parts");if(s(e(j,"some",[x=>l(n(x,"id"),b(n(r,"id"),n(t,"suffix")))]))){let x=u.val,A=`Mirrored instance ID already exists: ${p(b(n(r,"id"),n(t,"suffix")))}`;c(x,[A])}_t=_+1|0;continue}else break}let Lt={_0:"axis",_1:N},Z,St=l(C,0);s(St)?Z=0:Z=C;let q=v(new y([Lt,{_0:"position_mm",_1:Z}],2)),rt=e(Y,"map",[_=>n(_,"id")]),st=v(new y([{_0:"contract_id",_1:L.val},{_0:"layout",_1:n(d,"layout")},{_0:"instance_ids",_1:rt},{_0:"plane",_1:q},{_0:"suffix",_1:n(t,"suffix")}],5)),it=c(gt.val,[st]),Bt=e(a("JSON"),"stringify",[st,qn,2]),at=b(Bt,`
+`),Nt=m(e(a("Buffer"),"byteLength",[at]))>m(W.val);if(s(Nt)){let _=u.val;c(_,["Saved mirror recipe exceeds 3100000 bytes"])}let qt=e(a("Array"),"from",[n(n(d,"layout"),"instances")]),ct=eo([qt]),pt=[],Dt=e(["x","y","z"],"indexOf",[N]),mt=$t(Y),Jt=mt.length,ut=0;for(;;){let _=ut;if(_<Jt){let r=mt[_],f=b(n(r,"id"),n(t,"suffix")),j=e(n(d,"vertices"),"slice",[n(n(r,"vertex_range"),"start"),b(n(n(r,"vertex_range"),"start"),n(n(r,"vertex_range"),"count"))]),x=e(j,"map",[P=>e(P,"map",[(T,D)=>{let R,K=l(D,Dt);s(K)?R=2*m(n(q,"position_mm"))-m(T):R=T;let En=!s(e(a("Number"),"isFinite",[R]));if(s(g(En,()=>m(e(a("Math"),"abs",[R]))>1e9))){let H=u.val,Gn=`${p(f)}: reflected coordinate exceeds ±1000000000 mm`;c(H,[Gn])}let On=l(R,0);return s(On)?0:R}])]),A=e(n(d,"triangles"),"slice",[n(n(r,"triangle_range"),"start"),b(n(n(r,"triangle_range"),"start"),n(n(r,"triangle_range"),"count"))]),sn=e(A,"map",[P=>{let k=[U(P,0),U(P,2),U(P,1)];return e(k,"map",[D=>m(D)-m(n(n(r,"vertex_range"),"start"))])}]),an=`# MoonMold mirrored reference copy; units mm; triangle winding reversed
+# parent layout ${p(n(d,"layout_sha256"))}
+# source bytes ${p(n(r,"source_sha256"))}
+# mirror recipe ${p(it)}
+# world ${p(N)} = ${p(n(q,"position_mm"))} mm
+`,cn=e(x,"map",[P=>`v ${p(e(P,"join",[" "]))}`]),pn=b(an,e(cn,"join",[`
+`])),mn=b(pn,`
+`),un=e(sn,"map",[P=>{let T=e(P,"map",[K=>b(K,1)]);return`f ${p(e(T,"join",[" "]))}`}]),bn=b(mn,e(un,"join",[`
+`])),bt=b(bn,`
+`),ln=m(e(a("Buffer"),"byteLength",[bt]))>4e5;if(s(ln)){let P=u.val,k=`${p(f)}: derived mirror source exceeds 400000 bytes; use a smaller reference`;c(P,[k])}let $n={_0:"id",_1:f},dn={_0:"name",_1:f},fn={_0:"input_format",_1:"obj"},yn="mm";e(ct,"push",[v(new y([$n,{_0:"source",_1:v(new y([dn,fn,{_0:"units",_1:yn},{_0:"text",_1:bt}],4))}],2))]);let vn={_0:"instance_id",_1:f},hn={_0:"parent_instance_id",_1:n(r,"id")},Mn={_0:"source_sha256",_1:n(r,"source_sha256")},Pn={_0:"source_format",_1:n(r,"source_format")},gn={_0:"source_units",_1:n(r,"source_units")},wn={_0:"source_transform",_1:n(r,"transform")},jn={_0:"source_losses",_1:n(r,"losses")},xn={_0:"parent_vertex_range",_1:n(r,"vertex_range")},Rn={_0:"parent_triangle_range",_1:n(r,"triangle_range")},Vn={_0:"vertex_correspondence",_1:"Same local vertex index in the parent placed instance and mirrored copy, including unused vertices"},Fn="Same local triangle index; local corners [0,1,2] become [0,2,1]";e(pt,"push",[v(new y([vn,hn,Mn,Pn,gn,wn,jn,xn,Rn,Vn,{_0:"triangle_correspondence",_1:Fn},{_0:"winding_reversed",_1:!0}],12))]),ut=_+1|0;continue}else break}let O=c(n(n(I,"dependency_2"),"composeReferenceLayout"),[nt([v(new y([],0)),n(d,"layout"),v(new y([{_0:"instances",_1:ct}],1))])]),Xt={_0:"contract_id",_1:"moonmold.reference-layout-mirror-report.v1"},Yt={_0:"recipe_sha256",_1:it},Zt={_0:"parent_layout_sha256",_1:n(d,"layout_sha256")},Kt={_0:"parent_geometry_sha256",_1:n(d,"geometry_sha256")},Ht={_0:"layout_sha256",_1:n(O,"layout_sha256")},Ut={_0:"geometry_sha256",_1:n(O,"geometry_sha256")},Qt={_0:"instance_ids",_1:rt},Wt={_0:"plane",_1:q},tn={_0:"suffix",_1:n(t,"suffix")},nn={_0:"parts",_1:e(pt,"map",[_=>{let r=n(O,"parts"),j=e(r,"find",[G=>l(n(G,"id"),n(_,"instance_id"))]);return nt([v(new y([],0)),_,v(new y([{_0:"derived_source_sha256",_1:n(j,"source_sha256")},{_0:"vertex_range",_1:n(j,"vertex_range")},{_0:"triangle_range",_1:n(j,"triangle_range")}],3))])}])},on={_0:"coordinate_frame",_1:"Right-handed world XYZ in millimetres, Z-up; plane evaluated after the complete original placement"},en={_0:"operation",_1:"Keep all originals, append mirrored copies in original layout order; reflect the chosen coordinate as 2 * plane position - coordinate"},_n={_0:"losses",_1:["Mirrored copies bake source units, selection and placement into new millimetre OBJ sources with identity transforms","Copy triangle winding is reversed; source normals, materials, texture coordinates and object/group labels are not retained","Keep the separate mirror recipe to reopen original bytes, selections and transforms and change the reflection plane","Copies are independent editable references; there is no persistent symmetry link, welding or removal of plane-coincident duplicates"]},rn="Reference surface reflection only; no solid union, collision, topology repair, engineering or manufacturing assessment";return lt(O,"mirror",v(new y([Xt,Yt,Zt,Kt,Ht,Ut,Qt,Wt,tn,nn,on,en,_n,{_0:"qualification",_1:rn},{_0:"physical_authority",_1:!1}],15))),lt(n(O,"exports"),"recipe",at),O}function Rt(t){nt([I,t]);let o=n(t,"throwValue");wt.val=o;let i="moonmold.reference-layout-mirror.v1";L.val=i,W.val=31e5;let E=M=>{let $=n(n(I,"dependency_1"),"AdapterRejection");return ro(tt($,["invalid-reference-mirror",M]))};u.val=E;let h=M=>{let $=n(n(I,"dependency_0"),"createHash"),z=e(c($,["sha256"]),"update",[c(n(n(I,"dependency_1"),"canonicalJson"),[M])]);return e(z,"digest",["hex"])};return gt.val=h,v(new y([{_0:"MIRROR_CONTRACT",_1:L.val},{_0:"MIRROR_MAX_FILE_BYTES",_1:W.val},{_0:"mirrorReferenceLayout",_1:so}],3))}import*as ao from"node:crypto";import*as co from"./protocol.mjs";import*as po from"./reference-layout.mjs";var{MIRROR_CONTRACT:Do,MIRROR_MAX_FILE_BYTES:Jo,mirrorReferenceLayout:Xo}=Rt({throwValue(t){throw t},meta:import.meta,dependency_0:ao,dependency_1:co,dependency_2:po});export{Do as MIRROR_CONTRACT,Jo as MIRROR_MAX_FILE_BYTES,Xo as mirrorReferenceLayout};

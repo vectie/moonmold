@@ -1,0 +1,14 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "verifiedBox",
+    "planeAxes",
+    "rectangle",
+    "role",
+    "directional"
+  ],
+  "imports": [
+    "../../../geometry/proximity.mjs"
+  ],
+  "dynamic": {}
+}

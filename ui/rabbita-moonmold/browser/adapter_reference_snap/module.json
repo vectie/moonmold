@@ -1,0 +1,12 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "snapReferenceLayout"
+  ],
+  "imports": [
+    "./protocol.mjs",
+    "./reference-layout.mjs",
+    "./reference-measurement.mjs"
+  ],
+  "dynamic": {}
+}

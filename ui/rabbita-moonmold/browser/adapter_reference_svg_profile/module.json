@@ -1,0 +1,20 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "SVG_PROFILE_MAX_BYTES",
+    "SVG_PROFILE_IMPORT_CONTRACT",
+    "SVG_PATH_IMPORT_CONTRACT",
+    "SVG_BASIC_IMPORT_CONTRACT",
+    "SVG_CUTOUT_IMPORT_CONTRACT",
+    "inspectReferenceSvg",
+    "importReferenceSvgProfile"
+  ],
+  "imports": [
+    "node:crypto",
+    "./protocol.mjs",
+    "./reference-extrusion.mjs",
+    "./reference-svg-path.mjs",
+    "./reference-svg-basic.mjs"
+  ],
+  "dynamic": {}
+}

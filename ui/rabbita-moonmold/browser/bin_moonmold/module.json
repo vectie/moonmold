@@ -1,0 +1,11 @@
+{
+  "asynchronous": true,
+  "exports": [],
+  "imports": [
+    "../adapter/experiment.mjs",
+    "../adapter/native-building.mjs",
+    "../adapter/protocol.mjs",
+    "../adapter/flow.mjs"
+  ],
+  "dynamic": {}
+}

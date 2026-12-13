@@ -1,0 +1,10 @@
+{
+  "asynchronous": true,
+  "exports": [],
+  "imports": [
+    "node:fs/promises",
+    "../adapter/reference-circular-array.mjs",
+    "../adapter/reference-layout.mjs"
+  ],
+  "dynamic": {}
+}

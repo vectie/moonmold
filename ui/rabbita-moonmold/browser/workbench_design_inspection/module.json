@@ -1,0 +1,16 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "inspectPanel"
+  ],
+  "imports": [
+    "./document.mjs",
+    "./alternatives.mjs",
+    "./scope-ui.mjs",
+    "./datums.mjs",
+    "./controls.mjs",
+    "./review.mjs",
+    "./review-ui.mjs"
+  ],
+  "dynamic": {}
+}

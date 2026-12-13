@@ -1,0 +1,15 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "importReferenceMesh",
+    "describeReferenceMesh"
+  ],
+  "imports": [
+    "node:crypto",
+    "./protocol.mjs",
+    "./reference-stl.mjs",
+    "./reference-ply.mjs",
+    "./reference-glb-import.mjs"
+  ],
+  "dynamic": {}
+}

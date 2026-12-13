@@ -1,0 +1,14 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "DXF_PROFILE_MAX_BYTES",
+    "inspectReferenceDxf",
+    "importReferenceDxfProfile"
+  ],
+  "imports": [
+    "node:crypto",
+    "./protocol.mjs",
+    "./reference-extrusion.mjs"
+  ],
+  "dynamic": {}
+}

@@ -1,0 +1,12 @@
+{
+  "asynchronous": true,
+  "exports": [],
+  "imports": [
+    "node:test",
+    "node:assert/strict",
+    "node:fs/promises",
+    "./reference-defects.mjs",
+    "./reference-volume.mjs"
+  ],
+  "dynamic": {}
+}

@@ -1,0 +1,20 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "entryFor",
+    "reverseGoal",
+    "detailMissing",
+    "review",
+    "candidate",
+    "inspect"
+  ],
+  "imports": [
+    "./reuse.mjs",
+    "./coverage.mjs",
+    "./datums.mjs",
+    "./document.mjs",
+    "./projection.mjs",
+    "../../../geometry/inspect.mjs"
+  ],
+  "dynamic": {}
+}

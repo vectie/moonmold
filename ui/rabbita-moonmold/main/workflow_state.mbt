@@ -18,8 +18,11 @@ fn successful_receipt(model : Model, operation : String) -> Bool {
 }
 
 ///|
-extern "js" fn review_timestamp(value : String) -> Double =
-  #| (value) => Date.parse(value)
+fn review_timestamp(value : String) -> Double {
+  @host.number(
+    @host.call(@host.global_value("Date"), "parse", [@host.v(value)]),
+  )
+}
 
 ///|
 // The host verifies the receipt bytes. Retain its result digest so reviews

@@ -1,0 +1,13 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "VOLUME_CONTRACT",
+    "VOLUME_MAX_REQUEST_BYTES",
+    "measureReferenceVolume"
+  ],
+  "imports": [
+    "./protocol.mjs",
+    "./reference-layout.mjs"
+  ],
+  "dynamic": {}
+}

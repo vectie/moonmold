@@ -1,0 +1,17 @@
+{
+  "asynchronous": true,
+  "exports": [],
+  "imports": [
+    "node:assert/strict",
+    "node:test",
+    "node:fs/promises",
+    "node:crypto",
+    "node:child_process",
+    "node:path",
+    "node:os",
+    "./reference-circular-array.mjs",
+    "./reference-layout.mjs",
+    "./reference-mesh.mjs"
+  ],
+  "dynamic": {}
+}

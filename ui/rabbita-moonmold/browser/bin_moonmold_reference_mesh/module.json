@@ -1,0 +1,12 @@
+{
+  "asynchronous": true,
+  "exports": [],
+  "imports": [
+    "node:fs/promises",
+    "node:path",
+    "../adapter/reference-mesh.mjs",
+    "../adapter/reference-workbench.mjs",
+    "../adapter/reference-section.mjs"
+  ],
+  "dynamic": {}
+}

@@ -1,6 +1,10 @@
 ///|
-extern "js" fn retained_host_fixture() -> String =
-  #| () => process.env.MOONMOLD_RETAINED_HOST_FIXTURE || ""
+fn retained_host_fixture() -> String {
+  @host.text(
+    @host.global_value("process"),
+    "env.MOONMOLD_RETAINED_HOST_FIXTURE",
+  )
+}
 
 ///|
 test "actual native retained snapshot hydrates selected move replacement and duplicate drafts" {

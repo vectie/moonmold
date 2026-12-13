@@ -1,0 +1,14 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "SURFACE_AREA_CONTRACT",
+    "SURFACE_AREA_MAX_REQUEST_BYTES",
+    "SURFACE_AREA_COLUMNS",
+    "measureReferenceSurfaceArea"
+  ],
+  "imports": [
+    "./protocol.mjs",
+    "./reference-layout.mjs"
+  ],
+  "dynamic": {}
+}

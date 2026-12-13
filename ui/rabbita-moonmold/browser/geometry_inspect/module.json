@@ -1,0 +1,11 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "inspectSurfaces",
+    "interpret"
+  ],
+  "imports": [
+    "./proximity.mjs"
+  ],
+  "dynamic": {}
+}

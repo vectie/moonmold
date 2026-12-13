@@ -1,0 +1,12 @@
+{
+  "asynchronous": false,
+  "exports": [],
+  "imports": [
+    "./solid-viewer.mjs"
+  ],
+  "dynamic": {
+    "load_0": "./design/studio.mjs",
+    "load_1": "./design/studio.mjs",
+    "load_2": "./design/studio.mjs"
+  }
+}

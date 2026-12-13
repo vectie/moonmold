@@ -1,0 +1,18 @@
+{
+  "asynchronous": false,
+  "exports": [],
+  "imports": [
+    "node:assert/strict",
+    "node:child_process",
+    "node:fs/promises",
+    "node:path",
+    "node:url",
+    "node:test",
+    "./flow.mjs",
+    "./native-store.mjs",
+    "./mcp.mjs",
+    "./native-building.mjs",
+    "./reference-mesh.mjs"
+  ],
+  "dynamic": {}
+}

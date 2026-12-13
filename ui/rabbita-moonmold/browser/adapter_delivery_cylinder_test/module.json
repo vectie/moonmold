@@ -1,0 +1,10 @@
+{
+  "asynchronous": false,
+  "exports": [],
+  "imports": [
+    "node:assert/strict",
+    "node:test",
+    "./delivery-geometry.mjs"
+  ],
+  "dynamic": {}
+}

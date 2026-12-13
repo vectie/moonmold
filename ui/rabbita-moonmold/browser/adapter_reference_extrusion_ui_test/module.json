@@ -1,0 +1,16 @@
+{
+  "asynchronous": true,
+  "exports": [],
+  "imports": [
+    "node:assert/strict",
+    "node:test",
+    "node:fs/promises",
+    "node:vm",
+    "./reference-extrusion.mjs",
+    "./reference-layout.mjs",
+    "./reference-volume.mjs",
+    "./reference-dxf-profile.mjs",
+    "./reference-svg-profile.mjs"
+  ],
+  "dynamic": {}
+}

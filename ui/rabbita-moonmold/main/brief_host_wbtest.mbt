@@ -1,8 +1,9 @@
 ///|
 // Optional bridge qualification: the .mbtx verifier supplies exact JSON bytes
 // from the native no-listener /file/brief.json and recovery responses.
-extern "js" fn brief_host_fixture() -> String =
-  #| () => process.env.MOONMOLD_BRIEF_HOST_FIXTURE || ""
+fn brief_host_fixture() -> String {
+  @host.text(@host.global_value("process"), "env.MOONMOLD_BRIEF_HOST_FIXTURE")
+}
 
 ///|
 test "native retained brief response hydrates the actual structured revision workflow" {

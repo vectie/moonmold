@@ -1,0 +1,13 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "MEASUREMENT_CONTRACT",
+    "measureReferenceLayout",
+    "resolveReferenceEndpoint"
+  ],
+  "imports": [
+    "./protocol.mjs",
+    "./reference-layout.mjs"
+  ],
+  "dynamic": {}
+}

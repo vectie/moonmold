@@ -1,0 +1,14 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "sectionReferenceMesh"
+  ],
+  "imports": [
+    "./reference-section-dxf.mjs",
+    "node:crypto",
+    "./protocol.mjs",
+    "./reference-workbench.mjs",
+    "./reference-section-export.mjs"
+  ],
+  "dynamic": {}
+}

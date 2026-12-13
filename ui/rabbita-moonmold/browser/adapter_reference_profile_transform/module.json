@@ -1,0 +1,13 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "PROFILE_TRANSFORM_CONTRACT",
+    "PROFILE_TRANSFORM_MAX_BYTES",
+    "transformReferenceProfile"
+  ],
+  "imports": [
+    "./protocol.mjs",
+    "./reference-extrusion.mjs"
+  ],
+  "dynamic": {}
+}

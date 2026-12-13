@@ -1,6 +1,10 @@
 ///|
-extern "js" fn material_host_fixture() -> String =
-  #| () => process.env.MOONMOLD_MATERIAL_HOST_FIXTURE || ""
+fn material_host_fixture() -> String {
+  @host.text(
+    @host.global_value("process"),
+    "env.MOONMOLD_MATERIAL_HOST_FIXTURE",
+  )
+}
 
 ///|
 test "actual native material assignments hydrate compiled retained UI recovery and exact editable source" {

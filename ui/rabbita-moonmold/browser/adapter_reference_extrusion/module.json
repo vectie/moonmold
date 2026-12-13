@@ -1,0 +1,16 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "EXTRUSION_CONTRACT",
+    "EXTRUSION_CUTOUT_CONTRACT",
+    "EXTRUSION_MAX_FILE_BYTES",
+    "extrudeReferenceProfile"
+  ],
+  "imports": [
+    "node:crypto",
+    "./protocol.mjs",
+    "./reference-layout.mjs",
+    "./reference-profile-caps.mjs"
+  ],
+  "dynamic": {}
+}

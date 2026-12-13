@@ -1,0 +1,21 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "compileNativeScene",
+    "runNativeBuilding",
+    "nativeDesignReview"
+  ],
+  "imports": [
+    "node:child_process",
+    "node:crypto",
+    "node:fs/promises",
+    "node:path",
+    "node:url",
+    "node:util",
+    "./experiment.mjs",
+    "./native-contract.mjs",
+    "./native-store.mjs",
+    "./protocol.mjs"
+  ],
+  "dynamic": {}
+}

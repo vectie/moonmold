@@ -1,69 +1,32 @@
-const xml = value => String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
-const number = value => Number(value.toPrecision(9)).toString();
-const csv = value => `"${String(value).replaceAll('"', '""')}"`;
-
-// The metadata row is retained even when the section has zero segments.
-export function sectionCsv(section) {
-  const fields = ["record_type", "section_sha256", "source_sha256", "transformed_mesh_sha256", "transform_sha256", "units", "axis", "position_mm", "tolerance_mm", "status", "coplanar_triangles", "point_contact_count", "segment_id", "start_x_mm", "start_y_mm", "start_z_mm", "end_x_mm", "end_y_mm", "end_z_mm", "length_mm", "triangle_ids", "transform_json"];
-  const identity = [section.section_sha256, section.source_sha256, section.transformed_mesh_sha256, section.transform_sha256, section.units, section.plane.axis, section.plane.position_mm, section.tolerance_mm, section.status, section.diagnostics.coplanar_triangles, section.point_contact_count];
-  const rows = [["metadata", ...identity, ...Array(9).fill(""), JSON.stringify(section.transform)],
-    ...section.segments.map((line, i) => ["segment", ...identity, i, ...line.start_mm, ...line.end_mm, line.length_mm, line.triangle_ids.join(";"), JSON.stringify(section.transform)])];
-  return fields.join(",")+"\r\n"+rows.map(row => row.map(csv).join(",")).join("\r\n")+"\r\n";
-}
-
-export function sectionSvg(section) {
-  const bounds = section.bounds_uv_mm;
-  const size = bounds?.size ?? [0, 0];
-  const extent = Math.max(...size, 1e-12);
-  const scale = 380/extent;
-  const center = bounds ? bounds.min.map((n, i) => n+size[i]/2) : [0, 0];
-  const point = p => [500+(p[0]-center[0])*scale, 320-(p[1]-center[1])*scale];
-  const [u, v] = section.plane.projected_axes.map(n => n.toUpperCase());
-  const title = `${section.name}: ${section.plane.axis.toUpperCase()} = ${number(section.plane.position_mm)} mm`;
-  const lines = section.segments.map(line => {
-    const [x1, y1] = point(line.start_uv_mm), [x2, y2] = point(line.end_uv_mm);
-    return `<line${line.instance_id ? ` data-instance-id="${xml(line.instance_id)}"` : ""} x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${line.instance_id ? `<title>${xml(`${line.instance_id}; source triangles ${line.triangle_ids.join(", ")}`)}</title>` : ""}</line>`;
-  }).join("\n");
-  const dots = section.point_contacts.map(contact => {
-    const [cx, cy] = point(contact.uv_mm);
-    return `<circle${contact.instance_id ? ` data-instance-id="${xml(contact.instance_id)}"` : ""} cx="${cx}" cy="${cy}" r="3">${contact.instance_id ? `<title>${xml(`${contact.instance_id}; source triangles ${contact.triangle_ids.join(", ")}`)}</title>` : ""}</circle>`;
-  }).join("\n");
-  const label = (y, text, font = 14) => `<text x="24" y="${y}" font-size="${font}">${xml(text)}</text>`;
-  return `<?xml version="1.0" encoding="UTF-8"?>
+// Generated from ui/rabbita-moonmold/browser/adapter_reference_section_export by moon run build-browser.mbtx
+function tn(t){this.val=t}var nn=()=>globalThis,Dt=(t,o)=>t[o],on=(t,o,c)=>{t[o]=c},jt=(t,o)=>t(...o),Lt=(t,o,c)=>t[o](...c),_n=()=>new Object,sn=()=>{},en=t=>Object.is(t,null),It=t=>Object.is(t,void 0),Pt=t=>Object.is(typeof t,"number"),Ht=t=>Object.is(typeof t,"string");function vt(t,o){this.buf=t,this.len=o}var an=nn(),Tt=zt(wt()),M=zt(wt()),x=zt(wt());function zt(t){return new tn(t)}function rn(t,o){return Dt(t,o)}function cn(t,o){return Dt(t,o)}function pn(t,o){return jt(t,o)}function mn(t,o){return jt(t,o)}function $n(t,o){return jt(t,o)}function ln(t,o){return jt(t,o)}function un(t,o,c){return Lt(t,o,c)}function Kt(t,o,c){return Lt(t,o,c)}function bn(){return sn()}function dn(t,o,c){on(t,o,c)}function n(t,o){return rn(t,o)}function r(t){return n(an,t)}function wt(){return bn()}function Qt(t){return!en(t)&&!It(t)}function b(t,o){return Qt(t)?n(t,o):wt()}function s(t,o,c){return un(t,o,c)}function a(t,o){return pn(t,o)}function _(t){return mn(r("String"),[t])}function w(t,o){return Pt(o)?cn(t,o):n(t,_(o))}function v(t){return ln(r("Boolean"),[t])}function f(t){return Pt(t)?t:$n(r("Number"),[t])}function fn(t,o){return Pt(t)&&Pt(o)?f(t)===f(o):Kt(r("Object"),"is",[t,o])}function V(t,o){return Ht(t)||Ht(o)?`${_(t)}${_(o)}`:f(t)+f(o)}function Mt(t){let o=_n(),c=t.len,S=t.buf,d=0;for(;;){let g=d;if(g<c){let R=S[g],F=R._0,y=R._1;dn(o,F,y),d=g+1|0;continue}else break}return o}function gn(t){return s(r("Object"),"assign",t)}function Ct(t){return Kt(r("Array"),"isArray",[t])?t:s(r("Array"),"from",[t])}function Q(t){return s(t,"flat",[])}function Bt(t,o){return Qt(t)?t:o()}function yn(t,o){return It(t)?o():t}function hn(t){let z=["record_type","section_sha256","source_sha256","transformed_mesh_sha256","transform_sha256","units","axis","position_mm","tolerance_mm","status","coplanar_triangles","point_contact_count","segment_id","start_x_mm","start_y_mm","start_z_mm","end_x_mm","end_y_mm","end_z_mm","length_mm","triangle_ids","transform_json"],lt=[n(t,"section_sha256"),n(t,"source_sha256"),n(t,"transformed_mesh_sha256"),n(t,"transform_sha256"),n(t,"units"),n(n(t,"plane"),"axis"),n(n(t,"plane"),"position_mm"),n(t,"tolerance_mm"),n(t,"status"),n(n(t,"diagnostics"),"coplanar_triangles"),n(t,"point_contact_count")],At=["metadata"],Z=s(r("Array"),"from",[lt]),St=r("Array"),p=a(r("Array"),[9]),tt=s(St,"from",[s(p,"fill",[""])]),bt=[Q([At,Z,tt,[s(r("JSON"),"stringify",[n(t,"transform")])]])],P=r("Array"),i=n(t,"segments"),dt=s(P,"from",[s(i,"map",[(h,j)=>{let B=["segment"],_t=s(r("Array"),"from",[lt]),A=[j],E=s(r("Array"),"from",[n(h,"start_mm")]),D=s(r("Array"),"from",[n(h,"end_mm")]),st=[n(h,"length_mm")],et=n(h,"triangle_ids");return Q([B,_t,A,E,D,st,[s(et,"join",[";"])],[s(r("JSON"),"stringify",[n(t,"transform")])]])}])]),nt=Q([bt,dt]),gt=s(z,"join",[","]),O=V(gt,`\r
+`),J=s(nt,"map",[h=>{let j=s(h,"map",[Tt.val]);return s(j,"join",[","])}]),q=V(O,s(J,"join",[`\r
+`]));return V(q,`\r
+`)}function vn(t){let o=n(t,"bounds_uv_mm"),c=Bt(b(o,"size"),()=>[0,0]),S=r("Math"),d=s(r("Array"),"from",[c]),g=s(S,"max",Q([d,[1e-12]])),F=380/f(g),y;if(v(o)){let e=n(o,"min");y=s(e,"map",[(u,$)=>{let l=f(w(c,$))/2;return V(u,l)}])}else y=[0,0];let N=e=>{let m=(f(w(e,0))-f(w(y,0)))*f(F),u=V(500,m),$=320-(f(w(e,1))-f(w(y,1)))*f(F);return[u,$]},W=n(n(t,"plane"),"projected_axes"),X=s(W,"map",[e=>s(e,"toUpperCase",[])]),G=b(X,"0"),Y=b(X,"1"),C=`${_(n(t,"name"))}: ${_(s(n(n(t,"plane"),"axis"),"toUpperCase",[]))} = ${_(a(x.val,[n(n(t,"plane"),"position_mm")]))} mm`,it=n(t,"segments"),T=s(it,"map",[e=>{let m=a(N,[n(e,"start_uv_mm")]),u=b(m,"0"),$=b(m,"1"),l=a(N,[n(e,"end_uv_mm")]),at=b(l,"0"),rt=b(l,"1"),L;v(n(e,"instance_id"))?L=` data-instance-id="${_(a(M.val,[n(e,"instance_id")]))}"`:L="";let I=_(L),Ut=_(u),K=_($),Nt=_(at),Gt=_(rt),ht;if(v(n(e,"instance_id"))){let ct=M.val,Xt=_(n(e,"instance_id")),Yt=n(e,"triangle_ids"),Zt=`${Xt}; source triangles ${_(s(Yt,"join",[", "]))}`;ht=`<title>${_(a(ct,[Zt]))}</title>`}else ht="";return`<line${I} x1="${Ut}" y1="${K}" x2="${Nt}" y2="${Gt}">${_(ht)}</line>`}]),$t=s(T,"join",[`
+`]),z=n(t,"point_contacts"),ut=s(z,"map",[e=>{let m=a(N,[n(e,"uv_mm")]),u=b(m,"0"),$=b(m,"1"),l;v(n(e,"instance_id"))?l=` data-instance-id="${_(a(M.val,[n(e,"instance_id")]))}"`:l="";let at=_(l),rt=_(u),L=_($),I;if(v(n(e,"instance_id"))){let K=M.val,Nt=_(n(e,"instance_id")),Gt=n(e,"triangle_ids"),qt=`${Nt}; source triangles ${_(s(Gt,"join",[", "]))}`;I=`<title>${_(a(K,[qt]))}</title>`}else I="";return`<circle${at} cx="${rt}" cy="${L}" r="3">${_(I)}</circle>`}]),Z=s(ut,"join",[`
+`]),p=(e,m,u)=>{let $=yn(u,()=>14);return`<text x="24" y="${_(e)}" font-size="${_($)}">${_(a(M.val,[m]))}</text>`},Rt=_(a(M.val,[C])),tt=_(a(M.val,[n(t,"qualification")])),bt=_(a(M.val,[n(t,"coplanar_policy")])),P=_(a(M.val,[s(r("JSON"),"stringify",[t])])),i=_(a(p,[32,C,22])),k=`${_(n(t,"segment_count"))} segments · ${_(n(t,"point_contact_count"))} point contacts · ${_(n(n(t,"diagnostics"),"coplanar_triangles"))} coplanar triangles omitted`,dt=_(a(p,[58,k])),nt=`${_(G)} increases right; ${_(Y)} increases up. Units mm. Diagram auto-fitted; not a print-scale template.`,ft=_(a(p,[82,nt])),gt=_($t),Ot=_(Z),O,Et=!v(o);if(v(Et)){let e,m=n(t,"status"),$=fn(m,"coplanar-only");v($)?e="Coplanar triangles omitted. No finite segment section shown.":e="No triangle intersection at this plane.",O=a(p,[300,e,18])}else O="";let J=_(O),U;if(v(o)){let e=_(G),m=_(a(x.val,[w(n(o,"min"),0)])),u=_(a(x.val,[w(n(o,"max"),0)])),$=_(Y),l=_(a(x.val,[w(n(o,"min"),1)])),at=_(a(x.val,[w(n(o,"max"),1)])),rt=s(c,"map",[x.val]);U=`${e}: ${m} to ${u} mm; ${$}: ${l} to ${at} mm; spans ${_(s(rt,"join",[" × "]))} mm`}else U="No section bounds";let q=_(a(p,[548,U])),H=`Segment-length sum: ${_(a(x.val,[n(t,"segment_length_sum_mm")]))} mm. Tolerance: ${_(a(x.val,[n(t,"tolerance_mm")]))} mm. No closed contours inferred.`,h=_(a(p,[572,H])),j;v(n(t,"layout_sha256"))?j=`Layout SHA-256: ${_(n(t,"layout_sha256"))}`:j=`Source ${_(s(n(t,"source_format"),"toUpperCase",[]))} (${_(n(t,"source_units"))}): ${_(n(t,"source_sha256"))}`;let ot=_(a(p,[599,j,12])),B=`Transformed mesh SHA-256: ${_(Bt(n(t,"geometry_sha256"),()=>n(t,"transformed_mesh_sha256")))}`,_t=_(a(p,[620,B,12])),A;v(n(t,"layout_sha256"))?A=`${_(n(t,"instance_count"))} independent instances; per-instance identities and tolerances in metadata. Tolerance above is maximum.`:A=`Transform SHA-256: ${_(n(t,"transform_sha256"))}`;let E=_(a(p,[641,A,12])),D=`Section SHA-256: ${_(n(t,"section_sha256"))}`,st=_(a(p,[662,D,12])),yt=_(a(p,[687,"Coplanar facets are omitted; neighboring on-plane edges can remain. Point contacts are orange.",13]));return`<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="730" viewBox="0 0 1000 730" role="img" aria-labelledby="title description">
-<title id="title">${xml(title)}</title>
-<desc id="description">${xml(section.qualification)} ${xml(section.coplanar_policy)}</desc>
-<metadata>${xml(JSON.stringify(section))}</metadata>
+<title id="title">${Rt}</title>
+<desc id="description">${tt} ${bt}</desc>
+<metadata>${P}</metadata>
 <rect width="1000" height="730" fill="#fff"/>
 <g fill="#18313e" font-family="sans-serif">
-${label(32, title, 22)}
-${label(58, `${section.segment_count} segments · ${section.point_contact_count} point contacts · ${section.diagnostics.coplanar_triangles} coplanar triangles omitted`)}
-${label(82, `${u} increases right; ${v} increases up. Units mm. Diagram auto-fitted; not a print-scale template.`)}
-<g stroke="#137c70" stroke-width="2" fill="none">${lines}</g>
-<g fill="#b44b00">${dots}</g>
-${!bounds ? label(300, section.status === "coplanar-only" ? "Coplanar triangles omitted. No finite segment section shown." : "No triangle intersection at this plane.", 18) : ""}
-${label(548, bounds ? `${u}: ${number(bounds.min[0])} to ${number(bounds.max[0])} mm; ${v}: ${number(bounds.min[1])} to ${number(bounds.max[1])} mm; spans ${size.map(number).join(" × ")} mm` : "No section bounds")}
-${label(572, `Segment-length sum: ${number(section.segment_length_sum_mm)} mm. Tolerance: ${number(section.tolerance_mm)} mm. No closed contours inferred.`)}
-${label(599, section.layout_sha256 ? `Layout SHA-256: ${section.layout_sha256}` : `Source ${section.source_format.toUpperCase()} (${section.source_units}): ${section.source_sha256}`, 12)}
-${label(620, `Transformed mesh SHA-256: ${section.geometry_sha256 ?? section.transformed_mesh_sha256}`, 12)}
-${label(641, section.layout_sha256 ? `${section.instance_count} independent instances; per-instance identities and tolerances in metadata. Tolerance above is maximum.` : `Transform SHA-256: ${section.transform_sha256}`, 12)}
-${label(662, `Section SHA-256: ${section.section_sha256}`, 12)}
-${label(687, "Coplanar facets are omitted; neighboring on-plane edges can remain. Point contacts are orange.", 13)}
-${label(710, "Unqualified reference geometry. No solid, watertightness or manufacturing suitability assessment.", 13)}
-</g></svg>\n`;
-}
-
-// Every instance has a metadata record, including empty or omitted observations.
-// JSON cells preserve all original numeric precision and lineage identifiers.
-export function layoutSectionCsv(section) {
-  const fields = ["record_type", "section_sha256", "layout_sha256", "geometry_sha256", "instance_id", "source_sha256", "transform_sha256", "transformed_mesh_sha256", "part_section_sha256", "units", "axis", "position_mm", "tolerance_mm", "status", "coplanar_triangles", "observation_id", "observation_json", "transform_json"];
-  const rows = [];
-  for (const part of section.parts) {
-    const identity = [section.section_sha256, section.layout_sha256, section.geometry_sha256, part.instance_id, part.source_sha256, part.transform_sha256, part.transformed_mesh_sha256, part.section_sha256, section.units, section.plane.axis, section.plane.position_mm, part.tolerance_mm, part.status, part.diagnostics.coplanar_triangles];
-    rows.push(["metadata", ...identity, "", JSON.stringify({ diagnostics: part.diagnostics, point_contact_count: part.point_contact_count, triangle_range: part.triangle_range, qualification: section.qualification, coplanar_policy: section.coplanar_policy }), JSON.stringify(part.transform)]);
-    for (const [type, items] of [["segment", part.segments], ["point-contact", part.point_contacts]]) {
-      for (const [index, item] of items.entries()) rows.push([type, ...identity, index, JSON.stringify({ ...item, layout_triangle_ids: item.triangle_ids.map(id => id + part.triangle_range.start) }), JSON.stringify(part.transform)]);
-    }
-  }
-  return fields.join(",") + "\r\n" + rows.map(row => row.map(csv).join(",")).join("\r\n") + "\r\n";
-}
+${i}
+${dt}
+${ft}
+<g stroke="#137c70" stroke-width="2" fill="none">${gt}</g>
+<g fill="#b44b00">${Ot}</g>
+${J}
+${q}
+${h}
+${ot}
+${_t}
+${E}
+${st}
+${yt}
+${_(a(p,[710,"Unqualified reference geometry. No solid, watertightness or manufacturing suitability assessment.",13]))}
+</g></svg>
+`}function Mn(t){let pt=["record_type","section_sha256","layout_sha256","geometry_sha256","instance_id","source_sha256","transform_sha256","transformed_mesh_sha256","part_section_sha256","units","axis","position_mm","tolerance_mm","status","coplanar_triangles","observation_id","observation_json","transform_json"],T=[],mt=Ct(n(t,"parts")),$t=mt.length,z=0;for(;;){let P=z;if(P<$t){let i=mt[P],k=[n(t,"section_sha256"),n(t,"layout_sha256"),n(t,"geometry_sha256"),n(i,"instance_id"),n(i,"source_sha256"),n(i,"transform_sha256"),n(i,"transformed_mesh_sha256"),n(i,"section_sha256"),n(t,"units"),n(n(t,"plane"),"axis"),n(n(t,"plane"),"position_mm"),n(i,"tolerance_mm"),n(i,"status"),n(n(i,"diagnostics"),"coplanar_triangles")],nt=["metadata"],ft=s(r("Array"),"from",[k]);s(T,"push",[Q([nt,ft,[""],[s(r("JSON"),"stringify",[Mt(new vt([{_0:"diagnostics",_1:n(i,"diagnostics")},{_0:"point_contact_count",_1:n(i,"point_contact_count")},{_0:"triangle_range",_1:n(i,"triangle_range")},{_0:"qualification",_1:n(t,"qualification")},{_0:"coplanar_policy",_1:n(t,"coplanar_policy")}],5))])],[s(r("JSON"),"stringify",[n(i,"transform")])]])]);let O=["segment",n(i,"segments")],J=Ct([O,["point-contact",n(i,"point_contacts")]]),U=J.length,q=0;for(;;){let H=q;if(H<U){let h=J[H],j=b(h,"0"),ot=b(h,"1"),B=Ct(s(ot,"entries",[])),_t=B.length,A=0;for(;;){let E=A;if(E<_t){let D=B[E],st=b(D,"0"),et=b(D,"1"),yt=[j],kt=s(r("Array"),"from",[k]),Jt=[st],e=r("JSON"),m=Mt(new vt([],0)),u=n(et,"triangle_ids"),$=l=>V(l,n(n(i,"triangle_range"),"start"));s(T,"push",[Q([yt,kt,Jt,[s(e,"stringify",[gn([m,et,Mt(new vt([{_0:"layout_triangle_ids",_1:s(u,"map",[$])}],1))])])],[s(r("JSON"),"stringify",[n(i,"transform")])]])]),A=E+1|0;continue}else break}q=H+1|0;continue}else break}z=P+1|0;continue}else break}let ut=s(pt,"join",[","]),Z=V(ut,`\r
+`),p=s(T,"map",[P=>{let i=s(P,"map",[Tt.val]);return s(i,"join",[","])}]),tt=V(Z,s(p,"join",[`\r
+`]));return V(tt,`\r
+`)}function Wt(t){let o=d=>{let g=a(r("String"),[d]),y=s(g,"replaceAll",["&","&amp;"]),W=s(y,"replaceAll",["<","&lt;"]),G=s(W,"replaceAll",[">","&gt;"]),C=s(G,"replaceAll",['"',"&quot;"]);return s(C,"replaceAll",["'","&apos;"])};M.val=o;let c=d=>s(a(r("Number"),[s(d,"toPrecision",[9])]),"toString",[]);x.val=c;let S=d=>{let g=a(r("String"),[d]);return`"${_(s(g,"replaceAll",['"','""']))}"`};return Tt.val=S,Mt(new vt([{_0:"sectionCsv",_1:hn},{_0:"sectionSvg",_1:vn},{_0:"layoutSectionCsv",_1:Mn}],3))}var{sectionCsv:xn,sectionSvg:Vn,layoutSectionCsv:Fn}=Wt({throwValue(t){throw t},meta:import.meta});export{Fn as layoutSectionCsv,xn as sectionCsv,Vn as sectionSvg};

@@ -1,0 +1,16 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "validateBuildingPlan",
+    "verifyReferenceInputs",
+    "runBuildingExperiment"
+  ],
+  "imports": [
+    "node:fs/promises",
+    "node:crypto",
+    "node:path",
+    "./runtime.mjs",
+    "./protocol.mjs"
+  ],
+  "dynamic": {}
+}

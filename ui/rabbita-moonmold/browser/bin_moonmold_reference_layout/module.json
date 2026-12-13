@@ -1,0 +1,12 @@
+{
+  "asynchronous": true,
+  "exports": [],
+  "imports": [
+    "node:fs/promises",
+    "../adapter/reference-layout.mjs",
+    "../adapter/reference-glb.mjs",
+    "../adapter/reference-placements.mjs",
+    "../adapter/reference-layout-section.mjs"
+  ],
+  "dynamic": {}
+}

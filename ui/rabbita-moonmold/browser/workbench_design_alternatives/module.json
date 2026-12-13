@@ -1,0 +1,19 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "GROUP",
+    "alternatives",
+    "selectionActions",
+    "boxSpan",
+    "gapOptions",
+    "compare"
+  ],
+  "imports": [
+    "./document.mjs",
+    "./proposals.mjs",
+    "./reuse.mjs",
+    "./review.mjs",
+    "./datums.mjs"
+  ],
+  "dynamic": {}
+}

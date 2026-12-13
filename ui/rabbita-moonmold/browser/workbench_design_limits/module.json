@@ -1,0 +1,9 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "limits",
+    "study"
+  ],
+  "imports": [],
+  "dynamic": {}
+}

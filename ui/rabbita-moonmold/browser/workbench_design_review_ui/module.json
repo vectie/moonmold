@@ -1,0 +1,23 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "pair",
+    "boundary",
+    "preference",
+    "goalText",
+    "summary",
+    "outcome",
+    "reviewList",
+    "actionList",
+    "coveragePanel",
+    "trialPanel"
+  ],
+  "imports": [
+    "./proposals.mjs",
+    "./limits.mjs",
+    "./document.mjs",
+    "./review.mjs",
+    "./controls.mjs"
+  ],
+  "dynamic": {}
+}

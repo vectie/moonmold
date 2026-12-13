@@ -1,0 +1,16 @@
+{
+  "asynchronous": true,
+  "exports": [],
+  "imports": [
+    "node:assert/strict",
+    "node:fs/promises",
+    "node:child_process",
+    "node:crypto",
+    "node:test",
+    "./reference-layout-section.mjs",
+    "./reference-section.mjs",
+    "./reference-layout.mjs",
+    "./protocol.mjs"
+  ],
+  "dynamic": {}
+}

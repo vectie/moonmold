@@ -1,0 +1,11 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "featureEditor"
+  ],
+  "imports": [
+    "./document.mjs",
+    "./controls.mjs"
+  ],
+  "dynamic": {}
+}

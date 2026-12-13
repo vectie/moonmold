@@ -1,0 +1,14 @@
+{
+  "asynchronous": false,
+  "exports": [],
+  "imports": [
+    "node:test",
+    "node:assert/strict",
+    "node:fs/promises",
+    "node:os",
+    "node:path",
+    "node:child_process",
+    "./native-preview.mjs"
+  ],
+  "dynamic": {}
+}

@@ -1,0 +1,13 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "PAIR_LIMIT",
+    "nearest",
+    "closedBox",
+    "solidRelation"
+  ],
+  "imports": [
+    "./triangles.mjs"
+  ],
+  "dynamic": {}
+}

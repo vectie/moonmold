@@ -1,0 +1,9 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "currentNative",
+    "reviewNative"
+  ],
+  "imports": [],
+  "dynamic": {}
+}

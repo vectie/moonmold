@@ -1,0 +1,15 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "ISLAND_SPLIT_CONTRACT",
+    "ISLAND_MAX_FILE_BYTES",
+    "inspectReferenceIslands",
+    "splitReferenceIslands"
+  ],
+  "imports": [
+    "node:crypto",
+    "./protocol.mjs",
+    "./reference-layout.mjs"
+  ],
+  "dynamic": {}
+}

@@ -1,0 +1,8 @@
+{
+  "asynchronous": false,
+  "exports": [],
+  "imports": [
+    "/geometry/inspect.mjs"
+  ],
+  "dynamic": {}
+}

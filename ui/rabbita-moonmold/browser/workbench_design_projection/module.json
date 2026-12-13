@@ -1,0 +1,19 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "post",
+    "project",
+    "placedScene",
+    "activeSource",
+    "recipe",
+    "inputIdentities",
+    "inspectionReport"
+  ],
+  "imports": [
+    "./reuse.mjs",
+    "./document.mjs",
+    "./overview.mjs",
+    "./native-scene.mjs"
+  ],
+  "dynamic": {}
+}

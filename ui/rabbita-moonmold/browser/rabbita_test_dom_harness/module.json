@@ -1,0 +1,10 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "renderWithDOM"
+  ],
+  "imports": [
+    "jsdom"
+  ],
+  "dynamic": {}
+}

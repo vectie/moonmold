@@ -1,25 +1,4 @@
 #!/usr/bin/env node
-import path from "node:path";
-import { createOperatorServer } from "../adapter/operator-server.mjs";
-
-function argument(name, fallback = null) {
-  const index = process.argv.indexOf(name);
-  return index >= 0 && process.argv[index + 1] ? process.argv[index + 1] : fallback;
-}
-
-const workspaceRoot = path.resolve(argument("--workspace", process.cwd()));
-const port = Number(argument("--port", "4193"));
-if (!Number.isSafeInteger(port) || port < 1 || port > 65535) {
-  throw new Error("--port must be an integer from 1 through 65535");
-}
-const server = createOperatorServer({ workspaceRoot });
-server.listen(port, "127.0.0.1", () => {
-  process.stdout.write(
-    `${JSON.stringify({
-      contract_id: "moonmold.operator-listener.v1",
-      url: `http://127.0.0.1:${port}`,
-      workspace_root: workspaceRoot,
-      physical_authority: false,
-    })}\n`,
-  );
-});
+// Generated from ui/rabbita-moonmold/browser/bin_moonmold_operator by moon run build-browser.mbtx
+function f(o,t){this.buf=o,this.len=t}function A(o){this.val=o}var I=()=>globalThis,k=(o,t)=>o[t],J=(o,t,n)=>{o[t]=n},v=(o,t)=>o(...t),U=(o,t,n)=>o[t](...n),q=(o,t)=>new o(...t),D=()=>new Object,H=()=>null,K=()=>{},L=o=>Object.is(o,void 0),N=o=>Object.is(typeof o,"number"),F=o=>Object.is(typeof o,"string"),Q=I(),g=P(d()),b=P(d()),W=bo(),X=W,j=P(d()),h=M(new f([],0)),T=P(d());function P(o){return new A(o)}function Y(o,t){return k(o,t)}function Z(o,t){return k(o,t)}function oo(o,t){return v(o,t)}function to(o,t){return v(o,t)}function no(o,t){return v(o,t)}function ro(o,t){return v(o,t)}function eo(o,t,n){return U(o,t,n)}function io(o,t){return q(o,t)}function ao(){return K()}function _o(o,t,n){J(o,t,n)}function bo(){return H()}function e(o,t){return Y(o,t)}function r(o){return e(Q,o)}function d(){return ao()}function i(o,t,n){return eo(o,t,n)}function $(o,t){return oo(o,t)}function mo(o,t){return io(o,t)}function s(o){return to(r("String"),[o])}function R(o,t){return N(t)?Z(o,t):e(o,s(t))}function c(o){return ro(r("Boolean"),[o])}function l(o){return N(o)?o:no(r("Number"),[o])}function E(o,t){return F(o)||F(t)?`${s(o)}${s(t)}`:l(o)+l(t)}function M(o){let t=D(),n=o.len,a=o.buf,_=0;for(;;){let m=_;if(m<n){let p=a[m],y=p._0,w=p._1;_o(t,y,w),_=m+1|0;continue}else break}return t}function uo(o){return i(r("Object"),"assign",o)}function G(o,t){return c(o)?o:t()}function so(o,t){return c(o)?t():o}function co(o,t){return L(o)?t():o}function lo(o){return $(T.val,[o])}function O(o,t){let n=co(t,()=>X),a=i(e(r("process"),"argv"),"indexOf",[o]),_=l(a)>=0;return c(so(_,()=>R(e(r("process"),"argv"),E(a,1))))?R(e(r("process"),"argv"),E(a,1)):n}function x(o){uo([h,o]);let t=e(o,"throwValue");T.val=t;let n=e(e(h,"dependency_0"),"default"),a="--workspace";j.val=i(n,"resolve",[O(a,i(r("process"),"cwd",[]))]);let _=r("Number"),m="--port",p="4193";b.val=$(_,[O(m,p)]);let y=!c(i(r("Number"),"isSafeInteger",[b.val]));if(c(G(G(y,()=>l(b.val)<1),()=>l(b.val)>65535))){let u=r("Error");return lo(mo(u,["--port must be an integer from 1 through 65535"]))}g.val=$(e(e(h,"dependency_1"),"createOperatorServer"),[M(new f([{_0:"workspaceRoot",_1:j.val}],1))]);let w=g.val,S=b.val;return i(w,"listen",[S,"127.0.0.1",()=>{let u=e(r("process"),"stdout"),V=r("JSON"),z={_0:"contract_id",_1:"moonmold.operator-listener.v1"},B=`http://127.0.0.1:${s(b.val)}`,C=`${s(i(V,"stringify",[M(new f([z,{_0:"url",_1:B},{_0:"workspace_root",_1:j.val},{_0:"physical_authority",_1:!1}],4))]))}
+`;return i(u,"write",[C]),d()}]),M(new f([],0))}import*as fo from"node:path";import*as Mo from"../adapter/operator-server.mjs";x({throwValue(o){throw o},meta:import.meta,dependency_0:fo,dependency_1:Mo});

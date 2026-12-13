@@ -1,0 +1,12 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "PATH_ALGORITHM",
+    "parseAbsolutePath",
+    "flattenAbsolutePath"
+  ],
+  "imports": [
+    "./protocol.mjs"
+  ],
+  "dynamic": {}
+}

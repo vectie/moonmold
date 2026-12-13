@@ -1,0 +1,34 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "BATCH",
+    "ASSEMBLY",
+    "RECIPE",
+    "SCENE",
+    "BUILDING",
+    "DESIGN",
+    "REVIEW",
+    "INTENT",
+    "definitions",
+    "occurrence",
+    "parameters",
+    "proposal",
+    "impacts",
+    "affectedChecks",
+    "checkKey",
+    "surface",
+    "kind",
+    "keys",
+    "digest",
+    "openDesign",
+    "continueDesign",
+    "revise",
+    "restore"
+  ],
+  "imports": [
+    "./proposals.mjs",
+    "./model.mjs",
+    "./model.mjs"
+  ],
+  "dynamic": {}
+}

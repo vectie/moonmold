@@ -1,0 +1,11 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "executeFlow",
+    "attestFlow"
+  ],
+  "imports": [
+    "./native-flow.mjs"
+  ],
+  "dynamic": {}
+}

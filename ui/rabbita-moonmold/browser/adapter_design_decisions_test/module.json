@@ -1,0 +1,19 @@
+{
+  "asynchronous": false,
+  "exports": [],
+  "imports": [
+    "node:test",
+    "node:assert/strict",
+    "node:fs",
+    "../ui/workbench/design/document.mjs",
+    "../ui/workbench/design/review.mjs",
+    "../ui/workbench/design/projection.mjs",
+    "./native-preview.mjs",
+    "../geometry/inspect.mjs",
+    "../ui/workbench/design/limits.mjs",
+    "../ui/workbench/design/alternatives.mjs",
+    "../ui/workbench/design/document.mjs",
+    "../ui/workbench/design/reuse.mjs"
+  ],
+  "dynamic": {}
+}

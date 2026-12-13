@@ -1,0 +1,13 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "comparisonPanel"
+  ],
+  "imports": [
+    "./controls.mjs",
+    "./limits.mjs",
+    "./review-ui.mjs",
+    "./alternatives.mjs"
+  ],
+  "dynamic": {}
+}

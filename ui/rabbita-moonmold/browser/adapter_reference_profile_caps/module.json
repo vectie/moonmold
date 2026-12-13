@@ -1,0 +1,10 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "triangulateReferenceProfile"
+  ],
+  "imports": [
+    "./protocol.mjs"
+  ],
+  "dynamic": {}
+}

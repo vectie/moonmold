@@ -1,101 +1,11 @@
-import { createHash } from 'node:crypto';
-import { AdapterRejection, canonicalJson } from './protocol.mjs';
-import { composeReferenceLayout } from './reference-layout.mjs';
-
-export const ISLAND_SPLIT_CONTRACT = 'moonmold.reference-island-split.v1';
-export const ISLAND_MAX_FILE_BYTES = 3_100_000;
-const reject = message => { throw new AdapterRejection('invalid-reference-islands', message); };
-const hash = value => createHash('sha256').update(canonicalJson(value)).digest('hex');
-const connectivity = 'Triangles connect through a complete undirected edge whose two endpoint XYZ coordinates are exactly equal in the placed millimetre mesh. No tolerance, vertex-only connection, intersection test or welding.';
-const qualification = 'Reference triangle connectivity only; no solid topology, watertightness, repair, engineering, manufacturing or physical suitability assessment.';
-
-function analyze(input) {
-  if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(key => !['contract_id', 'layout', 'instance_id'].includes(key))) reject('Expected layout and instance_id only, with optional split contract_id');
-  if (input.contract_id !== undefined && input.contract_id !== ISLAND_SPLIT_CONTRACT) reject(`contract_id must be ${ISLAND_SPLIT_CONTRACT}`);
-  if (typeof input.instance_id !== 'string') reject('instance_id must name an existing instance');
-  const before = composeReferenceLayout(input.layout), part = before.parts.find(item => item.id === input.instance_id);
-  if (!part) reject('instance_id must name an existing instance');
-  const vertices = before.vertices.slice(part.vertex_range.start, part.vertex_range.start + part.vertex_range.count);
-  const triangles = before.triangles.slice(part.triangle_range.start, part.triangle_range.start + part.triangle_range.count).map(face => face.map(index => index - part.vertex_range.start));
-  // Coordinate equality discovers adjacency across separately indexed seams and
-  // STL facets. Output retains those indices; discovery never welds geometry.
-  const coordinateIds = new Map(), pointIds = vertices.map(point => {
-    const key = point.join(','); // JS numeric spelling is round-trip exact; -0 equals 0.
-    if (!coordinateIds.has(key)) coordinateIds.set(key, coordinateIds.size);
-    return coordinateIds.get(key);
-  });
-  const parents = triangles.map((_, index) => index), ranks = triangles.map(() => 0), edges = new Map();
-  function root(index) { while (parents[index] !== index) { parents[index] = parents[parents[index]]; index = parents[index]; } return index; }
-  function join(a, b) {
-    a = root(a); b = root(b); if (a === b) return;
-    if (ranks[a] < ranks[b]) [a, b] = [b, a];
-    parents[b] = a; if (ranks[a] === ranks[b]) ranks[a]++;
-  }
-  triangles.forEach((face, index) => {
-    for (let edge = 0; edge < 3; edge++) {
-      const a = pointIds[face[edge]], b = pointIds[face[(edge + 1) % 3]];
-      // A collapsed edge cannot establish connectivity, even if input placement
-      // has lost coordinate precision. Reopening derived geometry still validates.
-      if (a === b) continue;
-      const key = a < b ? `${a}:${b}` : `${b}:${a}`;
-      if (edges.has(key)) join(index, edges.get(key)); else edges.set(key, index);
-    }
-  });
-  const groups = new Map();
-  triangles.forEach((_, index) => { const key = root(index); if (!groups.has(key)) groups.set(key, []); groups.get(key).push(index); });
-  const components = [...groups.values()].map((triangleIndices, index) => {
-    const vertexIndices = [...new Set(triangleIndices.flatMap(i => triangles[i]))].sort((a, b) => a - b);
-    const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
-    for (const i of vertexIndices) for (let axis = 0; axis < 3; axis++) { min[axis] = Math.min(min[axis], vertices[i][axis]); max[axis] = Math.max(max[axis], vertices[i][axis]); }
-    return { id: `island-${index + 1}`, triangle_count: triangleIndices.length, vertex_count: vertexIndices.length,
-      parent_local_triangle_indices: triangleIndices, parent_local_vertex_indices: vertexIndices,
-      bounds: { min, max, size: max.map((value, axis) => value - min[axis]) } };
-  });
-  const used = new Set(triangles.flat());
-  const report = { contract_id: 'moonmold.reference-islands.v1', layout_sha256: before.layout_sha256, geometry_sha256: before.geometry_sha256,
-    instance_id: part.id, source_sha256: part.source_sha256, source_format: part.source_format, source_units: part.source_units,
-    source_transform: part.transform, source_losses: part.losses,
-    ...(part.selection ? { source_selection: part.selection } : {}),
-    ...(before.layout.instances.find(item => item.id === part.id).source.node_ids ? { source_node_ids: before.layout.instances.find(item => item.id === part.id).source.node_ids } : {}),
-    parent_vertex_range: part.vertex_range, parent_triangle_range: part.triangle_range,
-    coordinate_frame: 'Placed layout XYZ in millimetres', connectivity, component_count: components.length,
-    triangle_count: triangles.length, unused_vertex_count: vertices.length - used.size,
-    resulting_instance_count: before.instance_count - 1 + components.length, components, qualification, physical_authority: false };
-  return { before, part, vertices, triangles, report };
-}
-
-export function inspectReferenceIslands(input) { return analyze(input).report; }
-
-export function splitReferenceIslands(input) {
-  const { before, part, vertices, triangles, report } = analyze(input);
-  if (report.component_count < 2) reject('Selected reference has only one edge-connected island; there is nothing to separate');
-  if (report.resulting_instance_count > 16) reject(`Separating ${report.component_count} islands would create ${report.resulting_instance_count} instances; maximum is 16. Inspect the catalog and use a smaller reference or layout`);
-  const recipe = { contract_id: ISLAND_SPLIT_CONTRACT, layout: before.layout, instance_id: part.id };
-  const recipeHash = hash(recipe), recipeText = JSON.stringify(recipe, null, 2) + '\n';
-  if (Buffer.byteLength(recipeText) > ISLAND_MAX_FILE_BYTES) reject('Saved split recipe exceeds 3100000 bytes');
-  const ids = new Set(before.layout.instances.filter(item => item.id !== part.id).map(item => item.id));
-  const replacements = [], components = [];
-  for (const component of report.components) {
-    const base = `${part.id.slice(0, 60)}.${component.id}`;
-    let id = base, suffix = 2; while (ids.has(id)) id = `${base}-${suffix++}`; ids.add(id);
-    const remap = new Map(component.parent_local_vertex_indices.map((index, offset) => [index, offset]));
-    const text = `# MoonMold separate reference island; units mm; no welding\n# parent layout ${before.layout_sha256}\n# source bytes ${part.source_sha256}\n# split recipe ${recipeHash}; ${component.id}\n` +
-      component.parent_local_vertex_indices.map(index => `v ${vertices[index].join(' ')}`).join('\n') + '\n' +
-      component.parent_local_triangle_indices.map(index => `f ${triangles[index].map(vertex => remap.get(vertex) + 1).join(' ')}`).join('\n') + '\n';
-    if (Buffer.byteLength(text) > 400_000) reject(`${component.id}: derived OBJ exceeds 400000 bytes; use a smaller reference`);
-    replacements.push({ id, source: { name: id, input_format: 'obj', units: 'mm', text } });
-    components.push({ ...component, instance_id: id });
-  }
-  const instances = before.layout.instances.flatMap(instance => instance.id === part.id ? replacements : [instance]);
-  const result = composeReferenceLayout({ ...before.layout, instances });
-  result.island_split = { contract_id: 'moonmold.reference-island-split-report.v1', parent_layout_sha256: before.layout_sha256,
-    parent_geometry_sha256: before.geometry_sha256, layout_sha256: result.layout_sha256, geometry_sha256: result.geometry_sha256,
-    recipe_sha256: recipeHash, inspection: report, components,
-    losses: ['Selected source units, selection and placement are baked into new millimetre OBJ sources with identity placements',
-      'Triangle winding and retained source-index sharing are preserved within each island; no vertices are welded. Vertex-only shared indices may appear in separate outputs',
-      'Unused vertices, object/group labels and earlier source indices are omitted from derived OBJ; keep this report for parent-local triangle/vertex mappings',
-      'The separate recipe preserves the complete normalized original layout, original bytes, selections and placements. Later ordinary edits identify only the derived OBJ sources'],
-    qualification, physical_authority: false };
-  result.exports.recipe = recipeText;
-  return result;
-}
+// Generated from ui/rabbita-moonmold/browser/adapter_reference_islands by moon run build-browser.mbtx
+function d(t,e){this.buf=t,this.len=e}var yn=(t,e)=>t%e;function vn(t){this.val=t}var hn=()=>globalThis,Wt=(t,e)=>t[e],tn=(t,e,_)=>{t[e]=_},ht=(t,e)=>t(...e),nn=(t,e,_)=>t[e](..._),Mn=(t,e)=>new t(...e),Pn=()=>new Object,gn=()=>null,wn=()=>{},jn=t=>Object.is(typeof t,"boolean"),en=t=>Object.is(t,null),on=t=>Object.is(t,void 0),at=t=>Object.is(typeof t,"number"),Ct=t=>Object.is(typeof t,"string"),Vn=t=>Object.is(typeof t,"symbol");function Fn(t){this.val=t}var Jt=Y(M()),xn=hn(),Dt=Y(M()),et=$(new d([],0)),ct=Y(M()),_n=Y(M()),A=Y(M()),sn=Y(M()),Rn=Dn(),En=Rn,rn=Y(M());function kn(t,e){return yn(t,e)}function Y(t){return new vn(t)}function In(t,e){return Wt(t,e)}function On(t,e){return Wt(t,e)}function Sn(t,e,_){tn(t,e,_)}function An(t,e){return ht(t,e)}function Gn(t,e){return ht(t,e)}function Tn(t,e){return ht(t,e)}function Ln(t,e){return ht(t,e)}function Bn(t,e,_){return nn(t,e,_)}function an(t,e,_){return nn(t,e,_)}function Nn(t,e){return Mn(t,e)}function zn(){return wn()}function Cn(t,e,_){tn(t,e,_)}function Dn(){return gn()}function n(t,e){return In(t,e)}function c(t){return n(xn,t)}function M(){return zn()}function cn(t){return!en(t)&&!on(t)}function Jn(t,e){return cn(t)?n(t,e):M()}function o(t,e,_){return Bn(t,e,_)}function h(t,e){return An(t,e)}function z(t,e){return Nn(t,e)}function X(t,e,_){return Sn(t,e,_),_}function p(t){return Gn(c("String"),[t])}function b(t,e){return at(e)?On(t,e):n(t,p(e))}function i(t){return Ln(c("Boolean"),[t])}function a(t){return at(t)?t:Tn(c("Number"),[t])}function w(t,e){return at(t)&&at(e)?a(t)===a(e):an(c("Object"),"is",[t,e])}function j(t,e){return Ct(t)||Ct(e)?`${p(t)}${p(e)}`:a(t)+a(e)}function $(t){let e=Pn(),_=t.len,P=t.buf,G=0;for(;;){let T=G;if(T<_){let g=P[T],f=g._0,O=g._1;Cn(e,f,O),G=T+1|0;continue}else break}return e}function vt(t){return o(c("Object"),"assign",t)}function pn(t){return an(c("Array"),"isArray",[t])?t:o(c("Array"),"from",[t])}function Kt(t){return o(t,"flat",[])}function Nt(t,e){return i(t)?t:e()}function qn(t,e){return i(t)?e():t}function Qt(t){return at(t)?"number":jn(t)?"boolean":Ct(t)?"string":on(t)?"undefined":Vn(t)?"symbol":!en(t)&&cn(Jn(t,"call"))?"function":"object"}function Xn(t,e){return a(n(t,e))}function Yn(t){return h(rn.val,[t])}function zt(t,e){let _=e;for(;;){let P=!w(b(t,_),_);if(i(P)){X(t,p(_),b(t,b(t,_))),_=b(t,_);continue}else break}return _}function mn(t){let e=new Fn(M()),_=!i(t);if(i(Nt(Nt(Nt(_,()=>{let s=Qt(t);return!w(s,"object")}),()=>o(c("Array"),"isArray",[t])),()=>{let s=o(c("Object"),"keys",[t]);return o(s,"some",[r=>!i(o(["contract_id","layout","instance_id"],"includes",[r]))])}))){let s=A.val;h(s,["Expected layout and instance_id only, with optional split contract_id"])}let P=!w(n(t,"contract_id"),M());if(i(qn(P,()=>!w(n(t,"contract_id"),ct.val)))){let s=A.val,l=`contract_id must be ${p(ct.val)}`;h(s,[l])}let G=Qt(n(t,"instance_id")),g=!w(G,"string");if(i(g)){let s=A.val;h(s,["instance_id must name an existing instance"])}let f=h(n(n(et,"dependency_2"),"composeReferenceLayout"),[n(t,"layout")]),O=n(f,"parts"),m=o(O,"find",[s=>w(n(s,"id"),n(t,"instance_id"))]),pt=!i(m);if(i(pt)){let s=A.val;h(s,["instance_id must name an existing instance"])}let U=o(n(f,"vertices"),"slice",[n(n(m,"vertex_range"),"start"),j(n(n(m,"vertex_range"),"start"),n(n(m,"vertex_range"),"count"))]),mt=o(n(f,"triangles"),"slice",[n(n(m,"triangle_range"),"start"),j(n(n(m,"triangle_range"),"start"),n(n(m,"triangle_range"),"count"))]),R=o(mt,"map",[s=>o(s,"map",[r=>a(r)-a(n(n(m,"vertex_range"),"start"))])]),Z=z(c("Map"),[]),lt=o(U,"map",[s=>{let r=o(s,"join",[","]),u=!i(o(Z,"has",[r]));return i(u)&&o(Z,"set",[r,n(Z,"size")]),o(Z,"get",[r])}]),C=o(R,"map",[(s,l)=>l]),E=o(R,"map",[()=>0]),H=z(c("Map"),[]),Pt=(s,l)=>{let r=s,u=l;r=zt(C,r),u=zt(C,u);let J=w(r,u);if(i(J))return M();let Q=a(b(E,r))<a(b(E,u));if(i(Q)){let W=[u,r];r=n(W,"0"),u=n(W,"1")}X(C,p(u),r);let V=w(b(E,r),b(E,u));return i(V)&&(b(E,r),X(E,p(r),j(b(E,r),1))),M()};e.val=Pt,o(R,"forEach",[(s,l)=>{let r=0;for(;;){let u=r,J=a(u)<3;if(i(J)){t:{let V=b(lt,b(s,u)),W=kn(a(j(u,1)),3),k=b(lt,b(s,W)),L=w(V,k);if(i(L))break t;let B,it=a(V)<a(k);i(it)?B=`${p(V)}:${p(k)}`:B=`${p(k)}:${p(V)}`,i(o(H,"has",[B]))?h(e.val,[l,o(H,"get",[B])]):o(H,"set",[B,l]);break t}r=a(u)+1;continue}else break}return M()}]);let K=z(c("Map"),[]);o(R,"forEach",[(s,l)=>{let r=zt(C,l),u=!i(o(K,"has",[r]));return i(u)&&o(K,"set",[r,[]]),o(o(K,"get",[r]),"push",[l]),M()}]);let wt=o(c("Array"),"from",[o(K,"values",[])]),D=Kt([wt]),_t=o(D,"map",[(s,l)=>{let r=c("Array"),u=c("Set"),Q=o(r,"from",[z(u,[o(s,"flatMap",[I=>b(R,I)])])]),V=Kt([Q]),k=o(V,"sort",[(I,q)=>a(I)-a(q)]),L=[c("Infinity"),c("Infinity"),c("Infinity")],B=-a(c("Infinity")),it=-a(c("Infinity")),bt=-a(c("Infinity")),tt=[B,it,bt],Gt=pn(k),dt=Gt.length,$t=0;for(;;){let I=$t;if(I<dt){let q=Gt[I],nt=0;for(;;){let N=nt,fn=a(N)<3;if(i(fn)){X(L,p(N),o(c("Math"),"min",[b(L,N),b(b(U,q),N)])),X(tt,p(N),o(c("Math"),"max",[b(tt,N),b(b(U,q),N)])),nt=a(N)+1;continue}else break}$t=I+1|0;continue}else break}let Tt={_0:"id",_1:`island-${p(j(l,1))}`},Ht={_0:"triangle_count",_1:n(s,"length")},Lt={_0:"vertex_count",_1:n(k,"length")},Bt={_0:"parent_local_triangle_indices",_1:s},F={_0:"parent_local_vertex_indices",_1:k},x={_0:"min",_1:L},ft={_0:"max",_1:tt},yt=(I,q)=>a(I)-a(b(L,q));return $(new d([Tt,Ht,Lt,Bt,F,{_0:"bounds",_1:$(new d([x,ft,{_0:"size",_1:o(tt,"map",[yt])}],3))}],6))}]),jt=z(c("Set"),[o(R,"flat",[])]),Vt="moonmold.reference-islands.v1",Ft=$(new d([{_0:"contract_id",_1:Vt},{_0:"layout_sha256",_1:n(f,"layout_sha256")},{_0:"geometry_sha256",_1:n(f,"geometry_sha256")},{_0:"instance_id",_1:n(m,"id")},{_0:"source_sha256",_1:n(m,"source_sha256")},{_0:"source_format",_1:n(m,"source_format")},{_0:"source_units",_1:n(m,"source_units")},{_0:"source_transform",_1:n(m,"transform")},{_0:"source_losses",_1:n(m,"losses")}],9)),xt=i(n(m,"selection"))?$(new d([{_0:"source_selection",_1:n(m,"selection")}],1)):$(new d([],0)),Rt=$(new d([],0)),st,Et=n(n(f,"layout"),"instances");if(i(n(n(o(Et,"find",[s=>w(n(s,"id"),n(m,"id"))]),"source"),"node_ids"))){let s=n(n(f,"layout"),"instances"),l=r=>w(n(r,"id"),n(m,"id"));st=$(new d([{_0:"source_node_ids",_1:n(n(o(s,"find",[l]),"source"),"node_ids")}],1))}else st=$(new d([],0));let kt=st,It={_0:"parent_vertex_range",_1:n(m,"vertex_range")},Ot={_0:"parent_triangle_range",_1:n(m,"triangle_range")},v={_0:"coordinate_frame",_1:"Placed layout XYZ in millimetres"},Yt={_0:"connectivity",_1:_n.val},ut={_0:"component_count",_1:n(_t,"length")},S={_0:"triangle_count",_1:n(R,"length")},St={_0:"unused_vertex_count",_1:Xn(U,"length")-a(n(jt,"size"))},At=a(n(f,"instance_count"))-1,Ut=vt([Ft,xt,Rt,kt,$(new d([It,Ot,v,Yt,ut,S,St,{_0:"resulting_instance_count",_1:j(At,n(_t,"length"))},{_0:"components",_1:_t},{_0:"qualification",_1:Jt.val},{_0:"physical_authority",_1:!1}],11))]);return $(new d([{_0:"before",_1:f},{_0:"part",_1:m},{_0:"vertices",_1:U},{_0:"triangles",_1:R},{_0:"report",_1:Ut}],5))}function Un(t){return n(mn(t),"report")}function Zn(t){let e=mn(t),_=n(e,"before"),P=n(e,"part"),G=n(e,"vertices"),T=n(e,"triangles"),g=n(e,"report"),f=a(n(g,"component_count"))<2;if(i(f)){let y=A.val;h(y,["Selected reference has only one edge-connected island; there is nothing to separate"])}let O=a(n(g,"resulting_instance_count"))>16;if(i(O)){let y=A.val,v=`Separating ${p(n(g,"component_count"))} islands would create ${p(n(g,"resulting_instance_count"))} instances; maximum is 16. Inspect the catalog and use a smaller reference or layout`;h(y,[v])}let ot=$(new d([{_0:"contract_id",_1:ct.val},{_0:"layout",_1:n(_,"layout")},{_0:"instance_id",_1:n(P,"id")}],3)),m=h(sn.val,[ot]),pt=o(c("JSON"),"stringify",[ot,En,2]),mt=j(pt,`
+`),qt=a(o(c("Buffer"),"byteLength",[mt]))>a(Dt.val);if(i(qt)){let y=A.val;h(y,["Saved split recipe exceeds 3100000 bytes"])}let R=c("Set"),Z=n(n(_,"layout"),"instances"),lt=o(Z,"filter",[y=>!w(n(y,"id"),n(P,"id"))]),C=z(R,[o(lt,"map",[y=>n(y,"id")])]),Mt=[],E=[],H=pn(n(g,"components")),Pt=H.length,gt=0;for(;;){let y=gt;if(y<Pt){let v=H[y],ut=`${p(o(n(P,"id"),"slice",[0,60]))}.${p(n(v,"id"))}`,S=ut,rt=2;for(;i(o(C,"has",[S]));){let F=p(ut),x=rt;rt=j(rt,1),S=`${F}-${p(x)}`;continue}o(C,"add",[S]);let St=c("Map"),At=n(v,"parent_local_vertex_indices"),s=z(St,[o(At,"map",[(F,x)=>[F,x]])]),l=`# MoonMold separate reference island; units mm; no welding
+# parent layout ${p(n(_,"layout_sha256"))}
+# source bytes ${p(n(P,"source_sha256"))}
+# split recipe ${p(m)}; ${p(n(v,"id"))}
+`,r=n(v,"parent_local_vertex_indices"),J=o(r,"map",[F=>{let x=b(G,F);return`v ${p(o(x,"join",[" "]))}`}]),V=j(l,o(J,"join",[`
+`])),k=j(V,`
+`),L=n(v,"parent_local_triangle_indices"),it=o(L,"map",[F=>{let x=b(T,F),yt=o(x,"map",[nt=>j(o(s,"get",[nt]),1)]);return`f ${p(o(yt,"join",[" "]))}`}]),tt=j(k,o(it,"join",[`
+`])),dt=j(tt,`
+`),$t=a(o(c("Buffer"),"byteLength",[dt]))>4e5;if(i($t)){let F=A.val,x=`${p(n(v,"id"))}: derived OBJ exceeds 400000 bytes; use a smaller reference`;h(F,[x])}let Zt={_0:"id",_1:S},Tt={_0:"name",_1:S},Lt={_0:"input_format",_1:"obj"},Bt="mm";o(Mt,"push",[$(new d([Zt,{_0:"source",_1:$(new d([Tt,Lt,{_0:"units",_1:Bt},{_0:"text",_1:dt}],4))}],2))]),o(E,"push",[vt([$(new d([],0)),v,$(new d([{_0:"instance_id",_1:S}],1))])]),gt=y+1|0;continue}else break}let K=n(n(_,"layout"),"instances"),wt=o(K,"flatMap",[y=>{let v=w(n(y,"id"),n(P,"id"));return i(v)?Mt:[y]}]),D=h(n(n(et,"dependency_2"),"composeReferenceLayout"),[vt([$(new d([],0)),n(_,"layout"),$(new d([{_0:"instances",_1:wt}],1))])]),_t={_0:"contract_id",_1:"moonmold.reference-island-split-report.v1"},jt={_0:"parent_layout_sha256",_1:n(_,"layout_sha256")},Vt={_0:"parent_geometry_sha256",_1:n(_,"geometry_sha256")},Ft={_0:"layout_sha256",_1:n(D,"layout_sha256")},xt={_0:"geometry_sha256",_1:n(D,"geometry_sha256")},Rt={_0:"recipe_sha256",_1:m},st={_0:"inspection",_1:g},Et={_0:"components",_1:E},Xt="Selected source units, selection and placement are baked into new millimetre OBJ sources with identity placements",kt="Triangle winding and retained source-index sharing are preserved within each island; no vertices are welded. Vertex-only shared indices may appear in separate outputs",It="Unused vertices, object/group labels and earlier source indices are omitted from derived OBJ; keep this report for parent-local triangle/vertex mappings",Ot="The separate recipe preserves the complete normalized original layout, original bytes, selections and placements. Later ordinary edits identify only the derived OBJ sources";return X(D,"island_split",$(new d([_t,jt,Vt,Ft,xt,Rt,st,Et,{_0:"losses",_1:[Xt,kt,It,Ot]},{_0:"qualification",_1:Jt.val},{_0:"physical_authority",_1:!1}],11))),X(n(D,"exports"),"recipe",mt),D}function ln(t){vt([et,t]);let e=n(t,"throwValue");rn.val=e;let _="moonmold.reference-island-split.v1";ct.val=_,Dt.val=31e5;let P=f=>{let O=n(n(et,"dependency_1"),"AdapterRejection");return Yn(z(O,["invalid-reference-islands",f]))};A.val=P;let G=f=>{let O=n(n(et,"dependency_0"),"createHash"),m=o(h(O,["sha256"]),"update",[h(n(n(et,"dependency_1"),"canonicalJson"),[f])]);return o(m,"digest",["hex"])};sn.val=G;let T="Triangles connect through a complete undirected edge whose two endpoint XYZ coordinates are exactly equal in the placed millimetre mesh. No tolerance, vertex-only connection, intersection test or welding.";_n.val=T;let g="Reference triangle connectivity only; no solid topology, watertightness, repair, engineering, manufacturing or physical suitability assessment.";return Jt.val=g,$(new d([{_0:"ISLAND_SPLIT_CONTRACT",_1:ct.val},{_0:"ISLAND_MAX_FILE_BYTES",_1:Dt.val},{_0:"inspectReferenceIslands",_1:Un},{_0:"splitReferenceIslands",_1:Zn}],4))}import*as Kn from"node:crypto";import*as Qn from"./protocol.mjs";import*as Wn from"./reference-layout.mjs";var{ISLAND_SPLIT_CONTRACT:ne,ISLAND_MAX_FILE_BYTES:ee,inspectReferenceIslands:oe,splitReferenceIslands:_e}=ln({throwValue(t){throw t},meta:import.meta,dependency_0:Kn,dependency_1:Qn,dependency_2:Wn});export{ee as ISLAND_MAX_FILE_BYTES,ne as ISLAND_SPLIT_CONTRACT,oe as inspectReferenceIslands,_e as splitReferenceIslands};

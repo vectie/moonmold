@@ -1,0 +1,10 @@
+{
+  "asynchronous": false,
+  "exports": [],
+  "imports": [
+    "node:fs/promises",
+    "node:path",
+    "./protocol.mjs"
+  ],
+  "dynamic": {}
+}

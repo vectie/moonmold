@@ -1,0 +1,13 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "GROUP",
+    "alternatives",
+    "choiceLabel",
+    "validateChoice"
+  ],
+  "imports": [
+    "./model.mjs"
+  ],
+  "dynamic": {}
+}

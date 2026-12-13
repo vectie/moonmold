@@ -1,0 +1,10 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "partPalette",
+    "colorRgb",
+    "prepareScene"
+  ],
+  "imports": [],
+  "dynamic": {}
+}

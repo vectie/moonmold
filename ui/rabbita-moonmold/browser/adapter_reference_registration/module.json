@@ -1,0 +1,14 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "registerReferenceVertices"
+  ],
+  "imports": [
+    "./protocol.mjs",
+    "./reference-layout.mjs",
+    "./reference-measurement.mjs",
+    "./reference-mesh.mjs",
+    "./reference-rotation.mjs"
+  ],
+  "dynamic": {}
+}

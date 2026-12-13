@@ -1,6 +1,7 @@
 ///|
-extern "js" fn delivery_reader_host_fixture() -> String =
-  #| () => process.env.MOONMOLD_READER_HOST_FIXTURE || ""
+fn delivery_reader_host_fixture() -> String {
+  @host.text(@host.global_value("process"), "env.MOONMOLD_READER_HOST_FIXTURE")
+}
 
 ///|
 test "reader compiled UI crosses real HTTP projection with exact digest fields" {

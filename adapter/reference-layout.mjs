@@ -1,88 +1,10 @@
-import { createHash } from "node:crypto";
-import { AdapterRejection, canonicalJson } from "./protocol.mjs";
-import { transformReferenceMesh } from "./reference-workbench.mjs";
-import { describeReferenceMesh } from "./reference-mesh.mjs";
-
-export const LAYOUT_CONTRACT = "moonmold.reference-layout.v1";
-export const LAYOUT_MAX_JSON_BYTES = 2_000_000;
-export const LAYOUT_MAX_FILE_BYTES = 3_000_000;
-const reject = message => { throw new AdapterRejection("invalid-reference-layout", message); };
-const hash = value => createHash("sha256").update(canonicalJson(value)).digest("hex");
-function object(value, allowed, label) {
-  if (!value || typeof value !== "object" || Array.isArray(value)) reject(`${label} must be an object`);
-  if (Object.keys(value).some(key => !allowed.includes(key))) reject(`${label} has an unknown field`);
-}
-function identifier(value, label) {
-  if (typeof value !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$/.test(value)) reject(`${label} needs 1–80 alphanumeric, dot, dash or underscore characters, starting alphanumeric`);
-}
-
-// A portable editing document, with embedded original input rather than filesystem
-// paths or fetched URLs. Recomposition always starts from each original source.
-export function composeReferenceLayout(input) {
-  object(input, ["contract_id", "name", "instances"], "layout");
-  if (input.contract_id !== LAYOUT_CONTRACT) reject(`contract_id must be ${LAYOUT_CONTRACT}`);
-  identifier(input.name, "layout name");
-  if (!Array.isArray(input.instances) || input.instances.length < 1 || input.instances.length > 16) reject("layout needs 1 through 16 instances");
-  if (Buffer.byteLength(JSON.stringify(input)) > LAYOUT_MAX_JSON_BYTES) reject("layout exceeds 2000000 compact JSON bytes");
-  const vertices = [], triangles = [], parts = [], instances = [], ids = new Set();
-  for (const item of input.instances) {
-    object(item, ["id", "source", "transform"], "instance");
-    identifier(item.id, "instance id");
-    if (ids.has(item.id)) reject(`Duplicate instance id: ${item.id}`);
-    ids.add(item.id);
-    object(item.source, ["input_format", "units", "name", "text", "data_base64", "part_ids", "node_ids"], `source for ${item.id}`);
-    if (!["obj", "stl", "ply", "glb"].includes(item.source.input_format)) reject(`${item.id}: source input_format must be obj, stl, ply or glb`);
-    if (item.transform === null) reject(`${item.id}: transform must be an object`);
-    let mesh;
-    try { mesh = transformReferenceMesh({ ...item.source, transform: item.transform }); }
-    catch (error) {
-      if (error instanceof AdapterRejection) reject(`${item.id}: ${error.message}`);
-      throw error;
-    }
-    if (vertices.length + mesh.vertex_count > 40_000 || triangles.length + mesh.triangle_count > 40_000) reject("Combined layout exceeds 40000 vertices or 40000 triangles");
-    const vertexStart = vertices.length, triangleStart = triangles.length;
-    for (const point of mesh.vertices) vertices.push(point);
-    for (const face of mesh.triangles) triangles.push(face.map(index => index + vertexStart));
-    // Explicitly copy recognized source fields; original bytes and source units
-    // are preserved, including binary STL through canonical base64.
-    const source = { input_format: mesh.source_format, units: mesh.source_units, name: mesh.name,
-      ...(item.source.text !== undefined ? { text: item.source.text } : { data_base64: item.source.data_base64 }),
-      ...(mesh.selection ? { part_ids: mesh.selection.part_ids } : {}),
-      ...(mesh.glb_node_ids ? { node_ids: mesh.glb_node_ids } : {}) };
-    instances.push({ id: item.id, source, transform: mesh.transform });
-    parts.push({ id: item.id, source_name: mesh.name, source_format: mesh.source_format,
-      ...(mesh.source_encoding ? { source_encoding: mesh.source_encoding } : {}),
-      source_units: mesh.source_units, source_sha256: mesh.source_sha256,
-      ...(mesh.glb_nodes ? { glb_nodes: mesh.glb_nodes, glb_scene_index: mesh.glb_scene_index,
-        coordinate_mapping: mesh.coordinate_mapping } : {}),
-      source_bounds: mesh.source_bounds, transform: mesh.transform,
-      bounds: mesh.bounds, losses: mesh.losses,
-      ...(mesh.selection ? { selection: mesh.selection, source_faces: mesh.source_faces,
-        source_vertex_indices: mesh.source_vertex_indices, triangle_source_faces: mesh.triangle_source_faces } : {}),
-      vertex_range: { start: vertexStart, count: mesh.vertex_count },
-      triangle_range: { start: triangleStart, count: mesh.triangle_count } });
-  }
-  const layout = { contract_id: LAYOUT_CONTRACT, name: input.name, instances };
-  // Ensure normalization never produces a saved layout that cannot be reopened.
-  if (Buffer.byteLength(JSON.stringify(layout)) > LAYOUT_MAX_JSON_BYTES) reject("Normalized layout exceeds 2000000 compact JSON bytes");
-  const layoutText = JSON.stringify(layout, null, 2) + "\n";
-  if (Buffer.byteLength(layoutText) > LAYOUT_MAX_FILE_BYTES) reject("Saved layout exceeds 3000000 bytes");
-  const result = describeReferenceMesh(vertices, triangles, {
-    contract_id: "moonmold.reference-layout-result.v1", name: input.name,
-    representation: "reference-layout-derived", layout, layout_sha256: hash(layout),
-    geometry_sha256: hash({ units: "mm", vertices, triangles }),
-    instance_count: parts.length, parts,
-    transform_order: "For each original: convert to mm; uniform scale; rotate X, Y, Z; optional XY center and Z ground; translate in mm",
-    losses: ["OBJ/STL bake placement into millimetre vertices; reopen layout JSON to edit original units and transforms",
-      "STL flattens instance identity; OBJ retains object names only",
-      "STL omits unreferenced vertices; reported bounds and OBJ include all imported vertices",
-      "Source materials, textures, normals and other discarded fields are listed per instance"],
-  });
-  // Named OBJ objects remain independent index ranges. No shared-coordinate
-  // welding, topology repair, intersection test or solid boolean is performed.
-  result.exports.obj = `# MoonMold placed reference layout; units mm; no welding or boolean union\n${vertices.map(point => `v ${point.join(" ")}`).join("\n")}\n` +
-    parts.map(part => `o ${part.id}\n` + triangles.slice(part.triangle_range.start, part.triangle_range.start + part.triangle_range.count).map(face => `f ${face.map(index => index + 1).join(" ")}`).join("\n")).join("\n") + "\n";
-  result.exports.layout = layoutText;
-  result.qualification = "Reference placement composition only. No welding, boolean union, collision detection, topology, watertightness or physical suitability assessment";
-  return result;
-}
+// Generated from ui/rabbita-moonmold/browser/adapter_reference_layout by moon run build-browser.mbtx
+function a(t,n){this.buf=t,this.len=n}function jo(t){this.val=t}var go=()=>globalThis,Ro=(t,n)=>t[n],Pt=(t,n,e)=>{t[n]=e},N=(t,n)=>t(...n),wt=(t,n,e)=>t[n](...e),Vo=(t,n)=>new t(...n),Eo=()=>new Object,Fo=()=>null,Oo=(t,n,e)=>{try{n(t())}catch(y){e(y)}},ht=()=>{};function To(t){this.val=t}function jt(t){this._0=t}jt.prototype.$tag=0;function Z(t){this._0=t}Z.prototype.$tag=1;function gt(t){this._0=t}gt.prototype.$tag=0;function Rt(t){this._0=t}Rt.prototype.$tag=0;function Vt(t){this._0=t}Vt.prototype.$tag=1;var xo=t=>Object.is(typeof t,"boolean"),Et=t=>Object.is(t,null),Ft=t=>Object.is(t,void 0),B=t=>Object.is(typeof t,"number"),q=t=>Object.is(typeof t,"string"),Go=t=>Object.is(typeof t,"symbol");function Ot(t){this._0=t}Ot.prototype.$tag=0;function Tt(t){this._0=t}Tt.prototype.$tag=1;function ko(t){this.val=t}var Ao=go(),M=T(h()),x=T(h()),ft=s(new a([],0)),I=T(h()),H=T(h()),L=T(h()),xt=T(h()),g=s(new a([],0)),So=Ho(),yt=So;function T(t){return new jo(t)}function Bo(t){return t}function Lo(t,n){return Ro(t,n)}function No(t,n,e){Pt(t,n,e)}function Jo(t,n){return N(t,n)}function Yo(t,n){return N(t,n)}function Co(t,n){return N(t,n)}function Do(t,n){return N(t,n)}function Uo(t,n,e){return wt(t,n,e)}function Gt(t,n,e){return wt(t,n,e)}function zo(t,n){return Vo(t,n)}function Xo(t,n){let e=new To(new Z(ht()));Oo(t,u=>{e.val=new Z(u)},u=>{e.val=new jt(new gt(u))});let y=e.val;if(y.$tag===1){let l=y._0;return new Vt(n(l))}else{let l=y._0;return new Rt(l)}}function Zo(t,n){let e;return n===void 0?e=Bo:e=n,Xo(t,e)}function qo(){return ht()}function Io(t,n,e){Pt(t,n,e)}function Ho(){return Fo()}function o(t,n){return Lo(t,n)}function $(t){return o(Ao,t)}function h(){return qo()}function kt(t){return!Et(t)&&!Ft(t)}function Ko(t,n){return kt(t)?o(t,n):h()}function r(t,n,e){return Uo(t,n,e)}function p(t,n){return Jo(t,n)}function K(t,n){return zo(t,n)}function U(t,n,e){return No(t,n,e),e}function v(t){return Yo($("String"),[t])}function c(t){return Do($("Boolean"),[t])}function P(t){return B(t)?t:Co($("Number"),[t])}function F(t,n){return B(t)&&B(n)?P(t)===P(n):Gt($("Object"),"is",[t,n])}function j(t,n){return q(t)||q(n)?`${v(t)}${v(n)}`:P(t)+P(n)}function s(t){let n=Eo(),e=t.len,y=t.buf,u=0;for(;;){let l=u;if(l<e){let b=y[l],w=b._0,R=b._1;Io(n,w,R),u=l+1|0;continue}else break}return n}function S(t){return r($("Object"),"assign",t)}function z(t){return Gt($("Array"),"isArray",[t])?t:r($("Array"),"from",[t])}function O(t,n){return c(t)?t:n()}function At(t){return B(t)?"number":xo(t)?"boolean":q(t)?"string":Ft(t)?"undefined":Go(t)?"symbol":!Et(t)&&kt(Ko(t,"call"))?"function":"object"}function vt(t,n){return P(o(t,n))}function St(t){return p(xt.val,[t])}function Qo(t){let n;t:{let u=Zo(t,void 0),l;if(u.$tag===1)l=u._0;else{n=u._0;break t}return new Tt(l)}let y=n._0;return new Ot(y)}function X(t,n,e){let y=!c(t);if(c(O(O(y,()=>{let b=At(t);return!F(b,"object")}),()=>r($("Array"),"isArray",[t])))){let b=M.val,w=`${v(e)} must be an object`;p(b,[w])}let u=r($("Object"),"keys",[t]);if(c(r(u,"some",[b=>!c(r(n,"includes",[b]))]))){let b=M.val,w=`${v(e)} has an unknown field`;p(b,[w])}return h()}function Mt(t,n){let e=At(t),u=!F(e,"string");if(c(O(u,()=>{let l=$("RegExp");return!c(r(K(l,["^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$",""]),"test",[t]))}))){let l=M.val,b=`${v(n)} needs 1–80 alphanumeric, dot, dash or underscore characters, starting alphanumeric`;p(l,[b])}return h()}function Wo(t){let u=["contract_id","name","instances"];X(t,u,"layout");let b=!F(o(t,"contract_id"),x.val);if(c(b)){let m=M.val,i=`contract_id must be ${v(x.val)}`;p(m,[i])}let w=o(t,"name");Mt(w,"layout name");let Q=!c(r($("Array"),"isArray",[o(t,"instances")]));if(c(O(O(Q,()=>vt(o(t,"instances"),"length")<1),()=>vt(o(t,"instances"),"length")>16))){let m=M.val;p(m,["layout needs 1 through 16 instances"])}let Lt=P(r($("Buffer"),"byteLength",[r($("JSON"),"stringify",[t])]))>P(L.val);if(c(Lt)){let m=M.val;p(m,["layout exceeds 2000000 compact JSON bytes"])}let V=[],E=[],G=[],W=[],tt=K($("Set"),[]),ot=z(o(t,"instances")),Nt=ot.length,nt=0;for(;;){let m=nt;if(m<Nt){let i=ot[m],rt=["id","source","transform"];X(i,rt,"instance");let st=o(i,"id");if(Mt(st,"instance id"),c(r(tt,"has",[o(i,"id")]))){let d=M.val,f=`Duplicate instance id: ${v(o(i,"id"))}`;p(d,[f])}r(tt,"add",[o(i,"id")]);let ct=o(i,"source"),uo=["input_format","units","name","text","data_base64","part_ids","node_ids"],lo=`source for ${v(o(i,"id"))}`;X(ct,uo,lo);let po=!c(r(["obj","stl","ply","glb"],"includes",[o(o(i,"source"),"input_format")]));if(c(po)){let d=M.val,f=`${v(o(i,"id"))}: source input_format must be obj, stl, ply or glb`;p(d,[f])}let $o=F(o(i,"transform"),yt);if(c($o)){let d=M.val,f=`${v(o(i,"id"))}: transform must be an object`;p(d,[f])}let _=new ko(h()),Y=Qo(()=>(_.val=p(o(o(g,"dependency_2"),"transformReferenceMesh"),[S([s(new a([],0)),o(i,"source"),s(new a([{_0:"transform",_1:o(i,"transform")}],1))])]),_.val,ft));if(Y.$tag===1){let f=Y._0;if(!F(f,ft))return f}else{let f=Y._0;if(c(r(o(o(o(g,"dependency_1"),"AdapterRejection"),"prototype"),"isPrototypeOf",[f]))){let $t=M.val,D=`${v(o(i,"id"))}: ${v(o(f,"message"))}`;p($t,[D])}return St(f)}let fo=P(j(o(V,"length"),o(_.val,"vertex_count")))>4e4;if(c(O(fo,()=>P(j(o(E,"length"),o(_.val,"triangle_count")))>4e4))){let d=M.val;p(d,["Combined layout exceeds 40000 vertices or 40000 triangles"])}let bt=o(V,"length"),yo=o(E,"length"),ut=z(o(_.val,"vertices")),vo=ut.length,lt=0;for(;;){let d=lt;if(d<vo){let f=ut[d];r(V,"push",[f]),lt=d+1|0;continue}else break}let pt=z(o(_.val,"triangles")),Mo=pt.length,dt=0;for(;;){let d=dt;if(d<Mo){let f=pt[d];r(E,"push",[r(f,"map",[D=>j(D,bt)])]),dt=d+1|0;continue}else break}let Po=s(new a([{_0:"input_format",_1:o(_.val,"source_format")},{_0:"units",_1:o(_.val,"source_units")},{_0:"name",_1:o(_.val,"name")}],3)),C,wo=!F(o(o(i,"source"),"text"),h());c(wo)?C=s(new a([{_0:"text",_1:o(o(i,"source"),"text")}],1)):C=s(new a([{_0:"data_base64",_1:o(o(i,"source"),"data_base64")}],1));let ho=S([Po,C,s(new a([],0)),c(o(_.val,"selection"))?s(new a([{_0:"part_ids",_1:o(o(_.val,"selection"),"part_ids")}],1)):s(new a([],0)),s(new a([],0)),c(o(_.val,"glb_node_ids"))?s(new a([{_0:"node_ids",_1:o(_.val,"glb_node_ids")}],1)):s(new a([],0)),s(new a([],0))]);r(W,"push",[s(new a([{_0:"id",_1:o(i,"id")},{_0:"source",_1:ho},{_0:"transform",_1:o(_.val,"transform")}],3))]),r(G,"push",[S([s(new a([{_0:"id",_1:o(i,"id")},{_0:"source_name",_1:o(_.val,"name")},{_0:"source_format",_1:o(_.val,"source_format")}],3)),c(o(_.val,"source_encoding"))?s(new a([{_0:"source_encoding",_1:o(_.val,"source_encoding")}],1)):s(new a([],0)),s(new a([{_0:"source_units",_1:o(_.val,"source_units")},{_0:"source_sha256",_1:o(_.val,"source_sha256")}],2)),c(o(_.val,"glb_nodes"))?s(new a([{_0:"glb_nodes",_1:o(_.val,"glb_nodes")},{_0:"glb_scene_index",_1:o(_.val,"glb_scene_index")},{_0:"coordinate_mapping",_1:o(_.val,"coordinate_mapping")}],3)):s(new a([],0)),s(new a([{_0:"source_bounds",_1:o(_.val,"source_bounds")},{_0:"transform",_1:o(_.val,"transform")},{_0:"bounds",_1:o(_.val,"bounds")},{_0:"losses",_1:o(_.val,"losses")}],4)),c(o(_.val,"selection"))?s(new a([{_0:"selection",_1:o(_.val,"selection")},{_0:"source_faces",_1:o(_.val,"source_faces")},{_0:"source_vertex_indices",_1:o(_.val,"source_vertex_indices")},{_0:"triangle_source_faces",_1:o(_.val,"triangle_source_faces")}],4)):s(new a([],0)),s(new a([{_0:"vertex_range",_1:s(new a([{_0:"start",_1:bt},{_0:"count",_1:o(_.val,"vertex_count")}],2))},{_0:"triangle_range",_1:s(new a([{_0:"start",_1:yo},{_0:"count",_1:o(_.val,"triangle_count")}],2))}],2))])]),nt=m+1|0;continue}else break}let k=s(new a([{_0:"contract_id",_1:x.val},{_0:"name",_1:o(t,"name")},{_0:"instances",_1:W}],3)),Jt=P(r($("Buffer"),"byteLength",[r($("JSON"),"stringify",[k])]))>P(L.val);if(c(Jt)){let m=M.val;p(m,["Normalized layout exceeds 2000000 compact JSON bytes"])}let Yt=r($("JSON"),"stringify",[k,yt,2]),et=j(Yt,`
+`),Ct=P(r($("Buffer"),"byteLength",[et]))>P(H.val);if(c(Ct)){let m=M.val;p(m,["Saved layout exceeds 3000000 bytes"])}let Dt=o(o(g,"dependency_3"),"describeReferenceMesh"),Ut={_0:"contract_id",_1:"moonmold.reference-layout-result.v1"},zt={_0:"name",_1:o(t,"name")},Xt={_0:"representation",_1:"reference-layout-derived"},Zt={_0:"layout",_1:k},qt={_0:"layout_sha256",_1:p(I.val,[k])},It=I.val,Ht="mm",Kt={_0:"geometry_sha256",_1:p(It,[s(new a([{_0:"units",_1:Ht},{_0:"vertices",_1:V},{_0:"triangles",_1:E}],3))])},Qt={_0:"instance_count",_1:o(G,"length")},Wt={_0:"parts",_1:G},to={_0:"transform_order",_1:"For each original: convert to mm; uniform scale; rotate X, Y, Z; optional XY center and Z ground; translate in mm"},oo="OBJ/STL bake placement into millimetre vertices; reopen layout JSON to edit original units and transforms",no="STL flattens instance identity; OBJ retains object names only",eo="STL omits unreferenced vertices; reported bounds and OBJ include all imported vertices",_o="Source materials, textures, normals and other discarded fields are listed per instance",A=p(Dt,[V,E,s(new a([Ut,zt,Xt,Zt,qt,Kt,Qt,Wt,to,{_0:"losses",_1:[oo,no,eo,_o]}],10))]),ro=o(A,"exports"),ao=r(V,"map",[m=>`v ${v(r(m,"join",[" "]))}`]),so=`# MoonMold placed reference layout; units mm; no welding or boolean union
+${v(r(ao,"join",[`
+`]))}
+`,io=r(G,"map",[m=>{let i=`o ${v(o(m,"id"))}
+`,J=r(E,"slice",[o(o(m,"triangle_range"),"start"),j(o(o(m,"triangle_range"),"start"),o(o(m,"triangle_range"),"count"))]),_t=r(J,"map",[at=>{let it=r(at,"map",[mt=>j(mt,1)]);return`f ${v(r(it,"join",[" "]))}`}]);return j(i,r(_t,"join",[`
+`]))}]),co=j(so,r(io,"join",[`
+`]));return U(ro,"obj",j(co,`
+`)),U(o(A,"exports"),"layout",et),U(A,"qualification","Reference placement composition only. No welding, boolean union, collision detection, topology, watertightness or physical suitability assessment"),A}function Bt(t){S([g,t]);let n=o(t,"throwValue");xt.val=n;let e="moonmold.reference-layout.v1";x.val=e,L.val=2e6,H.val=3e6;let y=l=>{let b=o(o(g,"dependency_1"),"AdapterRejection");return St(K(b,["invalid-reference-layout",l]))};M.val=y;let u=l=>{let b=o(o(g,"dependency_0"),"createHash"),R=r(p(b,["sha256"]),"update",[p(o(o(g,"dependency_1"),"canonicalJson"),[l])]);return r(R,"digest",["hex"])};return I.val=u,s(new a([{_0:"LAYOUT_CONTRACT",_1:x.val},{_0:"LAYOUT_MAX_JSON_BYTES",_1:L.val},{_0:"LAYOUT_MAX_FILE_BYTES",_1:H.val},{_0:"composeReferenceLayout",_1:Wo}],4))}import*as on from"node:crypto";import*as nn from"./protocol.mjs";import*as en from"./reference-workbench.mjs";import*as _n from"./reference-mesh.mjs";var{LAYOUT_CONTRACT:gn,LAYOUT_MAX_JSON_BYTES:Rn,LAYOUT_MAX_FILE_BYTES:Vn,composeReferenceLayout:En}=Bt({throwValue(t){throw t},meta:import.meta,dependency_0:on,dependency_1:nn,dependency_2:en,dependency_3:_n});export{gn as LAYOUT_CONTRACT,Vn as LAYOUT_MAX_FILE_BYTES,Rn as LAYOUT_MAX_JSON_BYTES,En as composeReferenceLayout};

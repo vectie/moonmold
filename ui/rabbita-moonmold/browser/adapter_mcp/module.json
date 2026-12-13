@@ -1,0 +1,12 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "createMcpHandler"
+  ],
+  "imports": [
+    "./protocol.mjs",
+    "./runtime.mjs",
+    "./native-building.mjs"
+  ],
+  "dynamic": {}
+}

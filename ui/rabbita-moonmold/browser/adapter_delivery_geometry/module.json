@@ -1,0 +1,19 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "DELIVERY_BACKEND",
+    "reconstructModel",
+    "reconstructBoxes",
+    "primaryDimensions",
+    "cylinderVertices",
+    "objectMesh",
+    "boxVertices",
+    "modelBounds",
+    "renderObj",
+    "renderSvg"
+  ],
+  "imports": [
+    "./protocol.mjs"
+  ],
+  "dynamic": {}
+}

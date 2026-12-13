@@ -1,0 +1,23 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vectie/moonmold-rabbita/browser/workbench_design_inspection"
+
+import {
+  "moonbit-community/rabbita/js",
+}
+
+// Values
+pub fn initialize(@js.Value) -> @js.Value
+
+pub fn search_init(@js.Value) -> @js.Value
+
+pub fn search_reset(@js.Value) -> @js.Value
+
+pub fn search_run(@js.Value, @js.Value, @js.Value) -> @js.Value
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

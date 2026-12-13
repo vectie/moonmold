@@ -1,0 +1,11 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "GLB_COORDINATE_MAPPING",
+    "parseReferenceGlb"
+  ],
+  "imports": [
+    "./protocol.mjs"
+  ],
+  "dynamic": {}
+}

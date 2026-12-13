@@ -1,0 +1,14 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "CUT_CONTRACT",
+    "CUT_MAX_FILE_BYTES",
+    "cutReferenceLayout"
+  ],
+  "imports": [
+    "node:crypto",
+    "./protocol.mjs",
+    "./reference-layout.mjs"
+  ],
+  "dynamic": {}
+}

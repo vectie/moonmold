@@ -1,0 +1,238 @@
+----
+import {
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/async@0.22.11/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+#derive(FromJson)
+priv struct Interface {
+  imports : Array[String]
+  exports : Array[String]
+  asynchronous : Bool
+  dynamic : Map[String, String]
+}
+
+///|
+/// Keep the public entry filenames and dynamic import boundaries. Pass module
+/// namespaces by reference. Classes delegate every operation to MoonBit.
+fn link(pkg : String, spec : Interface, declarations : String) -> String raise {
+  let lines = ["import * as api from './" + pkg + ".js';"]
+  let bindings = ["throwValue(error){throw error}"]
+  if !pkg.has_prefix("embedded_") {
+    bindings.push("meta:import.meta")
+  }
+  let classes : Map[String, Array[String]] = Map([])
+  let parents : Map[String, String] = Map([])
+  for line in declarations.split("\n") {
+    if !line.has_prefix("export function ") {
+      continue
+    }
+    let symbol = line[16:].split("(").next().unwrap().to_owned()
+    if symbol == "initialize" {
+      continue
+    }
+    guard symbol.split("__").map(x => x.to_owned()).to_array()
+      is [kind, name, member_name, arity] else {
+      fail("Unknown browser binding " + symbol)
+    }
+    let init = kind == "ctor"
+    let method_name = if init {
+      "constructor"
+    } else if kind == "get" {
+      "get " + member_name
+    } else {
+      member_name
+    }
+    if init && member_name != "Object" {
+      parents[name] = member_name
+    }
+    let count : Int32 = @json.from_json(@json.parse(arity))
+    let args = Array::makei(count, i => "a" + i.to_string())
+    let pass = ["this", ..args]
+    let forward = if init {
+      if parents.contains(name) {
+        "super();"
+      } else {
+        ""
+      }
+    } else {
+      "return "
+    }
+    if !classes.contains(name) {
+      classes[name] = []
+    }
+    classes[name].push(
+      method_name +
+      "(" +
+      args.join(",") +
+      "){" +
+      forward +
+      "api." +
+      symbol +
+      "(" +
+      pass.join(",") +
+      ");}",
+    )
+  }
+  for name, adapters in classes {
+    let base = if parents.contains(name) {
+      " extends " + parents[name]
+    } else {
+      ""
+    }
+    lines.push("export class " + name + base + "{" + adapters.join("\n") + "}")
+    bindings.push(name)
+  }
+  for i, source in spec.imports {
+    let name = "dependency_" + i.to_string()
+    let attrs = if source.has_suffix(".json") {
+      " with {type:'json'}"
+    } else {
+      ""
+    }
+    lines.push(
+      "import * as " +
+      name +
+      " from " +
+      Json::string(source).stringify() +
+      attrs +
+      ";",
+    )
+    bindings.push(name)
+  }
+  for key, source in spec.dynamic {
+    bindings.push(key + ":()=>import(" + Json::string(source).stringify() + ")")
+  }
+  let init = (if spec.asynchronous { "await " } else { "" }) +
+    "api.initialize({" +
+    bindings.join(",") +
+    "});"
+  if spec.exports.is_empty() {
+    lines.push(init)
+  } else if spec.exports == ["default"] {
+    lines.push(
+      "export default (" +
+      init.strip_suffix(";").unwrap().to_owned() +
+      ").default;",
+    )
+  } else {
+    lines.push("export const {" + spec.exports.join(",") + "}=" + init)
+  }
+  lines.join("\n")
+}
+
+///|
+fn inline_module(html : String, source : String) -> String raise {
+  let marker = "<script type=\"module\">"
+  guard html.split(marker).to_array() is [begin, rest] else {
+    fail("Expected one inline reference module")
+  }
+  guard rest.find("</script>") is Some(end) else {
+    fail("Missing script terminator")
+  }
+  let safe = source.replace_all(old="</script", new="<\\/script")
+  guard !safe.to_lower().contains("</script") else {
+    fail("Unescaped closing tag")
+  }
+  begin.to_owned() + marker + "\n" + safe + rest[end:].to_owned()
+}
+
+///|
+async fn main {
+  let check = @env.args().contains("--check")
+  let targets : Map[String, String] = @json.from_json(
+    @json.parse(@fs.read_file("browser-modules.json").text()),
+  )
+  let chosen = @env.args()[1:].filter(arg => !arg.has_prefix("--"))
+  let names = targets
+    .keys()
+    .to_array()
+    .filter(name => chosen.is_empty() || chosen.contains(name))
+  for requested in chosen {
+    guard targets.contains(requested) else {
+      fail("Unknown module " + requested)
+    }
+  }
+  guard names.length() > 0 else { fail("No module selected") }
+  guard @process.run(
+      "moon",
+      [
+        "build",
+        "--release",
+        "--target",
+        "js",
+        "--deny-warn",
+        ..names.map(name => "browser/" + name),
+      ],
+    ) ==
+    0 else {
+    fail("MoonBit browser build failed")
+  }
+  for pkg in names {
+    let base = "_build/js/release/build/browser/" + pkg + "/"
+    let target = "../../" + targets[pkg]
+    let embedded = target.has_suffix(".html")
+    let format = if embedded { "iife" } else { "esm" }
+    let options = [
+      "--bundle",
+      "--format=" + format,
+      "--target=es2022",
+      "--minify",
+      "--log-level=warning",
+      "--charset=utf8",
+    ]
+    // Module scope in the browser, and accessible to the isolated VM harness.
+    if pkg == "embedded_reference_layout" {
+      options.push("--global-name=layoutApi")
+    }
+    let spec : Interface = @json.from_json(
+      @json.parse(@fs.read_file("browser/" + pkg + "/module.json").text()),
+    )
+    for dep in spec.imports {
+      options.push("--external:" + dep)
+    }
+    for _, dep in spec.dynamic {
+      options.push("--external:" + dep)
+    }
+    let input = base + "entry.mjs"
+    @fs.write_file(
+      input,
+      link(pkg, spec, @fs.read_file(base + pkg + ".d.ts").text()),
+    )
+    let file = base + "package.mjs"
+    guard @process.run(
+        "node_modules/.bin/esbuild",
+        [input, ..options, "--outfile=" + file],
+      ) ==
+      0 else {
+      fail("Cannot bundle " + pkg)
+    }
+    let header = if targets[pkg].has_prefix("bin/") {
+      "#!/usr/bin/env node\n"
+    } else {
+      ""
+    }
+    let source = header +
+      "// Generated from ui/rabbita-moonmold/browser/" +
+      pkg +
+      " by moon run build-browser.mbtx\n" +
+      @fs.read_file(file).text()
+    let content = if embedded {
+      inline_module(@fs.read_file(target).text(), source)
+    } else {
+      source
+    }
+    if check {
+      guard @fs.read_file(target).text() == content else {
+        fail("Stale bundle " + target)
+      }
+    } else {
+      @fs.write_file(target, content)
+    }
+  }
+  println("Verified " + names.length().to_string() + " MoonBit modules")
+}

@@ -1,0 +1,16 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "PLACEMENTS_CONTRACT",
+    "PLACEMENTS_MAX_BYTES",
+    "PLACEMENT_COLUMNS",
+    "exportReferencePlacements",
+    "applyReferencePlacements"
+  ],
+  "imports": [
+    "node:crypto",
+    "./protocol.mjs",
+    "./reference-layout.mjs"
+  ],
+  "dynamic": {}
+}

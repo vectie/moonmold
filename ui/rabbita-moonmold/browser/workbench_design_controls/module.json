@@ -1,0 +1,18 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "local",
+    "fieldName",
+    "element",
+    "button",
+    "field",
+    "select",
+    "section",
+    "row",
+    "number",
+    "download",
+    "layout"
+  ],
+  "imports": [],
+  "dynamic": {}
+}

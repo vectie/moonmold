@@ -1,0 +1,10 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "sectionCsv",
+    "sectionSvg",
+    "layoutSectionCsv"
+  ],
+  "imports": [],
+  "dynamic": {}
+}

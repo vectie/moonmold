@@ -1,0 +1,10 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "parseReferencePly"
+  ],
+  "imports": [
+    "./protocol.mjs"
+  ],
+  "dynamic": {}
+}

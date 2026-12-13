@@ -1,15 +1,2 @@
-import { defineConfig } from "vite";
-
-export default defineConfig({
-  appType: "spa",
-  server: {
-    port: 4194,
-    proxy: {
-      "/api": "http://127.0.0.1:4193",
-    },
-  },
-  build: {
-    outDir: "dist",
-    emptyOutDir: true,
-  },
-});
+// Generated from ui/rabbita-moonmold/browser/rabbita_vite_config by moon run build-browser.mbtx
+function n(t,o){this.buf=t,this.len=o}var d=()=>globalThis,p=(t,o)=>t[o],f=(t,o,i)=>{t[o]=i},y=(t,o)=>t(...o),M=(t,o,i)=>t[o](...i),P=()=>new Object,s=_(new n([],0)),j=d();function v(t,o){return p(t,o)}function w(t,o){return y(t,o)}function h(t,o,i){return M(t,o,i)}function g(t,o,i){f(t,o,i)}function u(t,o){return v(t,o)}function V(t){return u(j,t)}function F(t,o,i){return h(t,o,i)}function R(t,o){return w(t,o)}function _(t){let o=P(),i=t.len,r=t.buf,e=0;for(;;){let a=e;if(a<i){let b=r[a],m=b._0,l=b._1;g(o,m,l),e=a+1|0;continue}else break}return o}function E(t){return F(V("Object"),"assign",t)}function c(t){E([s,t]);let o=u(u(s,"dependency_0"),"defineConfig"),r={_0:"appType",_1:"spa"},e={_0:"port",_1:4194},a="http://127.0.0.1:4193",b={_0:"server",_1:_(new n([e,{_0:"proxy",_1:_(new n([{_0:"/api",_1:a}],1))}],2))},m="dist";return _(new n([{_0:"default",_1:R(o,[_(new n([r,b,{_0:"build",_1:_(new n([{_0:"outDir",_1:m},{_0:"emptyOutDir",_1:!0}],2))}],3))])}],1))}import*as G from"vite";var O=c({throwValue(t){throw t},meta:import.meta,dependency_0:G}).default;export{O as default};

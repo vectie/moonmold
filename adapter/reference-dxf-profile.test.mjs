@@ -1,127 +1,229 @@
-import assert from 'node:assert/strict';
-import test from 'node:test';
-import { readFile, writeFile, mkdir, mkdtemp } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
-import path from 'node:path';
-import { tmpdir } from 'node:os';
-import { inspectReferenceDxf, importReferenceDxfProfile } from './reference-dxf-profile.mjs';
-import { extrudeReferenceProfile } from './reference-extrusion.mjs';
-import { composeReferenceLayout } from './reference-layout.mjs';
-import { importReferenceMesh } from './reference-mesh.mjs';
-import { measureReferenceVolume } from './reference-volume.mjs';
-import { createOperatorServer } from './operator-server.mjs';
-
-const fixture = new URL('../fixtures/reference-outlines.dxf', import.meta.url);
-const text = await readFile(fixture, 'utf8');
-const options = { text, entity: 1, units: 'mm', height: 8, name: 'drawing-outline' };
-const root = process.env.MOONMOLD_DXF_TEST_ROOT ?? path.join(tmpdir(), 'moonmold-dxf-tests');
-await mkdir(root, { recursive: true });
-const changeEntity = (extra, head = '90\n3\n70\n1\n', points = '10\n0\n20\n0\n10\n20\n20\n0\n10\n0\n20\n20\n') => `0\nSECTION\n2\nENTITIES\n0\nLWPOLYLINE\n${head}${extra}${points}0\nENDSEC\n0\nEOF\n`;
-const importText = value => importReferenceDxfProfile({ ...options, text: value });
-
-test('inspect drawing candidates and omissions without choosing or inferring units', () => {
-  const review = inspectReferenceDxf({ text });
-  assert.equal(review.entity_count, 3); assert.deepEqual(review.entity_type_counts, { LWPOLYLINE: 2, LINE: 1 });
-  assert.deepEqual(review.candidates.map(c => [c.entity_index, c.layer, c.vertex_count, c.supported]), [[1, 'STEPPED', 6, true], [3, 'TRIANGLE', 3, true]]);
-  assert.deepEqual(review.omitted_sections, ['HEADER']); assert.equal(review.physical_authority, false);
-  assert.equal(review.source_sha256, createHash('sha256').update(text).digest('hex'));
-  assert.equal('vertices' in review.candidates[0], false); assert.equal('units' in review, false);
-});
-
-test('selected concave outline becomes editable profile and a measured capped mesh', () => {
-  const built = importReferenceDxfProfile(options);
-  assert.deepEqual(built.bounds.size, [40, 30, 8]); assert.equal(built.triangle_count, 20);
-  assert.equal(built.extrusion.profile_area_mm2, 700);
-  assert.equal(built.dxf_import.entity_index, 1); assert.equal(built.dxf_import.layer, 'STEPPED');
-  assert.equal(built.dxf_import.omitted_entity_count, 2); assert.equal(built.dxf_import.source_units, 'mm');
-  assert.equal(built.dxf_import.recipe_sha256, built.extrusion.recipe_sha256); assert.equal(built.dxf_import.physical_authority, false);
-  const recipe = JSON.parse(built.exports.recipe);
-  assert.equal(extrudeReferenceProfile(recipe).geometry_sha256, built.geometry_sha256);
-  const layout = JSON.parse(built.exports.layout); assert.equal(composeReferenceLayout(layout).geometry_sha256, built.geometry_sha256);
-  const volume = measureReferenceVolume({ layout, instance_ids: [options.name] }); assert.equal(volume.shell_sum_volume_mm3, 5600);
-  for (const input_format of ['obj', 'stl']) assert.deepEqual(importReferenceMesh({ input_format, text: built.exports[input_format], units: 'mm' }).bounds.size, [40, 30, 8]);
-  const edited = extrudeReferenceProfile({ ...recipe, height: 12 }); assert.deepEqual(edited.bounds.size, [40, 30, 12]);
-  assert.notEqual(edited.extrusion.recipe_sha256, built.dxf_import.recipe_sha256); assert.equal(edited.dxf_import, undefined);
-});
-
-test('select another layer, reinterpret explicit units and retain original byte identity', () => {
-  const triangle = importReferenceDxfProfile({ ...options, entity: 3, units: 'cm', height: 2 });
-  assert.deepEqual(triangle.bounds.size, [200, 200, 20]); assert.equal(triangle.triangle_count, 8);
-  for (const [units, factor] of Object.entries({ mm: 1, cm: 10, m: 1000, in: 25.4 })) {
-    const result = importReferenceDxfProfile({ ...options, units });
-    assert.deepEqual(result.bounds.size, [40 * factor, 30 * factor, 8 * factor]);
-  }
-  const crlf = text.replaceAll('\n', '\r\n'); const built = importText(crlf);
-  assert.equal(built.geometry_sha256, importText(text).geometry_sha256);
-  assert.notEqual(built.dxf_import.source_sha256, importText(text).dxf_import.source_sha256);
-  assert.deepEqual(importText(text.trimEnd()).bounds.size, [40, 30, 8]);
-});
-
-test('no automatic closing, curve flattening, width erasure, OCS flattening or paper-space import', () => {
-  for (const [extra, head, points] of [
-    ['', '90\n3\n70\n0\n'], ['38\n2\n'], ['39\n1\n'], ['43\n1\n'], ['210\n1\n'], ['230\n-1\n'], ['67\n1\n'], ['410\nLayout1\n'],
-    ['', undefined, '10\n0\n20\n0\n42\n0.5\n10\n20\n20\n0\n10\n0\n20\n20\n'],
-    ['', undefined, '10\n0\n20\n0\n40\n1\n10\n20\n20\n0\n10\n0\n20\n20\n'],
-    ['', undefined, '10\n0\n20\n0\n42\n1e-400\n10\n20\n20\n0\n10\n0\n20\n20\n'],
-    ['102\n{ACAD_REACTORS\n'], ['1001\nEXTENSION\n'],
-  ]) {
-    const drawing = changeEntity(extra, head, points); const candidate = inspectReferenceDxf({ text: drawing }).candidates[0];
-    assert.equal(candidate.supported, false, drawing); assert.ok(candidate.reason); assert.throws(() => importText(drawing));
-  }
-});
-
-test('malformed selected entity groups and invalid geometry reject without repair', () => {
-  for (const drawing of [
-    changeEntity('', '90\n4\n70\n1\n'), changeEntity('90\n3\n'), changeEntity('8\nA\n8\nB\n'),
-    changeEntity('20\n0\n'), changeEntity('', undefined, '10\n0\n20\n0\n20\n1\n10\n20\n20\n0\n10\n0\n20\n20\n'),
-    changeEntity('', undefined, '10\n0\n20\n0\n10\n20\n20\n0\n10\n0\n'),
-    changeEntity('', undefined, '10\n0\n20\n0\n10\n20\n20\n0\n10\n0\n20\n0\n'),
-    changeEntity('', undefined, '10\n0\n20\n0\n10\n10\n20\n0\n10\n20\n20\n0\n'),
-    changeEntity('', '90\n4\n70\n1\n', '10\n0\n20\n0\n10\n20\n20\n20\n10\n0\n20\n20\n10\n20\n20\n0\n'),
-    changeEntity('', undefined, '10\n0\n20\n0\n10\nNaN\n20\n0\n10\n0\n20\n20\n'),
-  ]) assert.throws(() => importText(drawing));
-});
-
-test('drawing structure, resource limits and explicit selection reject unsupported input', () => {
-  for (const drawing of ['', text.slice(0, -6), text + '0\nEOF\n', text + '999\ncomment\n', text.replace('0\nENDSEC', '0\nSECTION'), text.replace('2\nENTITIES', '2\nBLOCKS'), 'AutoCAD Binary DXF\r\n\x1a\0', '\u00e9', ' '.repeat(400001), '999\nx\n'.repeat(20001), '0\nSECTION\n2\nENTITIES\n' + '0\nPOINT\n'.repeat(1001) + '0\nENDSEC\n0\nEOF\n']) assert.throws(() => inspectReferenceDxf({ text: drawing }));
-  for (const patch of [{ entity: 2 }, { entity: 4 }, { entity: 0 }, { entity: 1.5 }, { entity: '1' }, { units: undefined }, { height: undefined }, { name: undefined }, { script: 'eval' }]) assert.throws(() => importReferenceDxfProfile({ ...options, ...patch }));
-  assert.throws(() => inspectReferenceDxf({ text, units: 'mm' }));
-  assert.throws(() => importText(text.replace('90\n6', '90\n129')));
-});
-
-test('blocks and nonselected unsupported polylines are accounted for without execution or hidden geometry', () => {
-  const withBlocks = text.replace('0\nSECTION\n2\nENTITIES', '0\nSECTION\n2\nBLOCKS\n0\nINSERT\n2\nexternal-file\n0\nENDSEC\n0\nSECTION\n2\nENTITIES').replace('70\n129', '70\n0');
-  const inventory = inspectReferenceDxf({ text: withBlocks }); assert.equal(inventory.candidates[1].supported, false);
-  const result = importText(withBlocks); assert.deepEqual(result.bounds.size, [40, 30, 8]);
-  assert.deepEqual(result.dxf_import.omitted_sections, ['HEADER', 'BLOCKS']); assert.equal(result.dxf_import.omitted_entity_count, 2);
-});
-
-test('real CLI writes only new files and reopens editable profile/layout with original input intact', async () => {
-  const dir = await mkdtemp(path.join(root, 'cli-')), cli = new URL('../bin/moonmold-reference-dxf.mjs', import.meta.url).pathname;
-  const run = args => spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
-  const base = ['--input', fixture.pathname, '--entity', '1', '--units', 'mm', '--height', '8', '--name', options.name];
-  assert.equal(JSON.parse(run(['--input', fixture.pathname]).stdout).entity_count, 3);
-  for (const format of ['recipe', 'layout', 'json', 'obj', 'stl']) {
-    const file = path.join(dir, format); const execution = run([...base, '--format', format, '--output', file]);
-    assert.equal(execution.status, 0, execution.stderr); const output = await readFile(file, 'utf8');
-    if (format === 'recipe') assert.deepEqual(extrudeReferenceProfile(JSON.parse(output)).bounds.size, [40, 30, 8]);
-    if (format === 'layout') assert.deepEqual(composeReferenceLayout(JSON.parse(output)).bounds.size, [40, 30, 8]);
-    assert.equal(run([...base, '--format', format, '--output', file]).status, 1); assert.equal(await readFile(file, 'utf8'), output);
-  }
-  for (const args of [base, [...base, '--format', 'mesh'], [...base, '--format', 'obj', '--entity', '3'], ['--input', fixture.pathname, '--bad', 'value'], ['--input', dir]]) assert.equal(run(args).status, 1);
-  const bad = path.join(dir, 'bad.dxf'); await writeFile(bad, Buffer.from([0xff])); assert.equal(run(['--input', bad]).status, 1);
-  assert.equal(await readFile(fixture, 'utf8'), text);
-});
-
-test('actual operator HTTP supports inspect/import and preserves clear errors', async t => {
-  const workspaceRoot = await mkdtemp(path.join(root, 'http-')); const server = createOperatorServer({ workspaceRoot });
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve); });
-  t.after(() => new Promise(resolve => server.close(resolve))); const base = `http://127.0.0.1:${server.address().port}`;
-  const page = await fetch(base + '/reference-profile'); assert.match(await page.text(), /Inspect drawing outlines/);
-  const call = (route, body) => fetch(base + '/api/reference-profile/' + route, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  const inspect = await call('dxf-inspect', { text }); assert.equal(inspect.status, 200); assert.equal((await inspect.json()).candidates.length, 2);
-  const build = await call('dxf-import', options); assert.equal(build.status, 200); assert.deepEqual((await build.json()).bounds.size, [40, 30, 8]);
-  assert.equal((await call('dxf-import', { ...options, entity: 2 })).status, 400);
-  assert.equal((await call('dxf-inspect', { text: ' '.repeat(400001) })).status, 400);
-});
+// Generated from ui/rabbita-moonmold/browser/adapter_reference_dxf_profile_test by moon run build-browser.mbtx
+function $_(t,n,o,e){this.coro_id=t,this.curr_coro=n,this.run_later=o,this.all_coros=e}function Me(t,n,o){this.buf=t,this.start=n,this.end=o}function E(t,n){this.buf=t,this.len=n}function Kt(t,n,o){this.buf=t,this.start=n,this.end=o}function $t(){throw new Error("Index out of bounds")}var vn=class extends Error{};function Z(t){throw new vn(t)}function f_(t){this.val=t}var b_=()=>{let t=globalThis.crypto;if(t!=null&&typeof t.getRandomValues=="function")try{let n=new Uint32Array(1);return t.getRandomValues(n),n[0]|0}catch{}return Math.floor(Math.random()*4294967296)|0};function y_(t){this.acc=t}function pe(t,n,o){this.str=t,this.start=n,this.end=o}var h_=(t,n)=>t.toString(n);function g_(t,n){this.f=t,this.size_hint=n}function P_(t,n,o){this.buf=t,this.len=n,this.head=o}function ve(t,n){let o=new Array(t);return o.fill(n),o}function w_(t,n,o,e,r,i,s){this.entries=t,this.size=n,this.capacity=o,this.capacity_mask=e,this.grow_at=r,this.head=i,this.tail=s}function S_(t,n,o,e,r){this.prev=t,this.next=n,this.psl=o,this.hash=e,this.key=r}function M_(t,n,o,e,r){this.prev=t,this.next=n,this.psl=o,this.hash=e,this.key=r}function v_(t){this.val=t}function k_(t){this.val=t}function E_(t){this.val=t}function ke(){}ke.prototype.$tag=0;var R_=new ke;function Ee(t){this._0=t}Ee.prototype.$tag=1;function Re(){}Re.prototype.$tag=2;var C_=new Re;function Ce(){}Ce.prototype.$tag=3;var je=new Ce;function re(t){this._0=t}re.prototype.$tag=4;function xe(t){this._0=t}xe.prototype.$tag=0;function ie(t){this._0=t}ie.prototype.$tag=1;function Ge(t){this._0=t}Ge.prototype.$tag=3;function Te(){}Te.prototype.$tag=2;var j_=new Te;function De(t){this._0=t}De.prototype.$tag=1;function Be(t){this._0=t}Be.prototype.$tag=0;function kn(t){this._0=t}kn.prototype.$tag=0;function cn(t,n){this._0=t,this._1=n}cn.prototype.$tag=0;function Ve(t,n){this._0=t,this._1=n}Ve.prototype.$tag=1;function ln(t,n){this._0=t,this._1=n}ln.prototype.$tag=2;function En(t,n){this._0=t,this._1=n}En.prototype.$tag=3;function x_(t,n,o,e,r,i,s){this.coro_id=t,this.state=n,this.shielded=o,this.cancelled=e,this.ready=r,this.downstream=i,this.loc=s}function se(t){this._0=t}se.prototype.$tag=0;function ft(t){this._0=t}ft.prototype.$tag=1;function un(t){this._0=t}un.prototype.$tag=0;function Rn(t,n){this._0=t,this._1=n}Rn.prototype.$tag=1;function Cn(t,n){this._0=t,this._1=n}Cn.prototype.$tag=2;function Fe(t){this._0=t}Fe.prototype.$tag=0;function dn(t){this._0=t}dn.prototype.$tag=1;function Oe(){}Oe.prototype.$tag=0;var A=new Oe;function dt(t){this._0=t}dt.prototype.$tag=1;function jn(t){this._0=t}jn.prototype.$tag=0;function xn(t){this._0=t}xn.prototype.$tag=1;var G_=(t,n)=>setTimeout(n,t),T_=t=>t.abort(),D_=(t,n,o)=>t.then(n,o);function Le(t){this._0=t}Le.prototype.$tag=0;function pn(t){this._0=t}pn.prototype.$tag=1;function Wt(t,n){this._0=t,this._1=n}Wt.prototype.$tag=0;function Ut(t,n,o){this._0=t,this._1=n,this._2=o}Ut.prototype.$tag=1;function Gn(t,n,o){this._0=t,this._1=n,this._2=o}Gn.prototype.$tag=2;function B_(t,n,o){this.coro=t,this.ret=n,this.err=o}var V_=t=>t.aborted,F_=(t,n)=>t.addEventListener("abort",n,{once:!0}),O_=(t,n)=>t.removeEventListener("abort",n),L_=()=>{let t=new Error;return t.name="AbortError",t},q_=t=>new Promise(t);function qe(t,n){this._0=t,this._1=n}qe.prototype.$tag=0;function an(t,n){this._0=t,this._1=n}an.prototype.$tag=1;function Tn(t,n,o){this._0=t,this._1=n,this._2=o}Tn.prototype.$tag=2;function Dn(t,n,o,e){this._0=t,this._1=n,this._2=o,this._3=e}Dn.prototype.$tag=3;var z_=t=>t.toString(),I_=t=>t.toString(),N_=()=>globalThis,ze=(t,n)=>t[n],A_=(t,n,o)=>{t[n]=o},Pn=(t,n)=>t(...n),Ie=(t,n,o)=>t[n](...o),H_=(t,n)=>new t(...n),J_=()=>new Object,U_=(t,n,o)=>{try{n(t())}catch(e){o(e)}},Ne=()=>{};function K_(t){this.val=t}function Ae(t){this._0=t}Ae.prototype.$tag=0;function Bn(t){this._0=t}Bn.prototype.$tag=1;function He(t){this._0=t}He.prototype.$tag=0;function Je(t){this._0=t}Je.prototype.$tag=1;var W_=t=>Object.is(t,null),ce=t=>Object.is(t,void 0),mn=t=>Object.is(typeof t,"number"),me=t=>Object.is(typeof t,"string"),X_=t=>t.cause;function ae(t){this._0=t}ae.prototype.$tag=0;function z(t){this._0=t}z.prototype.$tag=1;function Vn(t){this._0=t}Vn.prototype.$tag=0;function Ue(){}Ue.prototype.$tag=0;var Y_=new Ue;function Q_(t){this._0=t}Q_.prototype.$tag=1;function Ke(t){this._0=t}Ke.prototype.$tag=0;function We(t){this._0=t}We.prototype.$tag=1;function Xe(){}Xe.prototype.$tag=0;var Z_=new Xe;function to(t){this._0=t}to.prototype.$tag=1;function Fn(t){this._0=t}Fn.prototype.$tag=0;function On(t,n){this._0=t,this._1=n}On.prototype.$tag=0;function Ln(t,n,o,e,r){this._0=t,this._1=n,this._2=o,this._3=e,this._4=r}Ln.prototype.$tag=1;function Ye(t,n,o,e,r,i){this._0=t,this._1=n,this._2=o,this._3=e,this._4=r,this._5=i}Ye.prototype.$tag=2;function qn(t,n,o,e,r,i,s,c){this._0=t,this._1=n,this._2=o,this._3=e,this._4=r,this._5=i,this._6=s,this._7=c}qn.prototype.$tag=3;function zn(t,n,o,e,r,i,s,c,a,l,u){this._0=t,this._1=n,this._2=o,this._3=e,this._4=r,this._5=i,this._6=s,this._7=c,this._8=a,this._9=l,this._10=u}zn.prototype.$tag=4;function In(t,n,o,e,r,i,s,c,a,l,u){this._0=t,this._1=n,this._2=o,this._3=e,this._4=r,this._5=i,this._6=s,this._7=c,this._8=a,this._9=l,this._10=u}In.prototype.$tag=5;function Nn(t,n,o){this._0=t,this._1=n,this._2=o}Nn.prototype.$tag=6;function An(t,n){this._0=t,this._1=n}An.prototype.$tag=0;function Hn(t,n,o,e,r){this._0=t,this._1=n,this._2=o,this._3=e,this._4=r}Hn.prototype.$tag=1;function Jn(t,n,o,e,r){this._0=t,this._1=n,this._2=o,this._3=e,this._4=r}Jn.prototype.$tag=2;function Un(t,n,o,e){this._0=t,this._1=n,this._2=o,this._3=e}Un.prototype.$tag=3;function Kn(t,n,o,e,r){this._0=t,this._1=n,this._2=o,this._3=e,this._4=r}Kn.prototype.$tag=4;function Wn(t,n,o,e){this._0=t,this._1=n,this._2=o,this._3=e}Wn.prototype.$tag=5;function Xn(t,n,o,e,r){this._0=t,this._1=n,this._2=o,this._3=e,this._4=r}Xn.prototype.$tag=6;function Yn(t,n,o,e){this._0=t,this._1=n,this._2=o,this._3=e}Yn.prototype.$tag=7;function Qn(t,n,o,e,r){this._0=t,this._1=n,this._2=o,this._3=e,this._4=r}Qn.prototype.$tag=8;function Zn(t,n,o,e){this._0=t,this._1=n,this._2=o,this._3=e}Zn.prototype.$tag=9;function te(t){this._0=t}te.prototype.$tag=0;function ne(t,n,o){this._0=t,this._1=n,this._2=o}ne.prototype.$tag=1;var no={method_0:Vo,method_1:Ao},Xt={method_0:Mo,method_1:Bo,method_2:r_,method_3:So,method_4:Go,method_5:To};function Qe(t){return t_[t.$tag]._0}function Ze(t){let n=t_[t.$tag]._1;return n(t)}var eo={_0:"",_1:Oo},_o={_0:"",_1:Lo},oo={_0:"moonbitlang/core/builtin.Cancelled.Cancelled",_1:Qe},ro={_0:"vectie/moonmold-rabbita/browser/host.BrowserError.BrowserError",_1:Qe},t_=[eo,_o,oo,ro],io=0,so=0,co=0,rt=Ft(V()),ao=N_(),en=Ft(V()),Dt=Ft(V()),ut=Ft(V()),lo=b_(),uo=[],po=Ko(new Me(uo,0,0),void 0),mo=[],$o=new $_(0,void 0,po,nr(new Me(mo,0,0),void 0)),Y=$o,fo=1,b=R(new E([],0)),mt=Ft(V()),W=Ft(V());function bo(t,n){let o=(t>>>0)+((Math.imul(n,-1028477379)|0)>>>0)|0;return Math.imul(o<<17|(o>>>15|0),668265263)|0}function yo(t,n){t.acc=bo(t.acc,n)}function ho(t,n){t.acc=(t.acc>>>0)+4|0,yo(t,n)}function Mn(t,n,o){let e=t.length,r=n<0?0:n>e?e:n,i;if(o===void 0)i=e;else{let a=o;i=a<0?0:a>e?e:a}let s=i>r?i:r;return new Kt(t,r,s)}function go(t,n,o,e,r){if(t===o&&n<e){let i=0;for(;;){let s=i;if(s<r){let c=n+s|0,a=e+s|0;c>>>0<t.length?t[c]=a>>>0<o.length?o[a]:$t():$t(),i=s+1|0;continue}else return}}else{let i=r-1|0,s=r>0;for(;;){let c=i;if(s){let l=n+c|0,u=e+c|0;l>>>0<t.length?t[l]=u>>>0<o.length?o[u]:$t():$t(),i=c-1|0,s=c>0;continue}else return}}}function n_(t,n,o,e,r){go(t,n,o,e,r)}function Po(t,n,o,e,r){let i=new Array(n);return n_(i,e,t,o,r),i}function At(t,n){Fo(n,{self:t,method_table:Xt})}function wo(t,n,o,e,r){let i;if(n>=0){let s;if(o>=0){let c,a=t.length;e>=0&&e<=(a-o|0)?c=r>=0&&r<=(n-o|0):c=!1,s=c}else s=!1;i=s}else i=!1;if(i)return Po(t,n,e,r,o);{let s=le(8),c="bounds check failed: allocate_len = ";s.val=`${s.val}${c}`,At(s,n);let a=", src_offset = ";s.val=`${s.val}${a}`,At(s,e);let l=", dst_offset = ";s.val=`${s.val}${l}`,At(s,r);let u=", len = ";s.val=`${s.val}${u}`,At(s,o);let p=", src.length = ";return s.val=`${s.val}${p}`,At(s,t.length),Z(s.val)}}function le(t){return t>=0?new f_(""):Z("capacity must be non-negative")}function So(t,n){t.val=`${t.val}${String.fromCodePoint(n)}`}function Mo(t,n){t.val=`${t.val}${n}`}function vo(t,n){ho(t,n)}function ko(t,n){sr(n,t)}function Eo(t,n){lr(n,t)}function Ro(t){return new y_((t>>>0)+374761393|0)}function e_(t){let n;return t===void 0?n=lo:n=t,Ro(n)}function Co(t){let n=t;return n=n^(n>>>15|0),n=Math.imul(n,-2048144777)|0,n=n^(n>>>13|0),n=Math.imul(n,-1028477379)|0,n=n^(n>>>16|0),n}function jo(t){return Co(t)}function __(t){return jo(t.acc)}function xo(t){let n=e_(void 0);return ko(n,t),__(n)}function o_(t){let n=e_(void 0);return Eo(n,t),__(n)}function Go(t,n){n.method_table.method_0(n.self,{self:t,method_table:Xt})}function To(t,n){n.method_table.method_0(n.self,{self:t,method_table:Xt})}function Do(t,n,o){let e=t.length,r;if(n<=0)r=0;else if(n>=e)r=e;else{let s,c=t.charCodeAt(n);if(c>=56320&&c<=57343){let a=t.charCodeAt(n-1|0);s=a>=55296&&a<=56319}else s=!1;s?r=n+1|0:r=n}let i;if(o===void 0)i=e;else{let c=o;if(c<=0)i=0;else if(c>=e)i=e;else{let a,l=t.charCodeAt(c);if(l>=56320&&l<=57343){let u=t.charCodeAt(c-1|0);a=u>=55296&&u<=56319}else a=!1;a?i=c-1|0:i=c}}return r>=i?new pe(t,r,r):new pe(t,r,i)}function Bo(t,n,o,e){r_(t,Do(n,o,o+e|0))}function Vo(t,n){n.method_table.method_0(n.self,t)}function Fo(t,n){n.method_table.method_0(n.self,Ho(t))}function Oo(t){let n=le(8);return br(t,{self:n,method_table:Xt}),n.val}function Lo(t){let n=le(8);return Tr(t,{self:n,method_table:Xt}),n.val}function $e(t,n){hr(n,t)}function qo(t){let n=t.f,o=n(),e=t.size_hint;if(o===void 0)t.size_hint=so;else if(e!==void 0){let i=e;t.size_hint=i>0?i-1|0:io}return o}function zo(t,n){return h_(t,n)}function Io(t,n){let o;if(n===void 0)o=void 0;else{let r=n;o=r>0?r:co}return new g_(t,o)}function No(t){return t.str.substring(t.start,t.end)}function r_(t,n){t.val=`${t.val}${No(n)}`}function Ao(t){return t}function Ho(t){return zo(t,10)}function i_(t){return t>=0?t<=1?1:t>1073741824?1073741824:(2147483647>>(Math.clz32(t-1|0)-1|0))+1|0:Z()}function s_(t,n){vo(n,t)}function Jo(t){if(t.len!==0){let n=t.buf,o=t.head,e=t.len,r=n.length,i=r-o|0;if(i>=e){let s=Mn(n,o,o+e|0),c=[];return{_0:s,_1:new Kt(c,0,0)}}else return{_0:Mn(n,o,r),_1:Mn(n,0,e-i|0)}}else{let n=[],o=new Kt(n,0,0),e=[];return{_0:o,_1:new Kt(e,0,0)}}}function Uo(t,n,o){if(t.len!==0){let e=Jo(t),r=e._0,i=e._1,s=wo(t.buf,n,r.end-r.start|0,r.start,o);return n_(s,o+(r.end-r.start|0)|0,t.buf,i.start,i.end-i.start|0),s}else return new Array(n)}function Ko(t,n){let o=t.end-t.start|0,e;if(n===void 0)e=o;else{let a=n;e=a>=0?a>o?a:o:Z("capacity must be non-negative")}let r=new Array(e),i=t.end-t.start|0,s=0;for(;;){let c=s;if(c<i){let a=t.buf[t.start+c|0];c>>>0<r.length?r[c]=a:$t(),s=c+1|0;continue}else break}return new P_(r,o,0)}function Wo(t){let o=t.buf.length,e=o===0?8:Math.imul(o,2)|0,r=Uo(t,e,0);t.head=0,t.buf=r}function c_(t,n){let o=t.len,e=t.buf;o===e.length&&Wo(t);let i=t.buf.length,s=t.head+t.len|0,c=s>=i?s-i|0:s,a=t.buf;c>>>0<a.length?a[c]=n:$t(),t.len=t.len+1|0}function Xo(t){if(t.len>0){let n=t.buf,o=t.head,e=o>>>0<n.length?n[o]:$t(),r=t.head+1|0,s=t.buf.length;return t.head=r>=s?r-s|0:r,t.len=t.len-1|0,e}else return}function $n(t){return(Math.imul(t/16|0,13)|0)+((Math.imul(t%16|0,13)|0)/16|0)|0}function a_(t){let n=i_(t),o=n-1|0,e=$n(n),r=ve(n,void 0),i=void 0;return new w_(r,0,n,o,e,i,-1)}function fn(t){if(t<=$n(1073741824)){let n=i_(t);return t>$n(n)&&(n=Math.imul(n,2)|0),n}else return Z("Set capacity overflow")}function bn(t,n,o){let e=t.tail;if(e===-1)t.head=o;else{let r=t.entries,i=e>>>0<r.length?r[e]:$t(),s;i===void 0?s=Z():s=i,s.next=o}t.tail=n,t.entries[n]=o,t.size=t.size+1|0}function ee(t,n,o){let e=n.next;if(e===void 0)t.tail=o;else{let i=e;i.prev=o}t.entries[o]=n}function ue(t,n,o){let e=o.psl+1|0,r=n+1&t.capacity_mask,i=o;for(;;){let s=e,c=r,a=i,l=t.entries[c];if(l===void 0){a.psl=s,ee(t,a,c);return}else{let p=l;if(s>p.psl){a.psl=s,ee(t,a,c),e=p.psl+1|0,r=c+1&t.capacity_mask,i=p;continue}else{e=s+1|0,r=c+1&t.capacity_mask;continue}}}}function Yo(t,n){let o=n.hash,e=0,r=o&t.capacity_mask;for(;;){let i=e,s=r,c=t.entries[s];if(c===void 0){n.psl=i,n.prev=t.tail,bn(t,s,n);return}else{let l=c;if(i>l.psl){ue(t,s,l),n.psl=i,n.prev=t.tail,bn(t,s,n);return}else{e=i+1|0,r=s+1&t.capacity_mask;continue}}}}function yn(t){let n=t.head,o=t.capacity<<1;t.entries=ve(o,void 0),t.capacity=o,t.capacity_mask=o-1|0,t.grow_at=$n(t.capacity),t.size=0,t.head=void 0,t.tail=-1;let e=n;for(;;){let r=e;if(r===void 0)return;{let s=r,c=s.next;s.next=void 0,Yo(t,s),e=c;continue}}}function Qo(t,n,o){let e,r;t:{let a=0,l=o&t.capacity_mask;for(;;){let u=a,p=l,$=t.entries[p];if($===void 0){if(t.size>=t.grow_at){yn(t),a=0,l=o&t.capacity_mask;continue}e=p,r=u;break t}else{let d=$,y;if(d.hash===o?y=d.key.coro_id===n.coro_id:y=!1,y)return;if(u>d.psl){if(t.size>=t.grow_at){yn(t),a=0,l=o&t.capacity_mask;continue}ue(t,p,d),e=p,r=u;break t}a=u+1|0,l=p+1&t.capacity_mask;continue}}}let i=t.tail,s=void 0,c=new S_(i,s,r,o,n);bn(t,e,c)}function Zo(t,n,o){let e,r;t:{let a=0,l=o&t.capacity_mask;for(;;){let u=a,p=l,$=t.entries[p];if($===void 0){if(t.size>=t.grow_at){yn(t),a=0,l=o&t.capacity_mask;continue}e=p,r=u;break t}else{let d=$,y;if(d.hash===o?y=d.key.coro_id===n.coro_id:y=!1,y)return;if(u>d.psl){if(t.size>=t.grow_at){yn(t),a=0,l=o&t.capacity_mask;continue}ue(t,p,d),e=p,r=u;break t}a=u+1|0,l=p+1&t.capacity_mask;continue}}}let i=t.tail,s=void 0,c=new M_(i,s,r,o,n);bn(t,e,c)}function tr(t,n){Qo(t,n,xo(n))}function l_(t,n){Zo(t,n,o_(n))}function nr(t,n){let o=t.end-t.start|0,e;if(n===void 0)e=o===0?8:fn(o);else{let a=n;e=a>=0?fn(a>o?a:o):Z("capacity must be non-negative")}let r=a_(e),i=t.end-t.start|0,s=0;for(;;){let c=s;if(c<i){let a=t.buf[t.start+c|0];tr(r,a),s=c+1|0;continue}else break}return r}function er(t,n){let o=t.end-t.start|0,e;if(n===void 0)e=o===0?8:fn(o);else{let a=n;e=a>=0?fn(a>o?a:o):Z("capacity must be non-negative")}let r=a_(e),i=t.end-t.start|0,s=0;for(;;){let c=s;if(c<i){let a=t.buf[t.start+c|0];l_(r,a),s=c+1|0;continue}else break}return r}function _r(t,n){let o=n.prev;if(o===-1)t.head=n.next;else{let r=t.entries,i=o>>>0<r.length?r[o]:$t(),s;i===void 0?s=Z():s=i,s.next=n.next}let e=n.next;if(e===void 0){t.tail=n.prev;return}else{let i=e;i.prev=n.prev;return}}function or(t,n){let o=n;for(;;){let e=o,r=e+1&t.capacity_mask;t:{let i=t.entries[r];if(i===void 0)break t;{let c=i;if(c.psl===0)break t;c.psl=c.psl-1|0,ee(t,c,e),o=r;continue}}t.entries[e]=void 0;return}}function rr(t,n){let o=o_(n),e=0,r=o&t.capacity_mask;for(;;){let i=e,s=r,c=t.entries[s];if(c===void 0)return;{let l=c,u;if(l.hash===o?u=l.key.coro_id===n.coro_id:u=!1,u){_r(t,l),or(t,s),t.size=t.size-1|0;return}if(i>l.psl)return;e=i+1|0,r=s+1&t.capacity_mask;continue}}}function ir(t){let n=new v_(t.head),o=t.size,e=new k_(o);return Io(()=>{t:if(e.val>0){let r=n.val;if(r===void 0)break t;{let s=r,c=s.key,a=s.next;return n.val=a,e.val=e.val-1|0,c}}else break t},o)}function sr(t,n){s_(t.coro_id,n)}function Ft(t){return new E_(t)}function u_(){let t=Y.curr_coro;return t===void 0?Z():t}function cr(){return Y.run_later.len!==0}function ar(){let n=Y.run_later.len,o=0;for(;;){let e=o;if(e<n){let r=Xo(Y.run_later);if(r===void 0)return;{let s=r;s.ready=!1;let c=s.state;if(c.$tag===4){let l=c._0;s.state=je;let u=Y.curr_coro;Y.curr_coro=s,s.cancelled&&!s.shielded?l(1):l(0),Y.curr_coro=u}}o=e+1|0;continue}else return}}function lr(t,n){s_(t.coro_id,n)}function hn(t){if(!t.ready)if(t.state.$tag===4){t.ready=!0,c_(Y.run_later,t);return}else return}function fe(t){if(t.cancelled=!0,!t.shielded){hn(t);return}}function ur(t){let n=Y.curr_coro;if(n===void 0)return Z();{let e=n;if(e.cancelled&&!e.shielded)return fo;e.state.$tag===3?e.state=new re(t):Z();return}}function be(t){return t._0===0?new ie(void 0):new xe(j_)}function ye(t,n){let o=ur(e=>{let r;t:{let i=be(new kn(e)),s;if(i.$tag===1)s=i._0;else{r=i._0;break t}if(s===-1)return;t(s);return}n(r)});if(o===void 0)return new ie(-1);{let r=o;return be(new kn(r))}}function _n(t){let n=t;t:for(;;){let o=n;switch(o.$tag){case 0:{let r=o._1,i=ir(r.downstream);for(;;){let s=qo(i);if(s===void 0)break;hn(s)}return rr(Y.all_coros,r)}case 1:{let e=o,r=e._1,i=e._0;r.state=new Ee(i),n=new cn(void 0,r);continue t}case 2:{let r=o._1;if(r.state.$tag===3){r.state=R_,n=new cn(void 0,r);continue t}else{n=new cn(void 0,r);continue t}}default:{let e=o,r=e._1,i=e._0;if(i.$tag===2){r.state=C_,n=new ln(void 0,r);continue t}else{n=new Ve(i,r);continue t}}}}}function dr(t,n){Y.coro_id=Y.coro_id+1|0;let o=je,e=[],r=er(new Kt(e,0,0),void 0),i=Y.coro_id,s=new x_(i,o,!1,!1,!0,r,n),c=a=>{let l;t:{n:{let u=t($=>{_n(new ln($,s))},$=>{_n(new En($,s))}),p;if(u.$tag===1)p=u._0;else{l=u._0;break n}if(p!==-1){let m=p;_n(new ln(m,s))}break t}_n(new En(l,s))}};return s.state=new re(c),c_(Y.run_later,s),l_(Y.all_coros,s),s}function Tt(t){let n=t;t:for(;;){let o=n;switch(o.$tag){case 0:{let r=o._0;return r.$tag===2?new ft(Z()):new se(r)}case 1:{let e=o,r=e._1,i=e._0;r(),n=new un(i);continue t}default:{let e=o,r=e._1,i=e._0;return r(),new ft(i)}}}}function pr(t,n,o){let e=Y.curr_coro;if(e===void 0)return new ft(Z());{let i=e;if(i.shielded){let s;t:{let c=t(n,l=>{let u;n:{let p=Tt(new un(l)),$;if(p.$tag===1)$=p._0;else{u=p._0;break n}if($===-1)return;n($);return}o(u)}),a;if(c.$tag===1)a=c._0;else{s=c._0;break t}if(a===-1)return new ft(-1);{let u=a;return new ft(u)}}return Tt(new un(s))}else{i.shielded=!0;let s=()=>{i.shielded=!1},c;t:{let a=t(u=>{let p;n:{let $=Tt(new Cn(u,s)),m;if($.$tag===1)m=$._0;else{p=$._0;break n}if(m===-1)return;n(m);return}o(p)},u=>{let p;n:{let $=Tt(new Rn(u,s)),m;if($.$tag===1)m=$._0;else{p=$._0;break n}if(m===-1)return;n(m);return}o(p)}),l;if(a.$tag===1)l=a._0;else{c=a._0;break t}if(l===-1)return new ft(-1);{let p=l;return Tt(new Cn(p,s))}}return Tt(new Rn(c,s))}}}function on(t){if(t.$tag===0){let o=t._0;return o.$tag===2?new dn(A):new Fe(o)}else{let o=t._0;return new dn(new dt(o))}}function mr(t,n,o){let e;t:{let r=t(c=>{let a;n:{let l=on(new xn(c)),u;if(l.$tag===1)u=l._0;else{a=l._0;break n}if(u===void 0)return;n(u);return}o(a)},c=>{let a;n:{let l=on(new jn(c)),u;if(l.$tag===1)u=l._0;else{a=l._0;break n}if(u===void 0)return;n(u);return}o(a)}),i;if(r.$tag===1)i=r._0;else{e=r._0;break t}let s=i;if(s.$tag===1){let a=s._0;return on(new xn(a))}else return new dn(void 0)}return on(new jn(e))}function gn(){if(Y.all_coros.size!==0)if(ar(),cr()){G_(0,gn);return}else return;else return}function bt(t){let n=t;t:for(;;){let o=n;switch(o.$tag){case 0:{let e=o,r=e._1,i=e._0;return r(),new Le(i)}case 1:{let e=o,r=e._2,i=e._1,s=i.err,c;if(s===void 0){let a=i.ret;a===void 0?c=Z():c=a}else{let l=s;n=new Wt(l,r);continue t}return r(),new pn(c)}default:{let e=o,r=e._2,i=e._1,s=e._0;T_(i),n=new Wt(s,r);continue t}}}}function $r(t,n,o,e){let r=new B_(u_(),void 0,void 0);D_(t,a=>{r.ret=a;let l=r.coro;if(l!==void 0){hn(l),gn();return}},a=>{r.err=new Be(a);let l=r.coro;if(l!==void 0){hn(l),gn();return}});let c=()=>{r.coro=void 0};if(n.$tag===1){let l=n._0,u;t:{let p=ye(m=>{let d;n:{let y=bt(new Ut(m,r,c)),h;if(y.$tag===1)h=y._0;else{d=y._0;break n}if(h===void 0)return;o(h);return}e(d)},m=>{let d;n:{let y=bt(new Gn(m,l,c)),h;if(y.$tag===1)h=y._0;else{d=y._0;break n}if(h===void 0)return;o(h);return}e(d)}),$;if(p.$tag===1)$=p._0;else{u=p._0;break t}if($===-1)return new pn(void 0);{let d=$;return bt(new Ut(d,r,c))}}return bt(new Gn(u,l,c))}else{let a;t:{let l=pr((p,$)=>ye(p,$),p=>{let $;n:{let m=bt(new Ut(p,r,c)),d;if(m.$tag===1)d=m._0;else{$=m._0;break n}if(d===void 0)return;o(d);return}e($)},p=>{let $;n:{let m=bt(new Wt(p,c)),d;if(m.$tag===1)d=m._0;else{$=m._0;break n}if(d===void 0)return;o(d);return}e($)}),u;if(l.$tag===1)u=l._0;else{a=l._0;break t}if(u===-1)return new pn(void 0);{let $=u;return bt(new Ut($,r,c))}}return bt(new Wt(a,c))}}function rn(t){let n=t;t:for(;;){let o=n;switch(o.$tag){case 0:{let e=o,r=e._1,i=e._0;return r(),new se(i)}case 1:{let e=o,r=e._1,i=e._0;return r(),new ft(i)}case 2:{let e=o,r=e._2,i=e._1,s=e._0;if(s.$tag===2){n=new qe(s,r);continue t}else{n=new an(i(Ze(s)),r);continue t}}default:{let e=o,r=e._3,i=e._2,s=e._1,c=e._0;if(c.$tag===0){n=new an(i(L_()),r);continue t}else{let l=c._0;n=new an(s(l),r);continue t}}}}}function fr(t,n){let o=q_((e,r)=>{dr((i,s)=>{let c=u_(),a=()=>{fe(c)};if(n.$tag===1){let $=n._0;F_($,a)}let l=()=>{if(n.$tag===1){let $=n._0;O_($,a);return}else return};if(n.$tag===1){let $=n._0;V_($)&&fe(c)}let u;t:{let p=mr(t,m=>{let d;n:{let y=rn(new Dn(m,e,r,l)),h;if(y.$tag===1)h=y._0;else{d=y._0;break n}if(h===-1)return;i(h);return}s(d)},m=>{let d;n:{let y=rn(new Tn(m,r,l)),h;if(y.$tag===1)h=y._0;else{d=y._0;break n}if(h===-1)return;i(h);return}s(d)}),$;if(p.$tag===1)$=p._0;else{u=p._0;break t}if($===void 0)return new ft(-1);{let d=$;return rn(new Dn(d,e,r,l))}}return rn(new Tn(u,r,l))},"src/js_async/js_async.mbt:215:13-239:7@moonbitlang/async")});return gn(),o}function br(t,n){let e=t._0;n.method_table.method_4(n.self,{self:z_(e),method_table:no})}function yr(t){return t}function hr(t,n){n.method_table.method_0(n.self,I_(t))}function gr(t,n){return ze(t,n)}function Pr(t,n){return ze(t,n)}function wr(t,n){return Pn(t,n)}function Sr(t,n){return Pn(t,n)}function Mr(t,n){return Pn(t,n)}function vr(t,n){return Pn(t,n)}function kr(t,n,o){return Ie(t,n,o)}function d_(t,n,o){return Ie(t,n,o)}function Er(t,n){return H_(t,n)}function Rr(t,n){let o=new K_(new Bn(Ne()));U_(t,r=>{o.val=new Bn(r)},r=>{o.val=new Ae(new De(r))});let e=o.val;if(e.$tag===1){let i=e._0;return new Je(n(i))}else{let i=e._0;return new He(i)}}function Cr(t,n){let o;return n===void 0?o=yr:o=n,Rr(t,o)}function jr(){return Ne()}function xr(t,n,o){A_(t,n,o)}function Gr(t){let o=t._0,e=X_(o);return ce(e)?A:new dt(e)}function Tr(t,n){n.method_table.method_0(n.self,"@js.Error: ");let e=t._0;$e(n,e);let r=Gr(t);if(r.$tag===1){let s=r._0;n.method_table.method_0(n.self,`
+  caused by:
+`),$e(n,s);return}else return}function _(t,n){return gr(t,n)}function D(t){return _(ao,t)}function V(){return jr()}function p_(t){return!W_(t)&&!ce(t)}function Ht(t,n){return p_(t)?_(t,n):V()}function f(t,n,o){return kr(t,n,o)}function g(t,n){return wr(t,n)}function Vt(t,n){return Er(t,n)}function St(t){return Sr(D("String"),[t])}function sn(t,n){return mn(n)?Pr(t,n):_(t,St(n))}function he(t){return vr(D("Boolean"),[t])}function Mt(t){return mn(t)?t:Mr(D("Number"),[t])}function ge(t,n){return mn(t)&&mn(n)?Mt(t)===Mt(n):d_(D("Object"),"is",[t,n])}function wt(t,n){return me(t)||me(n)?`${St(t)}${St(n)}`:Mt(t)+Mt(n)}function R(t){let n=J_(),o=t.len,e=t.buf,r=0;for(;;){let i=r;if(i<o){let s=e[i],c=s._0,a=s._1;xr(n,c,a),r=i+1|0;continue}else break}return n}function Pt(t){return f(D("Object"),"assign",t)}function yt(t){return d_(D("Array"),"isArray",[t])?t:f(D("Array"),"from",[t])}function Jt(t){return f(t,"flat",[])}function Dr(t,n){return p_(t)?t:n()}function Pe(t,n){return ce(t)?n():t}function O(t){return Cr(t,void 0)}function Br(t,n){return Vt(D(t),n)}function we(t){let o=t._0,e;t:switch(o.$tag){case 2:return new ae(o);case 3:{e=o._0;break t}case 1:{e=o._0;break t}default:{let r=D("Promise"),i=Ze(o);return new z(new dt(f(r,"reject",[Br("Error",[i])])))}}return new z(new dt(f(D("Promise"),"reject",[e])))}function _e(t){return fr((o,e)=>{let r;t:{let i=t(o,a=>{let l;n:{let u=we(new Vn(a)),p;if(u.$tag===1)p=u._0;else{l=u._0;break n}let $=p;if($.$tag===1){let d=$._0;o(d);return}else return}e(l)}),s;if(i.$tag===1)s=i._0;else{r=i._0;break t}let c=s;if(c.$tag===1){let l=c._0;return new z(new dt(l))}else return new z(A)}return we(new Vn(r))},Y_)}function Se(t){let o=t._0;if(o.$tag===1){let r=o._0;return new z(new dt(r))}else{let r=o._0;return new ae(new Ge(r))}}function X(t,n,o){let e=D("Promise"),r=O(t),i;if(r.$tag===1)i=r._0;else return r;let s=f(e,"resolve",[i]),l=f(s,"then",[$=>new We($),$=>new Ke($)]),u=$r(l,Z_,$=>{let m;t:{let d=Se(new Fn($)),y;if(d.$tag===1)y=d._0;else{m=d._0;break t}let h=y;if(h.$tag===1){let S=h._0;n(S);return}else return}o(m)},o),p;if(u.$tag===1)p=u._0;else return u;if(p===void 0)return new z(A);{let m=p;return Se(new Fn(m))}}function Bt(t){let n=t;t:for(;;){let o=n;switch(o.$tag){case 0:{let e=o,r=e._1,i=e._0;return f(r,"equal",[i,W.val]),new z(new dt(V()))}case 1:{let e=o,r=e._4,i=e._3,s=e._2,c=e._1,a=O(()=>{let m=_(_(b,"dependency_0"),"default");return f(m,"equal",[_(g(c,[["--input",s]]),"status"),1])});if(a.$tag===1)a._0;else return a;let l=_(_(b,"dependency_0"),"default"),u=X(()=>{let m=_(_(b,"dependency_2"),"readFile"),d=Dt.val;return g(m,[d,"utf8"])},m=>{let d;n:{let y=Bt(new On(m,l)),h;if(y.$tag===1)h=y._0;else{d=y._0;break n}let P=h;if(P.$tag===1){let C=P._0;i(C);return}else return}r(d)},r),p;if(u.$tag===1)p=u._0;else return u;let $=p;if($.$tag===1){let d=$._0;n=new On(d,l);continue t}else return new z(A)}case 2:{let e=o,r=e._5,i=e._4,s=e._3,c=e._2,a=e._1,l=f(D("Array"),"from",[s]),p=["--format"],m=Jt([l,p,["mesh"]]),d=f(D("Array"),"from",[s]),h=["--format"],S=["obj"],M=["--entity"],j=Jt([d,h,S,M,["3"]]),w="--input",v=_(Dt.val,"pathname"),G=[w,v,"--bad","value"],T=yt([s,m,j,G,["--input",a]]),L=T.length,q=0;for(;;){let I=q;if(I<L){let N=T[I],J=O(()=>f(_(_(b,"dependency_0"),"default"),"equal",[_(g(c,[N]),"status"),1]));if(J.$tag===1)J._0;else return J;q=I+1|0;continue}else break}let H=O(()=>{let I=_(_(b,"dependency_5"),"default");return f(I,"join",[a,"bad.dxf"])}),Q;if(H.$tag===1)Q=H._0;else return H;let tt=X(()=>g(_(_(b,"dependency_2"),"writeFile"),[Q,f(D("Buffer"),"from",[[255]])]),I=>{let N;n:{let J=Bt(new Ln(I,c,Q,i,r)),K;if(J.$tag===1)K=J._0;else{N=J._0;break n}let et=K;if(et.$tag===1){let it=et._0;i(it);return}else return}r(N)},r),U;if(tt.$tag===1)U=tt._0;else return tt;let nt=U;if(nt.$tag===1){let N=nt._0;n=new Ln(N,c,Q,i,r);continue t}else return new z(A)}case 3:{let e=o,r=e._7,i=e._6,s=e._5,c=e._4,a=e._3,l=e._2,u=e._1,p=e._0;if(p<s){let $=c[p],m=O(()=>f(_(_(b,"dependency_5"),"default"),"join",[u,$])),d;if(m.$tag===1)d=m._0;else return m;let y=O(()=>{let k=f(D("Array"),"from",[a]),w=["--format"],v=[$];return g(l,[Jt([k,w,v,["--output"],[d]])])}),h;if(y.$tag===1)h=y._0;else return y;let P=O(()=>f(_(_(b,"dependency_0"),"default"),"equal",[_(h,"status"),0,_(h,"stderr")]));if(P.$tag===1)P._0;else return P;let S=X(()=>{let k=_(_(b,"dependency_2"),"readFile");return g(k,[d,"utf8"])},k=>{let j;n:{let w=Bt(new In(k,u,l,a,$,d,p,c,s,i,r)),v;if(w.$tag===1)v=w._0;else{j=w._0;break n}let x=v;if(x.$tag===1){let G=x._0;i(G);return}else return}r(j)},r),C;if(S.$tag===1)C=S._0;else return S;let M=C;if(M.$tag===1){let j=M._0;n=new In(j,u,l,a,$,d,p,c,s,i,r);continue t}else return new z(A)}else{n=new Ye(void 0,u,l,a,i,r);continue t}}case 4:{let e=o,r=e._10,i=e._9,s=e._8,c=e._7,a=e._6,l=e._5,u=e._4,p=e._3,$=e._2,m=e._1,d=e._0;f(r,"equal",[d,u]),n=new qn(l+1|0,m,$,p,a,c,s,i);continue t}case 5:{let e=o,r=e._10,i=e._9,s=e._8,c=e._7,a=e._6,l=e._5,u=e._4,p=e._3,$=e._2,m=e._1,d=e._0,h=ge(u,"recipe");if(he(h)){let v=O(()=>f(_(_(b,"dependency_0"),"default"),"deepEqual",[_(_(g(_(_(b,"dependency_8"),"extrudeReferenceProfile"),[f(D("JSON"),"parse",[d])]),"bounds"),"size"),[40,30,8]]));if(v.$tag===1)v._0;else return v}let S=ge(u,"layout");if(he(S)){let v=O(()=>f(_(_(b,"dependency_0"),"default"),"deepEqual",[_(_(g(_(_(b,"dependency_9"),"composeReferenceLayout"),[f(D("JSON"),"parse",[d])]),"bounds"),"size"),[40,30,8]]));if(v.$tag===1)v._0;else return v}let C=O(()=>{let v=_(_(b,"dependency_0"),"default"),x=f(D("Array"),"from",[p]),G=["--format"],F=[u];return f(v,"equal",[_(g($,[Jt([x,G,F,["--output"],[l]])]),"status"),1])});if(C.$tag===1)C._0;else return C;let M=_(_(b,"dependency_0"),"default"),k=X(()=>{let v=_(_(b,"dependency_2"),"readFile");return g(v,[l,"utf8"])},v=>{let x;n:{let B=Bt(new zn(v,m,$,p,d,a,c,s,i,r,M)),G;if(B.$tag===1)G=B._0;else{x=B._0;break n}let F=G;if(F.$tag===1){let L=F._0;i(L);return}else return}r(x)},r),j;if(k.$tag===1)j=k._0;else return k;let w=j;if(w.$tag===1){let x=w._0;n=new zn(x,m,$,p,d,a,c,s,i,r,M);continue t}else return new z(A)}default:{let e=o,r=e._2,i=e._1,s=e._0,c=O(()=>{let T=D("URL");return _(Vt(T,["../bin/moonmold-reference-dxf.mjs",_(_(b,"meta"),"url")]),"pathname")}),a;if(c.$tag===1)a=c._0;else return c;let u=T=>{let L=_(_(b,"dependency_4"),"spawnSync"),q=_(D("process"),"execPath"),H=[a],Q=f(D("Array"),"from",[T]),tt=Jt([H,Q]),U="utf8";return g(L,[q,tt,R(new E([{_0:"encoding",_1:U}],1))])},p="--input",$=_(Dt.val,"pathname"),M=[p,$,"--entity","1","--units","mm","--height","8","--name",_(ut.val,"name")],k=O(()=>{let T=_(_(b,"dependency_0"),"default"),L=D("JSON");return f(T,"equal",[_(f(L,"parse",[_(g(u,[["--input",_(Dt.val,"pathname")]]),"stdout")]),"entity_count"),3])});if(k.$tag===1)k._0;else return k;let G=yt(["recipe","layout","json","obj","stl"]),F=G.length;n=new qn(0,s,u,M,G,F,i,r);continue t}}}}function st(t){let n=t;t:for(;;){let o=n;switch(o.$tag){case 0:{let e=o,r=e._1,i=e._0;return f(r,"equal",[_(i,"status"),400]),new z(new dt(V()))}case 1:{let e=o,r=e._4,i=e._3,s=e._2,c=e._1,a=e._0;f(r,"equal",[_(a,"status"),400]);let l=_(_(b,"dependency_0"),"default"),u=X(()=>g(c,["dxf-inspect",R(new E([{_0:"text",_1:f(" ","repeat",[400001])}],1))]),m=>{let d;n:{let y=st(new An(m,l)),h;if(y.$tag===1)h=y._0;else{d=y._0;break n}let P=h;if(P.$tag===1){let C=P._0;s(C);return}else return}i(d)},i),p;if(u.$tag===1)p=u._0;else return u;let $=p;if($.$tag===1){let d=$._0;n=new An(d,l);continue t}else return new z(A)}case 2:{let e=o,r=e._4,i=e._3,s=e._2,c=e._1,a=e._0;f(r,"deepEqual",[_(_(a,"bounds"),"size"),[40,30,8]]);let l=_(_(b,"dependency_0"),"default"),u=X(()=>g(c,["dxf-import",Pt([R(new E([],0)),ut.val,R(new E([{_0:"entity",_1:2}],1))])]),m=>{let d;n:{let y=st(new Hn(m,c,s,i,l)),h;if(y.$tag===1)h=y._0;else{d=y._0;break n}let P=h;if(P.$tag===1){let C=P._0;s(C);return}else return}i(d)},i),p;if(u.$tag===1)p=u._0;else return u;let $=p;if($.$tag===1){let d=$._0;n=new Hn(d,c,s,i,l);continue t}else return new z(A)}case 3:{let e=o,r=e._3,i=e._2,s=e._1,c=e._0,a=O(()=>f(_(_(b,"dependency_0"),"default"),"equal",[_(c,"status"),200]));if(a.$tag===1)a._0;else return a;let l=_(_(b,"dependency_0"),"default"),u=X(()=>f(c,"json",[]),m=>{let d;n:{let y=st(new Jn(m,s,i,r,l)),h;if(y.$tag===1)h=y._0;else{d=y._0;break n}let P=h;if(P.$tag===1){let C=P._0;i(C);return}else return}r(d)},r),p;if(u.$tag===1)p=u._0;else return u;let $=p;if($.$tag===1){let d=$._0;n=new Jn(d,s,i,r,l);continue t}else return new z(A)}case 4:{let e=o,r=e._4,i=e._3,s=e._2,c=e._1,a=e._0;f(r,"equal",[_(_(a,"candidates"),"length"),2]);let l=X(()=>g(c,["dxf-import",ut.val]),$=>{let m;n:{let d=st(new Un($,c,s,i)),y;if(d.$tag===1)y=d._0;else{m=d._0;break n}let h=y;if(h.$tag===1){let S=h._0;s(S);return}else return}i(m)},i),u;if(l.$tag===1)u=l._0;else return l;let p=u;if(p.$tag===1){let m=p._0;n=new Un(m,c,s,i);continue t}else return new z(A)}case 5:{let e=o,r=e._3,i=e._2,s=e._1,c=e._0,a=O(()=>f(_(_(b,"dependency_0"),"default"),"equal",[_(c,"status"),200]));if(a.$tag===1)a._0;else return a;let l=_(_(b,"dependency_0"),"default"),u=X(()=>f(c,"json",[]),m=>{let d;n:{let y=st(new Kn(m,s,i,r,l)),h;if(y.$tag===1)h=y._0;else{d=y._0;break n}let P=h;if(P.$tag===1){let C=P._0;i(C);return}else return}r(d)},r),p;if(u.$tag===1)p=u._0;else return u;let $=p;if($.$tag===1){let d=$._0;n=new Kn(d,s,i,r,l);continue t}else return new z(A)}case 6:{let e=o,r=e._4,i=e._3,s=e._2,c=e._1,a=e._0,l=D("RegExp");f(r,"match",[a,Vt(l,["Inspect drawing outlines",""])]);let m=(P,S)=>{let C=D("fetch"),k=wt(wt(c,"/api/reference-profile/"),P),w={_0:"method",_1:"POST"},v="application/json";return g(C,[k,R(new E([w,{_0:"headers",_1:R(new E([{_0:"content-type",_1:v}],1))},{_0:"body",_1:f(D("JSON"),"stringify",[S])}],3))])},d=X(()=>g(m,["dxf-inspect",R(new E([{_0:"text",_1:W.val}],1))]),P=>{let S;n:{let C=st(new Wn(P,m,s,i)),M;if(C.$tag===1)M=C._0;else{S=C._0;break n}let k=M;if(k.$tag===1){let w=k._0;s(w);return}else return}i(S)},i),y;if(d.$tag===1)y=d._0;else return d;let h=y;if(h.$tag===1){let S=h._0;n=new Wn(S,m,s,i);continue t}else return new z(A)}case 7:{let e=o,r=e._3,i=e._2,s=e._1,c=e._0,a=_(_(b,"dependency_0"),"default"),l=X(()=>f(c,"text",[]),$=>{let m;n:{let d=st(new Xn($,s,i,r,a)),y;if(d.$tag===1)y=d._0;else{m=d._0;break n}let h=y;if(h.$tag===1){let S=h._0;i(S);return}else return}r(m)},r),u;if(l.$tag===1)u=l._0;else return l;let p=u;if(p.$tag===1){let m=p._0;n=new Xn(m,s,i,r,a);continue t}else return new z(A)}case 8:{let e=o,r=e._4,i=e._3,s=e._2,c=e._1,a=O(()=>f(c,"after",[()=>{let y=D("Promise");return Vt(y,[P=>f(s,"close",[P])])}]));if(a.$tag===1)a._0;else return a;let l=O(()=>`http://127.0.0.1:${St(_(f(s,"address",[]),"port"))}`),u;if(l.$tag===1)u=l._0;else return l;let p=X(()=>{let d=D("fetch");return g(d,[wt(u,"/reference-profile")])},d=>{let y;n:{let h=st(new Yn(d,u,i,r)),P;if(h.$tag===1)P=h._0;else{y=h._0;break n}let S=P;if(S.$tag===1){let M=S._0;i(M);return}else return}r(y)},r),$;if(p.$tag===1)$=p._0;else return p;let m=$;if(m.$tag===1){let y=m._0;n=new Yn(y,u,i,r);continue t}else return new z(A)}default:{let e=o,r=e._3,i=e._2,s=e._1,c=e._0,a=O(()=>g(_(_(b,"dependency_12"),"createOperatorServer"),[R(new E([{_0:"workspaceRoot",_1:c}],1))])),l;if(a.$tag===1)l=a._0;else return a;let u=X(()=>{let m=D("Promise");return Vt(m,[(y,h)=>(f(l,"once",["error",h]),f(l,"listen",[0,"127.0.0.1",y]),V())])},m=>{let d;n:{let y=st(new Qn(m,s,l,i,r)),h;if(y.$tag===1)h=y._0;else{d=y._0;break n}let P=h;if(P.$tag===1){let C=P._0;i(C);return}else return}r(d)},r),p;if(u.$tag===1)p=u._0;else return u;let $=p;if($.$tag===1){let d=$._0;n=new Qn(d,s,l,i,r);continue t}else return new z(A)}}}}function oe(t){let n=t;for(;;){let o=n;if(o.$tag===0){let e=(M,k,j)=>{let w=Pe(k,()=>`90
+3
+70
+1
+`),v=Pe(j,()=>`10
+0
+20
+0
+10
+20
+20
+0
+10
+0
+20
+20
+`);return`0
+SECTION
+2
+ENTITIES
+0
+LWPOLYLINE
+${St(w)}${St(M)}${St(v)}0
+ENDSEC
+0
+EOF
+`};rt.val=e;let r=M=>g(_(_(b,"dependency_7"),"importReferenceDxfProfile"),[Pt([R(new E([],0)),ut.val,R(new E([{_0:"text",_1:M}],1))])]);mt.val=r;let i=O(()=>{let M=_(_(b,"dependency_1"),"default");return g(M,["inspect drawing candidates and omissions without choosing or inferring units",()=>{let w=g(_(_(b,"dependency_7"),"inspectReferenceDxf"),[R(new E([{_0:"text",_1:W.val}],1))]);f(_(_(b,"dependency_0"),"default"),"equal",[_(w,"entity_count"),3]),f(_(_(b,"dependency_0"),"default"),"deepEqual",[_(w,"entity_type_counts"),R(new E([{_0:"LWPOLYLINE",_1:2},{_0:"LINE",_1:1}],2))]);let v=_(_(b,"dependency_0"),"default"),x=_(w,"candidates"),G=f(x,"map",[lt=>[_(lt,"entity_index"),_(lt,"layer"),_(lt,"vertex_count"),_(lt,"supported")]]),T=[1,"STEPPED",6,!0];f(v,"deepEqual",[G,[T,[3,"TRIANGLE",3,!0]]]);let q=_(_(b,"dependency_0"),"default"),H=_(w,"omitted_sections");f(q,"deepEqual",[H,["HEADER"]]),f(_(_(b,"dependency_0"),"default"),"equal",[_(w,"physical_authority"),!1]);let tt=_(_(b,"dependency_0"),"default"),U=_(w,"source_sha256"),nt=_(_(b,"dependency_3"),"createHash"),N=f(g(nt,["sha256"]),"update",[W.val]);f(tt,"equal",[U,f(N,"digest",["hex"])]);let K=_(_(b,"dependency_0"),"default"),et=D("Reflect"),_t=sn(_(w,"candidates"),0);f(K,"equal",[f(et,"has",[_t,"vertices"]),!1]);let ct=_(_(b,"dependency_0"),"default"),at=D("Reflect");return f(ct,"equal",[f(at,"has",[w,"units"]),!1]),V()}])});if(i.$tag===1)i._0;else return i;let s=O(()=>{let M=_(_(b,"dependency_1"),"default");return g(M,["selected concave outline becomes editable profile and a measured capped mesh",()=>{let w=g(_(_(b,"dependency_7"),"importReferenceDxfProfile"),[ut.val]);f(_(_(b,"dependency_0"),"default"),"deepEqual",[_(_(w,"bounds"),"size"),[40,30,8]]),f(_(_(b,"dependency_0"),"default"),"equal",[_(w,"triangle_count"),20]),f(_(_(b,"dependency_0"),"default"),"equal",[_(_(w,"extrusion"),"profile_area_mm2"),700]),f(_(_(b,"dependency_0"),"default"),"equal",[_(_(w,"dxf_import"),"entity_index"),1]);let v=_(_(b,"dependency_0"),"default"),x=_(_(w,"dxf_import"),"layer");f(v,"equal",[x,"STEPPED"]),f(_(_(b,"dependency_0"),"default"),"equal",[_(_(w,"dxf_import"),"omitted_entity_count"),2]);let G=_(_(b,"dependency_0"),"default"),F=_(_(w,"dxf_import"),"source_units");f(G,"equal",[F,"mm"]),f(_(_(b,"dependency_0"),"default"),"equal",[_(_(w,"dxf_import"),"recipe_sha256"),_(_(w,"extrusion"),"recipe_sha256")]),f(_(_(b,"dependency_0"),"default"),"equal",[_(_(w,"dxf_import"),"physical_authority"),!1]);let L=f(D("JSON"),"parse",[_(_(w,"exports"),"recipe")]);f(_(_(b,"dependency_0"),"default"),"equal",[_(g(_(_(b,"dependency_8"),"extrudeReferenceProfile"),[L]),"geometry_sha256"),_(w,"geometry_sha256")]);let q=f(D("JSON"),"parse",[_(_(w,"exports"),"layout")]);f(_(_(b,"dependency_0"),"default"),"equal",[_(g(_(_(b,"dependency_9"),"composeReferenceLayout"),[q]),"geometry_sha256"),_(w,"geometry_sha256")]);let H=g(_(_(b,"dependency_11"),"measureReferenceVolume"),[R(new E([{_0:"layout",_1:q},{_0:"instance_ids",_1:[_(ut.val,"name")]}],2))]);f(_(_(b,"dependency_0"),"default"),"equal",[_(H,"shell_sum_volume_mm3"),5600]);let U=yt(["obj","stl"]),nt=U.length,I=0;for(;;){let J=I;if(J<nt){let K=U[J],et=_(_(b,"dependency_0"),"default"),_t=_(_(b,"dependency_10"),"importReferenceMesh"),it={_0:"input_format",_1:K},ct={_0:"text",_1:sn(_(w,"exports"),K)},at="mm";f(et,"deepEqual",[_(_(g(_t,[R(new E([it,ct,{_0:"units",_1:at}],3))]),"bounds"),"size"),[40,30,8]]),I=J+1|0;continue}else break}let N=g(_(_(b,"dependency_8"),"extrudeReferenceProfile"),[Pt([R(new E([],0)),L,R(new E([{_0:"height",_1:12}],1))])]);return f(_(_(b,"dependency_0"),"default"),"deepEqual",[_(_(N,"bounds"),"size"),[40,30,12]]),f(_(_(b,"dependency_0"),"default"),"notEqual",[_(_(N,"extrusion"),"recipe_sha256"),_(_(w,"dxf_import"),"recipe_sha256")]),f(_(_(b,"dependency_0"),"default"),"equal",[_(N,"dxf_import"),V()]),V()}])});if(s.$tag===1)s._0;else return s;let c=O(()=>{let M=_(_(b,"dependency_1"),"default");return g(M,["select another layer, reinterpret explicit units and retain original byte identity",()=>{let w=_(_(b,"dependency_7"),"importReferenceDxfProfile"),v=R(new E([],0)),x=ut.val,B={_0:"entity",_1:3},G="cm",F=g(w,[Pt([v,x,R(new E([B,{_0:"units",_1:G},{_0:"height",_1:2}],3))])]);f(_(_(b,"dependency_0"),"default"),"deepEqual",[_(_(F,"bounds"),"size"),[200,200,20]]),f(_(_(b,"dependency_0"),"default"),"equal",[_(F,"triangle_count"),8]);let T=yt(f(D("Object"),"entries",[R(new E([{_0:"mm",_1:1},{_0:"cm",_1:10},{_0:"m",_1:1e3},{_0:"in",_1:25.4}],4))])),L=T.length,q=0;for(;;){let I=q;if(I<L){let N=T[I],J=Ht(N,"0"),K=Ht(N,"1"),et=g(_(_(b,"dependency_7"),"importReferenceDxfProfile"),[Pt([R(new E([],0)),ut.val,R(new E([{_0:"units",_1:J}],1))])]),_t=_(_(b,"dependency_0"),"default"),it=_(_(et,"bounds"),"size"),ct=40*Mt(K),at=30*Mt(K),vt=8*Mt(K);f(_t,"deepEqual",[it,[ct,at,vt]]),q=I+1|0;continue}else break}let H=W.val,U=f(H,"replaceAll",[`
+`,`\r
+`]),nt=g(mt.val,[U]);return f(_(_(b,"dependency_0"),"default"),"equal",[_(nt,"geometry_sha256"),_(g(mt.val,[W.val]),"geometry_sha256")]),f(_(_(b,"dependency_0"),"default"),"notEqual",[_(_(nt,"dxf_import"),"source_sha256"),_(_(g(mt.val,[W.val]),"dxf_import"),"source_sha256")]),f(_(_(b,"dependency_0"),"default"),"deepEqual",[_(_(g(mt.val,[f(W.val,"trimEnd",[])]),"bounds"),"size"),[40,30,8]]),V()}])});if(c.$tag===1)c._0;else return c;let a=O(()=>{let M=_(_(b,"dependency_1"),"default");return g(M,["no automatic closing, curve flattening, width erasure, OCS flattening or paper-space import",()=>{let x=["",`90
+3
+70
+0
+`],G=[`38
+2
+`],T=[`39
+1
+`],q=[`43
+1
+`],Q=[`210
+1
+`],U=[`230
+-1
+`],I=[`67
+1
+`],J=[`410
+Layout1
+`],K="",et=V(),it=[K,et,`10
+0
+20
+0
+42
+0.5
+10
+20
+20
+0
+10
+0
+20
+20
+`],ct="",at=V(),lt=[ct,at,`10
+0
+20
+0
+40
+1
+10
+20
+20
+0
+10
+0
+20
+20
+`],Yt="",Ot=V(),kt=[Yt,Ot,`10
+0
+20
+0
+42
+1e-400
+10
+20
+20
+0
+10
+0
+20
+20
+`],Lt=[`102
+{ACAD_REACTORS
+`],Et=yt([x,G,T,q,Q,U,I,J,it,lt,kt,Lt,[`1001
+EXTENSION
+`]]),qt=Et.length,zt=0;for(;;){let Rt=zt;if(Rt<qt){let Ct=Et[Rt],It=Ht(Ct,"0"),Nt=Ht(Ct,"1"),jt=Ht(Ct,"2"),ht=g(rt.val,[It,Nt,jt]),xt=sn(_(g(_(_(b,"dependency_7"),"inspectReferenceDxf"),[R(new E([{_0:"text",_1:ht}],1))]),"candidates"),0);f(_(_(b,"dependency_0"),"default"),"equal",[_(xt,"supported"),!1,ht]),f(_(_(b,"dependency_0"),"default"),"ok",[_(xt,"reason")]);let Gt=_(_(b,"dependency_0"),"default");f(Gt,"throws",[()=>g(mt.val,[ht])]),zt=Rt+1|0;continue}else break}return V()}])});if(a.$tag===1)a._0;else return a;let l=O(()=>{let M=_(_(b,"dependency_1"),"default");return g(M,["malformed selected entity groups and invalid geometry reject without repair",()=>{let w=rt.val,B=g(w,["",`90
+4
+70
+1
+`]),G=rt.val,T=g(G,[`90
+3
+`]),L=rt.val,H=g(L,[`8
+A
+8
+B
+`]),Q=rt.val,U=g(Q,[`20
+0
+`]),nt=rt.val,I="",N=V(),K=g(nt,[I,N,`10
+0
+20
+0
+20
+1
+10
+20
+20
+0
+10
+0
+20
+20
+`]),et=rt.val,_t="",it=V(),at=g(et,[_t,it,`10
+0
+20
+0
+10
+20
+20
+0
+10
+0
+`]),vt=rt.val,lt="",Yt=V(),Qt=g(vt,[lt,Yt,`10
+0
+20
+0
+10
+20
+20
+0
+10
+0
+20
+0
+`]),kt=rt.val,Zt="",Lt=V(),Et=g(kt,[Zt,Lt,`10
+0
+20
+0
+10
+10
+20
+0
+10
+20
+20
+0
+`]),qt=rt.val,It=g(qt,["",`90
+4
+70
+1
+`,`10
+0
+20
+0
+10
+20
+20
+20
+10
+0
+20
+20
+10
+20
+20
+0
+`]),Nt=rt.val,jt="",ht=V(),Gt=yt([B,T,H,U,K,at,Qt,Et,It,g(Nt,[jt,ht,`10
+0
+20
+0
+10
+NaN
+20
+0
+10
+0
+20
+20
+`])]),Sn=Gt.length,tn=0;for(;;){let nn=tn;if(nn<Sn){let ot=Gt[nn],pt=_(_(b,"dependency_0"),"default");f(pt,"throws",[()=>g(mt.val,[ot])]),tn=nn+1|0;continue}else break}return V()}])});if(l.$tag===1)l._0;else return l;let u=O(()=>{let M=_(_(b,"dependency_1"),"default");return g(M,["drawing structure, resource limits and explicit selection reject unsupported input",()=>{let v=f(W.val,"slice",[0,-6]),x=W.val,G=wt(x,`0
+EOF
+`),F=W.val,L=wt(F,`999
+comment
+`),q=W.val,tt=f(q,"replace",[`0
+ENDSEC`,`0
+SECTION`]),U=W.val,N=f(U,"replace",[`2
+ENTITIES`,`2
+BLOCKS`]),J=`AutoCAD Binary DXF\r
+\0`,K="é",_t=f(" ","repeat",[400001]),ct=f(`999
+x
+`,"repeat",[20001]),lt=wt(`0
+SECTION
+2
+ENTITIES
+`,f(`0
+POINT
+`,"repeat",[1001])),Ot=yt(["",v,G,L,tt,N,J,K,_t,ct,wt(lt,`0
+ENDSEC
+0
+EOF
+`)]),Qt=Ot.length,kt=0;for(;;){let ot=kt;if(ot<Qt){let pt=Ot[ot],gt=_(_(b,"dependency_0"),"default");f(gt,"throws",[()=>g(_(_(b,"dependency_7"),"inspectReferenceDxf"),[R(new E([{_0:"text",_1:pt}],1))])]),kt=ot+1|0;continue}else break}let Zt=R(new E([{_0:"entity",_1:2}],1)),Lt=R(new E([{_0:"entity",_1:4}],1)),wn=R(new E([{_0:"entity",_1:0}],1)),Et=R(new E([{_0:"entity",_1:1.5}],1)),qt="1",zt=R(new E([{_0:"entity",_1:qt}],1)),Rt=R(new E([{_0:"units",_1:V()}],1)),Ct=R(new E([{_0:"height",_1:V()}],1)),It=R(new E([{_0:"name",_1:V()}],1)),Nt="eval",jt=yt([Zt,Lt,wn,Et,zt,Rt,Ct,It,R(new E([{_0:"script",_1:Nt}],1))]),ht=jt.length,xt=0;for(;;){let ot=xt;if(ot<ht){let pt=jt[ot],gt=_(_(b,"dependency_0"),"default");f(gt,"throws",[()=>g(_(_(b,"dependency_7"),"importReferenceDxfProfile"),[Pt([R(new E([],0)),ut.val,R(new E([],0)),pt,R(new E([],0))])])]),xt=ot+1|0;continue}else break}let Gt=_(_(b,"dependency_0"),"default");f(Gt,"throws",[()=>{let ot=_(_(b,"dependency_7"),"inspectReferenceDxf"),pt={_0:"text",_1:W.val},gt="mm";return g(ot,[R(new E([pt,{_0:"units",_1:gt}],2))])}]);let tn=_(_(b,"dependency_0"),"default");return f(tn,"throws",[()=>{let ot=mt.val,pt=W.val;return g(ot,[f(pt,"replace",[`90
+6`,`90
+129`])])}]),V()}])});if(u.$tag===1)u._0;else return u;let p=O(()=>{let M=_(_(b,"dependency_1"),"default");return g(M,["blocks and nonselected unsupported polylines are accounted for without execution or hidden geometry",()=>{let w=W.val,B=f(w,"replace",[`0
+SECTION
+2
+ENTITIES`,`0
+SECTION
+2
+BLOCKS
+0
+INSERT
+2
+external-file
+0
+ENDSEC
+0
+SECTION
+2
+ENTITIES`]),T=f(B,"replace",[`70
+129`,`70
+0`]),L=g(_(_(b,"dependency_7"),"inspectReferenceDxf"),[R(new E([{_0:"text",_1:T}],1))]);f(_(_(b,"dependency_0"),"default"),"equal",[_(sn(_(L,"candidates"),1),"supported"),!1]);let q=g(mt.val,[T]);f(_(_(b,"dependency_0"),"default"),"deepEqual",[_(_(q,"bounds"),"size"),[40,30,8]]);let H=_(_(b,"dependency_0"),"default"),Q=_(_(q,"dxf_import"),"omitted_sections");return f(H,"deepEqual",[Q,["HEADER","BLOCKS"]]),f(_(_(b,"dependency_0"),"default"),"equal",[_(_(q,"dxf_import"),"omitted_entity_count"),2]),V()}])});if(p.$tag===1)p._0;else return p;let d=["real CLI writes only new files and reopens editable profile/layout with original input intact",()=>_e((M,k)=>{let j=X(()=>{let x=_(_(b,"dependency_2"),"mkdtemp"),B=_(_(b,"dependency_5"),"default"),G=en.val;return g(x,[f(B,"join",[G,"cli-"])])},x=>{let B;t:{let G=Bt(new Nn(x,M,k)),F;if(G.$tag===1)F=G._0;else{B=G._0;break t}let T=F;if(T.$tag===1){let q=T._0;M(q);return}else return}k(B)},k),w;if(j.$tag===1)w=j._0;else return j;let v=w;if(v.$tag===1){let B=v._0;return Bt(new Nn(B,M,k))}else return new z(A)})],y=O(()=>g(_(_(b,"dependency_1"),"default"),d));if(y.$tag===1)y._0;else return y;let S=["actual operator HTTP supports inspect/import and preserves clear errors",M=>_e((k,j)=>{let w=X(()=>{let B=_(_(b,"dependency_2"),"mkdtemp"),G=_(_(b,"dependency_5"),"default"),F=en.val;return g(B,[f(G,"join",[F,"http-"])])},B=>{let G;t:{let F=st(new Zn(B,M,k,j)),T;if(F.$tag===1)T=F._0;else{G=F._0;break t}let L=T;if(L.$tag===1){let H=L._0;k(H);return}else return}j(G)},j),v;if(w.$tag===1)v=w._0;else return w;let x=v;if(x.$tag===1){let G=x._0;return st(new Zn(G,M,k,j))}else return new z(A)})],C=O(()=>g(_(_(b,"dependency_1"),"default"),S));if(C.$tag===1)C._0;else return C;return new z(new dt(R(new E([],0))))}else{let e=o,r=e._2,i=e._1,s=e._0;W.val=s;let c={_0:"text",_1:W.val},a={_0:"entity",_1:1},u={_0:"units",_1:"mm"},p={_0:"height",_1:8},$="drawing-outline";ut.val=R(new E([c,a,u,p,{_0:"name",_1:$}],5));let m=O(()=>Dr(_(_(D("process"),"env"),"MOONMOLD_DXF_TEST_ROOT"),()=>{let S=_(_(b,"dependency_5"),"default"),C=g(_(_(b,"dependency_6"),"tmpdir"),[]);return f(S,"join",[C,"moonmold-dxf-tests"])})),d;if(m.$tag===1)d=m._0;else return m;en.val=d;let y=X(()=>g(_(_(b,"dependency_2"),"mkdir"),[en.val,R(new E([{_0:"recursive",_1:!0}],1))]),S=>{let C;t:{let M=oe(new te(S)),k;if(M.$tag===1)k=M._0;else{C=M._0;break t}let j=k;if(j.$tag===1){let v=j._0;i(v);return}else return}r(C)},r),h;if(y.$tag===1)h=y._0;else return y;let P=h;if(P.$tag===1){let C=P._0;n=new te(C);continue}else return new z(A)}}}function m_(t){return Pt([b,t]),_e((n,o)=>{let e=O(()=>{let a=D("URL");return Vt(a,["../fixtures/reference-outlines.dxf",_(_(b,"meta"),"url")])}),r;if(e.$tag===1)r=e._0;else return e;Dt.val=r;let i=X(()=>{let a=_(_(b,"dependency_2"),"readFile"),l=Dt.val;return g(a,[l,"utf8"])},a=>{let l;t:{let u=oe(new ne(a,n,o)),p;if(u.$tag===1)p=u._0;else{l=u._0;break t}let $=p;if($.$tag===1){let d=$._0;n(d);return}else return}o(l)},o),s;if(i.$tag===1)s=i._0;else return i;let c=s;if(c.$tag===1){let l=c._0;return oe(new ne(l,n,o))}else return new z(A)})}import*as Fr from"node:assert/strict";import*as Or from"node:test";import*as Lr from"node:fs/promises";import*as qr from"node:crypto";import*as zr from"node:child_process";import*as Ir from"node:path";import*as Nr from"node:os";import*as Ar from"./reference-dxf-profile.mjs";import*as Hr from"./reference-extrusion.mjs";import*as Jr from"./reference-layout.mjs";import*as Ur from"./reference-mesh.mjs";import*as Kr from"./reference-volume.mjs";import*as Wr from"./operator-server.mjs";await m_({throwValue(t){throw t},meta:import.meta,dependency_0:Fr,dependency_1:Or,dependency_2:Lr,dependency_3:qr,dependency_4:zr,dependency_5:Ir,dependency_6:Nr,dependency_7:Ar,dependency_8:Hr,dependency_9:Jr,dependency_10:Ur,dependency_11:Kr,dependency_12:Wr});

@@ -1,5 +1,20 @@
 # Working notes
 
+## Generated adapter and browser entries · 2026-12-13
+
+- Rebuild the checked-in modules using the [root commands](../../README.mbt.md#rebuild-the-adapters-and-workbenches).
+  The verified toolchain used Moon 0.1.20261126 and esbuild 0.25.12.
+  The script replaces only the module body in each reference HTML document.
+  Keep imports relative to the output file. The VM harness sees the layout
+  module's `layoutApi` binding. It remains module scoped in a browser.
+- Preserve JavaScript value identity across DOM, stream and typed-array calls.
+  A missing cutout and a null cutout both mean an empty field. Mesh edge keys
+  sort as strings. Keep strict UTF-8 decoding and cancellation checks inside
+  `@host.checked` after awaits so an exception reaches the recovery path.
+- When testing the Chrome workbench, read properties through Playwright
+  handles. A callback serialized into the page cannot see compiled host helpers.
+  Finish native builds before running the full adapter suite.
+
 ## Native CAD only · 2026-12-13
 
 - Building requests use [native scenes](../NATIVE_SCENE.md). The workbench,

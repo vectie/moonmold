@@ -1,0 +1,12 @@
+{
+  "asynchronous": false,
+  "exports": [],
+  "imports": [
+    "node:assert/strict",
+    "node:fs/promises",
+    "node:path",
+    "node:test",
+    "node:url"
+  ],
+  "dynamic": {}
+}

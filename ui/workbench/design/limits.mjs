@@ -1,21 +1,2 @@
-// Distance to the nearest hard boundary. Nominal preference never changes it.
-export function limits(c, value) {
-  const lower = value - c.minimum,
-    upper = c.kind === "range" ? c.maximum - value : Infinity;
-  return {
-    margin: Math.min(lower, upper),
-    above: upper < 0,
-    offset: c.preferred == null ? null : value - c.preferred,
-  };
-}
-// Four translations of two verified boxes on their single separating axis.
-// At or past contact the separated-box distance formula no longer applies.
-export function study(span, c, shift) {
-  if (!span || !Number.isFinite(shift) || shift <= 0 || shift > 10000) return;
-  return [-shift, shift].flatMap((a) =>
-    [-shift, shift].map((b) => {
-      const gap = span.gap + span.sign * (b - a);
-      return gap > 0 ? { a, b, gap, ...limits(c, gap) } : { a, b, gap: null };
-    }),
-  );
-}
+// Generated from ui/rabbita-moonmold/browser/workbench_design_limits by moon run build-browser.mbtx
+var k=()=>globalThis,x=(t,o)=>t[o],T=(t,o,n)=>{t[o]=n},w=(t,o)=>t(...o),F=(t,o,n)=>t[o](...n),z=()=>new Object,N=()=>null,B=()=>{},q=t=>Object.is(t,null),A=t=>Object.is(t,void 0),$=t=>Object.is(typeof t,"number"),g=t=>Object.is(typeof t,"string");function l(t,o){this.buf=t,this.len=o}var I=k(),S=W(),E=S;function U(t,o){return x(t,o)}function C(t,o){return w(t,o)}function D(t,o){return w(t,o)}function H(t,o){return w(t,o)}function J(t,o,n){return F(t,o,n)}function K(t,o,n){return F(t,o,n)}function L(){return B()}function Q(t,o,n){T(t,o,n)}function W(){return N()}function r(t,o){return U(t,o)}function b(t){return r(I,t)}function X(){return L()}function Y(t){return!q(t)&&!A(t)}function d(t,o,n){return J(t,o,n)}function h(t){return C(b("String"),[t])}function s(t){return H(b("Boolean"),[t])}function i(t){return $(t)?t:D(b("Number"),[t])}function Z(t,o){return $(t)&&$(o)?i(t)===i(o):K(b("Object"),"is",[t,o])}function tt(t,o){return g(t)||g(o)?`${h(t)}${h(o)}`:i(t)+i(o)}function p(t){let o=z(),n=t.len,u=t.buf,e=0;for(;;){let a=e;if(a<n){let M=u[a],_=M._0,c=M._1;Q(o,_,c),e=a+1|0;continue}else break}return o}function ot(t){return d(b("Object"),"assign",t)}function j(t,o){return s(t)?t:o()}function R(t,o){let u=i(o)-i(r(t,"minimum")),e,a=r(t,"kind"),_=Z(a,"range");s(_)?e=i(r(t,"maximum"))-i(o):e=b("Infinity");let c={_0:"margin",_1:d(b("Math"),"min",[u,e])},V={_0:"above",_1:i(e)<0},m,f=!Y(r(t,"preferred"));return s(f)?m=E:m=i(o)-i(r(t,"preferred")),p(new l([c,V,{_0:"offset",_1:m}],3))}function nt(t,o,n){let u=!s(t);if(s(j(j(j(u,()=>!s(d(b("Number"),"isFinite",[n]))),()=>i(n)<=0),()=>i(n)>1e4)))return X();let e=-i(n),a=[e,n];return d(a,"flatMap",[_=>{let c=-i(n),v=[c,n];return d(v,"map",[m=>{let f=r(t,"gap"),P=i(r(t,"sign"))*(i(m)-i(_)),y=tt(f,P),O=i(y)>0;return s(O)?ot([p(new l([{_0:"a",_1:_},{_0:"b",_1:m},{_0:"gap",_1:y}],3)),R(o,y),p(new l([],0))]):p(new l([{_0:"a",_1:_},{_0:"b",_1:m},{_0:"gap",_1:E}],3))}])}])}function G(t){return p(new l([{_0:"limits",_1:R},{_0:"study",_1:nt}],2))}var{limits:_t,study:et}=G({throwValue(t){throw t},meta:import.meta});export{_t as limits,et as study};

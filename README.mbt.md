@@ -186,6 +186,32 @@ These bounded, digital-only workflows run with Node only unless noted otherwise.
   editable layout JSON for original bytes and placements. See
   [the GLB workflow and limits](docs/REFERENCE_GLB.md).
 
+## Rebuild the adapters and workbenches
+
+The checked-in Node entries, browser modules and four inline reference pages
+are generated from MoonBit. Edit the packages in
+[ui/rabbita-moonmold/browser](ui/rabbita-moonmold/browser) and use
+[browser-modules.json](ui/rabbita-moonmold/browser-modules.json) to find the
+entry for each file. Each package's `module.json` lists its ES module imports
+and public exports. The host package handles browser and Node values,
+callbacks, promises and errors. CAD geometry remains in the native packages.
+
+Run these commands at the repository root after editing MoonBit sources.
+
+```sh
+npm ci --prefix ui/rabbita-moonmold
+npm run generate
+npm run check:generated
+npm run ui:build
+```
+
+To rebuild a subset, use `npm run generate -- -- adapter_reference_cut`.
+The check rebuilds all bundles and fails on any byte difference. The CLI,
+operator and tests use the checked-in outputs without a bundling step.
+Node and the MoonBit toolchain are still needed. Vite and esbuild are local
+development dependencies. The optional end-to-end design test requires
+Playwright with Chrome.
+
 ## Qualification
 
 ```sh

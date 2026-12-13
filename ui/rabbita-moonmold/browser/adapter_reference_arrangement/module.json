@@ -1,0 +1,13 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "moveReferenceArrangement"
+  ],
+  "imports": [
+    "./protocol.mjs",
+    "./reference-layout.mjs",
+    "./reference-mesh.mjs",
+    "./reference-rotation.mjs"
+  ],
+  "dynamic": {}
+}

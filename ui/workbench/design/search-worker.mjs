@@ -1,23 +1,2 @@
-import { inspectSurfaces } from "/geometry/inspect.mjs";
-// Cache only the selected two surfaces. A fresh worker drops the whole index.
-const surfaces = new Map();
-self.onmessage = ({ data: { updates, check } }) => {
-  try {
-    for (const key of surfaces.keys())
-      if (key !== check.id && key !== check.other) surfaces.delete(key);
-    for (const { id, vertices, triangles } of updates)
-      surfaces.set(
-        id,
-        triangles.map((t) => t.map((k) => vertices[k])),
-      );
-    self.postMessage({
-      result: inspectSurfaces(
-        surfaces.get(check.id),
-        surfaces.get(check.other),
-        check,
-      ),
-    });
-  } catch (e) {
-    self.postMessage({ error: e.message });
-  }
-};
+// Generated from ui/rabbita-moonmold/browser/workbench_design_search_worker by moon run build-browser.mbtx
+function f(t,o){this.buf=t,this.len=o}function W(t){this.val=t}var X=()=>globalThis,$=(t,o)=>t[o],O=(t,o,n)=>{t[o]=n},p=(t,o)=>t(...o),T=(t,o,n)=>t[o](...n),Y=(t,o)=>new t(...o),Z=()=>new Object,tt=(t,o,n)=>{try{o(t())}catch(e){n(e)}},B=()=>{};function ot(t){this.val=t}function D(t){this._0=t}D.prototype.$tag=0;function h(t){this._0=t}h.prototype.$tag=1;function C(t){this._0=t}C.prototype.$tag=0;function A(t){this._0=t}A.prototype.$tag=0;function S(t){this._0=t}S.prototype.$tag=1;var M=t=>Object.is(typeof t,"number");function x(t){this._0=t}x.prototype.$tag=0;function z(t){this._0=t}z.prototype.$tag=1;var nt=X(),d=it(N()),g=y(new f([],0)),G=y(new f([],0));function it(t){return new W(t)}function rt(t){return t}function et(t,o){return $(t,o)}function at(t,o){return $(t,o)}function _t(t,o,n){O(t,o,n)}function bt(t,o){return p(t,o)}function mt(t,o){return p(t,o)}function ut(t,o){return p(t,o)}function st(t,o){return p(t,o)}function ct(t,o,n){return T(t,o,n)}function L(t,o,n){return T(t,o,n)}function lt(t,o){return Y(t,o)}function dt(t,o){let n=new ot(new h(B()));tt(t,i=>{n.val=new h(i)},i=>{n.val=new D(new C(i))});let e=n.val;if(e.$tag===1){let a=e._0;return new S(o(a))}else{let a=e._0;return new A(a)}}function Pt(t,o){let n;return o===void 0?n=rt:n=o,dt(t,n)}function ft(){return B()}function yt(t,o,n){O(t,o,n)}function r(t,o){return et(t,o)}function b(t){return r(nt,t)}function N(){return ft()}function _(t,o,n){return ct(t,o,n)}function Mt(t,o){return bt(t,o)}function pt(t,o){return lt(t,o)}function jt(t,o,n){return _t(t,o,n),n}function wt(t){return mt(b("String"),[t])}function ht(t,o){return M(o)?at(t,o):r(t,wt(o))}function U(t){return st(b("Boolean"),[t])}function k(t){return M(t)?t:ut(b("Number"),[t])}function w(t,o){return M(t)&&M(o)?k(t)===k(o):L(b("Object"),"is",[t,o])}function y(t){let o=Z(),n=t.len,e=t.buf,i=0;for(;;){let a=i;if(a<n){let m=e[a],P=m._0,c=m._1;yt(o,P,c),i=a+1|0;continue}else break}return o}function vt(t){return _(b("Object"),"assign",t)}function F(t){return L(b("Array"),"isArray",[t])?t:_(b("Array"),"from",[t])}function Vt(t,o){return U(t)?o():t}function Et(t){let o;t:{let i=Pt(t,void 0),a;if(i.$tag===1)a=i._0;else{o=i._0;break t}return new z(a)}let e=o._0;return new x(e)}function q(t){vt([g,t]),d.val=pt(b("Map"),[]);let o=b("self");return jt(o,"onmessage",e=>{let i=r(e,"data"),a=r(i,"updates"),m=r(i,"check"),P=Et(()=>{let c=F(_(d.val,"keys",[])),l=c.length,v=0;for(;;){let u=v;if(u<l){let s=c[u],j=!w(s,r(m,"id"));U(Vt(j,()=>!w(s,r(m,"other"))))&&_(d.val,"delete",[s]),v=u+1|0;continue}else break}let V=F(a),H=V.length,E=0;for(;;){let u=E;if(u<H){let s=V[u],j=r(s,"id"),R=r(s,"vertices"),I=r(s,"triangles"),J=d.val;_(J,"set",[j,_(I,"map",[K=>_(K,"map",[Q=>ht(R,Q)])])]),E=u+1|0;continue}else break}return _(b("self"),"postMessage",[y(new f([{_0:"result",_1:Mt(r(r(g,"dependency_0"),"inspectSurfaces"),[_(d.val,"get",[r(m,"id")]),_(d.val,"get",[r(m,"other")]),m])}],1))]),G});if(P.$tag===1){let l=P._0;if(!w(l,G))return l}else{let l=P._0;_(b("self"),"postMessage",[y(new f([{_0:"error",_1:r(l,"message")}],1))])}return N()}),y(new f([],0))}import*as gt from"/geometry/inspect.mjs";q({throwValue(t){throw t},meta:import.meta,dependency_0:gt});

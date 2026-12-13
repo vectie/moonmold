@@ -1,0 +1,10 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "rotateReferencePoint",
+    "composeReferenceRotations",
+    "referenceRotationFromMatrix"
+  ],
+  "imports": [],
+  "dynamic": {}
+}

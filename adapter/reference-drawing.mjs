@@ -1,181 +1,56 @@
-import { composeReferenceLayout } from './reference-layout.mjs';
-
-const xml = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&apos;');
-const labelNumber = value => Number(value.toPrecision(9)).toString();
-const sheetNumber = value => Number(value.toFixed(6)).toString();
-const colors = ['#146b82', '#a7461b', '#5d3a92', '#287448', '#9a335f', '#756016', '#2459ad', '#935328', '#77588a', '#38716d', '#963745', '#586823', '#4e5c91', '#77572d', '#86527c', '#4c6c53'];
-const viewSpecs = [
-  { id: 'top', name: 'Top · looking from +Z', axes: [0, 1], direction: [0, 0, -1] },
-  { id: 'front', name: 'Front · looking from −Y', axes: [0, 2], direction: [0, 1, 0] },
-  { id: 'right', name: 'Right · looking from +X', axes: [1, 2], direction: [-1, 0, 0] },
-];
-const axisNames = ['X', 'Y', 'Z'];
-
-// Triangulation edges are deduplicated only by vertex-index pair within an
-// instance. Coincident/disconnected geometry and distinct instances stay distinct.
-export function referenceWireframe(composed, part) {
-  const seen = new Set(), used = new Set(), edges = [];
-  for (const face of composed.triangles.slice(part.triangle_range.start, part.triangle_range.start + part.triangle_range.count)) {
-    for (let i = 0; i < 3; i++) {
-      const a = face[i], b = face[(i + 1) % 3];
-      used.add(a); used.add(b);
-      const key = `${Math.min(a, b)}:${Math.max(a, b)}`;
-      if (!seen.has(key)) { seen.add(key); edges.push([a, b]); }
-    }
-  }
-  const orphanIndices = [];
-  for (let i = part.vertex_range.start; i < part.vertex_range.start + part.vertex_range.count; i++) if (!used.has(i)) orphanIndices.push(i);
-  return { edges, orphanIndices };
-}
-
-// Recompose embedded originals through the existing editor, so units, selected
-// OBJ parts/GLB nodes and applied transforms have exactly one implementation.
-export function drawReferenceLayout(layout) {
-  return drawComposedReferenceLayout(composeReferenceLayout(layout));
-}
-
-// Shared renderer; the HTTP boundary never accepts precomputed geometry.
-export function drawComposedReferenceLayout(composed, dimensionReport = null) {
-  const center = composed.bounds.min.map((n, i) => n + composed.bounds.size[i] / 2);
-  const scale = 280 / Math.max(...composed.bounds.size, 1e-12);
-  const wires = composed.parts.map(part => referenceWireframe(composed, part));
-  const views = viewSpecs.map((spec, i) => ({
-    id: spec.id, title: spec.name, projected_axes: spec.axes.map(a => axisNames[a].toLowerCase()),
-    viewing_direction: spec.direction, positive_axes: 'first right, second up',
-    bounds_uv_mm: { min: spec.axes.map(a => composed.bounds.min[a]), max: spec.axes.map(a => composed.bounds.max[a]), size: spec.axes.map(a => composed.bounds.size[a]) },
-    sheet_center: [240 + i * 470, 370], center_uv_mm: spec.axes.map(a => center[a]),
-    sheet_units_per_mm: scale,
-  }));
-  const parts = composed.parts.map((part, i) => ({
-    id: part.id, color: colors[i], source_name: part.source_name, source_format: part.source_format,
-    source_units: part.source_units, source_sha256: part.source_sha256,
-    ...(part.source_encoding ? { source_encoding: part.source_encoding } : {}),
-    ...(part.selection ? { selection: part.selection } : {}),
-    ...(part.glb_nodes ? { glb_nodes: part.glb_nodes, glb_scene_index: part.glb_scene_index, coordinate_mapping: part.coordinate_mapping } : {}),
-    transform: part.transform, bounds: part.bounds, source_losses: part.losses,
-    vertex_count: part.vertex_range.count, triangle_count: part.triangle_range.count,
-    unique_index_edge_count: wires[i].edges.length, unreferenced_vertex_count: wires[i].orphanIndices.length,
-  }));
-  const report = {
-    contract_id: 'moonmold.reference-layout-drawing.v1', name: composed.name,
-    representation: 'reference-layout-orthographic-drawing', layout_sha256: composed.layout_sha256,
-    geometry_sha256: composed.geometry_sha256, units: 'mm', coordinate_frame: 'right-handed XYZ; Z up',
-    bounds: composed.bounds, instance_count: parts.length, vertex_count: composed.vertex_count,
-    triangle_count: composed.triangle_count, views, parts,
-    backend: 'deterministic reference projection; no Blender execution',
-    scale_policy: 'Common auto-fitted scale across the three views; not a print-scale template',
-    edge_policy: 'All triangle edges, including hidden edges and triangulation diagonals; repeated index edges merge within each instance only; unreferenced vertices appear as dots',
-    dimension_policy: 'Overall world-axis bounds over all retained vertices; numeric labels rounded to 9 significant digits, exact doubles retained in metadata',
-    losses: ['2D projection removes depth along each viewing direction; overlapping lines are not a visibility or contact result',
-      'SVG paths round fitted sheet coordinates to 6 decimal places; numeric labels are descriptive bounds, not tolerances or design dimensions',
-      'No original source bytes, editable placements or surface/material shading in SVG; keep the editable layout JSON',
-      'Source import losses are retained separately for each instance in metadata'],
-    qualification: 'Unqualified reference drawing. No live Blender, solid, collision, clearance, engineering or manufacturing suitability assessment.',
-    physical_authority: false,
-  };
-  const sheet = dimensionReport ? { ...report, ...dimensionReport } : report;
-  return { ...sheet, exports: { svg: renderDrawing(sheet, composed.vertices, wires) } };
-}
-
-function renderDrawing(report, vertices, wires) {
-  const dimensions = report.dimensions ?? [];
-  const defects = report.defects ?? [];
-  const height = (report.defects ? 100 + defects.reduce((n,e) => n + 48 + 20 * e.uses.length, 0) : 0) + 825 + 62 * report.parts.length + (dimensions.length ? 94 + dimensions.length * 74 : 0);
-  const text = (x, y, value, size = 14, extra = '') => `<text x="${x}" y="${y}" font-size="${size}"${extra}>${xml(value)}</text>`;
-  const panels = report.views.map((view, index) => {
-    const axes = viewSpecs[index].axes, x = 20 + 470 * index;
-    const project = point => [view.sheet_center[0] + (point[axes[0]] - view.center_uv_mm[0]) * view.sheet_units_per_mm,
-      view.sheet_center[1] - (point[axes[1]] - view.center_uv_mm[1]) * view.sheet_units_per_mm];
-    const [minU, minV] = view.bounds_uv_mm.min, [maxU, maxV] = view.bounds_uv_mm.max;
-    const left = view.sheet_center[0] - view.bounds_uv_mm.size[0] * view.sheet_units_per_mm / 2;
-    const right = view.sheet_center[0] + view.bounds_uv_mm.size[0] * view.sheet_units_per_mm / 2;
-    const top = view.sheet_center[1] - view.bounds_uv_mm.size[1] * view.sheet_units_per_mm / 2;
-    const bottom = view.sheet_center[1] + view.bounds_uv_mm.size[1] * view.sheet_units_per_mm / 2;
-    const drawings = report.parts.map((part, p) => {
-      const path = wires[p].edges.map(([a, b]) => `M${project(vertices[a]).map(sheetNumber).join(' ')}L${project(vertices[b]).map(sheetNumber).join(' ')}`).join('');
-      const dots = wires[p].orphanIndices.map(i => { const [cx, cy] = project(vertices[i]); return `<circle cx="${sheetNumber(cx)}" cy="${sheetNumber(cy)}" r="2"/>`; }).join('');
-      return `<g data-instance-id="${xml(part.id)}" stroke="${part.color}" fill="${part.color}"><title>${xml(part.id)}</title><path data-edge-count="${wires[p].edges.length}" d="${path}" fill="none" stroke-width="1.2"/>${dots}</g>`;
-    }).join('\n');
-    const defectMarks = defects.map(edge => {
-      const [a,b] = edge.coordinates_mm.map(project);
-      const color = { boundary: '#bd3a00', nonmanifold: '#a000b8', inconsistent: '#0066bb' }[edge.kind];
-      return `<g data-defect-id="${edge.id}" stroke="${color}" fill="${color}"><title>${xml(`${edge.id} ${edge.kind} · ${report.instance_id}`)}</title><path d="M${a.map(sheetNumber).join(' ')}L${b.map(sheetNumber).join(' ')}" stroke-width="3" fill="none"/>${text(sheetNumber((a[0]+b[0])/2+5),sheetNumber((a[1]+b[1])/2-5),edge.id,11,' stroke="none"')}</g>`;
-    }).join('');
-    const annotations = dimensions.map((dimension, d) => {
-      const ends = [dimension.endpoint_a, dimension.endpoint_b].map(endpoint => project(endpoint.coordinates_mm));
-      const [a, b] = ends;
-      return `<g data-named-dimension="${dimension.id}" stroke="#ad1766" fill="#ad1766">
-<path d="M${a.map(sheetNumber).join(' ')}L${b.map(sheetNumber).join(' ')}" stroke-width="2" stroke-dasharray="5 3" fill="none"/>
-${ends.map(([cx,cy],i) => `<circle cx="${sheetNumber(cx)}" cy="${sheetNumber(cy)}" r="4" fill="white" stroke-width="2"/>${text(sheetNumber(cx + 6), sheetNumber(cy + (i ? 15 : -8)), `${dimension.id}${i ? 'B' : 'A'}`, 11, ' stroke="none"')}`).join('')}
-</g>`;
-    }).join('\n');
-    return `<g id="view-${view.id}" data-axes="${view.projected_axes.join(',')}">
-<rect x="${x}" y="155" width="440" height="480" rx="8" fill="#f8fafb" stroke="#c7d3da"/>
-${text(x + 16, 184, view.title, 18)}
-${text(x + 16, 209, `+${view.projected_axes[0].toUpperCase()} right · +${view.projected_axes[1].toUpperCase()} up`, 13)}
-${drawings}${annotations}${defectMarks}
+// Generated from ui/rabbita-moonmold/browser/adapter_reference_drawing by moon run build-browser.mbtx
+function l(o,_){this.buf=o,this.len=_}var ne=(o,_)=>o%_;function oe(o){this.val=o}var ee=()=>globalThis,Wn=(o,_)=>o[_],_e=(o,_,m)=>{o[_]=m},yn=(o,_)=>o(..._),Kn=(o,_,m)=>o[_](...m),se=(o,_)=>new o(..._),ce=()=>new Object,ae=()=>null,ie=()=>{},pe=o=>Object.is(o,null),Qn=o=>Object.is(o,void 0),vn=o=>Object.is(typeof o,"number"),Hn=o=>Object.is(typeof o,"string");function $e(o){this.val=o}var b=St(rt()),re=ee(),to=St(rt()),j=St(rt()),tt=St(rt()),Yn=St(rt()),no=St(rt()),me=xe(),le=me,oo=d(new l([],0));function de(o,_){return ne(o,_)}function St(o){return new oe(o)}function ue(o,_){return Wn(o,_)}function be(o,_){return Wn(o,_)}function fe(o,_){return yn(o,_)}function ge(o,_){return yn(o,_)}function he(o,_){return yn(o,_)}function ve(o,_){return yn(o,_)}function ye(o,_,m){return Kn(o,_,m)}function eo(o,_,m){return Kn(o,_,m)}function we(o,_){return se(o,_)}function Me(){return ie()}function je(o,_,m){_e(o,_,m)}function xe(){return ae()}function t(o,_){return ue(o,_)}function w(o){return t(re,o)}function rt(){return Me()}function _o(o){return!pe(o)&&!Qn(o)}function R(o,_){return _o(o)?t(o,_):rt()}function e(o,_,m){return ye(o,_,m)}function s(o,_){return fe(o,_)}function In(o,_){return we(o,_)}function n(o){return ge(w("String"),[o])}function i(o,_){return vn(_)?be(o,_):t(o,n(_))}function f(o){return ve(w("Boolean"),[o])}function p(o){return vn(o)?o:he(w("Number"),[o])}function Pe(o,_){return vn(o)&&vn(_)?p(o)===p(_):eo(w("Object"),"is",[o,_])}function a(o,_){return Hn(o)||Hn(_)?`${n(o)}${n(_)}`:p(o)+p(_)}function d(o){let _=ce(),m=o.len,M=o.buf,k=0;for(;;){let P=k;if(P<m){let L=M[P],z=L._0,Z=L._1;je(_,z,Z),k=P+1|0;continue}else break}return _}function hn(o){return e(w("Object"),"assign",o)}function Ve(o){return eo(w("Array"),"isArray",[o])?o:e(w("Array"),"from",[o])}function Fe(o){return e(o,"flat",[])}function Jn(o,_){return _o(o)?o:_()}function Xn(o,_){return Qn(o)?_():o}function $t(o,_){return p(t(o,_))}function so(o,_){let m=In(w("Set"),[]),M=In(w("Set"),[]),k=[],P=Ve(e(t(o,"triangles"),"slice",[t(t(_,"triangle_range"),"start"),a(t(t(_,"triangle_range"),"start"),t(t(_,"triangle_range"),"count"))])),L=P.length,z=0;for(;;){let h=z;if(h<L){let nt=P[h],$=0;for(;;){let S=$,Ot=p(S)<3;if(f(Ot)){let B=i(nt,S),Mt=de(p(a(S,1)),3),U=i(nt,Mt);e(M,"add",[B]),e(M,"add",[U]);let jt=`${n(e(w("Math"),"min",[B,U]))}:${n(e(w("Math"),"max",[B,U]))}`,xt=!f(e(m,"has",[jt]));f(xt)&&(e(m,"add",[jt]),e(k,"push",[[B,U]])),$=p(S)+1;continue}else break}z=h+1|0;continue}else break}let Z=[],N=t(t(_,"vertex_range"),"start");for(;;){let h=N,nt=p(h)<p(a(t(t(_,"vertex_range"),"start"),t(t(_,"vertex_range"),"count")));if(f(nt)){let $=!f(e(M,"has",[h]));f($)&&e(Z,"push",[h]),N=p(h)+1;continue}else break}return d(new l([{_0:"edges",_1:k},{_0:"orphanIndices",_1:Z}],2))}function Re(o,_,m){let M=Jn(t(o,"dimensions"),()=>[]),k=Jn(t(o,"defects"),()=>[]),P;f(t(o,"defects"))?P=a(100,e(k,"reduce",[(A,V)=>{let x=a(A,48),u=20*$t(t(V,"uses"),"length");return a(x,u)},0])):P=0;let L=a(P,825),z=62*$t(t(o,"parts"),"length"),Z=a(L,z),N;if(f(t(M,"length"))){let c=$t(M,"length")*74;N=a(94,c)}else N=0;let h=a(Z,N),$=(c,A,V,x,u)=>{let Y=Xn(x,()=>14),F=Xn(u,()=>"");return`<text x="${n(c)}" y="${n(A)}" font-size="${n(Y)}"${n(F)}>${n(s(tt.val,[V]))}</text>`},S=t(o,"views"),B=e(S,"map",[(c,A)=>{let V=t(i(Yn.val,A),"axes"),x=470*p(A),u=a(20,x),F=g=>{let K=i(t(c,"sheet_center"),0),Q=(p(i(g,i(V,0)))-p(i(t(c,"center_uv_mm"),0)))*p(t(c,"sheet_units_per_mm")),vt=a(K,Q),at=p(i(t(c,"sheet_center"),1))-(p(i(g,i(V,1)))-p(i(t(c,"center_uv_mm"),1)))*p(t(c,"sheet_units_per_mm"));return[vt,at]},O=t(t(c,"bounds_uv_mm"),"min"),q=R(O,"0"),E=R(O,"1"),v=t(t(c,"bounds_uv_mm"),"max"),H=R(v,"0"),ut=R(v,"1"),_t=p(i(t(c,"sheet_center"),0))-p(i(t(t(c,"bounds_uv_mm"),"size"),0))*p(t(c,"sheet_units_per_mm"))/2,bt=i(t(c,"sheet_center"),0),st=p(i(t(t(c,"bounds_uv_mm"),"size"),0))*p(t(c,"sheet_units_per_mm"))/2,T=a(bt,st),C=p(i(t(c,"sheet_center"),1))-p(i(t(t(c,"bounds_uv_mm"),"size"),1))*p(t(c,"sheet_units_per_mm"))/2,Vt=i(t(c,"sheet_center"),1),ct=p(i(t(t(c,"bounds_uv_mm"),"size"),1))*p(t(c,"sheet_units_per_mm"))/2,ft=a(Vt,ct),I=t(o,"parts"),G=e(I,"map",[(g,K)=>{let Q=t(i(m,K),"edges"),at=e(Q,"map",[it=>{let yt=R(it,"0"),wt=R(it,"1"),Et=e(s(F,[i(_,yt)]),"map",[b.val]),pt=n(e(Et,"join",[" "])),Gt=e(s(F,[i(_,wt)]),"map",[b.val]);return`M${pt}L${n(e(Gt,"join",[" "]))}`}]),un=e(at,"join",[""]),Ht=t(i(m,K),"orphanIndices"),It=e(Ht,"map",[it=>{let yt=s(F,[i(_,it)]),wt=R(yt,"0"),Et=R(yt,"1");return`<circle cx="${n(s(b.val,[wt]))}" cy="${n(s(b.val,[Et]))}" r="2"/>`}]),Jt=e(It,"join",[""]);return`<g data-instance-id="${n(s(tt.val,[t(g,"id")]))}" stroke="${n(t(g,"color"))}" fill="${n(t(g,"color"))}"><title>${n(s(tt.val,[t(g,"id")]))}</title><path data-edge-count="${n(t(t(i(m,K),"edges"),"length"))}" d="${n(un)}" fill="none" stroke-width="1.2"/>${n(Jt)}</g>`}]),J=e(G,"join",[`
+`]),qt=e(k,"map",[g=>{let K=e(t(g,"coordinates_mm"),"map",[F]),Q=R(K,"0"),vt=R(K,"1"),dn={_0:"boundary",_1:"#bd3a00"},Ht={_0:"nonmanifold",_1:"#a000b8"},bn="#0066bb",It=i(d(new l([dn,Ht,{_0:"inconsistent",_1:bn}],3)),t(g,"kind")),fn=n(t(g,"id")),Jt=n(It),Ln=n(It),it=tt.val,yt=`${n(t(g,"id"))} ${n(t(g,"kind"))} · ${n(t(o,"instance_id"))}`,wt=n(s(it,[yt])),Et=e(Q,"map",[b.val]),pt=n(e(Et,"join",[" "])),Gt=e(vt,"map",[b.val]),Wt=n(e(Gt,"join",[" "])),Nn=b.val,Bn=p(a(i(Q,0),i(vt,0)))/2,Dn=s(Nn,[a(Bn,5)]),Tn=b.val,Zn=p(a(i(Q,1),i(vt,1)))/2-5,Kt=s(Tn,[Zn]),Un=t(g,"id");return`<g data-defect-id="${fn}" stroke="${Jt}" fill="${Ln}"><title>${wt}</title><path d="M${pt}L${Wt}" stroke-width="3" fill="none"/>${n(s($,[Dn,Kt,Un,11,' stroke="none"']))}</g>`}]),gt=e(qt,"join",[""]),On=e(M,"map",[(g,K)=>{let Q=[t(g,"endpoint_a"),t(g,"endpoint_b")],at=e(Q,"map",[pt=>s(F,[t(pt,"coordinates_mm")])]),dn=R(at,"0"),un=R(at,"1"),Ht=n(t(g,"id")),bn=e(dn,"map",[b.val]),fn=n(e(bn,"join",[" "])),Jt=e(un,"map",[b.val]),it=n(e(Jt,"join",[" "])),wt=e(at,"map",[(pt,Gt)=>{let gn=R(pt,"0"),Wt=R(pt,"1"),Nn=n(s(b.val,[gn])),Bn=n(s(b.val,[Wt])),Dn=s(b.val,[a(gn,6)]),Tn=s(b.val,[a(Wt,f(Gt)?15:-8)]),Zn=n(t(g,"id")),Kt;f(Gt)?Kt="B":Kt="A";let Un=`${Zn}${n(Kt)}`;return`<circle cx="${Nn}" cy="${Bn}" r="4" fill="white" stroke-width="2"/>${n(s($,[Dn,Tn,Un,11,' stroke="none"']))}`}]);return`<g data-named-dimension="${Ht}" stroke="#ad1766" fill="#ad1766">
+<path d="M${fn}L${it}" stroke-width="2" stroke-dasharray="5 3" fill="none"/>
+${n(e(wt,"join",[""]))}
+</g>`}]),ht=e(On,"join",[`
+`]),kt=n(t(c,"id")),At=t(c,"projected_axes"),W=n(e(At,"join",[","])),Cn=n(u),ro=n(s($,[a(u,16),184,t(c,"title"),18])),mo=a(u,16),lo=`+${n(e(i(t(c,"projected_axes"),0),"toUpperCase",[]))} right · +${n(e(i(t(c,"projected_axes"),1),"toUpperCase",[]))} up`,uo=n(s($,[mo,209,lo,13])),bo=n(J),fo=n(ht),go=n(gt),ho=n(i(t(c,"projected_axes"),0)),vo=n(s(b.val,[_t])),yo=n(s(b.val,[_t])),wo=n(s(b.val,[T])),Mo=n(s(b.val,[T])),jo=n(i(t(c,"projected_axes"),1)),xo=n(a(u,30)),Po=n(s(b.val,[C])),Vo=n(a(u,42)),Fo=n(a(u,36)),Ro=n(s(b.val,[C])),ko=n(s(b.val,[ft])),Ao=n(a(u,30)),Eo=n(s(b.val,[ft])),Go=n(a(u,42)),So=i(t(c,"sheet_center"),0),Oo=n(e(i(t(c,"projected_axes"),0),"toUpperCase",[])),Co=j.val,Lo=p(H)-p(q),zo=`${Oo} span ${n(s(Co,[Lo]))} mm`,No=n(s($,[So,567,zo,14,' text-anchor="middle"'])),Bo=a(u,20),Do=n(e(i(t(c,"projected_axes"),1),"toUpperCase",[])),To=j.val,Zo=p(ut)-p(E),Uo=`${Do} span ${n(s(To,[Zo]))} mm`,Xo=` text-anchor="middle" transform="rotate(-90 ${n(a(u,20))} 370)"`,Yo=n(s($,[Bo,370,Uo,14,Xo])),qo=a(u,16),Ho=`${n(e(i(t(c,"projected_axes"),0),"toUpperCase",[]))}: ${n(s(j.val,[q]))} to ${n(s(j.val,[H]))} mm`,Io=n(s($,[qo,597,Ho,12])),Jo=a(u,16),Wo=`${n(e(i(t(c,"projected_axes"),1),"toUpperCase",[]))}: ${n(s(j.val,[E]))} to ${n(s(j.val,[ut]))} mm`;return`<g id="view-${kt}" data-axes="${W}">
+<rect x="${Cn}" y="155" width="440" height="480" rx="8" fill="#f8fafb" stroke="#c7d3da"/>
+${ro}
+${uo}
+${bo}${fo}${go}
 <g stroke="#637681" stroke-width="1" fill="none">
-<path data-dimension="${view.projected_axes[0]}" d="M${sheetNumber(left)} 539V551M${sheetNumber(left)} 545H${sheetNumber(right)}M${sheetNumber(right)} 539V551"/>
-<path data-dimension="${view.projected_axes[1]}" d="M${x + 30} ${sheetNumber(top)}H${x + 42}M${x + 36} ${sheetNumber(top)}V${sheetNumber(bottom)}M${x + 30} ${sheetNumber(bottom)}H${x + 42}"/>
+<path data-dimension="${ho}" d="M${vo} 539V551M${yo} 545H${wo}M${Mo} 539V551"/>
+<path data-dimension="${jo}" d="M${xo} ${Po}H${Vo}M${Fo} ${Ro}V${ko}M${Ao} ${Eo}H${Go}"/>
 </g>
-${text(view.sheet_center[0], 567, `${view.projected_axes[0].toUpperCase()} span ${labelNumber(maxU - minU)} mm`, 14, ' text-anchor="middle"')}
-${text(x + 20, 370, `${view.projected_axes[1].toUpperCase()} span ${labelNumber(maxV - minV)} mm`, 14, ` text-anchor="middle" transform="rotate(-90 ${x + 20} 370)"`)}
-${text(x + 16, 597, `${view.projected_axes[0].toUpperCase()}: ${labelNumber(minU)} to ${labelNumber(maxU)} mm`, 12)}
-${text(x + 16, 619, `${view.projected_axes[1].toUpperCase()}: ${labelNumber(minV)} to ${labelNumber(maxV)} mm`, 12)}
-</g>`;
-  }).join('\n');
-  const legend = report.parts.map((part, i) => {
-    const y = 731 + i * 62;
-    const title = `${i + 1}. ${part.id} · ${part.source_format.toUpperCase()} (${part.source_units}) · XYZ ${part.bounds.size.map(labelNumber).join(' × ')} mm`;
-    return `<g data-legend-instance="${xml(part.id)}"><rect x="24" y="${y - 12}" width="12" height="12" fill="${part.color}"/>
-${text(46, y, title, 13, title.length > 160 ? ' textLength="1345" lengthAdjust="spacingAndGlyphs"' : '')}
-${text(46, y + 20, `Source SHA-256: ${part.source_sha256}`, 12)}
-${text(46, y + 38, `${part.unique_index_edge_count} index edges · ${part.unreferenced_vertex_count} unreferenced vertex dots · ${part.source_losses.length} source-loss notes in metadata`, 12)}
-</g>`;
-  }).join('\n');
-  const footer = 741 + report.parts.length * 62;
-  const dimensionLedger = dimensions.length ? `
-${text(24, footer + 87, 'NAMED VERTEX DIMENSIONS · true 3D distance; dashed view lines are projections', 18)}
-${text(24, footer + 110, 'Markers can overlap or coincide. Values below describe selected points only, not minimum separation or tolerances.', 13)}
-${dimensions.map((dimension, i) => {
-    const y = footer + 140 + i * 74;
-    const endpoint = value => `${value.instance_id}[${value.vertex_index}]`;
-    const title = `${dimension.id}. ${dimension.name} · 3D distance ${labelNumber(dimension.distance_mm)} mm`;
-    return `<g data-dimension-row="${dimension.id}">${text(24, y, title, 15, title.length > 125 ? ' textLength="1360" lengthAdjust="spacingAndGlyphs"' : '')}
-${text(24, y + 22, `A ${endpoint(dimension.endpoint_a)} → B ${endpoint(dimension.endpoint_b)} · signed B − A: X ${labelNumber(dimension.delta_b_minus_a_mm.x)}, Y ${labelNumber(dimension.delta_b_minus_a_mm.y)}, Z ${labelNumber(dimension.delta_b_minus_a_mm.z)} mm`, 12, (endpoint(dimension.endpoint_a).length + endpoint(dimension.endpoint_b).length) > 110 ? ' textLength="1320" lengthAdjust="spacingAndGlyphs"' : '')}
-${text(24, y + 42, `A XYZ ${dimension.endpoint_a.coordinates_mm.map(labelNumber).join(', ')} · B XYZ ${dimension.endpoint_b.coordinates_mm.map(labelNumber).join(', ')} mm`, 12)}
-</g>`;
-  }).join('\n')}
-${text(24, height - 18, `Dimension set SHA-256: ${report.dimension_set_sha256} · save the companion JSON and editable layout`, 12)}
-` : '';
-  let defectY = footer + 100;
-  const defectLedger = report.defects ? text(24, defectY - 22, `DEFECT EDGE LOCATORS · ${report.instance_id} · ${defects.length} observed edges`, 17) +
-    defects.map(edge => {
-      const y = defectY; defectY += 48 + 20 * edge.uses.length;
-      return text(24,y,`${edge.id} ${edge.kind} · placed XYZ endpoints: ${edge.coordinates_mm.map(p=>p.map(labelNumber).join(', ')).join(' → ')} mm`,12) + edge.uses.map((use,i)=> {
-        const l = use.source_locator;
-        return text(24,y+20+i*20,l.kind === 'original-obj' ? `Triangle ${use.triangle_index} · original OBJ face ${l.face_index}, line ${l.line}, vertex numbers ${l.obj_vertex_numbers.join(' → ')} (one-based)` : `Retained triangle ${use.triangle_index}, vertices ${use.local_vertex_indices.join(' → ')} (zero-based); original face mapping unavailable`,12);
-      }).join('');
-    }).join('') + text(24, height - 18, 'Exact-coordinate incidence only; no tolerance welding or repair. Original source SHA and locators are embedded in metadata.',12) : '';
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="${height}" viewBox="0 0 1440 ${height}" role="img" aria-labelledby="drawing-title drawing-description">
-<title id="drawing-title">${xml(`${report.name} · three-view reference drawing`)}</title>
-<desc id="drawing-description">${xml(`${report.scale_policy}. ${report.edge_policy}. ${report.qualification}`)}</desc>
-<metadata>${xml(JSON.stringify(report))}</metadata>
-<rect width="1440" height="${height}" fill="white"/>
+${No}
+${Yo}
+${Io}
+${n(s($,[Jo,619,Wo,12]))}
+</g>`}]),U=e(B,"join",[`
+`]),mt=t(o,"parts"),xt=e(mt,"map",[(c,A)=>{let V=p(A)*62,x=a(731,V),u=n(a(A,1)),Y=n(t(c,"id")),F=n(e(t(c,"source_format"),"toUpperCase",[])),O=n(t(c,"source_units")),q=e(t(t(c,"bounds"),"size"),"map",[j.val]),H=`${u}. ${Y} · ${F} (${O}) · XYZ ${n(e(q,"join",[" × "]))} mm`,ut=n(s(tt.val,[t(c,"id")])),y=p(x)-12,_t=n(y),bt=n(t(c,"color")),st,T=$t(H,"length")>160;f(T)?st=' textLength="1345" lengthAdjust="spacingAndGlyphs"':st="";let an=n(s($,[46,x,H,13,st])),C=a(x,20),Vt=`Source SHA-256: ${n(t(c,"source_sha256"))}`,ct=n(s($,[46,C,Vt,12])),ft=a(x,38),I=`${n(t(c,"unique_index_edge_count"))} index edges · ${n(t(c,"unreferenced_vertex_count"))} unreferenced vertex dots · ${n(t(t(c,"source_losses"),"length"))} source-loss notes in metadata`;return`<g data-legend-instance="${ut}"><rect x="24" y="${_t}" width="12" height="12" fill="${bt}"/>
+${an}
+${ct}
+${n(s($,[46,ft,I,12]))}
+</g>`}]),Qt=e(xt,"join",[`
+`]),Lt=$t(t(o,"parts"),"length")*62,D=a(741,Lt),lt;if(f(t(M,"length"))){let c=a(D,87),V=n(s($,[24,c,"NAMED VERTEX DIMENSIONS · true 3D distance; dashed view lines are projections",18])),x=a(D,110),Y=n(s($,[24,x,"Markers can overlap or coincide. Values below describe selected points only, not minimum separation or tolerances.",13])),O=e(M,"map",[(y,_t)=>{let bt=a(D,140),st=p(_t)*74,T=a(bt,st),C=W=>`${n(t(W,"instance_id"))}[${n(t(W,"vertex_index"))}]`,ct=`${n(t(y,"id"))}. ${n(t(y,"name"))} · 3D distance ${n(s(j.val,[t(y,"distance_mm")]))} mm`,ft=n(t(y,"id")),I,pn=$t(ct,"length")>125;f(pn)?I=' textLength="1360" lengthAdjust="spacingAndGlyphs"':I="";let G=n(s($,[24,T,ct,15,I])),Ft=a(T,22),J=`A ${n(s(C,[t(y,"endpoint_a")]))} → B ${n(s(C,[t(y,"endpoint_b")]))} · signed B − A: X ${n(s(j.val,[t(t(y,"delta_b_minus_a_mm"),"x")]))}, Y ${n(s(j.val,[t(t(y,"delta_b_minus_a_mm"),"y")]))}, Z ${n(s(j.val,[t(t(y,"delta_b_minus_a_mm"),"z")]))} mm`,Rt,qt=p(a(t(s(C,[t(y,"endpoint_a")]),"length"),t(s(C,[t(y,"endpoint_b")]),"length")))>110;f(qt)?Rt=' textLength="1320" lengthAdjust="spacingAndGlyphs"':Rt="";let $n=n(s($,[24,Ft,J,12,Rt])),gt=a(T,42),rn=e(t(t(y,"endpoint_a"),"coordinates_mm"),"map",[j.val]),mn=n(e(rn,"join",[", "])),ht=e(t(t(y,"endpoint_b"),"coordinates_mm"),"map",[j.val]),At=`A XYZ ${mn} · B XYZ ${n(e(ht,"join",[", "]))} mm`;return`<g data-dimension-row="${ft}">${G}
+${$n}
+${n(s($,[24,gt,At,12]))}
+</g>`}]),E=n(e(O,"join",[`
+`])),v=p(h)-18,H=`Dimension set SHA-256: ${n(t(o,"dimension_set_sha256"))} · save the companion JSON and editable layout`;lt=`
+${V}
+${Y}
+${E}
+${n(s($,[24,v,H,12]))}
+`}else lt="";let ot=new $e(a(D,100)),dt;if(f(t(o,"defects"))){let c=p(ot.val)-22,A=`DEFECT EDGE LOCATORS · ${n(t(o,"instance_id"))} · ${n(t(k,"length"))} observed edges`,V=s($,[24,c,A,17]),u=e(k,"map",[E=>{let v=ot.val,H=ot.val,ut=20*$t(t(E,"uses"),"length");ot.val=a(H,a(48,ut)),ot.val;let y=n(t(E,"id")),_t=n(t(E,"kind")),bt=t(E,"coordinates_mm"),T=e(bt,"map",[G=>{let Ft=e(G,"map",[j.val]);return e(Ft,"join",[", "])}]),C=`${y} ${_t} · placed XYZ endpoints: ${n(e(T,"join",[" → "]))} mm`,Vt=s($,[24,v,C,12]),ct=t(E,"uses"),I=e(ct,"map",[(G,Ft)=>{let J=t(G,"source_locator"),Rt=a(v,20),qt=p(Ft)*20,$n=a(Rt,qt),gt,rn=t(J,"kind"),mn=Pe(rn,"original-obj");if(f(mn)){let ht=n(t(G,"triangle_index")),kt=n(t(J,"face_index")),At=n(t(J,"line")),ln=t(J,"obj_vertex_numbers");gt=`Triangle ${ht} · original OBJ face ${kt}, line ${At}, vertex numbers ${n(e(ln,"join",[" → "]))} (one-based)`}else{let ht=n(t(G,"triangle_index")),kt=t(G,"local_vertex_indices");gt=`Retained triangle ${ht}, vertices ${n(e(kt,"join",[" → "]))} (zero-based); original face mapping unavailable`}return s($,[24,$n,gt,12])}]);return a(Vt,e(I,"join",[""]))}]),F=a(V,e(u,"join",[""])),O=p(h)-18;dt=a(F,s($,[24,O,"Exact-coordinate incidence only; no tolerance welding or repair. Original source SHA and locators are embedded in metadata.",12]))}else dt="";let wn=n(h),zt=n(h),Nt=tt.val,Bt=`${n(t(o,"name"))} · three-view reference drawing`,Dt=n(s(Nt,[Bt])),Tt=tt.val,X=`${n(t(o,"scale_policy"))}. ${n(t(o,"edge_policy"))}. ${n(t(o,"qualification"))}`,Zt=n(s(Tt,[X])),Mn=n(s(tt.val,[e(w("JSON"),"stringify",[o])])),tn=n(h),nn=`${n(t(o,"name"))} · reference drawing`,Pt,jn=$t(t(o,"name"),"length")>70;f(jn)?Pt=' textLength="1360" lengthAdjust="spacingAndGlyphs"':Pt="";let Ut=n(s($,[24,38,nn,23,Pt])),xn=e(t(t(o,"bounds"),"size"),"map",[j.val]),on=`XYZ spans ${n(e(xn,"join",[" × "]))} mm · ${n(t(o,"instance_count"))} instances · Z up · common auto-fit; NOT a print-scale template`,Vn=n(s($,[24,66,on,15])),Fn=`Layout SHA-256: ${n(t(o,"layout_sha256"))}`,en=n(s($,[24,92,Fn,12])),_n=`Geometry SHA-256: ${n(t(o,"geometry_sha256"))}`,sn=n(s($,[24,113,_n,12])),cn=n(s($,[24,136,"Reference projection only; no Blender execution. Save the editable layout JSON with this drawing.",13])),r=n(U),Xt=n(s($,[24,663,"All triangle edges are shown, including hidden edges and diagonals. Dots mark retained vertices without faces.",14])),Yt;f(t(M,"length"))?Yt="Overall spans describe world-axis bounds. Named vertex observations are in the ledger; neither defines tolerances or physical suitability.":Yt="Dimensions describe world-axis bounds, not surface distances, tolerances, collision checks or fabrication instructions.";let kn=n(s($,[24,686,Yt,14])),An=n(s($,[24,712,"PLACED REFERENCES · original source identities",13])),En=n(Qt),Gn=n(s($,[24,D,"Projection discards depth; colors identify instances, not source materials. Overlapping lines do not prove contact.",14])),Sn=a(D,24);return`<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="${wn}" viewBox="0 0 1440 ${zt}" role="img" aria-labelledby="drawing-title drawing-description">
+<title id="drawing-title">${Dt}</title>
+<desc id="drawing-description">${Zt}</desc>
+<metadata>${Mn}</metadata>
+<rect width="1440" height="${tn}" fill="white"/>
 <g fill="#18313e" font-family="sans-serif">
-${text(24, 38, `${report.name} · reference drawing`, 23, report.name.length > 70 ? ' textLength="1360" lengthAdjust="spacingAndGlyphs"' : '')}
-${text(24, 66, `XYZ spans ${report.bounds.size.map(labelNumber).join(' × ')} mm · ${report.instance_count} instances · Z up · common auto-fit; NOT a print-scale template`, 15)}
-${text(24, 92, `Layout SHA-256: ${report.layout_sha256}`, 12)}
-${text(24, 113, `Geometry SHA-256: ${report.geometry_sha256}`, 12)}
-${text(24, 136, 'Reference projection only; no Blender execution. Save the editable layout JSON with this drawing.', 13)}
-${panels}
-${text(24, 663, 'All triangle edges are shown, including hidden edges and diagonals. Dots mark retained vertices without faces.', 14)}
-${text(24, 686, dimensions.length ? 'Overall spans describe world-axis bounds. Named vertex observations are in the ledger; neither defines tolerances or physical suitability.' : 'Dimensions describe world-axis bounds, not surface distances, tolerances, collision checks or fabrication instructions.', 14)}
-${text(24, 712, 'PLACED REFERENCES · original source identities', 13)}
-${legend}
-${text(24, footer, 'Projection discards depth; colors identify instances, not source materials. Overlapping lines do not prove contact.', 14)}
-${text(24, footer + 24, 'Labels use 9 significant digits. Exact bounds, transforms, source losses and view mapping are embedded in metadata.', 14)}
-${text(24, footer + 48, report.qualification, 13)}${dimensionLedger}${defectLedger}
-</g></svg>\n`;
-}
+${Ut}
+${Vn}
+${en}
+${sn}
+${cn}
+${r}
+${Xt}
+${kn}
+${An}
+${En}
+${Gn}
+${n(s($,[24,Sn,"Labels use 9 significant digits. Exact bounds, transforms, source losses and view mapping are embedded in metadata.",14]))}
+${n(s($,[24,a(D,48),t(o,"qualification"),13]))}${n(lt)}${n(dt)}
+</g></svg>
+`}function co(o,_){let m=Xn(_,()=>le),M=t(t(o,"bounds"),"min"),P=e(M,"map",[(r,et)=>{let Xt=p(i(t(t(o,"bounds"),"size"),et))/2;return a(r,Xt)}]),L=w("Math"),z=e(w("Array"),"from",[t(t(o,"bounds"),"size")]),N=280/p(e(L,"max",Fe([z,[1e-12]]))),h=t(o,"parts"),$=e(h,"map",[r=>so(o,r)]),S=Yn.val,B=e(S,"map",[(r,et)=>{let Xt={_0:"id",_1:t(r,"id")},Yt={_0:"title",_1:t(r,"name")},kn=t(r,"axes"),An={_0:"projected_axes",_1:e(kn,"map",[v=>e(i(to.val,v),"toLowerCase",[])])},En={_0:"viewing_direction",_1:t(r,"direction")},Gn={_0:"positive_axes",_1:"first right, second up"},Sn=t(r,"axes"),qn={_0:"min",_1:e(Sn,"map",[v=>i(t(t(o,"bounds"),"min"),v)])},c=t(r,"axes"),V={_0:"max",_1:e(c,"map",[v=>i(t(t(o,"bounds"),"max"),v)])},x=t(r,"axes"),u=v=>i(t(t(o,"bounds"),"size"),v),Y={_0:"bounds_uv_mm",_1:d(new l([qn,V,{_0:"size",_1:e(x,"map",[u])}],3))},F=p(et)*470,O={_0:"sheet_center",_1:[a(240,F),370]},q=t(r,"axes"),E=v=>i(P,v);return d(new l([Xt,Yt,An,En,Gn,Y,O,{_0:"center_uv_mm",_1:e(q,"map",[E])},{_0:"sheet_units_per_mm",_1:N}],9))}]),Mt=t(o,"parts"),mt=e(Mt,"map",[(r,et)=>hn([d(new l([{_0:"id",_1:t(r,"id")},{_0:"color",_1:i(no.val,et)},{_0:"source_name",_1:t(r,"source_name")},{_0:"source_format",_1:t(r,"source_format")},{_0:"source_units",_1:t(r,"source_units")},{_0:"source_sha256",_1:t(r,"source_sha256")}],6)),f(t(r,"source_encoding"))?d(new l([{_0:"source_encoding",_1:t(r,"source_encoding")}],1)):d(new l([],0)),d(new l([],0)),f(t(r,"selection"))?d(new l([{_0:"selection",_1:t(r,"selection")}],1)):d(new l([],0)),d(new l([],0)),f(t(r,"glb_nodes"))?d(new l([{_0:"glb_nodes",_1:t(r,"glb_nodes")},{_0:"glb_scene_index",_1:t(r,"glb_scene_index")},{_0:"coordinate_mapping",_1:t(r,"coordinate_mapping")}],3)):d(new l([],0)),d(new l([{_0:"transform",_1:t(r,"transform")},{_0:"bounds",_1:t(r,"bounds")},{_0:"source_losses",_1:t(r,"losses")},{_0:"vertex_count",_1:t(t(r,"vertex_range"),"count")},{_0:"triangle_count",_1:t(t(r,"triangle_range"),"count")},{_0:"unique_index_edge_count",_1:t(t(i($,et),"edges"),"length")},{_0:"unreferenced_vertex_count",_1:t(t(i($,et),"orphanIndices"),"length")}],7))])]),xt={_0:"contract_id",_1:"moonmold.reference-layout-drawing.v1"},Ct={_0:"name",_1:t(o,"name")},Lt={_0:"representation",_1:"reference-layout-orthographic-drawing"},D={_0:"layout_sha256",_1:t(o,"layout_sha256")},lt={_0:"geometry_sha256",_1:t(o,"geometry_sha256")},dt={_0:"units",_1:"mm"},zt={_0:"coordinate_frame",_1:"right-handed XYZ; Z up"},Nt={_0:"bounds",_1:t(o,"bounds")},Bt={_0:"instance_count",_1:t(mt,"length")},Dt={_0:"vertex_count",_1:t(o,"vertex_count")},Tt={_0:"triangle_count",_1:t(o,"triangle_count")},X={_0:"views",_1:B},Zt={_0:"parts",_1:mt},tn={_0:"backend",_1:"deterministic reference projection; no Blender execution"},Pt={_0:"scale_policy",_1:"Common auto-fitted scale across the three views; not a print-scale template"},Ut={_0:"edge_policy",_1:"All triangle edges, including hidden edges and triangulation diagonals; repeated index edges merge within each instance only; unreferenced vertices appear as dots"},Pn={_0:"dimension_policy",_1:"Overall world-axis bounds over all retained vertices; numeric labels rounded to 9 significant digits, exact doubles retained in metadata"},_n={_0:"losses",_1:["2D projection removes depth along each viewing direction; overlapping lines are not a visibility or contact result","SVG paths round fitted sheet coordinates to 6 decimal places; numeric labels are descriptive bounds, not tolerances or design dimensions","No original source bytes, editable placements or surface/material shading in SVG; keep the editable layout JSON","Source import losses are retained separately for each instance in metadata"]},sn="Unqualified reference drawing. No live Blender, solid, collision, clearance, engineering or manufacturing suitability assessment.",Rn=d(new l([xt,Ct,Lt,D,lt,dt,zt,Nt,Bt,Dt,Tt,X,Zt,tn,Pt,Ut,Pn,_n,{_0:"qualification",_1:sn},{_0:"physical_authority",_1:!1}],20)),cn=f(m)?hn([d(new l([],0)),Rn,d(new l([],0)),m,d(new l([],0))]):Rn;return hn([d(new l([],0)),cn,d(new l([{_0:"exports",_1:d(new l([{_0:"svg",_1:Re(cn,t(o,"vertices"),$)}],1))}],1))])}function ke(o){return co(s(t(t(oo,"dependency_0"),"composeReferenceLayout"),[o]),rt())}function ao(o){hn([oo,o]);let _=X=>{let Zt=s(w("String"),[X]),nn=e(Zt,"replaceAll",["&","&amp;"]),Ut=e(nn,"replaceAll",["<","&lt;"]),on=e(Ut,"replaceAll",[">","&gt;"]),en=e(on,"replaceAll",['"',"&quot;"]);return e(en,"replaceAll",["'","&apos;"])};tt.val=_;let m=X=>e(s(w("Number"),[e(X,"toPrecision",[9])]),"toString",[]);j.val=m;let M=X=>e(s(w("Number"),[e(X,"toFixed",[6])]),"toString",[]);b.val=M;let k="#146b82",P="#a7461b",L="#5d3a92",z="#287448",Z="#9a335f",N="#756016",h="#2459ad",nt="#935328",$="#77588a",S="#38716d",Ot="#963745",B="#586823",Mt="#4e5c91",U="#77572d",mt="#86527c",jt="#4c6c53";no.val=[k,P,L,z,Z,N,h,nt,$,S,Ot,B,Mt,U,mt,jt];let Ct={_0:"id",_1:"top"},Qt="Top · looking from +Z",Lt=d(new l([Ct,{_0:"name",_1:Qt},{_0:"axes",_1:[0,1]},{_0:"direction",_1:[0,0,-1]}],4)),lt={_0:"id",_1:"front"},ot="Front · looking from −Y",dt=d(new l([lt,{_0:"name",_1:ot},{_0:"axes",_1:[0,2]},{_0:"direction",_1:[0,1,0]}],4)),zt={_0:"id",_1:"right"},Nt="Right · looking from +X";Yn.val=[Lt,dt,d(new l([zt,{_0:"name",_1:Nt},{_0:"axes",_1:[1,2]},{_0:"direction",_1:[-1,0,0]}],4))];let Bt="X",Dt="Y",Tt="Z";return to.val=[Bt,Dt,Tt],d(new l([{_0:"referenceWireframe",_1:so},{_0:"drawReferenceLayout",_1:ke},{_0:"drawComposedReferenceLayout",_1:co}],3))}import*as Ee from"./reference-layout.mjs";var{referenceWireframe:Oe,drawReferenceLayout:Ce,drawComposedReferenceLayout:Le}=ao({throwValue(o){throw o},meta:import.meta,dependency_0:Ee});export{Le as drawComposedReferenceLayout,Ce as drawReferenceLayout,Oe as referenceWireframe};

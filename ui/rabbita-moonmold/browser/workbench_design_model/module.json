@@ -1,0 +1,32 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "DESIGN",
+    "INTENT",
+    "REVIEW",
+    "BATCH",
+    "ASSEMBLY",
+    "RECIPE",
+    "SCENE",
+    "BUILDING",
+    "digest",
+    "expect",
+    "keys",
+    "kind",
+    "initial",
+    "definitions",
+    "occurrence",
+    "parameters",
+    "legacy",
+    "apply",
+    "impacts",
+    "proposal",
+    "surface",
+    "checkKey",
+    "affectedChecks"
+  ],
+  "imports": [
+    "./datums.mjs"
+  ],
+  "dynamic": {}
+}

@@ -1,0 +1,12 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "transformReferenceMesh"
+  ],
+  "imports": [
+    "./reference-mesh.mjs",
+    "./protocol.mjs",
+    "./reference-rotation.mjs"
+  ],
+  "dynamic": {}
+}

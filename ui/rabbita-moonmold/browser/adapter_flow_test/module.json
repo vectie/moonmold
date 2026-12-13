@@ -1,0 +1,15 @@
+{
+  "asynchronous": false,
+  "exports": [],
+  "imports": [
+    "node:assert/strict",
+    "node:child_process",
+    "node:fs/promises",
+    "node:url",
+    "node:test",
+    "./flow.mjs",
+    "./mcp.mjs",
+    "./protocol.mjs"
+  ],
+  "dynamic": {}
+}

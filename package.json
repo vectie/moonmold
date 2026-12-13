@@ -5,6 +5,8 @@
   "type": "module",
   "description": "MoonMold native CAD and semantic MCP adapter",
   "scripts": {
+    "generate": "cd ui/rabbita-moonmold && moon run build-browser.mbtx",
+    "check:generated": "cd ui/rabbita-moonmold && moon run build-browser.mbtx -- --check",
     "reference-svg": "node bin/moonmold-reference-svg.mjs",
     "reference-dxf": "node bin/moonmold-reference-dxf.mjs",
     "reference-extrude": "node bin/moonmold-reference-extrude.mjs",

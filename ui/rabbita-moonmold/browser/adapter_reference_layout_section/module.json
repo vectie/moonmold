@@ -1,0 +1,15 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "sectionReferenceLayout"
+  ],
+  "imports": [
+    "./reference-section-dxf.mjs",
+    "node:crypto",
+    "./protocol.mjs",
+    "./reference-layout.mjs",
+    "./reference-section.mjs",
+    "./reference-section-export.mjs"
+  ],
+  "dynamic": {}
+}

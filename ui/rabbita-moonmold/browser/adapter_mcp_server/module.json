@@ -1,0 +1,9 @@
+{
+  "asynchronous": true,
+  "exports": [],
+  "imports": [
+    "node:readline",
+    "./mcp.mjs"
+  ],
+  "dynamic": {}
+}

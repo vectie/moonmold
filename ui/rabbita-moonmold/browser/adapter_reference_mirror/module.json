@@ -1,0 +1,14 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "MIRROR_CONTRACT",
+    "MIRROR_MAX_FILE_BYTES",
+    "mirrorReferenceLayout"
+  ],
+  "imports": [
+    "node:crypto",
+    "./protocol.mjs",
+    "./reference-layout.mjs"
+  ],
+  "dynamic": {}
+}

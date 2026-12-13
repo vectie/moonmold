@@ -1,0 +1,15 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "PATH_CONTRACT",
+    "PATH_MAX_ENDPOINTS",
+    "PATH_MAX_OBSERVATION_BYTES",
+    "measureReferencePath"
+  ],
+  "imports": [
+    "./protocol.mjs",
+    "./reference-layout.mjs",
+    "./reference-measurement.mjs"
+  ],
+  "dynamic": {}
+}

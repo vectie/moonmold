@@ -1,1 +1,2 @@
-import "./_build/js/release/build/main/main.js";
+// Generated from ui/rabbita-moonmold/browser/rabbita_bootstrap by moon run build-browser.mbtx
+var s=(t,i,o)=>{t[i]=o},c=()=>new Object;function u(t,i){this.buf=t,this.len=i}function l(t,i,o){s(t,i,o)}function d(t){let i=c(),o=t.len,r=t.buf,e=0;for(;;){let n=e;if(n<o){let a=r[n],_=a._0,m=a._1;l(i,_,m),e=n+1|0;continue}else break}return i}function b(t){return d(new u([],0))}import*as j from"./_build/js/release/build/main/main.js";b({throwValue(t){throw t},meta:import.meta,dependency_0:j});

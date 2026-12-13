@@ -1,0 +1,19 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vectie/moonmold-rabbita/browser/adapter_protocol"
+
+import {
+  "moonbit-community/rabbita/js",
+}
+
+// Values
+pub fn adapter_rejection_init(@js.Value, @js.Value, @js.Value, @js.Value) -> @js.Value
+
+pub fn initialize(@js.Value) -> @js.Value
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

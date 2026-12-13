@@ -1,0 +1,12 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "importReferenceGlbLayout"
+  ],
+  "imports": [
+    "./protocol.mjs",
+    "./reference-mesh.mjs",
+    "./reference-layout.mjs"
+  ],
+  "dynamic": {}
+}

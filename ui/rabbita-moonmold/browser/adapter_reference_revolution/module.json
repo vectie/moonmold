@@ -1,0 +1,15 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "REVOLUTION_CONTRACT",
+    "REVOLUTION_MAX_BYTES",
+    "revolveReferenceProfile"
+  ],
+  "imports": [
+    "node:crypto",
+    "./protocol.mjs",
+    "./reference-profile-caps.mjs",
+    "./reference-layout.mjs"
+  ],
+  "dynamic": {}
+}

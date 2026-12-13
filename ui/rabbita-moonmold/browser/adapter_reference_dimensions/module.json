@@ -1,0 +1,17 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "DIMENSIONS_CONTRACT",
+    "DIMENSIONS_MAX_FILE_BYTES",
+    "DIMENSIONS_MAX_REQUEST_BYTES",
+    "drawReferenceDimensions"
+  ],
+  "imports": [
+    "node:crypto",
+    "./protocol.mjs",
+    "./reference-layout.mjs",
+    "./reference-measurement.mjs",
+    "./reference-drawing.mjs"
+  ],
+  "dynamic": {}
+}

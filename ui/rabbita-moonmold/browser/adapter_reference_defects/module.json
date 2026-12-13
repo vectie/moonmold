@@ -1,0 +1,15 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "DEFECT_MAX_REQUEST_BYTES",
+    "DEFECT_MAX_EDGES",
+    "locateReferenceDefects"
+  ],
+  "imports": [
+    "./protocol.mjs",
+    "./reference-layout.mjs",
+    "./reference-workbench.mjs",
+    "./reference-drawing.mjs"
+  ],
+  "dynamic": {}
+}

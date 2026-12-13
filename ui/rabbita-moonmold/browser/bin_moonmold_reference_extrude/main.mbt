@@ -1,0 +1,236 @@
+///|
+using @host {
+  type V,
+  v,
+  prop,
+  global_value,
+  call,
+  invoke,
+  make,
+  put,
+  lookup,
+  truthy,
+  string,
+  number,
+  same,
+  combine,
+  obj,
+  merge,
+  sequence,
+  fallback,
+  coalesce,
+  wait,
+  promise,
+  scalar,
+  wrap_async,
+  fallthrough,
+  absent,
+}
+
+///|
+let api_bindings : V = obj([])
+
+///|
+#export_name("initialize")
+pub fn initialize(bindings : V) -> V {
+  ignore(merge([api_bindings, bindings]))
+  promise(() => {
+    let attempted = wrap_async(() => {
+      let options : V = obj([])
+      let usage : V = v(
+        "usage: moonmold-reference-extrude --input editable.profile.json [--format layout|recipe|json|obj|stl] [--output new-file]",
+      )
+      for i = v(2)
+          truthy(
+           v(
+             number(i) < scalar(prop(global_value("process"), "argv"), "length"),
+           ),
+         )
+          i = combine(i, v(2)) {
+        let key : V = lookup(prop(global_value("process"), "argv"), i)
+        if truthy(
+            @host.checked(() => {
+              fallback(
+                fallback(
+                  v(
+                    !truthy(
+                      call(
+                        sequence([v("--input"), v("--format"), v("--output")]),
+                        "includes",
+                        [key],
+                      ),
+                    ),
+                  ),
+                  () => {
+                    v(
+                      !truthy(
+                        lookup(
+                          prop(global_value("process"), "argv"),
+                          combine(i, v(1)),
+                        ),
+                      ),
+                    )
+                  },
+                ),
+                () => call(global_value("Reflect"), "has", [options, key]),
+              )
+            }),
+          ) {
+          return @host.reject(invoke(global_value("Error"), [usage]))
+        }
+        @host.checked(() => {
+          put(
+            options,
+            string(key),
+            lookup(prop(global_value("process"), "argv"), combine(i, v(1))),
+          )
+        })
+        |> ignore
+      }
+      let format : V = coalesce(lookup(options, v("--format")), () => {
+        v("layout")
+      })
+      if truthy(
+          @host.checked(() => {
+            fallback(v(!truthy(lookup(options, v("--input")))), () => {
+              v(
+                !truthy(
+                  call(
+                    sequence([
+                      v("layout"),
+                      v("recipe"),
+                      v("json"),
+                      v("obj"),
+                      v("stl"),
+                    ]),
+                    "includes",
+                    [format],
+                  ),
+                ),
+              )
+            })
+          }),
+        ) {
+        return @host.reject(invoke(global_value("Error"), [usage]))
+      }
+      let info : V = wait(() => {
+        invoke(prop(prop(api_bindings, "dependency_0"), "stat"), [
+          lookup(options, v("--input")),
+        ])
+      })
+      if truthy(
+          @host.checked(() => {
+            fallback(v(!truthy(call(info, "isFile", []))), () => {
+              v(
+                number(prop(info, "size")) >
+                number(
+                  prop(
+                    prop(api_bindings, "dependency_1"),
+                    "EXTRUSION_MAX_FILE_BYTES",
+                  ),
+                ),
+              )
+            })
+          }),
+        ) {
+        return @host.reject(
+          invoke(global_value("Error"), [
+            v("Profile must be a regular file no larger than 32000 bytes"),
+          ]),
+        )
+      }
+      let bytes : V = wait(() => {
+        invoke(prop(prop(api_bindings, "dependency_0"), "readFile"), [
+          lookup(options, v("--input")),
+        ])
+      })
+      if truthy(
+          v(
+            scalar(bytes, "length") >
+            number(
+              prop(
+                prop(api_bindings, "dependency_1"),
+                "EXTRUSION_MAX_FILE_BYTES",
+              ),
+            ),
+          ),
+        ) {
+        return @host.reject(
+          invoke(global_value("Error"), [v("Profile exceeds 32000 bytes")]),
+        )
+      }
+      let recipe : V = @host.checked(() => {
+        call(global_value("JSON"), "parse", [
+          call(
+            make(global_value("TextDecoder"), [
+              v("utf-8"),
+              obj([("fatal", v(true)), ("ignoreBOM", v(true))]),
+            ]),
+            "decode",
+            [bytes],
+          ),
+        ])
+      })
+      let result_value : V = @host.checked(() => {
+        invoke(
+          prop(prop(api_bindings, "dependency_1"), "extrudeReferenceProfile"),
+          [recipe],
+        )
+      })
+      let output : V = @host.checked(() => {
+        if truthy(v(same(format, v("json")))) {
+          combine(
+            call(global_value("JSON"), "stringify", [result_value, absent, v(2)]),
+            v("\n"),
+          )
+        } else {
+          lookup(prop(result_value, "exports"), format)
+        }
+      })
+      if truthy(lookup(options, v("--output"))) {
+        wait(() => {
+          invoke(prop(prop(api_bindings, "dependency_0"), "writeFile"), [
+            lookup(options, v("--output")),
+            output,
+            obj([("flag", v("wx"))]),
+          ])
+        })
+        |> ignore
+      } else {
+        @host.checked(() => {
+          call(prop(global_value("process"), "stdout"), "write", [output])
+        })
+        |> ignore
+      }
+      fallthrough
+    })
+    match attempted {
+      Ok(value) => if !same(value, fallthrough) { return value }
+      Err(thrown) => {
+        let error_value = thrown
+        @host.checked(() => {
+          call(prop(global_value("process"), "stderr"), "write", [
+            combine(
+              call(global_value("JSON"), "stringify", [
+                obj([
+                  (
+                    "code",
+                    coalesce(prop(error_value, "code"), () => {
+                      v("reference-extrusion-error")
+                    }),
+                  ),
+                  ("message", prop(error_value, "message")),
+                ]),
+              ]),
+              v("\n"),
+            ),
+          ])
+        })
+        |> ignore
+        @host.checked(() => put(global_value("process"), "exitCode", v(1)))
+        |> ignore
+      }
+    }
+    obj([])
+  })
+}

@@ -1,0 +1,10 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "default"
+  ],
+  "imports": [
+    "vite"
+  ],
+  "dynamic": {}
+}
