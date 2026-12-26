@@ -322,7 +322,9 @@ fn mutate_objects(s : V, a : V, arg_2 : V) -> V {
   }
   let base : V = combine(
     combine(
-      if truthy(copy) {
+      if truthy(prop(arg_2, "role")) {
+        prop(arg_2, "role")
+      } else if truthy(copy) {
         v("copy")
       } else if truthy(box) {
         v("box")
@@ -421,6 +423,7 @@ pub fn initialize(_bindings : V) -> V {
   })
   obj([
     ("STUDIO", k_studio.val),
+    ("LINKED", v("moonmold.editable-design.v9")),
     ("CONSTRAINED", v("moonmold.editable-design.v8")),
     ("ASSISTED", v("moonmold.editable-design.v7")),
     ("PARAMETRIC", v("moonmold.editable-design.v6")),

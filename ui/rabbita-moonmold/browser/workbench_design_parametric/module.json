@@ -1,6 +1,9 @@
 {
   "asynchronous": false,
   "exports": [
+    "gripChange",
+    "describeAssembly",
+    "applyAssembly",
     "propagate",
     "validateIntent",
     "rebuild",

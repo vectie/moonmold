@@ -152,6 +152,7 @@ fn kind(doc : V) -> V {
           prop(prop(api_bindings, "dependency_0"), "PARAMETRIC"),
           prop(prop(api_bindings, "dependency_0"), "ASSISTED"),
           prop(prop(api_bindings, "dependency_0"), "CONSTRAINED"),
+          prop(prop(api_bindings, "dependency_0"), "LINKED"),
         ]),
         "includes",
         [opt(doc, "schema")],
@@ -831,6 +832,52 @@ let legacy : Ref[V] = Ref(undef())
 
 ///|
 fn apply_value(state : V, action : V) -> V {
+  let op = string(prop(action, "kind"))
+  if op == "assembly" {
+    expect(v(same(prop(state, "type"), v("scene"))), v("Native scenes only"))
+    |> ignore
+    return invoke(prop(prop(api_bindings, "dependency_2"), "applyAssembly"), [
+      state,
+      action,
+      v(fn(stock : V, role : V) -> V {
+        invoke(prop(prop(api_bindings, "dependency_0"), "mutateObjects"), [
+          state,
+          stock,
+          obj([
+            ("expect", v(expect)),
+            ("keys", v(keys)),
+            ("frame", frame.val),
+            ("role", role),
+          ]),
+        ])
+      }),
+      v(fn(id : V) -> V {
+        let item = occurrence(state, id)
+        let def = call(definitions(state), "get", [prop(item, "part")])
+        obj([("def", def), ("frame", prop(item, "frame"))])
+      }),
+    ])
+  }
+  if op
+    is ("removeObject"
+    | "parameter"
+    | "move"
+    | "featureTree"
+    | "assistedFeatures") {
+    let item = occurrence(state, prop(action, "id"))
+    let def = call(definitions(state), "get", [prop(item, "part")])
+    if truthy(opt(def, "assemblyLink")) {
+      return throw_value(
+        invoke(global_value("Error"), [
+          if @host.text(global_value("navigator"), "language").has_prefix("zh") {
+            v("请用“装配”修改共享尺寸或解除联动。")
+          } else {
+            v("Use Assembly to change shared dimensions or unlink the parts.")
+          },
+        ]),
+      )
+    }
+  }
   if truthy(
       invoke(prop(prop(api_bindings, "dependency_0"), "structural"), [action]),
     ) {

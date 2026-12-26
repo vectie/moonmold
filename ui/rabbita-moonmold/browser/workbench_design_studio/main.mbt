@@ -678,6 +678,25 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
           (
             "submit",
             v(fn(actions : V) -> V {
+              let state = prop(doc, "state")
+              let op = opt(lookup(actions, v(0)), "kind")
+              if same(prop(state, "type"), v("scene")) &&
+                (same(op, v("move")) || same(op, v("parameter"))) {
+                let model = prop(api_bindings, "dependency_7")
+                let item = invoke(prop(model, "occurrence"), [state, selection])
+                let def = call(
+                  invoke(prop(model, "definitions"), [state]),
+                  "get",
+                  [prop(item, "part")],
+                )
+                if truthy(prop(def, "assemblyLink")) {
+                  let group = invoke(
+                    prop(prop(api_bindings, "dependency_14"), "gripChange"),
+                    [prop(def, "assemblyLink"), selection, actions],
+                  )
+                  return invoke(preview, [group, absent, v(false)])
+                }
+              }
               return invoke(preview, [actions, absent, v(true)])
             }),
           ),
@@ -1541,7 +1560,12 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
       )
       if truthy(
           call(
-            sequence([v("addBox"), v("addCylinder"), v("duplicate")]),
+            sequence([
+              v("addBox"),
+              v("addCylinder"),
+              v("duplicate"),
+              v("assembly"),
+            ]),
             "includes",
             [opt(change, "kind")],
           ),
@@ -2463,8 +2487,12 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
             ("locate", v(locate)),
             (
               "display",
-              v(fn(p : V, lines : V) -> V {
+              v(fn(p : V, lines : V, hidden : V) -> V {
                 invoke(scene, [p]) |> ignore
+                if truthy(hidden) {
+                  call(viewer, "setVisibility", [sequence([hidden]), v(false)])
+                  |> ignore
+                }
                 call(tools, "bindOverlay", [lines]) |> ignore
                 undef()
               }),
@@ -2598,12 +2626,16 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
     })
     let attempted = wrap_async(() => {
       @host.checked(() => invoke(render, [])) |> ignore
-      if same(initial_tool, v("ai")) || same(initial_tool, v("fit")) {
+      if same(initial_tool, v("assembly")) ||
+        same(initial_tool, v("ai")) ||
+        same(initial_tool, v("fit")) {
         @host.checked(() => {
           call(
             call(invoke(get_value, [v("tools")]), "querySelector", [
               v(
-                if same(initial_tool, v("fit")) {
+                if same(initial_tool, v("assembly")) {
+                  "[data-assembly]"
+                } else if same(initial_tool, v("fit")) {
                   "[data-fit]"
                 } else {
                   "[data-ai]"

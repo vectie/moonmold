@@ -1077,3 +1077,34 @@
   .ft-rule { gap: 8px; padding-top: 6px; }
   .ft-form .ai-request { margin: 0; }
 }
+
+.design.assembly-editor { width: min(550px, calc(100% - 24px)); }
+.assembly-editor .assembly-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.assembly-prompt button { flex: none; }
+.assembly-editor :is(label, details, output, summary) { margin: 0; }
+.assembly-editor textarea { min-height: 0; }
+.assembly-editor textarea::placeholder { color: var(--muted); }
+.assembly-editor small { font-family: inherit; }
+.assembly-editor .assembly-form { display: grid; gap: 12px; margin-block: 6px; }
+.assembly-editor .assembly-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.assembly-editor .assembly-grid label { gap: 4px; align-content: end; }
+.assembly-grid input { width: 100%; min-width: 0; font-variant-numeric: tabular-nums; }
+.assembly-grid details { grid-column: 1 / -1; }
+.assembly-grid summary { cursor: pointer; }
+.assembly-editor button:disabled { cursor: default; }
+.assembly-editor footer button:first-child:nth-last-child(3) { margin-right: auto; }
+@media (max-width: 480px) {
+  .assembly-editor .assembly-grid { gap: 8px; }
+  .assembly-editor .assembly-grid label { font-size: 12px; }
+  .assembly-editor .assembly-form { gap: 8px; }
+  .assembly-editor .assembly-grid input { font-size: 16px; }
+}

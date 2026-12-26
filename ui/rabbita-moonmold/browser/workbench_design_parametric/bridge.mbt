@@ -64,6 +64,20 @@ fn message(e : Error) -> String {
     return rest.to_owned()
   }
   let zh = match s {
+    "Check assembly dimensions and gap" =>
+      "请检查尺寸和盖板间隙，间隙不能为负。"
+    "Check assembly origin" => "装配原点超出范围，请调整位置。"
+    "Reduce the wall or increase the case size" =>
+      "请减小壁厚或增大外壳。"
+    "Bore must be smaller than post diameter" =>
+      "孔径必须为正且小于柱外径。"
+    "Posts overlap or cross the wall. Adjust inset or diameter" =>
+      "支柱相互重叠或超出边界，请调整边距或外径。"
+    "Specify four posts with diameter, bore and edge inset" =>
+      "请指定四根支柱的外径、孔径和中心到边缘的距离。"
+    "Specify assembly dimensions in mm" =>
+      "请补充装配尺寸（毫米）。"
+    "Check assembly changes" => "请修改共享尺寸后再预览。"
     "Pattern copies coincide" =>
       "阵列位置重合，请调整间距或定位。"
     "Use 2–32 copies" => "阵列数量应为 2 至 32。"
@@ -125,6 +139,7 @@ fn set(node : V, key : String, value : V) -> Unit {
 ///|
 fn mount(rail : V, def : V, id : V, allowed : V, submit : V, hit : V) -> Unit {
   if !exists(def) {
+    mount_assembly(rail, undef(), id, allowed, submit)
     mount_intent(rail, None, "", id, allowed, submit, hit)
     let fit = button(rail, l("Fit box", "容纳盒"), fn() {
       if !truthy(invoke(allowed, [])) {
@@ -144,6 +159,10 @@ fn mount(rail : V, def : V, id : V, allowed : V, submit : V, hit : V) -> Unit {
       )
     })
     call_void(fit, "setAttribute", [v("data-fit"), v("")])
+    return
+  }
+  if exists(prop(def, "assemblyLink")) {
+    mount_assembly(rail, prop(def, "assemblyLink"), id, allowed, submit)
     return
   }
   let tree = if exists(prop(def, "featureTree")) {
@@ -197,6 +216,9 @@ pub fn initialize(bindings : V) -> V {
   ignore(merge([api, bindings]))
   obj([
     ("mount", v(mount)),
+    ("describeAssembly", v(describe_assembly)),
+    ("gripChange", v(grip_change)),
+    ("applyAssembly", v(apply_assembly)),
     ("validateIntent", v(validate_intent)),
     ("rebuild", v(rebuild)),
     ("propagate", v(propagate)),

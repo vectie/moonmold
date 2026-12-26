@@ -18,6 +18,99 @@ fn register_feature_test() -> Unit {
   }
   invoke(@host.get(api_bindings, "dependency_0.default"), [
     v(
+      "linked assemblies replay after reordering, preserve membership and release editable parts",
+    ),
+    v(fn() -> V {
+      promise(() => {
+        let blank = wait(() => {
+          invoke(prop(doc, "openDesign"), [prop(objects, "EMPTY")])
+        })
+        fn assembly(mode : String, w : Int32) -> V {
+          let raw =
+            #|{"kind":"assembly","id":"i1","mode":"create","brief":"Manual","spec":{"family":"enclosure","width":100,"depth":60,"height":30,"base":2,"lid":3,"gap":0,"mounts":[8,3,8],"origin":[0,0,0]}}
+          let a = call(global_value("JSON"), "parse", [v(raw)])
+          put(a, "mode", v(mode)) |> ignore
+          put(prop(a, "spec"), "width", v(w)) |> ignore
+          a
+        }
+        let built = wait(() => {
+          invoke(step.val, [blank, assembly("create", 100)])
+        })
+        let shifted = obj([
+          ("kind", v("move")),
+          ("id", v("i2")),
+          ("field", v("x")),
+          ("value", v(10)),
+        ])
+        let extra = assembly("edit", 125)
+        put(prop(extra, "spec"), "unknown", v(1)) |> ignore
+        let bad_id = assembly("edit", 120)
+        put(bad_id, "id", v("i2")) |> ignore
+        for
+          bad in [
+            width(120),
+            shifted,
+            assembly("create", 100),
+            assembly("edit", 12),
+            assembly("unlink", 122),
+            extra,
+            bad_id,
+            obj([("kind", v("removeObject")), ("id", v("i3"))]),
+          ] {
+          wait(() => call(check, "rejects", [invoke(step.val, [built, bad])]))
+          |> ignore
+        }
+        let reorder = obj([
+          ("kind", v("reorder")),
+          ("id", v("i4")),
+          ("field", v("position")),
+          ("value", v(0)),
+        ])
+        let sorted = wait(() => invoke(step.val, [built, reorder]))
+        let chapter = wait(() => invoke(prop(doc, "continueDesign"), [sorted]))
+        let wide = wait(() => invoke(step.val, [chapter, assembly("edit", 120)]))
+        let saved = prop(wide, "log")
+        let reopened = wait(() => open(saved))
+        assert_true(@host.text(reopened, "state.ids.0") == "i4")
+        assert_true(
+          @host.text(
+            reopened, "state.request.assembly.instances.0.frame.origin.x",
+          ) ==
+          "112",
+        )
+        assert_true(
+          @host.text(built, "state.request.assembly.instances.3.frame.origin.x") ==
+          "92",
+        )
+        let old = merge([
+          obj([]),
+          saved,
+          obj([("schema", prop(objects, "CONSTRAINED"))]),
+        ])
+        wait(() => call(check, "rejects", [open(old)])) |> ignore
+        let free = wait(() => {
+          invoke(step.val, [reopened, assembly("unlink", 120)])
+        })
+        let changed = wait(() => invoke(step.val, [free, width(140)]))
+        let final_doc = wait(() => open(prop(changed, "log")))
+        assert_true(
+          @host.text(final_doc, "state.request.parts.0.featureTree.base.1") ==
+          "140",
+        )
+        assert_true(
+          @host.text(final_doc, "state.request.parts.1.featureTree.base.1") ==
+          "120",
+        )
+        assert_true(
+          @host.text(final_doc, "log.schema") == "moonmold.editable-design.v9",
+        )
+        undef()
+      })
+    }),
+  ])
+  |> ignore
+  invoke(@host.get(api_bindings, "dependency_0.default"), [
+    v(
       "dimension links follow direct input, survive chapters and reject conflicts, stale values and downgrade",
     ),
     v(fn() -> V {

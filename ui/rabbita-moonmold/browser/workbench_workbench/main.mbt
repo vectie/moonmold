@@ -1519,6 +1519,14 @@ pub fn initialize(bindings : V) -> V {
             },
           ]),
           sequence([
+            v("assembly"),
+            if truthy(zh) {
+              v("AI 装配")
+            } else {
+              v("AI assembly")
+            },
+          ]),
+          sequence([
             v("fit"),
             if truthy(zh) {
               v("容纳盒")

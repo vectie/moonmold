@@ -24,12 +24,6 @@ let item_instructions =
 
 ///|
 fn plan_format(create : Bool, focus : Double) -> V {
-  let format =
-    #|{"type":"object","required":["steps"],"additionalProperties":false,"properties":{
-    #|"steps":{"type":"array","maxItems":12,"items":{"type":"object","required":["op","args"],"additionalProperties":false,"properties":{
-    #|"op":{"type":"string"},"args":{"type":"array","maxItems":5,"items":{"type":"number"}}}}},
-    #|"question":{"type":"string"}}}
-  let schema = call(global_value("JSON"), "parse", [v(format)])
   let names = if focus == -2 {
     ["width", "depth", "height", "clearance"]
   } else if focus < 0 {
@@ -47,6 +41,23 @@ fn plan_format(create : Bool, focus : Double) -> V {
       "resume", "remove",
     ]
   }
+  operation_format(names, 5)
+}
+
+///|
+fn operation_format(names : Array[String], limit : Int32) -> V {
+  let format =
+    #|{"type":"object","required":["steps"],"additionalProperties":false,"properties":{
+    #|"steps":{"type":"array","maxItems":12,"items":{"type":"object","required":["op","args"],"additionalProperties":false,"properties":{
+    #|"op":{"type":"string"},"args":{"type":"array","maxItems":5,"items":{"type":"number"}}}}},
+    #|"question":{"type":"string"}}}
+  let schema = call(global_value("JSON"), "parse", [v(format)])
+  put(
+    @host.get(schema, "properties.steps.items.properties.args"),
+    "maxItems",
+    v(limit),
+  )
+  |> ignore
   put(
     @host.get(schema, "properties.steps.items.properties.op"),
     "enum",
@@ -152,6 +163,23 @@ async fn plan_intent(input : V, signal : V) -> V {
     "EDIT ITEM" => item_instructions
     _ => instructions
   }
+  infer_plan(
+    system,
+    context,
+    plan_format(same(base, absent), focus),
+    "moonmold.model-plan.v1",
+    signal,
+  )
+}
+
+///|
+async fn infer_plan(
+  system : String,
+  context : String,
+  format : V,
+  schema : String,
+  signal : V,
+) -> V {
   let payload = obj([
     ("model", v(planner_model)),
     ("stream", v(false)),
@@ -162,7 +190,7 @@ async fn plan_intent(input : V, signal : V) -> V {
         obj([("role", v("user")), ("content", v(context))]),
       ]),
     ),
-    ("format", plan_format(same(base, absent), focus)),
+    ("format", format),
     (
       "options",
       obj([("temperature", v(0)), ("num_predict", v(512)), ("num_ctx", v(4096))]),
@@ -196,11 +224,7 @@ async fn plan_intent(input : V, signal : V) -> V {
     let plan = @host.checked(() => {
       call(global_value("JSON"), "parse", [@host.get(reply, "message.content")])
     })
-    obj([
-      ("schema", v("moonmold.model-plan.v1")),
-      ("model", v(planner_model)),
-      ("plan", plan),
-    ])
+    obj([("schema", v(schema)), ("model", v(planner_model)), ("plan", plan)])
   })
   match attempt {
     Ok(reply) => reply

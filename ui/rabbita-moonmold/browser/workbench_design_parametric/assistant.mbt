@@ -317,20 +317,7 @@ fn intent_dialog(
       pending(true)
       set(status, "textContent", v(""))
       @host.promise(() => {
-        let result = @host.wrap_async(() => {
-          let response = @host.wait(() => {
-            invoke(global_value("fetch"), [
-              v("/api/design/intent"),
-              obj([
-                ("method", v("POST")),
-                ("headers", obj([("Content-Type", v("application/json"))])),
-                ("body", call(global_value("JSON"), "stringify", [input])),
-                ("signal", prop(controller, "signal")),
-              ]),
-            ])
-          })
-          @host.wait(() => call(response, "json", []))
-        })
+        let result = request_plan("/api/design/intent", input, controller)
         if !truthy(prop(dlg, "open")) {
           return undef()
         }
@@ -412,4 +399,26 @@ fn intent_dialog(
   )
   call_void(dlg, "showModal", [])
   call_void(prompt, "focus", [])
+}
+
+///|
+async fn request_plan(
+  endpoint : String,
+  input : V,
+  controller : V,
+) -> Result[V, V] {
+  @host.wrap_async(() => {
+    let response = @host.wait(() => {
+      invoke(global_value("fetch"), [
+        v(endpoint),
+        obj([
+          ("method", v("POST")),
+          ("headers", obj([("Content-Type", v("application/json"))])),
+          ("body", call(global_value("JSON"), "stringify", [input])),
+          ("signal", prop(controller, "signal")),
+        ]),
+      ])
+    })
+    @host.wait(() => call(response, "json", []))
+  })
 }

@@ -78,6 +78,7 @@ async fn run(page : V, root : String, url : String) -> Unit {
   let studio = locate(page, "dialog.design:not(.ft):not(.ai-model)")
   let ai = locate(page, "dialog.ai-model")
   let edit = locate(page, "dialog.ft")
+  assembly_test(page, root, studio, ai)
   wait(() => call(locate(page, "#wb-new-ai"), "click", [])) |> ignore
   click(ai, "Fit an item")
   click(ai, "Generate preview")
@@ -226,6 +227,23 @@ async fn run(page : V, root : String, url : String) -> Unit {
 ///|
 async fn mobile(page : V, root : String, url : String) -> Unit {
   wait(() => call(page, "goto", [v(url)])) |> ignore
+  wait(() => call(locate(page, "#wb-new-assembly"), "tap", [])) |> ignore
+  let stack = locate(page, "dialog.assembly-editor")
+  choose(stack, "结构", "plates")
+  fill(stack, "隔柱高", "20")
+  shot(page, root + "/assembly-touch")
+  click(stack, "预览装配")
+  ready(locate(page, "button:has-text('应用修订')"))
+  shot(page, root + "/assembly-touch-review")
+  click(page, "应用修订")
+  let plates = download(
+    page,
+    page,
+    "保存设计",
+    root + "/plates.design.json",
+  )
+  assert_true(text(plates, "changes.0.actions.0.spec.family") == "plates")
+  click(page, "返回")
   wait(() => call(locate(page, "#wb-new-ai"), "tap", [])) |> ignore
   let ai = locate(page, "dialog.ai-model")
   click(ai, "容纳物品")

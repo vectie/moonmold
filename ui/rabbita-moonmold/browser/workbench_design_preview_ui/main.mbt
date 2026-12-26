@@ -222,6 +222,12 @@ fn preview_panel(arg_0 : V) -> V {
   }
   let modes : V = invoke(get_value, [v("tools")])
   put(modes, "hidden", v(false)) |> ignore
+  let change = @host.get(
+    call(@host.get(draft, "next.log.changes"), "at", [v(-1)]),
+    "actions.0",
+  )
+  let assembly = same(opt(change, "kind"), v("assembly")) &&
+    !same(opt(change, "mode"), v("unlink"))
   fn layer(key : V) -> V {
     for el in entries(prop(modes, "children")) {
       call(el, "setAttribute", [
@@ -289,6 +295,12 @@ fn preview_panel(arg_0 : V) -> V {
         prop(draft, "p")
       },
       ghost,
+      if same(key, v("inside")) {
+        let root = @host.number(call(prop(change, "id"), "slice", [v(1)]))
+        combine(v("i"), v(root + 1))
+      } else {
+        undef()
+      },
     ])
     |> ignore
     undef()
@@ -311,6 +323,13 @@ fn preview_panel(arg_0 : V) -> V {
           ]),
         ]),
         sequence([
+          v("inside"),
+          invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
+            v("Inside"),
+            v("查看内部"),
+          ]),
+        ]),
+        sequence([
           v("overlay"),
           invoke(prop(prop(api_bindings, "dependency_7"), "local"), [
             v("Original bounds"),
@@ -322,6 +341,14 @@ fn preview_panel(arg_0 : V) -> V {
     let group_3045 : V = element_3045
     let key : V = opt(group_3045, "0")
     let name : V = opt(group_3045, "1")
+    if same(key, v("inside")) && !assembly {
+      continue
+    }
+    if assembly &&
+      same(prop(change, "mode"), v("create")) &&
+      same(key, v("overlay")) {
+      continue
+    }
     let control : V = invoke(
       prop(prop(api_bindings, "dependency_7"), "button"),
       [modes, name, v(fn() -> V { return layer(key) })],
