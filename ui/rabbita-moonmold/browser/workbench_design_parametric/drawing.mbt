@@ -182,6 +182,9 @@ fn Editor::paint(self : Editor) -> Unit {
       }
     }
   }
+  if self.active == -2 && self.context is Some(group) {
+    self.draw_datum(ctx, group, p, x, y, scale)
+  }
   set(ctx, "fillStyle", v("#d7e7ef"))
   set(ctx, "font", v("13px system-ui"))
   set(ctx, "textAlign", v("center"))
@@ -310,4 +313,91 @@ fn Editor::bind_sketch(self : Editor) -> Unit {
   }
   set(c, "onpointerup", v(finish))
   set(c, "onpointercancel", v(finish))
+}
+
+///|
+fn Editor::focus_reference(e : Editor) -> Unit {
+  if e.focus_rule >= 0 && e.focus_rule < e.tree.rules.length() {
+    for target in drivers(e.tree.rules[e.focus_rule]) {
+      for f in e.tree.steps {
+        if target.has_prefix(f.id.to_string() + ".") &&
+          sketch(f.operation) is Some(s) {
+          e.face = s.face
+          return
+        }
+      }
+    }
+  }
+}
+
+///|
+// The line is a projection of the selected source, never a model edge.
+fn Editor::draw_datum(
+  e : Editor,
+  ctx : V,
+  c : Context,
+  p : Plane,
+  x : Double,
+  y : Double,
+  scale : Double,
+) -> Unit {
+  guard e.focus_rule >= 0 &&
+    e.focus_rule < e.tree.rules.length() &&
+    e.tree.rules[e.focus_rule] is Reference(target, id, key, _, delta) &&
+    coordinates(e.tree, target) is Some((axis, _, _)) &&
+    geometric_key(key) else {
+    return
+  }
+  let (origin, extent) = stock_frame(c.members[c.index]) catch { _ => return }
+  for j, t in c.trees {
+    if c.id(j) != id {
+      continue
+    }
+    let rows = datums(c.members[j], t) catch { _ => return }
+    guard rows.search_by(d => d.key == key && d.axis == axis) is Some(k) else {
+      return
+    }
+    let value = rows[k].value - origin[axis]
+    let vertical = (p.axis + 1) % 3 == axis
+    call_void(ctx, "save", [])
+    for i, amount in [value, value + delta] {
+      if amount < -0.001 || amount > extent[axis] + 0.001 {
+        continue
+      }
+      let pos = if vertical {
+        x + amount * scale
+      } else {
+        y + (p.height - amount) * scale
+      }
+      let color = if i == 0 { "#ffce80" } else { "#9af2d2" }
+      set(ctx, "strokeStyle", v(color))
+      call_void(ctx, "setLineDash", [sequence([v(6), v(4)])])
+      call_void(ctx, "beginPath", [])
+      if vertical {
+        call_void(ctx, "moveTo", [v(pos), v(y - 4)])
+        call_void(ctx, "lineTo", [v(pos), v(y + p.height * scale + 4)])
+      } else {
+        call_void(ctx, "moveTo", [v(x - 4), v(pos)])
+        call_void(ctx, "lineTo", [v(x + p.width * scale + 4), v(pos)])
+      }
+      call_void(ctx, "stroke", [])
+    }
+    set(ctx, "fillStyle", v("#ffce80"))
+    set(ctx, "font", v("12px system-ui"))
+    set(ctx, "textAlign", v("center"))
+    call_void(ctx, "fillText", [
+      v(
+        c.names[j] +
+        " · " +
+        rows[k].label +
+        " · Δ " +
+        snap(delta).to_string() +
+        " mm",
+      ),
+      v(x + p.width * scale / 2),
+      v(y + p.height * scale + 24),
+      v(p.width * scale + 52),
+    ])
+    call_void(ctx, "restore", [])
+  }
 }

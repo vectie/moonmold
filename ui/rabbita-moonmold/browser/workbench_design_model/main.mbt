@@ -153,6 +153,7 @@ fn kind(doc : V) -> V {
           prop(prop(api_bindings, "dependency_0"), "ASSISTED"),
           prop(prop(api_bindings, "dependency_0"), "CONSTRAINED"),
           prop(prop(api_bindings, "dependency_0"), "LINKED"),
+          prop(prop(api_bindings, "dependency_0"), "CONTEXTUAL"),
         ]),
         "includes",
         [opt(doc, "schema")],
@@ -833,7 +834,18 @@ let legacy : Ref[V] = Ref(undef())
 ///|
 fn apply_value(state : V, action : V) -> V {
   let op = string(prop(action, "kind"))
-  if op == "assembly" {
+  if op == "assembly" || op == "memberFeatures" {
+    if op == "memberFeatures" {
+      let fields = sequence([v("kind"), v("id"), v("tree"), v("root")])
+      if truthy(prop(action, "intent")) {
+        call(fields, "push", [v("intent")]) |> ignore
+        invoke(prop(prop(api_bindings, "dependency_2"), "validateIntent"), [
+          prop(action, "intent"),
+        ])
+        |> ignore
+      }
+      keys(action, fields) |> ignore
+    }
     expect(v(same(prop(state, "type"), v("scene"))), v("Native scenes only"))
     |> ignore
     return invoke(prop(prop(api_bindings, "dependency_2"), "applyAssembly"), [

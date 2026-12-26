@@ -30,6 +30,23 @@ fn rule_summary(
     0
   }
   match r {
+    Reference(k, id, key, m, b) =>
+      label(k) +
+      " ← " +
+      id +
+      " · " +
+      key +
+      (if geometric_key(key) { "" } else { " × " + m.to_string() }) +
+      (if b == 0 {
+        ""
+      } else if b < 0 {
+        " − " + (-b).to_string()
+      } else {
+        " + " + b.to_string()
+      }) +
+      " → " +
+      snap(mm(k)).to_string() +
+      " mm"
     Input(n, x) => n + " = " + x.to_string() + " mm"
     Lock(k, x) =>
       label(k) + l(" locked at ", " 锁定 ") + x.to_string() + " mm"
@@ -151,6 +168,9 @@ fn Editor::show_solution(self : Editor) -> Unit {
   for r in t.rules {
     driver_count += drivers(r).length()
   }
+  if self.context is Some(c) {
+    driver_count += dimensions(c.members[c.index].tree).length()
+  }
   let free = rows.length() - driver_count
   let mut inputs = 0
   for r in t.rules {
@@ -195,6 +215,10 @@ fn constraint_fields(e : Editor) -> () -> Unit {
     .filter(f => f.enabled && sketch(f.operation) is Some(_))
     .map(f => (f.id.to_string(), f.id.to_string() + " · " + name(f.operation)))
   let choices = rows.map(d => (d.key, d.label))
+  let targets = match e.context {
+    Some(c) => choices.filter(row => !c.shared(row.0))
+    None => choices
+  }
   let sources = choices.copy()
   let option_indices : Map[Int32, Int32] = Map([])
   for i, rule in rules {
@@ -217,7 +241,18 @@ fn constraint_fields(e : Editor) -> () -> Unit {
     |> ignore
   }
   el(p, "small", "", "ft-count ft-result") |> ignore
-  if rules.is_empty() {
+  if e.context is Some(_) {
+    el(
+      p,
+      "p",
+      l(
+        "Shared dimensions come from Assembly. Drive a local dimension from another part with Part reference.",
+        "共享尺寸来自装配。选择“零件引用”可用另一零件驱动局部尺寸。",
+      ),
+      "",
+    )
+    |> ignore
+  } else if rules.is_empty() {
     el(
       p,
       "p",
@@ -243,8 +278,20 @@ fn constraint_fields(e : Editor) -> () -> Unit {
   }
   for i, rule in rules {
     let block = el(p, "div", "", "ft-rule")
+    if e.context is Some(_) {
+      set(
+        block,
+        "onfocusin",
+        v(fn() {
+          e.focus_rule = i
+          e.focus_reference()
+          e.paint()
+        }),
+      )
+    }
     let bar = el(block, "div", "", "ft-rule-top")
     let title = match rule {
+      Reference(_, _, _, _, _) => l("Part reference", "零件引用")
       Lock(_, _) => l("Lock", "锁定")
       Input(_, _) => l("Variable", "变量")
       Link(_, _, _, _) => l("Link", "关联")
@@ -263,12 +310,80 @@ fn constraint_fields(e : Editor) -> () -> Unit {
       v(l("Remove ", "移除") + title + " " + (i + 1).to_string()),
     )
     fn target(k : String) -> V {
-      choose(block, l("Dimension", "尺寸"), k, choices)
+      choose(
+        block,
+        l("Dimension", "尺寸"),
+        k,
+        if rule is Range(_, _, _, _) {
+          choices
+        } else {
+          targets
+        },
+      )
     }
     fn pair() -> V {
       el(block, "div", "", "ft-pair")
     }
     let read : () -> Rule = match rule {
+      Reference(k, id, key, m, offset) => {
+        let a = target(k)
+        let parts = []
+        let refs = []
+        if e.context is Some(c) {
+          for j, src in c.trees {
+            if j == c.index {
+              continue
+            }
+            parts.push((c.id(j), c.names[j] + " · " + c.id(j)))
+            if c.id(j) == id {
+              let entries = available_datums(c.members[j], src, t, k)
+              for d in entries {
+                refs.push(
+                  (d.key, d.label + " · " + snap(d.value).to_string() + " mm"),
+                )
+              }
+            }
+          }
+        }
+        let b = choose(block, l("Source part", "来源零件"), id, parts)
+        let d = choose(
+          block,
+          l("Source dimension or datum", "来源尺寸或基准"),
+          key,
+          refs,
+        )
+        let group = pair()
+        let factor = field(group, l("Ratio", "比例"), m)
+        let projected = geometric_key(key)
+        set(factor, "readOnly", v(projected))
+        if projected {
+          set(factor, "value", v(1))
+          el(
+            block,
+            "small",
+            l(
+              "Offset from the projected datum in the positive world direction.",
+              "偏移量沿世界坐标轴正方向从投影基准计算。",
+            ),
+            "",
+          )
+          |> ignore
+        }
+        let distance = field(group, l("Offset · mm", "偏移 · mm"), offset)
+        fn() {
+          Reference(
+            value(a),
+            value(b),
+            value(d),
+            if geometric_key(value(d)) {
+              1
+            } else {
+              num(factor)
+            },
+            num(distance),
+          )
+        }
+      }
       Input(n, x) => {
         let a = dom("field", [
           block,
@@ -379,10 +494,22 @@ fn constraint_fields(e : Editor) -> () -> Unit {
     ("lock", l("Lock dimension", "锁定尺寸")),
     ("range", l("Required range", "硬性范围")),
   ]
-  if !sketches.is_empty() {
+  if e.context is Some(_) && !targets.is_empty() {
+    options.push(("reference", l("Part reference", "零件引用")))
+  }
+  if targets.is_empty() {
+    options.clear()
+    options.append([
+      ("range", l("Required range", "硬性范围")),
+      ("input", l("Named variable", "命名变量")),
+    ])
+  }
+  if !sketches.is_empty() && !targets.is_empty() {
     options.push(("align", l("Align sketch", "草图对齐")))
   }
-  if t.base is Box(_, _, _) && !rules.any(r => r is Fit(_, _, _, _, _)) {
+  if e.context is None &&
+    t.base is Box(_, _, _) &&
+    !rules.any(r => r is Fit(_, _, _, _, _)) {
     options.push(("fit", l("Fit an item", "容纳物品")))
   }
   let add = el(p, "div", "", "ft-new-rule")
@@ -390,12 +517,23 @@ fn constraint_fields(e : Editor) -> () -> Unit {
   set(kind, "className", v("ft-kind"))
   let plus = button(add, l("Add", "添加"), fn() {
     let current = dimensions(e.tree)
-    let row = current[0]
+    let row = if e.context is Some(c) &&
+      current.search_by(d => !c.shared(d.key)) is Some(j) {
+      current[j]
+    } else {
+      current[0]
+    }
     let mut n = rules.length() + 1
     while rules.any(r => r is Input(name, _) && name == "P" + n.to_string()) {
       n += 1
     }
     let candidate : Rule = match value(kind) {
+      "reference" => {
+        guard e.context is Some(c) else { return }
+        let j = if c.index == 0 { 1 } else { 0 }
+        let src = dimensions(c.trees[j])[0]
+        Reference(row.key, c.id(j), src.key, 1, row.value - src.value)
+      }
       "align" =>
         Align(
           @host.number(v(sketches[sketches.length() - 1].0)).to_int(),
@@ -430,8 +568,14 @@ fn constraint_fields(e : Editor) -> () -> Unit {
           1,
         )
       }
-      _ => Link(current[1].key, row.key, 1, current[1].value - row.value)
+      _ =>
+        if e.context is Some(_) {
+          Link(row.key, current[0].key, 1, row.value - current[0].value)
+        } else {
+          Link(current[1].key, row.key, 1, current[1].value - row.value)
+        }
     }
+    e.focus_rule = rules.length()
     rules.push(candidate)
     e.render()
     call_void(

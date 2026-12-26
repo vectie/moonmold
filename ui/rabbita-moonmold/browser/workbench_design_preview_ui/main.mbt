@@ -226,8 +226,12 @@ fn preview_panel(arg_0 : V) -> V {
     call(@host.get(draft, "next.log.changes"), "at", [v(-1)]),
     "actions.0",
   )
-  let assembly = same(opt(change, "kind"), v("assembly")) &&
-    !same(opt(change, "mode"), v("unlink"))
+  let contextual = same(opt(change, "kind"), v("memberFeatures"))
+  let assembly = contextual ||
+    (
+      same(opt(change, "kind"), v("assembly")) &&
+      !same(opt(change, "mode"), v("unlink"))
+    )
   fn layer(key : V) -> V {
     for el in entries(prop(modes, "children")) {
       call(el, "setAttribute", [
@@ -296,7 +300,11 @@ fn preview_panel(arg_0 : V) -> V {
       },
       ghost,
       if same(key, v("inside")) {
-        let root = @host.number(call(prop(change, "id"), "slice", [v(1)]))
+        let root = @host.number(
+          call(prop(change, if contextual { "root" } else { "id" }), "slice", [
+            v(1),
+          ]),
+        )
         combine(v("i"), v(root + 1))
       } else {
         undef()

@@ -1,6 +1,7 @@
 {
   "asynchronous": false,
   "exports": [
+    "contextChanges",
     "gripChange",
     "describeAssembly",
     "applyAssembly",

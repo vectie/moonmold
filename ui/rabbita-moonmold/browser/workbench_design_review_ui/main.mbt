@@ -494,6 +494,28 @@ fn action_list(block : V, doc : V, next : V, preview : V) -> V {
     a in entries(
       prop(call(prop(prop(next, "log"), "changes"), "at", [v(-1.0)]), "actions"),
     ) {
+    if same(prop(a, "kind"), v("assembly")) ||
+      same(prop(a, "kind"), v("memberFeatures")) {
+      let model = prop(api_bindings, "dependency_4")
+      let before = prop(doc, "state")
+      let id = prop(a, "id")
+      if truthy(call(prop(before, "ids"), "includes", [id])) {
+        fn link(state : V) -> V {
+          let item = invoke(prop(model, "occurrence"), [state, id])
+          let def = call(invoke(prop(model, "definitions"), [state]), "get", [
+            prop(item, "part"),
+          ])
+          prop(def, "assemblyLink")
+        }
+        invoke(prop(prop(api_bindings, "dependency_7"), "contextChanges"), [
+          block,
+          a,
+          link(before),
+          link(prop(next, "state")),
+        ])
+        |> ignore
+      }
+    }
     if same(prop(a, "kind"), v("assembly")) {
       invoke(prop(prop(api_bindings, "dependency_7"), "describeAssembly"), [
         block, a, preview,
@@ -501,7 +523,8 @@ fn action_list(block : V, doc : V, next : V, preview : V) -> V {
       |> ignore
       continue
     }
-    if same(prop(a, "kind"), v("featureTree")) ||
+    if same(prop(a, "kind"), v("memberFeatures")) ||
+      same(prop(a, "kind"), v("featureTree")) ||
       same(prop(a, "kind"), v("assistedFeatures")) {
       let model = prop(api_bindings, "dependency_4")
       let before = prop(doc, "state")

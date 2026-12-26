@@ -137,6 +137,7 @@ fn compile_plan(
   face : String,
   focus : Int32,
   p : Proposal,
+  context~ : Context? = None,
 ) -> Tree raise {
   guard p.question == "" && !p.steps.is_empty() && p.steps.length() <= 12 else {
     fail("Specify the part and its dimensions in mm")
@@ -180,11 +181,40 @@ fn compile_plan(
       guard tree.steps.length() < 32 && tree.next_id < 2147483647 else {
         fail("Feature limit reached")
       }
-      tree.steps.push({
-        id: tree.next_id,
-        enabled: true,
-        operation: addition(face, a),
-      })
+      let key = tree.next_id.to_string() + "."
+      let operation = match (context, a.op, a.args) {
+        (Some(c), "wall_slot", [length, width, u, v]) if c.index == 0 &&
+          face is ("+X" | "-X") &&
+          c.members[0].tree.steps is [{ operation: Shell(wall), .. }] => {
+          tree.rules.push(Link(key + "distance", "1.wall", 1, 0))
+          Pocket(centred(face, Slot(length, width), u, v), wall)
+        }
+        (Some(c), "vent_row", [d, n, inset, y]) if c.index == 1 &&
+          face is ("+Z" | "-Z") &&
+          n >= 2 &&
+          n <= 32 &&
+          n.to_int().to_double() == n &&
+          size_ok(inset) &&
+          tree.base is Box(w, _, _) &&
+          w - 2 * inset >= (n - 1) * d => {
+          tree.rules.push(
+            Reference(
+              key + "du",
+              c.id(0),
+              "width",
+              1 / (n - 1),
+              -2 * inset / (n - 1),
+            ),
+          )
+          Through({
+            ..centred(face, Circle(d), inset, y),
+            anchor_u: "min",
+            pattern: Linear(n.to_int(), (w - 2 * inset) / (n - 1), 0),
+          })
+        }
+        _ => addition(face, a)
+      }
+      tree.steps.push({ id: tree.next_id, enabled: true, operation, })
       tree = { ..tree, next_id: tree.next_id + 1, }
     } else if focus == -2 {
       guard tree.rules.search_by(r => r is Fit(_, _, _, _, _)) is Some(i) &&
@@ -215,7 +245,25 @@ fn compile_plan(
       }
     }
   }
-  tree = solve(tree, previous=source)
+  tree = match context {
+    None => solve(tree, previous=source)
+    Some(c) => {
+      if source is Some(t) {
+        let old = dimensions(t)
+        for d in dimensions(tree) {
+          if driven(tree, d.key) &&
+            old.any(x => x.key == d.key && x.value != d.value) {
+            constraint_error(
+              l(
+                "Edit the driving rule in Constraints.", "请在约束中修改驱动来源。",
+              ),
+            )
+          }
+        }
+      }
+      resolve_group(c, tree)[c.index]
+    }
+  }
   guard !(source is Some(t) && Json(tree) == Json(t)) else {
     fail("No dimension changed")
   }

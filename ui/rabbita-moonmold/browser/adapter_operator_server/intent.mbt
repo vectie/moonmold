@@ -24,7 +24,21 @@ let item_instructions =
 
 ///|
 fn plan_format(create : Bool, focus : Double) -> V {
-  let names = if focus == -2 {
+  let names = if focus == -3 || focus == -4 {
+    [
+      if focus == -3 {
+        "wall_slot"
+      } else {
+        "vent_row"
+      },
+      "hole",
+      "slot",
+      "pocket",
+      "pad",
+      "corner_holes",
+      "hole_ring",
+    ]
+  } else if focus == -2 {
     ["width", "depth", "height", "clearance"]
   } else if focus < 0 {
     let a = if create { ["box", "cylinder", "bracket", "fit_box"] } else { [] }
@@ -90,7 +104,7 @@ async fn plan_intent(input : V, signal : V) -> V {
   let base = prop(input, "base")
   let feature = prop(input, "feature")
   guard string(call(prop(input, "request"), "trim", [])).length() > 0 &&
-    focus >= -2 &&
+    focus >= -4 &&
     face is ("+X" | "-X" | "+Y" | "-Y" | "+Z" | "-Z") &&
     (if same(base, absent) {
       focus == -1 && face == "+Z"
@@ -108,7 +122,13 @@ async fn plan_intent(input : V, signal : V) -> V {
     }) else {
     fail("Invalid stock or datum")
   }
-  if focus == -2 {
+  if focus == -3 || focus == -4 {
+    guard same(prop(base, "0"), v("Box")) &&
+      same(feature, absent) &&
+      (if focus == -3 { face is ("+X" | "-X") } else { face is ("+Z" | "-Z") }) else {
+      fail("Invalid member datum")
+    }
+  } else if focus == -2 {
     guard face == "+Z" &&
       same(prop(base, "0"), v("Box")) &&
       truthy(call(global_value("Array"), "isArray", [feature])) &&
@@ -142,6 +162,10 @@ async fn plan_intent(input : V, signal : V) -> V {
   }
   let mode = if same(base, absent) {
     "CREATE"
+  } else if focus == -3 {
+    "SIDE WALL"
+  } else if focus == -4 {
+    "COVER"
   } else if focus == -2 {
     "EDIT ITEM"
   } else if focus < 0 {
@@ -161,6 +185,8 @@ async fn plan_intent(input : V, signal : V) -> V {
   let system = match mode {
     "CREATE" => instructions + "\n" + fit_instructions
     "EDIT ITEM" => item_instructions
+    "SIDE WALL" => member_instructions + "\n" + wall_instructions
+    "COVER" => member_instructions + "\n" + vent_instructions
     _ => instructions
   }
   infer_plan(
@@ -231,3 +257,17 @@ async fn infer_plan(
     Err(_) => obj([("error", v("unavailable"))])
   }
 }
+
+///|
+let member_instructions =
+  #|Extract additions to the selected part on the fixed face in mm. Use only explicit dimensions. Centre offsets u,v are 0,0 for centred. For unclear, unsupported or incomplete requests return empty steps with a question. General operations: hole[diameter,u,v], slot[length,width,u,v] through the entire part, pocket[width,height,depth,u,v], pad[width,height,depth,u,v], corner_holes[diameter,inset], hole_ring[diameter,radius,count].
+
+///|
+let wall_instructions =
+  #|For a rounded port through only this side wall use wall_slot[length,width,u,v]. Wall depth is automatic. Never calculate offsets from stock or infer connector sizes.
+  #|Example: centred 12 × 5 connector opening through this wall only => {"steps":[{"op":"wall_slot","args":[12,5,0,0]}],"question":""}
+
+///|
+let vent_instructions =
+  #|For a row of round vents along X with equal end margins use vent_row[hole_diameter,count,end_margin,y_offset]. End margin is centre to edge. Do not compute pitch.
+  #|Example: seven centred vents diameter 4, first and last centres 15 from edges => {"steps":[{"op":"vent_row","args":[4,7,15,0]}],"question":""}

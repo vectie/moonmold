@@ -8,12 +8,24 @@ fn validate_intent(raw : V) -> Unit {
 }
 
 ///|
-fn assisted(id : V, tree : Tree, r : Intent, creating : Bool) -> V {
-  feature_actions(id, tree, Some(r), creating)
+fn assisted(
+  id : V,
+  tree : Tree,
+  r : Intent,
+  creating : Bool,
+  context~ : Context? = None,
+) -> V {
+  feature_actions(id, tree, Some(r), creating, context~)
 }
 
 ///|
-fn feature_actions(id : V, tree : Tree, intent : Intent?, creating : Bool) -> V {
+fn feature_actions(
+  id : V,
+  tree : Tree,
+  intent : Intent?,
+  creating : Bool,
+  context~ : Context? = None,
+) -> V {
   let edit = obj([
     (
       "kind",
@@ -22,6 +34,10 @@ fn feature_actions(id : V, tree : Tree, intent : Intent?, creating : Bool) -> V 
     ("id", id),
     ("tree", native(Json(tree))),
   ])
+  if context is Some(c) {
+    set(edit, "kind", v("memberFeatures"))
+    set(edit, "root", v(c.id(0)))
+  }
   if intent is Some(r) {
     set(edit, "intent", native(Json(r)))
   }
@@ -53,6 +69,7 @@ fn mount_intent(
   allowed : V,
   submit : V,
   hit : V,
+  context~ : Context? = None,
 ) -> Unit {
   let label = if source is None {
     l("AI model", "AI 建模")
@@ -79,9 +96,11 @@ fn mount_intent(
       None,
       fn(tree, r) {
         if truthy(invoke(allowed, [])) {
-          invoke(submit, [assisted(id, tree, r, source is None)]) |> ignore
+          invoke(submit, [assisted(id, tree, r, source is None, context~)])
+          |> ignore
         }
       },
+      assembly=context,
     )
   })
   call_void(b, "setAttribute", [v("data-ai"), v("")])
@@ -96,6 +115,7 @@ fn intent_dialog(
   picked : String,
   prior : Intent?,
   submit : (Tree, Intent) -> Unit,
+  assembly~ : Context? = None,
 ) -> Unit {
   let dlg = el(
     prop(global_value("document"), "body"),
@@ -114,6 +134,18 @@ fn intent_dialog(
     ("-1", l("Add a feature", "添加特征")),
     ("0", l("Stock dimensions", "基体尺寸")),
   ]
+  if assembly is Some(_) {
+    targets.pop() |> ignore
+    el(
+      dlg,
+      "small",
+      l(
+        "Local features only. Edit shared dimensions in Assembly.", "编辑局部特征。共享尺寸请在装配中修改。",
+      ),
+      "",
+    )
+    |> ignore
+  }
   let faces = ["+Z", "-Z"]
   if source is Some(t) {
     if t.rules.any(r => r is Fit(_, _, _, _, _)) {
@@ -126,6 +158,9 @@ fn intent_dialog(
       faces.append(["+X", "-X", "+Y", "-Y"])
     }
     for f in t.steps {
+      if assembly is Some(c) && c.owned(f.id) {
+        continue
+      }
       targets.push((f.id.to_string(), describe(f)))
     }
   }
@@ -187,6 +222,44 @@ fn intent_dialog(
     |> ignore
   }
   let examples = el(dlg, "div", "", "ai-examples")
+  if assembly is Some(c) && c.index <= 1 {
+    let wall = c.index == 0 &&
+      c.members[0].tree.steps.any(f => f.operation is Shell(_))
+    if wall || c.index == 1 {
+      button(
+        examples,
+        if wall {
+          l("Side port", "侧壁接口")
+        } else {
+          l("Vent row", "散热孔阵列")
+        },
+        fn() {
+          set(target, "value", v("-1"))
+          set(prop(datum, "parentElement"), "hidden", v(false))
+          set(datum, "value", v(if wall { "-X" } else { "+Z" }))
+          set(
+            prompt,
+            "value",
+            v(
+              if wall {
+                l(
+                  "Add a centred 10 × 4 mm USB-C slot through this side wall only.",
+                  "仅在这一侧壁居中开一个 10 × 4 mm 的 USB-C 长圆孔。",
+                )
+              } else {
+                l(
+                  "Add five centred vents along X, diameter 3 mm, first and last centres 20 mm from the edges.",
+                  "沿 X 轴居中排列 5 个直径 3 mm 的散热孔，首尾孔心距两端各 20 mm。",
+                )
+              },
+            ),
+          )
+          call_void(prompt, "focus", [])
+        },
+      )
+      |> ignore
+    }
+  }
   if source is None {
     for
       (title, brief) in [
@@ -307,11 +380,24 @@ fn intent_dialog(
           }
         }
       }
+      let mode = if focus == -1 && assembly is Some(c) {
+        if c.index == 0 &&
+          c.members[0].tree.steps.any(f => f.operation is Shell(_)) &&
+          face is ("+X" | "-X") {
+          -3
+        } else if c.index == 1 && face is ("+Z" | "-Z") {
+          -4
+        } else {
+          focus
+        }
+      } else {
+        focus
+      }
       let input = obj([
         ("request", v(request)),
         ("base", native(base)),
         ("feature", native(feature)),
-        ("focus", v(focus)),
+        ("focus", v(mode)),
         ("face", v(face)),
       ])
       pending(true)
@@ -354,7 +440,7 @@ fn intent_dialog(
           if p.question != "" {
             p.question
           } else {
-            try compile_plan(source, face, focus, p) catch {
+            try compile_plan(source, face, focus, p, context=assembly) catch {
               e => message(e)
             } noraise {
               tree => {

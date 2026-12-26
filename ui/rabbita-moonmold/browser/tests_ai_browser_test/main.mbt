@@ -78,6 +78,7 @@ async fn run(page : V, root : String, url : String) -> Unit {
   let studio = locate(page, "dialog.design:not(.ft):not(.ai-model)")
   let ai = locate(page, "dialog.ai-model")
   let edit = locate(page, "dialog.ft")
+  context_test(page, root, studio, ai)
   assembly_test(page, root, studio, ai)
   wait(() => call(locate(page, "#wb-new-ai"), "click", [])) |> ignore
   click(ai, "Fit an item")
@@ -287,7 +288,7 @@ pub fn initialize(bindings : V) -> V {
   )
   invoke(get(api, "dependency_0.default"), [
     v(
-      "generate, revise and reopen a plate offline and create a Chinese enclosure with local Ollama in Chrome",
+      "edit linked assemblies in context, revise parts and reopen offline with local Ollama in Chrome",
     ),
     v(fn(t : V) -> V {
       promise(() => {

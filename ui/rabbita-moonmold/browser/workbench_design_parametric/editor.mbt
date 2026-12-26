@@ -1,10 +1,12 @@
 ///|
 priv struct Editor {
   mut tree : Tree
+  context : Context?
   saved : Json
   brief : String
   bound : Map[String, V]
   mut active : Int32
+  mut focus_rule : Int32
   canvas : V
   history : V
   form : V
@@ -52,7 +54,8 @@ fn replace_sketch(op : Operation, s : Sketch) -> Operation {
 
 ///|
 fn Editor::selected(self : Editor) -> Sketch? {
-  if self.active < 0 {
+  if self.active < 0 ||
+    (self.context is Some(c) && c.owned(self.tree.steps[self.active].id)) {
     None
   } else {
     sketch(self.tree.steps[self.active].operation)
@@ -65,13 +68,18 @@ fn Editor::refresh(self : Editor) -> Unit {
     l("Enter the missing dimension.", "请补全尺寸。")
   } else {
     try {
-      let solved = solve(self.tree)
+      let solved = match self.context {
+        Some(c) => resolve_group(c, self.tree)[c.index]
+        None => solve(self.tree)
+      }
       // Existing form callbacks retain this array across live input events.
       for i, step in solved.steps {
         self.tree.steps[i] = step
       }
       self.tree = { ..self.tree, base: solved.base, }
-      ignore(build(self.tree))
+      if self.context is None {
+        ignore(build(self.tree))
+      }
       self.show_solution()
       ""
     } catch {
@@ -85,6 +93,9 @@ fn Editor::refresh(self : Editor) -> Unit {
   set(self.submit, "disabled", v(err != "" || Json(self.tree) == self.saved))
   if self.selected() is Some(s) {
     self.face = s.face
+  }
+  if self.active == -2 && self.context is Some(_) {
+    self.focus_reference()
   }
   self.paint()
 }
@@ -107,13 +118,44 @@ fn Editor::render(self : Editor) -> Unit {
   pick(l("Constraints", "约束"), -2)
   pick(l("Base dimensions", "基体尺寸"), -1)
   for i, item in steps {
-    let suffix = if item.enabled { "" } else { l(" · off", " · 已抑制") }
+    let suffix = if self.context is Some(c) && c.owned(item.id) {
+      l(" · shared", " · 共享")
+    } else if item.enabled {
+      ""
+    } else {
+      l(" · off", " · 已抑制")
+    }
     pick(item.id.to_string() + "  " + name(item.operation) + suffix, i)
   }
   let i = self.active
   if i == -2 {
-    self.face = "+Z"
+    if self.context is None {
+      self.face = "+Z"
+    }
     self.read = constraint_fields(self)
+  } else if self.context is Some(c) && (i < 0 || c.owned(steps[i].id)) {
+    el(
+      form,
+      "h2",
+      if i < 0 {
+        dims(self.tree.base) + " mm"
+      } else {
+        describe(steps[i])
+      },
+      "",
+    )
+    |> ignore
+    el(
+      form,
+      "p",
+      l(
+        "Assembly controls this geometry. Add a feature here or use Assembly to change shared dimensions.",
+        "此几何由装配驱动。可在此添加局部特征，或回到装配修改共享尺寸。",
+      ),
+      "",
+    )
+    |> ignore
+    self.read = fn() {  }
   } else if i < 0 {
     el(form, "h2", l("Base dimensions · mm", "基体尺寸 · mm"), "")
     |> ignore
@@ -135,12 +177,15 @@ fn Editor::render(self : Editor) -> Unit {
     set(
       button(actions, l("Earlier", "前移"), fn() { shift_step(-1) }),
       "disabled",
-      v(i == 0),
+      v(i == 0 || (self.context is Some(c) && c.owned(steps[i - 1].id))),
     )
     set(
       button(actions, l("Later", "后移"), fn() { shift_step(1) }),
       "disabled",
-      v(i + 1 == steps.length()),
+      v(
+        i + 1 == steps.length() ||
+        (self.context is Some(c) && c.owned(steps[i + 1].id)),
+      ),
     )
     button(
       actions,
@@ -245,6 +290,7 @@ fn panel(
   part : String,
   picked : String,
   submit : (Tree) -> Unit,
+  context~ : Context? = None,
   fresh~ : Bool = false,
   brief~ : String = "",
 ) -> Unit {
@@ -277,6 +323,7 @@ fn panel(
   let editor : Editor = {
     tree: { ..tree, steps: tree.steps.copy(), rules: tree.rules.copy(), },
     brief,
+    context,
     bound: Map([]),
     saved: if fresh {
       Json::null()
@@ -291,6 +338,7 @@ fn panel(
       -1
     },
     canvas,
+    focus_rule: tree.rules.length() - 1,
     history,
     form,
     status,
@@ -322,6 +370,11 @@ fn panel(
       ("chamfer", l("Chamfer", "倒角")),
       ("shell", l("Shell", "抽壳")),
     ] {
+    if context is Some(c) &&
+      kind == "shell" &&
+      c.members[c.index].tree.steps.any(f => f.operation is Shell(_)) {
+      continue
+    }
     if tree.base is Cylinder(_, _, _, _) &&
       (kind == "round" || kind == "chamfer") {
       continue

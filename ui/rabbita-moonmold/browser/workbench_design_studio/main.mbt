@@ -623,6 +623,27 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
         v(fn() -> V { return invoke(switch_mode, [v("history")]) }),
       ])
     })
+    fn shared_edits(actions : V) -> V {
+      let state = prop(doc, "state")
+      let op = opt(lookup(actions, v(0)), "kind")
+      if same(prop(state, "type"), v("scene")) &&
+        (same(op, v("move")) || same(op, v("parameter"))) {
+        let model = prop(api_bindings, "dependency_7")
+        let item = invoke(prop(model, "occurrence"), [state, selection])
+        let def = call(invoke(prop(model, "definitions"), [state]), "get", [
+          prop(item, "part"),
+        ])
+        if truthy(prop(def, "assemblyLink")) {
+          let group = invoke(
+            prop(prop(api_bindings, "dependency_14"), "gripChange"),
+            [prop(def, "assemblyLink"), selection, actions],
+          )
+          return group
+        }
+      }
+
+      actions
+    }
     fn choose(id : V) -> V {
       if truthy(
           fallback(
@@ -678,26 +699,8 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
           (
             "submit",
             v(fn(actions : V) -> V {
-              let state = prop(doc, "state")
-              let op = opt(lookup(actions, v(0)), "kind")
-              if same(prop(state, "type"), v("scene")) &&
-                (same(op, v("move")) || same(op, v("parameter"))) {
-                let model = prop(api_bindings, "dependency_7")
-                let item = invoke(prop(model, "occurrence"), [state, selection])
-                let def = call(
-                  invoke(prop(model, "definitions"), [state]),
-                  "get",
-                  [prop(item, "part")],
-                )
-                if truthy(prop(def, "assemblyLink")) {
-                  let group = invoke(
-                    prop(prop(api_bindings, "dependency_14"), "gripChange"),
-                    [prop(def, "assemblyLink"), selection, actions],
-                  )
-                  return invoke(preview, [group, absent, v(false)])
-                }
-              }
-              return invoke(preview, [actions, absent, v(true)])
+              let mapped = shared_edits(actions)
+              return invoke(preview, [mapped, absent, v(same(actions, mapped))])
             }),
           ),
           (
@@ -2522,7 +2525,8 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
         let last = call(@host.get(draft, "next.log.changes"), "at", [v(-1)])
         let actions = prop(last, "actions")
         let first = call(actions, "at", [v(-1)])
-        if same(opt(first, "kind"), v("featureTree")) ||
+        if same(opt(first, "kind"), v("memberFeatures")) ||
+          same(opt(first, "kind"), v("featureTree")) ||
           same(opt(first, "kind"), v("assistedFeatures")) {
           let item = invoke(
             prop(prop(api_bindings, "dependency_7"), "occurrence"),
@@ -2534,6 +2538,17 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
             prop(item, "part"),
             feature_preview,
             v(scalar(actions, "length") > 1),
+            prop(
+              call(
+                invoke(
+                  prop(prop(api_bindings, "dependency_7"), "definitions"),
+                  [@host.get(draft, "next.state")],
+                ),
+                "get",
+                [prop(item, "part")],
+              ),
+              "assemblyLink",
+            ),
           ])
           |> ignore
         }
@@ -2563,7 +2578,9 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
               doc,
               selection,
               projection,
-              preview,
+              v(fn(actions : V) -> V {
+                invoke(preview, [shared_edits(actions), absent, v(false)])
+              }),
               v(fn() -> V {
                 return {
                   let condition = invoke(discard, [])

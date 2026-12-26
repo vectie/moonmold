@@ -132,10 +132,15 @@ fn open_design(text : V) -> V {
         ),
       )
     })
-    let v9 = same(
+    let v10 = same(
       opt(raw_value, "schema"),
-      prop(prop(api_bindings, "dependency_0"), "LINKED"),
+      prop(prop(api_bindings, "dependency_0"), "CONTEXTUAL"),
     )
+    let v9 = v10 ||
+      same(
+        opt(raw_value, "schema"),
+        prop(prop(api_bindings, "dependency_0"), "LINKED"),
+      )
     let v8 = v9 ||
       same(
         opt(raw_value, "schema"),
@@ -430,6 +435,9 @@ fn open_design(text : V) -> V {
           ])
         })
         |> ignore
+        if !v10 && contains_action(prop(row, "actions"), "memberFeatures") {
+          fail("Member features require editable design v10")
+        }
         if !v9 && contains_action(prop(row, "actions"), "assembly") {
           fail("Assembly changes require editable design v9")
         }
@@ -555,7 +563,11 @@ fn envelope(log : V, actions : V) -> V {
   let assisted = prop(prop(api_bindings, "dependency_0"), "ASSISTED")
   let constrained = prop(prop(api_bindings, "dependency_0"), "CONSTRAINED")
   let linked = prop(prop(api_bindings, "dependency_0"), "LINKED")
-  let version = if same(prop(log, "schema"), linked) ||
+  let contextual = prop(prop(api_bindings, "dependency_0"), "CONTEXTUAL")
+  let version = if same(prop(log, "schema"), contextual) ||
+    contains_action(actions, "memberFeatures") {
+    contextual
+  } else if same(prop(log, "schema"), linked) ||
     contains_action(actions, "assembly") {
     linked
   } else if same(prop(log, "schema"), constrained) || has_constraints(actions) {
@@ -567,6 +579,7 @@ fn envelope(log : V, actions : V) -> V {
     prop(prop(api_bindings, "dependency_0"), "PARAMETRIC")
   }
   if same(prop(log, "schema"), version) ||
+    same(version, contextual) ||
     same(version, linked) ||
     same(version, constrained) ||
     same(version, assisted) ||
@@ -711,6 +724,7 @@ fn continue_design(doc : V) -> V {
                         prop(prop(api_bindings, "dependency_0"), "ASSISTED"),
                         prop(prop(api_bindings, "dependency_0"), "CONSTRAINED"),
                         prop(prop(api_bindings, "dependency_0"), "LINKED"),
+                        prop(prop(api_bindings, "dependency_0"), "CONTEXTUAL"),
                         prop(prop(api_bindings, "dependency_2"), "RELATIONS"),
                       ]),
                       "includes",

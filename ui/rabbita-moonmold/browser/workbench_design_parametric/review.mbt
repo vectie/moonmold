@@ -32,28 +32,37 @@ fn revise_features(
   part : V,
   submit : V,
   creating : Bool,
+  link : V,
 ) -> Unit {
+  let context = context_for(link, prop(action, "id"))
   let tree = decode(parsed(prop(action, "tree"))) catch { _ => return }
   button(parent, l("Edit features", "编辑特征"), fn() {
-    panel({ ..tree, steps: tree.steps.copy(), }, string(part), "", fn(updated) {
-      if exists(prop(action, "intent")) {
-        let r = receipt(parsed(prop(action, "intent"))) catch { _ => return }
+    panel(
+      { ..tree, steps: tree.steps.copy(), },
+      string(part),
+      "",
+      fn(updated) {
+        if exists(prop(action, "intent")) {
+          let r = receipt(parsed(prop(action, "intent"))) catch { _ => return }
+          invoke(submit, [
+            assisted(
+              prop(action, "id"),
+              updated,
+              { ..r, manual: true, },
+              creating,
+              context~,
+            ),
+          ])
+          |> ignore
+          return
+        }
         invoke(submit, [
-          assisted(
-            prop(action, "id"),
-            updated,
-            { ..r, manual: true, },
-            creating,
-          ),
+          feature_actions(prop(action, "id"), updated, None, creating, context~),
         ])
         |> ignore
-        return
-      }
-      invoke(submit, [
-        feature_actions(prop(action, "id"), updated, None, creating),
-      ])
-      |> ignore
-    })
+      },
+      context~,
+    )
   })
   |> ignore
 }
@@ -143,6 +152,11 @@ fn describe_features(
     }
     Tree::{ base, steps: [], next_id: 1, rules: [], }
   }
+  let context = context_for(prop(def, "assemblyLink"), prop(action, "id"))
+  if context is Some(c) {
+    el(block, "strong", l("Linked to ", "联动装配 ") + c.names[0], "")
+    |> ignore
+  }
   if exists(prop(action, "intent")) {
     let r = receipt(parsed(prop(action, "intent"))) catch { _ => return }
     el(block, "p", r.request, "ai-request") |> ignore
@@ -176,12 +190,13 @@ fn describe_features(
         Some(r),
         fn(updated, intent) {
           invoke(preview, [
-            assisted(prop(action, "id"), updated, intent, !existing),
+            assisted(prop(action, "id"), updated, intent, !existing, context~),
             undef(),
             v(false),
           ])
           |> ignore
         },
+        assembly=context,
       )
     })
     |> ignore
@@ -228,6 +243,58 @@ fn describe_features(
   for step in old.steps {
     if !t.steps.any(f => f.id == step.id) {
       el(block, "p", "− " + describe(step), "") |> ignore
+    }
+  }
+}
+
+///|
+// Show only changed local dimensions outside the part being edited.
+// The normal impact list remains authoritative for rechecks.
+fn context_changes(block : V, action : V, before : V, after : V) -> Unit {
+  guard context_for(before, prop(action, "id")) is Some(old) else { return }
+  if text(action, "mode") == "unlink" {
+    if old.trees.any(t => t.rules.any(r => r is Reference(_, _, _, _, _))) {
+      el(
+        block,
+        "p",
+        l(
+          "Part references will be removed. Current sizes and local rules stay.",
+          "将移除跨零件引用，保留当前尺寸和局部约束。",
+        ),
+        "",
+      )
+      |> ignore
+    }
+    return
+  }
+  guard context_for(after, prop(action, "id")) is Some(next) else { return }
+  for i, t in next.trees {
+    if i == next.index && text(action, "kind") == "memberFeatures" {
+      continue
+    }
+    let rows = dimensions(old.trees[i])
+    let base = dimensions(next.members[i].tree)
+    for d in dimensions(t) {
+      if base.any(r => r.key == d.key) {
+        continue
+      }
+      if rows.search_by(r => r.key == d.key) is Some(j) &&
+        rows[j].value != d.value {
+        el(
+          block,
+          "p",
+          next.names[i] +
+          " · " +
+          d.label +
+          " · " +
+          snap(rows[j].value).to_string() +
+          " → " +
+          snap(d.value).to_string() +
+          " mm",
+          "ft-evidence",
+        )
+        |> ignore
+      }
     }
   }
 }

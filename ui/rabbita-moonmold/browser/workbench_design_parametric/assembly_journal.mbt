@@ -86,12 +86,8 @@ fn replay_assembly(state : V, raw : V, add : V, locate : V) -> Unit raise {
   guard a.id == "i" + serial.to_string() else {
     fail("Stale assembly identity")
   }
-  let solids = members.map(m => build(m.tree))
-  let link = obj([
-    ("id", v(a.id)),
-    ("serial", v(serial)),
-    ("spec", native(Json(a.spec))),
-  ])
+  let trees : Array[Tree] = []
+  let names : Array[String] = []
   for i, component in members {
     let id = "i" + (serial + i).to_string()
     if creating {
@@ -112,29 +108,94 @@ fn replay_assembly(state : V, raw : V, add : V, locate : V) -> Unit raise {
         fail("Missing assembly component")
       }
     }
-    if a.mode == "unlink" {
+    names.push(text(def, "part"))
+    trees.push(
+      if creating {
+        component.tree
+      } else {
+        rebase_local(decode(parsed(prop(def, "featureTree"))), component.tree)
+      },
+    )
+  }
+  let c : Context = { serial, index: 0, members, trees, names, }
+  if a.mode == "unlink" {
+    for i, t in trees {
+      let def = prop(invoke(locate, [v(c.id(i))]), "def")
+      set(def, "featureTree", native(Json(independent(t))))
       call_void(global_value("Reflect"), "deleteProperty", [
         def,
         v("assemblyLink"),
       ])
-      continue
     }
+    return
+  }
+  let solved = resolve_group(c, trees[0])
+  install_group(c, solved, native(Json(a.spec)), locate, state)
+}
+
+///|
+fn install_group(
+  c : Context,
+  trees : Array[Tree],
+  spec : V,
+  locate : V,
+  state : V,
+) -> Unit raise {
+  let link = obj([
+    ("id", v(c.id(0))),
+    ("serial", v(c.serial)),
+    ("spec", spec),
+    ("trees", native(Json(trees))),
+    ("names", native(Json(c.names))),
+  ])
+  for i, t in trees {
+    let id = v(c.id(i))
+    let target = invoke(locate, [id])
+    let def = prop(target, "def")
     set(def, "assemblyLink", link)
-    set(prop(target, "frame"), "origin", native(component.origin))
-    if creating || parsed(prop(def, "featureTree")) != Json(component.tree) {
-      set(def, "featureTree", native(Json(component.tree)))
-      set(def, "shape", native(solids[i]))
-      call_void(global_value("Reflect"), "deleteProperty", [
-        prop(state, "datums"),
-        v(id),
-      ])
+    set(prop(target, "frame"), "origin", native(c.members[i].origin))
+    if !exists(prop(def, "featureTree")) ||
+      parsed(prop(def, "featureTree")) != Json(t) {
+      let shape = build(t)
+      if parsed(prop(def, "shape")) != shape {
+        call_void(global_value("Reflect"), "deleteProperty", [
+          prop(state, "datums"),
+          id,
+        ])
+      }
+      set(def, "featureTree", native(Json(t)))
+      set(def, "shape", native(shape))
     }
   }
 }
 
 ///|
+fn replay_member(state : V, raw : V, locate : V) -> Unit raise {
+  let target = invoke(locate, [prop(raw, "id")])
+  let link = get(target, "def.assemblyLink")
+  guard context_for(link, prop(raw, "id")) is Some(c) &&
+    @host.same(prop(raw, "root"), prop(link, "id")) else {
+    fail(
+      "Constraint · " +
+      l(
+        "Select a linked assembly member.", "请选择已联动的装配成员。",
+      ),
+    )
+  }
+  let t = decode(parsed(prop(raw, "tree")))
+  let trees = resolve_group(c, t, strict=true)
+  install_group(c, trees, prop(link, "spec"), locate, state)
+}
+
+///|
 fn apply_assembly(state : V, raw : V, add : V, locate : V) -> Unit {
-  replay_assembly(state, raw, add, locate) catch {
+  try {
+    if text(raw, "kind") == "memberFeatures" {
+      replay_member(state, raw, locate)
+    } else {
+      replay_assembly(state, raw, add, locate)
+    }
+  } catch {
     e => @host.throw_value(create("Error", [v(message(e))])) |> ignore
   }
 }

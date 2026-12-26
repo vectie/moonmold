@@ -3,6 +3,7 @@
 // No source string is interpreted as a property path or an expression.
 #derive(FromJson, ToJson)
 priv enum Rule {
+  Reference(String, String, String, Double, Double)
   Input(String, Double)
   Lock(String, Double)
   Link(String, String, Double, Double)
@@ -117,7 +118,7 @@ fn materialize(t : Tree, values : Map[String, Double]) -> Tree {
 ///|
 fn drivers(rule : Rule) -> Array[String] {
   match rule {
-    Lock(k, _) | Link(k, _, _, _) => [k]
+    Lock(k, _) | Link(k, _, _, _) | Reference(k, _, _, _, _) => [k]
     Align(id, axis, _, _) => [id.to_string() + "." + axis]
     Fit(_, _, _, _, _) => ["width", "depth", "height"]
     _ => []
@@ -215,6 +216,12 @@ fn solve(t : Tree, previous~ : Tree? = None) -> Tree raise {
       targets[k] = true
     }
     match r {
+      Reference(_, _, _, _, _) =>
+        constraint_error(
+          l(
+            "Choose a linked member for an external reference.", "跨零件引用需要联动的装配成员。",
+          ),
+        )
       Input(label, x) => {
         let key = "$" + label
         if label == "" ||

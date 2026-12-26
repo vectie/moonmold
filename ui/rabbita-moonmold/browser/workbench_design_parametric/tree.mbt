@@ -171,6 +171,24 @@ priv struct Centre {
 }
 
 ///|
+fn Sketch::footprint(s : Sketch, pos : Centre) -> (Double, Double) {
+  let (w, h) = s.profile.size()
+  if s.profile is Circle(_) {
+    (w, h)
+  } else if s.profile is Slot(_, _) {
+    (
+      h + (w - h) * @math.cos(pos.angle).abs(),
+      h + (w - h) * @math.sin(pos.angle).abs(),
+    )
+  } else {
+    (
+      w * @math.cos(pos.angle).abs() + h * @math.sin(pos.angle).abs(),
+      h * @math.cos(pos.angle).abs() + w * @math.sin(pos.angle).abs(),
+    )
+  }
+}
+
+///|
 fn placements(p : Plane, s : Sketch) -> Array[Centre] raise {
   let u = anchor(s.anchor_u, p.width, s.u)
   let v = anchor(s.anchor_v, p.height, s.v)
@@ -210,19 +228,7 @@ fn placements(p : Plane, s : Sketch) -> Array[Centre] raise {
     fail("Slot length must exceed diameter")
   }
   for i, pos in items {
-    let (du, dv) = if s.profile is Circle(_) {
-      (w, h)
-    } else if s.profile is Slot(_, _) {
-      (
-        h + (w - h) * @math.cos(pos.angle).abs(),
-        h + (w - h) * @math.sin(pos.angle).abs(),
-      )
-    } else {
-      (
-        w * @math.cos(pos.angle).abs() + h * @math.sin(pos.angle).abs(),
-        h * @math.cos(pos.angle).abs() + w * @math.sin(pos.angle).abs(),
-      )
-    }
+    let (du, dv) = s.footprint(pos)
     guard pos.u >= du / 2 &&
       pos.u <= p.width - du / 2 &&
       pos.v >= dv / 2 &&

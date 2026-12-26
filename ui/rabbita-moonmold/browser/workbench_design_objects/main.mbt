@@ -260,6 +260,17 @@ fn mutate_objects(s : V, a : V, arg_2 : V) -> V {
     ])
     ({
       tree = invoke(global_value("structuredClone"), [prop(d, "featureTree")])
+      if truthy(prop(d, "assemblyLink")) && truthy(prop(tree, "rules")) {
+        let retained = call(prop(tree, "rules"), "filter", [
+          v(fn(r : V) -> Bool { !same(lookup(r, v(0)), v("Reference")) }),
+        ])
+        if scalar(retained, "length") == 0 {
+          call(global_value("Reflect"), "deleteProperty", [tree, v("rules")])
+          |> ignore
+        } else {
+          put(tree, "rules", retained) |> ignore
+        }
+      }
       shape = invoke(global_value("structuredClone"), [prop(d, "shape")])
       shape
     })
@@ -423,6 +434,7 @@ pub fn initialize(_bindings : V) -> V {
   })
   obj([
     ("STUDIO", k_studio.val),
+    ("CONTEXTUAL", v("moonmold.editable-design.v10")),
     ("LINKED", v("moonmold.editable-design.v9")),
     ("CONSTRAINED", v("moonmold.editable-design.v8")),
     ("ASSISTED", v("moonmold.editable-design.v7")),

@@ -161,9 +161,12 @@ fn mount(rail : V, def : V, id : V, allowed : V, submit : V, hit : V) -> Unit {
     call_void(fit, "setAttribute", [v("data-fit"), v("")])
     return
   }
+  let context = context_for(prop(def, "assemblyLink"), id)
   if exists(prop(def, "assemblyLink")) {
     mount_assembly(rail, prop(def, "assemblyLink"), id, allowed, submit)
-    return
+    if context is None {
+      return
+    }
   }
   let tree = if exists(prop(def, "featureTree")) {
     decode(parsed(prop(def, "featureTree"))) catch {
@@ -178,7 +181,16 @@ fn mount(rail : V, def : V, id : V, allowed : V, submit : V, hit : V) -> Unit {
     }
     Tree::{ base, steps: [], next_id: 1, rules: [], }
   }
-  mount_intent(rail, Some(tree), text(def, "part"), id, allowed, submit, hit)
+  mount_intent(
+    rail,
+    Some(tree),
+    text(def, "part"),
+    id,
+    allowed,
+    submit,
+    hit,
+    context~,
+  )
   let label = l("Features", "特征")
   let b = button(rail, label, fn() {
     if truthy(invoke(allowed, [])) {
@@ -187,15 +199,10 @@ fn mount(rail : V, def : V, id : V, allowed : V, submit : V, hit : V) -> Unit {
         text(def, "part"),
         picked_face(tree.base, invoke(hit, [])),
         fn(updated) {
-          invoke(submit, [
-            obj([
-              ("kind", v("featureTree")),
-              ("id", id),
-              ("tree", native(Json(updated))),
-            ]),
-          ])
+          invoke(submit, [feature_actions(id, updated, None, false, context~)])
           |> ignore
         },
+        context~,
       )
     }
   })
@@ -216,6 +223,7 @@ pub fn initialize(bindings : V) -> V {
   ignore(merge([api, bindings]))
   obj([
     ("mount", v(mount)),
+    ("contextChanges", v(context_changes)),
     ("describeAssembly", v(describe_assembly)),
     ("gripChange", v(grip_change)),
     ("applyAssembly", v(apply_assembly)),

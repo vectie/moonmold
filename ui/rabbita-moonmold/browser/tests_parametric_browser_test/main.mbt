@@ -227,6 +227,7 @@ async fn check_constraints(page : V, root : String, url : String) -> Unit {
 
 ///|
 async fn run(page : V, root : String, url : String) -> Unit {
+  check_context(page, root, url)
   check_constraints(page, root, url)
   wait(() => call(page, "goto", [v(url)])) |> ignore
   let studio = locate(page, "dialog.design:not(.ft)")
@@ -406,6 +407,31 @@ async fn run(page : V, root : String, url : String) -> Unit {
 ///|
 async fn mobile(page : V, root : String, url : String) -> Unit {
   wait(() => call(page, "goto", [v(url)])) |> ignore
+  wait(() => call(locate(page, "#wb-new-assembly"), "tap", [])) |> ignore
+  click(page, "预览装配")
+  click(page, "应用修订")
+  click(page, "特征")
+  let part = locate(page, "dialog.ft")
+  click(part, "凹槽")
+  choose(part, "基准面", "-X")
+  click(part, "约束")
+  choose(part, "新约束", "reference")
+  click(part, "添加")
+  choose(part, "尺寸", "2.v")
+  choose(part, "来源尺寸或基准", "-Z")
+  fill(part, "偏移 · mm", "-15")
+  ready(locate(part, "button.primary:enabled"))
+  shot(page, root + "/context-touch")
+  click(part, "预览特征")
+  click(page, "应用修订")
+  let linked = download(
+    page,
+    page,
+    "保存设计",
+    root + "/context-touch.design.json",
+  )
+  assert_true(text(linked, "changes.1.actions.0.kind") == "memberFeatures")
+  click(page, "返回")
   wait(() => call(locate(page, "#wb-new-cylinder"), "tap", [])) |> ignore
   click(page, "完成")
   click(page, "特征")

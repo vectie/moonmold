@@ -16,6 +16,90 @@ fn register_feature_test() -> Unit {
       ("value", v(x)),
     ])
   }
+  fn assembly(mode : String, w : Int32) -> V {
+    let raw =
+      #|{"kind":"assembly","id":"i1","mode":"create","brief":"Manual","spec":{"family":"enclosure","width":100,"depth":60,"height":30,"base":2,"lid":3,"gap":0,"mounts":[8,3,8],"origin":[0,0,0]}}
+    let a = call(global_value("JSON"), "parse", [v(raw)])
+    put(a, "mode", v(mode)) |> ignore
+    put(prop(a, "spec"), "width", v(w)) |> ignore
+    a
+  }
+  invoke(@host.get(api_bindings, "dependency_0.default"), [
+    v(
+      "member feature journals protect ownership, rebuild references and freeze independent copies",
+    ),
+    v(fn() -> V {
+      promise(() => {
+        let blank = wait(() => {
+          invoke(prop(doc, "openDesign"), [prop(objects, "EMPTY")])
+        })
+        let group = wait(() => {
+          invoke(step.val, [blank, assembly("create", 100)])
+        })
+        let raw =
+          #|{"kind":"memberFeatures","root":"i1","id":"i2","tree":{"base":["Box",100,60,3],"steps":[{"id":1,"enabled":true,"operation":["Through",{"face":"+Z","profile":["Circle",3],"anchor_u":"min","anchor_v":"min","u":8,"v":8,"pattern":"Four"}]},{"id":2,"enabled":true,"operation":["Through",{"face":"+Z","profile":["Circle",5],"anchor_u":"mid","anchor_v":"mid","u":0,"v":0,"pattern":"Single"}]}],"next_id":3,"rules":[["Reference","2.diameter","i1","width",0.05,0]]}}
+        fn change() -> V {
+          call(global_value("JSON"), "parse", [v(raw)])
+        }
+        let altered = change()
+        put(@host.get(altered, "tree.steps.0.operation.1.profile"), "1", v(4))
+        |> ignore
+        let stale = change()
+        put(@host.get(stale, "tree.steps.1.operation.1.profile"), "1", v(8))
+        |> ignore
+        let foreign = change()
+        put(foreign, "root", v("i3")) |> ignore
+        let extra = change()
+        put(extra, "source", v("i3")) |> ignore
+        for bad in [altered, stale, foreign, extra] {
+          wait(() => call(check, "rejects", [invoke(step.val, [group, bad])]))
+          |> ignore
+        }
+        let linked = wait(() => invoke(step.val, [group, change()]))
+        let copy = obj([
+          ("kind", v("duplicate")),
+          ("id", v("i7")),
+          ("source", v("i2")),
+          ("origin", obj([("x", v(200)), ("y", v(0)), ("z", v(0))])),
+        ])
+        let pair = wait(() => invoke(step.val, [linked, copy]))
+        let chapter = wait(() => invoke(prop(doc, "continueDesign"), [pair]))
+        let wide = wait(() => invoke(step.val, [chapter, assembly("edit", 140)]))
+        let log = prop(wide, "log")
+        let reopened = wait(() => open(log))
+        assert_true(@host.text(log, "schema") == "moonmold.editable-design.v10")
+        let old = merge([
+          obj([]),
+          log,
+          obj([("schema", prop(objects, "LINKED"))]),
+        ])
+        wait(() => call(check, "rejects", [open(old)])) |> ignore
+        let path = ".featureTree.steps.1.operation.1.profile.1"
+        assert_true(@host.text(reopened, "state.request.parts.1" + path) == "7")
+        assert_true(@host.text(reopened, "state.request.parts.6" + path) == "5")
+        assert_true(
+          !truthy(
+            @host.get(reopened, "state.request.parts.6.featureTree.rules"),
+          ),
+        )
+        let free = wait(() => {
+          invoke(step.val, [reopened, assembly("unlink", 140)])
+        })
+        assert_true(
+          !truthy(@host.get(free, "state.request.parts.1.featureTree.rules")),
+        )
+        call(check, "deepEqual", [
+          @host.get(free, "state.request.parts.1.shape"),
+          @host.get(reopened, "state.request.parts.1.shape"),
+        ])
+        |> ignore
+        wait(() => call(check, "rejects", [invoke(step.val, [free, change()])]))
+        |> ignore
+        undef()
+      })
+    }),
+  ])
+  |> ignore
   invoke(@host.get(api_bindings, "dependency_0.default"), [
     v(
       "linked assemblies replay after reordering, preserve membership and release editable parts",
@@ -25,14 +109,6 @@ fn register_feature_test() -> Unit {
         let blank = wait(() => {
           invoke(prop(doc, "openDesign"), [prop(objects, "EMPTY")])
         })
-        fn assembly(mode : String, w : Int32) -> V {
-          let raw =
-            #|{"kind":"assembly","id":"i1","mode":"create","brief":"Manual","spec":{"family":"enclosure","width":100,"depth":60,"height":30,"base":2,"lid":3,"gap":0,"mounts":[8,3,8],"origin":[0,0,0]}}
-          let a = call(global_value("JSON"), "parse", [v(raw)])
-          put(a, "mode", v(mode)) |> ignore
-          put(prop(a, "spec"), "width", v(w)) |> ignore
-          a
-        }
         let built = wait(() => {
           invoke(step.val, [blank, assembly("create", 100)])
         })
