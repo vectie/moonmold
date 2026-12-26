@@ -26,10 +26,29 @@ fn picked_face(base : Stock, hit : V) -> String {
 }
 
 ///|
-fn revise_features(parent : V, action : V, part : V, submit : V) -> Unit {
+fn revise_features(
+  parent : V,
+  action : V,
+  part : V,
+  submit : V,
+  creating : Bool,
+) -> Unit {
   let tree = decode(parsed(prop(action, "tree"))) catch { _ => return }
   button(parent, l("Edit features", "编辑特征"), fn() {
     panel({ ..tree, steps: tree.steps.copy(), }, string(part), "", fn(updated) {
+      if exists(prop(action, "intent")) {
+        let r = receipt(parsed(prop(action, "intent"))) catch { _ => return }
+        invoke(submit, [
+          assisted(
+            prop(action, "id"),
+            updated,
+            { ..r, manual: true, },
+            creating,
+          ),
+        ])
+        |> ignore
+        return
+      }
       invoke(submit, [
         obj([
           ("kind", v("featureTree")),
@@ -101,7 +120,22 @@ fn describe(f : Feature) -> String {
 }
 
 ///|
-fn describe_features(block : V, def : V, action : V) -> Unit {
+fn dims(base : Stock) -> String {
+  match base {
+    Box(w, d, h) =>
+      w.to_string() + " × " + d.to_string() + " × " + h.to_string()
+    Cylinder(d, _, h, _) => "Ø" + d.to_string() + " × " + h.to_string()
+  }
+}
+
+///|
+fn describe_features(
+  block : V,
+  def : V,
+  action : V,
+  existing : Bool,
+  preview : V,
+) -> Unit {
   let t = decode(parsed(prop(action, "tree"))) catch { _ => return }
   let old = if exists(prop(def, "featureTree")) {
     decode(parsed(prop(def, "featureTree"))) catch {
@@ -113,12 +147,48 @@ fn describe_features(block : V, def : V, action : V) -> Unit {
     }
     Tree::{ base, steps: [], next_id: 1, }
   }
-  fn dims(base : Stock) -> String {
-    match base {
-      Box(w, d, h) =>
-        w.to_string() + " × " + d.to_string() + " × " + h.to_string()
-      Cylinder(d, _, h, _) => "Ø" + d.to_string() + " × " + h.to_string()
-    }
+  if exists(prop(action, "intent")) {
+    let r = receipt(parsed(prop(action, "intent"))) catch { _ => return }
+    el(block, "p", r.request, "ai-request") |> ignore
+    el(
+      block,
+      "small",
+      r.model +
+      (if r.manual {
+        l(" · edited by hand", " · 已手动修改")
+      } else {
+        l(" · local proposal", " · 本机提议")
+      }),
+      "",
+    )
+    |> ignore
+    let title = l("Edit request", "修改描述")
+    button(block, title, fn() {
+      intent_dialog(
+        title,
+        if existing {
+          Some(old)
+        } else {
+          None
+        },
+        if existing {
+          text(def, "part")
+        } else {
+          ""
+        },
+        r.face,
+        Some(r),
+        fn(updated, intent) {
+          invoke(preview, [
+            assisted(prop(action, "id"), updated, intent, !existing),
+            undef(),
+            v(false),
+          ])
+          |> ignore
+        },
+      )
+    })
+    |> ignore
   }
   let size = if Json(t.base) == Json(old.base) {
     dims(t.base)

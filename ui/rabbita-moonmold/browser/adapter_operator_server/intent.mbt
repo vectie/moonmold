@@ -1,0 +1,176 @@
+///|
+let planner_model = "qwen3:4b-instruct"
+
+///|
+let instructions =
+  #|Translate the user's CAD request into a minimal ordered list of operations in millimetres. Respect the locked target. Use absolute dimensions. Do not invent sizes, extra features, or replace unsupported operations. If unclear, unsupported or missing dimensions return empty steps and a short question in the user's language. For valid steps question is empty.
+  #|CREATE (base null) starts with box[width,depth,height] or cylinder[diameter,height] or bracket[width,depth,total_height,thickness] (L bracket, rear upright). An open top enclosure is box then shell. Never create stock in ADD mode.
+  #|CREATE or ADD (focus -1): append round[radius] or chamfer[setback] for vertical corners, shell[wall] opens +Z, then face operations. corner_holes[diameter,inset] means four through holes with centres inset from both edges. hole_ring[diameter,ring_radius,count]. hole[diameter,u,v], slot[length,width,u,v], pocket[width,depth,cut_depth,u,v], pad[width,depth,height,u,v]. u,v are centre offsets, 0,0 for centred. Use only the selected face.
+  #|EDIT (focus 0 stock or positive selected feature id): change just the requested property with width[n], depth[n], height[n], diameter[n], inset[n], radius[n], thickness[n] or suppress[], resume[], remove[]. Never repeat unchanged operations.
+  #|Example CREATE 100 x 60 x 6 plate, four 5 mm holes 8 from edges => {"steps":[{"op":"box","args":[100,60,6]},{"op":"corner_holes","args":[5,8]}],"question":""}
+  #|Example CREATE 80×50×30 开口盒，壁厚 2 => {"steps":[{"op":"box","args":[80,50,30]},{"op":"shell","args":[2]}],"question":""}
+  #|Example EDIT 将孔径改为 4 => {"steps":[{"op":"diameter","args":[4]}],"question":""}
+
+///|
+fn plan_format(create : Bool, focus : Double) -> V {
+  let format =
+    #|{"type":"object","required":["steps"],"additionalProperties":false,"properties":{
+    #|"steps":{"type":"array","maxItems":12,"items":{"type":"object","required":["op","args"],"additionalProperties":false,"properties":{
+    #|"op":{"type":"string"},"args":{"type":"array","maxItems":5,"items":{"type":"number"}}}}},
+    #|"question":{"type":"string"}}}
+  let schema = call(global_value("JSON"), "parse", [v(format)])
+  let names = if focus < 0 {
+    let a = if create { ["box", "cylinder", "bracket"] } else { [] }
+    a.append([
+      "round", "chamfer", "shell", "corner_holes", "hole_ring", "hole", "slot", "pocket",
+      "pad",
+    ])
+    a
+  } else if focus == 0 {
+    ["width", "depth", "height", "diameter"]
+  } else {
+    [
+      "width", "depth", "height", "diameter", "radius", "inset", "thickness", "suppress",
+      "resume", "remove",
+    ]
+  }
+  put(
+    @host.get(schema, "properties.steps.items.properties.op"),
+    "enum",
+    sequence(FixedArray::makei(names.length(), i => v(names[i]))),
+  )
+  |> ignore
+  schema
+}
+
+///|
+async fn plan_intent(input : V, signal : V) -> V {
+  @host.checked(() => {
+    exact_keys(
+      input,
+      sequence([v("request"), v("base"), v("feature"), v("face"), v("focus")]),
+      v("modeling intent"),
+    )
+  })
+  |> ignore
+  guard type_name(prop(input, "request")) == "string" &&
+    scalar(prop(input, "request"), "length") <= 1500 &&
+    truthy(call(global_value("Number"), "isInteger", [prop(input, "focus")])) &&
+    type_name(prop(input, "face")) == "string" &&
+    type_name(prop(input, "base")) == "object" &&
+    type_name(prop(input, "feature")) == "object" else {
+    fail("Invalid modeling intent")
+  }
+  let focus = scalar(input, "focus")
+  let face = @host.text(input, "face")
+  let base = prop(input, "base")
+  let feature = prop(input, "feature")
+  guard string(call(prop(input, "request"), "trim", [])).length() > 0 &&
+    focus >= -1 &&
+    face is ("+X" | "-X" | "+Y" | "-Y" | "+Z" | "-Z") &&
+    (if same(base, absent) {
+      focus == -1 && face == "+Z"
+    } else {
+      truthy(call(global_value("Array"), "isArray", [base])) &&
+      (
+        (same(prop(base, "0"), v("Box")) && scalar(base, "length") == 4) ||
+        (same(prop(base, "0"), v("Cylinder")) && scalar(base, "length") == 5)
+      ) &&
+      truthy(
+        call(call(base, "slice", [v(1)]), "every", [
+          prop(global_value("Number"), "isFinite"),
+        ]),
+      )
+    }) else {
+    fail("Invalid stock or datum")
+  }
+  if focus > 0 {
+    @host.checked(() => {
+      exact_keys(
+        feature,
+        sequence([v("id"), v("enabled"), v("operation")]),
+        v("feature"),
+      )
+    })
+    |> ignore
+    guard same(prop(input, "focus"), prop(feature, "id")) &&
+      type_name(prop(feature, "enabled")) == "boolean" &&
+      truthy(
+        call(global_value("Array"), "isArray", [prop(feature, "operation")]),
+      ) else {
+      fail("Invalid selected feature")
+    }
+  } else if !same(feature, absent) {
+    fail("Unexpected feature")
+  }
+  let mode = if same(base, absent) {
+    "CREATE"
+  } else if focus < 0 {
+    "ADD"
+  } else {
+    "EDIT"
+  }
+  let context = mode +
+    " on " +
+    face +
+    " stock " +
+    string(call(global_value("JSON"), "stringify", [base])) +
+    " target " +
+    string(call(global_value("JSON"), "stringify", [feature])) +
+    "\nRequest: " +
+    string(prop(input, "request"))
+  let payload = obj([
+    ("model", v(planner_model)),
+    ("stream", v(false)),
+    (
+      "messages",
+      sequence([
+        obj([("role", v("system")), ("content", v(instructions))]),
+        obj([("role", v("user")), ("content", v(context))]),
+      ]),
+    ),
+    ("format", plan_format(same(base, absent), focus)),
+    (
+      "options",
+      obj([("temperature", v(0)), ("num_predict", v(512)), ("num_ctx", v(4096))]),
+    ),
+  ])
+  let attempt = wrap_async(() => {
+    let abort = global_value("AbortSignal")
+    let res = wait(() => {
+      invoke(global_value("fetch"), [
+        v("http://127.0.0.1:11434/api/chat"),
+        obj([
+          ("method", v("POST")),
+          ("redirect", v("error")),
+          (
+            "signal",
+            call(abort, "any", [
+              sequence([signal, call(abort, "timeout", [v(60000)])]),
+            ]),
+          ),
+          ("headers", obj([("Content-Type", v("application/json"))])),
+          ("body", call(global_value("JSON"), "stringify", [payload])),
+        ]),
+      ])
+    })
+    guard truthy(prop(res, "ok")) else { fail("Local model unavailable") }
+    let reply = wait(() => call(res, "json", []))
+    guard truthy(prop(reply, "done")) &&
+      !same(prop(reply, "done_reason"), v("length")) else {
+      return obj([("error", v("incomplete"))])
+    }
+    let plan = @host.checked(() => {
+      call(global_value("JSON"), "parse", [@host.get(reply, "message.content")])
+    })
+    obj([
+      ("schema", v("moonmold.model-plan.v1")),
+      ("model", v(planner_model)),
+      ("plan", plan),
+    ])
+  })
+  match attempt {
+    Ok(reply) => reply
+    Err(_) => obj([("error", v("unavailable"))])
+  }
+}

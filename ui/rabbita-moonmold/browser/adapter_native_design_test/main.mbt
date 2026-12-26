@@ -104,6 +104,25 @@ pub fn initialize(bindings : V) -> V {
             v("/api/design/native"),
           )
         })
+        let intent_url = call(url, "replace", [v("/native"), v("/intent")])
+        for
+          body in [
+            "{\"request\":\"plate\",\"base\":null,\"feature\":null,\"face\":\"+Z\",\"focus\":-1,\"endpoint\":\"external\"}",
+            "{\"request\":\"plate\",\"base\":null,\"feature\":null,\"face\":\"+Z\",\"focus\":2}",
+            "{\"request\":\"plate\",\"base\":[\"Box\",30,40,10],\"feature\":null,\"face\":\"unknown\",\"focus\":-1}",
+          ] {
+          let res = wait(() => {
+            invoke(global_value("fetch"), [
+              intent_url,
+              obj([
+                ("method", v("POST")),
+                ("headers", obj([("content-type", v("application/json"))])),
+                ("body", v(body)),
+              ]),
+            ])
+          })
+          assert_true(@host.scalar(res, "status") == 400)
+        }
         let send : V = v(fn(input : V) -> V {
           promise(() => {
             return @host.checked(() => {

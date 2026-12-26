@@ -150,6 +150,7 @@ fn kind(doc : V) -> V {
           k_relations.val,
           prop(prop(api_bindings, "dependency_0"), "STUDIO"),
           prop(prop(api_bindings, "dependency_0"), "PARAMETRIC"),
+          prop(prop(api_bindings, "dependency_0"), "ASSISTED"),
         ]),
         "includes",
         [opt(doc, "schema")],
@@ -843,8 +844,18 @@ fn apply_value(state : V, action : V) -> V {
   let def : V = call(definitions(state), "get", [prop(item, "part")])
   expect(def, v("Missing definition")) |> ignore
   let value : V = prop(action, "value")
-  if same(prop(action, "kind"), v("featureTree")) {
-    keys(action, sequence([v("kind"), v("id"), v("tree")])) |> ignore
+  let assisted = same(prop(action, "kind"), v("assistedFeatures"))
+  if assisted || same(prop(action, "kind"), v("featureTree")) {
+    if assisted {
+      keys(action, sequence([v("kind"), v("id"), v("tree"), v("intent")]))
+      |> ignore
+      invoke(prop(prop(api_bindings, "dependency_2"), "validateIntent"), [
+        prop(action, "intent"),
+      ])
+      |> ignore
+    } else {
+      keys(action, sequence([v("kind"), v("id"), v("tree")])) |> ignore
+    }
     expect(
       v(same(prop(state, "type"), v("scene"))),
       v("Select a native scene part"),

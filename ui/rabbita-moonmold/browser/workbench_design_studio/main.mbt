@@ -1597,7 +1597,16 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
       undef()
     }
     let feature_preview = v(fn(a : V) {
-      invoke(preview, [sequence([a]), absent, v(false)]) |> ignore
+      invoke(preview, [
+        if truthy(call(global_value("Array"), "isArray", [a])) {
+          a
+        } else {
+          sequence([a])
+        },
+        absent,
+        v(false),
+      ])
+      |> ignore
     })
     preview = v(fn(actions : V, input : V, arg_2 : V) -> V {
       let direct : V = default_value(arg_2, () => v(false))
@@ -2276,8 +2285,12 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
         ]),
       ])
       |> ignore
-      if !truthy(reviewing) && truthy(selection) {
+      if !truthy(reviewing) {
+        let snapshot = doc
         let permitted = v(fn() -> Bool {
+          if !same(doc, snapshot) {
+            return false
+          }
           if truthy(invoke(pending, [])) {
             invoke(notice, [
               invoke(prop(prop(api_bindings, "dependency_9"), "local"), [
@@ -2291,16 +2304,31 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
           !truthy(busy) && !truthy(prop(tools, "active"))
         })
         let rail = invoke(get_value, [v("tools")])
-        call(studies, "mount", [
-          rail,
-          doc,
-          selection,
-          permitted,
-          v(fn() { invoke(render, []) |> ignore }),
-        ])
-        |> ignore
+        if truthy(selection) {
+          call(studies, "mount", [
+            rail,
+            doc,
+            selection,
+            permitted,
+            v(fn() { invoke(render, []) |> ignore }),
+          ])
+          |> ignore
+        }
         let state = prop(doc, "state")
-        if same(prop(state, "type"), v("scene")) {
+        if same(prop(state, "type"), v("scene")) && !truthy(selection) {
+          let id = invoke(prop(prop(api_bindings, "dependency_1"), "nextId"), [
+            state,
+          ])
+          invoke(prop(prop(api_bindings, "dependency_14"), "mount"), [
+            rail,
+            undef(),
+            id,
+            permitted,
+            feature_preview,
+            undef(),
+          ])
+          |> ignore
+        } else if same(prop(state, "type"), v("scene")) {
           let model = prop(api_bindings, "dependency_7")
           let item = invoke(prop(model, "occurrence"), [state, selection])
           let def = call(invoke(prop(model, "definitions"), [state]), "get", [
@@ -2348,8 +2376,10 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
           intro,
           v("p"),
           invoke(prop(prop(api_bindings, "dependency_9"), "local"), [
-            v("Choose Box or Cylinder above the workplane."),
-            v("在工作平面上方选择长方体或圆柱。"),
+            v(
+              "Use AI model to describe a part, or start with a box or cylinder.",
+            ),
+            v("用 AI 建模描述零件，或从长方体或圆柱开始。"),
           ]),
         ])
         |> ignore
@@ -2462,17 +2492,20 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
         ])
         |> ignore
         let last = call(@host.get(draft, "next.log.changes"), "at", [v(-1)])
-        let first = opt(opt(last, "actions"), "0")
-        if same(opt(first, "kind"), v("featureTree")) {
+        let actions = prop(last, "actions")
+        let first = call(actions, "at", [v(-1)])
+        if same(opt(first, "kind"), v("featureTree")) ||
+          same(opt(first, "kind"), v("assistedFeatures")) {
           let item = invoke(
             prop(prop(api_bindings, "dependency_7"), "occurrence"),
-            [prop(doc, "state"), prop(first, "id")],
+            [@host.get(draft, "next.state"), prop(first, "id")],
           )
           invoke(prop(prop(api_bindings, "dependency_14"), "reviseFeatures"), [
             invoke(get_value, [v("actions")]),
             first,
             prop(item, "part"),
             feature_preview,
+            v(scalar(actions, "length") > 1),
           ])
           |> ignore
         }
@@ -2565,7 +2598,18 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
     })
     let attempted = wrap_async(() => {
       @host.checked(() => invoke(render, [])) |> ignore
-      if truthy(initial_tool) {
+      if same(initial_tool, v("ai")) {
+        @host.checked(() => {
+          call(
+            call(invoke(get_value, [v("tools")]), "querySelector", [
+              v("[data-ai]"),
+            ]),
+            "click",
+            [],
+          )
+        })
+        |> ignore
+      } else if truthy(initial_tool) {
         @host.checked(() => call(tools, "begin", [initial_tool])) |> ignore
       }
       fallthrough

@@ -54,6 +54,44 @@ fn register_feature_test() -> Unit {
           call(check, "rejects", [invoke(step.val, [reopened, width(4)])])
         })
         |> ignore
+        let intent = obj([
+          ("request", v("Drill two holes")),
+          ("model", v("qwen3:4b-instruct")),
+          ("face", v("+Z")),
+          ("focus", v(-1)),
+          ("manual", v(false)),
+        ])
+        let assisted = merge([
+          obj([]),
+          action,
+          obj([("kind", v("assistedFeatures")), ("intent", intent)]),
+        ])
+        let proposed = wait(() => invoke(step.val, [blank, box.val, assisted]))
+        let continued = wait(() => {
+          invoke(prop(doc, "continueDesign"), [proposed])
+        })
+        let resized = wait(() => invoke(step.val, [continued, width(120)]))
+        let journal = prop(resized, "log")
+        let restored = wait(() => open(journal))
+        assert_true(
+          @host.text(restored, "log.schema") == "moonmold.editable-design.v7",
+        )
+        assert_true(
+          @host.text(
+            restored, "log.chapters.0.changes.0.actions.1.intent.request",
+          ) ==
+          "Drill two holes",
+        )
+        assert_true(@host.text(restored, path) == "115")
+        let older = merge([
+          obj([]),
+          journal,
+          obj([("schema", prop(objects, "PARAMETRIC"))]),
+        ])
+        wait(() => call(check, "rejects", [open(older)])) |> ignore
+        put(intent, "unknown", v(true)) |> ignore
+        wait(() => call(check, "rejects", [invoke(step.val, [base, assisted])]))
+        |> ignore
         put(prop(action, "tree"), "unknown", v(true)) |> ignore
         wait(() => call(check, "rejects", [invoke(step.val, [base, action])]))
         |> ignore

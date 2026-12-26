@@ -144,6 +144,7 @@ fn preview_panel(arg_0 : V) -> V {
     block,
     doc,
     prop(draft, "next"),
+    preview,
   ])
   |> ignore
   invoke(prop(prop(api_bindings, "dependency_6"), "reviewList"), [

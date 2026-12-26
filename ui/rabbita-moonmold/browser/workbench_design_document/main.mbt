@@ -93,10 +93,10 @@ fn apply_group(state : V, actions : V, parent : V) -> V {
 }
 
 ///|
-fn has_tree(actions : V) -> Bool {
+fn contains_action(actions : V, kind : String) -> Bool {
   truthy(
     call(actions, "some", [
-      v(fn(a : V) -> Bool { same(opt(a, "kind"), v("featureTree")) }),
+      v(fn(a : V) -> Bool { same(opt(a, "kind"), v(kind)) }),
     ]),
   )
 }
@@ -120,10 +120,15 @@ fn open_design(text : V) -> V {
         ),
       )
     })
-    let v6 = same(
+    let v7 = same(
       opt(raw_value, "schema"),
-      prop(prop(api_bindings, "dependency_0"), "PARAMETRIC"),
+      prop(prop(api_bindings, "dependency_0"), "ASSISTED"),
     )
+    let v6 = v7 ||
+      same(
+        opt(raw_value, "schema"),
+        prop(prop(api_bindings, "dependency_0"), "PARAMETRIC"),
+      )
     let v5 : V = v(
       v6 ||
       same(
@@ -403,7 +408,10 @@ fn open_design(text : V) -> V {
           ])
         })
         |> ignore
-        if !v6 && has_tree(prop(row, "actions")) {
+        if !v7 && contains_action(prop(row, "actions"), "assistedFeatures") {
+          fail("Assisted features require editable design v7")
+        }
+        if !v6 && contains_action(prop(row, "actions"), "featureTree") {
           fail("Feature history requires editable design v6")
         }
         wait(() => apply_group(state, prop(row, "actions"), prop(row, "parent")))
@@ -516,8 +524,16 @@ let needs_relations : Ref[V] = Ref(undef())
 
 ///|
 fn envelope(log : V, actions : V) -> V {
-  let version = prop(prop(api_bindings, "dependency_0"), "PARAMETRIC")
-  if same(prop(log, "schema"), version) || has_tree(actions) {
+  let assisted = prop(prop(api_bindings, "dependency_0"), "ASSISTED")
+  let version = if same(prop(log, "schema"), assisted) ||
+    contains_action(actions, "assistedFeatures") {
+    assisted
+  } else {
+    prop(prop(api_bindings, "dependency_0"), "PARAMETRIC")
+  }
+  if same(prop(log, "schema"), version) ||
+    same(version, assisted) ||
+    contains_action(actions, "featureTree") {
     return obj([
       ("schema", version),
       ("observations", coalesce(prop(log, "observations"), () => sequence([]))),
@@ -655,6 +671,7 @@ fn continue_design(doc : V) -> V {
                       sequence([
                         prop(prop(api_bindings, "dependency_0"), "STUDIO"),
                         prop(prop(api_bindings, "dependency_0"), "PARAMETRIC"),
+                        prop(prop(api_bindings, "dependency_0"), "ASSISTED"),
                         prop(prop(api_bindings, "dependency_2"), "RELATIONS"),
                       ]),
                       "includes",

@@ -767,6 +767,25 @@ fn decision_history(parent : V, doc : V) -> V {
     ) {
     for row in entries(prop(chapter, "changes")) {
       for a in entries(prop(row, "actions")) {
+        if same(prop(a, "kind"), v("assistedFeatures")) {
+          let detail = invoke(
+            prop(prop(api_bindings, "dependency_8"), "element"),
+            [parent, v("details")],
+          )
+          let intent = prop(a, "intent")
+          invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
+            detail,
+            v("summary"),
+            combine(prop(a, "id"), combine(v(" · "), prop(intent, "model"))),
+          ])
+          |> ignore
+          invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
+            detail,
+            v("p"),
+            prop(intent, "request"),
+          ])
+          |> ignore
+        }
         if truthy(v(same(prop(a, "kind"), v("decision")))) {
           invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
             parent,

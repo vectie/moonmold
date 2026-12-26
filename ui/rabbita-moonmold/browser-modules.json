@@ -188,6 +188,7 @@
   "rabbita_vite_config": "ui/rabbita-moonmold/vite.config.js",
   "tests_design_browser_test": "tests/design-browser.test.mjs",
   "tests_relations_browser_test": "tests/relations-browser.test.mjs",
+  "tests_ai_browser_test": "tests/ai-browser.test.mjs",
   "tests_parametric_browser_test": "tests/parametric-browser.test.mjs",
   "tests_force_browser_test": "tests/force-browser.test.mjs",
   "tests_studio_browser_test": "tests/studio-browser.test.mjs",

@@ -1485,9 +1485,9 @@ pub fn initialize(bindings : V) -> V {
       call(start, "querySelector", [v("p")]),
       "textContent",
       if truthy(zh) {
-        v("选择一个实体，在工作平面上画出底面。")
+        v("描述要做的零件，或在工作平面上画出底面。")
       } else {
-        v("Choose a solid and draw its base on the workplane.")
+        v("Describe a part or draw its base on the workplane.")
       },
     )
     |> ignore
@@ -1510,6 +1510,14 @@ pub fn initialize(bindings : V) -> V {
     for
       element_18421 in entries(
         sequence([
+          sequence([
+            v("ai"),
+            if truthy(zh) {
+              v("AI 建模")
+            } else {
+              v("AI model")
+            },
+          ]),
           sequence([
             v("box"),
             if truthy(zh) {

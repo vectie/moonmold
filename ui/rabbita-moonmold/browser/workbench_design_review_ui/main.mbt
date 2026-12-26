@@ -489,20 +489,36 @@ fn review_list(parent : V, doc : V, previous : V, arg_3 : V, locate : V) -> V {
 }
 
 ///|
-fn action_list(block : V, doc : V, next : V) -> V {
+fn action_list(block : V, doc : V, next : V, preview : V) -> V {
   for
     a in entries(
       prop(call(prop(prop(next, "log"), "changes"), "at", [v(-1.0)]), "actions"),
     ) {
-    if same(prop(a, "kind"), v("featureTree")) {
+    if same(prop(a, "kind"), v("featureTree")) ||
+      same(prop(a, "kind"), v("assistedFeatures")) {
       let model = prop(api_bindings, "dependency_4")
-      let state = prop(doc, "state")
+      let before = prop(doc, "state")
+      let existing = truthy(
+        call(prop(before, "ids"), "includes", [prop(a, "id")]),
+      )
+      let state = if existing { before } else { prop(next, "state") }
       let item = invoke(prop(model, "occurrence"), [state, prop(a, "id")])
-      let def = call(invoke(prop(model, "definitions"), [state]), "get", [
-        prop(item, "part"),
-      ])
+      let def = if existing {
+        call(invoke(prop(model, "definitions"), [state]), "get", [
+          prop(item, "part"),
+        ])
+      } else {
+        obj([
+          ("part", prop(item, "part")),
+          ("shape", prop(prop(a, "tree"), "base")),
+        ])
+      }
       invoke(prop(prop(api_bindings, "dependency_7"), "describeFeatures"), [
-        block, def, a,
+        block,
+        def,
+        a,
+        v(existing),
+        preview,
       ])
       |> ignore
       continue

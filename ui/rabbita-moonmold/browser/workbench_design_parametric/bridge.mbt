@@ -75,6 +75,15 @@ fn message(e : Error) -> String {
     "Check stock dimensions" => "请检查基体尺寸。"
     "Check sketch dimensions" => "请检查草图尺寸。"
     "Check extrusion depth" => "请检查拉伸深度。"
+    "Check the selected face, operation and dimensions" =>
+      "请核对基准面、操作与尺寸。"
+    "Check the selected target and dimensions" =>
+      "请核对编辑对象和尺寸。"
+    "Start with a box or cylinder" =>
+      "请指定长方体、圆柱或支架的完整尺寸。"
+    "No dimension changed" => "参数没有变化，请调整描述。"
+    "Specify the part and its dimensions in mm" =>
+      "请补充零件类型和尺寸（毫米）。"
     _ => "无法重建特征，请检查参数与顺序。"
   }
   l(
@@ -109,6 +118,10 @@ fn set(node : V, key : String, value : V) -> Unit {
 
 ///|
 fn mount(rail : V, def : V, id : V, allowed : V, submit : V, hit : V) -> Unit {
+  if !exists(def) {
+    mount_intent(rail, None, "", id, allowed, submit, hit)
+    return
+  }
   let tree = if exists(prop(def, "featureTree")) {
     decode(parsed(prop(def, "featureTree"))) catch {
       _ => return
@@ -122,6 +135,7 @@ fn mount(rail : V, def : V, id : V, allowed : V, submit : V, hit : V) -> Unit {
     }
     Tree::{ base, steps: [], next_id: 1, }
   }
+  mount_intent(rail, Some(tree), text(def, "part"), id, allowed, submit, hit)
   let label = l("Features", "特征")
   let b = button(rail, label, fn() {
     if truthy(invoke(allowed, [])) {
@@ -159,6 +173,7 @@ pub fn initialize(bindings : V) -> V {
   ignore(merge([api, bindings]))
   obj([
     ("mount", v(mount)),
+    ("validateIntent", v(validate_intent)),
     ("rebuild", v(rebuild)),
     ("reviseFeatures", v(revise_features)),
     ("describeFeatures", v(describe_features)),

@@ -2948,6 +2948,17 @@ fn create_operator_server(arg_0 : V) -> V {
                 }),
               )
               |> ignore
+            } else if same(prop(request, "method"), v("POST")) &&
+              same(prop(url, "pathname"), v("/api/design/intent")) {
+              let input = wait(() => body_json(request, v(32000)))
+              let controller = make(global_value("AbortController"), [])
+              call(response, "once", [
+                v("close"),
+                v(fn() -> V { call(controller, "abort", []) }),
+              ])
+              |> ignore
+              let result = plan_intent(input, prop(controller, "signal"))
+              send_json(response, v(200), result) |> ignore
             } else if truthy(
                 then_value(v(same(prop(request, "method"), v("POST"))), () => {
                   v(same(prop(url, "pathname"), v("/api/design/native")))
