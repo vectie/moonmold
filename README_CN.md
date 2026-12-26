@@ -1,3 +1,5 @@
+<img align="right" src="assets/moonmold.svg" width="88" height="88" alt="MoonMold" />
+
 # MoonMold
 
 [English](README.md)
