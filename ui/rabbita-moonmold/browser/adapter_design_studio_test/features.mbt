@@ -26,6 +26,110 @@ fn register_feature_test() -> Unit {
   }
   invoke(@host.get(api_bindings, "dependency_0.default"), [
     v(
+      "profile journals reopen offline, follow mate datums and preserve independent copy targets",
+    ),
+    v(fn() -> V {
+      promise(() => {
+        let mut arch = undef()
+        for
+          name in [
+            "arch", "hook", "turn", "rim", "rail", "rib", "draft", "intersection",
+            "boss", "blend",
+          ] {
+          let source = wait(() => {
+            call(prop(api_bindings, "dependency_2"), "readFile", [
+              v("fixtures/geometry/" + name + ".design.json"),
+              v("utf8"),
+            ])
+          })
+          let reopened = wait(() => invoke(prop(doc, "openDesign"), [source]))
+          assert_true(
+            @host.text(reopened, "log.schema") == "moonmold.editable-design.v13",
+          )
+          if name == "arch" {
+            arch = reopened
+          }
+        }
+        let log = prop(arch, "log")
+        let old = merge([
+          obj([]),
+          log,
+          obj([("schema", prop(objects, "PLANNED"))]),
+        ])
+        wait(() => call(check, "rejects", [open(old)])) |> ignore
+        fn action() -> V {
+          let a = invoke(global_value("structuredClone"), [
+            @host.get(log, "changes.0.actions.0"),
+          ])
+          put(a, "create", v(false)) |> ignore
+          put(@host.get(a, "layers.0.form"), "1", v(16)) |> ignore
+          a
+        }
+        let chapter = wait(() => invoke(prop(doc, "continueDesign"), [arch]))
+        let pair = wait(() => invoke(step.val, [chapter, cylinder.val]))
+        let raw =
+          #|{"kind":"mate","id":"i2","placement":["Attach",{"parent":"i1","source":"g1.end","target":"origin","joint":"Fixed","offset":{"x":0,"y":0,"z":0},"clocking":0,"size":"Independent"}]}
+        let mate = call(global_value("JSON"), "parse", [v(raw)])
+        let linked = wait(() => invoke(step.val, [pair, mate]))
+        let z = "state.request.assembly.instances.1.frame.origin.z"
+        assert_true(@host.text(linked, z) == "12")
+        let taller = wait(() => invoke(step.val, [linked, action()]))
+        let again = wait(() => open(prop(taller, "log")))
+        assert_true(@host.text(again, z) == "16")
+        let duplicate = obj([
+          ("kind", v("duplicate")),
+          ("source", v("i1")),
+          ("id", v("i3")),
+          ("origin", origin.val),
+        ])
+        let copied = wait(() => invoke(step.val, [again, duplicate]))
+        let copy = @host.get(copied, "state.request.parts.2.geometry")
+        assert_true(@host.text(copy, "id") == "i3")
+        let update = invoke(global_value("structuredClone"), [copy])
+        put(@host.get(update, "layers.0.form"), "1", v(19)) |> ignore
+        let changed = wait(() => invoke(step.val, [copied, update]))
+        assert_true(@host.text(changed, z) == "16")
+        assert_true(
+          @host.text(changed, "state.request.parts.2.geometry.layers.0.form.1") ==
+          "19",
+        )
+        let extra = action()
+        put(@host.get(extra, "layers.0.nodes.1"), "unknown", v(1)) |> ignore
+        let stale = action()
+        put(@host.get(stale, "layers.1"), "anchor", v("g1.p99")) |> ignore
+        let missing = action()
+        put(@host.get(missing, "layers.1"), "anchor", v("origin")) |> ignore
+        put(
+          @host.get(missing, "layers.0"),
+          "form",
+          sequence([v("Turn"), v(270), v(48)]),
+        )
+        |> ignore
+        for bad in [extra, stale, missing] {
+          wait(() => call(check, "rejects", [invoke(step.val, [again, bad])]))
+          |> ignore
+        }
+        let blank = wait(() => {
+          invoke(prop(doc, "openDesign"), [prop(objects, "EMPTY")])
+        })
+        let stock = wait(() => invoke(step.val, [blank, box.val]))
+        let boss = action()
+        put(@host.get(boss, "layers.0"), "combine", v("Add")) |> ignore
+        put(@host.get(boss, "layers.0"), "anchor", v("+X")) |> ignore
+        let extended = wait(() => invoke(step.val, [stock, boss]))
+        let wide = wait(() => invoke(step.val, [extended, width(130)]))
+        let after = wait(() => open(prop(wide, "log")))
+        assert_true(
+          @host.text(after, "state.request.parts.0.shape.1.1.1.1.origin.x") ==
+          "130",
+        )
+        undef()
+      })
+    }),
+  ])
+  |> ignore
+  invoke(@host.get(api_bindings, "dependency_0.default"), [
+    v(
       "a product is one atomic change with offline driven geometry and exact replay",
     ),
     v(fn() -> V {

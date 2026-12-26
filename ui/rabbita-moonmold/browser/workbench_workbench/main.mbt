@@ -1535,6 +1535,14 @@ pub fn initialize(bindings : V) -> V {
             },
           ]),
           sequence([
+            v("geometry"),
+            if truthy(zh) {
+              v("轮廓实体")
+            } else {
+              v("Profile solid")
+            },
+          ]),
+          sequence([
             v("fit"),
             if truthy(zh) {
               v("容纳盒")

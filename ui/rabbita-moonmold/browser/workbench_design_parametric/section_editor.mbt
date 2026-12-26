@@ -1,0 +1,269 @@
+///|
+fn SectionEditor::select_layer(e : SectionEditor, i : Int32) -> Unit {
+  if e.tracing {
+    return
+  }
+  e.index = i
+  e.active = 0
+  e.upper = false
+  set(e.fields, "scrollTop", v(0))
+  e.render()
+}
+
+///|
+fn Section::title(s : Section) -> String {
+  "g" + s.id.to_string() + " · " + shape_op_name(s.form)
+}
+
+///|
+fn SectionEditor::render(e : SectionEditor) -> Unit {
+  let scroll = scalar(e.fields, "scrollTop")
+  call_void(e.history, "replaceChildren", [])
+  for i, s in e.g.layers {
+    let b = button(e.history, s.title(), fn() { e.select_layer(i) })
+    call_void(b, "setAttribute", [
+      v("aria-pressed"),
+      v((i == e.index).to_string()),
+    ])
+    set(b, "disabled", v(e.tracing))
+  }
+  call_void(e.fields, "replaceChildren", [])
+  if !e.tracing {
+    e.form_fields()
+    e.plane_fields()
+  }
+  e.point_fields()
+  if !e.tracing && e.g.layers.length() > 1 && !(e.current().combine is New) {
+    let b = button(e.fields, l("Remove operation", "移除操作"), fn() {
+      ignore(e.g.layers.remove(e.index))
+      e.select_layer((e.index - 1).max(0))
+    })
+    set(b, "className", v("ft-remove"))
+  }
+  set(e.fields, "scrollTop", v(scroll))
+  e.refresh()
+}
+
+///|
+fn SectionEditor::append(e : SectionEditor, mode : Combine) -> Unit {
+  if e.tracing || e.g.layers.length() >= 24 {
+    return
+  }
+  let s = e.current()
+  let mut x = 0.0
+  let mut y = 0.0
+  let points = s.samples() catch { _ => [] }
+  if !points.is_empty() {
+    for pt in points {
+      x += pt.x
+      y += pt.y
+    }
+    x = x / points.length().to_double()
+    y = y / points.length().to_double()
+  }
+  let height = match s.form {
+    Prism(h, _) | Loft(h, _) | Rib(h, _) => h
+    _ => 0.0
+  }
+  let anchor = "g" + s.id.to_string() + (if height > 0 { ".end" } else { "" })
+  let item = {
+    ..new_section(e.g.next, mode),
+    anchor,
+    shift: vec(0, 0, if mode is Add { -0.01 } else { -4 }),
+    nodes: rectangle_nodes(snap(x - 5), snap(y - 4), 10, 8),
+  }
+  e.g.layers.push(item)
+  e.g.next += 1
+  e.select_layer(e.g.layers.length() - 1)
+}
+
+///|
+fn section_editor(g : Geometry, def : V, submit : V) -> Unit {
+  let tree = support_tree(def) catch { _ => return }
+  let seed = geometry_seed(def, tree) catch { _ => return }
+  let dlg = el(
+    prop(global_value("document"), "body"),
+    "dialog",
+    "",
+    "design ft geo",
+  )
+  let title = l("Profile solid", "轮廓实体")
+  set(dlg, "ariaLabel", v(title))
+  let head = el(dlg, "div", "", "geo-head")
+  el(head, "strong", title, "") |> ignore
+  el(
+    head,
+    "small",
+    (if exists(def) { text(def, "part") } else { l("New part", "新零件") }) +
+    " · mm",
+    "",
+  )
+  |> ignore
+  let bar = el(dlg, "div", "", "ft-bar")
+  let body = el(dlg, "div", "", "ft-main")
+  let history = el(body, "div", "", "ft-history")
+  let stage = el(body, "div", "", "ft-stage")
+  let canvas = el(stage, "canvas", "", "")
+  set(
+    canvas,
+    "ariaLabel",
+    v(l("Section sketch in millimetres", "截面草图，单位毫米")),
+  )
+  el(
+    stage,
+    "p",
+    l(
+      "Select or drag a point. Use the inspector for exact dimensions.", "点选或拖动顶点，可在属性中精确输入尺寸。",
+    ),
+    "ft-hint",
+  )
+  |> ignore
+  let fields = el(body, "div", "", "ft-form")
+  let footer = el(dlg, "div", "", "ft-foot")
+  button(footer, l("Cancel", "取消"), fn() { call_void(dlg, "close", []) })
+  |> ignore
+  let status = el(footer, "span", "", "")
+  set(status, "role", v("status"))
+  let apply = button(footer, l("Preview solid", "预览实体"), fn() {
+    call_void(dlg, "close", [])
+    invoke(submit, [native(Json(g))]) |> ignore
+  })
+  set(apply, "className", v("primary"))
+  let e : SectionEditor = {
+    g,
+    tree,
+    seed,
+    canvas,
+    fields,
+    history,
+    additions: [],
+    status,
+    submit: apply,
+    index: g.layers.length() - 1,
+    active: 0,
+    upper: false,
+    tracing: false,
+    grid: 0,
+    backup: [],
+    view: vec(0, 0, 0),
+    dragging: false,
+  }
+  el(bar, "small", l("Add operation", "添加操作"), "") |> ignore
+  for mode in [Add, Remove, Common] {
+    e.additions.push(button(bar, combine_name(mode), fn() { e.append(mode) }))
+  }
+  e.bind()
+  let resize = create("ResizeObserver", [v(fn() { e.paint() })])
+  set(
+    dlg,
+    "onclose",
+    v(fn() {
+      call_void(resize, "disconnect", [])
+      call_void(dlg, "remove", [])
+    }),
+  )
+  call_void(dlg, "showModal", [])
+  e.render()
+  call_void(resize, "observe", [canvas])
+}
+
+///|
+fn mount_geometry(
+  rail : V,
+  def : V,
+  id : V,
+  allowed : V,
+  submit : V,
+  hit : V,
+) -> Unit {
+  let existing = exists(def) && exists(prop(def, "geometry"))
+  let b = button(
+    rail,
+    if existing {
+      l("Edit profile", "编辑轮廓")
+    } else {
+      l("Profile solid", "轮廓实体")
+    },
+    fn() {
+      if !truthy(invoke(allowed, [])) {
+        return
+      }
+      let g = if existing {
+        let existing_record = geometry_record(prop(def, "geometry")) catch {
+          _ => return
+        }
+        { ..existing_record, id: string(id), }
+      } else {
+        let mut s = new_section(1, if exists(def) { Add } else { New })
+        if exists(def) {
+          let tree = support_tree(def) catch { _ => return }
+          if tree is Some(t) {
+            let side = picked_face(t.base, invoke(hit, []))
+            let anchor = if side == "" { "+Z" } else { side }
+            s = {
+              ..s,
+              anchor,
+              nodes: rectangle_nodes(-5, -4, 10, 8),
+              shift: vec(0, 0, -0.01),
+            }
+          }
+        }
+        Geometry::{
+          kind: "geometry",
+          id: string(id),
+          create: !exists(def),
+          next: 2,
+          layers: [s],
+        }
+      }
+      section_editor(g, def, submit)
+    },
+  )
+  call_void(b, "setAttribute", [v("data-geometry"), v("")])
+}
+
+///|
+fn revise_geometry(rail : V, raw : V, def : V, submit : V) -> Unit {
+  button(rail, l("Revise solid", "修改实体"), fn() {
+    let g = geometry_record(raw) catch { _ => return }
+    section_editor(g, def, submit)
+  })
+  |> ignore
+}
+
+///|
+fn describe_geometry(block : V, raw : V) -> Unit {
+  let g = geometry_record(raw) catch { _ => return }
+  el(block, "strong", l("Profile solid", "轮廓实体") + " · " + g.id, "")
+  |> ignore
+  for s in g.layers {
+    el(
+      block,
+      "p",
+      s.title() + " · " + combine_name(s.combine) + " · " + s.anchor,
+      "",
+    )
+    |> ignore
+    let detail = match s.form {
+      Prism(h, a) => h.to_string() + " mm · " + a.to_string() + "°"
+      Turn(a, n) =>
+        a.to_string() + "° · " + n.to_string() + l(" facets", " 段")
+      Rail(path) =>
+        path.length().to_string() + l(" path points", " 个路径点")
+      Loft(h, _) => h.to_string() + " mm"
+      Rib(h, w) => h.to_string() + " × " + w.to_string() + " mm"
+    }
+    el(
+      block,
+      "small",
+      s.nodes.length().to_string() +
+      l(" vertices · ", " 个顶点 · ") +
+      detail +
+      " · " +
+      l("offset ", "偏移 ") +
+      s.offset.to_string(),
+      "",
+    )
+    |> ignore
+  }
+}

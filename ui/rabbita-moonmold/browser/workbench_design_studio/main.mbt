@@ -264,7 +264,7 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
       }
       undef()
     }
-    fn action(fn_value : V) -> V {
+    fn run_action(fn_value : V, recover : (() -> Unit)?) -> V {
       promise(() => {
         if truthy(busy) {
           return undef()
@@ -300,6 +300,13 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
                 ])
               })
               |> ignore
+              if recover is Some(retry) {
+                @host.checked(() => {
+                  retry()
+                  undef()
+                })
+                |> ignore
+              }
             }
           }
           @host.fallthrough
@@ -312,6 +319,9 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
 
         undef()
       })
+    }
+    fn action(fn_value : V) -> V {
+      run_action(fn_value, None)
     }
     @host.checked(() => {
       invoke(notice, [
@@ -1635,6 +1645,22 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
       ])
       |> ignore
     })
+    fn offer_profile_revision(rail : V, first : V) -> Unit {
+      let model = prop(api_bindings, "dependency_7")
+      let before = prop(doc, "state")
+      let def = if truthy(prop(first, "create")) {
+        undef()
+      } else {
+        let item = invoke(prop(model, "occurrence"), [before, prop(first, "id")])
+        call(invoke(prop(model, "definitions"), [before]), "get", [
+          prop(item, "part"),
+        ])
+      }
+      invoke(prop(prop(api_bindings, "dependency_14"), "reviseGeometry"), [
+        rail, first, def, feature_preview,
+      ])
+      |> ignore
+    }
     preview = v(fn(actions : V, input : V, arg_2 : V) -> V {
       let direct : V = default_value(arg_2, () => v(false))
       if truthy(
@@ -1651,7 +1677,7 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
         |> ignore
         return undef()
       }
-      action(
+      run_action(
         v(fn() -> V {
           promise(() => {
             let controller : V = @host.checked(() => {
@@ -1820,6 +1846,14 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
             }
             undef()
           })
+        }),
+        Some(fn() {
+          let edit = opt(actions, "0")
+          if same(opt(edit, "kind"), v("geometry")) {
+            let rail = invoke(get_value, [v("notice")])
+            put(rail, "hidden", v(false)) |> ignore
+            offer_profile_revision(rail, edit)
+          }
         }),
       )
       |> ignore
@@ -2532,7 +2566,9 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
         let last = call(@host.get(draft, "next.log.changes"), "at", [v(-1)])
         let actions = prop(last, "actions")
         let first = call(actions, "at", [v(-1)])
-        if same(opt(first, "kind"), v("designPlan")) {
+        if same(opt(first, "kind"), v("geometry")) {
+          offer_profile_revision(invoke(get_value, [v("actions")]), first)
+        } else if same(opt(first, "kind"), v("designPlan")) {
           invoke(prop(prop(api_bindings, "dependency_14"), "reviseDesign"), [
             invoke(get_value, [v("actions")]),
             first,
@@ -2657,7 +2693,8 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
     })
     let attempted = wrap_async(() => {
       @host.checked(() => invoke(render, [])) |> ignore
-      if same(initial_tool, v("plan")) ||
+      if same(initial_tool, v("geometry")) ||
+        same(initial_tool, v("plan")) ||
         same(initial_tool, v("assembly")) ||
         same(initial_tool, v("ai")) ||
         same(initial_tool, v("fit")) {
@@ -2665,7 +2702,9 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
           call(
             call(invoke(get_value, [v("tools")]), "querySelector", [
               v(
-                if same(initial_tool, v("plan")) {
+                if same(initial_tool, v("geometry")) {
+                  "[data-geometry]"
+                } else if same(initial_tool, v("plan")) {
                   "[data-design-plan]"
                 } else if same(initial_tool, v("assembly")) {
                   "[data-assembly]"

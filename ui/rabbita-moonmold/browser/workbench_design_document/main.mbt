@@ -135,10 +135,15 @@ fn open_design(text : V) -> V {
         ),
       )
     })
-    let v12 = same(
+    let v13 = same(
       opt(raw_value, "schema"),
-      prop(prop(api_bindings, "dependency_0"), "PLANNED"),
+      prop(prop(api_bindings, "dependency_0"), "GEOMETRIC"),
     )
+    let v12 = v13 ||
+      same(
+        opt(raw_value, "schema"),
+        prop(prop(api_bindings, "dependency_0"), "PLANNED"),
+      )
     let v11 = v12 ||
       same(
         opt(raw_value, "schema"),
@@ -448,6 +453,9 @@ fn open_design(text : V) -> V {
           ])
         })
         |> ignore
+        if !v13 && contains_action(prop(row, "actions"), "geometry") {
+          fail("Profile solids require editable design v13")
+        }
         if !v12 && contains_action(prop(row, "actions"), "designPlan") {
           fail("Design plans require editable design v12")
         }
@@ -585,7 +593,11 @@ fn envelope(log : V, actions : V) -> V {
   let contextual = prop(prop(api_bindings, "dependency_0"), "CONTEXTUAL")
   let mated = prop(prop(api_bindings, "dependency_0"), "MATED")
   let planned = prop(prop(api_bindings, "dependency_0"), "PLANNED")
-  let version = if same(prop(log, "schema"), planned) ||
+  let geometric = prop(prop(api_bindings, "dependency_0"), "GEOMETRIC")
+  let version = if same(prop(log, "schema"), geometric) ||
+    contains_action(actions, "geometry") {
+    geometric
+  } else if same(prop(log, "schema"), planned) ||
     contains_action(actions, "designPlan") {
     planned
   } else if same(prop(log, "schema"), mated) || contains_action(actions, "mate") {
@@ -605,6 +617,7 @@ fn envelope(log : V, actions : V) -> V {
     prop(prop(api_bindings, "dependency_0"), "PARAMETRIC")
   }
   if same(prop(log, "schema"), version) ||
+    same(version, geometric) ||
     same(version, planned) ||
     same(version, mated) ||
     same(version, contextual) ||
@@ -755,6 +768,7 @@ fn continue_design(doc : V) -> V {
                         prop(prop(api_bindings, "dependency_0"), "CONTEXTUAL"),
                         prop(prop(api_bindings, "dependency_0"), "MATED"),
                         prop(prop(api_bindings, "dependency_0"), "PLANNED"),
+                        prop(prop(api_bindings, "dependency_0"), "GEOMETRIC"),
                         prop(prop(api_bindings, "dependency_2"), "RELATIONS"),
                       ]),
                       "includes",

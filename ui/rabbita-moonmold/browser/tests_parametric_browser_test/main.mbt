@@ -464,7 +464,11 @@ pub fn initialize(bindings : V) -> V {
   )
   invoke(get(api, "dependency_0.default"), [
     v(
-      "fit a box, solve linked dimensions, replay a plate and pattern a cylinder in Chrome",
+      if text(global_value("process"), "env.MOONMOLD_GEOMETRY_TRIAL") == "1" {
+        "edit curve sections, combine and replay native solids on desktop and touch"
+      } else {
+        "fit a box, solve linked dimensions, replay a plate and pattern a cylinder in Chrome"
+      },
     ),
     v(fn(t : V) -> V {
       promise(() => {
@@ -527,7 +531,10 @@ pub fn initialize(bindings : V) -> V {
             v(fn(e : V) { call_void(errors, "push", [prop(e, "message")]) }),
           ])
           let attempt = wrap_async(() => {
-            if small {
+            if text(global_value("process"), "env.MOONMOLD_GEOMETRY_TRIAL") ==
+              "1" {
+              check_geometry(page, root, url, small)
+            } else if small {
               mobile(page, root, url)
             } else {
               run(page, root, url)

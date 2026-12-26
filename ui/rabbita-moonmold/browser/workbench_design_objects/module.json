@@ -1,6 +1,7 @@
 {
   "asynchronous": false,
   "exports": [
+    "GEOMETRIC",
     "PLANNED",
     "MATED",
     "CONTEXTUAL",

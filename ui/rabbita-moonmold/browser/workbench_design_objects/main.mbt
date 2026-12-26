@@ -199,6 +199,8 @@ fn mutate_objects(s : V, a : V, arg_2 : V) -> V {
     |> ignore
     return undef()
   }
+  let profile = same(prop(a, "kind"), v("addProfile")) &&
+    same(prop(arg_2, "role"), v("profile"))
   let copy : V = v(same(prop(a, "kind"), v("duplicate")))
   let box : V = v(same(prop(a, "kind"), v("addBox")))
   invoke(keys, [
@@ -210,7 +212,9 @@ fn mutate_objects(s : V, a : V, arg_2 : V) -> V {
         sequence([v("origin")]),
         v(
           call(global_value("Array"), "from", [
-            if truthy(copy) {
+            if profile {
+              sequence([v("shape")])
+            } else if truthy(copy) {
               sequence([v("source")])
             } else if truthy(box) {
               sequence([v("width"), v("depth"), v("height")])
@@ -247,7 +251,10 @@ fn mutate_objects(s : V, a : V, arg_2 : V) -> V {
   let mut tree : V = undef()
   let mut material : V = v("porcelain")
   let mut rgb : V = v(9157061)
-  if truthy(copy) {
+  let extra = obj([])
+  if profile {
+    shape = prop(a, "shape")
+  } else if truthy(copy) {
     let instance : V = lookup(
       instances,
       call(ids, "indexOf", [prop(a, "source")]),
@@ -259,6 +266,15 @@ fn mutate_objects(s : V, a : V, arg_2 : V) -> V {
       }),
     ])
     ({
+      for k in ["geometry", "geometryBase"] {
+        if truthy(prop(d, k)) {
+          let value = invoke(global_value("structuredClone"), [prop(d, k)])
+          if k == "geometry" {
+            put(value, "id", prop(a, "id")) |> ignore
+          }
+          put(extra, k, value) |> ignore
+        }
+      }
       tree = invoke(global_value("structuredClone"), [prop(d, "featureTree")])
       if truthy(prop(d, "assemblyLink")) && truthy(prop(tree, "rules")) {
         let retained = call(prop(tree, "rules"), "filter", [
@@ -382,6 +398,7 @@ fn mutate_objects(s : V, a : V, arg_2 : V) -> V {
     ]),
   ])
   |> ignore
+  merge([call(prop(request, "parts"), "at", [v(-1)]), extra]) |> ignore
   if truthy(tree) {
     put(call(prop(request, "parts"), "at", [v(-1)]), "featureTree", tree)
     |> ignore
@@ -441,6 +458,7 @@ pub fn initialize(_bindings : V) -> V {
   })
   obj([
     ("STUDIO", k_studio.val),
+    ("GEOMETRIC", v("moonmold.editable-design.v13")),
     ("PLANNED", v("moonmold.editable-design.v12")),
     ("MATED", v("moonmold.editable-design.v11")),
     ("CONTEXTUAL", v("moonmold.editable-design.v10")),

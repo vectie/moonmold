@@ -1,0 +1,89 @@
+{
+  "schema": "moonmold.editable-design.v13",
+  "observations": [],
+  "chapters": [],
+  "source": "{\"schema\":\"moonmold.blank.v1\",\"units\":\"mm\"}",
+  "source_sha256": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+  "changes": [
+    {
+      "parent": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+      "actions": [
+        {
+          "kind": "geometry",
+          "id": "i1",
+          "create": true,
+          "next": 2,
+          "layers": [
+            {
+              "id": 1,
+              "anchor": "origin",
+              "shift": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "angles": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "cursor": 5,
+              "nodes": [
+                {
+                  "id": 1,
+                  "u": 0,
+                  "v": 0,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 2,
+                  "u": 48,
+                  "v": 0,
+                  "from_u": 1,
+                  "from_v": 1,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 3,
+                  "u": 0,
+                  "v": 30,
+                  "from_u": 2,
+                  "from_v": 2,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 4,
+                  "u": 0,
+                  "v": 0,
+                  "from_u": 1,
+                  "from_v": 3,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                }
+              ],
+              "offset": 0,
+              "form": [
+                "Turn",
+                270,
+                48
+              ],
+              "combine": "New"
+            }
+          ]
+        }
+      ],
+      "digest": "3eccd3a1f893dec16744c82efd9eb1e139b79809b600bb748c6768e5f81dc2c4"
+    }
+  ],
+  "head": "3eccd3a1f893dec16744c82efd9eb1e139b79809b600bb748c6768e5f81dc2c4",
+  "construction_release": false
+}

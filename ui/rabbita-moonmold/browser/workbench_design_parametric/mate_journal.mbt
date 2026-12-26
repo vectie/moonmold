@@ -29,6 +29,11 @@ fn components(state : V) -> Array[Component] raise {
       }
     }
     parts.push(Component::{
+      geometry: if exists(prop(def, "geometry")) {
+        Some(geometry_record(prop(def, "geometry")))
+      } else {
+        None
+      },
       id: string(@host.lookup(ids, v(i))),
       name,
       pose: @json.from_json(parsed(prop(item, "frame"))),

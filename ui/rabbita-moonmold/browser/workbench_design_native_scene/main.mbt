@@ -98,10 +98,20 @@ fn current_native(state : V) -> V {
     return merge([obj([]), native_source, obj([("components", placed)])])
   }
   let mut index : V = v(0)
+  let schema = if truthy(
+      call(prop(request, "parts"), "some", [
+        v(fn(d : V) -> Bool { truthy(prop(d, "geometry")) }),
+      ]),
+    ) {
+    v("vectie.moonmold.native-scene.v2")
+  } else {
+    prop(native_source, "schema")
+  }
   return merge([
     obj([]),
     native_source,
     obj([
+      ("schema", schema),
       (
         "objects",
         call(prop(native_source, "objects"), "map", [

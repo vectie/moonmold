@@ -1,0 +1,327 @@
+///|
+priv struct SectionEditor {
+  g : Geometry
+  tree : Tree?
+  seed : Json?
+  canvas : V
+  fields : V
+  history : V
+  additions : Array[V]
+  status : V
+  submit : V
+  mut index : Int32
+  mut active : Int32
+  mut upper : Bool
+  mut backup : Array[Knot]
+  mut tracing : Bool
+  mut grid : Int32
+  mut view : V3
+  mut dragging : Bool
+}
+
+///|
+fn SectionEditor::current(e : SectionEditor) -> Section {
+  e.g.layers[e.index]
+}
+
+///|
+fn SectionEditor::nodes(e : SectionEditor) -> Array[Knot] {
+  if e.upper && e.current().form is Loft(_, top) {
+    top
+  } else {
+    e.current().nodes
+  }
+}
+
+///|
+fn SectionEditor::position(e : SectionEditor, p : V3) -> V3 {
+  vec(e.view.x + p.x * e.view.z, e.view.y - p.y * e.view.z, 0)
+}
+
+///|
+fn SectionEditor::paint(e : SectionEditor) -> Unit {
+  let c = e.canvas
+  let w = scalar(c, "clientWidth")
+  let h = scalar(c, "clientHeight")
+  if w < 24 || h < 24 {
+    return
+  }
+  let ctx = call(c, "getContext", [v("2d")])
+  let ratio = @host.number(global_value("devicePixelRatio")).min(2.0)
+  set(c, "width", v((w * ratio).floor()))
+  set(c, "height", v((h * ratio).floor()))
+  call_void(ctx, "setTransform", [v(ratio), v(0), v(0), v(ratio), v(0), v(0)])
+  let raw = resolve_knots(e.nodes()) catch {
+    _ => e.nodes().map(p => vec(p.u, p.v, 0))
+  }
+  let s = e.current()
+  let outline = if e.upper {
+    parallel_curve(contour(e.nodes()), s.offset) catch {
+      _ => []
+    }
+  } else {
+    s.samples() catch {
+      _ => []
+    }
+  }
+  let ghost = if s.form is Loft(_, upper) {
+    if e.upper {
+      s.samples() catch {
+        _ => []
+      }
+    } else {
+      parallel_curve(contour(upper), s.offset) catch {
+        _ => []
+      }
+    }
+  } else {
+    []
+  }
+  if !e.dragging && (!e.tracing || e.view.z == 0) {
+    let mut x0 = 0.0
+    let mut y0 = 0.0
+    let mut x1 = 1.0
+    let mut y1 = 1.0
+    if e.tracing {
+      x0 = -10
+      y0 = -10
+      x1 = 70
+      y1 = 50
+    }
+    for pt in raw + outline + ghost {
+      if pt.valid() {
+        x0 = x0.min(pt.x)
+        x1 = x1.max(pt.x)
+        y0 = y0.min(pt.y)
+        y1 = y1.max(pt.y)
+      }
+    }
+    let k = ((w - 84).max(1) / (x1 - x0)).min((h - 84).max(1) / (y1 - y0))
+    e.view = vec((w - (x1 + x0) * k) / 2, (h + (y1 + y0) * k) / 2, k)
+  }
+  fn line(x : Double, y : Double, u : Double, t : Double, color : String) {
+    set(ctx, "strokeStyle", v(color))
+    call_void(ctx, "beginPath", [])
+    call_void(ctx, "moveTo", [v(x), v(y)])
+    call_void(ctx, "lineTo", [v(u), v(t)])
+    call_void(ctx, "stroke", [])
+  }
+  let scale = e.view.z
+  let mut pitch = 1.0
+  while pitch * scale < 15 {
+    pitch *= 10
+  }
+  while pitch * scale > 110 {
+    pitch /= 5
+  }
+  let px = pitch * scale
+  let mut col = e.view.x - (e.view.x / px).floor() * px
+  while col < w {
+    line(col, 0, col, h, "#1b2833")
+    col += px
+  }
+  let mut row = e.view.y - (e.view.y / px).floor() * px
+  while row < h {
+    line(0, row, w, row, "#1b2833")
+    row += px
+  }
+  line(0, e.view.y, w, e.view.y, "#5d7883")
+  line(
+    e.view.x,
+    0,
+    e.view.x,
+    h,
+    if s.form is Turn(_, _) {
+      "#efbe6a"
+    } else {
+      "#5d7883"
+    },
+  )
+  fn trace(points : Array[V3], color : String, fill : Bool, closed : Bool) {
+    call_void(ctx, "beginPath", [])
+    for i, pt in points {
+      let p = e.position(pt)
+      call_void(ctx, if i == 0 { "moveTo" } else { "lineTo" }, [v(p.x), v(p.y)])
+    }
+    if closed {
+      call_void(ctx, "closePath", [])
+    }
+    if fill {
+      set(ctx, "fillStyle", v("rgba(104,197,178,0.15)"))
+      call_void(ctx, "fill", [])
+    }
+    set(ctx, "strokeStyle", v(color))
+    call_void(ctx, "stroke", [])
+  }
+  call_void(ctx, "setLineDash", [sequence([v(5), v(4)])])
+  trace(raw, "#617b8a", false, !e.tracing && !(s.form is Rib(_, _)))
+  trace(ghost, "#e8b764", false, true)
+  call_void(ctx, "setLineDash", [sequence([])])
+  set(ctx, "lineWidth", v(2))
+  if !e.tracing {
+    trace(outline, "#9adcc9", true, true)
+  }
+  if !e.tracing &&
+    raw.length() > 1 &&
+    e.active < raw.length() &&
+    !(s.form is Rib(_, _) && e.active + 1 == raw.length()) &&
+    e.nodes()[e.active].edge is Line {
+    let a = e.position(raw[e.active])
+    let b = e.position(raw[(e.active + 1) % raw.length()])
+    call_void(ctx, "setLineDash", [sequence([v(4), v(5)])])
+    line(a.x, a.y, b.x, b.y, "#f9c578")
+    call_void(ctx, "setLineDash", [sequence([])])
+  }
+  set(ctx, "font", v("12px ui-monospace, monospace"))
+  set(ctx, "fillStyle", v("#b4c7cd"))
+  call_void(ctx, "fillText", [
+    v(l("Grid ", "网格 ") + pitch.to_string() + " mm"),
+    v(12),
+    v(20),
+  ])
+  for i, q in raw {
+    let p = e.position(q)
+    let color = if i == e.active { "#f9c578" } else { "#c5e8e0" }
+    set(ctx, "fillStyle", v(color))
+    set(ctx, "strokeStyle", v("#0c141b"))
+    call_void(ctx, "beginPath", [])
+    call_void(ctx, "arc", [
+      v(p.x),
+      v(p.y),
+      v(if i == e.active { 7 } else { 5 }),
+      v(0),
+      v(2.0 * @math.PI),
+    ])
+    call_void(ctx, "fill", [])
+    call_void(ctx, "stroke", [])
+    call_void(ctx, "fillText", [
+      v("P" + e.nodes()[i].id.to_string()),
+      v(p.x + 8),
+      v(p.y - 8),
+    ])
+  }
+}
+
+///|
+fn SectionEditor::refresh(e : SectionEditor) -> Unit {
+  let problem = if e.tracing {
+    if e.nodes().length() >= 96 {
+      l(
+        "96 points. Finish the path or undo a point.", "已达 96 点，请结束绘制或撤销上一点。",
+      )
+    } else {
+      l(
+        "Tap to place points, then finish the path.", "点击放置点，然后结束绘制。",
+      )
+    }
+  } else {
+    try compile_geometry(e.g, e.seed, e.tree) catch {
+      err => message(err)
+    } noraise {
+      _ => ""
+    }
+  }
+  for b in e.additions {
+    set(b, "disabled", v(e.tracing || e.g.layers.length() >= 24))
+  }
+  set(e.submit, "disabled", v(problem != ""))
+  set(e.status, "textContent", v(problem))
+  e.paint()
+}
+
+///|
+fn SectionEditor::bind(e : SectionEditor) -> Unit {
+  let c = e.canvas
+  let mut down = vec(0, 0, 0)
+  let mut original = knot(1, 0, 0)
+  set(
+    c,
+    "onpointerdown",
+    v(fn(event : V) {
+      if e.view.z <= 0 {
+        return
+      }
+      let x = scalar(event, "offsetX")
+      let y = scalar(event, "offsetY")
+      let nodes = e.nodes()
+      if e.tracing {
+        if nodes.length() >= 96 {
+          return
+        }
+        fn coordinate(d : Double) -> Double {
+          let n = d / e.view.z
+          match e.grid {
+            0 => (n + 0.5).floor()
+            1 => (n * 10 + 0.5).floor() / 10
+            _ => snap(n)
+          }
+        }
+        let p = knot(
+          e.fresh_id(),
+          coordinate(x - e.view.x),
+          coordinate(e.view.y - y),
+        )
+        nodes.push(p)
+        e.active = nodes.length() - 1
+        e.render()
+        return
+      }
+      let raw = resolve_knots(nodes) catch { _ => return }
+      let mut best = 22.0
+      let mut found = -1
+      for i, pt in raw {
+        let d = e.position(pt).minus(vec(x, y, 0)).norm()
+        if d < best {
+          found = i
+          best = d
+        }
+      }
+      if found < 0 {
+        return
+      }
+      e.active = found
+      e.dragging = true
+      down = vec(x, y, 0)
+      original = nodes[found]
+      call_void(c, "setPointerCapture", [prop(event, "pointerId")])
+      e.render()
+    }),
+  )
+  set(
+    c,
+    "onpointermove",
+    v(fn(event : V) {
+      if !e.dragging {
+        return
+      }
+      let dx = scalar(event, "offsetX") - down.x
+      let dy = scalar(event, "offsetY") - down.y
+      if dx.abs() + dy.abs() < 1 {
+        return
+      }
+      e.nodes()[e.active] = {
+        ..original,
+        u: snap(original.u + dx / e.view.z),
+        v: snap(original.v - dy / e.view.z),
+      }
+      e.paint()
+    }),
+  )
+  fn finish() {
+    if e.dragging {
+      e.dragging = false
+      e.render()
+    }
+  }
+  set(c, "onpointerup", v(finish))
+  set(
+    c,
+    "onpointercancel",
+    v(fn() {
+      if e.dragging {
+        e.nodes()[e.active] = original
+      }
+      finish()
+    }),
+  )
+}

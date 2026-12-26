@@ -1147,3 +1147,26 @@
 @media (max-height: 620px) {
   .design-plan .assembly-form { max-height: none; }
 }
+
+/* The profile editor shares the feature workspace and inspector. */
+.geo-head { display: flex; align-items: center; gap: 14px; padding: 0 16px; border-bottom: 1px solid var(--line); }
+.geo-head strong { font-size: 17px; }
+.geo .ft-bar small { margin: 0 8px 0 2px; }
+.geo .ft-form { gap: 12px; scrollbar-gutter: stable; }
+.geo-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.geo-group, .geo-stack { display: grid; gap: 10px; min-width: 0; }
+.geo .geo-datum { border-block: 1px solid var(--line); padding-block: 10px; }
+.geo .geo-datum > :is(label, .geo-three, .geo-buttons) { margin-top: 10px; }
+.geo .geo-datum summary { cursor: pointer; }
+.geo-buttons { display: flex; flex-wrap: wrap; gap: 5px; }
+.geo-buttons button { padding-inline: 7px; font-size: 12px; }
+.geo .ft-form > * { flex-shrink: 0; }
+.geo .ft-stage { background: #0d151d; }
+.geo .ft-stage canvas { display: block; }
+.geo .ft-bar button:hover { background: #25333e; }
+.geo .ft-foot span { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .geo .ft-form :is(input, select) { font-size: 16px; }
+  .geo .ft-bar small { white-space: nowrap; }
+  .geo .ft-foot span { font-size: 12px; }
+}

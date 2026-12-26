@@ -1,0 +1,375 @@
+///|
+#derive(FromJson, ToJson)
+priv enum ShapeOp {
+  Prism(Double, Double)
+  Turn(Double, Int32)
+  Rail(Array[V3])
+  Loft(Double, Array[Knot])
+  Rib(Double, Double)
+}
+
+///|
+#derive(FromJson, ToJson)
+priv enum Combine {
+  New
+  Add
+  Remove
+  Common
+}
+
+///|
+#derive(FromJson, ToJson)
+priv struct Section {
+  id : Int32
+  anchor : String
+  shift : V3
+  angles : V3
+  cursor : Int32
+  nodes : Array[Knot]
+  offset : Double
+  form : ShapeOp
+  combine : Combine
+}
+
+///|
+#derive(FromJson, ToJson)
+priv struct Geometry {
+  kind : String
+  id : String
+  create : Bool
+  mut next : Int32
+  layers : Array[Section]
+}
+
+///|
+fn rectangle_nodes(
+  x : Double,
+  y : Double,
+  w : Double,
+  h : Double,
+) -> Array[Knot] {
+  [
+    knot(1, x, y),
+    { ..knot(2, w, 0), from_u: 1, from_v: 1, },
+    { ..knot(3, 0, h), from_u: 2, from_v: 2, },
+    { ..knot(4, 0, 0), from_u: 1, from_v: 3, },
+  ]
+}
+
+///|
+fn new_section(id : Int32, combine : Combine) -> Section {
+  {
+    id,
+    anchor: "origin",
+    shift: vec(0, 0, 0),
+    angles: vec(0, 0, 0),
+    cursor: 5,
+    nodes: rectangle_nodes(0, 0, 48, 30),
+    offset: 0,
+    form: Prism(8, 0),
+    combine,
+  }
+}
+
+///|
+fn placement_frame(shift : V3, a : V3) -> Pose raise {
+  guard shift.valid() && [a.x, a.y, a.z].iter().all(t => t.abs() <= 360) else {
+    fail("Check workplane and angles")
+  }
+  fn trig(t : Double) -> (Double, Double) {
+    match t.abs() {
+      90 => (0, t / 90)
+      180 => (-1, 0)
+      270 => (0, -t / 270)
+      360 => (1, 0)
+      _ => (@math.cos(t * @math.PI / 180), @math.sin(t * @math.PI / 180))
+    }
+  }
+  let (cx, sx) = trig(a.x)
+  let (cy, sy) = trig(a.y)
+  let (cz, sz) = trig(a.z)
+  let rx = { ..identity(), y: vec(0, cx, sx), z: vec(0, -sx, cx), }
+  let ry = { ..identity(), x: vec(cy, 0, -sy), z: vec(sy, 0, cy), }
+  let rz = {
+    ..identity(),
+    x: vec(cz, sz, 0),
+    y: vec(-sz, cz, 0),
+    origin: shift,
+  }
+  rz.compose(ry).compose(rx)
+}
+
+///|
+fn Section::samples(s : Section) -> Array[V3] raise {
+  guard s.offset.abs() <= 10000 else { fail("Check section offset") }
+  if s.form is Rib(_, width) {
+    guard size_ok(width) &&
+      s.nodes.length() >= 2 &&
+      s.nodes[s.nodes.length() - 1].edge is Line else {
+      fail("Check rib width and open path")
+    }
+    let path = contour(s.nodes, open=true)
+    return clean_ring(
+      parallel_curve(path, s.offset + width / 2, open=true) +
+      parallel_curve(path, s.offset - width / 2, open=true).rev(),
+    )
+  }
+  parallel_curve(contour(s.nodes), s.offset)
+}
+
+///|
+fn Section::solid(s : Section) -> Json raise {
+  let profile = s.samples()
+  let finish = s.nodes.any(p => !(p.rim is Sharp))
+  if finish && (!(s.form is Prism(_, 0)) || s.offset != 0) {
+    fail("Edge finishes need an extrusion without draft or offset")
+  }
+  fn raised(points : Array[V3], height : Double) -> Json {
+    Json(points.map(p => { ..p, z: height, }))
+  }
+  match s.form {
+    Prism(h, _) | Rib(h, _) => {
+      let draft = match s.form {
+        Prism(_, a) => a
+        _ => 0.0
+      }
+      guard size_ok(h) && h <= 10000 && draft.abs() < 89 else {
+        fail("Check height and draft angle")
+      }
+      let top = parallel_curve(profile, -h * @math.tan(draft * @math.PI / 180))
+      let body : Json = ["Loft", Json(profile), raised(top, h)]
+      if finish {
+        ["Cut", body, Json(rim_tools(s.nodes, profile, h))]
+      } else {
+        body
+      }
+    }
+    Turn(deg, n) => {
+      guard deg >= 0.01 &&
+        deg <= 360 &&
+        n >= 1 &&
+        n <= 256 &&
+        deg <= 90 * n.to_double() &&
+        n * profile.length() <= 8192 &&
+        profile.iter().all(p => p.x >= 0) else {
+        fail("Use nonnegative radii and a valid turn")
+      }
+      ["Revolve", Json(profile), Json(deg), Json(n)]
+    }
+    Rail(path) => {
+      guard path.length() >= 2 &&
+        path.length() <= 64 &&
+        path.length() * profile.length() <= 8192 else {
+        fail("Check rail length")
+      }
+      for i, p in path {
+        guard [p.x, p.y, p.z].iter().all(n => n.abs() <= 10000) else {
+          fail("Check rail coordinates")
+        }
+        if i > 0 {
+          ignore(p.minus(path[i - 1]).unit())
+        }
+      }
+      ["Sweep", Json(profile), Json(path)]
+    }
+    Loft(h, other) => {
+      guard other.iter().all(p => p.rim is Sharp && p.id < s.cursor) else {
+        fail("Check upper section points")
+      }
+      let top = parallel_curve(contour(other), s.offset)
+      guard size_ok(h) && h <= 10000 && top.length() == profile.length() else {
+        fail("Match the two section counts and set height")
+      }
+      ["Blend", Json(profile), raised(top, h)]
+    }
+  }
+}
+
+///|
+// Datums belong to the authored sketch. They stay addressable when
+// sampling density or a downstream boolean changes the face count.
+fn Section::datums(s : Section, frame : Pose) -> Array[MountPoint] raise {
+  let raw = resolve_knots(s.nodes)
+  let key = "g" + s.id.to_string()
+  let out : Array[MountPoint] = [
+    { key, label: key + l(" · sketch", " · 草图"), frame, },
+  ]
+  let h = match s.form {
+    Prism(x, _) | Rib(x, _) | Loft(x, _) => x
+    _ => 0.0
+  }
+  if h > 0 {
+    out.push({
+      key: key + ".end",
+      label: key + l(" · end plane", " · 末端平面"),
+      frame: { ..frame, origin: frame.point(vec(0, 0, h)), },
+    })
+  }
+  for i, node in s.nodes {
+    let pt = raw[i]
+    let id = key + ".p" + node.id.to_string()
+    out.push({
+      key: id,
+      label: id,
+      frame: { ..frame, origin: frame.point(pt), },
+    })
+    if i + 1 == raw.length() && s.form is Rib(_, _) {
+      continue
+    }
+    let j = (i + 1) % raw.length()
+    let edge = key +
+      ".e" +
+      node.id.to_string() +
+      "-" +
+      s.nodes[j].id.to_string()
+    let x = frame.rotate(raw[j].minus(pt).unit())
+    out.push({
+      key: edge,
+      label: edge + l(" · chord", " · 弦线"),
+      frame: { origin: frame.point(pt), x, y: frame.z.cross(x), z: frame.z, },
+    })
+  }
+  out
+}
+
+///|
+fn section_frame(s : Section, points : Array[MountPoint]) -> Pose raise {
+  guard points.search_by(p => p.key == s.anchor) is Some(k) else {
+    fail("Missing or forward workplane reference")
+  }
+  let frame = points[k].frame.compose(placement_frame(s.shift, s.angles))
+  guard frame.origin.valid() else { fail("Check workplane and angles") }
+  frame
+}
+
+///|
+fn seed_points(base : Tree?) -> Array[MountPoint] raise {
+  let component : Component = {
+    geometry: None,
+    id: "",
+    name: "",
+    pose: identity(),
+    tree: base,
+  }
+  component.anchors()
+}
+
+///|
+fn compile_geometry(
+  g : Geometry,
+  source : Json?,
+  base : Tree?,
+) -> (Json, Array[MountPoint]) raise {
+  guard g.kind == "geometry" &&
+    g.layers.length() > 0 &&
+    g.layers.length() <= 24 &&
+    g.next > 0 else {
+    fail("Check section history")
+  }
+  let points = seed_points(base)
+  let mut body = source
+  for s in g.layers {
+    guard s.id > 0 &&
+      s.id < g.next &&
+      s.cursor > 0 &&
+      s.nodes.iter().all(p => p.id < s.cursor) &&
+      !points.any(p => p.key == "g" + s.id.to_string()) else {
+      fail("Duplicate section identity")
+    }
+    let plane = section_frame(s, points)
+    let shape = s.solid()
+    let tool : Json = ["Transform", Json(plane), shape]
+    body = Some(
+      match (body, s.combine) {
+        (None, New) => tool
+        (Some(a), Add) => ["Join", [a, tool]]
+        (Some(a), Remove) => ["Cut", a, [tool]]
+        (Some(a), Common) => ["Common", a, tool]
+        _ => fail("Create one body before combining sections")
+      },
+    )
+    points.append(s.datums(plane))
+  }
+  guard body is Some(solid) else { fail("Missing solid") }
+  (solid, points)
+}
+
+///|
+fn geometry_record(raw : V) -> Geometry raise {
+  let data = parsed(raw)
+  let g : Geometry = @json.from_json(data)
+  guard data == Json(g) &&
+    g.kind == "geometry" &&
+    g.layers.length() > 0 &&
+    (!g.create || g.layers[0].combine is New) else {
+    fail("Invalid geometry action")
+  }
+  g
+}
+
+///|
+// A cutter is expressed in the edge's local frame. Require an exposed
+// supporting edge with a clear strip so it cannot reach a second wall.
+fn rim_tools(
+  nodes : Array[Knot],
+  profile : Array[V3],
+  height : Double,
+) -> Array[Json] raise {
+  let raw = resolve_knots(nodes)
+  let tools : Array[Json] = []
+  for i, node in nodes {
+    let (upper, d) = match node.rim {
+      Sharp => continue
+      Upper(d) => (true, d)
+      Lower(d) => (false, d)
+    }
+    let r = d.abs()
+    let j = (i + 1) % nodes.length()
+    guard node.edge is Line &&
+      node.corner == 0 &&
+      nodes[j].corner == 0 &&
+      size_ok(r) &&
+      r < height else {
+      fail("Choose a straight edge with sharp ends and a smaller finish")
+    }
+    let a = raw[i]
+    let b = raw[j]
+    let tangent = b.minus(a).unit()
+    let forward = tangent.left()
+    let x = if profile.any(p => p.minus(a).dot(forward) > 0.00001) {
+      forward
+    } else {
+      forward.times(-1)
+    }
+    let y = vec(0, 0, if upper { -1 } else { 1 })
+    let z = x.cross(y)
+    let mut low = 0.0
+    let mut high = 0.0
+    for p in profile {
+      let dir = p.minus(a)
+      guard dir.norm() < 0.000001 ||
+        p.minus(b).norm() < 0.000001 ||
+        dir.dot(x) > r else {
+        fail("Edge finish needs clear space along the whole edge")
+      }
+      low = low.min(dir.dot(z))
+      high = high.max(dir.dot(z))
+    }
+    let pad = 0.01
+    let origin = vec(a.x, a.y, if upper { height } else { 0 }).plus(
+      z.times(low - pad),
+    )
+    let frame : Pose = { origin, x, y, z, }
+    let ring = [(-pad, -pad), (r, -pad), (r, 0.0)]
+    if d > 0 {
+      for k in 1..<8 {
+        let t = k.to_double() * @math.PI / 16
+        ring.push((r * (1 - @math.sin(t)), r * (1 - @math.cos(t))))
+      }
+    }
+    ring.push((0.0, r))
+    ring.push((-pad, r))
+    tools.push(["Transform", Json(frame), prism(ring, high - low + 2 * pad)])
+  }
+  tools
+}

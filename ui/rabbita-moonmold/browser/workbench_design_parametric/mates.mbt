@@ -131,6 +131,7 @@ priv struct MateEdit {
 
 ///|
 priv struct Component {
+  geometry : Geometry?
   id : String
   name : String
   pose : Pose
@@ -165,6 +166,17 @@ priv struct MountPoint {
 
 ///|
 fn Component::anchors(c : Component) -> Array[MountPoint] raise {
+  let out = c.stock_anchors()
+  if c.geometry is Some(g) {
+    for s in g.layers {
+      out.append(s.datums(section_frame(s, out)))
+    }
+  }
+  out
+}
+
+///|
+fn Component::stock_anchors(c : Component) -> Array[MountPoint] raise {
   let i = identity()
   let out : Array[MountPoint] = [
     { key: "origin", label: l("Local origin", "局部原点"), frame: i, },

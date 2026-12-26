@@ -1,6 +1,10 @@
 {
   "asynchronous": false,
   "exports": [
+    "reviseGeometry",
+    "describeGeometry",
+    "applyGeometry",
+    "regenerateGeometry",
     "expandDesign",
     "describeDesign",
     "reviseDesign",

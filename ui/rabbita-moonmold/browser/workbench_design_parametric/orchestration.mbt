@@ -230,7 +230,13 @@ fn construct(steps : Array[Instruction], serial : Int32) -> Construction raise {
       None if parts.is_empty() => Ground
       _ => fail("Connect each additional part to an earlier part")
     }
-    parts.push({ id, name: id, tree: Some(tree), pose: identity(), })
+    parts.push({
+      geometry: None,
+      id,
+      name: id,
+      tree: Some(tree),
+      pose: identity(),
+    })
     mates.push({ kind: "mate", id, placement, })
   }
   let solved = resolve_mates(parts, mates)

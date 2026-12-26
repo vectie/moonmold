@@ -156,6 +156,7 @@ fn kind(doc : V) -> V {
           prop(prop(api_bindings, "dependency_0"), "CONTEXTUAL"),
           prop(prop(api_bindings, "dependency_0"), "MATED"),
           prop(prop(api_bindings, "dependency_0"), "PLANNED"),
+          prop(prop(api_bindings, "dependency_0"), "GEOMETRIC"),
         ]),
         "includes",
         [opt(doc, "schema")],
@@ -169,7 +170,12 @@ fn kind(doc : V) -> V {
   if truthy(v(same(opt(doc, "schema"), k_batch.val))) {
     return v("batch")
   }
-  if truthy(v(same(opt(doc, "schema"), k_scene.val))) {
+  if truthy(
+      v(
+        same(opt(doc, "schema"), k_scene.val) ||
+        same(opt(doc, "schema"), v("vectie.moonmold.native-scene.v2")),
+      ),
+    ) {
     return v("scene")
   }
   if truthy(v(same(opt(doc, "schema"), k_building.val))) {
@@ -623,6 +629,10 @@ let fields : Ref[V] = Ref(undef())
 
 ///|
 fn parameters(state : V, definition : V) -> V {
+  if truthy(prop(definition, "geometry")) &&
+    !truthy(prop(definition, "featureTree")) {
+    return sequence([])
+  }
   if truthy(v(same(prop(state, "type"), v("reference")))) {
     return sequence([])
   }
@@ -851,7 +861,7 @@ fn apply_value(state : V, action : V) -> V {
       state, action,
     ])
   }
-  if op == "assembly" || op == "memberFeatures" {
+  if op == "geometry" || op == "assembly" || op == "memberFeatures" {
     if op == "memberFeatures" {
       let fields = sequence([v("kind"), v("id"), v("tree"), v("root")])
       if truthy(prop(action, "intent")) {
@@ -865,27 +875,37 @@ fn apply_value(state : V, action : V) -> V {
     }
     expect(v(same(prop(state, "type"), v("scene"))), v("Native scenes only"))
     |> ignore
-    return invoke(prop(prop(api_bindings, "dependency_2"), "applyAssembly"), [
-      state,
-      action,
-      v(fn(stock : V, role : V) -> V {
-        invoke(prop(prop(api_bindings, "dependency_0"), "mutateObjects"), [
-          state,
-          stock,
-          obj([
-            ("expect", v(expect)),
-            ("keys", v(keys)),
-            ("frame", frame.val),
-            ("role", role),
-          ]),
-        ])
-      }),
-      v(fn(id : V) -> V {
-        let item = occurrence(state, id)
-        let def = call(definitions(state), "get", [prop(item, "part")])
-        obj([("def", def), ("frame", prop(item, "frame"))])
-      }),
-    ])
+    return invoke(
+      prop(
+        prop(api_bindings, "dependency_2"),
+        if op == "geometry" {
+          "applyGeometry"
+        } else {
+          "applyAssembly"
+        },
+      ),
+      [
+        state,
+        action,
+        v(fn(stock : V, role : V) -> V {
+          invoke(prop(prop(api_bindings, "dependency_0"), "mutateObjects"), [
+            state,
+            stock,
+            obj([
+              ("expect", v(expect)),
+              ("keys", v(keys)),
+              ("frame", frame.val),
+              ("role", role),
+            ]),
+          ])
+        }),
+        v(fn(id : V) -> V {
+          let item = occurrence(state, id)
+          let def = call(definitions(state), "get", [prop(item, "part")])
+          obj([("def", def), ("frame", prop(item, "frame"))])
+        }),
+      ],
+    )
   }
   if op
     is ("removeObject"
@@ -2072,6 +2092,15 @@ pub fn initialize(bindings : V) -> V {
               [state],
             )
             |> ignore
+          }
+          for def in entries(@host.get(state, "request.parts")) {
+            if truthy(prop(def, "geometry")) {
+              invoke(
+                prop(prop(api_bindings, "dependency_2"), "regenerateGeometry"),
+                [def],
+              )
+              |> ignore
+            }
           }
         }
       }),

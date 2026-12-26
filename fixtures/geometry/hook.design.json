@@ -1,0 +1,189 @@
+{
+  "schema": "moonmold.editable-design.v13",
+  "observations": [],
+  "chapters": [],
+  "source": "{\"schema\":\"moonmold.blank.v1\",\"units\":\"mm\"}",
+  "source_sha256": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+  "changes": [
+    {
+      "parent": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+      "actions": [
+        {
+          "kind": "geometry",
+          "id": "i1",
+          "create": true,
+          "next": 2,
+          "layers": [
+            {
+              "id": 1,
+              "anchor": "origin",
+              "shift": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "angles": {
+                "x": 90,
+                "y": 0,
+                "z": 0
+              },
+              "cursor": 20,
+              "nodes": [
+                {
+                  "id": 5,
+                  "u": 0,
+                  "v": 44,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 2,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 6,
+                  "u": 32,
+                  "v": 0,
+                  "from_u": 0,
+                  "from_v": 5,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 7,
+                  "u": 0,
+                  "v": 40,
+                  "from_u": 6,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 8,
+                  "u": 5,
+                  "v": 0,
+                  "from_u": 0,
+                  "from_v": 7,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 9,
+                  "u": 0,
+                  "v": 22,
+                  "from_u": 8,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 10,
+                  "u": 32,
+                  "v": 0,
+                  "from_u": 0,
+                  "from_v": 9,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 11,
+                  "u": 0,
+                  "v": 18,
+                  "from_u": 10,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 12,
+                  "u": 5,
+                  "v": 0,
+                  "from_u": 0,
+                  "from_v": 11,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 13,
+                  "u": 0,
+                  "v": 0,
+                  "from_u": 12,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 14,
+                  "u": 46,
+                  "v": 0,
+                  "from_u": 0,
+                  "from_v": 13,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 15,
+                  "u": 0,
+                  "v": 10,
+                  "from_u": 14,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 16,
+                  "u": 51,
+                  "v": 0,
+                  "from_u": 0,
+                  "from_v": 15,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 17,
+                  "u": 0,
+                  "v": -5,
+                  "from_u": 16,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 18,
+                  "u": 0,
+                  "v": 0,
+                  "from_u": 5,
+                  "from_v": 17,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                }
+              ],
+              "offset": 0,
+              "form": [
+                "Prism",
+                18,
+                0
+              ],
+              "combine": "New"
+            }
+          ]
+        }
+      ],
+      "digest": "710f2a42c90f38795f93993d6052c8d1f8a1f2825f9bb8e512a663c07a87d3c5"
+    }
+  ],
+  "head": "710f2a42c90f38795f93993d6052c8d1f8a1f2825f9bb8e512a663c07a87d3c5",
+  "construction_release": false
+}

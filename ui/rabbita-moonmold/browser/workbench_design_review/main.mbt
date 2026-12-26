@@ -633,6 +633,7 @@ fn review(doc : V, view : V, arg_2 : V) -> V {
                       prop(prop(api_bindings, "dependency_0"), "CONTEXTUAL"),
                       prop(prop(api_bindings, "dependency_0"), "MATED"),
                       prop(prop(api_bindings, "dependency_0"), "PLANNED"),
+                      prop(prop(api_bindings, "dependency_0"), "GEOMETRIC"),
                     ]),
                     "includes",
                     [prop(prop(doc, "log"), "schema")],

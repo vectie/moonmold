@@ -118,6 +118,52 @@ fn message(e : Error) -> String {
     "No dimension changed" => "参数没有变化，请调整描述。"
     "Specify the part and its dimensions in mm" =>
       "请补充零件类型和尺寸（毫米）。"
+    "Check workplane and angles" =>
+      "请检查工作平面的位置和旋转角度。"
+    "Check section offset" => "请检查轮廓偏移量。"
+    "Check rib width and open path" =>
+      "请检查筋厚度和开放路径的末点。"
+    "Edge finishes need an extrusion without draft or offset" =>
+      "拉伸边处理需要将拔模和偏移量设为零。"
+    "Check height and draft angle" => "请检查高度和拔模角。"
+    "Use nonnegative radii and a valid turn" =>
+      "半径不能为负，请检查旋转角和分段数。"
+    "Check rail length" =>
+      "扫掠路径需要 2 至 64 个点，请检查截面采样数。"
+    "Check rail coordinates" => "请检查扫掠路径点坐标。"
+    "Check upper section points" =>
+      "请检查上截面顶点，移除拉伸边处理。"
+    "Match the two section counts and set height" =>
+      "上下截面的采样点数须相同，高度须为正。"
+    "Missing or forward workplane reference" =>
+      "工作平面基准已缺失，请选择前序操作的基准。"
+    "Create one body before combining sections" =>
+      "合并截面前需要先创建实体。"
+    "Choose a straight edge with sharp ends and a smaller finish" =>
+      "请选择两端为尖角的直边，边处理尺寸须小于高度。"
+    "Edge finish needs clear space along the whole edge" =>
+      "请减小尺寸或选择整条边都有余量的外边。"
+    "Coincident sketch points" => "请分开重合的点。"
+    "Use 2 to 96 sketch points" => "草图需有 2 至 96 个点。"
+    "Invalid sketch point" => "请检查草图顶点坐标。"
+    "Missing or cyclic sketch reference" =>
+      "顶点引用缺失或循环，请重新选择相对基准。"
+    "Corner needs two non-collinear lines" =>
+      "转角需要两条不共线的直边。"
+    "Corner exceeds edge length" => "转角过大，请减小半径或退距。"
+    "Check arc rise" => "请检查弧高，弧高不能为零。"
+    "Check spline handles" => "请检查曲线控制柄。"
+    "Use 3 to 256 section samples" =>
+      "闭合截面需要 3 至 256 个采样点。"
+    "Check point spacing and straight corners" =>
+      "请移除重合点和共线的中间点。"
+    "Outline crosses itself" => "轮廓自交，请移动顶点。"
+    "Section has no area" => "截面面积为零，请调整顶点。"
+    "Corner needs two straight edges" =>
+      "转角处理需要两条相邻直边。"
+    "Adjacent corners overlap" => "相邻转角重叠，请减小尺寸。"
+    "Offset reverses direction" | "Offset collapses an edge" =>
+      "偏移使边反向或消失，请减小偏移或拔模角。"
     _ => "无法重建特征，请检查参数与顺序。"
   }
   l(
@@ -152,6 +198,7 @@ fn set(node : V, key : String, value : V) -> Unit {
 
 ///|
 fn mount(rail : V, def : V, id : V, allowed : V, submit : V, hit : V) -> Unit {
+  mount_geometry(rail, def, id, allowed, submit, hit)
   if !exists(def) {
     let plan = button(rail, l("AI design", "AI 设计"), fn() {
       if truthy(invoke(allowed, [])) {
@@ -246,6 +293,10 @@ pub fn initialize(bindings : V) -> V {
   @host.set_thrower(prop(bindings, "throwValue"))
   ignore(merge([api, bindings]))
   obj([
+    ("reviseGeometry", v(revise_geometry)),
+    ("describeGeometry", v(describe_geometry)),
+    ("applyGeometry", v(apply_geometry)),
+    ("regenerateGeometry", v(regenerate_geometry)),
     ("expandDesign", v(expand_design)),
     ("describeDesign", v(describe_design)),
     ("reviseDesign", v(revise_design)),
