@@ -78,6 +78,9 @@ async fn run(page : V, root : String, url : String) -> Unit {
   let studio = locate(page, "dialog.design:not(.ft):not(.ai-model)")
   let ai = locate(page, "dialog.ai-model")
   let edit = locate(page, "dialog.ft")
+  if text(global_value("process"), "env.MOONMOLD_CLAW_TRIAL") == "1" {
+    return design_test(page, root, studio, ai)
+  }
   context_test(page, root, studio, ai)
   assembly_test(page, root, studio, ai)
   wait(() => call(locate(page, "#wb-new-ai"), "click", [])) |> ignore
@@ -228,6 +231,35 @@ async fn run(page : V, root : String, url : String) -> Unit {
 ///|
 async fn mobile(page : V, root : String, url : String) -> Unit {
   wait(() => call(page, "goto", [v(url)])) |> ignore
+  if text(global_value("process"), "env.MOONMOLD_CLAW_TRIAL") == "1" {
+    wait(() => call(locate(page, "#wb-new-plan"), "tap", [])) |> ignore
+    let dialog = locate(page, "dialog.design-plan")
+    fill(
+      dialog, "描述零件与连接方式", "底板 90×50×6，四角孔直径 4，边距 8。上板 45×30×3，在底板上方 8，宽度跟随底板的 0.5 倍。",
+    )
+    click(dialog, "生成计划")
+    ready(locate(dialog, ".plan-intake:not([inert])"))
+    assert_true(
+      @host.truthy(
+        wait(() => {
+          call(locate(dialog, "output:has-text('2 个零件')"), "isVisible", [])
+        }),
+      ),
+    )
+    shot(page, root + "/orchestration-touch")
+    click(dialog, "预览设计")
+    click(page, "应用修订")
+    let pair = download(
+      page,
+      page,
+      "保存设计",
+      root + "/orchestration-pair.design.json",
+    )
+    assert_true(text(pair, "changes.0.actions.0.steps.4.op") == "follow_width")
+    shot(page, root + "/orchestration-pair")
+    click(page, "返回")
+    return
+  }
   wait(() => call(locate(page, "#wb-new-assembly"), "tap", [])) |> ignore
   let stack = locate(page, "dialog.assembly-editor")
   choose(stack, "结构", "plates")
@@ -288,7 +320,11 @@ pub fn initialize(bindings : V) -> V {
   )
   invoke(get(api, "dependency_0.default"), [
     v(
-      "edit linked assemblies in context, revise parts and reopen offline with local Ollama in Chrome",
+      if text(global_value("process"), "env.MOONMOLD_CLAW_TRIAL") == "1" {
+        "plan, revise and reopen MoonClaw products on desktop and touch in Chrome"
+      } else {
+        "edit linked assemblies in context, revise parts and reopen offline with local Ollama in Chrome"
+      },
     ),
     v(fn(t : V) -> V {
       promise(() => {
@@ -350,6 +386,24 @@ pub fn initialize(bindings : V) -> V {
             v("pageerror"),
             v(fn(e : V) { call_void(errors, "push", [prop(e, "message")]) }),
           ])
+          if text(global_value("process"), "env.MOONMOLD_CLAW_TRIAL") == "1" {
+            call_void(page, "on", [
+              v("response"),
+              v(fn(response : V) -> V {
+                if string(call(response, "url", [])).has_suffix(
+                    "/api/design/orchestrate",
+                  ) {
+                  return promise(() => {
+                    call_void(global_value("console"), "log", [
+                      wait(() => call(response, "text", [])),
+                    ])
+                    undef()
+                  })
+                }
+                undef()
+              }),
+            ])
+          }
           let attempt = wrap_async(() => {
             if small {
               mobile(page, root, url)

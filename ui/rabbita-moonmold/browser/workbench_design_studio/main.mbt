@@ -2532,7 +2532,14 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
         let last = call(@host.get(draft, "next.log.changes"), "at", [v(-1)])
         let actions = prop(last, "actions")
         let first = call(actions, "at", [v(-1)])
-        if same(opt(first, "kind"), v("memberFeatures")) ||
+        if same(opt(first, "kind"), v("designPlan")) {
+          invoke(prop(prop(api_bindings, "dependency_14"), "reviseDesign"), [
+            invoke(get_value, [v("actions")]),
+            first,
+            feature_preview,
+          ])
+          |> ignore
+        } else if same(opt(first, "kind"), v("memberFeatures")) ||
           same(opt(first, "kind"), v("featureTree")) ||
           same(opt(first, "kind"), v("assistedFeatures")) {
           let item = invoke(
@@ -2650,14 +2657,17 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
     })
     let attempted = wrap_async(() => {
       @host.checked(() => invoke(render, [])) |> ignore
-      if same(initial_tool, v("assembly")) ||
+      if same(initial_tool, v("plan")) ||
+        same(initial_tool, v("assembly")) ||
         same(initial_tool, v("ai")) ||
         same(initial_tool, v("fit")) {
         @host.checked(() => {
           call(
             call(invoke(get_value, [v("tools")]), "querySelector", [
               v(
-                if same(initial_tool, v("assembly")) {
+                if same(initial_tool, v("plan")) {
+                  "[data-design-plan]"
+                } else if same(initial_tool, v("assembly")) {
                   "[data-assembly]"
                 } else if same(initial_tool, v("fit")) {
                   "[data-fit]"

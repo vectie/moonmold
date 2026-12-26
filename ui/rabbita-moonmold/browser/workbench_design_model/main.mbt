@@ -155,6 +155,7 @@ fn kind(doc : V) -> V {
           prop(prop(api_bindings, "dependency_0"), "LINKED"),
           prop(prop(api_bindings, "dependency_0"), "CONTEXTUAL"),
           prop(prop(api_bindings, "dependency_0"), "MATED"),
+          prop(prop(api_bindings, "dependency_0"), "PLANNED"),
         ]),
         "includes",
         [opt(doc, "schema")],
@@ -835,6 +836,16 @@ let legacy : Ref[V] = Ref(undef())
 ///|
 fn apply_value(state : V, action : V) -> V {
   let op = string(prop(action, "kind"))
+  if op == "designPlan" {
+    let changes = invoke(
+      prop(prop(api_bindings, "dependency_2"), "expandDesign"),
+      [state, action],
+    )
+    for change in entries(changes) {
+      apply_value(state, change) |> ignore
+    }
+    return undef()
+  }
   if op == "mate" {
     return invoke(prop(prop(api_bindings, "dependency_2"), "applyMate"), [
       state, action,

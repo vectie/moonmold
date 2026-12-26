@@ -2950,6 +2950,7 @@ fn create_operator_server(arg_0 : V) -> V {
               |> ignore
             } else if same(prop(request, "method"), v("POST")) &&
               (
+                same(prop(url, "pathname"), v("/api/design/orchestrate")) ||
                 same(prop(url, "pathname"), v("/api/design/intent")) ||
                 same(prop(url, "pathname"), v("/api/design/assembly"))
               ) {
@@ -2962,8 +2963,10 @@ fn create_operator_server(arg_0 : V) -> V {
               |> ignore
               let result = if same(
                   prop(url, "pathname"),
-                  v("/api/design/assembly"),
+                  v("/api/design/orchestrate"),
                 ) {
+                orchestrate(workspace, input, prop(controller, "signal"))
+              } else if same(prop(url, "pathname"), v("/api/design/assembly")) {
                 plan_assembly(input, prop(controller, "signal"))
               } else {
                 plan_intent(input, prop(controller, "signal"))

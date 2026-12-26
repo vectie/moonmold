@@ -25,6 +25,68 @@ fn register_feature_test() -> Unit {
     a
   }
   invoke(@host.get(api_bindings, "dependency_0.default"), [
+    v(
+      "a product is one atomic change with offline driven geometry and exact replay",
+    ),
+    v(fn() -> V {
+      promise(() => {
+        let blank = wait(() => {
+          invoke(prop(doc, "openDesign"), [prop(objects, "EMPTY")])
+        })
+        let raw =
+          #|{"kind":"designPlan","id":"i1","request":"Two plates","session":"ee10a203-1aa9-44db-bff5-3c97870a7525","model":"qwen3:4b-instruct","manual":false,"steps":[{"op":"box","args":[90,50,6]},{"op":"corner_holes","args":[4,8]},{"op":"box","args":[45,30,3]},{"op":"stack","args":[1,8]},{"op":"follow_width","args":[0.5,0]}]}
+        fn action() -> V {
+          call(global_value("JSON"), "parse", [v(raw)])
+        }
+        let applied = wait(() => invoke(step.val, [blank, action()]))
+        let log = prop(applied, "log")
+        assert_true(@host.text(log, "schema") == "moonmold.editable-design.v12")
+        assert_true(
+          @host.text(
+            applied, "state.request.assembly.instances.1.frame.origin.z",
+          ) ==
+          "14",
+        )
+        let reopened = wait(() => open(log))
+        let chapter = wait(() => invoke(prop(doc, "continueDesign"), [reopened]))
+        let wide = wait(() => invoke(step.val, [chapter, width(130)]))
+        let again = wait(() => open(prop(wide, "log")))
+        assert_true(
+          @host.text(again, "state.request.parts.1.featureTree.base.1") == "65",
+        )
+        let old = merge([
+          obj([]),
+          log,
+          obj([("schema", prop(objects, "MATED"))]),
+        ])
+        wait(() => call(check, "rejects", [open(old)])) |> ignore
+        let extra = action()
+        put(@host.get(extra, "steps.0"), "target", v("i9")) |> ignore
+        let invalid = action()
+        put(@host.get(invalid, "steps.3.args"), "0", v(2)) |> ignore
+        for
+          changes in [
+            [blank, extra],
+            [blank, invalid],
+            [blank, action(), width(125)],
+            [reopened, action()],
+          ] {
+          wait(() => {
+            call(check, "rejects", [
+              invoke(
+                step.val,
+                FixedArray::makei(changes.length(), i => changes[i]),
+              ),
+            ])
+          })
+          |> ignore
+        }
+        undef()
+      })
+    }),
+  ])
+  |> ignore
+  invoke(@host.get(api_bindings, "dependency_0.default"), [
     v("mate ownership, exact actions, release and offline chapter replay"),
     v(fn() -> V {
       promise(() => {

@@ -1127,3 +1127,23 @@
   .mate-editor .mate-view { grid-template-rows: clamp(105px, 17dvh, 150px) auto auto; }
   .mate-editor:has(.mate-check:not(:empty)) .mate-view { grid-template-rows: 100px auto auto auto; }
 }
+
+.design.design-plan { width: min(610px, calc(100% - 24px)); grid-template-columns: minmax(0, 1fr); }
+.design-plan .plan-intake { display: grid; gap: 10px; min-width: 0; }
+.design-plan .plan-source { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; overflow-wrap: anywhere; }
+.design-plan .plan-source > div { flex: 1 1 12rem; min-width: 0; }
+.design-plan :is(.plan-source, .assembly-form):empty { display: none; }
+.design-plan .plan-step { border-top: 1px solid var(--line); padding-top: 10px; display: grid; gap: 6px; }
+.design-plan .plan-step strong { font-size: var(--text-control); }
+.design-plan .assembly-form { max-height: min(38dvh, calc(100dvh - 495px)); min-height: 124px; scrollbar-gutter: stable; overflow: auto; padding: 2px 5px; }
+.design-plan .assembly-grid { grid-template-columns: repeat(auto-fit, minmax(min(76px, 100%), 1fr)); }
+.design-plan [inert] { opacity: .65; }
+.design-plan :is(.ft-evidence, output) { overflow-wrap: anywhere; }
+.design small.plan-reference { display: block; overflow-wrap: anywhere; }
+.design-plan .assembly-form:empty { min-height: 0; }
+.design-plan .plan-outline { display: flex; flex-wrap: wrap; gap: 4px; }
+.design-plan .plan-outline:empty { display: none; }
+.design-plan .plan-outline button { min-height: 30px; padding: 3px 8px; font-size: var(--text-control); }
+@media (max-height: 620px) {
+  .design-plan .assembly-form { max-height: none; }
+}

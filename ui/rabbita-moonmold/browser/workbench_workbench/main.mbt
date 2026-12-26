@@ -1511,6 +1511,14 @@ pub fn initialize(bindings : V) -> V {
       element_18421 in entries(
         sequence([
           sequence([
+            v("plan"),
+            if truthy(zh) {
+              v("AI 设计")
+            } else {
+              v("AI design")
+            },
+          ]),
+          sequence([
             v("ai"),
             if truthy(zh) {
               v("AI 建模")

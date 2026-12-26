@@ -1,6 +1,9 @@
 {
   "asynchronous": false,
   "exports": [
+    "expandDesign",
+    "describeDesign",
+    "reviseDesign",
     "applyMate",
     "regenerateMates",
     "checkMateEdit",

@@ -64,6 +64,20 @@ fn message(e : Error) -> String {
     return rest.to_owned()
   }
   let zh = match s {
+    "Place mounts before wall slots and lid vents" =>
+      "请按支柱、侧孔和盖板通风孔的顺序添加装配特征。"
+    "Part width conflicts with its width link" =>
+      "请核对零件宽度与联动比例、余量。"
+    "Choose an earlier parent part" => "请选择前面已创建的父零件。"
+    "Check the connection and gap" => "请核对连接和间距。"
+    "Link width once after a connection" =>
+      "请在连接之后设置一次宽度联动。"
+    "Use one connection per child part" =>
+      "每个子零件只能有一个连接。"
+    "Connect each additional part to an earlier part" =>
+      "请将后续零件连接到前面的零件。"
+    "Check the design steps and dimensions" =>
+      "请检查设计步骤和尺寸。"
     "Check assembly dimensions and gap" =>
       "请检查尺寸和盖板间隙，间隙不能为负。"
     "Check assembly origin" => "装配原点超出范围，请调整位置。"
@@ -139,6 +153,16 @@ fn set(node : V, key : String, value : V) -> Unit {
 ///|
 fn mount(rail : V, def : V, id : V, allowed : V, submit : V, hit : V) -> Unit {
   if !exists(def) {
+    let plan = button(rail, l("AI design", "AI 设计"), fn() {
+      if truthy(invoke(allowed, [])) {
+        design_editor(string(id), None, fn(a) {
+          if truthy(invoke(allowed, [])) {
+            invoke(submit, [a]) |> ignore
+          }
+        })
+      }
+    })
+    call_void(plan, "setAttribute", [v("data-design-plan"), v("")])
     mount_assembly(rail, undef(), id, allowed, submit)
     mount_intent(rail, None, "", id, allowed, submit, hit)
     let fit = button(rail, l("Fit box", "容纳盒"), fn() {
@@ -222,6 +246,9 @@ pub fn initialize(bindings : V) -> V {
   @host.set_thrower(prop(bindings, "throwValue"))
   ignore(merge([api, bindings]))
   obj([
+    ("expandDesign", v(expand_design)),
+    ("describeDesign", v(describe_design)),
+    ("reviseDesign", v(revise_design)),
     ("mountMate", v(mount_mate)),
     ("describeMate", v(describe_mate)),
     ("applyMate", v(apply_mate)),

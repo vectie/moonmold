@@ -59,6 +59,9 @@ fn apply_group(state : V, actions : V, parent : V) -> V {
       ])
     })
     |> ignore
+    if contains_action(actions, "designPlan") && scalar(actions, "length") != 1 {
+      fail("Preview one complete design at a time")
+    }
     for action in entries(actions) {
       if truthy(
           @host.checked(() => {
@@ -132,10 +135,15 @@ fn open_design(text : V) -> V {
         ),
       )
     })
-    let v11 = same(
+    let v12 = same(
       opt(raw_value, "schema"),
-      prop(prop(api_bindings, "dependency_0"), "MATED"),
+      prop(prop(api_bindings, "dependency_0"), "PLANNED"),
     )
+    let v11 = v12 ||
+      same(
+        opt(raw_value, "schema"),
+        prop(prop(api_bindings, "dependency_0"), "MATED"),
+      )
     let v10 = v11 ||
       same(
         opt(raw_value, "schema"),
@@ -440,6 +448,9 @@ fn open_design(text : V) -> V {
           ])
         })
         |> ignore
+        if !v12 && contains_action(prop(row, "actions"), "designPlan") {
+          fail("Design plans require editable design v12")
+        }
         if !v11 && contains_action(prop(row, "actions"), "mate") {
           fail("Mates require editable design v11")
         }
@@ -573,8 +584,11 @@ fn envelope(log : V, actions : V) -> V {
   let linked = prop(prop(api_bindings, "dependency_0"), "LINKED")
   let contextual = prop(prop(api_bindings, "dependency_0"), "CONTEXTUAL")
   let mated = prop(prop(api_bindings, "dependency_0"), "MATED")
-  let version = if same(prop(log, "schema"), mated) ||
-    contains_action(actions, "mate") {
+  let planned = prop(prop(api_bindings, "dependency_0"), "PLANNED")
+  let version = if same(prop(log, "schema"), planned) ||
+    contains_action(actions, "designPlan") {
+    planned
+  } else if same(prop(log, "schema"), mated) || contains_action(actions, "mate") {
     mated
   } else if same(prop(log, "schema"), contextual) ||
     contains_action(actions, "memberFeatures") {
@@ -591,6 +605,7 @@ fn envelope(log : V, actions : V) -> V {
     prop(prop(api_bindings, "dependency_0"), "PARAMETRIC")
   }
   if same(prop(log, "schema"), version) ||
+    same(version, planned) ||
     same(version, mated) ||
     same(version, contextual) ||
     same(version, linked) ||
@@ -739,6 +754,7 @@ fn continue_design(doc : V) -> V {
                         prop(prop(api_bindings, "dependency_0"), "LINKED"),
                         prop(prop(api_bindings, "dependency_0"), "CONTEXTUAL"),
                         prop(prop(api_bindings, "dependency_0"), "MATED"),
+                        prop(prop(api_bindings, "dependency_0"), "PLANNED"),
                         prop(prop(api_bindings, "dependency_2"), "RELATIONS"),
                       ]),
                       "includes",

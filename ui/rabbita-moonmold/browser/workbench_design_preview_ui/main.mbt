@@ -229,6 +229,10 @@ fn preview_panel(arg_0 : V) -> V {
   let contextual = same(opt(change, "kind"), v("memberFeatures"))
   let assembly = contextual ||
     (
+      same(opt(change, "kind"), v("designPlan")) &&
+      @host.text(change, "steps.0.op") is ("plates" | "enclosure")
+    ) ||
+    (
       same(opt(change, "kind"), v("assembly")) &&
       !same(opt(change, "mode"), v("unlink"))
     )
