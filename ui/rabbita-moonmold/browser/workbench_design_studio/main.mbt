@@ -2361,6 +2361,12 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
           let def = call(invoke(prop(model, "definitions"), [state]), "get", [
             prop(item, "part"),
           ])
+          if !truthy(prop(def, "assemblyLink")) {
+            invoke(prop(prop(api_bindings, "dependency_14"), "mountMate"), [
+              rail, state, selection, permitted, feature_preview,
+            ])
+            |> ignore
+          }
           invoke(prop(prop(api_bindings, "dependency_14"), "mount"), [
             rail,
             def,
@@ -2376,6 +2382,7 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
                 return obj([
                   ("vertices", points),
                   ("origin", prop(prop(item, "frame"), "origin")),
+                  ("frame", prop(item, "frame")),
                 ])
               }
               undef()

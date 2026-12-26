@@ -5,14 +5,33 @@ fn picked_face(base : Stock, hit : V) -> String {
   if !exists(hit) {
     return ""
   }
+  let inverse_pose : Pose? = if exists(prop(hit, "frame")) {
+    let frame : Pose = @json.from_json(parsed(prop(hit, "frame"))) catch {
+      _ => return ""
+    }
+    Some(frame.inverse())
+  } else {
+    None
+  }
   for face in ["+Z", "-Z", "+X", "-X", "+Y", "-Y"] {
     let p = plane(base, face) catch { _ => continue }
     let axis = ["x", "y", "z"][p.axis]
-    let target = scalar(prop(hit, "origin"), axis) +
+    let target = (if inverse_pose is Some(_) {
+        0.0
+      } else {
+        scalar(prop(hit, "origin"), axis)
+      }) +
       (if p.positive { p.span } else { 0 })
     let mut aligned = true
     for vertex in @host.entries(prop(hit, "vertices")) {
-      let pos = @host.number(@host.lookup(vertex, v(p.axis)))
+      let pos = if inverse_pose is Some(inverse) {
+        let q = inverse.point(
+          vec(scalar(vertex, "0"), scalar(vertex, "1"), scalar(vertex, "2")),
+        )
+        [q.x, q.y, q.z][p.axis]
+      } else {
+        @host.number(@host.lookup(vertex, v(p.axis)))
+      }
       if (pos - target).abs() > 0.0001 {
         aligned = false
         break

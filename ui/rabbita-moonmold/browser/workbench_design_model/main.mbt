@@ -154,6 +154,7 @@ fn kind(doc : V) -> V {
           prop(prop(api_bindings, "dependency_0"), "CONSTRAINED"),
           prop(prop(api_bindings, "dependency_0"), "LINKED"),
           prop(prop(api_bindings, "dependency_0"), "CONTEXTUAL"),
+          prop(prop(api_bindings, "dependency_0"), "MATED"),
         ]),
         "includes",
         [opt(doc, "schema")],
@@ -834,6 +835,11 @@ let legacy : Ref[V] = Ref(undef())
 ///|
 fn apply_value(state : V, action : V) -> V {
   let op = string(prop(action, "kind"))
+  if op == "mate" {
+    return invoke(prop(prop(api_bindings, "dependency_2"), "applyMate"), [
+      state, action,
+    ])
+  }
   if op == "assembly" || op == "memberFeatures" {
     if op == "memberFeatures" {
       let fields = sequence([v("kind"), v("id"), v("tree"), v("root")])
@@ -876,6 +882,12 @@ fn apply_value(state : V, action : V) -> V {
     | "move"
     | "featureTree"
     | "assistedFeatures") {
+    if truthy(@host.get(state, "mates.length")) {
+      invoke(prop(prop(api_bindings, "dependency_2"), "checkMateEdit"), [
+        state, action,
+      ])
+      |> ignore
+    }
     let item = occurrence(state, prop(action, "id"))
     let def = call(definitions(state), "get", [prop(item, "part")])
     if truthy(opt(def, "assemblyLink")) {
@@ -2042,6 +2054,13 @@ pub fn initialize(bindings : V) -> V {
               put(def, "shape", solid) |> ignore
               put(def, "needsRebuild", v(false)) |> ignore
             }
+          }
+          if truthy(@host.get(state, "mates.length")) {
+            invoke(
+              prop(prop(api_bindings, "dependency_2"), "regenerateMates"),
+              [state],
+            )
+            |> ignore
           }
         }
       }),

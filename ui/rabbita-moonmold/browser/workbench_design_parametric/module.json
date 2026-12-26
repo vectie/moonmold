@@ -1,6 +1,11 @@
 {
   "asynchronous": false,
   "exports": [
+    "applyMate",
+    "regenerateMates",
+    "checkMateEdit",
+    "mountMate",
+    "describeMate",
     "contextChanges",
     "gripChange",
     "describeAssembly",

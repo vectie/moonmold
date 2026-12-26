@@ -25,6 +25,85 @@ fn register_feature_test() -> Unit {
     a
   }
   invoke(@host.get(api_bindings, "dependency_0.default"), [
+    v("mate ownership, exact actions, release and offline chapter replay"),
+    v(fn() -> V {
+      promise(() => {
+        let blank = wait(() => {
+          invoke(prop(doc, "openDesign"), [prop(objects, "EMPTY")])
+        })
+        let pair = wait(() => invoke(step.val, [blank, box.val, cylinder.val]))
+        let raw =
+          #|{"kind":"mate","id":"i2","placement":["Attach",{"parent":"i1","source":"X","target":"Z","joint":["Revolute",0,90,30],"offset":{"x":0,"y":0,"z":0},"clocking":0,"size":["Follow","width","height",0.5,2]}]}
+        fn change() -> V {
+          call(global_value("JSON"), "parse", [v(raw)])
+        }
+        let ground = obj([
+          ("kind", v("mate")),
+          ("id", v("i1")),
+          ("placement", v("Ground")),
+        ])
+        let fixed = wait(() => invoke(step.val, [pair, ground]))
+        let built = wait(() => invoke(step.val, [fixed, change()]))
+        let chapter = wait(() => invoke(prop(doc, "continueDesign"), [built]))
+        let wide = wait(() => invoke(step.val, [chapter, width(140)]))
+        let log = prop(wide, "log")
+        assert_true(@host.text(log, "schema") == "moonmold.editable-design.v11")
+        let again = wait(() => open(log))
+        assert_true(@host.text(again, "state.request.parts.1.shape.3") == "72")
+        let frames = "state.request.assembly.instances"
+        assert_true(@host.text(again, frames + ".1.frame.z.x") == "1")
+        let old = merge([
+          obj([]),
+          log,
+          obj([("schema", prop(objects, "CONTEXTUAL"))]),
+        ])
+        wait(() => call(check, "rejects", [open(old)])) |> ignore
+        let extra = change()
+        put(@host.get(extra, "placement.1"), "unknown", v(0)) |> ignore
+        let translate = obj([
+          ("kind", v("move")),
+          ("id", v("i1")),
+          ("field", v("x")),
+          ("value", v(10)),
+        ])
+        let size = obj([
+          ("kind", v("parameter")),
+          ("id", v("i2")),
+          ("field", v(2)),
+          ("value", v(10)),
+        ])
+        let remove = obj([("kind", v("removeObject")), ("id", v("i1"))])
+        let broken = change()
+        put(@host.get(broken, "placement.1"), "parent", v("i9")) |> ignore
+        for bad in [extra, translate, size, remove, broken] {
+          wait(() => call(check, "rejects", [invoke(step.val, [again, bad])]))
+          |> ignore
+        }
+        let duplicate = obj([
+          ("kind", v("duplicate")),
+          ("id", v("i3")),
+          ("source", v("i2")),
+          ("origin", origin.val),
+        ])
+        let copied = wait(() => invoke(step.val, [again, duplicate]))
+        assert_true(@host.text(copied, frames + ".2.frame.z.x") == "1")
+        let release = obj([
+          ("kind", v("mate")),
+          ("id", v("i2")),
+          ("placement", v("Release")),
+        ])
+        let free = wait(() => invoke(step.val, [copied, release]))
+        let resized = wait(() => invoke(step.val, [free, width(160)]))
+        assert_true(
+          @host.text(resized, "state.request.parts.1.shape.3") == "72",
+        )
+        assert_true(@host.text(resized, frames + ".1.frame.z.x") == "1")
+        undef()
+      })
+    }),
+  ])
+  |> ignore
+  invoke(@host.get(api_bindings, "dependency_0.default"), [
     v(
       "member feature journals protect ownership, rebuild references and freeze independent copies",
     ),

@@ -222,6 +222,11 @@ pub fn initialize(bindings : V) -> V {
   @host.set_thrower(prop(bindings, "throwValue"))
   ignore(merge([api, bindings]))
   obj([
+    ("mountMate", v(mount_mate)),
+    ("describeMate", v(describe_mate)),
+    ("applyMate", v(apply_mate)),
+    ("regenerateMates", v(regenerate_mates)),
+    ("checkMateEdit", v(check_mate_edit)),
     ("mount", v(mount)),
     ("contextChanges", v(context_changes)),
     ("describeAssembly", v(describe_assembly)),

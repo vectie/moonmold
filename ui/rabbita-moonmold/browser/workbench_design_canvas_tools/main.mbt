@@ -283,6 +283,12 @@ fn canvas_tools(arg_0 : V) -> V {
     call(rail, "replaceChildren", []) |> ignore
     if truthy(v(!truthy(disabled))) {
       let native : V = v(same(prop(state, "type"), v("scene")))
+      let constrained = truthy(prop(state, "mates")) &&
+        truthy(
+          call(prop(state, "mates"), "some", [
+            v(fn(mate : V) -> Bool { same(prop(mate, "id"), id) }),
+          ]),
+        )
       let names : V = sequence(
         spread([
           v(
@@ -299,7 +305,11 @@ fn canvas_tools(arg_0 : V) -> V {
               if truthy(id) {
                 sequence(
                   spread([
-                    sequence([v("move")]),
+                    if constrained {
+                      sequence([])
+                    } else {
+                      sequence([v("move")])
+                    },
                     v(
                       call(global_value("Array"), "from", [
                         if truthy(

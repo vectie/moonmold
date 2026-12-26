@@ -394,7 +394,14 @@ fn mutate_objects(s : V, a : V, arg_2 : V) -> V {
         "frame",
         merge([
           obj([]),
-          invoke(frame, []),
+          if truthy(copy) {
+            prop(
+              lookup(instances, call(ids, "indexOf", [prop(a, "source")])),
+              "frame",
+            )
+          } else {
+            invoke(frame, [])
+          },
           obj([("origin", merge([obj([]), prop(a, "origin"), obj([])]))]),
         ]),
       ),
@@ -434,6 +441,7 @@ pub fn initialize(_bindings : V) -> V {
   })
   obj([
     ("STUDIO", k_studio.val),
+    ("MATED", v("moonmold.editable-design.v11")),
     ("CONTEXTUAL", v("moonmold.editable-design.v10")),
     ("LINKED", v("moonmold.editable-design.v9")),
     ("CONSTRAINED", v("moonmold.editable-design.v8")),

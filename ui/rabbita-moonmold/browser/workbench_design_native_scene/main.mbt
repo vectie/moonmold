@@ -75,7 +75,14 @@ fn current_native(state : V) -> V {
         obj([
           (
             "shape",
-            if truthy(
+            if ["x", "y", "z"].any(k => {
+                ["x", "y", "z"].any(j => {
+                  @host.scalar(prop(frame, k), j) !=
+                  (if k == j { 1.0 } else { 0.0 })
+                })
+              }) {
+              sequence([v("Transform"), frame, shape])
+            } else if truthy(
                 fallback(fallback(fallback(moved, () => x), () => y), () => z),
               ) {
               sequence([v("Move"), prop(frame, "origin"), shape])

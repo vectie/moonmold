@@ -326,14 +326,34 @@ fn edit_panel(
     undef(),
     v("wb-axis-row"),
   ])
+  let constrained = truthy(prop(state, "mates")) &&
+    truthy(
+      call(prop(state, "mates"), "some", [
+        v(fn(mate : V) -> Bool { same(prop(mate, "id"), id) }),
+      ]),
+    )
   for k in entries(sequence([v("x"), v("y"), v("z")])) {
-    numeric(
+    let input = numeric(
       grid,
       call(k, "toUpperCase", []),
       v("move"),
       k,
       lookup(prop(prop(instance, "frame"), "origin"), k),
     )
+    if constrained {
+      put(input, "readOnly", v(true)) |> ignore
+    }
+  }
+  if constrained {
+    let controls = prop(api_bindings, "dependency_8")
+    invoke(prop(controls, "element"), [
+      pose,
+      v("p"),
+      invoke(prop(controls, "local"), [
+        v("Edit placement in Mates."),
+        v("在配合中修改位置。"),
+      ]),
+    ])
     |> ignore
   }
   let group_value : V = invoke(

@@ -525,7 +525,11 @@ fn body(state : V, id : V) -> V {
     prop(prop(instance, "frame"), "origin"),
     obj([]),
   ])
-  if truthy(v(same(prop(state, "type"), v("scene")))) {
+  // World-aligned resize grips are misleading on a rotated component.
+  let aligned = ["x", "y", "z"].all(k => {
+    @host.scalar(prop(prop(instance, "frame"), k), k) == 1
+  })
+  if aligned && same(prop(state, "type"), v("scene")) {
     if truthy(v(same(lookup(shape, v(0)), v("Box")))) {
       return obj([
         ("kind", v("box")),

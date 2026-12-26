@@ -1,6 +1,7 @@
 {
   "asynchronous": false,
   "exports": [
+    "MATED",
     "CONTEXTUAL",
     "LINKED",
     "CONSTRAINED",

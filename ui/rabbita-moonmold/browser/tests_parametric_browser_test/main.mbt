@@ -227,6 +227,7 @@ async fn check_constraints(page : V, root : String, url : String) -> Unit {
 
 ///|
 async fn run(page : V, root : String, url : String) -> Unit {
+  check_stand(page, root, url, false)
   check_context(page, root, url)
   check_constraints(page, root, url)
   wait(() => call(page, "goto", [v(url)])) |> ignore
@@ -406,6 +407,7 @@ async fn run(page : V, root : String, url : String) -> Unit {
 
 ///|
 async fn mobile(page : V, root : String, url : String) -> Unit {
+  check_stand(page, root, url, true)
   wait(() => call(page, "goto", [v(url)])) |> ignore
   wait(() => call(locate(page, "#wb-new-assembly"), "tap", [])) |> ignore
   click(page, "预览装配")
