@@ -9,6 +9,8 @@ import {
 // Values
 pub const WELD_TOLERANCE_MM : Double = 0.00001
 
+pub fn blend(Array[Vec], Array[Vec]) -> Solid raise
+
 pub fn box(Double, Double, Double) -> Solid
 
 pub fn capsule(Vec, Vec, Double, Double, segments? : Int32) -> Solid
@@ -31,6 +33,8 @@ pub fn mirror_y() -> Frame
 
 pub fn prism(Array[Vec], Double) -> Solid
 
+pub fn revolve(Array[Vec], Double, Int32) -> Solid raise
+
 pub fn rod(Vec, Vec, Double, segments? : Int32) -> Solid
 
 pub fn rounded_box(Double, Double, Double, Double, segments? : Int32) -> Solid
@@ -40,6 +44,8 @@ pub fn rx(Double) -> Frame
 pub fn ry(Double) -> Frame
 
 pub fn rz(Double) -> Frame
+
+pub fn sweep(Array[Vec], Array[Vec]) -> Solid raise
 
 pub fn translation(Vec) -> Frame
 

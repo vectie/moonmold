@@ -8,6 +8,10 @@ priv enum Form {
   Cylinder(Double, Double, Double, Int32)
   Rounded(Double, Double, Double, Double, Int32)
   Loft(Array[@solid.Vec], Array[@solid.Vec])
+  Blend(Array[@solid.Vec], Array[@solid.Vec])
+  Revolve(Array[@solid.Vec], Double, Int32)
+  Sweep(Array[@solid.Vec], Array[@solid.Vec])
+  Common(Form, Form)
   Move(@solid.Vec, Form)
   Transform(@solid.Frame, Form)
   Cut(Form, Array[Form])
@@ -112,6 +116,14 @@ fn Form::evaluate(
       @solid.rounded_box(w, d, h, r, segments=n)
     }
     Loft(base, top) => @solid.loft(base, top)
+    Blend(a, b) => @solid.blend(a, b)
+    Revolve(p, angle, n) => @solid.revolve(p, angle, n)
+    Sweep(p, rail) => @solid.sweep(p, rail)
+    Common(a, b) =>
+      a
+      .evaluate(budget, depth + 1)
+      .intersect(b.evaluate(budget, depth + 1))
+      .simplify()
     Move(p, child) => {
       guard bounded(p) else { fail("invalid offset") }
       child.evaluate(budget, depth + 1).transform(@solid.translation(p))
@@ -142,12 +154,26 @@ fn Form::evaluate(
 }
 
 ///|
+fn Form::advanced(f : Form) -> Bool {
+  match f {
+    Blend(_, _) | Revolve(_, _, _) | Sweep(_, _) | Common(_, _) => true
+    Transform(_, child) | Move(_, child) => child.advanced()
+    Join(parts) => parts.any(p => p.advanced())
+    Cut(base, tools) => base.advanced() || tools.any(p => p.advanced())
+    _ => false
+  }
+}
+
+///|
 fn decode_scene(text : String) -> Scene raise {
   guard text.length() <= 4000000 else { fail("oversize scene") }
   let value = @json.parse(text, reject_duplicate_keys=true)
   let scene : Scene = @json.from_json(value)
   guard value == @json.ToJson::to_json(scene) &&
-    scene.schema == PROTOCOL &&
+    (
+      scene.schema == "vectie.moonmold.native-scene.v2" ||
+      (scene.schema == PROTOCOL && !scene.objects.any(o => o.shape.advanced()))
+    ) &&
     scene.units == "mm" &&
     scene.coordinate_frame == "z-up-right-handed" &&
     scene.objects.length() <= 128 &&
