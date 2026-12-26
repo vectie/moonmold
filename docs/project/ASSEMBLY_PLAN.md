@@ -1,5 +1,8 @@
 # AI-native assembly
 
+This plan records the original v9 workflow. For local edits on linked
+members, see [in-context parametric modeling](IN_CONTEXT_PLAN.md).
+
 One description should produce parts that still agree after the next edit.
 In the previous workflow a designer could constrain a shell, duplicate parts
 and check their positions. The designer still had to transfer every changed

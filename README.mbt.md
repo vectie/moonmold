@@ -10,7 +10,9 @@
 
 [Create a linked assembly](docs/EDITABLE_DESIGN.md#create-a-linked-assembly)
 by description or dimensions. Preview a case with a lid or a pair of
-plates on spacers. Resize the assembly and keep holes aligned.
+plates on spacers. [Edit a part in context](docs/EDITABLE_DESIGN.md#edit-a-part-in-context)
+to cut a side port or space vents across the lid. Resize the assembly
+and the vents follow the width while mounting holes stay on the posts.
 
 [Fit an item and link dimensions](docs/EDITABLE_DESIGN.md#drive-a-part-with-constraints)
 in the feature editor. Specify the space you need, check the computed

@@ -43,10 +43,10 @@ back to manual entry. Accepted requests are saved in the design.
 4. **Undo** and **Redo** act on the revision. **Save design** keeps
    the shared dimensions and history. Reopen even without Ollama.
    The scene download holds resolved native solids and placements.
-5. To change a single part, make an independent duplicate or use
-   **Assembly → Unlink parts** and review the release. Each part keeps
-   its position and editable feature tree. You can now add local features,
-   move or delete parts independently. Undo restores the links.
+5. Select one part and open **Features** or **AI edit** to add a local
+   detail. The shared pattern stays linked. To move or delete a part
+   independently, review **Assembly → Unlink parts**. An independent
+   duplicate also lets you keep the original group intact.
 
 For two parallel plates use **Two plates and four spacers**. Enter each
 plate thickness and the spacer height. Both plates share the four bores.
@@ -58,6 +58,60 @@ omit or infer a dimension. Inspect the proposed layout, hole diameter
 and gap. Use the existing review tools for additional relationships.
 The preview does not establish fastener fit, physical strength or safety.
 See the [assembly plan](project/ASSEMBLY_PLAN.md) for the replay contract.
+
+## Edit a part in context
+
+Choose **Assembly** for dimensions the group owns. Use **Features** for
+local cuts, additions, patterns and constraints. The shared steps are
+marked in the history. A shared change rebuilds them and replays your
+local edits. Review affected dimensions and inspect **Inside** before
+applying. Cancel leaves the saved revision alone.
+
+### A side port and a row of vents
+
+1. Create the default 100 × 60 × 30 mm case with a lid and four hollow
+   posts. Use a 2 mm wall and 3 mm mounting bores.
+2. On the case choose **AI edit → Side port → Generate preview**.
+   Check the centred 10 × 4 mm rounded slot on the −X wall. For a manual
+   equivalent, use a slotted **Pocket** and link depth to shell thickness
+   in **Constraints**. A through slot crosses both walls. Check the
+   actual connector and clearance separately.
+3. On the lid choose **AI edit → Vent row → Generate preview**. Use
+   **Edit features** to inspect the rule. The manual equivalent is a
+   linear array of five 3 mm holes across +Z, starting 20 mm from the
+   minimum X edge and centred in Y. Drive U pitch with a **Part reference**
+   to case width, ratio 0.25 and offset −10 mm.
+4. In **Assembly**, change width to 140 mm. Pitch grows from 15 to
+   25 mm. Both end centres stay 20 mm from their respective edges.
+5. Increase the mounting bore to 4 mm. Inspect all four mounts and the
+   independent 3 mm vents. Apply each revision and **Save design**.
+
+The vent rule encodes the chosen count and end inset. After editing
+either manually, update pitch using ratio `1 / (count − 1)` and offset
+`−2 × inset / (count − 1)`. Enter numeric values in these fields.
+
+### Follow a post, hole or edge
+
+On a new lid hole, open **Features → Constraints**, choose **Part
+reference** under **New constraint** and select **Add**. Set the target
+to the hole's U offset. Choose the far post, its X centre plane and a
+−10 mm offset. The amber guide shows the reference and the green guide
+shows the driven position. With an 8 mm post inset, widening the case
+from 100 to 140 mm moves the hole from X 82 to X 122 mm relative to the
+left edge. Set V separately if you also want alignment in Y.
+
+Dimension references support scaling and an offset. For positions, pick
+a stock face, centre plane, or numbered sketch centre or projected
+minimum or maximum edge on the same world axis. Keep the ratio at 1.
+A positive offset follows the positive world direction even on a
+negative face. Pattern numbers follow the feature's copy order.
+
+Before removing or suppressing a referenced feature, change the source
+in the dependent part's **Constraints** or remove the rule and apply.
+A missing source or circular dependency stops the preview. Independent
+copies and unlinked parts keep their current values and local rules.
+Undoing the release restores the references. See the
+[in-context plan](project/IN_CONTEXT_PLAN.md) for journal and scope.
 
 ## Drive a part with constraints
 
@@ -330,7 +384,7 @@ No Blender, simulation or manufacturing approval follows from these checks.
 | Native shape v1 | Editable scalar dimensions and one local placement | Exporting the recipe alone omits placement. The CLI's legacy shape alias is also read when it has a part name. |
 | Extrusion v1 or v2 | Height, outline, cutout if present and local translation | Save the design for both pose and recipe. Retain any original drawing separately. |
 | Reference layout v1 | Embedded sources, existing transforms and translation edits | Use **Export → Continue in design** from the layout. A derived OBJ may identify a recipe by digest only. Open the source recipe for shape edits. |
-| Editable design v1 through v9 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
+| Editable design v1 through v10 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
 
 **Continue in design** from the profile editor starts with the current
 extrusion recipe. Both bridges start independent local histories. Back returns

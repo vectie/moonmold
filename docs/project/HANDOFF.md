@@ -1,5 +1,23 @@
 # Working notes
 
+## In-context modeling
+
+- [Walkthrough](../EDITABLE_DESIGN.md#edit-a-part-in-context) and
+  [plan and checks](IN_CONTEXT_PLAN.md). Derive member snapshots from
+  the assembly and current trees. Serializing a snapshot into each
+  member edit would create conflicting sources of truth on replay.
+  A generated step keeps its id even if a local corner treatment goes
+  before it. Compute ownership from the generated tree.
+- A through cut on a shell reaches the opposite wall. Use a pocket
+  driven by wall thickness for one port. Check volume and placement.
+  Topology counts alone cannot tell which walls were cut.
+- A cylinder origin lies on its axis. Convert to stock minimum before
+  projecting. Apply offsets in world coordinates before converting to
+  the signed sketch anchor. The Constraints tab has no active sketch.
+  Follow the reference target there or side edits show the top face.
+- Keep `memberFeatures` behind v10. Validate driven values on replay.
+  The browser test blocks both inference endpoints while reopening.
+
 ## AI-native assembly
 
 - [Walkthrough](../EDITABLE_DESIGN.md#create-a-linked-assembly) and
