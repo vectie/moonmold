@@ -9,7 +9,11 @@
 /// }
 /// ```
 pub fn export_scene(input : String, output : String) -> Unit raise {
-  let text = @fs.read_file_to_string(input)
+  write_scene(@fs.read_file_to_string(input), output)
+}
+
+///|
+fn write_scene(text : String, output : String) -> Unit raise {
   let scene = decode_scene(text)
   if @fs.path_exists(output) {
     guard @fs.is_dir(output) && @fs.read_dir(output).is_empty() else {

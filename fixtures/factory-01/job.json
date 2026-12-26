@@ -1,0 +1,14 @@
+{
+  "schema": "moonsuite.factory.job.v1",
+  "factory_id": "factory-01",
+  "product_id": "t2-compute",
+  "revision": "rev-n",
+  "board_mm": [122, 111.5, 1.6],
+  "payload_kg": 1,
+  "cases": [
+    {"id":"t1-standard","platform":"t1","layout":"standard","wrist_mm":110,"pick_mm":[260,300,800],"place_mm":[400,150,800],"yaw_deg":60},
+    {"id":"t1-near","platform":"t1","layout":"near","wrist_mm":66,"pick_mm":[200,270,800],"place_mm":[340,110,800],"yaw_deg":30},
+    {"id":"fixed-arm-near","platform":"fixed-arm","layout":"near","wrist_mm":0,"pick_mm":[200,270,800],"place_mm":[340,110,800],"yaw_deg":30},
+    {"id":"fixed-arm-shift","platform":"fixed-arm","layout":"near","wrist_mm":0,"pick_mm":[300,200,800],"place_mm":[340,110,800],"yaw_deg":30}
+  ]
+}

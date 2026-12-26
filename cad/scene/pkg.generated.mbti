@@ -1,10 +1,20 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "vectie/moonmold/cad/scene"
 
+import {
+  "moonbitlang/core/json",
+}
+
 // Values
+pub const FACTORY_PROTOCOL : String = "vectie.moonmold.factory.v1"
+
 pub const PROTOCOL : String = "vectie.moonmold.native-scene.v1"
 
+pub fn export_factory(String, String) -> Unit raise
+
 pub fn export_scene(String, String) -> Unit raise
+
+pub fn plan_factory(String) -> (@json.Json, @json.Json, Array[(String, String)]) raise
 
 // Errors
 

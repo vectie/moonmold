@@ -1,0 +1,13 @@
+{
+  "schema": "moonsuite.factory.job.v1",
+  "factory_id": "factory-01",
+  "product_id": "robot-console",
+  "revision": "r01",
+  "population": "populated",
+  "board_mm": [84, 63, 1.6],
+  "payload_kg": 1,
+  "cases": [
+    {"id":"manual","platform":"manual","layout":"standard","wrist_mm":0,"pick_mm":[260,300,800],"place_mm":[400,150,800],"yaw_deg":60},
+    {"id":"dedicated","platform":"dedicated","layout":"near","wrist_mm":0,"pick_mm":[200,270,800],"place_mm":[340,110,800],"yaw_deg":30}
+  ]
+}

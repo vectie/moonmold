@@ -1,5 +1,23 @@
 # Working notes
 
+## Factory 01
+
+- [Workcell generation](../FACTORY_01.md) uses board-top centres in a floor
+  frame. Convert top-left PCB coordinates before applying the world offset.
+  The T2 Rev N Edge.Cuts depth is 111.5 mm. The 113 mm metadata value would
+  misplace holes. R01 bores share the specified pitch but their centre is
+  0.5 mm off the carrier centre. Locate the nest from the drill pattern.
+- Preserve station IDs when changing a workcell. Changing the tray coordinates
+  needs fresh geometry even if the layout label is unchanged. The populated
+  cup check is a separate obstruction test. A green bare-board result gives
+  no authority to handle a populated unit. Only the native scene carries the
+  presentation guides. They are absent from the derived mesh exports.
+- On macOS, the default `/var/folders` temporary path may resolve under
+  `/private/var/folders`. Native design tests correctly reject a workspace
+  with a noncanonical root. Create `evidence/generated/test-tmp` and run
+  `TMPDIR="$(pwd -P)/evidence/generated/test-tmp" MOONMOLD_LAYOUT_SECTION_TEST_ROOT="$(pwd -P)/evidence/generated/test-tmp" npm test`
+  to keep both sets of temporary workspaces under the real checkout.
+
 ## Generated adapter and browser entries · 2026-12-13
 
 - Rebuild the checked-in modules using the [root commands](../../README.mbt.md#rebuild-the-adapters-and-workbenches).
