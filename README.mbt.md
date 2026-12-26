@@ -8,6 +8,10 @@
 > [product contract](docs/PRODUCT_CONTRACT.md) for representation truth,
 > native CAD evidence, authority limits, and release gates.
 
+[Describe a part or edit a feature](docs/EDITABLE_DESIGN.md#describe-a-part-or-a-change)
+using local Ollama and `qwen3:4b-instruct`. Inspect the native preview,
+adjust the dimensions and apply one revision. Reopen and edit without AI.
+
 [Open and revise an assembly](docs/EDITABLE_DESIGN.md) in the local workbench.
 Compare keeping the current design with proposed edits. Track missing
 relationships, separate limits from preferences and test small offsets.

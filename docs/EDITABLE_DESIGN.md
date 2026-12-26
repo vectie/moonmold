@@ -15,6 +15,39 @@ start from a blank plane. **Open design** accepts existing files. **Try an
 assembly** opens a small example. The existing reference tools remain available. Use
 `/operations` for the separately built semantic operator.
 
+## Describe a part or a change
+
+**AI model** is optional. Start Ollama on the operator host with
+`qwen3:4b-instruct` installed. MoonMold uses the local service on port
+11434. It never downloads a model. The manual tools, design replay and
+native review work without Ollama.
+
+1. Choose **AI model**. Enter “Make a 100 × 60 × 6 mm plate with four
+   Ø5 mm corner holes, centres 8 mm from each edge.” You can also start
+   with **Mounting plate**, **Open box** or **L bracket** and edit the text.
+2. Choose **Generate preview**. If asked for dimensions, complete the
+   description in place. Verify the geometry, parameter list and affected
+   checks. The model can misunderstand a measurement or omit a feature.
+3. **Edit request** starts again from the last applied design. **Edit
+   features** changes the proposed tree directly. **Cancel** discards
+   the preview. **Apply revision** keeps the whole change in one undo step.
+4. Select the plate and choose **AI edit**. Choose **Target → 1 · Hole**
+   and enter “Change the hole diameter to 4 mm.” The four holes share
+   one sketch. To resize the plate, choose **Stock dimensions** instead.
+   To add a feature, choose **Add a feature** and check **Base face**.
+   Picking a stock face in the viewport sets that datum when identifiable.
+5. **Save design** preserves the accepted request, model name, selected
+   target, whether the preview was edited by hand, and the actual tree.
+   Anyone with the design file can read that request. Reopening the file
+   rebuilds geometry without prompting the model. Use **Features** or the
+   face grips to keep editing.
+
+Work on one box or straight cylinder at a time. A bracket is a base and
+a rear extrusion. An open box uses a +Z shell. For a new feature, give
+the dimensions in millimetres. Offsets start at the centre of the chosen
+stock face. Corner hole insets measure from both adjacent edges to the
+hole centre. See the [supported operations and tests](project/AI_MODELING_PLAN.md).
+
 ## Build a plate with linked holes
 
 1. Choose **Box** and enter width 100, depth 60 and height 5 in mm.
@@ -194,7 +227,7 @@ No Blender, simulation or manufacturing approval follows from these checks.
 | Native shape v1 | Editable scalar dimensions and one local placement | Exporting the recipe alone omits placement. The CLI's legacy shape alias is also read when it has a part name. |
 | Extrusion v1 or v2 | Height, outline, cutout if present and local translation | Save the design for both pose and recipe. Retain any original drawing separately. |
 | Reference layout v1 | Embedded sources, existing transforms and translation edits | Use **Export → Continue in design** from the layout. A derived OBJ may identify a recipe by digest only. Open the source recipe for shape edits. |
-| Editable design v1 through v6 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
+| Editable design v1 through v7 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
 
 **Continue in design** from the profile editor starts with the current
 extrusion recipe. Both bridges start independent local histories. Back returns

@@ -1,5 +1,24 @@
 # Working notes
 
+## AI modeling
+
+- [User walkthrough](../EDITABLE_DESIGN.md#describe-a-part-or-a-change)
+  and [plan, contract and checks](AI_MODELING_PLAN.md). The inference
+  test uses real local Ollama and is opt-in. Keep deterministic compiler
+  and journal tests runnable without a model.
+- In structured generation, requiring a question first made the 4B model
+  ask for dimensions already supplied. Keep steps required and the question
+  optional. Any nonempty question takes precedence over partial steps.
+- The max edge convention is extent minus offset. The rear bracket pad
+  needs a **positive** half-thickness inset. A negative value puts its
+  footprint outside the face.
+- A new part and its tree share one revision. Resolve the new id against
+  the candidate state for review. Rebuild both actions if the user edits
+  the proposed stock. Regenerate revised descriptions from the applied
+  state to avoid duplicating the preview's features.
+- A brief and its resolved dimensions can contain identical text. Locate
+  the feature row by its pattern or target when asserting the preview.
+
 ## Parametric feature histories
 
 - [Plate walkthrough](../EDITABLE_DESIGN.md#build-a-plate-with-linked-holes)
