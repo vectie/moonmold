@@ -8,6 +8,12 @@
 > [product contract](docs/PRODUCT_CONTRACT.md) for representation truth,
 > native CAD evidence, authority limits, and release gates.
 
+[Draw a profile solid](docs/EDITABLE_DESIGN.md#draw-a-profile-solid)
+from a blank canvas or extend an existing part. Edit the
+[desk hook](fixtures/geometry/hook.design.json), a
+[rail sweep](fixtures/geometry/rail.design.json) or a
+[loft](fixtures/geometry/blend.design.json) offline.
+
 [Plan a design with MoonClaw](docs/EDITABLE_DESIGN.md#plan-a-design-with-moonclaw)
 from a brief or a selected MoonProj task. Review the parts and connections,
 repair dimensions and preview one editable revision. Open the

@@ -39,6 +39,7 @@ certification, machine control, robot control or fabrication authority.
 | [In-context modeling](project/IN_CONTEXT_PLAN.md) | v10 local member features, linked dimensions and projected datums inside one assembly, native previews and offline replay |
 | [General assembly and mates](project/MATES_PLAN.md) | v11 directed rigid frames, driven stock dimensions, bounded revolute and sliding joints, sampled stock overlap screening and native placement review |
 | [AI design orchestration](project/ORCHESTRATION_PLAN.md) | v12 local MoonClaw plans, optional MoonProj task references, native feature and mate compilation, one preview and offline replay |
+| [Profile solids](project/GENERAL_GEOMETRY_PLAN.md) | v13 editable sections, directed point dimensions, local datums, selected edges and v2 native scene solids for digital review |
 | General simultaneous sketch solving, closed-chain mate solving and continuous solid collision | outside the current implementation |
 | Fabrication authorization | excluded |
 

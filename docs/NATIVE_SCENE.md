@@ -28,7 +28,8 @@ native fixture builds. The original deterministic semantic checks are
 ## Source and representation boundaries
 
 `model.scene.json` retains the exact input to the CLI. Its schema is
-`vectie.moonmold.native-scene.v1`, units are `mm` and the coordinate frame is
+`vectie.moonmold.native-scene.v1` or `vectie.moonmold.native-scene.v2`.
+Units are `mm` and the coordinate frame is
 `z-up-right-handed`. For example
 
 ```json
@@ -75,6 +76,29 @@ uses the original zero-based object index. The final `scene-manifest.json`
 records object topology, volumes, assembly bounds, byte counts and CRCs.
 The building adapter adds `input-plan.json` and `native-evidence.json` with
 SHA-256 identities, input references and an explicit digital-only claim.
+
+## Section operations in v2
+
+Version 2 accepts the original forms and the four tags below. Version 1
+rejects these tags, including inside a transform or boolean. A profile
+ring is a counterclockwise array of 3–256 XYZ points with no repeated end.
+For a different working frame wrap the form in `Transform`.
+
+| Tag | Arguments in order | Meaning |
+| --- | --- | --- |
+| Blend | Lower and upper horizontal rings | Pair corresponding samples, split warped sides and cap both ends. Equal counts and positive height are required. |
+| Revolve | XY ring at Z = 0, degrees, sectors | X is radius, Y is axial height. Rotate clockwise around +Z viewed from above. A full turn shares its seam. |
+| Sweep | XY ring at Z = 0, array of 2–64 XYZ stations | Transport the section from the first tangent along an open polyline. Miter adjoining spans. |
+| Common | Left solid, right solid | Keep their volumetric intersection. An empty result cannot be exported as a component. |
+
+Revolutions allow 0.01–360 degrees and 1–256 sectors with at most 90
+degrees per sector. Sweeps and revolutions allow up to 8,192 sample
+positions per operation. Blends check seven intermediate rings. Sweeps
+check local folds. These checks do not prove global separation in a
+self-approaching rail or continuous validity between samples.
+
+The scene retains the evaluated section samples. Keep the v13 design
+to recover editable curves, reference identities and driving dimensions.
 
 ## Integrations
 

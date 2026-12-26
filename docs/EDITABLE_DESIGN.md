@@ -15,6 +15,62 @@ start from a blank plane. **Open design** accepts existing files. **Try an
 assembly** opens a small example. The existing reference tools remain available. Use
 `/operations` for the separately built semantic operator.
 
+## Draw a profile solid
+
+Choose **Profile solid** on the start screen, or select a native scene
+part and choose **Profile solid** to extend it. To try a finished model,
+use **Open design** with the [hook](../fixtures/geometry/hook.design.json)
+or [arched plate](../fixtures/geometry/arch.design.json). Select the part
+and choose **Edit profile**. The profile editor and saved designs work
+offline without an AI service.
+
+1. Start from the linked rectangle. Drag P2 or enter its U distance
+   from P1. P3 follows. Each U and V field is a signed distance from
+   the selected point or the origin. A zero distance aligns that
+   coordinate. To release the alignment, choose **Origin** and type
+   the desired absolute coordinate. Resolve missing or cyclic links
+   before previewing.
+2. For a custom outline choose **Draw new path**. Place each point
+   once, undo a misplaced point, then **Finish path**. The closing
+   edge is implicit. Snap defaults to 1 mm and links equal adjacent
+   coordinates when you finish. Choose **Free** for independent points.
+   A rib keeps its centreline open. **Restore path** abandons a redraw.
+3. Select a vertex. Its outgoing straight edge is highlighted. Give
+   an arc a signed rise measured to the left of its chord or enter
+   cubic Bézier handles relative to the start and end. Apply a corner
+   radius or setback between straight segments. **Extrusion edge**
+   treats one upper or lower straight rim at a time. It needs sharp
+   endpoints, clear material along the edge, zero draft and zero offset.
+4. Choose an operation. A positive closed outline offset expands the
+   section. Positive draft narrows the top. For **Revolve**, U is
+   nonnegative radius and V is axial height. For **Sweep**, edit the
+   local XYZ stations under **Sweep path**. For **Loft**, switch
+   between lower and upper sections. The dashed outline shows the
+   other section. Keep equal sample counts and corresponding starts.
+5. Set **Workplane** to a named stock datum or earlier sketch, point,
+   edge chord or end plane. Translation is in that frame. Rotations
+   apply about X, then Y, then Z in degrees. **Union**, **Cut** and
+   **Intersect** append operations. Choose any operation to edit it.
+   A missing workplane must be reattached explicitly.
+6. Choose **Preview solid** to build and inspect a candidate. Use
+   **Revise solid** to continue editing, including after an unsuccessful
+   native calculation. **Apply revision** commits the candidate to the
+   current design. **Cancel** discards it. Undo and redo operate on
+   whole revisions. **Save design** retains the editable history.
+   **Download file** exports the selected representation.
+
+Try changing the arched plate's first extrusion from 12 to 14 mm.
+The pocket starts 4 mm below `g1.end`. Its start moves from 8 to
+10 mm. The numbered point and chord references describe the authored
+sketch, including when sampled curves change the mesh. A curved edge's
+chord gives its direction. It does not identify a surviving boolean face.
+
+See the [geometry plan and limits](project/GENERAL_GEOMETRY_PLAN.md)
+and [native operations](NATIVE_SCENE.md#section-operations-in-v2).
+MoonClaw plans retain their existing vocabulary. A profile can extend a
+planned part after review. Static force studies still require supported
+primitive geometry.
+
 ## Plan a design with MoonClaw
 
 Use **AI design** from the empty workbench or clear the selection in a
@@ -488,13 +544,13 @@ No Blender, simulation or manufacturing approval follows from these checks.
 
 | Input | Local scope | Recovery |
 |---|---|---|
-| Native scene v1 | Solid parameters, placements and camera renders | Keep the scene for materials, views and presentation-only artwork. |
+| Native scene v1 or v2 | Solid parameters, placements and camera renders | Keep the scene for materials, views and presentation-only artwork. |
 | Building plan v1 | Box and cylinder dimensions and centres | Keep the plan for declared scale, provenance and unknowns. |
 | Native batch v1 | Parts, envelopes, frames, repeated occurrences, quantity and density | Keep the complete request. A standalone assembly lists unresolved definitions. |
 | Native shape v1 | Editable scalar dimensions and one local placement | Exporting the recipe alone omits placement. The CLI's legacy shape alias is also read when it has a part name. |
 | Extrusion v1 or v2 | Height, outline, cutout if present and local translation | Save the design for both pose and recipe. Retain any original drawing separately. |
 | Reference layout v1 | Embedded sources, existing transforms and translation edits | Use **Export → Continue in design** from the layout. A derived OBJ may identify a recipe by digest only. Open the source recipe for shape edits. |
-| Editable design v1 through v12 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
+| Editable design v1 through v13 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
 
 **Continue in design** from the profile editor starts with the current
 extrusion recipe. Both bridges start independent local histories. Back returns

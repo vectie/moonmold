@@ -1,5 +1,23 @@
 # Working notes
 
+## General parametric geometry
+
+- [Walkthrough](../EDITABLE_DESIGN.md#draw-a-profile-solid) and
+  [contract](GENERAL_GEOMETRY_PLAN.md). A geometry change upgrades the
+  design to v13. A profile scene uses native v2. Preserve the outer
+  occurrence Move or Transform when checking a local cutting plane.
+- Keep the seed separate from the regenerated result. Rebuild after
+  stock and mate drives. Copying the geometry record also copies its
+  target id, so rebind it to the new occurrence before editing. A
+  retired vertex cannot become the anchor for an unrelated redraw.
+- Keep the sketch on a failed native preview. An empty intersection
+  can pass local section checks and fail only when both solids meet.
+  Restore the submitted action against the last applied definition.
+- In browser trials wait for redo and save the resulting head before
+  leaving. Back during an active calculation cancels that calculation.
+  Wait for the old studio to detach before reopening a downloaded file.
+  Use `MOONMOLD_GEOMETRY_TRIAL=1` for the profile workflow.
+
 ## AI design orchestration
 
 - [Walkthrough](../EDITABLE_DESIGN.md#plan-a-design-with-moonclaw) and
