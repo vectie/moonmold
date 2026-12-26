@@ -15,6 +15,50 @@ start from a blank plane. **Open design** accepts existing files. **Try an
 assembly** opens a small example. The existing reference tools remain available. Use
 `/operations` for the separately built semantic operator.
 
+## Create a linked assembly
+
+Start with **AI assembly**. Choose a layout and type dimensions directly,
+or describe the assembly and select **Fill dimensions**. Only this last
+step needs local Ollama with `qwen3:4b-instruct`. Until you use it, the
+numbers in the form are editable examples. Clear the description to go
+back to manual entry. Accepted requests are saved in the design.
+
+1. Try “100 × 60 × 30 mm case, 2 mm wall, 3 mm lid, 0.5 mm vertical
+   gap, four posts OD 8, bore 3, centres 8 from the edges.” Check each
+   input. Case height excludes the lid and gap. The four separate hollow
+   posts sit on the floor and reach the rim. Their bores align with the
+   lid. The floor remains intact.
+2. Check the overall height of 33.5, the 84 × 44 pitch and the 2 mm
+   clearance to the side walls. **Preview assembly → Inside** hides
+   the cover temporarily. **Candidate** shows the whole assembly.
+   **Edit assembly** revises the preview. **Cancel** discards it.
+   **Apply revision** records the six parts together.
+3. Select any member and choose **Assembly**. Enter new dimensions
+   or describe absolute changes such as “Set width to 120 mm and gap
+   to 1 mm.” Check that the pitch becomes 104 × 44 and total height 34.
+   The gap separates the lid from both the rim and the post tops.
+   Position the group with **Assembly origin**. A canvas move translates
+   the group. Resizing a plate or a support drives the shared dimensions.
+   Check the full result in preview before applying.
+4. **Undo** and **Redo** act on the revision. **Save design** keeps
+   the shared dimensions and history. Reopen even without Ollama.
+   The scene download holds resolved native solids and placements.
+5. To change a single part, make an independent duplicate or use
+   **Assembly → Unlink parts** and review the release. Each part keeps
+   its position and editable feature tree. You can now add local features,
+   move or delete parts independently. Undo restores the links.
+
+For two parallel plates use **Two plates and four spacers**. Enter each
+plate thickness and the spacer height. Both plates share the four bores.
+The vertical gap is above the spacers. **Case and lid** omits the posts
+and holes. The layout stays fixed after creation.
+
+These checks cover the nominal geometry of these layouts. A model may
+omit or infer a dimension. Inspect the proposed layout, hole diameter
+and gap. Use the existing review tools for additional relationships.
+The preview does not establish fastener fit, physical strength or safety.
+See the [assembly plan](project/ASSEMBLY_PLAN.md) for the replay contract.
+
 ## Drive a part with constraints
 
 Start with **Fit box** to make an open rectangular enclosure without AI.
@@ -286,7 +330,7 @@ No Blender, simulation or manufacturing approval follows from these checks.
 | Native shape v1 | Editable scalar dimensions and one local placement | Exporting the recipe alone omits placement. The CLI's legacy shape alias is also read when it has a part name. |
 | Extrusion v1 or v2 | Height, outline, cutout if present and local translation | Save the design for both pose and recipe. Retain any original drawing separately. |
 | Reference layout v1 | Embedded sources, existing transforms and translation edits | Use **Export → Continue in design** from the layout. A derived OBJ may identify a recipe by digest only. Open the source recipe for shape edits. |
-| Editable design v1 through v8 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
+| Editable design v1 through v9 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
 
 **Continue in design** from the profile editor starts with the current
 extrusion recipe. Both bridges start independent local histories. Back returns

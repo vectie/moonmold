@@ -35,6 +35,7 @@ certification, machine control, robot control or fabrication authority.
 | [Static force studies](project/FORCE_PLAN.md) | selected native box or straight cylinder, MoonMoon fields, revision replay and comparison |
 | [AI modeling](project/AI_MODELING_PLAN.md) | local single-part proposals, explicit preview and resolved feature history in v7 or later |
 | [Dimensional constraints](project/CONSTRAINT_PLAN.md) | v8 single-part named inputs, driven dimensions, same-face sketch alignment, ranges, preferences and rectangular item fit |
+| [AI-native assembly](project/ASSEMBLY_PLAN.md) | v9 linked case and cover or parallel plates, shared drill axes and support geometry, reversible edits and local replay |
 | General simultaneous sketch solving, assembly mates and solid collision | outside the current implementation |
 | Fabrication authorization | excluded |
 

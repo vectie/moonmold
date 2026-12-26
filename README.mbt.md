@@ -8,6 +8,10 @@
 > [product contract](docs/PRODUCT_CONTRACT.md) for representation truth,
 > native CAD evidence, authority limits, and release gates.
 
+[Create a linked assembly](docs/EDITABLE_DESIGN.md#create-a-linked-assembly)
+by description or dimensions. Preview a case with a lid or a pair of
+plates on spacers. Resize the assembly and keep holes aligned.
+
 [Fit an item and link dimensions](docs/EDITABLE_DESIGN.md#drive-a-part-with-constraints)
 in the feature editor. Specify the space you need, check the computed
 cavity and outer dimensions, then change the item size or wall thickness.

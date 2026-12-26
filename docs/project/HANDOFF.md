@@ -1,5 +1,30 @@
 # Working notes
 
+## AI-native assembly
+
+- [Walkthrough](../EDITABLE_DESIGN.md#create-a-linked-assembly) and
+  [implementation and verification](ASSEMBLY_PLAN.md). Inference only
+  fills the form. Keep the two model vocabularies for single parts and
+  assemblies separate. A missing-size reply contained both an empty
+  enclosure instruction and a question. Give the question precedence.
+- The first canvas parameter has numeric field 0. The host text helper
+  maps zero to an empty string. Convert the field directly to a string
+  when mapping grips, or a width edit will be rejected as a detached edit.
+- Occurrence order can change. Resolve from the allocated ids and current
+  definitions. Derive the four centres from the drill sketch. Keep the
+  case floor intact. The top view can hide the posts under the cover.
+  **Inside** operates on viewer visibility only.
+- The assembly Chrome test uses the same real operator, native backend
+  and local Ollama as the part workflow. Journal and compiler tests
+  exercise replay without a provider.
+
+## Reference path test observation
+
+- The high-count reference path UI test twice found no download link in
+  a full adapter run. The isolated test and a subsequent full run passed.
+  Cause unconfirmed. The assertion now includes the page's path status
+  for diagnosis. Keep the original size and exact-byte assertions.
+
 ## Dimensional constraints
 
 - [User workflow](../EDITABLE_DESIGN.md#drive-a-part-with-constraints)
