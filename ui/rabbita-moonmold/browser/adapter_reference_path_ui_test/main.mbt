@@ -1833,6 +1833,7 @@ pub fn initialize(bindings : V) -> V {
           @host.checked(() => {
             call(prop(prop(api_bindings, "dependency_0"), "default"), "ok", [
               link,
+              prop(call(h, "el", [v("path-status")]), "textContent"),
             ])
           })
           |> ignore
