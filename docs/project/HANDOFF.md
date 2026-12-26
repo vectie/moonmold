@@ -1,5 +1,23 @@
 # Working notes
 
+## AI design orchestration
+
+- [Walkthrough](../EDITABLE_DESIGN.md#plan-a-design-with-moonclaw) and
+  [contract](ORCHESTRATION_PLAN.md). The first change must upgrade the
+  envelope to v12 as well as select the version. Test a fresh scene,
+  chapter, schema downgrade and ordinary native edit after reopening.
+- Use an isolated MoonClaw with text-only support. Its sandbox requires
+  a canonical workspace and a 32-character instance id. A daemon can
+  publish a port before rejecting the first request for invalid configuration.
+  The older 0.1.4 binary in some installations lacks this transport.
+- Sample numeric plans leaked their dimensions into unrelated briefs.
+  Use symbolic arguments, keep corner patterns as one step and return
+  questions without accepting partial geometry. Text inference can still
+  omit requested details. Run the real trial separately from compiler tests.
+- A MoonProj task reference is optional. The MoonBit JSON codec omits
+  an absent field. Explicit null does not round-trip here. Project identity
+  is a user-supplied reference, never proof of acceptance.
+
 ## General assembly and mates
 
 - [Walkthrough](../EDITABLE_DESIGN.md#connect-parts-with-mates) and

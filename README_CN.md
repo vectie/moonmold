@@ -8,6 +8,8 @@
 
 MoonMold 是可独立安装的 MoonSuite 领域包，将受控的空间意图、参考几何及约束条件转化为可编辑的数字模型，同时附上针对特定表达形态的校验证据。它可以产出制造候选件，但绝不宣称结构安全或物理可用，也不具备触发任何物理动作的权限。
 
+从 [AI 设计](docs/EDITABLE_DESIGN.md#plan-a-design-with-moonclaw) 开始，输入需求或选择一条 MoonProj 任务。MoonClaw 在本机提出步骤，MoonMold 校验尺寸与连接。核对零件、修正尺寸并预览后，再应用为一次修订。可离线打开[带通风孔的外壳](fixtures/vented-case.design.json)和[宽度联动的双板](fixtures/linked-plates.design.json)。
+
 用[配合](docs/EDITABLE_DESIGN.md#connect-parts-with-mates)连接独立零件。打开[可调支架](fixtures/adjustable-stand.design.json)，选中托架 `box-5`，打开 **配合**，拖动示意图或输入角度，预览整组零件的变化。
 
 从 [AI 装配](docs/EDITABLE_DESIGN.md#create-a-linked-assembly) 开始，用描述或尺寸创建带盖外壳或双层板。用 **查看内部** 检查支柱和孔位。选中任一零件，打开 **装配** 修改共享尺寸。在[装配中编辑零件](docs/EDITABLE_DESIGN.md#edit-a-part-in-context)，为侧壁开接口、给盖板排散热孔。加宽外壳时，孔距随宽度更新，安装孔仍与支柱同轴。手工建模和重开设计无需本机模型。

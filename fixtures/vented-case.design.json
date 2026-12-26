@@ -1,0 +1,71 @@
+{
+  "schema": "moonmold.editable-design.v12",
+  "observations": [],
+  "chapters": [],
+  "source": "{\"schema\":\"moonmold.blank.v1\",\"units\":\"mm\"}",
+  "source_sha256": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+  "changes": [
+    {
+      "parent": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+      "actions": [
+        {
+          "kind": "designPlan",
+          "id": "i1",
+          "request": "Create a case with outer dimensions 100 x 60 x 30 mm, wall thickness 2 mm, lid thickness 3 mm, gap 0 mm. Four hollow posts with outer diameter 8 mm, bore diameter 3 mm, inset 10 mm. A centred right wall slot 12 x 5 mm. One row of 7 lid vents, diameter 4 mm, end margin 15 mm, centred at y=0.",
+          "session": "9898bb5a-adcd-4d86-aa3c-a1e09a72ea9c",
+          "model": "qwen3:4b-instruct",
+          "manual": true,
+          "task": {
+            "plan_request_id": "case-plan",
+            "attempt_id": "run-1",
+            "request_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "task_id": "part-1",
+            "owner_id": "design"
+          },
+          "steps": [
+            {
+              "op": "enclosure",
+              "args": [
+                100,
+                60,
+                30,
+                2.5,
+                3,
+                0
+              ]
+            },
+            {
+              "op": "mounts",
+              "args": [
+                8,
+                3,
+                10
+              ]
+            },
+            {
+              "op": "wall_slot",
+              "args": [
+                12,
+                5,
+                0,
+                0
+              ]
+            },
+            {
+              "op": "vent_row",
+              "args": [
+                4,
+                7,
+                15,
+                0
+              ]
+            }
+          ]
+        }
+      ],
+      "digest": "b4fa6b3fc78de1f35bc479f2cf6d9948b64116c520e7234f4c3e8bfe24af6a20"
+    }
+  ],
+  "head": "b4fa6b3fc78de1f35bc479f2cf6d9948b64116c520e7234f4c3e8bfe24af6a20",
+  "construction_release": false
+}

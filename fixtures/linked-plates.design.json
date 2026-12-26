@@ -1,0 +1,64 @@
+{
+  "schema": "moonmold.editable-design.v12",
+  "observations": [],
+  "chapters": [],
+  "source": "{\"schema\":\"moonmold.blank.v1\",\"units\":\"mm\"}",
+  "source_sha256": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+  "changes": [
+    {
+      "parent": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+      "actions": [
+        {
+          "kind": "designPlan",
+          "id": "i1",
+          "request": "底板 90×50×6，四角孔直径 4，边距 8。上板 45×30×3，在底板上方 8，宽度跟随底板的 0.5 倍。",
+          "session": "fffa2da2-263d-4c55-89af-f97526a385ef",
+          "model": "qwen3:4b-instruct",
+          "manual": false,
+          "steps": [
+            {
+              "op": "box",
+              "args": [
+                90,
+                50,
+                6
+              ]
+            },
+            {
+              "op": "corner_holes",
+              "args": [
+                4,
+                8
+              ]
+            },
+            {
+              "op": "box",
+              "args": [
+                45,
+                30,
+                3
+              ]
+            },
+            {
+              "op": "stack",
+              "args": [
+                1,
+                8
+              ]
+            },
+            {
+              "op": "follow_width",
+              "args": [
+                0.5,
+                0
+              ]
+            }
+          ]
+        }
+      ],
+      "digest": "acbb1941b5862383cbd47ede44c05dbd2ca27c76047e78a49ad2053be8d6c3e9"
+    }
+  ],
+  "head": "acbb1941b5862383cbd47ede44c05dbd2ca27c76047e78a49ad2053be8d6c3e9",
+  "construction_release": false
+}

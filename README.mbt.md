@@ -8,6 +8,12 @@
 > [product contract](docs/PRODUCT_CONTRACT.md) for representation truth,
 > native CAD evidence, authority limits, and release gates.
 
+[Plan a design with MoonClaw](docs/EDITABLE_DESIGN.md#plan-a-design-with-moonclaw)
+from a brief or a selected MoonProj task. Review the parts and connections,
+repair dimensions and preview one editable revision. Open the
+[vented enclosure](fixtures/vented-case.design.json) or
+[linked plates](fixtures/linked-plates.design.json) offline.
+
 [Assemble independent parts](docs/EDITABLE_DESIGN.md#connect-parts-with-mates)
 with named faces, axes and limited joints. Open the
 [adjustable stand](fixtures/adjustable-stand.design.json), drag the tray

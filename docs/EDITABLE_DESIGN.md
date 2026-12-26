@@ -15,6 +15,52 @@ start from a blank plane. **Open design** accepts existing files. **Try an
 assembly** opens a small example. The existing reference tools remain available. Use
 `/operations` for the separately built semantic operator.
 
+## Plan a design with MoonClaw
+
+Use **AI design** from the empty workbench or clear the selection in a
+native scene. Use **AI edit** to revise a selected part. **AI design** adds
+new parts at the origin and never targets existing parts.
+
+For new plans the operator needs a text-only capable MoonClaw executable
+named `moonclaw` on its PATH (tested with `0.1.7+2913.fbcc225f`) and a
+running local Ollama with `qwen3:4b-instruct` at port 11434. Restart the
+operator after changing PATH. The older focused model and assembly tools
+continue to work with Ollama alone. Opening a saved design, changing
+dimensions and editing mates work without either service.
+
+1. Enter a brief in mm, or choose **Import MoonProj task** and select a
+   task in an exported project plan JSON file. The selection replaces the
+   brief with its name. Add dimensions before planning. **Detach** keeps
+   the text and clears the task reference.
+2. Try *Create a case with outer dimensions 100 x 60 x 30 mm, wall thickness 2 mm, lid thickness 3 mm, gap 0 mm. Four hollow posts with outer diameter 8 mm, bore diameter 3 mm, inset 10 mm. A centred right wall slot 12 x 5 mm. One row of 7 lid vents, diameter 4 mm, end margin 15 mm, centred at y=0.*
+   Choose **Plan design**. A question means more detail is needed. Edit
+   the description and plan again. For a long plan, select a step name
+   to jump to its dimensions.
+3. Check all four steps against the brief. Set the bore to 9 mm to see
+   why it cannot fit inside an 8 mm post. Restore 3 mm or choose
+   **Repair plan**. Repair sends the brief, current steps and diagnostic
+   through a fresh local turn. Review the returned plan again.
+4. **Preview design** shows all six parts. Inspect **Inside** and try
+   **Revise plan** to change wall thickness. **Apply revision** accepts
+   the whole design in one undo step. **Save design** includes the brief,
+   optional task reference and final plan. Share that file only when
+   those details may travel with it. MoonProj acceptance stays separate.
+5. Reopen the [case](../fixtures/vented-case.design.json), select the lid
+   and change **Assembly** width to 130. The seven vent centres now run
+   from 15 to 115 mm. The wall cut follows wall thickness.
+
+For independent parts try *底板 90×50×6，四角孔直径 4，边距 8。上板 45×30×3，在底板上方 8，宽度跟随底板的 0.5 倍。*
+Open [the result](../fixtures/linked-plates.design.json). Change the lower
+plate width from 90 to 130. The upper width follows from 45 to 65 mm.
+Use **Mates** to inspect the 8 mm gap. The planner also supports centre
+X hinges and Z slides. Each child has one earlier parent.
+
+Possible omissions are vocabulary hints. Verify the intent against the
+preview, especially dimensions, hole positions and motion. A stock overlap
+warning compares new independent parts at the selected pose. Linked
+families use their own dimensional checks. Neither check establishes
+solid clearance or safety. See the [plan and contract](project/ORCHESTRATION_PLAN.md).
+
 ## Connect parts with mates
 
 Open [the adjustable stand](../fixtures/adjustable-stand.design.json) in
@@ -448,7 +494,7 @@ No Blender, simulation or manufacturing approval follows from these checks.
 | Native shape v1 | Editable scalar dimensions and one local placement | Exporting the recipe alone omits placement. The CLI's legacy shape alias is also read when it has a part name. |
 | Extrusion v1 or v2 | Height, outline, cutout if present and local translation | Save the design for both pose and recipe. Retain any original drawing separately. |
 | Reference layout v1 | Embedded sources, existing transforms and translation edits | Use **Export → Continue in design** from the layout. A derived OBJ may identify a recipe by digest only. Open the source recipe for shape edits. |
-| Editable design v1 through v11 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
+| Editable design v1 through v12 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
 
 **Continue in design** from the profile editor starts with the current
 extrusion recipe. Both bridges start independent local histories. Back returns
