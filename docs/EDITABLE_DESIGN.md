@@ -15,6 +15,70 @@ start from a blank plane. **Open design** accepts existing files. **Try an
 assembly** opens a small example. The existing reference tools remain available. Use
 `/operations` for the separately built semantic operator.
 
+## Connect parts with mates
+
+Open [the adjustable stand](../fixtures/adjustable-stand.design.json) in
+the workbench. Choose **Model** and select the tray `box-5` (`i5`).
+Open **Mates**. The highlighted box represents the tray stock and the
+amber point marks its selected datum.
+
+1. Drag horizontally in the diagram or enter **Position**. The tray
+   turns about the shaft from 20° to 75°. Its lower lip follows.
+   A numeric entry outside that interval stops preview.
+2. Select **Check range** to screen 13 positions including both limits.
+   The report counts moving versus stationary stock box overlaps across
+   samples. It lists nominal shaft and bore matches separately. Check
+   the detailed native geometry before accepting a change. Sampling
+   can miss crossings. Boxes fill cutouts and exclude protrusions.
+3. **Preview mate** rebuilds the native parts. Compare **Before** and
+   **Candidate**, then **Apply revision** or **Cancel**.
+4. Select the base `box-1`, resize +X from 89 to 114 mm and review the
+   new assembly. The shaft grows from 95 to 120 mm. Tray and lip grow
+   from 65 to 90 mm. This is a design resize. The built stand has no
+   telescoping mechanism.
+5. **Save design** preserves the joint. The scene download carries the
+   resolved pose. Use the design file to reopen and continue editing.
+
+### Start from a blank design
+
+Create a box. Select **Mates → Ground** to hold its current position.
+Add a second box and apply the revision. Select that second box, open
+**Mates**, choose **Distance** and select the first box as **Parent part**.
+Use the parent's +Z face and the second box's −Z face. Enter 8 mm.
+Set **Driven size** to Width, **Parent size** to Width and **Ratio** to
+0.5. After applying, the second box sits 8 mm above the first and follows
+half its width. A duplicate is an independent component.
+
+Each component takes one placement. A parent can carry many children.
+Select a local origin, stock centre axis, face centre or numbered sketch
+position. A through feature also offers a mid-depth point. Other native
+shapes can use their local origin. For a member of a generated case or
+plate assembly, make an independent duplicate or unlink before mating.
+
+| Choice | Relative placement |
+| --- | --- |
+| Ground | Hold the current world pose |
+| Rigid or Parallel | Align the selected frames and apply explicit offsets and twist |
+| Coincident or Distance | Oppose the face normals at zero or a specified separation |
+| Concentric | Align axes with an axial offset and a fixed twist |
+| Perpendicular or Angle | Tilt around the local U direction after twisting |
+| Revolute | Turn about the parent axis between angular limits |
+| Slider | Translate along the parent axis between distance limits |
+
+Offsets U and V follow the parent datum. For a positive face they follow
+the next axes in cyclic XYZ order. A negative face reverses V to keep
+the frame right handed. The axial offset follows the datum normal.
+The tool fixes unspecified offsets at zero. Static placements remove all
+relative motion. A joint leaves one relative degree of freedom. An
+ungrounded ancestor can still move the whole branch.
+
+Change a driven size at its parent or set **Driven size → Independent**.
+**Release mate** keeps the current pose and sizes. Its children stay
+attached. Before deleting a parent or suppressing a referenced feature,
+reassign or release affected child mates. For a cycle, choose a parent
+outside the moving branch. Undo restores the previous placement.
+See the [mate contract and checks](project/MATES_PLAN.md).
+
 ## Create a linked assembly
 
 Start with **AI assembly**. Choose a layout and type dimensions directly,
@@ -384,7 +448,7 @@ No Blender, simulation or manufacturing approval follows from these checks.
 | Native shape v1 | Editable scalar dimensions and one local placement | Exporting the recipe alone omits placement. The CLI's legacy shape alias is also read when it has a part name. |
 | Extrusion v1 or v2 | Height, outline, cutout if present and local translation | Save the design for both pose and recipe. Retain any original drawing separately. |
 | Reference layout v1 | Embedded sources, existing transforms and translation edits | Use **Export → Continue in design** from the layout. A derived OBJ may identify a recipe by digest only. Open the source recipe for shape edits. |
-| Editable design v1 through v10 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
+| Editable design v1 through v11 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
 
 **Continue in design** from the profile editor starts with the current
 extrusion recipe. Both bridges start independent local histories. Back returns

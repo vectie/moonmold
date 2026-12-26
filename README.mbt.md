@@ -8,6 +8,11 @@
 > [product contract](docs/PRODUCT_CONTRACT.md) for representation truth,
 > native CAD evidence, authority limits, and release gates.
 
+[Assemble independent parts](docs/EDITABLE_DESIGN.md#connect-parts-with-mates)
+with named faces, axes and limited joints. Open the
+[adjustable stand](fixtures/adjustable-stand.design.json), drag the tray
+and review how the other parts follow.
+
 [Create a linked assembly](docs/EDITABLE_DESIGN.md#create-a-linked-assembly)
 by description or dimensions. Preview a case with a lid or a pair of
 plates on spacers. [Edit a part in context](docs/EDITABLE_DESIGN.md#edit-a-part-in-context)

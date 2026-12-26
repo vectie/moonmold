@@ -37,7 +37,8 @@ certification, machine control, robot control or fabrication authority.
 | [Dimensional constraints](project/CONSTRAINT_PLAN.md) | v8 single-part named inputs, driven dimensions, same-face sketch alignment, ranges, preferences and rectangular item fit |
 | [AI-native assembly](project/ASSEMBLY_PLAN.md) | v9 linked case and cover or parallel plates, shared drill axes and support geometry, reversible edits and local replay |
 | [In-context modeling](project/IN_CONTEXT_PLAN.md) | v10 local member features, linked dimensions and projected datums inside one assembly, native previews and offline replay |
-| General simultaneous sketch solving, assembly mates and solid collision | outside the current implementation |
+| [General assembly and mates](project/MATES_PLAN.md) | v11 directed rigid frames, driven stock dimensions, bounded revolute and sliding joints, sampled stock overlap screening and native placement review |
+| General simultaneous sketch solving, closed-chain mate solving and continuous solid collision | outside the current implementation |
 | Fabrication authorization | excluded |
 
 ## Representation truth

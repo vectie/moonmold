@@ -1,5 +1,23 @@
 # Working notes
 
+## General assembly and mates
+
+- [Walkthrough](../EDITABLE_DESIGN.md#connect-parts-with-mates) and
+  [contract](MATES_PLAN.md). The occurrence frame owns the rigid pose.
+  Keep local stock and features unchanged when turning a joint. The old
+  native scene projection wrote only Move and lost orientation. Emit
+  Transform for rotated frames and project picked triangles back into
+  part coordinates. World-axis grips do not describe rotated stock.
+- Never compound a rotation on top of a previous preview. Recompute
+  from the parent frame and the inverse local attachment. Evaluate after
+  feature regeneration too. Preserve orientation on duplicate and release.
+- Stock boxes flag even an intentional shaft passing through a hole.
+  Report nominal through-bore matches separately. The 13 samples compare
+  moving and stationary stock. Never promote them to a clearance verdict.
+- The stand fixture uses ordinary v11 actions. Its 89 mm base leaves
+  room for both uprights around a 65 mm tray. Verify the post footprints
+  on the base as well as the width and hinge centre.
+
 ## In-context modeling
 
 - [Walkthrough](../EDITABLE_DESIGN.md#edit-a-part-in-context) and
