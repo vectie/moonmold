@@ -31,6 +31,7 @@ certification, machine control, robot control or fabrication authority.
 | [Native CAD recipes and assemblies](NATIVE_CAD.md) | bounded digital tessellation and export |
 | [Canvas authoring and review](project/STUDIO_PLAN.md) | native box and cylinder creation, independent copies, reversible removal, world-axis movement, face picking and comparison previews |
 | [Local editable design](EDITABLE_DESIGN.md) | named dimensions, scoped variants, directional gaps, explicit ranges, ordered box balance, scoped translations, replayable digital trials, portable observations and continued histories |
+| [Parametric features](EDITABLE_DESIGN.md#build-a-plate-with-linked-holes) | native scene stock planes, ordered sketch operations, corner treatment, shell, linked patterns and v6 journals |
 | [Static force studies](project/FORCE_PLAN.md) | selected native box or straight cylinder, MoonMoon fields, revision replay and comparison |
 | General parametric constraints and solid collision | outside the current implementation |
 | Fabrication authorization | excluded |

@@ -37,3 +37,60 @@ A design file owns the construction steps. Generated native scenes,
 meshes, renders and numerical evidence are derived siblings. Keep all
 edits finite, reversible and reviewable. Preserve existing operation
 contracts and require explicit confirmation for geometry changes.
+
+## Delivered in efb7fdf
+
+All five phases landed together. See the [operator steps](../EDITABLE_DESIGN.md#build-a-plate-with-linked-holes).
+
+```mermaid
+flowchart LR
+  A[Stock dimensions and local datum] --> B[Ordered features]
+  B --> C[Native scene recipe]
+  C --> D[Native geometry and checks]
+  D --> E[Before and candidate]
+  E -->|Edit features| B
+  E -->|Apply revision| F[Design journal]
+  F -->|Resize or reopen| A
+  D --> G[Derived mesh and geometry report]
+```
+
+### Construction and persistence
+
+The [MoonBit feature package](../../ui/rabbita-moonmold/browser/workbench_design_parametric/)
+owns the typed tree, plane and pattern calculations, native shape compilation,
+face sketch and review summary. It uses existing scene primitives and
+Boolean operations. Sketching draws a planar preview locally. Requesting
+a solid preview uses the existing native path and its validation reports.
+
+The first feature action upgrades the editable journal to
+`moonmold.editable-design.v6`. Older histories stay readable. A
+`featureTree` action contains the occurrence ID and one complete tree
+with a base, ordered steps and next ID. Each step has a stable integer
+ID, an enabled flag and a typed operation. Operations are Round, Chamfer,
+Shell, Through, Pocket and Extrude. The latter three carry a sketch with
+a signed plane, profile, two references and offsets, and a pattern.
+At most 32 steps and 128 active sketch instances are compiled per part.
+A pattern contains at most 32 instances. No expression evaluator is involved.
+
+During replay, the definition owns a deep copy. Existing numeric parameters
+address the original stock, preserving parameter ordering. Regeneration runs
+after a group of numeric edits. A changed shape clears its declared planes.
+Duplicating a scene part copies its tree. Projection and export consume
+the resulting solid. A force study on an unsupported solid stays unavailable.
+
+### Acceptance results
+
+| Scenario | Observed result |
+| --- | --- |
+| Four Ø3.2 mm holes, R4 corners, 100 × 60 × 5 mm | Browser and independent native replay produced equal geometry reports. The mesh volume was 29769.8976 mm³. |
+| Resize X to 120 mm after reopening | Right centres moved to 115 mm. Volume increased by 6000 mm³. Both meshes had 1180 triangles and zero boundary, nonmanifold or misoriented edges. |
+| Duplicate and edit | The copy used Ø4 mm while the original retained Ø3.2 mm. The copy accepted a subsequent through slot. |
+| Chamfer and shell, side pad, underside pocket | A 12 × 8 × 5 mm pad added 480 mm³. A 25 × 15 × 1 mm pocket removed 375 mm³. All three native reports had zero topology errors. |
+| Review and history | Revised a candidate before applying, exercised undo and redo, reopened across a chapter and rejected an invalid resize and a downgraded journal. |
+| Mobile | Chinese 390 × 844 touch workflow placed a six-hole circular pattern on a cylinder and displayed the native candidate. |
+
+The workbench test runs Chrome with the actual local operator. The root
+suite passed 45 tests each on Wasm, Wasm GC and JS and 48 on native.
+Three nested MoonBit tests, 606 adapter tests, the overlapping 41-test
+assembly run, five Chrome workflows, both demos, UI build and 229 generated
+module checks passed. See [maintainer commands](HANDOFF.md#parametric-feature-histories).

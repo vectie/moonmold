@@ -15,6 +15,61 @@ start from a blank plane. **Open design** accepts existing files. **Try an
 assembly** opens a small example. The existing reference tools remain available. Use
 `/operations` for the separately built semantic operator.
 
+## Build a plate with linked holes
+
+1. Choose **Box** and enter width 100, depth 60 and height 5 in mm.
+   Choose **Finish**. In **Model**, select the part and open **Features**.
+   **Round corners** uses a 4 mm radius on this plate. Change it if needed.
+2. Add **Hole**. Use +Z, **Through**, **Circle** and a diameter of 3.2 mm.
+   For both X and Y choose **Min edge** and enter 5 mm. Set **Pattern**
+   to **Mirror both axes**. The cross marks the seed. The other three
+   centres follow the opposite edges. A tap places the seed. Drag from
+   its centre to draw a new size. Use the fields for precise values.
+3. **Preview features** rebuilds the solid with the native engine.
+   Compare **Before** and **Candidate**. **Edit features** revises the
+   proposal. **Apply revision** records all changes together. **Cancel**
+   keeps the original.
+4. Click the width on the model and enter 120 mm. The right-hand centres
+   move from 95 to 115 mm. Changing the height also changes the length of
+   through cuts. **Undo** and **Redo** restore both the tree and geometry.
+5. **Save design** retains the feature definitions. Reopen it and select
+   **Model → Features** to change a sketch, suppress a step, move it earlier
+   or later, or remove it. A duplicate has its own feature history.
+   **Review file → Editable scene** exports the evaluated native recipe.
+   Keep the design file to retain edge references and patterns.
+
+### Stock planes and operation order
+
+Picking a planar stock face on the model before opening **Features** sets
+the initial sketch plane. Choose **Base face** to change it. Each sketch
+has two local coordinates, XY on ±Z, YZ on ±X and ZX on ±Y. The axes
+keep their signs on opposite faces. **Min edge** and **Max edge** measure
+inwards. **Centre** is a signed displacement from the midpoint. The numeric
+readout below the sketch uses the lower edge of the stock rectangle as zero.
+For cylinder ends this rectangle encloses the circle.
+
+- A box accepts one round or 45° chamfer across all four vertical corners.
+  **Shell** opens the +Z end with a common floor and wall thickness.
+  Corner treatment precedes shell, then the sketches run in list order.
+- **Extrude** adds material outwards. **Pocket** removes a given depth
+  inwards. **Through** crosses the original stock span. All reference
+  planes remain on the base. A later cut starts on that plane even if
+  an earlier pad extends outside it.
+- Sketch a circle, rectangle or horizontal round-ended slot. Repeat by
+  mirroring the centre, by a linear pitch along two axes, or around the
+  centre of the face. Circular patterns turn the profile with each copy.
+  Count includes the seed. A pattern needs distinct centres.
+- The sketch shows the layout on one plane. Inspect the native 3D preview
+  for intersections with other features, disconnected material or a
+  cut landing in an existing void. A closed surface alone cannot establish
+  that every intended feature made contact.
+- A scene part starts from a box or a straight cylinder. Arbitrary imported
+  solids retain their existing source-parameter editor. Feature geometry
+  outside the [static study domain](#compare-static-loads) cannot be
+  analyzed by substituting its stock.
+
+See the [feature plan and acceptance record](project/PARAMETRIC_PLAN.md).
+
 ## Compare static loads
 
 1. Make a 100 × 10 × 10 mm box and choose **Finish**. Select its occurrence
@@ -139,7 +194,7 @@ No Blender, simulation or manufacturing approval follows from these checks.
 | Native shape v1 | Editable scalar dimensions and one local placement | Exporting the recipe alone omits placement. The CLI's legacy shape alias is also read when it has a part name. |
 | Extrusion v1 or v2 | Height, outline, cutout if present and local translation | Save the design for both pose and recipe. Retain any original drawing separately. |
 | Reference layout v1 | Embedded sources, existing transforms and translation edits | Use **Export → Continue in design** from the layout. A derived OBJ may identify a recipe by digest only. Open the source recipe for shape edits. |
-| Editable design v1 through v5 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
+| Editable design v1 through v6 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
 
 **Continue in design** from the profile editor starts with the current
 extrusion recipe. Both bridges start independent local histories. Back returns

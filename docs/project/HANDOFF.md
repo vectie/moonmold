@@ -1,5 +1,26 @@
 # Working notes
 
+## Parametric feature histories
+
+- [Plate walkthrough](../EDITABLE_DESIGN.md#build-a-plate-with-linked-holes)
+  and [implementation notes](PARAMETRIC_PLAN.md). Edit
+  `ui/rabbita-moonmold/browser/workbench_design_parametric/` and regenerate
+  the browser modules. Run `moon test browser/workbench_design_parametric --target js`
+  in the nested module. Run `node --test adapter/design-studio.test.mjs`
+  and `node --test tests/parametric-browser.test.mjs` in the root.
+- Box coordinates begin at the lower corner. Rounded prisms and cylinders
+  are XY-centred. Translating the rounded stock by half its width and
+  depth keeps the existing placement and edge references fixed. The
+  sketch always uses a lower-left datum even on a cylinder end.
+- Clone trees before applying numeric edits. Sharing the journal action
+  would mutate an earlier revision's hash input. Regenerate after the
+  whole numeric group so paired cylinder diameters can change together.
+  Base grips follow the stock. Measurements and simulation eligibility
+  follow the actual generated solid.
+- The Front view button is available during geometry validation. Wait for
+  the confirmed part tools before picking. In the front view, the centre
+  of the canvas can be covered by a resize grip.
+
 ## Static force studies
 
 - [Workflow](../EDITABLE_DESIGN.md#compare-static-loads) and
