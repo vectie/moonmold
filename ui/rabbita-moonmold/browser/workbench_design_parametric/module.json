@@ -1,6 +1,7 @@
 {
   "asynchronous": false,
   "exports": [
+    "propagate",
     "validateIntent",
     "rebuild",
     "mount",

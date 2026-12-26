@@ -9,12 +9,22 @@ fn validate_intent(raw : V) -> Unit {
 
 ///|
 fn assisted(id : V, tree : Tree, r : Intent, creating : Bool) -> V {
+  feature_actions(id, tree, Some(r), creating)
+}
+
+///|
+fn feature_actions(id : V, tree : Tree, intent : Intent?, creating : Bool) -> V {
   let edit = obj([
-    ("kind", v("assistedFeatures")),
+    (
+      "kind",
+      v(if intent is Some(_) { "assistedFeatures" } else { "featureTree" }),
+    ),
     ("id", id),
     ("tree", native(Json(tree))),
-    ("intent", native(Json(r))),
   ])
+  if intent is Some(r) {
+    set(edit, "intent", native(Json(r)))
+  }
   if !creating {
     return sequence([edit])
   }
@@ -106,6 +116,12 @@ fn intent_dialog(
   ]
   let faces = ["+Z", "-Z"]
   if source is Some(t) {
+    if t.rules.any(r => r is Fit(_, _, _, _, _)) {
+      targets.clear()
+      targets.push(
+        ("-2", l("Item size and clearance", "物品尺寸与间隙")),
+      )
+    }
     if t.base is Box(_, _, _) {
       faces.append(["+X", "-X", "+Y", "-Y"])
     }
@@ -113,13 +129,19 @@ fn intent_dialog(
       targets.push((f.id.to_string(), describe(f)))
     }
   }
-  let target = choice(context, l("Target", "编辑对象"), targets, "-1")
+  let target = choice(
+    context,
+    l("Target", "编辑对象"),
+    targets,
+    targets[0].0,
+  )
   let datum = choice(
     context,
     l("Base face", "基准面"),
     faces.map(f => (f, f)),
     picked,
   )
+  set(prop(datum, "parentElement"), "hidden", v(targets[0].0 != "-1"))
   set(context, "hidden", v(source is None))
   let prompt = el(
     el(
@@ -168,6 +190,13 @@ fn intent_dialog(
   if source is None {
     for
       (title, brief) in [
+        (
+          l("Fit an item", "容纳物品"),
+          l(
+            "Make an open box to fit an 80 × 50 × 30 mm item with 1 mm clearance on each side and 2 mm walls and floor. The item top is flush with the rim.",
+            "给 80 × 50 × 30 mm 的物品设计一个开口盒，四周各留 1 mm 间隙，壁厚和底厚均为 2 mm，物品顶面与盒口齐平。",
+          ),
+        ),
         (
           l("Mounting plate", "安装板"),
           l(
@@ -262,6 +291,13 @@ fn intent_dialog(
       let mut face = if focus == -1 { value(datum) } else { "+Z" }
       if source is Some(t) {
         base = Json(t.base)
+        if focus == -2 {
+          for rule in t.rules {
+            if rule is Fit(_, _, _, _, _) {
+              feature = Json(rule)
+            }
+          }
+        }
         for f in t.steps {
           if f.id == focus {
             feature = Json(f)
@@ -336,13 +372,34 @@ fn intent_dialog(
             } noraise {
               tree => {
                 call_void(dlg, "close", [])
-                submit(tree, {
+                let r : Intent = {
                   request,
                   model: text(reply, "model"),
                   face,
                   focus,
                   manual: false,
-                })
+                }
+                if source is None &&
+                  tree.rules.any(x => x is Fit(_, _, _, _, _)) {
+                  let original = Json(tree)
+                  panel(
+                    tree,
+                    l(
+                      "Check item size and clearance", "核对物品尺寸与间隙",
+                    ),
+                    "",
+                    fn(updated) {
+                      submit(updated, {
+                        ..r,
+                        manual: Json(updated) != original,
+                      })
+                    },
+                    fresh=true,
+                    brief=request,
+                  )
+                } else {
+                  submit(tree, r)
+                }
                 return undef()
               }
             }

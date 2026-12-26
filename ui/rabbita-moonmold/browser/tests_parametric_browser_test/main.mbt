@@ -73,7 +73,161 @@ async fn choose(root : V, label : String, option : String) -> Unit {
 }
 
 ///|
+async fn check_constraints(page : V, root : String, url : String) -> Unit {
+  wait(() => call(page, "goto", [v(url)])) |> ignore
+  let studio = locate(page, "dialog.design:not(.ft)")
+  let edit = locate(page, "dialog.ft")
+  wait(() => call(locate(page, "#wb-new-fit"), "click", [])) |> ignore
+  ready(locate(edit, "output:has-text('86 × 56 × 32')"))
+  shot(page, root + "/fit")
+  click(edit, "Preview features")
+  ready(locate(studio, "p:has-text('82 × 52 × 30')"))
+  click(studio, "Apply revision")
+  let file = root + "/fit.design.json"
+  let saved = download(page, studio, "Save design", file)
+  assert_true(text(saved, "schema") == "moonmold.editable-design.v8")
+  choose(studio, "Review file", "scene-manifest.json")
+  let report = download(
+    page,
+    studio,
+    "Download file",
+    root + "/fit.report.json",
+  )
+  assert_true(
+    (scalar(get(report, "objects.0"), "volume_mm3") - 26192).abs() < 0.01,
+  )
+  for key in ["boundary_edges", "nonmanifold_edges", "orientation_errors"] {
+    assert_true(scalar(get(report, "objects.0.topology"), key) == 0)
+  }
+  click(studio, "Back")
+  wait(() => call(studio, "waitFor", [obj([("state", v("detached"))])]))
+  |> ignore
+  wait(() => call(locate(page, "#layout-file"), "setInputFiles", [v(file)]))
+  |> ignore
+  click(studio, "Model")
+  click(studio, "Resize +X")
+  fill(studio, "Width", "79")
+  click(studio, "Finish")
+  ready(locate(studio, "[data-notice]:has-text('is driven')"))
+  shot(page, root + "/driven-resize")
+  if @host.truthy(
+      wait(() => {
+        call(locate(studio, "button:has-text('Finish')"), "isVisible", [])
+      }),
+    ) {
+    click(studio, "Cancel")
+  }
+  click(studio, "Features")
+  fill(edit, "Item width", "100")
+  ready(locate(edit, "output:has-text('106 × 56 × 32')"))
+  choose(edit, "New constraint", "range")
+  click(edit, "Add")
+  fill(edit, "Preferred", "96")
+  fill(edit, "Maximum", "102")
+  ready(locate(edit, "[role=status]:has-text('outside')"))
+  ready(locate(edit, "button.primary:disabled"))
+  shot(page, root + "/conflict")
+  fill(edit, "Maximum", "110")
+  ready(locate(edit, "output:has-text('Δ 10')"))
+  click(edit, "Preview features")
+  ready(locate(studio, "p:has-text('106 × 56 × 32'):has-text('Cavity')"))
+  shot(page, root + "/fit-review")
+  click(studio, "Apply revision")
+  click(studio, "Undo")
+  let undo = download(page, studio, "Save design", root + "/undo.design.json")
+  assert_true(text(undo, "head") == text(saved, "head"))
+  click(studio, "Redo")
+  let wide = download(
+    page,
+    studio,
+    "Save design",
+    root + "/fit-wide.design.json",
+  )
+  assert_true(text(wide, "changes.1.actions.0.tree.base.1") == "106")
+  click(studio, "Duplicate")
+  fill(studio, "X", "150")
+  click(studio, "Finish")
+  click(studio, "Features")
+  fill(edit, "Item width", "90")
+  click(edit, "Preview features")
+  click(studio, "Apply revision")
+  choose(studio, "Review file", "model.scene.json")
+  let pair = download(
+    page,
+    studio,
+    "Download file",
+    root + "/fit-pair.scene.json",
+  )
+  assert_true(text(pair, "objects.0.shape.2.1.1") == "106")
+  assert_true(text(pair, "objects.1.shape.2.1.1") == "96")
+  ignore(download(page, studio, "Save design", root + "/pair-fit.design.json"))
+  click(studio, "Back")
+  wait(() => call(studio, "waitFor", [obj([("state", v("detached"))])]))
+  |> ignore
+  wait(() => call(locate(page, "#wb-new-box"), "click", [])) |> ignore
+  fill(studio, "Width", "100")
+  fill(studio, "Depth", "60")
+  click(studio, "Finish")
+  click(studio, "Features")
+  click(edit, "Hole")
+  click(edit, "Constraints")
+  click(edit, "Add")
+  choose(edit, "Dimension", "1.diameter")
+  fill(edit, "Ratio", "0.05")
+  fill(edit, "Offset · mm", "0")
+  ready(locate(edit, "output:has-text('→ 5 mm')"))
+  shot(page, root + "/link")
+  click(edit, "Preview features")
+  click(studio, "Apply revision")
+  click(studio, "Resize +X")
+  fill(studio, "Width", "120")
+  click(studio, "Finish")
+  let linked = download(
+    page,
+    studio,
+    "Download file",
+    root + "/linked.scene.json",
+  )
+  assert_true(text(linked, "objects.0.shape.2.2.0.2.1") == "6")
+  ignore(download(page, studio, "Save design", root + "/linked.design.json"))
+  click(studio, "Features")
+  choose(edit, "Driven by", "1.diameter")
+  ready(locate(edit, "[role=status]:has-text('cycle')"))
+  choose(edit, "Driven by", "width")
+  choose(edit, "New constraint", "input")
+  click(edit, "Add")
+  fill(edit, "Variable name", "Drill")
+  fill(edit, "Value", "8")
+  click(edit, "Base dimensions")
+  click(edit, "Constraints")
+  choose(edit, "Driven by", "$Drill")
+  fill(edit, "Ratio", "1")
+  fill(edit, "Variable name", "Bore")
+  ready(locate(edit, "output:has-text('$Bore'):has-text('→ 8 mm')"))
+  choose(edit, "New constraint", "align")
+  click(edit, "Add")
+  choose(edit, "Face axis", "v")
+  let align = locate(edit, ".ft-rule:has(.ft-result-2)")
+  fill(align, "Offset · mm", "10")
+  click(edit, "Preview features")
+  click(studio, "Apply revision")
+  let driven = download(
+    page,
+    studio,
+    "Download file",
+    root + "/driven.scene.json",
+  )
+  assert_true(text(driven, "objects.0.shape.2.2.0.2.1") == "8")
+  assert_true(text(driven, "objects.0.shape.2.2.0.1.y") == "40")
+  ignore(download(page, studio, "Save design", root + "/driven.design.json"))
+  click(studio, "Back")
+  wait(() => call(studio, "waitFor", [obj([("state", v("detached"))])]))
+  |> ignore
+}
+
+///|
 async fn run(page : V, root : String, url : String) -> Unit {
+  check_constraints(page, root, url)
   wait(() => call(page, "goto", [v(url)])) |> ignore
   let studio = locate(page, "dialog.design:not(.ft)")
   let edit = locate(page, "dialog.ft")
@@ -282,7 +436,7 @@ pub fn initialize(bindings : V) -> V {
   )
   invoke(get(api, "dependency_0.default"), [
     v(
-      "edit a mirrored plate, replay its stock changes and pattern a cylinder in Chrome",
+      "fit a box, solve linked dimensions, replay a plate and pattern a cylinder in Chrome",
     ),
     v(fn(t : V) -> V {
       promise(() => {

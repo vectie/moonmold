@@ -56,16 +56,39 @@ priv struct Feature {
 }
 
 ///|
-#derive(FromJson, ToJson)
+#derive(FromJson)
 priv struct Tree {
   base : Stock
   steps : Array[Feature]
   next_id : Int32
+  rules : Array[Rule]
+}
+
+///|
+// Keep v6 and v7 serialized trees byte-compatible in the absence of rules.
+impl ToJson for Tree with fn to_json(t) {
+  let fields : Map[String, Json] = {
+    "base": Json(t.base),
+    "steps": Json(t.steps),
+    "next_id": Json(t.next_id),
+  }
+  if !t.rules.is_empty() {
+    fields["rules"] = Json(t.rules)
+  }
+  Json::object(fields)
 }
 
 ///|
 fn decode(raw : Json) -> Tree raise {
-  let tree : Tree = @json.from_json(raw)
+  let data = match raw {
+    Object(o) if !o.contains("rules") => {
+      let copy = o.copy()
+      copy["rules"] = []
+      Json::object(copy)
+    }
+    _ => raw
+  }
+  let tree : Tree = @json.from_json(data)
   guard raw == Json(tree) && tree.steps.length() <= 32 && tree.next_id > 0 else {
     fail("Invalid feature history")
   }

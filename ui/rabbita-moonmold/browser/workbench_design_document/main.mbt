@@ -102,6 +102,18 @@ fn contains_action(actions : V, kind : String) -> Bool {
 }
 
 ///|
+fn has_constraints(actions : V) -> Bool {
+  truthy(
+    call(actions, "some", [
+      v(fn(a : V) -> Bool {
+        truthy(@host.get(a, "tree.rules")) ||
+        same(@host.get(a, "intent.focus"), v(-2))
+      }),
+    ]),
+  )
+}
+
+///|
 fn open_design(text : V) -> V {
   promise(() => {
     let raw_value : V = @host.checked(() => {
@@ -120,10 +132,15 @@ fn open_design(text : V) -> V {
         ),
       )
     })
-    let v7 = same(
+    let v8 = same(
       opt(raw_value, "schema"),
-      prop(prop(api_bindings, "dependency_0"), "ASSISTED"),
+      prop(prop(api_bindings, "dependency_0"), "CONSTRAINED"),
     )
+    let v7 = v8 ||
+      same(
+        opt(raw_value, "schema"),
+        prop(prop(api_bindings, "dependency_0"), "ASSISTED"),
+      )
     let v6 = v7 ||
       same(
         opt(raw_value, "schema"),
@@ -408,6 +425,9 @@ fn open_design(text : V) -> V {
           ])
         })
         |> ignore
+        if !v8 && has_constraints(prop(row, "actions")) {
+          fail("Dimensional constraints require editable design v8")
+        }
         if !v7 && contains_action(prop(row, "actions"), "assistedFeatures") {
           fail("Assisted features require editable design v7")
         }
@@ -525,13 +545,18 @@ let needs_relations : Ref[V] = Ref(undef())
 ///|
 fn envelope(log : V, actions : V) -> V {
   let assisted = prop(prop(api_bindings, "dependency_0"), "ASSISTED")
-  let version = if same(prop(log, "schema"), assisted) ||
+  let constrained = prop(prop(api_bindings, "dependency_0"), "CONSTRAINED")
+  let version = if same(prop(log, "schema"), constrained) ||
+    has_constraints(actions) {
+    constrained
+  } else if same(prop(log, "schema"), assisted) ||
     contains_action(actions, "assistedFeatures") {
     assisted
   } else {
     prop(prop(api_bindings, "dependency_0"), "PARAMETRIC")
   }
   if same(prop(log, "schema"), version) ||
+    same(version, constrained) ||
     same(version, assisted) ||
     contains_action(actions, "featureTree") {
     return obj([
@@ -672,6 +697,7 @@ fn continue_design(doc : V) -> V {
                         prop(prop(api_bindings, "dependency_0"), "STUDIO"),
                         prop(prop(api_bindings, "dependency_0"), "PARAMETRIC"),
                         prop(prop(api_bindings, "dependency_0"), "ASSISTED"),
+                        prop(prop(api_bindings, "dependency_0"), "CONSTRAINED"),
                         prop(prop(api_bindings, "dependency_2"), "RELATIONS"),
                       ]),
                       "includes",

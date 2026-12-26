@@ -2,6 +2,8 @@
 priv struct Editor {
   mut tree : Tree
   saved : Json
+  brief : String
+  bound : Map[String, V]
   mut active : Int32
   canvas : V
   history : V
@@ -63,11 +65,21 @@ fn Editor::refresh(self : Editor) -> Unit {
     l("Enter the missing dimension.", "请补全尺寸。")
   } else {
     try {
+      let solved = solve(self.tree)
+      // Existing form callbacks retain this array across live input events.
+      for i, step in solved.steps {
+        self.tree.steps[i] = step
+      }
+      self.tree = { ..self.tree, base: solved.base, }
       ignore(build(self.tree))
+      self.show_solution()
       ""
     } catch {
       e => message(e)
     }
+  }
+  if err != "" {
+    self.clear_solution()
   }
   set(self.status, "textContent", v(err))
   set(self.submit, "disabled", v(err != "" || Json(self.tree) == self.saved))
@@ -82,6 +94,7 @@ fn Editor::render(self : Editor) -> Unit {
   let steps = self.tree.steps
   let history = self.history
   let form = self.form
+  self.bound.clear()
   call_void(history, "replaceChildren", [])
   call_void(form, "replaceChildren", [])
   fn pick(label : String, i : Int32) {
@@ -91,13 +104,17 @@ fn Editor::render(self : Editor) -> Unit {
     })
     set(b, "ariaPressed", v((i == self.active).to_string()))
   }
+  pick(l("Constraints", "约束"), -2)
   pick(l("Base dimensions", "基体尺寸"), -1)
   for i, item in steps {
     let suffix = if item.enabled { "" } else { l(" · off", " · 已抑制") }
     pick(item.id.to_string() + "  " + name(item.operation) + suffix, i)
   }
   let i = self.active
-  if i < 0 {
+  if i == -2 {
+    self.face = "+Z"
+    self.read = constraint_fields(self)
+  } else if i < 0 {
     el(form, "h2", l("Base dimensions · mm", "基体尺寸 · mm"), "")
     |> ignore
     self.read = base_fields(self)
@@ -149,7 +166,11 @@ fn Editor::render(self : Editor) -> Unit {
     self.hint,
     "textContent",
     v(
-      if self.selected() is Some(_) {
+      if i == -2 {
+        l(
+          "Change a driving dimension to update the part.", "调整驱动尺寸，零件会同步更新。",
+        )
+      } else if self.selected() is Some(_) {
         l(
           "Tap to position. Drag from the centre to size the sketch.", "点选定位，从中心拖出轮廓尺寸。",
         )
@@ -224,6 +245,8 @@ fn panel(
   part : String,
   picked : String,
   submit : (Tree) -> Unit,
+  fresh~ : Bool = false,
+  brief~ : String = "",
 ) -> Unit {
   let dlg = el(
     prop(global_value("document"), "body"),
@@ -252,9 +275,17 @@ fn panel(
   let preview = button(foot, l("Preview features", "预览特征"), fn() {  })
   set(preview, "className", v("primary"))
   let editor : Editor = {
-    tree,
-    saved: Json(tree),
-    active: if picked == "" {
+    tree: { ..tree, steps: tree.steps.copy(), rules: tree.rules.copy(), },
+    brief,
+    bound: Map([]),
+    saved: if fresh {
+      Json::null()
+    } else {
+      Json(tree)
+    },
+    active: if !tree.rules.is_empty() && picked == "" {
+      -2
+    } else if picked == "" {
       tree.steps.length() - 1
     } else {
       -1
@@ -315,6 +346,9 @@ fn panel(
     "onchange",
     v(fn(event : V) {
       if text(event, "target.tagName") == "SELECT" {
+        if text(event, "target.className") == "ft-kind" {
+          return
+        }
         (editor.read)()
         editor.render()
       }

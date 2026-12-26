@@ -29,7 +29,7 @@ fn receipt(raw : Json) -> Intent raise {
     string(call(v(r.request), "trim", [])).length() > 0 &&
     r.request.length() <= 1500 &&
     r.model == "qwen3:4b-instruct" &&
-    r.focus >= -1 &&
+    r.focus >= -2 &&
     r.face is ("+Z" | "-Z" | "+Y" | "-Y" | "+X" | "-X") else {
     fail("Invalid modeling intent")
   }
@@ -142,16 +142,19 @@ fn compile_plan(
     fail("Specify the part and its dimensions in mm")
   }
   let mut tree : Tree = match source {
-    Some(t) => { ..t, steps: t.steps.copy(), }
+    Some(t) => { ..t, steps: t.steps.copy(), rules: t.rules.copy(), }
     None => {
       guard focus == -1 && face == "+Z" else {
         fail("Start with a box or cylinder")
       }
       let first = p.steps[0]
       match (first.op, first.args) {
-        ("box", [w, d, h]) => { base: Box(w, d, h), steps: [], next_id: 1, }
+        ("fit_box", [w, d, h, gap, wall]) if p.steps.length() == 1 =>
+          fit_box(w, d, h, gap, wall)
+        ("box", [w, d, h]) =>
+          { base: Box(w, d, h), steps: [], next_id: 1, rules: [], }
         ("cylinder", [d, h]) =>
-          { base: Cylinder(d, d, h, 48), steps: [], next_id: 1, }
+          { base: Cylinder(d, d, h, 48), steps: [], next_id: 1, rules: [], }
         ("bracket", [w, d, h, t]) if t < d && t < h => {
           let sk = {
             ..centred("+Z", Rectangle(w, t), 0, t / 2),
@@ -161,6 +164,7 @@ fn compile_plan(
             base: Box(w, d, t),
             steps: [{ id: 1, enabled: true, operation: Extrude(sk, h - t), }],
             next_id: 2,
+            rules: [],
           }
         }
         _ => fail("Start with a box or cylinder")
@@ -182,6 +186,19 @@ fn compile_plan(
         operation: addition(face, a),
       })
       tree = { ..tree, next_id: tree.next_id + 1, }
+    } else if focus == -2 {
+      guard tree.rules.search_by(r => r is Fit(_, _, _, _, _)) is Some(i) &&
+        tree.rules[i] is Fit(id, w, d, h, g) &&
+        a.args is [x] else {
+        fail("Check the selected target and dimensions")
+      }
+      tree.rules[i] = match a.op {
+        "width" => Fit(id, x, d, h, g)
+        "depth" => Fit(id, w, x, h, g)
+        "height" => Fit(id, w, d, x, g)
+        "clearance" => Fit(id, w, d, h, x)
+        _ => fail("Check the selected target and dimensions")
+      }
     } else if focus == 0 {
       tree = { ..tree, base: resize(tree.base, a), }
     } else {
@@ -198,6 +215,7 @@ fn compile_plan(
       }
     }
   }
+  tree = solve(tree, previous=source)
   guard !(source is Some(t) && Json(tree) == Json(t)) else {
     fail("No dimension changed")
   }

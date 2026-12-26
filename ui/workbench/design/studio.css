@@ -1052,3 +1052,28 @@
   .design.ai-model { padding: 14px; }
   .ai-model textarea { font-size: 16px; }
 }
+
+/* Dimensional constraints share the feature sketch and inspector. */
+.ft-rule { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.ft-rule-top, .ft-new-rule { display: flex; align-items: center; gap: 8px; }
+.ft-rule-top { justify-content: space-between; font-size: 14px; }
+.ft-rule-top button { background: transparent; color: var(--muted); border-color: transparent; padding-inline: 6px; }
+.ft-rule-top button:hover { color: var(--danger); }
+.ft-new-rule { align-items: end; padding-top: 12px; border-top: 1px solid var(--line); }
+.ft-new-rule label { flex: 1; }
+.ft-form input[readonly] { color: var(--accent); background: var(--canvas); }
+.ft-form .ft-result, .design p.ft-evidence { white-space: pre-line; color: var(--accent); font-variant-numeric: tabular-nums; }
+.ft-form .ft-result { margin: 0; }
+.ft-form .ft-count { color: var(--muted); }
+.ft-form .ft-result:empty { display: none; }
+.ft-form:has(.ft-rule) h2 { margin: 0; }
+.ft-foot span { overflow-wrap: anywhere; }
+
+.ft-rule label, .ft-new-rule label { margin: 0; }
+.ft-rule-top button { min-height: 32px; }
+.ft-rule output { overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  .ft-form:has(.ft-rule) { gap: 8px; }
+  .ft-rule { gap: 8px; padding-top: 6px; }
+  .ft-form .ai-request { margin: 0; }
+}

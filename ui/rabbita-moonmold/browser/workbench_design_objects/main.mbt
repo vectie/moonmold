@@ -421,6 +421,7 @@ pub fn initialize(_bindings : V) -> V {
   })
   obj([
     ("STUDIO", k_studio.val),
+    ("CONSTRAINED", v("moonmold.editable-design.v8")),
     ("ASSISTED", v("moonmold.editable-design.v7")),
     ("PARAMETRIC", v("moonmold.editable-design.v6")),
     ("EMPTY", k_empty.val),

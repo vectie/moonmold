@@ -79,6 +79,35 @@ async fn run(page : V, root : String, url : String) -> Unit {
   let ai = locate(page, "dialog.ai-model")
   let edit = locate(page, "dialog.ft")
   wait(() => call(locate(page, "#wb-new-ai"), "click", [])) |> ignore
+  click(ai, "Fit an item")
+  click(ai, "Generate preview")
+  ready(locate(edit, "output:has-text('86 × 56 × 32')"))
+  shot(page, root + "/fit-ai")
+  click(edit, "Preview features")
+  click(studio, "Apply revision")
+  let fit = download(page, studio, "Save design", root + "/ai-fit.design.json")
+  assert_true(text(fit, "schema") == "moonmold.editable-design.v8")
+  assert_true(text(fit, "changes.0.actions.1.tree.rules.0.0") == "Fit")
+  click(studio, "AI edit")
+  fill(
+    ai, "Describe the part or change · mm", "Change the item width to 100 mm.",
+  )
+  click(ai, "Generate preview")
+  ready(locate(studio, "p.ft-evidence:has-text('106 × 56 × 32')"))
+  shot(page, root + "/fit-ai-review")
+  click(studio, "Apply revision")
+  let revised = download(
+    page,
+    studio,
+    "Save design",
+    root + "/ai-fit-wide.design.json",
+  )
+  assert_true(text(revised, "changes.1.actions.0.tree.base.1") == "106")
+  assert_true(text(revised, "changes.0.actions.1.tree.base.1") == "86")
+  click(studio, "Back")
+  wait(() => call(studio, "waitFor", [obj([("state", v("detached"))])]))
+  |> ignore
+  wait(() => call(locate(page, "#wb-new-ai"), "click", [])) |> ignore
   click(ai, "Open box")
   click(ai, "Generate preview")
   click(ai, "Cancel")
@@ -199,6 +228,22 @@ async fn mobile(page : V, root : String, url : String) -> Unit {
   wait(() => call(page, "goto", [v(url)])) |> ignore
   wait(() => call(locate(page, "#wb-new-ai"), "tap", [])) |> ignore
   let ai = locate(page, "dialog.ai-model")
+  click(ai, "容纳物品")
+  click(ai, "生成预览")
+  let edit = locate(page, "dialog.ft")
+  ready(locate(edit, "output:has-text('86 × 56 × 32')"))
+  fill(edit, "物品宽度", "100")
+  ready(locate(edit, "output:has-text('106 × 56 × 32')"))
+  shot(page, root + "/touch-fit")
+  click(edit, "预览特征")
+  ready(locate(page, "button:has-text('应用修订')"))
+  shot(page, root + "/touch-fit-review")
+  click(page, "应用修订")
+  let fit = download(page, page, "保存设计", root + "/zh-fit.design.json")
+  assert_true(text(fit, "changes.0.actions.1.tree.base.1") == "106")
+  assert_true(text(fit, "changes.0.actions.1.intent.manual") == "true")
+  click(page, "返回")
+  wait(() => call(locate(page, "#wb-new-ai"), "tap", [])) |> ignore
   click(ai, "开口盒")
   shot(page, root + "/touch")
   click(ai, "生成预览")

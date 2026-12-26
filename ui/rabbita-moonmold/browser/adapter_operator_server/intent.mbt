@@ -12,6 +12,17 @@ let instructions =
   #|Example EDIT 将孔径改为 4 => {"steps":[{"op":"diameter","args":[4]}],"question":""}
 
 ///|
+let fit_instructions =
+  #|When a box is to FIT an object, the object size is NOT stock size. Use only fit_box[item_width,item_depth,item_height,clearance_per_side,wall]. Copy the raw item dimensions, never calculate the resulting size. Open at top, item top flush, wall equals floor. Ask if clearance or wall is missing. Use box then shell only for explicit external box dimensions.
+  #|Example CREATE 给 60×40×20 mm 物品做开口盒，四周各留 0.5 mm，壁厚底厚都是 3 mm => {"steps":[{"op":"fit_box","args":[60,40,20,0.5,3]}],"question":""}
+
+///|
+let item_instructions =
+  #|Translate a requested change to an item into operations. Target is [Fit, shell ID, item width, item depth, item height, gap per side] in mm. Only return requested absolute changes to width[n], depth[n], height[n] or clearance[n] of the ITEM. Never compute outer dimensions. For unsupported or unclear requests ask a short question with empty steps.
+  #|Example: Set item width to 45 mm. => {"steps":[{"op":"width","args":[45]}],"question":""}
+  #|Example: 每侧间隙改为 2 mm => {"steps":[{"op":"clearance","args":[2]}],"question":""}
+
+///|
 fn plan_format(create : Bool, focus : Double) -> V {
   let format =
     #|{"type":"object","required":["steps"],"additionalProperties":false,"properties":{
@@ -19,8 +30,10 @@ fn plan_format(create : Bool, focus : Double) -> V {
     #|"op":{"type":"string"},"args":{"type":"array","maxItems":5,"items":{"type":"number"}}}}},
     #|"question":{"type":"string"}}}
   let schema = call(global_value("JSON"), "parse", [v(format)])
-  let names = if focus < 0 {
-    let a = if create { ["box", "cylinder", "bracket"] } else { [] }
+  let names = if focus == -2 {
+    ["width", "depth", "height", "clearance"]
+  } else if focus < 0 {
+    let a = if create { ["box", "cylinder", "bracket", "fit_box"] } else { [] }
     a.append([
       "round", "chamfer", "shell", "corner_holes", "hole_ring", "hole", "slot", "pocket",
       "pad",
@@ -66,7 +79,7 @@ async fn plan_intent(input : V, signal : V) -> V {
   let base = prop(input, "base")
   let feature = prop(input, "feature")
   guard string(call(prop(input, "request"), "trim", [])).length() > 0 &&
-    focus >= -1 &&
+    focus >= -2 &&
     face is ("+X" | "-X" | "+Y" | "-Y" | "+Z" | "-Z") &&
     (if same(base, absent) {
       focus == -1 && face == "+Z"
@@ -84,7 +97,20 @@ async fn plan_intent(input : V, signal : V) -> V {
     }) else {
     fail("Invalid stock or datum")
   }
-  if focus > 0 {
+  if focus == -2 {
+    guard face == "+Z" &&
+      same(prop(base, "0"), v("Box")) &&
+      truthy(call(global_value("Array"), "isArray", [feature])) &&
+      same(prop(feature, "0"), v("Fit")) &&
+      scalar(feature, "length") == 6 &&
+      truthy(
+        call(call(feature, "slice", [v(1)]), "every", [
+          prop(global_value("Number"), "isFinite"),
+        ]),
+      ) else {
+      fail("Invalid fit target")
+    }
+  } else if focus > 0 {
     @host.checked(() => {
       exact_keys(
         feature,
@@ -105,6 +131,8 @@ async fn plan_intent(input : V, signal : V) -> V {
   }
   let mode = if same(base, absent) {
     "CREATE"
+  } else if focus == -2 {
+    "EDIT ITEM"
   } else if focus < 0 {
     "ADD"
   } else {
@@ -119,13 +147,18 @@ async fn plan_intent(input : V, signal : V) -> V {
     string(call(global_value("JSON"), "stringify", [feature])) +
     "\nRequest: " +
     string(prop(input, "request"))
+  let system = match mode {
+    "CREATE" => instructions + "\n" + fit_instructions
+    "EDIT ITEM" => item_instructions
+    _ => instructions
+  }
   let payload = obj([
     ("model", v(planner_model)),
     ("stream", v(false)),
     (
       "messages",
       sequence([
-        obj([("role", v("system")), ("content", v(instructions))]),
+        obj([("role", v("system")), ("content", v(system))]),
         obj([("role", v("user")), ("content", v(context))]),
       ]),
     ),

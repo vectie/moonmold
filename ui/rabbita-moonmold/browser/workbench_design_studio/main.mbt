@@ -2598,11 +2598,17 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
     })
     let attempted = wrap_async(() => {
       @host.checked(() => invoke(render, [])) |> ignore
-      if same(initial_tool, v("ai")) {
+      if same(initial_tool, v("ai")) || same(initial_tool, v("fit")) {
         @host.checked(() => {
           call(
             call(invoke(get_value, [v("tools")]), "querySelector", [
-              v("[data-ai]"),
+              v(
+                if same(initial_tool, v("fit")) {
+                  "[data-fit]"
+                } else {
+                  "[data-ai]"
+                },
+              ),
             ]),
             "click",
             [],

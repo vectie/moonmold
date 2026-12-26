@@ -45,17 +45,23 @@ fn parsed(item : V) -> Json raise {
 
 ///|
 fn rebuild(tree : V) -> V {
-  native(build(decode(parsed(tree)))) catch {
+  native(build(verified(decode(parsed(tree))))) catch {
     e => @host.throw_value(create("Error", [v(message(e))]))
   }
 }
 
 ///|
 fn message(e : Error) -> String {
-  let value = e.to_string()
+  let value = match e.to_string().split_once(" FAILED: ") {
+    Some((_, reason)) => reason.to_owned()
+    None => e.to_string()
+  }
   let s = match value.strip_prefix("Failure: ") {
     Some(m) => m.to_owned()
     None => value
+  }
+  if s.strip_prefix("Constraint · ") is Some(rest) {
+    return rest.to_owned()
   }
   let zh = match s {
     "Pattern copies coincide" =>
@@ -120,6 +126,24 @@ fn set(node : V, key : String, value : V) -> Unit {
 fn mount(rail : V, def : V, id : V, allowed : V, submit : V, hit : V) -> Unit {
   if !exists(def) {
     mount_intent(rail, None, "", id, allowed, submit, hit)
+    let fit = button(rail, l("Fit box", "容纳盒"), fn() {
+      if !truthy(invoke(allowed, [])) {
+        return
+      }
+      let tree = fit_box(80, 50, 30, 1, 2) catch { _ => return }
+      panel(
+        tree,
+        l("Fit box", "容纳盒"),
+        "",
+        fn(updated) {
+          if truthy(invoke(allowed, [])) {
+            invoke(submit, [feature_actions(id, updated, None, true)]) |> ignore
+          }
+        },
+        fresh=true,
+      )
+    })
+    call_void(fit, "setAttribute", [v("data-fit"), v("")])
     return
   }
   let tree = if exists(prop(def, "featureTree")) {
@@ -133,7 +157,7 @@ fn mount(rail : V, def : V, id : V, allowed : V, submit : V, hit : V) -> Unit {
     ignore(plane(base, "+Z")) catch {
       _ => return
     }
-    Tree::{ base, steps: [], next_id: 1, }
+    Tree::{ base, steps: [], next_id: 1, rules: [], }
   }
   mount_intent(rail, Some(tree), text(def, "part"), id, allowed, submit, hit)
   let label = l("Features", "特征")
@@ -175,6 +199,7 @@ pub fn initialize(bindings : V) -> V {
     ("mount", v(mount)),
     ("validateIntent", v(validate_intent)),
     ("rebuild", v(rebuild)),
+    ("propagate", v(propagate)),
     ("reviseFeatures", v(revise_features)),
     ("describeFeatures", v(describe_features)),
   ])

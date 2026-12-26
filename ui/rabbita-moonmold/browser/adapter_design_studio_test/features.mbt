@@ -18,6 +18,62 @@ fn register_feature_test() -> Unit {
   }
   invoke(@host.get(api_bindings, "dependency_0.default"), [
     v(
+      "dimension links follow direct input, survive chapters and reject conflicts, stale values and downgrade",
+    ),
+    v(fn() -> V {
+      promise(() => {
+        let blank = wait(() => {
+          invoke(prop(doc, "openDesign"), [prop(objects, "EMPTY")])
+        })
+        let raw =
+          #|{"kind":"featureTree","id":"i1","tree":{"base":["Box",100,60,5],"steps":[{"id":1,"enabled":true,"operation":["Through",{"face":"+Z","profile":["Circle",5],"anchor_u":"mid","anchor_v":"mid","u":0,"v":0,"pattern":"Single"}]}],"next_id":2,"rules":[["Link","1.diameter","width",0.05,0],["Range","1.diameter",4,7,5],["Lock","height",5]]}}
+        let action = call(global_value("JSON"), "parse", [v(raw)])
+        let base = wait(() => invoke(step.val, [blank, box.val, action]))
+        let chapter = wait(() => invoke(prop(doc, "continueDesign"), [base]))
+        let wide = wait(() => invoke(step.val, [chapter, width(120)]))
+        let log = prop(wide, "log")
+        let restored = wait(() => open(log))
+        assert_true(
+          @host.text(restored, "log.schema") == "moonmold.editable-design.v8",
+        )
+        let path = "state.request.parts.0.featureTree.steps.0.operation.1.profile.1"
+        assert_true(@host.text(base, path) == "5")
+        assert_true(@host.text(restored, path) == "6")
+        assert_true(
+          @host.text(restored, "log.chapters.0.changes.0.actions.1.tree.base.1") ==
+          "100",
+        )
+        let older = merge([
+          obj([]),
+          log,
+          obj([("schema", prop(objects, "ASSISTED"))]),
+        ])
+        wait(() => call(check, "rejects", [open(older)])) |> ignore
+        let locked = width(6)
+        put(locked, "field", v(2)) |> ignore
+        for invalid in [locked, width(200)] {
+          wait(() => {
+            call(check, "rejects", [invoke(step.val, [restored, invalid])])
+          })
+          |> ignore
+        }
+        let stale = call(global_value("JSON"), "parse", [v(raw)])
+        put(@host.get(stale, "tree.base"), "1", v(120)) |> ignore
+        wait(() => call(check, "rejects", [invoke(step.val, [restored, stale])]))
+        |> ignore
+        put(prop(action, "tree"), "extra", v(true)) |> ignore
+        wait(() => {
+          call(check, "rejects", [invoke(step.val, [restored, action])])
+        })
+        |> ignore
+        assert_true(@host.text(restored, path) == "6")
+        undef()
+      })
+    }),
+  ])
+  |> ignore
+  invoke(@host.get(api_bindings, "dependency_0.default"), [
+    v(
       "feature stock edits survive chapters, reject a downgraded journal and retain the original sketch",
     ),
     v(fn() -> V {

@@ -1519,6 +1519,14 @@ pub fn initialize(bindings : V) -> V {
             },
           ]),
           sequence([
+            v("fit"),
+            if truthy(zh) {
+              v("容纳盒")
+            } else {
+              v("Fit box")
+            },
+          ]),
+          sequence([
             v("box"),
             if truthy(zh) {
               v("长方体")

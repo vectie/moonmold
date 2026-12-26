@@ -109,6 +109,36 @@ fn Editor::paint(self : Editor) -> Unit {
       fill("#142532", "#7092a4")
     }
   }
+  if self.active == -2 {
+    for rule in self.tree.rules {
+      if rule is Fit(_, width, depth, _, _) && size_ok(width) && size_ok(depth) {
+        path()
+        call_void(ctx, "rect", [
+          v((w - width * scale) / 2),
+          v((h - depth * scale) / 2),
+          v(width * scale),
+          v(depth * scale),
+        ])
+        fill("#254540", "#9af2d2")
+        if width * scale > 100 && depth * scale > 24 {
+          set(ctx, "fillStyle", v("#c2f4e1"))
+          set(ctx, "font", v("13px system-ui"))
+          set(ctx, "textAlign", v("center"))
+          call_void(ctx, "fillText", [
+            v(
+              l("Item", "物品") +
+              " · " +
+              width.to_string() +
+              " × " +
+              depth.to_string(),
+            ),
+            v(w / 2),
+            v(h / 2 - 10),
+          ])
+        }
+      }
+    }
+  }
   set(ctx, "strokeStyle", v("#5e8091"))
   call_void(ctx, "setLineDash", [sequence([v(5), v(5)])])
   line(x - 9, h / 2, x + a + 9, h / 2)

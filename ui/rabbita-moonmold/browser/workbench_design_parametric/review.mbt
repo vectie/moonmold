@@ -50,11 +50,7 @@ fn revise_features(
         return
       }
       invoke(submit, [
-        obj([
-          ("kind", v("featureTree")),
-          ("id", prop(action, "id")),
-          ("tree", native(Json(updated))),
-        ]),
+        feature_actions(prop(action, "id"), updated, None, creating),
       ])
       |> ignore
     })
@@ -145,7 +141,7 @@ fn describe_features(
     let base : Stock = @json.from_json(parsed(prop(def, "shape"))) catch {
       _ => return
     }
-    Tree::{ base, steps: [], next_id: 1, }
+    Tree::{ base, steps: [], next_id: 1, rules: [], }
   }
   if exists(prop(action, "intent")) {
     let r = receipt(parsed(prop(action, "intent"))) catch { _ => return }
@@ -196,6 +192,22 @@ fn describe_features(
     dims(old.base) + " → " + dims(t.base)
   }
   el(block, "p", text(def, "part") + " · " + size + " mm", "") |> ignore
+  if Json(t.rules) != Json(old.rules) || !t.rules.is_empty() {
+    el(block, "h3", l("Constraints", "约束"), "") |> ignore
+    for rule in old.rules {
+      if !t.rules.any(r => Json(rule) == Json(r)) {
+        el(block, "p", "− " + rule_summary(old, rule), "") |> ignore
+      }
+    }
+    for rule in t.rules {
+      let prefix = if old.rules.any(r => Json(r) == Json(rule)) {
+        ""
+      } else {
+        "+ "
+      }
+      el(block, "p", prefix + rule_summary(t, rule), "ft-evidence") |> ignore
+    }
+  }
   for i, step in t.steps {
     let mut previous : Feature? = None
     for f in old.steps {

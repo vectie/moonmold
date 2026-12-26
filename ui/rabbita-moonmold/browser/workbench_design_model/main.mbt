@@ -151,6 +151,7 @@ fn kind(doc : V) -> V {
           prop(prop(api_bindings, "dependency_0"), "STUDIO"),
           prop(prop(api_bindings, "dependency_0"), "PARAMETRIC"),
           prop(prop(api_bindings, "dependency_0"), "ASSISTED"),
+          prop(prop(api_bindings, "dependency_0"), "CONSTRAINED"),
         ]),
         "includes",
         [opt(doc, "schema")],
@@ -873,6 +874,11 @@ fn apply_value(state : V, action : V) -> V {
     let solid = invoke(prop(prop(api_bindings, "dependency_2"), "rebuild"), [
       tree,
     ])
+    if truthy(prop(def, "needsRebuild")) {
+      put(def, "needsRebuild", v(false)) |> ignore
+      call(global_value("Reflect"), "deleteProperty", [def, v("beforeResize")])
+      |> ignore
+    }
     put(def, "featureTree", tree) |> ignore
     put(def, "shape", solid) |> ignore
     call(global_value("Reflect"), "deleteProperty", [prop(state, "datums"), id])
@@ -1471,6 +1477,15 @@ fn apply_value(state : V, action : V) -> V {
         }
       }
     }
+    if truthy(@host.get(def, "featureTree.rules")) &&
+      !truthy(prop(def, "needsRebuild")) {
+      put(
+        def,
+        "beforeResize",
+        invoke(global_value("structuredClone"), [prop(def, "featureTree")]),
+      )
+      |> ignore
+    }
     call(lookup(p, field), "set", [value]) |> ignore
     if same(prop(state, "type"), v("scene")) && truthy(prop(def, "featureTree")) {
       put(def, "needsRebuild", v(true)) |> ignore
@@ -1949,6 +1964,18 @@ pub fn initialize(bindings : V) -> V {
         if same(prop(state, "type"), v("scene")) {
           for def in entries(prop(prop(state, "request"), "parts")) {
             if truthy(prop(def, "needsRebuild")) {
+              if truthy(@host.get(def, "featureTree.rules")) {
+                let solved = invoke(
+                  prop(prop(api_bindings, "dependency_2"), "propagate"),
+                  [prop(def, "featureTree"), prop(def, "beforeResize")],
+                )
+                put(def, "featureTree", solved) |> ignore
+                call(global_value("Reflect"), "deleteProperty", [
+                  def,
+                  v("beforeResize"),
+                ])
+                |> ignore
+              }
               let solid = invoke(
                 prop(prop(api_bindings, "dependency_2"), "rebuild"),
                 [prop(def, "featureTree")],

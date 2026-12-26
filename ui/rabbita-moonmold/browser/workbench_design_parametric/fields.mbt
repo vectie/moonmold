@@ -38,11 +38,16 @@ fn base_fields(e : Editor) -> () -> Unit {
       let a = field(f, l("Width", "宽度"), x)
       let b = field(f, l("Depth", "深度"), y)
       let c = field(f, l("Height", "高度"), z)
+      e.bind("width", a)
+      e.bind("depth", b)
+      e.bind("height", c)
       fn() { e.tree = { ..e.tree, base: Box(num(a), num(b), num(c)), } }
     }
     Cylinder(d, _, h, n) => {
       let a = field(f, l("Diameter", "直径"), d)
       let b = field(f, l("Height", "高度"), h)
+      e.bind("diameter", a)
+      e.bind("height", b)
       fn() { e.tree = { ..e.tree, base: Cylinder(num(a), num(a), num(b), n), } }
     }
   }
@@ -59,6 +64,16 @@ fn operation_fields(e : Editor, op : Operation) -> () -> Operation {
         _ => l("Wall and floor · mm", "壁厚与底厚 · mm")
       }
       let x = field(f, label, r)
+      e.bind(
+        e.key(
+          match op {
+            Round(_) => "radius"
+            Shell(_) => "wall"
+            _ => "setback"
+          },
+        ),
+        x,
+      )
       el(
         f,
         "p",
@@ -200,6 +215,13 @@ fn sketch_fields(e : Editor, op : Operation, s : Sketch) -> () -> Operation {
   } else {
     undef()
   }
+  e.bind(e.key(if kind == "circle" { "diameter" } else { "length" }), width)
+  e.bind(e.key("width"), height)
+  e.bind(e.key("distance"), depth)
+  e.bind(e.key("u"), u)
+  e.bind(e.key("v"), y)
+  e.bind(e.key("du"), x_step)
+  e.bind(e.key("dv"), y_step)
   fn() {
     let a = num(width)
     let b = if exists(height) { num(height) } else { a }

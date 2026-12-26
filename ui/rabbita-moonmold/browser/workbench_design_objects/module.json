@@ -1,6 +1,7 @@
 {
   "asynchronous": false,
   "exports": [
+    "CONSTRAINED",
     "ASSISTED",
     "STUDIO",
     "PARAMETRIC",

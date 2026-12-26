@@ -16,6 +16,7 @@ fn plate() -> Tree {
       { id: 2, enabled: true, operation: Through(s), },
     ],
     next_id: 3,
+    rules: [],
   }
 }
 
@@ -78,6 +79,7 @@ test "plane and pattern positions, pad and pocket, shell and bevel" {
           base: Box(40, 40, 40),
           steps: [{ id: 1, enabled: true, operation: op, }],
           next_id: 2,
+          rules: [],
         }),
       )
     }
