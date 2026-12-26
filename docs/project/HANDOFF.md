@@ -1,5 +1,29 @@
 # Working notes
 
+## Dimensional constraints
+
+- [User workflow](../EDITABLE_DESIGN.md#drive-a-part-with-constraints)
+  and [implementation notes](CONSTRAINT_PLAN.md). Edit the nested MoonBit
+  package, regenerate and check the generated modules. The existing
+  parametric and AI Chrome tests now cover the new workflows.
+- The original fit regression produced a valid shell with a 76 × 46 × 28
+  cavity for an 80 × 50 × 30 item. Keep external dimensions and payload
+  dimensions distinct. Test both requests against the real model. A local
+  model may repeat the wall thickness for a missing clearance. Show the
+  inferred inputs before native preview.
+- Restrict the fit prompt to creation. Reusing it for face additions made
+  the local model omit both centre offsets on an unrelated hole request.
+  Keep the item edit vocabulary small and check the resulting graph.
+- Preserve the pre-edit tree once per numeric group. Direct edits to a
+  driven field must fail. Editing a source must update every downstream
+  field. Verify resolved values on replay before building the native solid.
+  Omit empty rules on the wire to preserve v6 and v7 hashes.
+- A sketch's stored offset depends on its datum. Convert via the common
+  face extent for alignment, including a negative sign on the far edge.
+  Equal anchors cancel the shared extent dependency.
+- MoonBit failures may include a location before `FAILED:`. Translate
+  the reason without exposing that path in the workbench.
+
 ## AI modeling
 
 - [User walkthrough](../EDITABLE_DESIGN.md#describe-a-part-or-a-change)

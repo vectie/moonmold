@@ -82,9 +82,12 @@ and an `intent` receipt containing `request`, `model`, `face`, `focus` and
 acceptance. A new stock action precedes it in the same revision. Editing the
 description replaces the draft from the last applied design. Only accepted
 descriptions enter history. The resolved tree drives replay. The request
-is provenance and is never executed again. Only designs with assisted
-history require `moonmold.editable-design.v7`. Existing manual workflows
-continue to write their previous versions.
+is provenance and is never executed again. Assisted history requires at least
+`moonmold.editable-design.v7`. The [constraint extension](CONSTRAINT_PLAN.md)
+adds v8 for both manual and assisted driven parts. A new `fit_box` step
+supplies item width, depth, height, side clearance and wall. The item
+target (focus −2) edits width, depth, height or clearance. Unconstrained
+parts keep their earlier wire format.
 
 ## Qualification
 

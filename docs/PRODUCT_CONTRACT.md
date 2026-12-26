@@ -33,7 +33,9 @@ certification, machine control, robot control or fabrication authority.
 | [Local editable design](EDITABLE_DESIGN.md) | named dimensions, scoped variants, directional gaps, explicit ranges, ordered box balance, scoped translations, replayable digital trials, portable observations and continued histories |
 | [Parametric features](EDITABLE_DESIGN.md#build-a-plate-with-linked-holes) | native scene stock planes, ordered sketch operations, corner treatment, shell, linked patterns and v6 journals |
 | [Static force studies](project/FORCE_PLAN.md) | selected native box or straight cylinder, MoonMoon fields, revision replay and comparison |
-| General parametric constraints and solid collision | outside the current implementation |
+| [AI modeling](project/AI_MODELING_PLAN.md) | local single-part proposals, explicit preview and resolved feature history in v7 or later |
+| [Dimensional constraints](project/CONSTRAINT_PLAN.md) | v8 single-part named inputs, driven dimensions, same-face sketch alignment, ranges, preferences and rectangular item fit |
+| General simultaneous sketch solving, assembly mates and solid collision | outside the current implementation |
 | Fabrication authorization | excluded |
 
 ## Representation truth

@@ -8,6 +8,10 @@
 > [product contract](docs/PRODUCT_CONTRACT.md) for representation truth,
 > native CAD evidence, authority limits, and release gates.
 
+[Fit an item and link dimensions](docs/EDITABLE_DESIGN.md#drive-a-part-with-constraints)
+in the feature editor. Specify the space you need, check the computed
+cavity and outer dimensions, then change the item size or wall thickness.
+
 [Describe a part or edit a feature](docs/EDITABLE_DESIGN.md#describe-a-part-or-a-change)
 using local Ollama and `qwen3:4b-instruct`. Inspect the native preview,
 adjust the dimensions and apply one revision. Reopen and edit without AI.

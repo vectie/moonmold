@@ -15,6 +15,65 @@ start from a blank plane. **Open design** accepts existing files. **Try an
 assembly** opens a small example. The existing reference tools remain available. Use
 `/operations` for the separately built semantic operator.
 
+## Drive a part with constraints
+
+Start with **Fit box** to make an open rectangular enclosure without AI.
+The initial values are editable examples. Dimensions are in millimetres.
+
+1. Enter the **item** width 80, depth 50, height 30, gap per side 1 and
+   wall and floor 2. The sketch shows the centred item from above. The
+   top of the item sits flush with the rim. Read the cavity, 82 × 52 × 30,
+   and the outside, 86 × 56 × 32.
+2. Choose **Preview features**. Verify the item, outer dimensions and
+   shell in the native preview. **Apply revision** adds the stock and
+   the requirement as one change. **Cancel** leaves the design alone.
+3. Select the box and open **Features → Constraints**. Set item width to
+   100. The outer width grows to 106. A resize grip cannot override a
+   driven width. Change its input here, or explicitly remove the rule
+   to keep the current values as independently editable dimensions.
+4. Choose **New constraint → Required range → Add**. For Width, enter
+   minimum 80, preferred 96 and maximum 102. The 106 mm result conflicts
+   with the limit. Increase the maximum to 110. The preference delta is
+   now +10 mm and preview is available. A preference never moves a part.
+5. **Save design** retains the rules, values and history. Reload the design
+   to edit its inputs. The exported scene contains the resolved geometry.
+
+The same workflow works through **AI model → Fit an item**. Check the
+interpreted dimensions before preview, especially the clearance. A model
+can infer a number you never supplied. **AI edit → Item size and clearance**
+accepts changes such as “Change the item width to 100 mm.” Choose the shell
+to change thickness. The original **Open box** example uses outer sizes.
+Only a plain open rectangular shell supports this fit check. Remove the
+requirement explicitly to add interfering features. Fit is a nominal
+geometric check with equal wall and floor thickness. It makes no allowance
+for deformation, manufacturing variation or an insertion path.
+
+### Link a hole to a plate
+
+Create a 100 × 60 × 5 box, open **Features** and add a **Hole**. Choose
+**Constraints → Link dimensions → Add**, set the dimension to the hole
+diameter, choose Width as the driver, ratio 0.05 and offset 0. The preview
+shows Ø5. Apply, then change stock width to 120. The hole becomes Ø6.
+
+- **Named variable** creates an independent millimetre input. Select it in
+  **Driven by** to share a value between features. A link uses one source
+  multiplied by a unitless ratio plus a millimetre offset. Use 1 and 0 for
+  equal dimensions. Renaming a variable keeps its active links.
+- **Lock dimension** sets a constant. Remove the lock to release that field.
+- **Align sketch** positions the original sketch centre on the U or V axis
+  relative to the face centre or another active sketch on the same face.
+  A zero offset aligns the coordinates. On ±Z, U and V are X and Y. On ±X
+  they are Y and Z. On ±Y they are Z and X. Patterns follow the seed.
+- **Required range** checks inclusive lower and upper bounds and reports
+  the signed difference from a preferred value. Use **Lock dimension** for
+  a fixed value.
+
+The counts cover the listed scalar lengths, including fit inputs. They
+exclude topology choices, placement and pattern counts. Conflicting drivers,
+cycles, missing dimensions and infeasible sketches block preview. Repair the
+reference or remove the conflicting rule. See the
+[constraint plan and evidence](project/CONSTRAINT_PLAN.md).
+
 ## Describe a part or a change
 
 **AI model** is optional. Start Ollama on the operator host with
@@ -227,7 +286,7 @@ No Blender, simulation or manufacturing approval follows from these checks.
 | Native shape v1 | Editable scalar dimensions and one local placement | Exporting the recipe alone omits placement. The CLI's legacy shape alias is also read when it has a part name. |
 | Extrusion v1 or v2 | Height, outline, cutout if present and local translation | Save the design for both pose and recipe. Retain any original drawing separately. |
 | Reference layout v1 | Embedded sources, existing transforms and translation edits | Use **Export → Continue in design** from the layout. A derived OBJ may identify a recipe by digest only. Open the source recipe for shape edits. |
-| Editable design v1 through v7 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
+| Editable design v1 through v8 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
 
 **Continue in design** from the profile editor starts with the current
 extrusion recipe. Both bridges start independent local histories. Back returns
