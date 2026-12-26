@@ -1,0 +1,8 @@
+{
+  "asynchronous": false,
+  "exports": [],
+  "imports": [
+    "./moonmoon-force-v1.mjs"
+  ],
+  "dynamic": {}
+}

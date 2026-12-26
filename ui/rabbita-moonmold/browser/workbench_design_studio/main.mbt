@@ -60,6 +60,9 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
     let search : V = @host.checked(() => {
       make(prop(prop(api_bindings, "dependency_12"), "Search"), [])
     })
+    let studies = invoke(prop(prop(api_bindings, "dependency_13"), "session"), [
+      dialog,
+    ])
     let mut doc : V = undef()
     let mut source : V = undef()
     let mut projection : V = undef()
@@ -90,7 +93,7 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
     })
     let identity : V = v(fn() -> V {
       return combine(
-        combine(prop(prop(doc, "log"), "head"), v("|")),
+        combine(prop(prop(doc, "log"), "head"), call(studies, "stamp", [])),
         call(
           call(
             coalesce(prop(prop(doc, "log"), "observations"), () => sequence([])),
@@ -320,9 +323,7 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
     @host.checked(() => lock(v(true))) |> ignore
     let attempted = wrap_async(() => {
       ({
-        doc = wait(() => {
-          invoke(prop(prop(api_bindings, "dependency_7"), "openDesign"), [text])
-        })
+        doc = wait(() => call(studies, "read", [text]))
         doc
       })
       |> ignore
@@ -1929,7 +1930,7 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
               prop(prop(prop(doc, "state"), "request"), "project"),
               v(".design.json"),
             ),
-            prop(doc, "log"),
+            call(studies, "save", [prop(doc, "log")]),
           ])
           |> ignore
           ({
@@ -2263,6 +2264,28 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
         ]),
       ])
       |> ignore
+      if !truthy(reviewing) && truthy(selection) {
+        call(studies, "mount", [
+          invoke(get_value, [v("tools")]),
+          doc,
+          selection,
+          v(fn() -> Bool {
+            if truthy(invoke(pending, [])) {
+              invoke(notice, [
+                invoke(prop(prop(api_bindings, "dependency_9"), "local"), [
+                  v("Apply or discard your edits first."),
+                  v("请先应用修改或取消编辑。"),
+                ]),
+              ])
+              |> ignore
+              return false
+            }
+            !truthy(busy) && !truthy(prop(tools, "active"))
+          }),
+          v(fn() { invoke(render, []) |> ignore }),
+        ])
+        |> ignore
+      }
       if truthy(then_value(v(!truthy(reviewing)), () => v(!truthy(selection)))) {
         call(panel, "replaceChildren", []) |> ignore
         let intro : V = invoke(

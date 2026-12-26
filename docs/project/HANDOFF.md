@@ -1,5 +1,31 @@
 # Working notes
 
+## Static force studies
+
+- [Workflow](../EDITABLE_DESIGN.md#compare-static-loads) and
+  [phase results](FORCE_PLAN.md). The operator home serves the workbench
+  directly. The separate Vite build serves the semantic operations surface.
+  Run `node --test tests/force-browser.test.mjs` with Playwright and Chrome
+  to exercise actual workbench assets, including the worker.
+- Edit `ui/rabbita-moonmold/browser/workbench_design_force` and its
+  `_worker` peer, then run `npm run generate` and `npm run check:generated`.
+  Keep the force scale fixed through pointer movement. Renormalizing on each
+  move causes the tip to slip away from the pointer.
+- `moonmold.force-design.v1` wraps the original journal as `design` and
+  confirmed inputs as `studies`. Plain journals keep their existing schema.
+  Verify historical geometry against its own journal prefix. The current
+  height can differ intentionally. Recompute the earlier field before
+  comparison. Avoid saving or reusing a field as model geometry.
+- `ui/workbench/design/moonmoon-force-v1.mjs` is a standalone Apache-2.0
+  release of [MoonMoon 68a584db](https://github.com/vectie/moonmoon/commit/68a584db0f721e43c1fbf1617c662b697b572964).
+  SHA-256 is `7dee5e93a830a4667eb39f4159fdac72674984ffdf40ded11883f62973cd76c1`.
+  Its license is adjacent. The worker exchanges serialized
+  `moonsuite.force-case.v1` and `moonmoon.force-result.v1`. For an update,
+  use the [release recipe](https://github.com/vectie/moonmoon/blob/5108eb7b72e141e9f95ced15d7f8dfff37cdd7d8/docs/FORCE.md#browser-release),
+  install just the compiled artifact and license, update the digest and
+  compare a Chrome export to a native CLI replay. No sibling checkout or
+  network access is needed at runtime.
+
 ## Factory 01
 
 - [Workcell generation](../FACTORY_01.md) uses board-top centres in a floor

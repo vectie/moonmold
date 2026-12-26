@@ -16,7 +16,8 @@
     "./controls.mjs",
     "./editor.mjs",
     "./review.mjs",
-    "./inspection.mjs"
+    "./inspection.mjs",
+    "./force.mjs"
   ],
   "dynamic": {}
 }

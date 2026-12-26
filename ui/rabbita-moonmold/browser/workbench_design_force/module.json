@@ -1,0 +1,13 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "session"
+  ],
+  "imports": [
+    "./controls.mjs",
+    "./direct.mjs",
+    "./datums.mjs",
+    "./document.mjs"
+  ],
+  "dynamic": {}
+}

@@ -15,6 +15,42 @@ start from a blank plane. **Open design** accepts existing files. **Try an
 assembly** opens a small example. The existing reference tools remain available. Use
 `/operations` for the separately built semantic operator.
 
+## Compare static loads
+
+1. Make a 100 × 10 × 10 mm box and choose **Finish**. Select its occurrence
+   in **Model** and open **Force analysis**. A native straight cylinder also
+   works. The study isolates that part in its own coordinate system. Other
+   parts, joints, gravity and contacts have no effect.
+2. Tap a planar face to clamp it or choose **Fixed face**. Use −X for the
+   box. Cylinder supports use ±Z. Drag the arrow to change the total force
+   in the view plane, or enter local X, Y, Z values of 0, 0, −10 N. The
+   opposite face carries this force uniformly. Drag elsewhere to rotate.
+3. Set Young’s modulus to 100000 MPa and Poisson’s ratio to 0.30 for the
+   example. The material presets are illustrative. Choose **Solve**.
+   **Stress** colors the surface by cell peak von Mises stress.
+   **Displacement** colors each face by mean nodal displacement magnitude.
+   The legend uses the global maximum. The dashed outline shows the original
+   shape. Read the deformation multiplier or use **True scale**.
+4. Expect about 0.0396 mm maximum displacement. **Record study** returns
+   to the model. Use **Resize +Z**, change the height to 20 mm and finish.
+   Open **Force analysis** again. The earlier and current cases should
+   show about 0.0396 and 0.00510 mm. Record again to keep both revisions.
+5. Reopen the study and try **Fine**. Check the change in peak stress
+   separately from displacement. The fixed end can be sensitive to mesh
+   density. Review any large-response warning before interpreting results.
+   **Evidence & export** includes reaction, solver ID, residual, revision
+   and separate downloads for inputs and computed fields.
+
+**Save design** keeps up to 32 recorded inputs in the active design history.
+Reopening recomputes results. Keep an exported result to preserve the exact
+numerical output of a particular solver release. Editing an input clears
+the plotted solution. Undo hides records from subsequent revisions and
+redo restores them while that branch exists.
+
+The [scope and verification notes](project/FORCE_PLAN.md) explain the linear
+elastic assumptions and mesh limits. These estimates cannot establish safe
+loads or authorize fabrication.
+
 ## Draw a part and check the result
 
 1. Choose **Box**. Drag the footprint or tap two opposite corners on XY.
