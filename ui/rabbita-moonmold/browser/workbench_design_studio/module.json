@@ -17,7 +17,8 @@
     "./editor.mjs",
     "./review.mjs",
     "./inspection.mjs",
-    "./force.mjs"
+    "./force.mjs",
+    "./parametric.mjs"
   ],
   "dynamic": {}
 }

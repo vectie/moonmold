@@ -69,6 +69,7 @@ pub fn initialize(bindings : V) -> V {
       prop(prop(d, "log"), "head"),
     ])
   })
+  register_feature_test()
   invoke(prop(prop(api_bindings, "dependency_0"), "default"), [
     v(
       "a blank sheet has no native artifact and the first body can be undone, continued and recompiled",

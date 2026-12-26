@@ -2,6 +2,7 @@
   "asynchronous": false,
   "exports": [
     "STUDIO",
+    "PARAMETRIC",
     "EMPTY",
     "emptyScene",
     "structural",

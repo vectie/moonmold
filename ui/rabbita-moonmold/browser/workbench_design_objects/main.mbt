@@ -244,6 +244,7 @@ fn mutate_objects(s : V, a : V, arg_2 : V) -> V {
   ])
   |> ignore
   let mut shape : V = undef()
+  let mut tree : V = undef()
   let mut material : V = v("porcelain")
   let mut rgb : V = v(9157061)
   if truthy(copy) {
@@ -258,6 +259,7 @@ fn mutate_objects(s : V, a : V, arg_2 : V) -> V {
       }),
     ])
     ({
+      tree = invoke(global_value("structuredClone"), [prop(d, "featureTree")])
       shape = invoke(global_value("structuredClone"), [prop(d, "shape")])
       shape
     })
@@ -367,6 +369,10 @@ fn mutate_objects(s : V, a : V, arg_2 : V) -> V {
     ]),
   ])
   |> ignore
+  if truthy(tree) {
+    put(call(prop(request, "parts"), "at", [v(-1)]), "featureTree", tree)
+    |> ignore
+  }
   call(ids, "push", [prop(a, "id")]) |> ignore
   call(instances, "push", [
     obj([
@@ -415,6 +421,7 @@ pub fn initialize(_bindings : V) -> V {
   })
   obj([
     ("STUDIO", k_studio.val),
+    ("PARAMETRIC", v("moonmold.editable-design.v6")),
     ("EMPTY", k_empty.val),
     ("emptyScene", v(empty_scene)),
     ("structural", structural.val),

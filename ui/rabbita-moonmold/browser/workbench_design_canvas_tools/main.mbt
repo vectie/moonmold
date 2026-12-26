@@ -1182,6 +1182,7 @@ fn canvas_tools(arg_0 : V) -> V {
       |> ignore
       invoke(update, []) |> ignore
     } else if truthy(v(!truthy(tool))) {
+      @host.optional_invoke(prop(group_750, "picked"), [pick]) |> ignore
       invoke(choose, [prop(pick, "id")]) |> ignore
       if truthy(v(scalar(picks, "length") > 1.0)) {
         let list : V = invoke(get_value, [v("picks")])

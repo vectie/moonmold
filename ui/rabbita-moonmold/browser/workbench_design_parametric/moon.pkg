@@ -1,0 +1,13 @@
+import {
+  "vectie/moonmold-rabbita/browser/host",
+  "moonbitlang/core/math",
+  "moonbitlang/core/json",
+}
+
+supported_targets = "js"
+
+pkgtype(kind: "foreign_library")
+
+options(
+  link: { "js": { "format": "esm" } },
+)

@@ -517,7 +517,9 @@ fn body(state : V, id : V) -> V {
     "get",
     [prop(instance, "part")],
   )
-  let shape : V = prop(group_5004, "shape")
+  let shape : V = coalesce(opt(prop(group_5004, "featureTree"), "base"), () => {
+    prop(group_5004, "shape")
+  })
   let origin : V = merge([
     obj([]),
     prop(prop(instance, "frame"), "origin"),

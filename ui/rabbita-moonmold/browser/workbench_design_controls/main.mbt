@@ -276,6 +276,7 @@ pub fn initialize(_bindings : V) -> V {
     }
   })
   terms.val = obj([
+    ("featureTree", v("编辑特征")),
     ("addBox", v("创建长方体")),
     ("addCylinder", v("创建圆柱")),
     ("duplicate", v("复制")),
@@ -339,6 +340,7 @@ pub fn initialize(_bindings : V) -> V {
     ("contact", v("预期接触")),
   ])
   english.val = obj([
+    ("featureTree", v("Edit features")),
     ("addBox", v("Create box")),
     ("addCylinder", v("Create cylinder")),
     ("duplicate", v("Duplicate")),

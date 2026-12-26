@@ -84,8 +84,21 @@ fn apply_group(state : V, actions : V, parent : V) -> V {
         |> ignore
       }
     }
+    @host.checked(() => {
+      invoke(prop(prop(api_bindings, "dependency_2"), "regenerate"), [state])
+    })
+    |> ignore
     undef()
   })
+}
+
+///|
+fn has_tree(actions : V) -> Bool {
+  truthy(
+    call(actions, "some", [
+      v(fn(a : V) -> Bool { same(opt(a, "kind"), v("featureTree")) }),
+    ]),
+  )
 }
 
 ///|
@@ -107,7 +120,12 @@ fn open_design(text : V) -> V {
         ),
       )
     })
+    let v6 = same(
+      opt(raw_value, "schema"),
+      prop(prop(api_bindings, "dependency_0"), "PARAMETRIC"),
+    )
     let v5 : V = v(
+      v6 ||
       same(
         opt(raw_value, "schema"),
         prop(prop(api_bindings, "dependency_0"), "STUDIO"),
@@ -385,6 +403,9 @@ fn open_design(text : V) -> V {
           ])
         })
         |> ignore
+        if !v6 && has_tree(prop(row, "actions")) {
+          fail("Feature history requires editable design v6")
+        }
         wait(() => apply_group(state, prop(row, "actions"), prop(row, "parent")))
         |> ignore
         @host.checked(() => call(heads, "add", [head])) |> ignore
@@ -495,6 +516,14 @@ let needs_relations : Ref[V] = Ref(undef())
 
 ///|
 fn envelope(log : V, actions : V) -> V {
+  let version = prop(prop(api_bindings, "dependency_0"), "PARAMETRIC")
+  if same(prop(log, "schema"), version) || has_tree(actions) {
+    return obj([
+      ("schema", version),
+      ("observations", coalesce(prop(log, "observations"), () => sequence([]))),
+      ("chapters", coalesce(prop(log, "chapters"), () => sequence([]))),
+    ])
+  }
   if truthy(
       fallback(
         fallback(
@@ -625,6 +654,7 @@ fn continue_design(doc : V) -> V {
                     call(
                       sequence([
                         prop(prop(api_bindings, "dependency_0"), "STUDIO"),
+                        prop(prop(api_bindings, "dependency_0"), "PARAMETRIC"),
                         prop(prop(api_bindings, "dependency_2"), "RELATIONS"),
                       ]),
                       "includes",

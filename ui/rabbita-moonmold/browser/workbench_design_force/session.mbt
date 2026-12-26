@@ -61,6 +61,15 @@ fn part_of(doc : V, id : V) -> V {
     string(invoke(get(api, "dependency_2.role"), [state, id])) != "model" {
     return undef()
   }
+  let part = invoke(get(api, "dependency_3.occurrence"), [state, id])
+  let def = call(invoke(get(api, "dependency_3.definitions"), [state]), "get", [
+    prop(part, "part"),
+  ])
+  // Resize grips follow stock. A study must follow the actual resulting solid.
+  let solid = string(@host.lookup(prop(def, "shape"), v(0)))
+  if solid != "Box" && solid != "Cylinder" {
+    return undef()
+  }
   let body = invoke(get(api, "dependency_1.body"), [state, id])
   let shape = text(body, "kind")
   if shape != "box" && shape != "cylinder" {
@@ -71,7 +80,6 @@ fn part_of(doc : V, id : V) -> V {
   } else {
     ["diameter", "diameter", "height"]
   }
-  let part = invoke(get(api, "dependency_3.occurrence"), [state, id])
   obj([
     ("schema", v("moonsuite.force-case.v1")),
     ("source_sha256", get(doc, "log.source_sha256")),

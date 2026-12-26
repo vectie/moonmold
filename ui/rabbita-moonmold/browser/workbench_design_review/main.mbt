@@ -626,6 +626,7 @@ fn review(doc : V, view : V, arg_2 : V) -> V {
                       prop(prop(api_bindings, "dependency_5"), "INTENT"),
                       prop(prop(api_bindings, "dependency_5"), "RELATIONS"),
                       prop(prop(api_bindings, "dependency_0"), "STUDIO"),
+                      prop(prop(api_bindings, "dependency_0"), "PARAMETRIC"),
                     ]),
                     "includes",
                     [prop(prop(doc, "log"), "schema")],

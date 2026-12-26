@@ -494,6 +494,19 @@ fn action_list(block : V, doc : V, next : V) -> V {
     a in entries(
       prop(call(prop(prop(next, "log"), "changes"), "at", [v(-1.0)]), "actions"),
     ) {
+    if same(prop(a, "kind"), v("featureTree")) {
+      let model = prop(api_bindings, "dependency_4")
+      let state = prop(doc, "state")
+      let item = invoke(prop(model, "occurrence"), [state, prop(a, "id")])
+      let def = call(invoke(prop(model, "definitions"), [state]), "get", [
+        prop(item, "part"),
+      ])
+      invoke(prop(prop(api_bindings, "dependency_7"), "describeFeatures"), [
+        block, def, a,
+      ])
+      |> ignore
+      continue
+    }
     if truthy(v(same(prop(a, "kind"), v("measure")))) {
       invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
         block,

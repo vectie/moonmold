@@ -149,6 +149,7 @@ fn kind(doc : V) -> V {
           k_intent.val,
           k_relations.val,
           prop(prop(api_bindings, "dependency_0"), "STUDIO"),
+          prop(prop(api_bindings, "dependency_0"), "PARAMETRIC"),
         ]),
         "includes",
         [opt(doc, "schema")],
@@ -809,7 +810,13 @@ fn parameters(state : V, definition : V) -> V {
       |> ignore
     }
   } else {
-    shape(prop(definition, "shape"), v(""), undef()) |> ignore
+    let root = if same(prop(state, "type"), v("scene")) &&
+      truthy(prop(definition, "featureTree")) {
+      prop(prop(definition, "featureTree"), "base")
+    } else {
+      prop(definition, "shape")
+    }
+    shape(root, v(""), undef()) |> ignore
   }
   return out_value
 }
@@ -836,6 +843,31 @@ fn apply_value(state : V, action : V) -> V {
   let def : V = call(definitions(state), "get", [prop(item, "part")])
   expect(def, v("Missing definition")) |> ignore
   let value : V = prop(action, "value")
+  if same(prop(action, "kind"), v("featureTree")) {
+    keys(action, sequence([v("kind"), v("id"), v("tree")])) |> ignore
+    expect(
+      v(same(prop(state, "type"), v("scene"))),
+      v("Select a native scene part"),
+    )
+    |> ignore
+    let root = coalesce(opt(prop(def, "featureTree"), "base"), () => {
+      prop(def, "shape")
+    })
+    let tree = invoke(global_value("structuredClone"), [prop(action, "tree")])
+    expect(
+      v(same(lookup(root, v(0)), lookup(prop(tree, "base"), v(0)))),
+      v("Stock type changed"),
+    )
+    |> ignore
+    let solid = invoke(prop(prop(api_bindings, "dependency_2"), "rebuild"), [
+      tree,
+    ])
+    put(def, "featureTree", tree) |> ignore
+    put(def, "shape", solid) |> ignore
+    call(global_value("Reflect"), "deleteProperty", [prop(state, "datums"), id])
+    |> ignore
+    return undef()
+  }
   if truthy(
       fallback(v(same(prop(action, "kind"), v("balance"))), () => {
         v(same(prop(action, "kind"), v("removeBalance")))
@@ -1429,6 +1461,9 @@ fn apply_value(state : V, action : V) -> V {
       }
     }
     call(lookup(p, field), "set", [value]) |> ignore
+    if same(prop(state, "type"), v("scene")) && truthy(prop(def, "featureTree")) {
+      put(def, "needsRebuild", v(true)) |> ignore
+    }
   } else if same(variant_code, v("inventory")) {
     expect(
       then_value(v(same(prop(state, "type"), v("batch"))), () => {
@@ -1897,6 +1932,23 @@ pub fn initialize(bindings : V) -> V {
     ("parameters", v(parameters)),
     ("legacy", legacy.val),
     ("apply", v(apply_value)),
+    (
+      "regenerate",
+      v(fn(state : V) {
+        if same(prop(state, "type"), v("scene")) {
+          for def in entries(prop(prop(state, "request"), "parts")) {
+            if truthy(prop(def, "needsRebuild")) {
+              let solid = invoke(
+                prop(prop(api_bindings, "dependency_2"), "rebuild"),
+                [prop(def, "featureTree")],
+              )
+              put(def, "shape", solid) |> ignore
+              put(def, "needsRebuild", v(false)) |> ignore
+            }
+          }
+        }
+      }),
+    ),
     ("impacts", v(impacts)),
     ("proposal", v(proposal)),
     ("balanceKey", balance_key.val),

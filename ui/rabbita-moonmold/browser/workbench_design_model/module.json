@@ -20,6 +20,7 @@
     "parameters",
     "legacy",
     "apply",
+    "regenerate",
     "impacts",
     "proposal",
     "balanceKey",
@@ -29,7 +30,8 @@
   ],
   "imports": [
     "./objects.mjs",
-    "./datums.mjs"
+    "./datums.mjs",
+    "./parametric.mjs"
   ],
   "dynamic": {}
 }

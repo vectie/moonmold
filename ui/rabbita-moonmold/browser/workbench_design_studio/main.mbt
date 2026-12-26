@@ -79,6 +79,8 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
     let mut cancel_preview : V = undef()
     let mut comparison : V = undef()
     let mut tools : V = undef()
+    let mut picked : V = undef()
+    let mut picked_doc : V = undef()
     let mut held_layer : V = undef()
     let mut pending : V = v(fn() -> V { return v(false) })
     let discard : V = v(fn() -> V {
@@ -657,6 +659,13 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
           ("get", get_value),
           ("dialog", dialog),
           ("choose", v(choose)),
+          (
+            "picked",
+            v(fn(hit : V) {
+              picked = hit
+              picked_doc = doc
+            }),
+          ),
           (
             "allowed",
             v(fn(active : V) -> V {
@@ -1587,6 +1596,9 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
       invoke(render, []) |> ignore
       undef()
     }
+    let feature_preview = v(fn(a : V) {
+      invoke(preview, [sequence([a]), absent, v(false)]) |> ignore
+    })
     preview = v(fn(actions : V, input : V, arg_2 : V) -> V {
       let direct : V = default_value(arg_2, () => v(false))
       if truthy(
@@ -2265,26 +2277,57 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
       ])
       |> ignore
       if !truthy(reviewing) && truthy(selection) {
+        let permitted = v(fn() -> Bool {
+          if truthy(invoke(pending, [])) {
+            invoke(notice, [
+              invoke(prop(prop(api_bindings, "dependency_9"), "local"), [
+                v("Apply or discard your edits first."),
+                v("请先应用修改或取消编辑。"),
+              ]),
+            ])
+            |> ignore
+            return false
+          }
+          !truthy(busy) && !truthy(prop(tools, "active"))
+        })
+        let rail = invoke(get_value, [v("tools")])
         call(studies, "mount", [
-          invoke(get_value, [v("tools")]),
+          rail,
           doc,
           selection,
-          v(fn() -> Bool {
-            if truthy(invoke(pending, [])) {
-              invoke(notice, [
-                invoke(prop(prop(api_bindings, "dependency_9"), "local"), [
-                  v("Apply or discard your edits first."),
-                  v("请先应用修改或取消编辑。"),
-                ]),
-              ])
-              |> ignore
-              return false
-            }
-            !truthy(busy) && !truthy(prop(tools, "active"))
-          }),
+          permitted,
           v(fn() { invoke(render, []) |> ignore }),
         ])
         |> ignore
+        let state = prop(doc, "state")
+        if same(prop(state, "type"), v("scene")) {
+          let model = prop(api_bindings, "dependency_7")
+          let item = invoke(prop(model, "occurrence"), [state, selection])
+          let def = call(invoke(prop(model, "definitions"), [state]), "get", [
+            prop(item, "part"),
+          ])
+          invoke(prop(prop(api_bindings, "dependency_14"), "mount"), [
+            rail,
+            def,
+            selection,
+            permitted,
+            feature_preview,
+            v(fn() -> V {
+              if same(doc, picked_doc) && same(selection, opt(picked, "id")) {
+                let world = call(prop(projection, "world"), "get", [selection])
+                let points = call(prop(picked, "face"), "map", [
+                  v(fn(i : V) -> V { lookup(prop(world, "vertices"), i) }),
+                ])
+                return obj([
+                  ("vertices", points),
+                  ("origin", prop(prop(item, "frame"), "origin")),
+                ])
+              }
+              undef()
+            }),
+          ])
+          |> ignore
+        }
       }
       if truthy(then_value(v(!truthy(reviewing)), () => v(!truthy(selection)))) {
         call(panel, "replaceChildren", []) |> ignore
@@ -2418,6 +2461,21 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
           ]),
         ])
         |> ignore
+        let last = call(@host.get(draft, "next.log.changes"), "at", [v(-1)])
+        let first = opt(opt(last, "actions"), "0")
+        if same(opt(first, "kind"), v("featureTree")) {
+          let item = invoke(
+            prop(prop(api_bindings, "dependency_7"), "occurrence"),
+            [prop(doc, "state"), prop(first, "id")],
+          )
+          invoke(prop(prop(api_bindings, "dependency_14"), "reviseFeatures"), [
+            invoke(get_value, [v("actions")]),
+            first,
+            prop(item, "part"),
+            feature_preview,
+          ])
+          |> ignore
+        }
       } else if truthy(comparison) {
         invoke(prop(prop(api_bindings, "dependency_5"), "comparisonPanel"), [
           panel,

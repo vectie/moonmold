@@ -1,0 +1,13 @@
+{
+  "asynchronous": false,
+  "exports": [
+    "rebuild",
+    "mount",
+    "reviseFeatures",
+    "describeFeatures"
+  ],
+  "imports": [
+    "./controls.mjs"
+  ],
+  "dynamic": {}
+}

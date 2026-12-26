@@ -19,7 +19,8 @@
     "./limits.mjs",
     "./document.mjs",
     "./review.mjs",
-    "./controls.mjs"
+    "./controls.mjs",
+    "./parametric.mjs"
   ],
   "dynamic": {}
 }
