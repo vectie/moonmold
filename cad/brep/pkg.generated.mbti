@@ -25,11 +25,17 @@ pub fn rounded(String, Double, Double, Double, Double) -> Part raise
 
 pub fn sew(Array[InputFace]) -> Part raise
 
+pub fn sheet_section(@nurbs.Surface, Double) -> (Double, @nurbs.Curve) raise
+
+pub fn sheet_solid(String, Array[(@nurbs.Surface, @nurbs.Surface)]) -> Part raise
+
 pub fn sketch_cells(Array[(String, Curve)]) -> Array[Cell] raise
 
 pub fn spline_pad(String, @nurbs.Surface) -> Part raise
 
 pub fn sweep(String, Array[@solid.Vec], Array[@solid.Vec]) -> Part raise
+
+pub fn thicken(String, @nurbs.Surface, Double) -> Part raise
 
 // Errors
 

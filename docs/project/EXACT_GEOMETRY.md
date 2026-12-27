@@ -130,3 +130,24 @@ triangles carry no control-point identity.
   are outside this first solid operation. Refuse unsupported input
   before using a whole-patch integral. The native scene example is
   the authoring entry point at this stage.
+
+## v25 sheet operations
+
+The MoonBit kernel constructs a sheet by ruling compatible curves or
+filling four compatible polynomial boundaries with a Coons patch. A
+rectangular trim uses exact knot splits in u and v. A tangent strip
+extends an end. Matching replaces two rows to enforce the position
+and first derivative across a seam. A normal offset is exact for
+planar nets. For a monotone graph the transverse station query isolates
+the u parameter and returns the entire weighted section curve.
+
+A sheet remains open geometry until a solid operation succeeds.
+Native v3 `["Thicken", surface, distance]` measures positive thickness
+parallel to local Z. `["Sheets", [[lower, upper], ...]]` sews ordered
+pairs from low to high u. Verified positive differences in the control
+heights bound the separation everywhere on matching grids. Reject
+mismatched domains, open seams and crossed or collapsed material.
+Curved normal offsets and general nonrectangular trimming remain
+unsupported. The regression splits a curved sheet at x = 4 mm, sews
+both sides and checks closed topology, volume and STEP at 0.5, 2 and
+3 mm thickness. The direct and sewn variants agree in volume.

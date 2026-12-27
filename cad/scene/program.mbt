@@ -5,6 +5,8 @@
 priv enum Instruction {
   Sew(Array[@brep.InputFace])
   Roof(@nurbs.Surface)
+  Skins(Array[(@nurbs.Surface, @nurbs.Surface)])
+  Thickness(@nurbs.Surface, Double)
   Producer(String, Int32)
   EditFace(String, @brep.Reference, @brep.Edit, Int32)
   Lathe(Array[(String, @brep.Curve)], Double, Int32)
@@ -136,6 +138,8 @@ fn Program::lower(
   match form {
     Imported(faces) => p.emit(Sew(faces), site)
     SplinePad(s) => p.emit(Roof(s), site)
+    Sheets(pairs) => p.emit(Skins(pairs), site)
+    Thicken(s, h) => p.emit(Thickness(s, h), site)
     Direct(key, face, op, child) => {
       guard valid_id(key) &&
         !p.names.contains(key) &&

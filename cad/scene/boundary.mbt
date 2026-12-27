@@ -20,6 +20,8 @@ fn Instruction::exact(
   match op {
     Sew(faces) => @brep.sew(faces)
     Roof(s) => @brep.spline_pad("~", s)
+    Skins(pairs) => @brep.sheet_solid("~", pairs)
+    Thickness(s, h) => @brep.thicken("~", s, h)
     Producer(key, k) => get(k).scope(key)
     EditFace(key, face, op, k) => get(k).edit(key, face, op)
     Block(x, y, z) => @brep.block("~", x, y, z)

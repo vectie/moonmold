@@ -6,6 +6,8 @@ pub const PROTOCOL : String = "vectie.moonmold.native-scene.v1"
 priv enum Form {
   Imported(Array[@brep.InputFace])
   SplinePad(@nurbs.Surface)
+  Sheets(Array[(@nurbs.Surface, @nurbs.Surface)])
+  Thicken(@nurbs.Surface, Double)
   Box(Double, Double, Double)
   Feature(String, Form)
   Direct(String, @brep.Reference, @brep.Edit, Form)
@@ -95,7 +97,7 @@ fn Form::advanced(f : Form) -> Bool {
 ///|
 fn Form::analytic_form(f : Form) -> Bool {
   match f {
-    Imported(_) | SplinePad(_) => true
+    Imported(_) | SplinePad(_) | Sheets(_) | Thicken(_, _) => true
     Direct(_, _, _, _) | Feature(_, _) | Revolved(_, _, _) | Extrude(_, _) =>
       true
     Transform(_, child) | Move(_, child) => child.analytic_form()

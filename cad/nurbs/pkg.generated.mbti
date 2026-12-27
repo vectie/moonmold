@@ -13,7 +13,11 @@ pub fn bezier(Int32) -> Basis raise
 
 pub fn curve(Basis, Array[Pole]) -> Curve raise
 
+pub fn fill(Curve, Curve, Curve, Curve) -> Surface raise
+
 pub fn interpolate(Array[@solid.Vec]) -> (Curve, Array[Double]) raise
+
+pub fn ruled(Curve, Curve) -> Surface raise
 
 pub fn surface(Basis, Basis, Array[Array[Pole]]) -> Surface raise
 
@@ -73,10 +77,14 @@ pub struct Surface {
 }
 pub fn Surface::at(Self, Double, Double) -> Frame
 pub fn Surface::iso(Self, Double) -> Curve
+pub fn Surface::match_start(Self, Self) -> Self raise
 pub fn Surface::placed(Self, @solid.Frame) -> Self
+pub fn Surface::plane_offset(Self, Double) -> Self raise
 pub fn Surface::project(Self, @solid.Vec) -> (Double, Double)
 pub fn Surface::split(Self, Double) -> (Self, Self) raise
+pub fn Surface::tangent_strip(Self, Double) -> Self raise
 pub fn Surface::transpose(Self) -> Self
+pub fn Surface::trim(Self, Double, Double, Double, Double) -> Self raise
 pub fn Surface::validate(Self) -> Unit raise
 
 // Type aliases

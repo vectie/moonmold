@@ -82,25 +82,32 @@ fn check_spline_wire(s : @nurbs.Surface, patch : Patch) -> Unit raise {
 }
 
 ///|
-/// Close a spline roof to the XY datum. Monotone control rows and
-/// columns with separable weights certify a single-valued height field.
-pub fn spline_pad(id : String, s : @nurbs.Surface) -> Part raise {
+// Positive separable weights certify a single-valued height field.
+fn graph_grid(s : @nurbs.Surface) -> Unit raise {
   s.validate()
   let rows = s.net
   let a = rows[0][0]
   for i, row in rows {
     for j, p in row {
       let q = p.point
-      guard q.z > EPS &&
-        q.x == row[0].point.x &&
-        q.y == rows[0][j].point.y &&
+      guard (q.x - row[0].point.x).abs() <= EPS &&
+        (q.y - rows[0][j].point.y).abs() <= EPS &&
         (i == 0 || q.x > rows[i - 1][j].point.x + EPS) &&
         (j == 0 || q.y > row[j - 1].point.y + EPS) &&
         (p.weight * a.weight - row[0].weight * rows[0][j].weight).abs() <=
         1.0e-12 * p.weight * a.weight else {
-        fail("Expected ordered XY grid, positive heights and separable weights")
+        fail("Expected ordered XY grid and separable weights")
       }
     }
+  }
+}
+
+///|
+/// Close a spline roof to the XY datum.
+pub fn spline_pad(id : String, s : @nurbs.Surface) -> Part raise {
+  graph_grid(s)
+  guard s.net.all(row => row.all(p => p.point.z > EPS)) else {
+    fail("Roof crosses datum")
   }
   let wire = spline_wire(s)
   let floor = wire.map(c => {
