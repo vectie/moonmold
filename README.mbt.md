@@ -9,7 +9,8 @@
 > native CAD evidence, authority limits, and release gates.
 
 The [design compiler](docs/project/DESIGN_COMPILER.md) reuses unchanged
-geometry across edits. Try the [dimensioned sketch](fixtures/geometry/solved.design.json),
+geometry across edits. The [MoonBit boundary kernel](docs/project/BREP_KERNEL.md)
+tracks face, edge and vertex references through those edits. Try the [dimensioned sketch](fixtures/geometry/solved.design.json),
 [compare feature sizes](docs/EDITABLE_DESIGN.md#compare-sizes) or
 [export STEP and part drawings](docs/NATIVE_SCENE.md#analytic-exchange).
 

@@ -65,8 +65,12 @@ The pocket starts 4 mm below `g1.end`. Its start moves from 8 to
 sketch, including when sampled curves change the mesh. A curved edge's
 chord gives its direction. It does not identify a surviving boolean face.
 
-See the [geometry plan and limits](project/GENERAL_GEOMETRY_PLAN.md)
-and [native operations](NATIVE_SCENE.md#section-operations-in-v2).
+Download the editable scene for [native curve operations](NATIVE_SCENE.md#authored-curves-in-v3).
+The [exchange and history commands](NATIVE_SCENE.md#analytic-exchange)
+can compare two downloaded scenes. A boundary reference follows its
+generating feature within one occurrence. A changed or split support
+can require a new choice. Keep the saved design for the equations and
+review history. See the [geometry plan and limits](project/GENERAL_GEOMETRY_PLAN.md).
 MoonClaw plans retain their existing vocabulary. A profile can extend a
 planned part after review. Static force studies still require supported
 primitive geometry.
@@ -582,7 +586,7 @@ No Blender, simulation or manufacturing approval follows from these checks.
 
 | Input | Local scope | Recovery |
 |---|---|---|
-| Native scene v1 or v2 | Solid parameters, placements and camera renders | Keep the scene for materials, views and presentation-only artwork. |
+| Native scene v1–v3 | Solid parameters, placements and camera renders. V3 adds producer ids and authored trims. | Keep the scene for materials, views and presentation-only artwork. |
 | Building plan v1 | Box and cylinder dimensions and centres | Keep the plan for declared scale, provenance and unknowns. |
 | Native batch v1 | Parts, envelopes, frames, repeated occurrences, quantity and density | Keep the complete request. A standalone assembly lists unresolved definitions. |
 | Native shape v1 | Editable scalar dimensions and one local placement | Exporting the recipe alone omits placement. The CLI's legacy shape alias is also read when it has a part name. |

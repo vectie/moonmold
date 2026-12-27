@@ -38,28 +38,54 @@ moon run --target native --release cmd/native_cad -- exchange \
 - `model.step` contains named, placed solids in mm. A single product holds
   the engineering occurrences. It carries the result, without feature history,
   mates, colors or a parametric assembly tree.
-- `part-N.svg` shows each part in local XY and XZ with nominal dimensions
-  and through-hole coordinates. The views are for review. They do not define
-  tolerances, a scale for printing or a machining sequence.
-- `exchange.json` records source ids, frames, material names, analytical
-  volumes and drawing paths. The original bytes are in `model.scene.json`.
-  Presentation-only objects stay in the source and are excluded from exchange.
+- `part-N.brep.json` contains the oriented boundary and the incidence
+  references for occurrence N. The schema is `vectie.moonmold.brep.v1`.
+  STEP, the drawing and the boundary use the same placed geometry.
+- `part-N.svg` projects trim edges into world XY and XZ. Nominal bounds
+  and circular edge annotations are in mm. These are review views without
+  hidden-line removal, print scale, machining sequence or tolerances.
+- `exchange.json` (`vectie.moonmold.exchange.v2`) records object ids, materials,
+  boundary and drawing paths, volume, area, centroid and centroidal inertia at
+  unit density. The original bytes are in `model.scene.json`. Presentation-only
+  objects stay in the source and are excluded from exchange and history.
 
-The [compiler](project/DESIGN_COMPILER.md) accepts blocks, straight cylinders,
-positive axis-aligned rectangular section extrusions, right-handed placements
-and separated straight cylindrical through holes along local +Z. Holes must
-fit inside the perimeter. Circular surfaces come from cylinder diameters,
-independent of display segment counts. Tessellated volume can therefore differ
-from analytical volume. Never substitute one for the other in a study.
+The [MoonBit kernel](project/BREP_KERNEL.md) supports planar, cylindrical,
+conical, spherical, toroidal and profile extrusion surfaces. Its Boolean
+operators cover parallel curved profiles, polyhedral solids in different
+frames, full elliptic sections on convex stock and specified intersecting
+cylinders. A surface type alone does not imply every intersection is available.
+An unsupported live operation stops exchange before files are written.
 
-A live unsupported operation, such as a fillet, taper, blind cut or arbitrary
-loft, stops the exchange before files are written. Use the scene command for
-the ordinary digital review. Keep the editable journal for subsequent changes.
+For ordinary review, inspect each object's `geometry.kind` in
+`scene-manifest.json`. For `brep` the object volume and dimensions come from
+the boundary. `mesh_volume_mm3` describes the derived mesh at the chosen
+density. For `polygon`, `geometry.reason` identifies the unavailable boundary
+and only polygon measurements are available. Keep the editable journal for
+revisions. Neither form of measurement extends the study allowlist.
+
+### Persistent references
+
+Compare two saved scenes, including after a cold restart. For example, apply
+a change to a copy of the [kernel fixture](../fixtures/brep.scene.json), then run
+
+```sh
+moon run --target native --release cmd/native_cad -- history \
+  fixtures/brep.scene.json .tmp/revised.scene.json .tmp/history.json
+```
+
+The `vectie.moonmold.topology-history.v1` report pairs objects by occurrence
+id. Each compared object lists face, edge and vertex changes. The local
+`before` and `after` slots index the corresponding boundary tables of
+each export. Store the `reference` as a whole. Use `Body::catalog(id)` and
+`Catalog::resolve(reference)` on regeneration. An absent, merged or
+non-unique match requires a new choice. Anonymous secondary operands cannot
+be bound persistently. A new occurrence id denotes a different object.
 
 ## Source and representation boundaries
 
 `model.scene.json` retains the exact input to the CLI. Its schema is
-`vectie.moonmold.native-scene.v1` or `vectie.moonmold.native-scene.v2`.
+`vectie.moonmold.native-scene.v1`, `vectie.moonmold.native-scene.v2` or
+`vectie.moonmold.native-scene.v3`.
 Units are `mm` and the coordinate frame is
 `z-up-right-handed`. For example
 
@@ -107,6 +133,30 @@ uses the original zero-based object index. The final `scene-manifest.json`
 records object topology, volumes, assembly bounds, byte counts and CRCs.
 The building adapter adds `input-plan.json` and `native-evidence.json` with
 SHA-256 identities, input references and an explicit digital-only claim.
+
+## Authored curves in v3
+
+Version 3 adds three forms. Earlier editions reject them at any nesting
+depth. All coordinates, including control points and radius vectors, are
+XYZ objects. The [fixture](../fixtures/brep.scene.json) contains complete
+examples.
+
+| Tag | Arguments in order | Meaning |
+| --- | --- | --- |
+| Feature | Stable producer id, child | Scope a generating operation. Use distinct ids within one object and retain them across edits. |
+| Extrude | Ordered profile, height | Extrude an XY loop at Z = 0 along +Z. |
+| Revolved | Ordered profile, degrees, display sectors | Revolve a radius/height loop clockwise about Z. The supported meridians are lines and circular arcs generating spheres or ring tori. |
+
+Each profile entry is `[curve_id, curve]`. Use stable, unique ids and
+connect each endpoint to the next start, including the last to the first.
+The three forms of curve are `["Line", start, end]`,
+`["Arc", center, u, v, radians]` and
+`["Bezier", start, handle1, handle2, end]`. An authored arc sweeps from
+`center + u` towards `center + v` with perpendicular equal-length radius
+vectors and positive span below one turn. Split a circle into two arcs.
+Cubic handles are absolute. The scene compiler preserves curve ids through
+placement and clipping. Unsupported freeform operations remain explicit
+polygon targets.
 
 ## Section operations in v2
 

@@ -1,5 +1,30 @@
 # Working notes
 
+## Boundary kernel
+
+- [Plan and measured results](BREP_KERNEL.md). Preserve curve ids and authored
+  trims at the sketch boundary. Sampling loses producer and curve information.
+  Use native v3 for section histories and named feature tools.
+- Box uses its minimum corner. Rounded uses its XY centre. Rebase the latter
+  once in lowering. Check all four driven holes against the stock centroid
+  and analytic volume, including when display quality changes.
+- A ray at a semicircle seam can meet endpoints a few ulps apart. Classify
+  coincident endpoint heights consistently. When bridging several holes
+  the same vertex may occur twice on the stitched contour. Check the local
+  sector at the chosen visit as well as segment visibility.
+- Keep meridian and cap splits identical at a pole. Diagonalize conjugate
+  radii before writing elliptical STEP curves. Include interior extrema of
+  turned surfaces in world bounds.
+- A depth event on an inner wire must not renumber or split unchanged
+  exterior walls. Paired seams can meet exactly the same faces. Preserve
+  the full reference including its seam signatures. Check the cross-drill
+  fixture in both operand orders when changing intersection naming.
+- Build the release CLI before timed browser flows. Concurrent source edits
+  trigger recompilation and lock contention during preview.
+- In the large reference-path download test, the loopback server and
+  client share a busy event loop. Reusing an expired idle connection can
+  reset the next POST. Keep one request per socket in that fixture.
+
 ## Design compiler
 
 - [Architecture and checks](DESIGN_COMPILER.md). A sketch system uses v14.
@@ -15,7 +40,7 @@
   cannot serve a later preview.
 - Compare OpenCASCADE solid mass properties with analytic volume. A coarse
   tetrahedral mesh gives visibly different values for circular holes.
-  Keep the scene and STEP targets independent. A mesh cannot restore the
+  Share the boundary between scene and STEP targets. A mesh cannot restore the
   authored analytic curve or the released sketch dimensions.
 - The repository demo commands can report an idempotent no-op. Use fresh
   output directories to exercise the current native compiler.
@@ -24,7 +49,7 @@
 
 - [Walkthrough](../EDITABLE_DESIGN.md#draw-a-profile-solid) and
   [contract](GENERAL_GEOMETRY_PLAN.md). An unconstrained profile requires
-  at least v13. A profile scene uses native v2. Preserve the outer
+  at least v13. An authored profile scene uses native v3. Preserve the outer
   occurrence Move or Transform when checking a local cutting plane.
 - Keep the seed separate from the regenerated result. Rebuild after
   stock and mate drives. Copying the geometry record also copies its

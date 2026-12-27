@@ -65,9 +65,10 @@ flowchart TD
   D --> E[Versioned native scene]
   E --> F[Validated typed program and occurrence roots]
   F --> G[Live values, reuse and ordered solid operations]
-  G --> H[Topology, mesh volume, renders and review files]
-  F --> I[Eligible analytic boundaries]
-  I --> J[STEP, SVG and analytic volume]
+  G --> I[Shape IR and trimmed boundaries]
+  I --> H[Derived mesh, renders and review files]
+  G -->|Unavailable boundary with diagnostic| H
+  I --> J[References, history, STEP, SVG and mass properties]
   D --> K[Supported primitive study inputs]
   K --> L[Separate static study]
   H --> M{User decision}
@@ -92,9 +93,9 @@ Only the existing review flow commits a revision.
 | 3 | [Generation evaluation](../../cad/scene/compiler.mbt) relocates operands by value, retains roots and budgets intermediate retention at 100,000 faces. The adapter keeps at most one idle native process for 30 seconds, keyed by workspace and executable digest. Concurrent requests have separate channels. |
 | 4 | Object paths, layer ids, point axes and rule numbers localize failures. The native adapter returns ephemeral `compiler` counts. The section canvas exposes `data-sampled`, `data-lowered` and `data-placed` after success. Artifact bytes stay independent of session state. |
 | 5 | [Sketch solver](../../ui/rabbita-moonmold/browser/workbench_design_parametric/equations.mbt) propagates released offsets through directed dependencies. Analytic derivatives, orthogonalized rows and backtracking give a local solution and rank. An unresolved residual blocks preview. Browser tests cover redundant relations, conflict and recovery. |
-| 6 | [Analytic boundaries](../../cad/scene/boundary.mbt) represent planar ends with oriented rims and through holes. A live unsupported operation rejects the exchange. The mesh backend remains available independently. |
+| 6 | [Analytic boundaries](../../cad/scene/boundary.mbt) lower shared operations to the [boundary kernel](BREP_KERNEL.md). Shape identity excludes tessellation density. A live unsupported operation rejects the exchange. The mesh backend remains available independently. |
 | 7 | Identity placements fold away. A translated block cutter can disappear only after validating both operands and proving separation beyond weld tolerance. Root reachability discards unused instructions. A live shared result remains available to all occurrences. |
-| 8 | [STEP encoding](../../cad/scene/step.mbt) shares each edge between adjacent faces. [Exchange](../../cad/scene/exchange.mbt) writes local drawings alongside the placed solids. Existing static studies remain scoped to eligible box and cylinder occurrences, with source and revision bindings. |
+| 8 | [STEP encoding](../../cad/scene/step.mbt) shares each edge between adjacent faces. [Exchange](../../cad/scene/exchange.mbt) writes world projections alongside the placed solids. Existing static studies remain scoped to eligible box and cylinder occurrences, with source and revision bindings. |
 | 9 | [Draft comparison](../../ui/rabbita-moonmold/browser/workbench_design_parametric/alternatives.mbt) solves and builds each free-dimension option under the same feature rules for manual and assisted input. It ranks feasible samples and reports rejected ones. A choice still needs native review and explicit acceptance. |
 
 ### Work measured
@@ -114,7 +115,7 @@ The compiler holds one successful generation per session. A cold restart builds
 from source. No persistent cache, cross-workspace reuse or guessed equivalence
 between approximate coordinates is needed.
 
-### Verification
+### Verification at 782902c
 
 Root formatting, interfaces and checks passed. Tests passed on Wasm, Wasm GC
 and JS (60 each) and native (63). The nested JS module passed 116 tests,
@@ -159,8 +160,8 @@ MOONMOLD_ASSEMBLY_TRIAL=1 node --test --test-concurrency=1 tests/*-browser.test.
 The solver reports local degrees of freedom among explicitly released offsets.
 It does not establish uniqueness across disconnected solution branches.
 The feature comparison samples at most four values per chosen dimension.
-The exchange subset is limited to rectangular prisms, straight cylinders
-and separated axial through holes. No general surface intersection engine,
-arbitrary fillets, parametric STEP history or numerical study of a holed body
-is claimed. The [editing guide](../EDITABLE_DESIGN.md#solve-a-sketch) and
+The [kernel report](BREP_KERNEL.md) supersedes the initial exchange subset.
+Arbitrary surface intersections, general rolling-ball fillets, parametric
+STEP history and numerical study of a holed body remain outside the contract.
+The [editing guide](../EDITABLE_DESIGN.md#solve-a-sketch) and
 [exchange guide](../NATIVE_SCENE.md#analytic-exchange) specify the user contract.
