@@ -172,6 +172,22 @@ fn Section::solid(
         profile.iter().all(p => p.x >= 0) else {
         fail("Use nonnegative radii and a valid turn")
       }
+      if s.offset == 0 &&
+        trims.all(e => {
+          match e.1 {
+            Line(_, _) => true
+            Arc(o, x, _, _) =>
+              o.x.abs() < 1.0e-7 ||
+              o.x > (x.x * x.x + x.y * x.y).sqrt() + 1.0e-7
+            _ => false
+          }
+        }) {
+        return [
+          "Feature",
+          "g" + s.id.to_string(),
+          ["Revolved", Json(trims), Json(deg), Json(n)],
+        ]
+      }
       ["Revolve", Json(profile), Json(deg), Json(n)]
     }
     Rail(path) => {

@@ -79,17 +79,17 @@ fn Step::curve(s : Step, c : @brep.Curve) -> String {
   match c {
     Line(a, b) => s.line(a, b)
     Arc(o, x, y, _) => {
-      let pos = s.axis(o, x.cross(y).unit(), x.unit())
-      if (x.length() - y.length()).abs() < 1.0e-9 {
-        s.add("CIRCLE('',\{pos},\{step_real(x.length())})")
+      // Diagonalize conjugate radii. Trimming and oblique sections
+      // rotate the parameter origin away from the principal axes.
+      let theta = @math.atan2(2.0 * x.dot(y), x.dot(x) - y.dot(y)) / 2
+      let a = x.scale(@math.cos(theta)).add(y.scale(@math.sin(theta)))
+      let b = y.scale(@math.cos(theta)).sub(x.scale(@math.sin(theta)))
+      let pos = s.axis(o, x.cross(y).unit(), a.unit())
+      if (a.length() - b.length()).abs() < 1.0e-9 {
+        s.add("CIRCLE('',\{pos},\{step_real(a.length())})")
       } else {
-        let major = if x.length() >= y.length() {
-          pos
-        } else {
-          s.axis(o, x.cross(y).unit(), y.unit())
-        }
         s.add(
-          "ELLIPSE('',\{major},\{step_real(x.length().max(y.length()))},\{step_real(x.length().min(y.length()))})",
+          "ELLIPSE('',\{pos},\{step_real(a.length())},\{step_real(b.length())})",
         )
       }
     }

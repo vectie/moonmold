@@ -14,6 +14,8 @@ pub fn export_exchange(String, String) -> Unit raise
 
 pub fn export_factory(String, String) -> Unit raise
 
+pub fn export_history(String, String, String) -> Unit raise
+
 pub fn export_scene(String, String) -> Unit raise
 
 pub fn plan_factory(String) -> (@json.Json, @json.Json, Array[(String, String)]) raise

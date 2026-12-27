@@ -100,7 +100,9 @@ fn current_native(state : V) -> V {
   let mut index : V = v(0)
   let schema = if truthy(
       call(prop(request, "parts"), "some", [
-        v(fn(d : V) -> Bool { truthy(prop(d, "geometry")) }),
+        v(fn(d : V) -> Bool {
+          truthy(prop(d, "geometry")) || truthy(prop(d, "featureTree"))
+        }),
       ]),
     ) {
     v("vectie.moonmold.native-scene.v3")

@@ -124,8 +124,8 @@ async fn assembly_test(page : V, root : String, studio : V, ai : V) -> Unit {
     "Download file",
     root + "/assembly-manual.scene.json",
   )
-  assert_true(text(manual, "objects.1.shape.2.2.0.2.1") == "4")
-  assert_true(text(manual, "objects.5.shape.2.2.0.2.1") == "4")
+  assert_true(text(manual, "objects.1.shape.2.2.0.2.2.1") == "4")
+  assert_true(text(manual, "objects.5.shape.2.2.0.2.2.1") == "4")
   click(studio, "Resize +X")
   fill(studio, "Width", "140")
   click(studio, "Finish")

@@ -10,8 +10,11 @@ fn moved(x : Double, y : Double, z : Double, body : Json) -> Json {
 
 ///|
 fn prism(points : Array[(Double, Double)], height : Double) -> Json {
-  let ring = fn(z : Double) { Json(points.map(pt => xyz(pt.0, pt.1, z))) }
-  ["Loft", ring(0), ring(height)]
+  let trims = points.mapi((i, p) => {
+    let q = points[(i + 1) % points.length()]
+    ("edge" + i.to_string(), Trim::Line(vec(p.0, p.1, 0), vec(q.0, q.1, 0)))
+  })
+  ["Extrude", Json(trims), height]
 }
 
 ///|
@@ -89,13 +92,15 @@ fn profile_solid(profile : Profile, h : Double) -> Json {
     Rectangle(w, d) =>
       moved(-w / 2, -d / 2, 0, ["Box", Json(w), Json(d), Json(h)])
     Slot(w, d) => {
-      let pts = Array::makei(34, i => {
-        let a = @math.PI / 16 * (i % 17).to_double() +
-          (if i < 17 { -@math.PI / 2 } else { @math.PI / 2 })
-        let dx = if i < 17 { (w - d) / 2 } else { (d - w) / 2 }
-        (dx + d / 2 * @math.cos(a), d / 2 * @math.sin(a))
-      })
-      prism(pts, h)
+      let x = (w - d) / 2
+      let r = d / 2
+      let trims : Array[(String, Trim)] = [
+        ("lower", Line(vec(-x, -r, 0), vec(x, -r, 0))),
+        ("right", Arc(vec(x, 0, 0), vec(0, -r, 0), vec(r, 0, 0), @math.PI)),
+        ("upper", Line(vec(x, r, 0), vec(-x, r, 0))),
+        ("left", Arc(vec(-x, 0, 0), vec(0, r, 0), vec(-r, 0, 0), @math.PI)),
+      ]
+      ["Extrude", Json(trims), h]
     }
   }
 }
@@ -104,6 +109,7 @@ fn profile_solid(profile : Profile, h : Double) -> Json {
 // Local U,V are the next two world axes in cyclic order. On a negative
 // face reverse the depth interval instead of reflecting a right-handed frame.
 fn tool(
+  key : String,
   p : Plane,
   pos : Centre,
   profile : Profile,
@@ -125,7 +131,7 @@ fn tool(
   let height = amount + e
   let u = pos.u - (if p.circular { p.width / 2 } else { 0 })
   let v = pos.v - (if p.circular { p.height / 2 } else { 0 })
-  let solid = profile_solid(profile, height)
+  let solid : Json = ["Feature", key, profile_solid(profile, height)]
   if p.axis == 2 && (pos.angle == 0 || profile is Circle(_)) {
     return moved(u, v, start, solid)
   }
@@ -163,6 +169,7 @@ fn build(tree : Tree) -> Json raise {
     if !step.enabled {
       continue
     }
+    let key = "f" + step.id.to_string()
     match step.operation {
       Round(r) | Chamfer(r) => {
         guard size_ok(r) &&
@@ -180,7 +187,11 @@ fn build(tree : Tree) -> Json raise {
           fail("Place one shell before sketches")
         }
         shelled = true
-        solid = ["Cut", solid, [stock_form(base, corner, wall)]]
+        solid = [
+          "Cut",
+          solid,
+          [["Feature", key, stock_form(base, corner, wall)]],
+        ]
       }
       Through(s) | Extrude(s, _) | Pocket(s, _) => {
         shaped = true
@@ -198,7 +209,9 @@ fn build(tree : Tree) -> Json raise {
         let points = placements(p, s)
         count += points.length()
         guard count <= 128 else { fail("Too many patterned features") }
-        let tools = points.map(pos => tool(p, pos, s.profile, amount, pad))
+        let tools = points.mapi((i, pos) => {
+          tool(key + "." + i.to_string(), p, pos, s.profile, amount, pad)
+        })
         if pad {
           let parts = [solid]
           parts.append(tools)

@@ -6,6 +6,7 @@ fn Instruction::geometry_key(op : Instruction) -> Instruction {
   match op {
     Frustum(a, b, h, _) => Frustum(a, b, h, 0)
     RoundBox(a, b, h, r, _) => RoundBox(a, b, h, r, 0)
+    Lathe(p, a, _) => Lathe(p, a, 0)
     Turn(p, a, _) => Turn(p, a, 0)
     _ => op
   }
@@ -20,7 +21,11 @@ fn Instruction::exact(
     Producer(key, k) => get(k).scope(key)
     Block(x, y, z) => @brep.block("~", x, y, z)
     Frustum(a, b, h, _) => @brep.frustum("~", a / 2, b / 2, h)
-    RoundBox(x, y, z, r, _) => @brep.rounded("~", x, y, z, r)
+    RoundBox(x, y, z, r, _) =>
+      @brep.rounded("~", x, y, z, r).transform(
+        @solid.translation(@solid.v(-x / 2, -y / 2, 0)),
+      )
+    Lathe(profile, deg, _) => @brep.revolve("~", profile, deg)
     Profile(profile, h) => @brep.prism("~", profile, h)
     Ruled(a, b) => {
       // A polygon supplied as a polygon stays polygonal. A sampled source

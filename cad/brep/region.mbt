@@ -301,8 +301,24 @@ fn Stack::combine(a : Stack, other : Stack, op : Boolean) -> Stack raise {
 ///|
 pub fn Part::combine(a : Part, b : Part, op : Boolean) -> Part raise {
   match (a.form, b.form) {
-    (Layers(x), Layers(y)) => { form: Layers(x.combine(y, op)), }
-    _ => fail("Unsupported surface intersection")
+    (Layers(x), Layers(y)) if x.frame.z.cross(y.frame.z).length() < 1.0e-11 =>
+      { form: Layers(x.combine(y, op)), }
+    (_, Layers(y)) if a.body().slices(y.frame) is Some(stack) =>
+      { form: Layers(stack.combine(y, op)), }
+    (Layers(x), Layers(y)) if x.cylinder() is Some(_) && y.cylinder() is Some(_) =>
+      crossing(a.body(), b.body(), op, false)
+    (_, Layers(y)) if y.cylinder() is Some(r) => {
+      let stock = a.body()
+      if op == Cut &&
+        stock.faces.any(f => f.surface is Cylinder(_, _) && !f.positive) {
+        cross_drill(stock, y, r)
+      } else {
+        cylinder_boolean(stock, y, r, op)
+      }
+    }
+    (Layers(x), _) if op != Cut && x.cylinder() is Some(r) =>
+      cylinder_boolean(b.body(), x, r, op)
+    _ => planar_boolean(a.body(), b.body(), op)
   }
 }
 

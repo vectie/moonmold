@@ -173,7 +173,7 @@ async fn run(page : V, root : String, url : String) -> Unit {
     "Download file",
     root + "/plate.scene.json",
   )
-  assert_true(text(before, "objects.0.shape.2.2.0.2.1") == "4")
+  assert_true(text(before, "objects.0.shape.2.2.0.2.2.1") == "4")
   choose(studio, "Review file", "scene-manifest.json")
   let report = download(page, studio, "Download file", root + "/report.json")
   for key in ["boundary_edges", "nonmanifold_edges", "orientation_errors"] {

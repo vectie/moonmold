@@ -4,6 +4,7 @@
 #derive(Eq, Hash)
 priv enum Instruction {
   Producer(String, Int32)
+  Lathe(Array[(String, @brep.Curve)], Double, Int32)
   Profile(Array[(String, @brep.Curve)], Double)
   Block(Double, Double, Double)
   Frustum(Double, Double, Double, Int32)
@@ -136,6 +137,18 @@ fn Program::lower(
       p.names[key] = true
       let k = p.lower(child, site + "/" + key, depth + 1)
       p.emit(Producer(key, k), site)
+    }
+    Revolved(profile, deg, n) => {
+      guard deg >= 0.01 &&
+        deg <= 360 &&
+        n >= 1 &&
+        n <= 256 &&
+        deg <= 90 * n.to_double() &&
+        profile.length() <= 256 &&
+        profile.all(e => valid_id(e.0)) else {
+        fail(site + ": invalid revolution")
+      }
+      p.emit(Lathe(profile, deg, n), site)
     }
     Extrude(profile, h) => {
       guard size(h) &&

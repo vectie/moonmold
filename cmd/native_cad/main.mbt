@@ -41,9 +41,13 @@ async fn main {
     println(@batch.PROTOCOL)
     return
   }
+  if args is [_, "history", before, after, output] {
+    @scene.export_history(before, after, output)
+    return
+  }
   guard args is [_, command, input, output] else {
     fail(
-      "usage: moonmold-native-cad version | factory-version | factory JOB OUTPUT_DIR | scene-version | scene REQUEST OUTPUT_DIR | exchange REQUEST OUTPUT_DIR | batch REQUEST OUTPUT_DIR | verify REQUEST OUTPUT_DIR | verify-editable REQUEST OUTPUT_DIR | preview INPUT OUTPUT.json | recipe INPUT OUTPUT.3mf",
+      "usage: moonmold-native-cad version | factory-version | factory JOB OUTPUT_DIR | scene-version | scene REQUEST OUTPUT_DIR | history BEFORE AFTER OUTPUT.json | exchange REQUEST OUTPUT_DIR | batch REQUEST OUTPUT_DIR | verify REQUEST OUTPUT_DIR | verify-editable REQUEST OUTPUT_DIR | preview INPUT OUTPUT.json | recipe INPUT OUTPUT.3mf",
     )
   }
   match command {

@@ -99,43 +99,7 @@ fn Integral::strip(
         .scale(r / len)
       (f.origin.add(u.scale(r)), dp, u.sub(f.z.scale(m)).unit())
     }
-    Sphere(f, r) | Torus(f, r, _) => {
-      // Meridian arcs have constant longitude and zero swept area.
-      let (major, tube) = match s {
-        Torus(_, _, t) => (r, t)
-        _ => (0.0, r)
-      }
-      let delta = p.sub(f.origin)
-      let x = delta.dot(f.x)
-      let y = delta.dot(f.y)
-      let rho = (x * x + y * y).sqrt()
-      if rho < EPS {
-        return 0.0
-      }
-      let lon = (x * d.dot(f.y) - y * d.dot(f.x)) / (rho * rho)
-      if lon.abs() < 1.0e-14 {
-        return 0.0
-      }
-      let u = f.x.scale(x / rho).add(f.y.scale(y / rho))
-      let phi = @math.atan2(delta.dot(f.z), rho - major)
-      let mut area = 0.0
-      for j in 0..<6 {
-        for node in gl8 {
-          let a = phi * (j.to_double() + node.0) / 6
-          let n = u.scale(@math.cos(a)).add(f.z.scale(@math.sin(a)))
-          let weight = -w *
-            node.1 *
-            phi *
-            lon *
-            tube *
-            (major + tube * @math.cos(a)) /
-            6
-          acc.add(f.origin.add(u.scale(major)).add(n.scale(tube)), n, weight)
-          area += weight
-        }
-      }
-      return area
-    }
+    Sphere(_, _) | Torus(_, _, _) => return 0.0
   }
   let step = q.sub(p)
   let mut area = 0.0
@@ -190,6 +154,10 @@ fn Body::integrate(
   let mut area = 0.0
   for i in indices {
     let face = body.faces[i]
+    if face.surface is (Sphere(_, _) | Torus(_, _, _)) {
+      area += acc.revolved(body, face)
+      continue
+    }
     let mut a = 0.0
     for wire in face.loops {
       for u in wire {
@@ -319,4 +287,29 @@ pub fn Body::solids(b : Body) -> Array[Array[Int32]] raise {
     groups[owner].push(k)
   }
   groups
+}
+
+///|
+// Direct surface quadrature avoids branch cuts on a periodic meridian.
+fn Integral::revolved(acc : Integral, b : Body, face : Face) -> Double raise {
+  let wire = face.loops[0]
+  guard b.trim(wire[0]) is Arc(o, x, y, angle) else { fail("Missing parallel") }
+  let z = x.cross(y).unit()
+  let c = b.trim(wire[wire.length() - 1]).reverse()
+  let mut area = 0.0
+  for i in 0..<8 {
+    for t in gl8 {
+      let u = (i.to_double() + t.0) / 8
+      let p = c.at(u)
+      let n = z.cross(p.sub(o)).scale(angle).cross(c.derivative(u))
+      area += n.length() * t.1 / 8
+      for j in 0..<6 {
+        for w in gl8 {
+          let a = angle * (j.to_double() + w.0) / 6
+          acc.add(spin(p, o, z, a), spin(n, v(0, 0, 0), z, a), w.1 * t.1 / 48)
+        }
+      }
+    }
+  }
+  area
 }

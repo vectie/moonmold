@@ -10,7 +10,13 @@ test "fit requirements preserve useful space across changes and survive round tr
   let expected : Json = [
     "Cut",
     ["Box", 86, 56, 32],
-    [["Move", { "x": 2, "y": 2, "z": 2 }, ["Box", 82, 52, 32]]],
+    [
+      [
+        "Feature",
+        "f1",
+        ["Move", { "x": 2, "y": 2, "z": 2 }, ["Box", 82, 52, 32]],
+      ],
+    ],
   ]
   assert_eq(build(verified(decode(Json(t)))), expected)
   let wider = solve({ ..t, rules: [Fit(1, 100, 50, 30, 1)], })

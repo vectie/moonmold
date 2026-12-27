@@ -51,3 +51,41 @@ fn test_body(shape : Form) -> @solid.Solid raise {
   let root = p.lower(shape, "sample", 0)
   p.run([root], None).polygon(root)
 }
+
+///|
+test "v3 producer scopes, strict nested schemas and occurrence history" {
+  let scene =
+    #|{"schema":"vectie.moonmold.native-scene.v3","coordinate_frame":"z-up-right-handed","units":"mm",
+    #|"objects":[{"id":"piece","material":"grey","rgb":42,"presentation_only":false,"shape":["Feature","stock",["Box",12,8,3]]}],
+    #|"views":[{"name":"view","width":120,"height":120,"eye":{"x":1,"y":1,"z":1},"up":{"x":0,"y":0,"z":1},"hide":[]}]}
+  let first = decode_scene(scene)
+  for v in [".v1", ".v2"] {
+    assert_false(accepts(scene.replace_all(old=".v3", new=v)))
+  }
+  assert_false(accepts(scene.replace_all(old="Feature", new="Evaluate")))
+  let wider = decode_scene(scene.replace_all(old="12,8,3", new="16,8,3"))
+  let report = transitions(first, wider).stringify()
+  assert_true(report.contains("Modified") && report.contains("Preserved"))
+  let replaced = decode_scene(scene.replace_all(old="piece", new="copy"))
+  let changes = transitions(first, replaced).stringify()
+  assert_true(changes.contains("deleted") && changes.contains("generated"))
+  let twin = Feature("same", Box(10, 4, 2))
+  assert_true(
+    try {
+      ignore(compiled([Join([twin, twin])], None))
+      false
+    } catch {
+      e => e.to_string().contains("duplicate")
+    },
+  )
+  let anonymous = boundary_for(drill(4, 0)).catalog("legacy")
+  let key = anonymous.faces.filter(r => r.owners == [["~tool/barrel/0"]])[0]
+  assert_true(
+    try {
+      ignore(anonymous.resolve(key))
+      false
+    } catch {
+      e => e.to_string().contains("Anonymous")
+    },
+  )
+}

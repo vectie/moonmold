@@ -6,6 +6,7 @@ pub const PROTOCOL : String = "vectie.moonmold.native-scene.v1"
 priv enum Form {
   Box(Double, Double, Double)
   Feature(String, Form)
+  Revolved(Array[(String, @brep.Curve)], Double, Int32)
   Extrude(Array[(String, @brep.Curve)], Double)
   Cylinder(Double, Double, Double, Int32)
   Rounded(Double, Double, Double, Double, Int32)
@@ -91,7 +92,7 @@ fn Form::advanced(f : Form) -> Bool {
 ///|
 fn Form::analytic_form(f : Form) -> Bool {
   match f {
-    Feature(_, _) | Extrude(_, _) => true
+    Feature(_, _) | Revolved(_, _, _) | Extrude(_, _) => true
     Transform(_, child) | Move(_, child) => child.analytic_form()
     Join(parts) => parts.any(p => p.analytic_form())
     Cut(base, tools) =>

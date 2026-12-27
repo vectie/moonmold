@@ -207,7 +207,7 @@ async fn check_constraints(page : V, root : String, url : String) -> Unit {
     "Download file",
     root + "/linked.scene.json",
   )
-  assert_true(text(linked, "objects.0.shape.2.2.0.2.1") == "6")
+  assert_true(text(linked, "objects.0.shape.2.2.0.2.2.1") == "6")
   ignore(download(page, studio, "Save design", root + "/linked.design.json"))
   click(studio, "Features")
   choose(edit, "Driven by", "1.diameter")
@@ -236,7 +236,7 @@ async fn check_constraints(page : V, root : String, url : String) -> Unit {
     "Download file",
     root + "/driven.scene.json",
   )
-  assert_true(text(driven, "objects.0.shape.2.2.0.2.1") == "8")
+  assert_true(text(driven, "objects.0.shape.2.2.0.2.2.1") == "8")
   assert_true(text(driven, "objects.0.shape.2.2.0.1.y") == "40")
   ignore(download(page, studio, "Save design", root + "/driven.design.json"))
   click(studio, "Back")
@@ -300,8 +300,10 @@ async fn run(page : V, root : String, url : String) -> Unit {
   )
   choose(studio, "Review file", "scene-manifest.json")
   let report = download(page, studio, "Download file", root + "/report.json")
+  let pi = 3.141592653589793
+  let expected = (6000.0 - 16.0 * (4.0 - pi) - 4.0 * pi * 1.6 * 1.6) * 5
   assert_true(
-    (scalar(get(report, "objects.0"), "volume_mm3") - 29769.9).abs() < 0.1,
+    (scalar(get(report, "objects.0"), "volume_mm3") - expected).abs() < 1.0e-6,
   )
   for key in ["boundary_edges", "nonmanifold_edges", "orientation_errors"] {
     assert_true(scalar(get(report, "objects.0.topology"), key) == 0)
@@ -344,8 +346,8 @@ async fn run(page : V, root : String, url : String) -> Unit {
   click(studio, "Apply revision")
   choose(studio, "Review file", "model.scene.json")
   let pair = download(page, studio, "Download file", root + "/pair.scene.json")
-  assert_true(text(pair, "objects.0.shape.2.2.0.2.1") == "3.2")
-  assert_true(text(pair, "objects.1.shape.2.2.0.2.1") == "4")
+  assert_true(text(pair, "objects.0.shape.2.2.0.2.2.1") == "3.2")
+  assert_true(text(pair, "objects.1.shape.2.2.0.2.2.1") == "4")
   click(studio, "Features")
   click(edit, "Slot")
   click(edit, "Preview features")

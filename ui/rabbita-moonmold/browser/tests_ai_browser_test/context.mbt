@@ -51,8 +51,8 @@ async fn context_test(page : V, root : String, studio : V, ai : V) -> Unit {
   for i in 0..<4 {
     let hole = "objects.1.shape.2.1.2." + i.to_string()
     let post = "objects." + (i + 2).to_string()
-    assert_true(text(scene, hole + ".2.1") == "4")
-    assert_true(text(scene, post + ".shape.2.2.0.2.1") == "4")
+    assert_true(text(scene, hole + ".2.2.1") == "4")
+    assert_true(text(scene, post + ".shape.2.2.0.2.2.1") == "4")
     for axis in ["x", "y"] {
       assert_true(
         text(scene, hole + ".1." + axis) ==
@@ -69,7 +69,9 @@ async fn context_test(page : V, root : String, studio : V, ai : V) -> Unit {
   )
   // The 10 × 4 slot removes about 73 mm³ from exactly one 2 mm wall.
   let volume = scalar(get(report, "objects.0"), "volume_mm3")
-  assert_true((volume - 38679.03).abs() < 0.02)
+  let expected = 38752.0 - 2.0 * (24.0 + 4.0 * 3.141592653589793)
+  assert_true(text(report, "objects.0.geometry.kind") == "brep")
+  assert_true((volume - expected).abs() < 1.0e-6)
   assert_true(text(scene, "objects.0.shape.2.2.0.1.origin.x") == "-0.001")
   assert_true(text(scene, "objects.0.shape.2.2.0.1.origin.y") == "30")
   assert_true(text(scene, "objects.0.shape.2.2.0.1.origin.z") == "15")

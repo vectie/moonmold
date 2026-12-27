@@ -80,7 +80,14 @@ pub fn Compiler::build(
     meshes.push((mesh, obj.rgb))
     if !obj.presentation_only {
       parts.push((obj.id, obj.material, obj.rgb, mesh))
-      for p in mesh.vertices {
+      let limits = match engineering {
+        Ok((body, _)) => {
+          let (low, high) = body.bounds()
+          [low, high]
+        }
+        Err(_) => mesh.vertices
+      }
+      for p in limits {
         for k, v in [p.x, p.y, p.z] {
           lo[k] = Double::min(lo[k], v)
           hi[k] = Double::max(hi[k], v)

@@ -86,12 +86,22 @@ fn Catalog::matches(c : Catalog, key : Reference) -> Array[Int32] {
 /// Resolve only an unambiguous persistent name. A merged support may
 /// require a different engineering choice, even with one spatial match.
 pub fn Catalog::resolve(c : Catalog, key : Reference) -> Int32 raise {
+  guard key.stable() else {
+    fail("Anonymous operand. Assign a producer before binding")
+  }
   match c.matches(key) {
     [] => fail("Deleted or missing topology reference")
     [i] if key == c.entries(key.kind)[i] => i
     [_] => fail("Changed or merged topology reference. Rebind explicitly")
     _ => fail("Split or ambiguous topology reference. Rebind explicitly")
   }
+}
+
+///|
+fn Reference::stable(key : Reference) -> Bool {
+  key.owners.all(row => {
+    row.all(k => !k.has_prefix("~tool/") && !k.has_prefix("~member/"))
+  })
 }
 
 ///|
@@ -164,16 +174,29 @@ pub fn Body::history(
       if seen.contains(i) {
         continue
       }
-      let after = next.matches(key)
-      let before = if after is [j] {
-        old.matches(current[j])
-      } else {
-        old.matches(key)
-      }
-      for k in before {
-        seen[k] = true
+      // Group the connected component in the bipartite provenance graph.
+      // A merge followed by a split may involve several old and new faces.
+      let before = [i]
+      let after = []
+      seen[i] = true
+      let mut at = 0
+      while at < before.length() {
+        for j in next.matches(previous[before[at]]) {
+          if after.contains(j) {
+            continue
+          }
+          after.push(j)
+          for k in old.matches(current[j]) {
+            if !seen.contains(k) {
+              seen[k] = true
+              before.push(k)
+            }
+          }
+        }
+        at += 1
       }
       let change = match (before, after) {
+        _ if !key.stable() => Ambiguous
         (_, []) => Deleted
         ([p], [q]) if key == current[q] =>
           if a.same_entity(b, kind, p, q) {
@@ -185,8 +208,11 @@ pub fn Body::history(
           if key.owners.flatten().length() <
             current[after[0]].owners.flatten().length() {
             Merged
-          } else {
+          } else if key.owners.flatten().length() >
+            current[after[0]].owners.flatten().length() {
             Split
+          } else {
+            Ambiguous
           }
         ([_], _) => Split
         (_, [_]) => Merged

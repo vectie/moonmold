@@ -1,0 +1,297 @@
+{
+  "schema": "vectie.moonmold.native-scene.v3",
+  "coordinate_frame": "z-up-right-handed",
+  "units": "mm",
+  "objects": [
+    {
+      "id": "plate",
+      "material": "steel",
+      "rgb": 8299944,
+      "presentation_only": false,
+      "shape": [
+        "Cut",
+        [
+          "Feature",
+          "base",
+          [
+            "Box",
+            40,
+            40,
+            8
+          ]
+        ],
+        [
+          [
+            "Transform",
+            {
+              "origin": { "x": 12.5, "y": 20, "z": -8.990381056766578 },
+              "x": { "x": 0.8660254037844386, "y": 0, "z": -0.5 },
+              "y": { "x": 0, "y": 1, "z": 0 },
+              "z": { "x": 0.5, "y": 0, "z": 0.8660254037844386 }
+            },
+            [
+              "Feature",
+              "drill",
+              [
+                "Cylinder",
+                4,
+                4,
+                30,
+                48
+              ]
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "ball",
+      "material": "steel",
+      "rgb": 8299944,
+      "presentation_only": false,
+      "shape": [
+        "Move",
+        { "x": 52, "y": 10, "z": 4 },
+        [
+          "Feature",
+          "outer",
+          [
+            "Revolved",
+            [
+              [
+                "dome",
+                [
+                  "Arc",
+                  { "x": 0, "y": 0, "z": 0 },
+                  { "x": 0, "y": -4, "z": 0 },
+                  { "x": 4, "y": 0, "z": 0 },
+                  3.141592653589793
+                ]
+              ],
+              [
+                "axis",
+                [
+                  "Line",
+                  { "x": 0, "y": 4, "z": 0 },
+                  { "x": 0, "y": -4, "z": 0 }
+                ]
+              ]
+            ],
+            360,
+            48
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "ring",
+      "material": "steel",
+      "rgb": 8299944,
+      "presentation_only": false,
+      "shape": [
+        "Move",
+        { "x": 55, "y": 28, "z": 3 },
+        [
+          "Feature",
+          "sweep",
+          [
+            "Revolved",
+            [
+              [
+                "upper",
+                [
+                  "Arc",
+                  { "x": 7, "y": 0, "z": 0 },
+                  { "x": 2, "y": 0, "z": 0 },
+                  { "x": 0, "y": 2, "z": 0 },
+                  3.141592653589793
+                ]
+              ],
+              [
+                "lower",
+                [
+                  "Arc",
+                  { "x": 7, "y": 0, "z": 0 },
+                  { "x": -2, "y": 0, "z": 0 },
+                  { "x": 0, "y": -2, "z": 0 },
+                  3.141592653589793
+                ]
+              ]
+            ],
+            360,
+            48
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "void",
+      "material": "steel",
+      "rgb": 8299944,
+      "presentation_only": false,
+      "shape": [
+        "Move",
+        { "x": 70, "y": 0, "z": 0 },
+        [
+          "Cut",
+          [
+            "Feature",
+            "blank",
+            [
+              "Box",
+              10,
+              10,
+              10
+            ]
+          ],
+          [
+            [
+              "Move",
+              { "x": 5, "y": 5, "z": 2 },
+              [
+                "Feature",
+                "pocket",
+                [
+                  "Cylinder",
+                  4,
+                  4,
+                  6,
+                  32
+                ]
+              ]
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "spline",
+      "material": "steel",
+      "rgb": 8299944,
+      "presentation_only": false,
+      "shape": [
+        "Move",
+        { "x": 70, "y": 20, "z": 0 },
+        [
+          "Feature",
+          "block",
+          [
+            "Extrude",
+            [
+              [
+                "base",
+                [
+                  "Line",
+                  { "x": 0, "y": 0, "z": 0 },
+                  { "x": 10, "y": 0, "z": 0 }
+                ]
+              ],
+              [
+                "side",
+                [
+                  "Line",
+                  { "x": 10, "y": 0, "z": 0 },
+                  { "x": 10, "y": 8, "z": 0 }
+                ]
+              ],
+              [
+                "crown",
+                [
+                  "Bezier",
+                  { "x": 10, "y": 8, "z": 0 },
+                  { "x": 9, "y": 12, "z": 0 },
+                  { "x": 1, "y": 12, "z": 0 },
+                  { "x": 0, "y": 8, "z": 0 }
+                ]
+              ],
+              [
+                "end",
+                [
+                  "Line",
+                  { "x": 0, "y": 8, "z": 0 },
+                  { "x": 0, "y": 0, "z": 0 }
+                ]
+              ]
+            ],
+            5
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "slot",
+      "material": "steel",
+      "rgb": 8299944,
+      "presentation_only": false,
+      "shape": [
+        "Move",
+        { "x": 90, "y": 0, "z": 0 },
+        [
+          "Cut",
+          [
+            "Feature",
+            "solid",
+            [
+              "Box",
+              40,
+              40,
+              8
+            ]
+          ],
+          [
+            [
+              "Transform",
+              {
+                "origin": { "x": 12.5, "y": 20, "z": -8.990381056766578 },
+                "x": { "x": 0.8660254037844386, "y": 0, "z": -0.5 },
+                "y": { "x": 0, "y": 1, "z": 0 },
+                "z": { "x": 0.5, "y": 0, "z": 0.8660254037844386 }
+              },
+              [
+                "Feature",
+                "broach",
+                [
+                  "Move",
+                  { "x": -2, "y": -2, "z": 0 },
+                  [
+                    "Box",
+                    4,
+                    4,
+                    30
+                  ]
+                ]
+              ]
+            ]
+          ]
+        ]
+      ]
+    },
+    {
+      "id": "cross",
+      "material": "steel",
+      "rgb": 8299944,
+      "presentation_only": false,
+      "shape": ["Move", { "x": 145, "y": 0, "z": 0 }, [
+        "Cut", ["Feature", "base", ["Box", 20, 20, 20]], [
+          ["Move", { "x": 10, "y": 10, "z": -10 }, ["Feature", "axial", ["Cylinder", 4, 4, 40, 48]]],
+          ["Transform", {
+            "origin": { "x": -10, "y": 10, "z": 10 },
+            "x": { "x": 0, "y": 0, "z": -1 },
+            "y": { "x": 0, "y": 1, "z": 0 },
+            "z": { "x": 1, "y": 0, "z": 0 }
+          }, ["Feature", "side", ["Cylinder", 4, 4, 40, 48]]]
+        ]
+      ]]
+    }
+  ],
+  "views": [
+    {
+      "name": "hero",
+      "width": 720,
+      "height": 360,
+      "eye": { "x": 1, "y": -1, "z": 1 },
+      "up": { "x": 0, "y": 0, "z": 1 },
+      "hide": []
+    }
+  ]
+}

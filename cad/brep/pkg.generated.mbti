@@ -14,6 +14,8 @@ pub fn frustum(String, Double, Double, Double) -> Part raise
 
 pub fn prism(String, Array[(String, Curve)], Double) -> Part raise
 
+pub fn revolve(String, Array[(String, Curve)], Double) -> Part raise
+
 pub fn rounded(String, Double, Double, Double, Double) -> Part raise
 
 // Errors
@@ -26,15 +28,16 @@ pub struct Body {
   faces : Array[Face]
   shells : Array[Array[Int32]]
 }
+pub fn Body::bounds(Self) -> (@solid.Vec, @solid.Vec)
 pub fn Body::catalog(Self, String) -> Catalog
 pub fn Body::history(Self, Self, String) -> Array[Evolution]
 pub fn Body::mesh(Self, density? : Int32) -> @solid.Mesh raise
 pub fn Body::properties(Self) -> Properties raise
 pub fn Body::solids(Self) -> Array[Array[Int32]] raise
 pub fn Body::transform(Self, @solid.Frame) -> Self raise
-pub fn Body::trim_bounds(Self) -> (@solid.Vec, @solid.Vec)
 pub fn Body::validate(Self) -> Unit raise
 
+#derive(Eq)
 pub(all) enum Boolean {
   Join
   Cut

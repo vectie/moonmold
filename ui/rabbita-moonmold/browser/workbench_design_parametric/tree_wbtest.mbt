@@ -32,9 +32,14 @@ test "four constrained holes move with stock and rounded stock keeps the box cor
     assert_eq(cuts.length(), 4)
     for i, pos in [(5.0, 5.0), (w - 5, 5.0), (5.0, 55.0), (w - 5, 55.0)] {
       guard cuts[i]
-        is [String("Move"), origin, [String("Cylinder"), _, _, _, _]] else {
+        is [
+          String("Move"),
+          origin,
+          [String("Feature"), String(key), [String("Cylinder"), _, _, _, _]],
+        ] else {
         fail("hole")
       }
+      assert_eq(key, "f2." + i.to_string())
       let coords : Map[String, Double] = @json.from_json(origin)
       assert_eq(coords["x"], pos.0)
       assert_eq(coords["y"], pos.1)
@@ -97,6 +102,7 @@ test "plane and pattern positions, pad and pocket, shell and bevel" {
   t.steps[0] = { ..t.steps[0], operation: op, }
   t.steps[1] = { ..t.steps[1], operation: Shell(2), }
   assert_true(
-    build(t) is [String("Cut"), [String("Move"), _, [String("Loft"), _, _]], _],
+    build(t)
+    is [String("Cut"), [String("Move"), _, [String("Extrude"), _, _]], _],
   )
 }

@@ -31,6 +31,10 @@ fn Instruction::execute(
 ) -> @solid.Solid raise {
   match op {
     Producer(_, a) => get(a)
+    Lathe(profile, deg, n) =>
+      @solid.from_boundary(
+        @brep.revolve("~", profile, deg).body().mesh(density=n.max(4)),
+      )
     Profile(profile, h) =>
       @solid.from_boundary(@brep.prism("~", profile, h).body().mesh())
     Block(w, d, h) => @solid.box(w, d, h)
@@ -81,6 +85,7 @@ fn Program::run(
     match op {
       Frustum(_, _, _, n) | RoundBox(_, _, _, _, n) | Turn(_, _, n) =>
         density[id] = n
+      Lathe(_, _, n) => density[id] = n.max(4)
       Profile(_, _) => density[id] = 48
       _ => ()
     }
@@ -164,22 +169,27 @@ fn Generation::surface(
   if g.surfaces.get(id) is Some(hit) {
     return hit
   }
-  let surface = try {
+  let result = try {
     let boundary = g.exact.boundary(i)
-    let metrics = boundary.properties()
-    let mesh = boundary.mesh(
-      density=if g.density[id] == 0 { 48 } else { g.density[id] },
-    )
-    Surface::{
-      mesh,
-      repairs: 0,
-      span: 0,
-      volume: metrics.volume_mm3,
-      topology: mesh.topology(),
-      engineering: Ok((boundary, metrics)),
-    }
+    Ok((boundary, boundary.properties()))
   } catch {
-    err => {
+    err => Err(detail(err))
+  }
+  let surface = match result {
+    Ok((boundary, metrics)) => {
+      let mesh = boundary.mesh(
+        density=if g.density[id] == 0 { 48 } else { g.density[id] },
+      )
+      Surface::{
+        mesh,
+        repairs: 0,
+        span: 0,
+        volume: metrics.volume_mm3,
+        topology: mesh.topology(),
+        engineering: Ok((boundary, metrics)),
+      }
+    }
+    Err(reason) => {
       let body = g.polygon(id)
       guard !body.faces.is_empty() else { fail("empty object: " + name) }
       let (mesh, repairs, span) = body.compact_mesh().seal_numerical_gaps()
@@ -192,7 +202,7 @@ fn Generation::surface(
         topology.nonmanifold_edges == 0 else {
         fail("invalid solid " + name + " " + Json(topology).stringify())
       }
-      { mesh, repairs, span, topology, volume, engineering: Err(detail(err)), }
+      { mesh, repairs, span, topology, volume, engineering: Err(reason), }
     }
   }
   g.surfaces[id] = surface

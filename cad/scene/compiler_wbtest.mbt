@@ -155,3 +155,48 @@ test "analytic generation ignores quality, resolves scoped repeats, and matches 
   }
   same_outputs(b, [part("B", 128, 5), part("A", 128, 5)])
 }
+
+///|
+test "named cutter references survive insertion, CSE, regeneration and cold reorder" {
+  fn cutter(name : String, x : Double, d : Double, n : Int32) -> Form {
+    Move(@solid.v(x, 10, -1), Feature(name, Cylinder(d, d, 8, n)))
+  }
+  let blank : Form = Feature("stock", Box(50, 20, 6))
+  let a = cutter("one", 8, 4, 16)
+  let b = cutter("two", 24, 4, 16)
+  let first = compiled([Cut(blank, [a, b])], None)
+  let old = first.exact.boundary(0)
+  let refs = old.catalog("bracket")
+  let key = refs.faces.filter(k => k.owners == [["one/barrel/0"]])[0]
+  let edge = refs.edges.filter(k => {
+      k.owners.contains(["one/barrel/0"]) && k.owners.contains(["stock/top"])
+    })[0]
+  let scene = [
+    Cut(blank, [b, cutter("three", 40, 4, 32), cutter("one", 8, 6, 48)]),
+  ]
+  let warm = compiled(scene, Some(first))
+  same_outputs(warm, scene)
+  let next = compiled(scene, None).exact.boundary(0)
+  let catalog = next.catalog("bracket")
+  assert_eq(next.faces[catalog.resolve(key)].sources, ["one/barrel/0"])
+  let i = catalog.resolve(edge)
+  assert_true(
+    (next.edges[i].curve.at(0).sub(@solid.v(8, 10, 6)).length() - 3).abs() <
+    1.0e-7,
+  )
+  assert_true(
+    old
+    .history(next, "bracket")
+    .any(e => e.reference == key && e.change == Modified),
+  )
+  let no_hole = compiled([Cut(blank, [b])], Some(warm)).exact.boundary(0)
+  assert_true(
+    old
+    .history(no_hole, "bracket")
+    .any(e => e.reference == key && e.change == Deleted),
+  )
+  let low = compiled([Cut(blank, [a, b])], Some(first))
+  let high = compiled([Cut(blank, [cutter("one", 8, 4, 128), b])], Some(low))
+  assert_eq(high.exact.executed, 0)
+  assert_eq(Json(high.exact.boundary(0)), Json(old))
+}

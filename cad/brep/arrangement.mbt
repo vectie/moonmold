@@ -27,7 +27,8 @@ fn unique(keys : Array[String]) -> Array[String] {
 fn Curve::angle_at(c : Curve, p : Vec) -> Double {
   guard c is Arc(o, x, y, span) else { return -1 }
   let d = p.sub(o)
-  let theta = @math.atan2(d.dot(y) / y.dot(y), d.dot(x) / x.dot(x))
+  let z = x.cross(y)
+  let theta = @math.atan2(x.cross(d).dot(z), d.cross(y).dot(z))
   (if theta < -1.0e-12 { theta + 2 * @math.PI } else { theta }) / span
 }
 
@@ -149,13 +150,21 @@ fn inside(sides : Array[Side], p : Vec) -> Bool {
       let b = ts[i]
       let left = c.at(a)
       let right = c.at(b)
-      if (left.y > p.y) == (right.y > p.y) {
+      // Shared endpoints may differ by a few ulps after rotating a
+      // semicircle. Count a ray through a joined vertex exactly once.
+      if (left.y - p.y > EPS) == (right.y - p.y > EPS) {
         continue
       }
       if left.x.max(right.x) < p.x && c is Line(_, _) {
         continue
       }
-      let t = c.root(a, b, v(0, 1, 0), p.y)
+      let t = if (left.y - p.y).abs() <= EPS {
+        a
+      } else if (right.y - p.y).abs() <= EPS {
+        b
+      } else {
+        c.root(a, b, v(0, 1, 0), p.y)
+      }
       if c.at(t).x > p.x {
         odd = !odd
       }
@@ -293,6 +302,7 @@ fn split_at(sides : Array[Side], points : Array[Vec]) -> Array[Side] {
 }
 
 ///|
+#derive(Eq)
 pub(all) enum Boolean {
   Join
   Cut
@@ -349,16 +359,46 @@ fn overlay(a : Array[Side], b : Array[Side], op : Boolean) -> Array[Side] {
 }
 
 ///|
-/// Axis-aligned bounds include all coordinate extrema of the trim curves.
-pub fn Body::trim_bounds(b : Body) -> (Vec, Vec) {
+
+///|
+/// World bounds of the trimmed faces, independent of display resolution.
+pub fn Body::bounds(b : Body) -> (Vec, Vec) {
   let lo = [1.0e40, 1.0e40, 1.0e40]
   let hi = [-1.0e40, -1.0e40, -1.0e40]
-  for edge in b.edges {
-    for i, d in [v(1, 0, 0), v(0, 1, 0), v(0, 0, 1)] {
-      for t in edge.curve.extrema(d) {
-        let x = edge.curve.at(t).dot(d)
+  for i, d in [v(1, 0, 0), v(0, 1, 0), v(0, 0, 1)] {
+    fn extend_bounds(c : Curve) {
+      for t in c.extrema(d) {
+        let x = c.at(t).dot(d)
         lo[i] = lo[i].min(x)
         hi[i] = hi[i].max(x)
+      }
+    }
+    for edge in b.edges {
+      extend_bounds(edge.curve)
+    }
+    // Ruled faces reach extrema on their trims. A turned arc can also
+    // reach an extremum on an interior meridian parallel to the query.
+    for face in b.faces {
+      guard face.surface is (Sphere(_, _) | Torus(_, _, _)) else { continue }
+      let w = face.loops[0]
+      guard b.trim(w[0]) is Arc(o, x, y, s) else { continue }
+      let z = x.cross(y).unit()
+      let angle = @math.atan2(d.dot(y), d.dot(x))
+      let meridian = b.trim(w[w.length() - 1])
+      for j in 0..<=2 {
+        let t = angle + j.to_double() * @math.PI
+        if t > 0 && t < s {
+          fn rotate(v0 : Vec) {
+            spin(v0, v(0, 0, 0), z, t)
+          }
+          let frame : Frame = {
+            origin: o.sub(rotate(o)),
+            x: rotate(v(1, 0, 0)),
+            y: rotate(v(0, 1, 0)),
+            z: rotate(v(0, 0, 1)),
+          }
+          extend_bounds(meridian.placed(frame))
+        }
       }
     }
   }

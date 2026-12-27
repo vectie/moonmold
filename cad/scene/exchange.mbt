@@ -2,7 +2,7 @@
 // Review projections show actual trim edges. All annotations refer to
 // world coordinates, including translated components.
 fn drawing(b : @brep.Body, id : String) -> String {
-  let (low, high) = b.trim_bounds()
+  let (low, high) = b.bounds()
   let span = high.sub(low)
   let scale = (480.0 / span.x).min(440.0 / (span.y + span.z))
   let rows = [
@@ -36,6 +36,8 @@ fn drawing(b : @brep.Body, id : String) -> String {
     }
     if c is Arc(o, x, y, a) &&
       (a - @math.PI).abs() < 1.0e-8 &&
+      (x.length() - y.length()).abs() < 1.0e-9 &&
+      x.dot(y).abs() < 1.0e-9 &&
       x.z.abs() < 1.0e-8 &&
       y.z.abs() < 1.0e-8 {
       let text = "Ø\{2.0*x.length()}   X \{o.x}   Y \{o.y}"

@@ -23,13 +23,10 @@ fn extruded(id : String, sides : Array[Side], height : Double) -> Part raise {
 }
 
 ///|
-/// Extrude a closed analytic profile. Curve ids belong to the sketch,
-/// so a vertex insertion does not renumber unrelated walls.
-pub fn prism(
+fn profile_sides(
   id : String,
   profile : Array[(String, Curve)],
-  height : Double,
-) -> Part raise {
+) -> Array[Side] raise {
   guard profile.length() >= 2 && profile.length() <= 512 else {
     fail("Invalid profile size")
   }
@@ -67,15 +64,22 @@ pub fn prism(
   }
   let area = winding(sides)
   guard area.abs() > EPS * EPS else { fail("Profile has no area") }
-  extruded(
-    id,
-    if area > 0 {
-      sides
-    } else {
-      sides.rev().map(e => e.reverse())
-    },
-    height,
-  )
+  if area > 0 {
+    sides
+  } else {
+    sides.rev().map(e => e.reverse())
+  }
+}
+
+///|
+/// Extrude a closed analytic profile. Curve ids belong to the sketch,
+/// so a vertex insertion does not renumber unrelated walls.
+pub fn prism(
+  id : String,
+  profile : Array[(String, Curve)],
+  height : Double,
+) -> Part raise {
+  extruded(id, profile_sides(id, profile), height)
 }
 
 ///|

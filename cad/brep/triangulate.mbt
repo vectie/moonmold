@@ -51,6 +51,23 @@ fn bridge(
     }
     odd
   }
+  // A previous bridge visits its endpoints twice. Test the sector of
+  // this particular visit, or another hole may be spliced into the
+  // wrong side of the slit even though its midpoint is in material.
+  fn sector(ring : Array[Int32], i : Int32, other : Int32) -> Bool {
+    let n = ring.length()
+    let p = vertices[ring[(i + n - 1) % n]]
+    let q = vertices[ring[i]]
+    let r = vertices[ring[(i + 1) % n]]
+    let d = vertices[other]
+    let left = turn(p, q, d, normal) > 1.0e-12
+    let right = turn(q, r, d, normal) > 1.0e-12
+    if turn(p, q, r, normal) >= 0 {
+      left && right
+    } else {
+      left || right
+    }
+  }
   for k in 1..<rings.length() {
     let hole = rings[k]
     let mut a = -1
@@ -59,7 +76,10 @@ fn bridge(
     for i, m in outer {
       for j, n in hole {
         let d = vertices[m].sub(vertices[n]).length()
-        if d < best && visible(m, n) {
+        if d < best &&
+          sector(outer, i, n) &&
+          sector(hole, j, m) &&
+          visible(m, n) {
           best = d
           a = i
           b = j
@@ -181,17 +201,66 @@ pub fn Body::mesh(b : Body, density~ : Int32 = 48) -> @solid.Mesh raise {
         )
       }
       _ => {
-        guard face.loops is [[a, _, c, _]] else {
+        if face.loops is [[a, b]] && face.surface is Cylinder(_, _) {
+          let low = path(a)
+          let high = path(b).rev()
+          guard low.length() == high.length() else {
+            fail("Unequal intersection arc divisions")
+          }
+          for j in 1..<low.length() {
+            if low[j] != high[j] {
+              faces.push((low[j - 1], low[j], high[j]))
+            }
+            if low[j - 1] != high[j - 1] {
+              faces.push((low[j - 1], high[j], high[j - 1]))
+            }
+          }
+          continue
+        }
+        guard face.loops is [wire] && (wire.length() == 3 || wire.length() == 4) else {
           fail("Unsupported surface mesh trim")
         }
-        let lo = path(a)
-        let hi = path(c).rev()
-        guard lo.length() == hi.length() else {
+        let lo = path(wire[0])
+        let right = path(wire[1])
+        let left = path(wire[wire.length() - 1]).rev()
+        let hi = if wire.length() == 4 {
+          path(wire[2]).rev()
+        } else {
+          Array::make(lo.length(), left[left.length() - 1])
+        }
+        guard lo.length() == hi.length() && left.length() == right.length() else {
           fail("Mismatched surface rails")
         }
-        for i in 1..<lo.length() {
-          faces.push((lo[i - 1], lo[i], hi[i]))
-          faces.push((lo[i - 1], hi[i], hi[i - 1]))
+        let mut prev = lo
+        for j in 1..<left.length() {
+          let row = if j == left.length() - 1 {
+            hi
+          } else {
+            guard b.trim(wire[0]) is Arc(o, x, y, angle) else {
+              fail("Missing parallel")
+            }
+            let result = [left[j]]
+            for i in 1..<(lo.length() - 1) {
+              result.push(vertices.length())
+              vertices.push(
+                spin(
+                  vertices[left[j]],
+                  o,
+                  x.cross(y).unit(),
+                  angle * i.to_double() / (lo.length() - 1).to_double(),
+                ),
+              )
+            }
+            result.push(right[j])
+            result
+          }
+          for i in 1..<lo.length() {
+            faces.push((prev[i - 1], prev[i], row[i]))
+            if row[i] != row[i - 1] {
+              faces.push((prev[i - 1], row[i], row[i - 1]))
+            }
+          }
+          prev = row
         }
       }
     }
