@@ -2,6 +2,14 @@
 
 ## Exact geometry
 
+- For a [slot tangent to a roof intersection](../../cad/scene/recut_wbtest.mbt),
+  project both fitted endpoints onto the original wall before
+  restricting the two heights. A plane offset of about 2 × 10⁻¹³ mm
+  lost the double root. Open CASCADE accepted the STEP file but
+  the rewrite exposed a missing vertex on readback. Check both
+  directions. At a shared rim endpoint use the same vertex for
+  both ray crossings or a last-bit mismatch can invert containment.
+
 - A fitted intersection can move its midpoint or change its cubic
   spans while a selected point stays on it. Compare the tangent at
   the saved point on the two supports. Keep the midpoint frame for

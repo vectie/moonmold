@@ -8,6 +8,8 @@
 
 打开[部分重叠的凸台](fixtures/geometry/overlap.design.json)，编辑第二个曲线网格，选择「检查曲面接触」。将 X1 Y2 从 10 改为 9.5 mm，再次检查，观察边界上的接触点如何变成一段弧线。
 
+打开[带斜槽的零件](fixtures/geometry/recut.design.json)，选择「编辑轮廓」→「g3 · 拉伸」→「工作平面」。将「平移 X」从 19 改为 26 mm，预览实体并应用修订。斜槽移出两片曲面的交线，方孔保持原位。
+
 原生示例包括沿空间曲线生成的[五截面手柄](fixtures/kernel/grip.scene.json)、由六片曲面缝合的[弯环段](fixtures/kernel/sector.scene.json)，以及保留裁剪前母面的[加厚面片](fixtures/kernel/sheet-skin.scene.json)。详见[构造路线与验证记录](docs/project/FREEFORM_TO_DELIVERY.md)。
 
 在[加权曲面裁剪样例](fixtures/kernel/trimmed-crown.scene.json)里修改盒子的高度，观察封闭交线和保留体积的变化。[双曲面相减样例](fixtures/kernel/trimmed-pair.scene.json)展示同一条交线在两侧不同的 UV 坐标。参阅[求交、裁剪与 STEP 验证](docs/project/FREEFORM_TRIMMING.md)。

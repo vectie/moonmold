@@ -89,6 +89,8 @@ fn occupied(domains : Array[Domain], p : Vec, span : Double) -> Bool raise {
 
 ///|
 priv struct Arrangement {
+  body : Body
+  shared : Array[SharedPlane?]
   domains : Array[Domain]
   boxes : Array[Limits]
   cuts : Array[Array[Curve]]
@@ -99,6 +101,8 @@ priv struct Arrangement {
 fn Arrangement::new(b : Body) -> Arrangement {
   let patches = b.patches()
   {
+    body: b,
+    shared: patches.map(_ => None),
     domains: patches.map(p => p.domain()),
     boxes: patches.map(p => p.limits()),
     cuts: patches.map(_ => []),
@@ -134,6 +138,96 @@ fn Domain::accepts(d : Domain, p : Vec, t : Vec, flip : Bool) -> Bool {
 }
 
 ///|
+// Supporting faces with a common outward normal enclose material on
+// the same side. Their trims form a planar overlay. Intersecting the
+// other face pairs supplies its crossings, including through holes.
+priv struct SharedPlane {
+  domain : Domain
+  edges : Array[Curve]
+  producers : Array[Domain]
+}
+
+///|
+fn Arrangement::supports(a : Arrangement, p : Vec, n : Vec) -> Bool {
+  for i, box in a.boxes {
+    let size = box.high.sub(box.low)
+    let high = box.low.sub(p).dot(n) +
+      size.x * n.x.max(0) +
+      size.y * n.y.max(0) +
+      size.z * n.z.max(0)
+    if high <= EPS {
+      continue
+    }
+    let patch = a.domains[i].patch
+    match patch.surface {
+      Spline(s) =>
+        if s.net.any(row => row.any(x => x.point.sub(p).dot(n) > EPS)) {
+          return false
+        }
+      Plane(_, _) | Extrusion(_, _) | Cylinder(_, _) | Cone(_, _, _) =>
+        for c in patch.loops[0] {
+          if c.extrema(n).any(t => c.at(t).sub(p).dot(n) > EPS) {
+            return false
+          }
+        }
+      _ => return false
+    }
+  }
+  true
+}
+
+///|
+fn Arrangement::common_planes(
+  a : Arrangement,
+  b : Arrangement,
+  op : Boolean,
+) -> Array[SharedPlane] {
+  let shared : Array[SharedPlane] = []
+  for i, left in a.domains {
+    for j, right in b.domains {
+      if !a.boxes[i].overlaps(b.boxes[j]) {
+        continue
+      }
+      if left.patch.surface is Plane(p, n) &&
+        right.patch.surface is Plane(q, m) &&
+        n.cross(m).length() < 1.0e-11 &&
+        p.sub(q).dot(n).abs() < 1.0e-10 &&
+        near(left.patch.outward(p), right.patch.outward(q)) &&
+        a.supports(p, left.patch.outward(p)) &&
+        b.supports(p, left.patch.outward(p)) {
+        let group = if shared.search_by(g => {
+            g.domain.patch.surface is Plane(o, l) &&
+            n.cross(l).length() < 1.0e-11 &&
+            o.sub(p).dot(n).abs() < 1.0e-10
+          })
+          is Some(k) {
+          shared[k]
+        } else {
+          let g : SharedPlane = { domain: left, edges: [], producers: [], }
+          shared.push(g)
+          g
+        }
+        a.shared[i] = Some(group)
+        b.shared[j] = Some(group)
+        group.producers.push(left)
+        if op != Cut {
+          group.producers.push(right)
+        }
+        for patch in [left.patch, right.patch] {
+          for w in patch.loops {
+            for c in w {
+              a.splits.push(c.at(0))
+              b.splits.push(c.at(0))
+            }
+          }
+        }
+      }
+    }
+  }
+  shared
+}
+
+///|
 fn Arrangement::imprint(
   a : Arrangement,
   b : Arrangement,
@@ -141,10 +235,12 @@ fn Arrangement::imprint(
 ) -> Unit raise {
   for i, left in a.domains {
     for j, right in b.domains {
-      if !a.boxes[i].overlaps(b.boxes[j]) {
+      if !a.boxes[i].overlaps(b.boxes[j]) ||
+        a.shared[i] is Some(_) ||
+        b.shared[j] is Some(_) {
         continue
       }
-      let pair = Pair::new(left, right)
+      let pair = Pair::new(left, right, first=(a.body, i), second=(b.body, j))
       for section in pair.sections() {
         let p = section.at(0.5)
         let d = left.patch.outward(p).cross(right.patch.outward(p))
@@ -201,23 +297,44 @@ fn Arrangement::retain(
   a : Arrangement,
   b : Arrangement,
   span : Double,
-  inside : Bool,
-  flip : Bool,
+  op : Boolean,
+  right : Bool,
+  posts : Array[Vec],
 ) -> Array[Patch] raise {
+  let inside = if right { op != Join } else { op == Common }
+  let flip = right && op == Cut
   let patches = []
   for i, d in a.domains {
     let cuts = a.cuts[i]
     let edges = cuts.copy()
-    for w in d.patch.loops {
-      for c in w {
-        let params = []
-        for p in a.splits {
-          if c.parameter(p) is Some(t) {
-            params.push(t)
-          }
-        }
-        for piece in c.pieces(params) {
+    for wi, w in d.patch.loops {
+      for ci, c in w {
+        let edge = a.body.edges[a.body.faces[i].loops[wi][ci].edge]
+        let common = edge.faces.any(k => a.shared[k] is Some(_))
+        for piece in split_curve_at(c, a.splits) {
           let p = piece.at(0.5)
+          if common {
+            // A shared ridge contributes only once to a union or
+            // intersection and disappears from the difference.
+            let mut keep = !inside
+            for j, g in b.shared {
+              guard g is Some(_) else { continue }
+              let face = b.domains[j]
+              guard face.patch.surface.on(p) else { continue }
+              if face.border(p) {
+                keep = !right && op != Cut
+                break
+              }
+              if face.contains(p) {
+                keep = inside
+                break
+              }
+            }
+            if keep {
+              edges.push(if flip { piece.reverse() } else { piece })
+            }
+            continue
+          }
           // The section itself carries surviving coincident seam uses.
           if b.domains.any(q => {
               q.patch.surface.on(p) && (q.contains(p) || q.border(p))
@@ -233,8 +350,12 @@ fn Arrangement::retain(
     if edges.is_empty() {
       continue
     }
+    if a.shared[i] is Some(g) {
+      g.edges.append(edges)
+      continue
+    }
     let positive = d.patch.positive != flip
-    let islands = d.islands(edges, positive)
+    let islands = d.spatial_islands(edges, positive, posts)
     for patch in islands {
       if islands.length() == 1 {
         patches.push(patch)
@@ -264,14 +385,80 @@ fn Arrangement::retain(
 }
 
 ///|
+fn Domain::spatial_islands(
+  d : Domain,
+  edges : Array[Curve],
+  positive : Bool,
+  posts : Array[Vec],
+) -> Array[Patch] raise {
+  for j, c in edges {
+    if c is Trace(_) {
+      for k in 0..<j {
+        if near(c.at(0), edges[k].at(0)) {
+          let t = c.derivative(0)
+          let roof = match d.patch.surface {
+            Spline(s) if polynomial_roof(s) => Some(s)
+            _ => None
+          }
+          return d.rim_islands(
+            edges,
+            positive,
+            c.at(0),
+            t.x.abs() > t.y.abs(),
+            posts,
+            roof?,
+          )
+        }
+      }
+    }
+  }
+  d.islands(edges, positive)
+}
+
+///|
 fn spatial_boolean(left : Body, right : Body, op : Boolean) -> Part raise {
   let a = Arrangement::new(left)
   let b = Arrangement::new(right)
   let (p, q) = left.bounds()
   let (r, s) = right.bounds()
   let span = 1.0 + p.sub(q).length() + r.sub(s).length() + p.sub(r).length()
+  let shared = a.common_planes(b, op)
   a.imprint(b, op)
-  let result = a.retain(b, span, op == Common, false) +
-    b.retain(a, span, op != Join, op == Cut)
+  let posts = []
+  let result = a.retain(b, span, op, false, posts) +
+    b.retain(a, span, op, true, posts)
+  for g in shared {
+    let islands = g.domain.islands(g.edges, g.domain.patch.positive)
+    for p in islands {
+      let owners = []
+      let region = p.domain()
+      fn crosses_or_contains(a : Domain, b : Domain) -> Bool {
+        a.patch.loops[0].any(c => {
+          let q = c.at(0.5)
+          b.contains(q) || b.border(q)
+        })
+      }
+      for d in g.producers {
+        if islands.length() == 1 ||
+          crosses_or_contains(region, d) ||
+          crosses_or_contains(d, region) {
+          owners.append(d.patch.sources)
+        }
+      }
+      guard !owners.is_empty() else { fail("Missing owner for shared plane") }
+      result.push({ ..p, sources: unique(owners), })
+    }
+  }
+  if !posts.is_empty() {
+    for patch in result {
+      for i, wire in patch.loops {
+        let parts = []
+        for c in wire {
+          parts.append(split_curve_at(c, posts))
+        }
+        patch.loops[i] = parts
+      }
+    }
+  }
   { form: Boundary(stitch(result)), }
 }

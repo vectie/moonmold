@@ -8,17 +8,33 @@ priv struct Pair {
 }
 
 ///|
-fn Pair::new(a : Domain, b : Domain) -> Pair raise {
+fn Pair::new(
+  a : Domain,
+  b : Domain,
+  first? : (Body, Int32),
+  second? : (Body, Int32),
+) -> Pair raise {
   let events = []
   fn add(p : Vec) {
     if !events.any(q => near(p, q)) {
       events.push(p)
     }
   }
-  fn collect(x : Domain, y : Domain) -> Unit raise {
+  fn collect(x : Domain, y : Domain, source : (Body, Int32)?) -> Unit raise {
     let s = y.patch.surface
-    for w in x.patch.loops {
-      for c in w {
+    for i, w in x.patch.loops {
+      for j, c in w {
+        if c is Trace(_) && s is Spline(other) && source is Some((body, k)) {
+          let edge = body.edges[body.faces[k].loops[i][j].edge]
+          if body.rim_events(edge, other) is Some(points) {
+            for p in points {
+              if y.contains(p) || y.border(p) {
+                add(p)
+              }
+            }
+            continue
+          }
+        }
         let start = c.at(0)
         if s.on(start) && (y.contains(start) || y.border(start)) {
           add(start)
@@ -32,8 +48,8 @@ fn Pair::new(a : Domain, b : Domain) -> Pair raise {
       }
     }
   }
-  collect(a, b)
-  collect(b, a)
+  collect(a, b, first)
+  collect(b, a, second)
   { a, b, events, }
 }
 

@@ -173,7 +173,12 @@ fn Curve::intervals(c : Curve) -> Int32 {
 fn Domain::encloses(d : Domain, wire : Array[Curve], q : Vec) -> Bool {
   let p = d.uv(q)
   let mut odd = false
-  for c in wire {
+  // Adjacent trims share one vertex. Evaluating each end separately
+  // can put it on both sides of a ray through the vertex.
+  guard wire is [start, ..] else { return false }
+  let first = d.uv(start.at(0)).sub(p)
+  let mut a = first
+  for j, c in wire {
     fn visit(
       lo : Double,
       hi : Double,
@@ -195,11 +200,14 @@ fn Domain::encloses(d : Domain, wire : Array[Curve], q : Vec) -> Bool {
       }
     }
     let n = c.intervals()
-    let mut a = d.uv(c.at(0)).sub(p)
     for i in 0..<n {
       let lo = i.to_double() / n.to_double()
       let hi = (i + 1).to_double() / n.to_double()
-      let b = d.uv(c.at(hi)).sub(p)
+      let b = if j + 1 == wire.length() && i + 1 == n {
+        first
+      } else {
+        d.uv(c.at(hi)).sub(p)
+      }
       visit(lo, hi, a, b, 0)
       a = b
     }

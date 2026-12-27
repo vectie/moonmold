@@ -101,23 +101,14 @@ fn simple_edges(s : @nurbs.Surface, x : Double, y : Double, w : Double) -> Bool 
       }
       if (i == 0 || i == axis.net.length() - 1) && flips > 1 && prev != 0 {
         // A regular section can touch an internal grid line without
-        // crossing it. For a quadratic Bernstein edge, evaluate its
-        // extremum exactly before requesting another subdivision.
+        // crossing it. Quadric pullbacks can double the edge degree.
         let start = if dim == 0 { x } else { y }
         let boundary = if i == 0 { start } else { start + w }
         if boundary > 0 &&
           boundary < 1 &&
-          axis.v.degree == 2 &&
-          row.length() == 3 {
-          let a = row[0].point.z
-          let b = row[1].point.z
-          let c = row[2].point.z
-          if a * b < 0 && b * c < 0 && a.abs() > 1.0e-12 && c.abs() > 1.0e-12 {
-            let peak = (a * c - b * b) / (a - 2 * b + c)
-            if peak * a >= 0 || peak.abs() < 1.0e-14 {
-              continue
-            }
-          }
+          row.length() == axis.v.degree + 1 &&
+          one_sided_edge(row) {
+          continue
         }
         return false
       }
@@ -127,6 +118,36 @@ fn simple_edges(s : @nurbs.Surface, x : Double, y : Double, w : Double) -> Bool 
     }
   }
   regular
+}
+
+///|
+fn one_sided_edge(row : Array[@nurbs.Pole]) -> Bool {
+  let sign = if row[0].point.z > 0 { 1.0 } else { -1.0 }
+  let n = row.length() - 1
+  guard row[0].point.z * sign > 1.0e-12 && row[n].point.z * sign > 1.0e-12 else {
+    return false
+  }
+  // Bound both halves at once. A negative midpoint certifies two
+  // crossings. Otherwise recurse only where the hull straddles zero.
+  fn bounded(values : Array[Double], depth : Int32) -> Bool {
+    if values.all(z => z >= -1.0e-14) {
+      return true
+    }
+    guard depth < 32 else { return false }
+    let left = [values[0]]
+    let right = [values[n]]
+    for i in 0..<n {
+      for j in 0..<(n - i) {
+        values[j] = (values[j] + values[j + 1]) / 2
+      }
+      left.push(values[0])
+      right.push(values[n - i - 1])
+    }
+    values[0] >= -1.0e-14 &&
+    bounded(left, depth + 1) &&
+    bounded(right, depth + 1)
+  }
+  bounded(row.map(p => p.point.z * sign), 0)
 }
 
 ///|

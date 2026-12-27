@@ -37,6 +37,12 @@ In the [overlapping pads](fixtures/geometry/overlap.design.json), edit
 the second network and choose **Inspect surface contact**. Change X1 Y2
 from 10 to 9.5 mm and inspect again to see a point become an arc.
 
+Open the [slotted part](fixtures/geometry/recut.design.json) and
+choose **Edit profile** → **g3 · Extrude** → **Workplane**.
+Change **Move X** from 19 to 26 mm. Preview the solid and apply the
+revision. The slot clears the intersection of the two curved tops.
+The square hole stays in place.
+
 The native [five-section grip](fixtures/kernel/grip.scene.json)
 uses rational profiles along a spatial curve. The
 [elbow](fixtures/kernel/sector.scene.json) sews six named sheets,

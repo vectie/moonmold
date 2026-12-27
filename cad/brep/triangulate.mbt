@@ -232,12 +232,30 @@ pub fn Body::display(b : Body, density~ : Int32 = 48) -> Display raise {
       }
     }
   }
+  let extra = b.cusp_stations(counts)
   let samples = b.edges.mapi((i, e) => {
     let n = counts[i]
     let row = [e.start]
-    for i in 1..<n {
+    let ts = extra[i]
+    if ts.is_empty() {
+      for j in 1..<n {
+        row.push(vertices.length())
+        vertices.push(e.curve.at(j.to_double() / n.to_double()))
+      }
+      row.push(e.end)
+      return row
+    }
+    for j in 1..<n {
+      ts.push(j.to_double() / n.to_double())
+    }
+    ts.sort()
+    for t in ts {
+      let p = e.curve.at(t)
+      if near(p, vertices[row[row.length() - 1]]) || near(p, vertices[e.end]) {
+        continue
+      }
       row.push(vertices.length())
-      vertices.push(e.curve.at(i.to_double() / n.to_double()))
+      vertices.push(p)
     }
     row.push(e.end)
     row
@@ -360,4 +378,90 @@ pub fn Body::display(b : Body, density~ : Int32 = 48) -> Display raise {
   }
   starts.push(faces.length())
   { mesh: result, paths: samples, starts, }
+}
+
+///|
+// Two traces leaving a cusp have the same tangent. Independent first
+// chords can cross even though the curves do not. Give their samples
+// matching distances along the tangent before either face uses them.
+fn Body::cusp_stations(b : Body, counts : Array[Int32]) -> Array[Array[Double]] {
+  let extra = Array::makei(b.edges.length(), _ => [])
+  for face in b.faces {
+    for wire in face.loops {
+      for i, next in wire {
+        let prev = wire[(i + wire.length() - 1) % wire.length()]
+        guard b.edges[prev.edge].curve is Trace(_) &&
+          b.edges[next.edge].curve is Trace(_) else {
+          continue
+        }
+        fn away(edge : Edge, forward : Bool) -> Vec {
+          if forward {
+            edge.curve.derivative(0).unit()
+          } else {
+            edge.curve.derivative(1).unit().scale(-1)
+          }
+        }
+        let d = away(b.edges[prev.edge], !prev.forward)
+        guard d.dot(away(b.edges[next.edge], next.forward)) > 1 - 1.0e-6 else {
+          continue
+        }
+        let a = b.trim({ ..prev, forward: !prev.forward, })
+        let c = b.trim(next)
+        fn limit(curve : Curve) -> Double {
+          let mut end = 0.0
+          for t in curve.extrema(d) {
+            if t > 0 && curve.derivative((end + t) / 2).dot(d) <= 0 {
+              break
+            }
+            end = t
+          }
+          end
+        }
+        let end_a = limit(a)
+        let end_c = limit(c)
+        fn match_samples(
+          source : Curve,
+          n : Int32,
+          stop : Double,
+          target : Curve,
+          end : Double,
+          edge : Int32,
+          forward : Bool,
+        ) {
+          let high = target.at(end).dot(d)
+          for j in 1..<n {
+            let t = j.to_double() / n.to_double()
+            if t >= stop {
+              break
+            }
+            let h = source.at(t).dot(d)
+            if h >= high {
+              break
+            }
+            let u = target.root(0, end, d, h)
+            extra[edge].push(if forward { u } else { 1 - u })
+          }
+        }
+        match_samples(
+          a,
+          counts[prev.edge],
+          end_a,
+          c,
+          end_c,
+          next.edge,
+          next.forward,
+        )
+        match_samples(
+          c,
+          counts[next.edge],
+          end_c,
+          a,
+          end_a,
+          prev.edge,
+          !prev.forward,
+        )
+      }
+    }
+  }
+  extra
 }

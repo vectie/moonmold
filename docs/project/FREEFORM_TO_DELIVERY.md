@@ -50,7 +50,7 @@ observations refer to the paths exercised in this repository.
 | Change only the middle contour | Surface Loft can use lines from separate sketches. The page omits rails and centrelines. | Guided loft accepts independent outlines or previous sketch references, seam choices and draggable guide points. Path loft carries these sections around a spline with twist. | Allow independently oriented planes and references to neighbouring edges. |
 | Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#L474) is available on the page. | Workbench and AI can match a shared boundary or blend a panel into both neighbours. Inspect gap, angle and curvature before and after. | Select separate open sheets in the workbench. Preserve non-isoparametric trims and solve at shared corners. |
 | Change a crossing height | Surface from Net is marked engine-only. | Drag the centre crossing or revise any of nine heights numerically. Inspect points and curves of contact with another network before trimming. | Preserve direct editing as the network grows. Show which contacts survive a trim. |
-| Move a cut through a curved face | Trim accepts a plane, face, sheet, sketch lines or a second sheet for mutual trimming. The page lists restrictions on angled lines, line subsets and keeping several pieces. | [Overlapping spline pads](#moving-a-trim-through-an-intersection) can separate into two solids. The workbench follows the intersection as the rim moves. This path needs a rectangular overlap. | Let the user select a trim and retained regions directly. Preserve their identities when a cut opens a loop or detaches a part. |
+| Move a cut through a curved face | Trim accepts a plane, face, sheet, sketch lines or a second sheet for mutual trimming. The page lists restrictions on angled lines, line subsets and keeping several pieces. | [Overlapping spline pads](#moving-a-trim-through-an-intersection) can separate into two solids. Move a slot through their intersection by editing an earlier extrusion. The outside footprints are rectangular. | Let the user select a trim and retained regions directly. Preserve their identities when a cut opens a loop or detaches a part. |
 | Switch part sizes | The [configuration table](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L420-L429) is available in the browser. | Typed configuration rows run natively. A failed row identifies its producer. | Use the same row selection for the preview, assembly, bill of materials and drawings. |
 
 Three other differences guide the ordering.
@@ -59,6 +59,9 @@ Three other differences guide the ordering.
   reports 20,561 edits across 8,325 designs against a separate
   application. The authors report 19,888 matches and 57 differences
   without a warning. These are their results across two builds.
+  The authors describe one incorrect body since refused. Many
+  differences concern naming or numerical precision, and two frame
+  cases remain unresolved. Do not count all 57 as incorrect geometry.
   Our twenty-scene exchange set, three external AP203 inputs and
   84 controlled section edits address narrower questions. Add
   independent multi-step revisions, including failures, before
@@ -76,7 +79,7 @@ Three other differences guide the ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. Checks include a closed trim becoming an open arc and then a single point across independently parameterized, overlapping pads. | Follow a contact across an oblique or curved trim on a previously cut part. Retain the other holes and repair dependent references when a face splits. |
+| 1 | Preserve a valid solid on edit. [A bore or slot](#move-a-second-cut-through-a-bore-and-a-slot) crosses a curve of contact. A second hole stays put. Saved picks follow the surviving part of a split face. | Move the supporting face and a tilted bore together. Follow the pick in design coordinates through multiple contacts across knot spans. Refuse an ambiguous match and offer reselection. |
 | 2 | Keep design intent editable. Linked profiles follow a path. Both ends of a transition can retain G2 through a change of slope. | Attach the transition to a trimmed edge on a housing. Revise the parent cut, then verify the new trim and both joins. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
@@ -1051,6 +1054,76 @@ ambiguous. Selecting either branch needs more information.
 These checks cover picks on the stationary part of a moving trim.
 Tracking a branch when its supporting surfaces change and the
 selected point itself moves still needs a design reference.
+
+### Move a second cut through a bore and a slot
+
+The first cut removes material from A. Combining it with B must
+respect both holes even when B shares the floor or every outside
+wall. Otherwise an apparently local edit changes another feature.
+
+1. **Recover the trim events.** For two polynomial height fields,
+   [restrict both original surfaces](../../cad/brep/trim_events.mbt)
+   to the existing wall. Use a line on a vertical plane or four
+   rational arcs on a vertical cylinder. Align homogeneous degrees,
+   isolate roots including tangencies and test the result on the
+   actual edge and the other support. This path accepts a single
+   regular Bernstein lattice with geometric weight progression
+   per surface. Other pairs still use general spatial intersections.
+2. **Rebuild the boundary.** Split coincident, equally oriented
+   planar faces at events from both operands. Carry the splits to
+   adjacent faces. Separate touching interior loops at the shared
+   vertex and keep the unrelated holes. For display, sample both
+   traces at common distances along the tangent near a cusp.
+   The exact boundary remains the input to volume and exchange.
+3. **Edit and recover.** [Move the bore](../../cad/scene/recut_wbtest.mbt)
+   from d = 0.7 to 1.6. Reopen the selected point on the surviving
+   part of the split roof and reject the point now inside the hole.
+   Restore 0.7 and compare the entire boundary to a cold compile.
+   At internal tangency both orders of difference would pinch at
+   one vertex. Check that both fail while common and union close.
+4. **Check independent quantities.** Set X = x − 5, Y = y − 4,
+   R² = X² + Y². Use A = 6 + 0.015XY − 0.04R² and
+   B = 5.92 + 0.015XY + 0.04R². Keep the radius 0.5 bore at
+   (8, 6). Move a [radius 0.6 bore](../../fixtures/kernel/recut-bore.scene.json)
+   to (X,Y) = (d,0) or (0.8d,0.6d). Test both sides of 0.4
+   and 1.6, both tangencies, offset and equal footprints and a
+   restore. Replace the moving bore with a [31° slot](../../fixtures/kernel/recut-slot.scene.json)
+   with local bounds [d,d+0.73] × [−1.1,1.1] at d = 0.7, 1, 1.1.
+
+Let D be the integral of A over both openings. A circular hole at
+p removes πr²(A(p) − 0.02r²). For the slot use the first two
+moments of the rotated rectangle. Let L be the integral of
+0.08(1 − R²) over the moving opening inside the unit disk.
+For the overlapping circles split at (1+d²−r²)/(2d), integrate
+in the chord direction and use Simpson quadrature with 2,048
+intervals per arc after sine substitution. For the slot use
+the circular segment integral in the test. Relative to the
+uncut pair, common loses D − L, union and A minus B each lose L.
+
+| Check | Cases | Maximum absolute volume error (mm³) |
+| --- | ---: | ---: |
+| Native boundaries | 56 | 4.42 × 10⁻⁸ |
+| Open CASCADE 7.4 valid solids and rewrite | 56 | 7.87 × 10⁻⁸ |
+| MoonMold reading original and rewritten STEP | 112 | 5.21 × 10⁻⁸ |
+
+The 116 reopened meshes had zero open, nonmanifold or misoriented
+edges. Returning to d = 0.1 restored both orders of common and
+union byte for byte in STEP. No test here establishes general
+support for tilted cylinders or several simultaneous tangencies.
+
+**Workbench replay.** In the [editable part](../../fixtures/geometry/recut.design.json)
+the lower of two network pads changes at x = 21. Put X = x − 20,
+Y = y − 20. Integrate 10 + X/20 + XY/400 − 0.1 max(0,x−21)
+on [0,40]² to obtain 15,278 mm³ before cuts. Subtract 153.28 mm³
+for the square and integrate the same height on the 8 × 6 slot
+rotated 30° at (a,15). For its positive part use the four corner
+values of max(0,x−21)³ with alternating signs divided by
+6 cos(30°) sin(30°), starting positive at maximum x.
+At a = 19, 19.5 and 26 the remaining volumes are 14,646.662432,
+14,646.760714 and 14,659.296716 mm³. The [browser test](../../ui/rabbita-moonmold/browser/tests_parametric_browser_test/geometry.mbt)
+edits the third feature, applies the revision, saves and reopens
+it on desktop and touch. Check the unchanged square position and
+the native volume of the single shell after replay.
 
 ### Surface contacts
 

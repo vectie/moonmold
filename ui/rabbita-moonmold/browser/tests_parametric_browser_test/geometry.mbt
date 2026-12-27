@@ -5,6 +5,7 @@ async fn check_geometry(
   url : String,
   small : Bool,
 ) -> Unit {
+  check_recut(page, root, url, small)
   check_guided_loft(page, root, url, small, spatial=true)
   check_guided_loft(page, root, url, small, spatial=false)
   check_ridge(page, root, url, small)
@@ -709,6 +710,96 @@ async fn check_guided_loft(
       download(page, studio, "Download file", prefix + "-linked.scene.json"),
     )
   }
+}
+
+///|
+async fn check_recut(
+  page : V,
+  root : String,
+  url : String,
+  small : Bool,
+) -> Unit {
+  wait(() => call(page, "goto", [v(url)])) |> ignore
+  let studio = locate(page, "dialog.design:not(.ft)")
+  let edit = locate(page, "dialog.geo")
+  wait(() => {
+    call(locate(page, "#layout-file"), "setInputFiles", [
+      v("fixtures/geometry/recut.design.json"),
+    ])
+  })
+  |> ignore
+  wait(() => call(locate(studio, "[data-instance=i1]"), "click", [])) |> ignore
+  click(studio, if small { "编辑轮廓" } else { "Edit profile" })
+  click(edit, if small { "g3 · 拉伸" } else { "g3 · Extrude" })
+  let plane = if small { "工作平面" } else { "Workplane" }
+  wait(() => {
+    call(
+      locate(edit, ".geo-datum summary:has-text('" + plane + "')"),
+      "click",
+      [],
+    )
+  })
+  |> ignore
+  let shift = if small { "平移 X" } else { "Move X" }
+  let path = root + (if small { "/recut-touch" } else { "/recut" })
+  fill(edit, shift, "26")
+  ready(locate(edit, "button.primary:enabled"))
+  if !small {
+    fill(edit, shift, "19.5")
+  }
+  shot(page, path)
+  click(edit, if small { "预览实体" } else { "Preview solid" })
+  let apply = if small { "应用修订" } else { "Apply revision" }
+  ready(locate(studio, "button:has-text('" + apply + "')"))
+  shot(page, path + "-solid")
+  click(studio, apply)
+  let file = path + ".design.json"
+  let saved = download(
+    page,
+    studio,
+    if small {
+      "保存设计"
+    } else {
+      "Save design"
+    },
+    file,
+  )
+  let layers = "changes.1.actions.0.layers."
+  assert_true(text(saved, layers + "1.shift.x") == "4")
+  assert_true(
+    text(saved, layers + "2.shift.x") == (if small { "26" } else { "19.5" }),
+  )
+  wait(() => call(page, "goto", [v(url)])) |> ignore
+  wait(() => call(locate(page, "#layout-file"), "setInputFiles", [v(file)]))
+  |> ignore
+  wait(() => call(locate(studio, "[data-instance=i1]"), "click", [])) |> ignore
+  click(studio, if small { "建模" } else { "Model" })
+  choose(
+    studio,
+    if small {
+      "审查文件"
+    } else {
+      "Review file"
+    },
+    "scene-manifest.json",
+  )
+  let result = download(
+    page,
+    studio,
+    if small {
+      "下载文件"
+    } else {
+      "Download file"
+    },
+    path + ".report.json",
+  )
+  // Integrate the lower height on either side of x = 21, excluding both holes.
+  let expected = if small { 14659.29671574712 } else { 14646.760714266735 }
+  assert_true(text(result, "objects.0.geometry.kind") == "brep")
+  assert_true(text(result, "objects.0.geometry.shells") == "1")
+  assert_true(
+    (scalar(get(result, "objects.0"), "volume_mm3") - expected).abs() < 1.0e-6,
+  )
 }
 
 ///|

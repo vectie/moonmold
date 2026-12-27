@@ -134,8 +134,8 @@ fn trim_roofs(
     })
   }
   let posts = []
-  let caps = a.trimmed_caps(left, first, true, contacts, posts) +
-    b.trimmed_caps(right, second, op != Cut, contacts, posts)
+  let caps = left.trimmed_caps(a.net, first, true, contacts, posts) +
+    right.trimmed_caps(b.net, second, op != Cut, contacts, posts)
   if !posts.is_empty() {
     for wall in patches {
       for i, wire in wall.loops {
