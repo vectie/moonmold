@@ -1,6 +1,28 @@
 ///|
-fn main raise {
+async fn main {
   let args = @env.args()
+  if args is [_, "scene-worker"] {
+    let compiler = @scene.Compiler::new()
+    while @stdio.stdin.text.read_line() is Some(job) {
+      let answer : Json = try {
+        guard job.strip_prefix(".moonmold-design-") is Some(suffix) &&
+          suffix.length() == 6 &&
+          suffix.iter().all(c => c is ('a'..<='z' | 'A'..<='Z' | '0'..<='9')) else {
+          fail("invalid job id")
+        }
+        let stats = compiler.build(
+          @fs.read_file_to_string(job + "/scene.json"),
+          job + "/delivery",
+        )
+        { "ok": true, "stats": stats }
+      } catch {
+        err => { "ok": false, "error": err.to_string() }
+      }
+      @stdio.stdout.text.write(answer.stringify() + "\n")
+      @async.pause()
+    }
+    return
+  }
   if args is [_, "factory-version"] {
     println(@scene.FACTORY_PROTOCOL)
     return

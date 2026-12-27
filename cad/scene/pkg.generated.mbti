@@ -19,6 +19,11 @@ pub fn plan_factory(String) -> (@json.Json, @json.Json, Array[(String, String)])
 // Errors
 
 // Types and methods
+pub struct Compiler {
+  // private fields
+}
+pub fn Compiler::build(Self, String, String) -> @json.Json raise
+pub fn Compiler::new() -> Self
 
 // Type aliases
 

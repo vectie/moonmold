@@ -40,10 +40,14 @@ test "section solids require v2 even inside a transform or boolean" {
     #|"objects":[{"id":"clip","material":"grey","rgb":42,"presentation_only":false,"shape":["Move",{"x":0,"y":0,"z":0},["Common",["Box",4,4,2],["Box",2,2,4]]]}],
     #|"views":[{"name":"hero","width":128,"height":128,"eye":{"x":1,"y":1,"z":1},"up":{"x":0,"y":0,"z":1},"hide":[]}]}
   let s = decode_scene(scene)
-  assert_true(
-    (s.objects[0].shape.evaluate({ remaining: 100, }, 0).volume() - 8).abs() <
-    1.0e-6,
-  )
+  assert_true((test_body(s.objects[0].shape).volume() - 8).abs() < 1.0e-6)
   assert_false(accepts(scene.replace_all(old=".v2", new=".v1")))
   assert_false(accepts(scene.replace_all(old="Common", new="Unknown")))
+}
+
+///|
+fn test_body(shape : Form) -> @solid.Solid raise {
+  let p = Program::new()
+  let root = p.lower(shape, "sample", 0)
+  p.run([root], None).bodies[root].unwrap()
 }

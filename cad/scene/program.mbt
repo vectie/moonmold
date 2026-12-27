@@ -1,0 +1,190 @@
+///|
+// The wire tree belongs to the author. The compiler owns these dense,
+// single-assignment values. Ids never escape a compilation.
+#derive(Eq, Hash)
+priv enum Instruction {
+  Block(Double, Double, Double)
+  Frustum(Double, Double, Double, Int32)
+  RoundBox(Double, Double, Double, Double, Int32)
+  Ruled(Array[@solid.Vec], Array[@solid.Vec])
+  BlendRings(Array[@solid.Vec], Array[@solid.Vec])
+  Turn(Array[@solid.Vec], Double, Int32)
+  Rail(Array[@solid.Vec], Array[@solid.Vec])
+  Place(@solid.Frame, Int32)
+  Difference(Int32, Int32)
+  Intersection(Int32, Int32)
+  Union(Array[Int32])
+}
+
+///|
+// Remap operands without changing the operation, tolerance or operand order.
+fn Instruction::map_inputs(
+  op : Instruction,
+  f : (Int32) -> Int32,
+) -> Instruction {
+  match op {
+    Place(frame, a) => Place(frame, f(a))
+    Difference(a, b) => Difference(f(a), f(b))
+    Intersection(a, b) => Intersection(f(a), f(b))
+    Union(items) => Union(items.map(f))
+    _ => op
+  }
+}
+
+///|
+priv struct Program {
+  index : Map[Instruction, Int32]
+  ops : Array[Instruction]
+  sites : Array[String]
+  mut visits : Int32
+  mut folded : Int32
+  mut shared : Int32
+}
+
+///|
+fn Program::new() -> Program {
+  { index: Map([]), ops: [], sites: [], visits: 0, folded: 0, shared: 0, }
+}
+
+///|
+fn Program::emit(p : Program, op : Instruction, site : String) -> Int32 {
+  if p.index.get(op) is Some(id) {
+    p.shared += 1
+    return id
+  }
+  let id = p.ops.length()
+  p.index[op] = id
+  p.ops.push(op)
+  p.sites.push(site)
+  id
+}
+
+///|
+fn Program::place(
+  p : Program,
+  frame : @solid.Frame,
+  child : Int32,
+  site : String,
+) -> Int32 {
+  if frame == @solid.identity() {
+    p.folded += 1
+    return child
+  }
+  p.emit(Place(frame, child), site)
+}
+
+///|
+// Only primitives with a known, validated envelope can be eliminated here.
+// No approximation of a curved or unchecked operation enters this proof.
+fn Program::block_bounds(p : Program, id : Int32) -> (@solid.Vec, @solid.Vec)? {
+  match p.ops[id] {
+    Block(x, y, z) => Some((@solid.v(0, 0, 0), @solid.v(x, y, z)))
+    Place(f, a) if f == @solid.translation(f.origin) => {
+      guard p.block_bounds(a) is Some((lo, hi)) else { return None }
+      Some((lo.add(f.origin), hi.add(f.origin)))
+    }
+    _ => None
+  }
+}
+
+///|
+fn Program::separate_boxes(p : Program, a : Int32, b : Int32) -> Bool {
+  guard p.block_bounds(a) is Some((lo, hi)) &&
+    p.block_bounds(b) is Some((other, end)) else {
+    return false
+  }
+  let gap = @solid.WELD_TOLERANCE_MM
+  hi.x + gap < other.x ||
+  hi.y + gap < other.y ||
+  hi.z + gap < other.z ||
+  end.x + gap < lo.x ||
+  end.y + gap < lo.y ||
+  end.z + gap < lo.z
+}
+
+///|
+fn Program::lower(
+  p : Program,
+  form : Form,
+  site : String,
+  depth : Int32,
+) -> Int32 raise {
+  p.visits += 1
+  guard p.visits <= 6000 && depth <= 48 else {
+    fail(site + ": excessive scene complexity")
+  }
+  match form {
+    Box(w, d, h) => {
+      guard size(w) && size(d) && size(h) else { fail(site + ": invalid box") }
+      p.emit(Block(w, d, h), site)
+    }
+    Cylinder(a, b, h, n) => {
+      guard size(a) && size(b) && size(h) && n >= 3 && n <= 256 else {
+        fail(site + ": invalid cylinder")
+      }
+      p.emit(Frustum(a, b, h, n), site)
+    }
+    Rounded(w, d, h, r, n) => {
+      guard size(w) &&
+        size(d) &&
+        size(h) &&
+        size(r) &&
+        2.0 * r < w &&
+        2.0 * r < d &&
+        n >= 4 &&
+        n <= 256 &&
+        n % 4 == 0 else {
+        fail(site + ": invalid rounded prism")
+      }
+      p.emit(RoundBox(w, d, h, r, n), site)
+    }
+    Loft(a, b) => p.emit(Ruled(a, b), site)
+    Blend(a, b) => p.emit(BlendRings(a, b), site)
+    Revolve(ring, deg, n) => p.emit(Turn(ring, deg, n), site)
+    Sweep(ring, rail) => p.emit(Rail(ring, rail), site)
+    Common(a, b) => {
+      let left = p.lower(a, site + "/left", depth + 1)
+      let right = p.lower(b, site + "/right", depth + 1)
+      p.emit(Intersection(left, right), site)
+    }
+    Move(delta, child) => {
+      guard bounded(delta) else { fail(site + ": invalid offset") }
+      p.place(
+        @solid.translation(delta),
+        p.lower(child, site + "/move", depth + 1),
+        site,
+      )
+    }
+    Transform(f, child) => {
+      guard @recipe.Shape::Transform(f, Box(1, 1, 1)).valid() else {
+        fail(site + ": nonrigid frame")
+      }
+      p.place(f, p.lower(child, site + "/transform", depth + 1), site)
+    }
+    Cut(base, tools) => {
+      guard !tools.is_empty() && tools.length() <= 256 else {
+        fail(site + ": invalid tool set")
+      }
+      let mut result = p.lower(base, site + "/base", depth + 1)
+      for i, tool in tools {
+        let path = site + "/cut[" + i.to_string() + "]"
+        let cutter = p.lower(tool, path, depth + 1)
+        if p.separate_boxes(result, cutter) {
+          p.folded += 1
+        } else {
+          result = p.emit(Difference(result, cutter), path)
+        }
+      }
+      result
+    }
+    Join(parts) => {
+      guard !parts.is_empty() && parts.length() <= 512 else {
+        fail(site + ": invalid union")
+      }
+      let ids = parts.mapi((i, part) => {
+        p.lower(part, site + "/join[" + i.to_string() + "]", depth + 1)
+      })
+      p.emit(Union(ids), site)
+    }
+  }
+}

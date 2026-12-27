@@ -94,7 +94,7 @@ test "Factory 01 uses drilled substrates, explicit component blockers and R01 ho
       },
     )
     assert_true(accepts(scenes[0].1))
-    let solid = board.substrate().evaluate({ remaining: 6000, }, 0)
+    let solid = test_body(board.substrate())
     let mesh = solid.compact_mesh().seal_numerical_gaps().0
     assert_eq(mesh.topology().boundary_edges, 0)
     // Four polygonal 3.2 mm through holes. T2 has four additional 2.2 mm holes.

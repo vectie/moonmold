@@ -559,7 +559,13 @@ fn identities(base : V, plan : V, scene : V) -> V {
 }
 
 ///|
-fn export_scene(job : V, scene : V, timeout_ms : V, signal : V) -> V {
+fn export_scene(
+  job : V,
+  scene : V,
+  timeout_ms : V,
+  signal : V,
+  review? : V,
+) -> V {
   promise(() => {
     let target : V = @host.checked(() => {
       call(prop(prop(api_bindings, "dependency_3"), "default"), "join", [
@@ -587,6 +593,11 @@ fn export_scene(job : V, scene : V, timeout_ms : V, signal : V) -> V {
     })
     |> ignore
     let attempted = wrap_async(() => {
+      if review is Some(meta) {
+        let info = wait(() => build_revision(job, timeout_ms, signal))
+        @host.checked(() => merge([meta, info])) |> ignore
+        return target
+      }
       wait(() => {
         invoke(run.val, [
           v("moon"),
@@ -632,7 +643,9 @@ fn export_scene(job : V, scene : V, timeout_ms : V, signal : V) -> V {
             } else {
               v("native-cad-failed")
             },
-            v("Check scene fields, solid geometry and camera limits."),
+            fallback(opt(error_value, "diagnostic"), () => {
+              v("Check scene fields, solid geometry and camera limits.")
+            }),
           ])
         })
         |> ignore
@@ -976,6 +989,7 @@ fn native_design_review(workspace : V, source : V, signal : V) -> V {
       })
       |> ignore
     }
+    let meta = obj([])
     let job : V = wait(() => {
       invoke(prop(prop(api_bindings, "dependency_2"), "mkdtemp"), [
         call(prop(prop(api_bindings, "dependency_3"), "default"), "join", [
@@ -1018,7 +1032,8 @@ fn native_design_review(workspace : V, source : V, signal : V) -> V {
         })
         |> ignore
       } else {
-        wait(() => export_scene(job, source, v(120000), signal)) |> ignore
+        wait(() => export_scene(job, source, v(120000), signal, review=meta))
+        |> ignore
       }
       let report : V = call(global_value("JSON"), "parse", [
         wait(() => {
@@ -1138,22 +1153,13 @@ fn native_design_review(workspace : V, source : V, signal : V) -> V {
         ("schema", v("moonmold.native-design-review.v1")),
         (
           "executable_digest",
-          {
-            let arguments : FixedArray[V] = [
-              wait(() => {
-                invoke(prop(prop(api_bindings, "dependency_2"), "readFile"), [
-                  binary.val,
-                ])
-              }),
-            ]
-            @host.checked(() => {
-              invoke(
-                prop(prop(api_bindings, "dependency_8"), "hash"),
-                arguments,
-              )
-            })
+          if truthy(building) {
+            wait(() => executable_digest())
+          } else {
+            prop(meta, "digest")
           },
         ),
+        ("compiler", prop(meta, "counts")),
         (
           "input_digest",
           @host.checked(() => {

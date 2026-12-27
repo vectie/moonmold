@@ -62,6 +62,72 @@ pub fn initialize(bindings : V) -> V {
   ignore(merge([api_bindings, bindings]))
   invoke(prop(prop(api_bindings, "dependency_4"), "default"), [
     v(
+      "native session reuses only complete same-workspace results and produces cold-identical files",
+    ),
+    v(fn(t : V) -> V {
+      promise(() => {
+        let first = wait(() => fixture(t))
+        let other = wait(() => fixture(t))
+        let native = prop(api_bindings, "dependency_6")
+        let scene = invoke(prop(native, "compileNativeScene"), [
+          call(global_value("JSON"), "parse", [prop(first, "text")]),
+        ])
+        let item = lookup(prop(scene, "objects"), v(0))
+        let work = prop(first, "workspace")
+        fn submit(dir : V) -> V {
+          invoke(prop(native, "nativeDesignReview"), [dir, scene])
+        }
+        let cold = wait(() => submit(work))
+        let start = @host.scalar(prop(cold, "compiler"), "executed")
+        assert_true(start > 0)
+        let warm = wait(() => submit(work))
+        assert_true(@host.scalar(prop(warm, "compiler"), "executed") == 0)
+        assert_true(@host.scalar(prop(warm, "compiler"), "reused") == start)
+        let check = prop(prop(api_bindings, "dependency_0"), "default")
+        call(check, "deepEqual", [prop(warm, "files"), prop(cold, "files")])
+        |> ignore
+        let old = prop(item, "shape")
+        put(item, "shape", sequence([v("Box"), v(1), v(-2), v(4)])) |> ignore
+        wait(() => call(check, "rejects", [submit(work)])) |> ignore
+        put(item, "shape", old) |> ignore
+        let restored = wait(() => submit(work))
+        assert_true(@host.scalar(prop(restored, "compiler"), "executed") == 0)
+        put(item, "shape", sequence([v("Box"), v(11), v(22), v(7)])) |> ignore
+        let changed = wait(() => submit(work))
+        assert_true(@host.scalar(prop(changed, "compiler"), "executed") == 1)
+        assert_true(@host.scalar(prop(changed, "compiler"), "reused") > 0)
+        let fresh = wait(() => submit(prop(other, "workspace")))
+        assert_true(@host.scalar(prop(fresh, "compiler"), "reused") == 0)
+        call(check, "deepEqual", [prop(changed, "files"), prop(fresh, "files")])
+        |> ignore
+        let abort = @host.create("AbortController", [])
+        call(abort, "abort", []) |> ignore
+        wait(() => {
+          call(check, "rejects", [
+            invoke(prop(native, "nativeDesignReview"), [
+              work,
+              scene,
+              prop(abort, "signal"),
+            ]),
+          ])
+        })
+        |> ignore
+        let outputs = wait(() => {
+          call(global_value("Promise"), "all", [
+            sequence([submit(work), submit(work)]),
+          ])
+        })
+        for result in entries(outputs) {
+          call(check, "deepEqual", [prop(result, "files"), prop(fresh, "files")])
+          |> ignore
+        }
+        undef()
+      })
+    }),
+  ])
+  |> ignore
+  invoke(prop(prop(api_bindings, "dependency_4"), "default"), [
+    v(
       "workbench native route checks the exact envelope and only emits temporary review files",
     ),
     v(fn(t : V) -> V {

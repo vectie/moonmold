@@ -14,7 +14,52 @@ pub fn export_scene(input : String, output : String) -> Unit raise {
 
 ///|
 fn write_scene(text : String, output : String) -> Unit raise {
+  ignore(Compiler::new().build(text, output))
+}
+
+///|
+/// A local compilation session. Only a completed export advances the snapshot.
+pub struct Compiler {
+  priv mut previous : Generation?
+}
+
+///|
+/// Start an empty session.
+///
+/// ```mbt check
+/// test {
+///   let _compiler = @scene.Compiler::new()
+/// }
+/// ```
+pub fn Compiler::new() -> Compiler {
+  { previous: None, }
+}
+
+///|
+/// Export one scene and return ephemeral compile counts separately from evidence.
+///
+/// ```mbt check
+/// test {
+///   let run : (@scene.Compiler, String, String) -> Json raise = @scene.Compiler::build
+///   ignore(run)
+/// }
+/// ```
+pub fn Compiler::build(
+  self : Compiler,
+  text : String,
+  output : String,
+) -> Json raise {
   let scene = decode_scene(text)
+  let generation = scene.compile(self.previous)
+  let mut triangles = 0
+  let surfaces = scene.objects.mapi((i, obj) => {
+    let s = generation.surface(i, obj.id)
+    triangles += s.mesh.triangles.length()
+    guard triangles <= 500000 else {
+      fail("native scene exceeds triangle budget")
+    }
+    s
+  })
   if @fs.path_exists(output) {
     guard @fs.is_dir(output) && @fs.read_dir(output).is_empty() else {
       fail("scene output must be empty")
@@ -26,8 +71,6 @@ fn write_scene(text : String, output : String) -> Unit raise {
   let parts : Array[(String, String, Int32, @solid.Mesh)] = []
   let rows : Array[Json] = []
   let files : Array[Json] = []
-  let budget = Budget::{ remaining: 6000, }
-  let mut triangles = 0
   let lo = [1.0e30, 1.0e30, 1.0e30]
   let hi = [-1.0e30, -1.0e30, -1.0e30]
   fn save(name : String, bytes : Bytes) -> Unit raise {
@@ -39,27 +82,7 @@ fn write_scene(text : String, output : String) -> Unit raise {
     })
   }
   for i, obj in scene.objects {
-    let body = obj.shape.evaluate(budget, 0)
-    guard !body.faces.is_empty() else { fail("empty object: " + obj.id) }
-    let (mesh, repairs, span) = body.compact_mesh().seal_numerical_gaps()
-    triangles += mesh.triangles.length()
-    guard triangles <= 500000 else {
-      fail("native scene exceeds triangle budget")
-    }
-    let topo = mesh.topology()
-    let volume = body.volume()
-    guard volume > 0 &&
-      (volume - mesh.volume()).abs() < volume * 0.0001 &&
-      topo.boundary_edges == 0 &&
-      topo.orientation_errors == 0 &&
-      topo.nonmanifold_edges == 0 else {
-      fail(
-        "invalid solid " +
-        obj.id +
-        " " +
-        @json.ToJson::to_json(topo).stringify(),
-      )
-    }
+    let { mesh, repairs, span, volume, topology: topo, } = surfaces[i]
     meshes.push((mesh, obj.rgb))
     if !obj.presentation_only {
       parts.push((obj.id, obj.material, obj.rgb, mesh))
@@ -123,4 +146,6 @@ fn write_scene(text : String, output : String) -> Unit raise {
     output + "/scene-manifest.json",
     report.stringify(indent=2),
   )
+  self.previous = Some(generation)
+  generation.stats()
 }

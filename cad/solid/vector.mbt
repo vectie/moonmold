@@ -1,5 +1,5 @@
 ///|
-#derive(Debug, Eq, ToJson, FromJson)
+#derive(Debug, Eq, Hash, ToJson, FromJson)
 pub(all) struct Vec {
   x : Double
   y : Double
@@ -47,7 +47,7 @@ pub fn Vec::unit(a : Vec) -> Vec {
 }
 
 ///|
-#derive(Debug, ToJson, FromJson)
+#derive(Debug, Eq, Hash, ToJson, FromJson)
 pub(all) struct Frame {
   x : Vec
   y : Vec
