@@ -39,14 +39,29 @@ distinguishes an engine operation from a browser control. Apply the
 same distinction here. Rank the next work by the cost of a wrong
 result, the frequency of a revision and the difficulty of recovery.
 
-Three differences guide that ordering.
+The [command inventory](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L264-L290)
+for the port lists 19 surface commands in the browser, two in the
+engine alone and twelve absent. Compare a user's next edit in each
+application. The SolidCraft column records published scope. MoonMold
+observations refer to the paths exercised in this repository.
 
-- The port's [rebuild comparison](https://github.com/bobzhang/solidcraft.mbt#readme)
-  checks hundreds of designs against a separate application, including
-  topology counts. Our sixteen-scene exchange set and three external
-  AP203 inputs address narrower questions. Add independent multi-step
-  revisions, including failures, before drawing a general conclusion
-  from successful transfers.
+| Task | SolidCraft.mbt | MoonMold | Consequence |
+| --- | --- | --- | --- |
+| Change only the middle contour | Surface Loft can use lines from separate sketches. The page omits rails and centrelines. | The workbench scales one profile per station. Through accepts independent rational sections and guides in the kernel. | Let the user reference another sketch by identity and align the seam, keeping the old scale-only path. |
+| Meet another surface smoothly | Match, blend, trim and stitch have page controls. | Weighted networks, derivative matching, bounded trims and whole-edge sewing have native paths. The editor exposes a 3 × 3 height network. | Show the selected edges, direction and measured mismatch while editing and after replay. |
+| Change a crossing height | Surface from Net is marked engine-only. | A rectangular pad supports dragging the centre crossing and revising any of nine heights numerically. | Preserve direct editing as the network grows. Verify both interpolated curves after an edit. |
+| Switch part sizes | The [configuration table](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L420-L429) is available in the browser. | Typed configuration rows run natively. A failed row identifies its producer. | Use the same row selection for the preview, assembly, bill of materials and drawings. |
+
+Three other differences guide the ordering.
+
+- The port's [rebuild comparison](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/README.md#L344-L353)
+  reports 20,561 edits across 8,325 designs against a separate
+  application. The authors report 19,888 matches and 57 differences
+  without a warning. These are their results across two builds.
+  Our sixteen-scene exchange set, three external AP203 inputs and
+  84 controlled section edits address narrower questions. Add
+  independent multi-step revisions, including failures, before
+  drawing a general conclusion from successful transfers.
 - The port describes named features such as snap fits, grooves, joints
   and living hinges. A user can approximate some shapes by cuts in
   MoonMold. The missing capability is to edit, for example, a catch
@@ -60,7 +75,7 @@ Three differences guide that ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. The grip, arch, clipped crown, sewn sector and returning sweep reopen in a second kernel. Paired checks cover local folds, crossing walls and cap penetration. | Retrim overlapping curved offsets and handle two folded charts. Include a close but disjoint control. |
+| 1 | Preserve a valid solid on edit. Paired checks cover local folds, crossing walls, cap penetration and two folded projections with a near miss. | Retrim overlapping curved offsets. Carry the two-chart sections through a closed Boolean, a dimension change and independent readback. |
 | 2 | Keep design intent editable. Workbench users can move network heights, edit scaled sections and revise a curved path. The native kernel also accepts independent profiles, guides and matched seams. | Let a user select distinct sketch profiles, edit a guide, inspect the seam continuity and repair a removed reference through the same preview as an AI proposal. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
@@ -69,6 +84,15 @@ Three differences guide that ordering.
 These are independent acceptance cases. A successful sample does
 not close the broader category. The first three protect the model
 that every downstream exchange and drawing consumes.
+
+The next end-to-end case is a hollow handle with a thumb recess.
+Change only its middle contour, hold a guide against a neighbouring
+part, then adjust thickness until the inner walls first interfere.
+Record the last accepted dimensions and the offending faces. Change
+the guide, recover the solid, reopen STEP in a second reader and
+check that the section and parts list show the recovered revision.
+This is a proposed gate. Today's grip example exercises a smaller
+set of edits.
 
 ## v31 construction record
 
@@ -228,6 +252,31 @@ read the STEP back within 1e-12 mm³. Each transferred as one valid root.
 | Notch tip heights 7, d and d + 0.1 over 10 mm | d = 0.2 crosses the opposite wall, 669.875 | d = 1, 682.875 |
 | Square half widths 5, 4, 3, 2 at heights 0, 2, h, 10 | h = 0.2 pierces the first cap, 310.56 | h = 0.8, 325.44 |
 
+### Controlled revisions
+
+For each revision start with a 2 × 2 square centred at the origin.
+Keep vertex order. Place a copy at 10 mm, scale by r and rotate by
+θ about Z. Use two Through stations with no guide. The intermediate
+square at normalized height u has area
+`4 ((1-u)² + 2 r cos(θ) u (1-u) + r² u²)`. Its integral gives
+`V = 40 (1 + r cos(θ) + r²) / 3` and its first moment gives
+`z = 10 (1 + 2 r cos(θ) + 3 r²) / (4 (1 + r cos(θ) + r²))`.
+Rotation describes the two inputs. Lofting linearly between vertices
+is different from rotating the intermediate sections at constant speed.
+
+Cross ratios 0.5, 1, 1.5 and 2 with angles 0, 15, 30, 45, 60, 75,
+90, −90, 105, −120, 135, 150, −165, 170, 175, 179, 180, 181, 195,
+270 and 360 degrees. The four exact half turns must fail because
+area vanishes at u = 1/(1+r). The other 80 passed, including both
+neighbours of each singularity. Each original boundary had eight
+vertices, twelve edges, six faces and one shell. Each STEP transferred
+as one valid Open CASCADE root. The maximum volume error against the
+integral was below 3e−14 mm³ for both the original and independent
+reader, and below 1e−13 mm³ for MoonMold STEP readback. Original
+and independent axial centroid errors were below 6e−15 mm. Reopened
+meshes had zero open edges, nonmanifold edges, orientation errors
+and sealed numerical loops. These are observed errors in one family.
+
 ### Scope left open
 
 Gordon curves need compatible crossing parameters. Distinct weight
@@ -316,6 +365,31 @@ General intersections of several curved offset walls and global
 self-intersection isolation remain open. The workbench offers one
 opening or a pair of spline ends. Larger sets use the native contract.
 
+### Next gate for overlapping offsets
+
+Use two curved roofs over a 2 × 8 mm base centred on x = 0,
+open at z = 0. Each roof is the upper half of a radius 5 cylinder
+parallel to Y, with its centre at x = ±3 and z = 4. Retain the
+lower of the two roofs. Represent both with rational patches
+extending past the ridge. This example is proposed, pending kernel
+support. It has a known answer independent of a tessellator.
+
+1. Intersect the unshifted patches and clip to the four vertical
+   planes. The shared ridge runs at x = 0, z = 8. Verify one shell
+   and the same ridge when the order of the supports is reversed.
+2. Move all closed faces inward by d. Keep the opening plane fixed.
+   Clip both roofs at their new intersection, sharing the same
+   trim with opposite orientations. Repeat with negative d. Check
+   distance on the retained patches after trimming.
+3. For each shifted cell the reference volume is
+   `(8−2d) [8(1−d) + 2 ∫₃^(4−d) √((5−d)²−t²) dt]`.
+   It gives 120.758821842 mm³ for the original, 49.738043488 mm³
+   at +0.5 mm and 215.420108780 mm³ at −0.5 mm. The shell volumes
+   should be the absolute differences, within the measured offset
+   fitting error. At +1 mm the opening collapses and must be refused.
+4. Restore +0.5 mm after the failure, then reopen the STEP and
+   independently verify volume, the opening loop and ridge incidence.
+
 ## v33 composition record
 
 ### Surface contacts
@@ -326,14 +400,35 @@ translated cubic sections and reuse the two domains' trim events.
 Retain the authored extrusion on the result. When a projected chart
 folds, try tracing that chart against its neighbour. Planar splines
 can use an exact plane equation on the other chart. The projection
-test uses span probes. Two folded charts still need subdivision into
-local charts before they can be admitted.
+test uses span probes. When both charts fold in projection, split
+the target in the direction with greater normal variation. Keep the
+tracing coordinates fixed and collect intersections with the new
+isocurve alongside the original trim events. Clip to each child and
+both authored domains. Rejoin the two pieces incident on an internal
+seam to avoid introducing selectable edges at a numerical split.
+An unresolved split at depth eight or an ambiguous join stops the
+operation. The tests cover transverse sections. Grazing, coincident
+and singular contacts, and complete detection of isolated loops
+remain open.
 
 - A 10 × 10 pad of height `4 + xy/100` has volume 425 mm³. Split it
   with a cubic-ended prism and compare the sum of plug and remainder
   to this integral. Reverse the operands and sample the common trims.
 - Cut a 270° rational sheet by a planar spline at x = −0.6. The two
   branches have z = ±0.8. Both operand orders must recover both.
+- [Cross two 270° sheets](../../cad/brep/sections_wbtest.mbt) with
+  unit radii and 3 mm of axial overlap. At 1.2 mm centre separation
+  both orders recover x = −0.6, z = ±0.8. Shearing the second sheet
+  by 0.15 mm per mm and exchanging U and V moves one branch across
+  a temporary seam. Both orders retain two curves and 6 mm of total
+  axial coverage. Test the implicit equations at 17 points per curve.
+- With 1.2 mm of vertical separation, change the horizontal separation
+  from 1.601 to 1.599 mm. Both boxes still overlap. The answer changes
+  from no cuts to two cuts with four trim events. A Newton solve can
+  converge in a box containing both roots. Before accepting that
+  root, check that the scalar triple product of every bounded pair
+  of surface directions with every curve direction has the same
+  strict sign. Subdivide otherwise.
 - The tessellator tests quarter points as well as chord midpoints on
   cubic extrusions and spline patches. Apply the same test when
   measuring irreducible boundary sagitta. Integrate area and volume

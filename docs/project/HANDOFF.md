@@ -2,6 +2,20 @@
 
 ## Exact geometry
 
+- Changes in `cad/brep` alone can stale the editor and its generated
+  test bundle. The folded-chart change affected both
+  `ui/workbench/design/parametric.mjs` and
+  `adapter/design-studio.test.mjs`. Run `npm run generate` and
+  `npm run check:generated` after the last kernel edit, before
+  running the adapter and browser tests.
+
+- A converged curve/surface solve can hide the second trim event
+  inside the same parameter box. On two unit-radius bends separated
+  by (1.599, 1.2) mm, this lost two of four endpoints. Bound the
+  direction triples before accepting a single root. Keep internal
+  chart seams out of the authored edge list. See the
+  [folded section checks](FREEFORM_TO_DELIVERY.md#surface-contacts).
+
 - A positive volume and consistently oriented station loops can still
   enclose a pinch, a crossing notch or a wall through the start cap.
   Check the fitted cells before stitching. Reversing a taper should

@@ -423,7 +423,7 @@ test "cubic swept wall clips a transverse freeform roof in either order" {
 }
 
 ///|
-test "a folded spline yields both sections in either operand order" {
+fn three_quarters() -> @nurbs.Surface raise {
   // Sweep three rational quarter circles. A projection along the
   // middle normal cannot cover both end quarters.
   let knots = @nurbs.basis(2, [
@@ -440,7 +440,7 @@ test "a folded spline yields both sections in either operand order" {
   ])
   let arc = [(1.0, 0.0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1)]
   let ends = @nurbs.bezier(1)
-  let folded = @nurbs.surface(
+  @nurbs.surface(
     knots,
     ends,
     arc.mapi((i, p) => {
@@ -454,6 +454,101 @@ test "a folded spline yields both sections in either operand order" {
       })
     }),
   )
+}
+
+///|
+fn two_bends(
+  gap : Double,
+  shear : Double,
+  transpose : Bool,
+  lift~ : Double = 0,
+) -> (Domain, Domain) raise {
+  let left = three_quarters()
+  let right = @nurbs.surface(
+    left.u,
+    left.v,
+    left.net.map(row => {
+      row.map(p => {
+        let q = p.point
+        { ..p, point: v(-gap - q.x - shear * q.y, q.y + 1, q.z + lift), }
+      })
+    }),
+  )
+  fn support(s : @nurbs.Surface) -> Domain raise {
+    let net = if transpose { s.transpose() } else { s }
+    skin(net, spline_wire(net), true, ["bend"]).domain()
+  }
+  (support(left), support(right))
+}
+
+///|
+test "two folded projections give both trimmed branches and clear the near miss" {
+  // Diagonal separation exceeds the sum of radii although all
+  // three projections of the bounding boxes overlap.
+  for gap in [1.601, 1.599] {
+    let (a, b) = two_bends(gap, 0, false, lift=1.2)
+    for pair in [Pair::new(a, b), Pair::new(b, a)] {
+      let cuts = pair.sections()
+      if gap > 1.6 {
+        assert_true(cuts.is_empty())
+      } else {
+        assert_eq(pair.events.length(), 4)
+        assert_eq(cuts.length(), 2)
+        let d2 = gap * gap + 1.44
+        let t = (1.0 / d2 - 0.25).sqrt()
+        for sign in [-1.0, 1] {
+          let p = v(-gap / 2 + sign * 1.2 * t, 2.5, 0.6 + sign * gap * t)
+          assert_true(cuts.any(c => near(c.at(0.5), p)))
+        }
+      }
+    }
+  }
+  for gap in [1.2, 2.001] {
+    let (a, b) = two_bends(gap, 0, false)
+    for pair in [Pair::new(a, b), Pair::new(b, a)] {
+      let cuts = pair.sections()
+      if gap > 2 {
+        assert_true(cuts.is_empty())
+      } else {
+        assert_eq(cuts.length(), 2)
+        for side in [-0.8, 0.8] {
+          assert_true(cuts.any(c => near(c.at(0.5), v(-0.6, 2.5, side))))
+        }
+        for c in cuts {
+          let u = c.at(0).y
+          let w = c.at(1).y
+          assert_true((u.min(w) - 1).abs() < EPS && (u.max(w) - 4).abs() < EPS)
+        }
+      }
+    }
+  }
+}
+
+///|
+test "folded transverse cells clip a crossing at their internal seam" {
+  let (a, b) = two_bends(1.2, 0.15, true)
+  for pair in [Pair::new(a, b), Pair::new(b, a)] {
+    let cuts = pair.sections()
+    assert_eq(cuts.length(), 2)
+    let mut length = 0.0
+    for c in cuts {
+      length += (c.at(1).y - c.at(0).y).abs()
+      for i in 0..<=16 {
+        let p = c.at(i.to_double() / 16)
+        let x = -(1.2 + 0.15 * (p.y - 1)) / 2
+        assert_true(
+          (p.x - x).abs() < EPS && (x * x + p.z * p.z - 1).abs() < EPS,
+        )
+      }
+    }
+    assert_true((length - 6).abs() < EPS, msg=length.to_string())
+  }
+}
+
+///|
+test "a folded spline yields both sections in either operand order" {
+  let folded = three_quarters()
+  let ends = @nurbs.bezier(1)
   let cutter = @nurbs.surface(
     ends,
     ends,

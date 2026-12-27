@@ -1,4 +1,59 @@
 ///|
+// An isolated Newton solution can share its box with another root.
+// For each pair of surface directions, the curve must cross their
+// plane monotonically with a consistent orientation. Then no two
+// points in this box can share the same curve-surface displacement.
+fn single_hit(s : @nurbs.Surface, c : Curve) -> Bool raise {
+  fn axis_rays(net : @nurbs.Surface) -> Array[Vec] raise {
+    if net.net[0].length() == net.v.degree + 1 {
+      return directions(net.net).rays
+    }
+    let spans = net.net.map(row => @nurbs.curve(net.v, row).spans(0, 1))
+    let rays = []
+    for i in 0..<spans[0].length() {
+      rays.append(directions(spans.map(row => row[i].2)).rays)
+    }
+    rays
+  }
+  let us = axis_rays(s)
+  let vs = axis_rays(s.transpose())
+  let w = c.at(1).sub(c.at(0))
+  let sign = if us[0].cross(vs[0]).dot(w) > 0 { 1.0 } else { -1.0 }
+  let rays = []
+  fn edges(points : Array[Vec]) {
+    for i in 1..<points.length() {
+      rays.push(points[i].sub(points[i - 1]))
+    }
+  }
+  match c {
+    Line(_, _) => rays.push(w)
+    Arc(_, _, _, angle) => {
+      if angle >= @math.PI {
+        return false
+      }
+      rays.append([c.derivative(0), c.derivative(1)])
+    }
+    Bezier(a, b, d, e) => edges([a, b, d, e])
+    Trace(ps) => edges(ps)
+    Rational(net, a, b) =>
+      for (_, _, row) in net.spans(a, b) {
+        edges(row.map(p => p.point))
+      }
+  }
+  for u in us {
+    for t in vs {
+      let n = u.cross(t).scale(sign)
+      for d in rays {
+        if !(n.dot(d) > 1.0e-10 * d.length()) {
+          return false
+        }
+      }
+    }
+  }
+  !rays.is_empty()
+}
+
+///|
 // Curve and surface subdivisions have independent parameters. A
 // surviving hull pair seeds the three-variable coincidence solve.
 fn Curve::spline_hits(c : Curve, s : @nurbs.Surface) -> Array[Double] raise {
@@ -100,7 +155,8 @@ fn Curve::spline_hits(c : Curve, s : @nurbs.Surface) -> Array[Double] raise {
       v >= y - 1.0e-10 &&
       v <= y + w + 1.0e-10 &&
       t >= lo - 1.0e-10 &&
-      t <= hi + 1.0e-10 {
+      t <= hi + 1.0e-10 &&
+      single_hit(net, c.trim(lo, hi)) {
       if !result.any(k => near(c.at(k), c.at(t))) {
         result.push(t)
       }
@@ -156,12 +212,11 @@ fn Pair::freeform(
   net : @nurbs.Surface,
   other : Surface,
 ) -> Array[Curve] raise {
-  let curves = []
   let mut field = SectionField::new(net, other)
   if other is Spline(b) && !projectable(b, field.axis) {
     field = SectionField::new(b, Spline(net))
     guard projectable(net, field.axis) else {
-      fail("Both transverse spline charts fold")
+      return pair.local_sections(net, b)
     }
   }
   if field.other is Spline(s) {
@@ -173,6 +228,22 @@ fn Pair::freeform(
       field = SectionField::new(field.net, Plane(f.point, n))
     }
   }
+  pair.clip_traces(field, None)
+}
+
+///|
+fn Pair::clip_traces(
+  pair : Pair,
+  field : SectionField,
+  chart : Surface?,
+) -> Array[Curve] raise {
+  let curves = []
+  fn inside(p : Vec) -> Bool {
+    if chart is Some(s) && !s.on(p) {
+      return false
+    }
+    pair.within(p)
+  }
   for c in field.traces() {
     let params = []
     for p in pair.events {
@@ -181,8 +252,8 @@ fn Pair::freeform(
       }
     }
     for piece in c.pieces(params) {
-      if pair.within(piece.at(0.5)) {
-        guard pair.within(piece.at(0)) && pair.within(piece.at(1)) else {
+      if inside(piece.at(0.5)) {
+        guard inside(piece.at(0)) && inside(piece.at(1)) else {
           fail("Unresolved freeform trim event")
         }
         curves.push(piece)
@@ -190,4 +261,95 @@ fn Pair::freeform(
     }
   }
   curves
+}
+
+///|
+// Split only the projected surface. Its new isocurve supplies trim
+// events in addition to the original boundaries. The tracing surface
+// keeps the same coordinates across every split.
+fn Pair::local_sections(
+  pair : Pair,
+  trace : @nurbs.Surface,
+  target : @nurbs.Surface,
+) -> Array[Curve] raise {
+  let bounds = spline_limits(trace)
+  let result = []
+  let internal = []
+  fn visit(
+    s : @nurbs.Surface,
+    events : Array[Vec],
+    depth : Int32,
+  ) -> Unit raise {
+    if !bounds.overlaps(spline_limits(s)) {
+      return
+    }
+    let field = SectionField::new(trace, Spline(s))
+    if projectable(s, field.axis) {
+      let bounded = { ..pair, events, }
+      result.append(bounded.clip_traces(field, Some(Spline(s))))
+      return
+    }
+    guard depth < 8 else { fail("Cannot separate folded spline charts") }
+    fn turn(net : @nurbs.Surface) -> Double raise {
+      let n = net.at(0.5, 0.5).normal()
+      net.at(0, 0.5).normal().dot(n).min(net.at(1, 0.5).normal().dot(n))
+    }
+    let t = s.transpose()
+    let along = turn(s) <= turn(t)
+    let chart = if along { s } else { t }
+    let (a, b) = chart.split(0.5)
+    let seam = spline_edge(a.iso(1))
+    let points = events.copy()
+    for k in seam.spline_hits(trace) {
+      let p = seam.at(k)
+      if !points.any(q => near(p, q)) {
+        points.push(p)
+        if pair.within(p) && !internal.any(q => near(p, q)) {
+          internal.push(p)
+        }
+      }
+    }
+    visit(if along { a } else { a.transpose() }, points, depth + 1)
+    visit(if along { b } else { b.transpose() }, points, depth + 1)
+  }
+  visit(target, pair.events, 0)
+  for p in internal {
+    join_chart_traces(result, p)
+  }
+  result
+}
+
+///|
+// A computational split is not an authored edge. Join both incident
+// pieces without resampling or introducing a selectable vertex.
+fn join_chart_traces(curves : Array[Curve], p : Vec) -> Unit raise {
+  let ends = []
+  for i, c in curves {
+    if near(c.at(0), p) {
+      ends.push((i, c.reverse()))
+    } else if near(c.at(1), p) {
+      ends.push((i, c))
+    }
+  }
+  guard ends is [(i, a), (j, b)] else {
+    fail("Unresolved section on a spline chart seam")
+  }
+  if near(a.at(0), b.at(0)) {
+    // Closed sections keep two edges with distinct end vertices.
+    return
+  }
+  fn poles(c : Curve) -> Array[Vec] raise {
+    match c {
+      Trace(ps) => ps
+      Line(x, y) => [x, c.at(1.0 / 3), c.at(2.0 / 3), y]
+      _ => fail("Unexpected spline chart section")
+    }
+  }
+  let first = poles(a)
+  let second = poles(b.reverse())
+  guard first.length() + second.length() - 1 <= 3073 else {
+    fail("Section exceeds STEP trim capacity")
+  }
+  curves[i] = Trace(first + second[1:].to_owned())
+  ignore(curves.remove(j))
 }
