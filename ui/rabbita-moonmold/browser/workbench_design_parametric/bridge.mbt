@@ -229,6 +229,17 @@ fn message(e : Error) -> String {
       "请选择投影一致、互不重合的曲面"
     "Point contact would pinch the cut to zero thickness" =>
       "点接触使切除后的厚度为零，请调整交点高度"
+    "Graph overlap has no resolved area" =>
+      "曲面重叠区太窄，请移动工作平面"
+    "Unresolved contact with graph trim"
+    | "Unresolved graph overlap"
+    | "Unresolved neighbouring graph trims"
+    | "Ambiguous split at a tangent trim"
+    | "Branched surface rim"
+    | "Missing tangent split station"
+    | "Odd tangent split parity"
+    | "Invalid tangent split orientation" =>
+      "无法分离边界接触，请调整工作平面或网格高度"
     "Refresh the network before inspection" =>
       "请先修复曲线网格，再检查接触"
     "Select two untrimmed network pads" =>

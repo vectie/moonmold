@@ -8,6 +8,7 @@ async fn check_geometry(
   check_guided_loft(page, root, url, small, spatial=true)
   check_guided_loft(page, root, url, small, spatial=false)
   check_ridge(page, root, url, small)
+  check_contact(page, root, url, small, shifted=true)
   check_contact(page, root, url, small)
   wait(() => call(page, "goto", [v(url)])) |> ignore
   let studio = locate(page, "dialog.design:not(.ft)")
@@ -716,13 +717,22 @@ async fn check_contact(
   root : String,
   url : String,
   small : Bool,
+  shifted~ : Bool = false,
 ) -> Unit {
   wait(() => call(page, "goto", [v(url)])) |> ignore
   let studio = locate(page, "dialog.design:not(.ft)")
   let edit = locate(page, "dialog.geo")
   let input = locate(page, "#layout-file")
   wait(() => {
-    call(input, "setInputFiles", [v("fixtures/geometry/contact.design.json")])
+    call(input, "setInputFiles", [
+      v(
+        if shifted {
+          "fixtures/geometry/overlap.design.json"
+        } else {
+          "fixtures/geometry/contact.design.json"
+        },
+      ),
+    ])
   })
   |> ignore
   wait(() => call(locate(studio, "[data-instance=i1]"), "click", [])) |> ignore
@@ -732,56 +742,110 @@ async fn check_contact(
   } else {
     "Inspect surface contact"
   }
-  let path = root + (if small { "/contact-touch" } else { "/contact" })
+  let path = root +
+    (if shifted { "/overlap" } else { "/contact" }) +
+    (if small { "-touch" } else { "" })
   click(edit, check)
-  ready(locate(edit, ".grid-contact:has-text('24, 15, 10')"))
-  shot(page, path + "-point")
-  fill(edit, "X2 Y2", "0")
-  click(edit, check)
-  ready(
-    locate(
-      edit,
-      if small {
-        ".grid-contact:has-text('请先修复曲线网格')"
-      } else {
-        ".grid-contact:has-text('Refresh the network')"
-      },
-    ),
-  )
-  fill(edit, "X2 Y2", "9.5")
-  assert_true(
-    @host.number(
-      wait(() => call(locate(edit, ".grid-contact:empty"), "count", [])),
-    ) ==
-    1,
-  )
-  click(edit, check)
-  ready(
-    locate(
-      edit,
-      if small {
-        ".grid-contact:has-text('交线边数 2')"
-      } else {
-        ".grid-contact:has-text('Intersection edges 2')"
-      },
-    ),
-  )
-  shot(page, path + "-loop")
-  fill(edit, "X2 Y2", "10.5")
-  click(edit, check)
-  ready(
-    locate(
-      edit,
-      if small {
-        ".grid-contact:has-text('曲面未接触')"
-      } else {
-        ".grid-contact:has-text('No surface contact')"
-      },
-    ),
-  )
-  fill(edit, "X2 Y2", "10")
-  click(edit, check)
-  ready(locate(edit, ".grid-contact:has-text('24, 15, 10')"))
+  if shifted {
+    let label = if small { "边界接触" } else { "Boundary contact" }
+    ready(
+      locate(
+        edit,
+        ".grid-contact:has-text('" +
+        label +
+        " (24, 15, 10)'):has-text('24 × 30 mm')",
+      ),
+    )
+    shot(page, path + "-boundary")
+    fill(edit, "X1 Y2", "9.5")
+    click(edit, check)
+    ready(
+      locate(
+        edit,
+        if small {
+          ".grid-contact:has-text('交线边数 1')"
+        } else {
+          ".grid-contact:has-text('Intersection edges 1')"
+        },
+      ),
+    )
+    shot(page, path + "-arc")
+    fill(edit, "X1 Y2", "10")
+    let plane = if small { "工作平面" } else { "Workplane" }
+    wait(() => {
+      call(
+        locate(edit, ".geo-datum summary:has-text('" + plane + "')"),
+        "click",
+        [],
+      )
+    })
+    |> ignore
+    let shift_label = if small { "平移 X" } else { "Move X" }
+    fill(edit, shift_label, "12")
+    click(edit, check)
+    ready(
+      locate(
+        edit,
+        if small {
+          ".grid-contact:has-text('曲面未接触'):has-text('36 × 30 mm')"
+        } else {
+          ".grid-contact:has-text('No surface contact'):has-text('36 × 30 mm')"
+        },
+      ),
+    )
+    fill(edit, shift_label, "24")
+    click(edit, check)
+    ready(locate(edit, ".grid-contact:has-text('" + label + " (24, 15, 10)')"))
+  } else {
+    ready(locate(edit, ".grid-contact:has-text('24, 15, 10')"))
+    shot(page, path + "-point")
+    fill(edit, "X2 Y2", "0")
+    click(edit, check)
+    ready(
+      locate(
+        edit,
+        if small {
+          ".grid-contact:has-text('请先修复曲线网格')"
+        } else {
+          ".grid-contact:has-text('Refresh the network')"
+        },
+      ),
+    )
+    fill(edit, "X2 Y2", "9.5")
+    assert_true(
+      @host.number(
+        wait(() => call(locate(edit, ".grid-contact:empty"), "count", [])),
+      ) ==
+      1,
+    )
+    click(edit, check)
+    ready(
+      locate(
+        edit,
+        if small {
+          ".grid-contact:has-text('交线边数 2')"
+        } else {
+          ".grid-contact:has-text('Intersection edges 2')"
+        },
+      ),
+    )
+    shot(page, path + "-loop")
+    fill(edit, "X2 Y2", "10.5")
+    click(edit, check)
+    ready(
+      locate(
+        edit,
+        if small {
+          ".grid-contact:has-text('曲面未接触')"
+        } else {
+          ".grid-contact:has-text('No surface contact')"
+        },
+      ),
+    )
+    fill(edit, "X2 Y2", "10")
+    click(edit, check)
+    ready(locate(edit, ".grid-contact:has-text('24, 15, 10')"))
+  }
   click(edit, if small { "预览实体" } else { "Preview solid" })
   click(studio, if small { "应用修订" } else { "Apply revision" })
   if !small {
@@ -789,7 +853,9 @@ async fn check_contact(
     choose(studio, "Review file", "scene-manifest.json")
     let result = download(page, studio, "Download file", path + ".report.json")
     assert_true(
-      (scalar(get(result, "objects.0"), "volume_mm3") - 13320).abs() < 1.0e-6,
+      (scalar(get(result, "objects.0"), "volume_mm3") -
+      (if shifted { 6660.0 } else { 13320.0 })).abs() <
+      1.0e-6,
     )
   }
 }

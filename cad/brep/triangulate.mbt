@@ -108,9 +108,24 @@ fn triangles(
   let output = []
   let mut i = 0
   let mut rejected = 0
+  let mut tol = 1.0e-12
   while boundary.length() >= 3 {
     let n = boundary.length()
-    guard rejected < n else { fail("Trimmed face cannot be triangulated") }
+    if rejected >= n {
+      // A short curved trim can leave only a tiny fan in UV.
+      // A turn is twice an area. Scale the distance tolerance by
+      // the remaining span before declaring the ring degenerate.
+      let p = vertices[boundary[0]]
+      let mut span = 0.0
+      for j in boundary {
+        span = span.max(vertices[j].sub(p).length())
+      }
+      guard span > 0 && 1.0e-12 * span < tol else {
+        fail("Trimmed face cannot be triangulated")
+      }
+      tol = 1.0e-12 * span
+      rejected = 0
+    }
     i = i % n
     let x = boundary[(i + n - 1) % n]
     let y = boundary[i]
@@ -118,7 +133,6 @@ fn triangles(
     let a = vertices[x]
     let b = vertices[y]
     let c = vertices[z]
-    let tol = 1.0e-12
     if turn(a, b, c, normal) > tol &&
       !boundary.any(j => {
         if j == x || j == y || j == z {
@@ -131,6 +145,7 @@ fn triangles(
       }) {
       output.push((x, y, z))
       ignore(boundary.remove(i))
+      tol = 1.0e-12
       rejected = 0
     } else {
       rejected += 1

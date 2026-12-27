@@ -239,6 +239,11 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
   set(ctx, "lineWidth", v(2))
   if !e.tracing {
     trace(outline, "#9adcc9", true, true)
+    if e.contact is Some(scan) && !scan.overlap.is_empty() {
+      call_void(ctx, "setLineDash", [sequence([v(5), v(4)])])
+      trace(scan.overlap, "#9adcc9", true, true)
+      call_void(ctx, "setLineDash", [sequence([])])
+    }
     if !e.guide_path.is_empty() {
       trace(e.guide_path, "#f9c578", false, false)
       let p = e.position(

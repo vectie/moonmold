@@ -320,6 +320,7 @@ pub fn Sheet::build(Self) -> @nurbs.Surface raise
 pub struct SheetIntersection {
   curves : Array[Curve]
   touches : Array[SheetTouch]
+  boundary_points : Array[@solid.Vec]
 }
 
 #derive(@json.ToJson)

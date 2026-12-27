@@ -81,10 +81,11 @@ test "graph diagonal shared by both charts and partial walls" {
       1.0e-7,
     )
   }
-  for form in [Form::Cut(a, [Box(12, 8, 4)])] {
-    let live = compiled([form], None)
-    assert_true(live.exact.values[live.exact.roots[0]] is Err(_))
-  }
+  // The tool overhangs the ramp by 2 mm. The surviving wedge above
+  // z=4 is 5 mm wide and rises linearly from 0 to 2 mm.
+  let wedge = boundary_for(Cut(a, [Box(12, 8, 4)]))
+  wedge.validate()
+  assert_true((wedge.properties().volume_mm3 - 40).abs() < 1.0e-7)
 }
 
 ///|

@@ -1,5 +1,5 @@
 ///|
-/// An isolated interior contact. The common normal points towards
+/// An isolated contact. The common normal points towards
 /// the side occupied locally by the first sheet relative to the second.
 #derive(ToJson)
 pub struct SheetTouch {
@@ -13,6 +13,8 @@ pub struct SheetTouch {
 pub struct SheetIntersection {
   curves : Array[Curve]
   touches : Array[SheetTouch]
+  // Isolated intersections on a trim with distinct support normals.
+  boundary_points : Array[Vec]
 }
 
 ///|
@@ -54,6 +56,7 @@ fn injective_projection(a : @nurbs.Surface, axis : Vec) -> Bool raise {
 ///|
 /// Intersect two tensor sheets with a shared one-to-one parallel
 /// projection. Resolve parameter swaps, reversal and basis differences.
+/// Independent XY grids are restricted to their common rectangle.
 /// Singular curves, coincident cells and uncertain contacts raise.
 ///
 /// ```mbt check
@@ -68,6 +71,29 @@ pub fn sheet_intersection(
 ) -> SheetIntersection raise {
   left.validate()
   right.validate()
+  if !same_footprint(spline_limits(left), spline_limits(right)) &&
+    (try {
+      graph_grid(left)
+      graph_grid(right)
+      true
+    } catch {
+      _ => false
+    }) {
+    guard roof_overlap(left, right) is Some((a, b)) else {
+      return { curves: [], touches: [], boundary_points: [], }
+    }
+    guard shared_chart(a.net, b.net, v(0, 0, 1)) is Some(field) else {
+      fail("Sheets need a shared regular projection and distinct supports")
+    }
+    let touches = []
+    let contacts = []
+    let curves = field.window_sections(touches, contacts)
+    return {
+      curves,
+      touches,
+      boundary_points: contacts.filter(c => !c.interior).map(c => c.point),
+    }
+  }
   let sides : Array[@nurbs.Side] = [U0, U1, V0, V1]
   for side in sides {
     for flip in [false, true] {
@@ -102,7 +128,7 @@ pub fn sheet_intersection(
       }
       let touches = []
       let curves = field.traces(touches~)
-      return { curves, touches, }
+      return { curves, touches, boundary_points: [], }
     }
   }
   fail("Sheets need a shared regular projection and distinct supports")
@@ -163,6 +189,7 @@ fn SectionField::isolated(
   x : Double,
   y : Double,
   width : Double,
+  rim : Bool,
 ) -> SheetTouch? raise {
   guard s.u.degree >= 2 && s.v.degree >= 2 && g.other is Spline(other) else {
     return None
@@ -190,7 +217,8 @@ fn SectionField::isolated(
     if du.abs() + dv.abs() < 1.0e-12 {
       let r = x + width * u
       let w = y + width * t
-      guard r > 1.0e-10 && r < 1 - 1.0e-10 && w > 1.0e-10 && w < 1 - 1.0e-10 else {
+      guard rim ||
+        (r > 1.0e-10 && r < 1 - 1.0e-10 && w > 1.0e-10 && w < 1 - 1.0e-10) else {
         return None
       }
       let p = g.net.at(r, w)

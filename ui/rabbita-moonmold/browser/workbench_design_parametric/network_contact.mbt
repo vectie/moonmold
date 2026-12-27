@@ -3,6 +3,7 @@
 // trimming. Only the canvas polylines below are discretized.
 priv struct GridContact {
   output : V
+  overlap : Array[V3]
   curves : Array[Array[V3]]
   points : Array[V3]
 }
@@ -41,31 +42,63 @@ fn SectionEditor::inspect_grids(
     let curves = report.curves.map(c => {
       Array::makei(129, i => inv.point(local_vec(c.at(i.to_double() / 128))))
     })
-    let points = report.touches.map(t => inv.point(local_vec(t.point)))
-    e.contact = Some({ output, curves, points, })
+    let world = report.touches.map(t => t.point) + report.boundary_points
+    let points = world.map(p => inv.point(local_vec(p)))
+    let overlap = []
     let items = []
     if !curves.is_empty() {
       items.push(
         l("Intersection edges ", "交线边数 ") + curves.length().to_string(),
       )
     }
-    for touch in report.touches {
-      let p = touch.point
+    for i, p in world {
       items.push(
-        l("Point contact (", "点接触 (") +
+        (if i < report.touches.length() {
+          l("Point contact (", "点接触 (")
+        } else {
+          l("Boundary contact (", "边界接触 (")
+        }) +
         [p.x, p.y, p.z].map(x => snap(x).to_string()).join(", ") +
         ") mm",
       )
     }
     if items.is_empty() {
-      l("No surface contact", "曲面未接触")
-    } else {
-      items.join(" · ")
+      items.push(l("No surface contact", "曲面未接触"))
     }
+    let earlier = e.compiler.values[other.id].frame
+    if inv.x == identity().x &&
+      inv.y == identity().y &&
+      earlier.x == identity().x &&
+      earlier.y == identity().y {
+      let p = value.at(0, 0).point
+      let q = value.at(1, 1).point
+      let a = fixed.at(0, 0).point
+      let b = fixed.at(1, 1).point
+      let x = p.x.max(a.x)
+      let y = p.y.max(a.y)
+      let r = q.x.min(b.x)
+      let t = q.y.min(b.y)
+      if r > x &&
+        t > y &&
+        (p.x != a.x || p.y != a.y || q.x != b.x || q.y != b.y) {
+        for corner in [vec(x, y, 0), vec(r, y, 0), vec(r, t, 0), vec(x, t, 0)] {
+          overlap.push(inv.point(corner))
+        }
+        items.push(
+          l("XY overlap ", "XY 重叠区 ") +
+          snap(r - x).to_string() +
+          " × " +
+          snap(t - y).to_string() +
+          " mm",
+        )
+      }
+    }
+    e.contact = Some({ output, curves, points, overlap, })
+    items.join(" · ")
   } catch {
     err => {
       // A diagnostic also belongs to this revision. Clear it on edit.
-      e.contact = Some({ output, curves: [], points: [], })
+      e.contact = Some({ output, curves: [], points: [], overlap: [], })
       message(err)
     }
   }

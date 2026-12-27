@@ -78,6 +78,7 @@ fn pull_chart(
   a : @nurbs.Surface,
   b : @nurbs.Surface,
   axis : Vec,
+  rescale~ : Bool = false,
 ) -> (@nurbs.Surface, @nurbs.Surface)? raise {
   for s in [a, b] {
     if s.net.length() != s.u.degree + 1 || s.net[0].length() != s.v.degree + 1 {
@@ -94,15 +95,24 @@ fn pull_chart(
   guard det.abs() > 1.0e-10 * dx.length() * dy.length() else { return None }
   let x = dy.cross(axis).scale(1 / det)
   let y = axis.cross(dx).scale(1 / det)
+  // Weights C*k^i*l^j on a Bernstein net apply two fractional
+  // linear changes of parameter. The polynomial net with the same
+  // poles has exactly the same point set, including all four rims.
+  let k = if rescale { b.net[1][0].weight / corner.weight } else { 1.0 }
+  let l = if rescale { b.net[0][1].weight / corner.weight } else { 1.0 }
+  let mut row_weight = corner.weight
   for i, row in b.net {
+    let mut weight = row_weight
     for j, p in row {
       let d = p.point.sub(o)
-      if (p.weight - corner.weight).abs() > 1.0e-13 * corner.weight ||
+      if (p.weight - weight).abs() > 1.0e-13 * p.weight ||
         (d.dot(x) - i.to_double() / m.to_double()).abs() > 1.0e-13 ||
         (d.dot(y) - j.to_double() / n.to_double()).abs() > 1.0e-13 {
         return None
       }
+      weight *= l
     }
+    row_weight *= k
   }
   for row in a.net {
     for j, p in row {
@@ -169,6 +179,10 @@ fn shared_chart(
   } else if pull_chart(a, b, axis) is Some(pair) {
     pair
   } else if pull_chart(b, a, axis) is Some((q, p)) {
+    (p, q)
+  } else if pull_chart(a, b, axis, rescale=true) is Some(pair) {
+    pair
+  } else if pull_chart(b, a, axis, rescale=true) is Some((q, p)) {
     (p, q)
   } else {
     return None

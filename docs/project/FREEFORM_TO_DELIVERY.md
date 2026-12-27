@@ -50,6 +50,7 @@ observations refer to the paths exercised in this repository.
 | Change only the middle contour | Surface Loft can use lines from separate sketches. The page omits rails and centrelines. | Guided loft accepts independent outlines or previous sketch references, seam choices and draggable guide points. Path loft carries these sections around a spline with twist. | Allow independently oriented planes and references to neighbouring edges. |
 | Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#L474) is available on the page. | Workbench and AI can match a shared boundary or blend a panel into both neighbours. Inspect gap, angle and curvature before and after. | Select separate open sheets in the workbench. Preserve non-isoparametric trims and solve at shared corners. |
 | Change a crossing height | Surface from Net is marked engine-only. | Drag the centre crossing or revise any of nine heights numerically. Inspect points and curves of contact with another network before trimming. | Preserve direct editing as the network grows. Show which contacts survive a trim. |
+| Move a cut through a curved face | Trim accepts a plane, face, sheet, sketch lines or a second sheet for mutual trimming. The page lists restrictions on angled lines, line subsets and keeping several pieces. | [Overlapping spline pads](#moving-a-trim-through-an-intersection) can separate into two solids. The workbench follows the intersection as the rim moves. This path needs a rectangular overlap. | Let the user select a trim and retained regions directly. Preserve their identities when a cut opens a loop or detaches a part. |
 | Switch part sizes | The [configuration table](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L420-L429) is available in the browser. | Typed configuration rows run natively. A failed row identifies its producer. | Use the same row selection for the preview, assembly, bill of materials and drawings. |
 
 Three other differences guide the ordering.
@@ -75,7 +76,7 @@ Three other differences guide the ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. Paired checks cover folds, wall and cap penetration, two wings meeting a third face and a loop shrinking to a point between two curved sheets. | Follow a contact across the trim of a partially overlapping pair with independent charts. Classify it on both faces and rebuild the retained region. |
+| 1 | Preserve a valid solid on edit. Checks include a closed trim becoming an open arc and then a single point across independently parameterized, overlapping pads. | Follow a contact across an oblique or curved trim on a previously cut part. Retain the other holes and repair dependent references when a face splits. |
 | 2 | Keep design intent editable. Linked profiles follow a path. Both ends of a transition can retain G2 through a change of slope. | Attach the transition to a trimmed edge on a housing. Revise the parent cut, then verify the new trim and both joins. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
@@ -933,6 +934,82 @@ then integrate against 8 dx. Midpoint sums with 100,000 and
 1,000,000 u intervals agree at 20.01563585444 mm³. Native and
 Open CASCADE volumes differ from this by less than 1.6 × 10⁻⁸ mm³.
 The other 20 previous kernel scenes retained their STEP bytes.
+
+### Moving a trim through an intersection
+
+1. **Restrict the chart.** Take two positive height fields over
+   rectangles on the same XY datum. Invert each monotone coordinate
+   at the limits of the shared rectangle. Snap exact knot hits before
+   [restricting each surface](../../cad/brep/roof_window.mbt).
+   For Bernstein weights C kⁱ lʲ the polynomial net with the same
+   poles describes the same locus. This permits two independent
+   fractional parameter speeds. Keep the original surfaces and
+   use these temporary charts only for finding the intersection.
+2. **Follow the boundary.** On each edge of the gap numerator,
+   isolate stationary zeros span by span. Opposite signs of the
+   inward derivative and the along-edge second derivative put two
+   branches inside. Equal signs leave an isolated boundary contact
+   between distinct tangent planes. Report that point separately
+   from a stationary zero of the full gap. [Split at the event](../../cad/brep/roof_grazing.mbt)
+   so both branches share a vertex. If a hole touches its outer
+   wire, split the retained face along an exact isocurve. Reject
+   cuts that would connect shells only at the contact vertex.
+3. **Rebuild the solid.** [Cancel oriented rim uses](../../cad/brep/roof_trim.mbt)
+   where the same cap survives on both sides. Retain the outer stock
+   for differences and both outer regions for unions. Match the
+   heights of neighbouring wall edges, including steps. Keep the
+   original cap supports and identify the wall producer from the
+   active footprint limit. Also check a nested tool, an overhanging
+   box and a cut that detaches a second solid.
+4. **Measure.** The [rim case](../../fixtures/kernel/overlap-rim.scene.json)
+   and [union](../../fixtures/kernel/overlap-join.scene.json) use
+   X = x − 5, Y = y − 4 and mean reference height M = 6 + 0.015 XY.
+   Roof A is M − 0.04(X² + Y²) on [0,10] × [0,8]. Roof B is
+   M + 0.04(X² + Y²) − h on [t,t+8] × [1,9]. At h = 0.08 the
+   curve is a unit circle clipped by x ≥ t. For the common volume,
+   integrate A over the overlap and subtract
+   `0.08 (3 acos(d) − d(5−2d²)√(1−d²))/6`, with d = t − 5
+   clamped to [−1,1]. Use volume complements for the other operations.
+   At h = 0 follow the contact through t = 4.5, 5 and 5.5.
+   [Regression tests](../../cad/scene/roof_window_wbtest.mbt) include
+   incremental edits, restoration, detached products and display densities.
+5. **Replay the edit.** Open the [workbench example](../../fixtures/geometry/overlap.design.json)
+   and inspect the second pad. The shared rectangle measures 24 × 30 mm.
+   X1 Y2 at 10 mm gives a boundary contact at (24, 15, 10).
+   Lower it to 9.5 to see an arc. Restore 10, then move the second
+   workplane from X = 24 to 12 mm. The shared width grows to 36 mm
+   and the surfaces separate. Restore 24 and apply. The retained
+   half of the symmetric lower pad has volume 6,660 mm³.
+
+The first series tried 55 operations. Two cuts pinched at zero thickness
+and two at t = 4 produced nonmanifold vertices. The other 51 passed.
+Changing both sheets' parameter speeds gave 33 more exports. Another
+64 shifted the boundary to either side of t = 4 and 6 by 0.01, 0.001,
+0.0001 and 0.00001 mm. All 148 STEP files passed Open CASCADE 7.4
+validation. At 129 samples per cubic span, maximum radial error was
+below 2.63 × 10⁻⁸ mm and maximum height residual on either roof was
+below 2.58 × 10⁻⁹ mm. The eight restored files were byte-identical.
+
+Reflecting the models and swapping X and Y brought the moving rim
+in from each of the other three sides. Each native run reproduced
+the same 51 intersection edge counts and four refusals. Maximum
+absolute volume error stayed below 5.50 × 10⁻⁹ mm³. These 165
+placements were checked separately from the STEP round trips.
+
+Three narrow trims initially failed to mesh on both STEP paths.
+When ear clipping stalls on a tiny residual fan, [scale the area
+test by its span](../../cad/brep/triangulate.mbt) while preserving
+the shared edge vertices. The 296 direct and AP214 readbacks then
+gave 308 closed, consistently oriented product meshes with no
+nonmanifold edges. Summing every product per file, the largest
+volume deviation from the analytical calculation was below
+5.50 × 10⁻⁹ mm³ across native, independent and readback results.
+
+This path requires axis-aligned rectangles with a common base and
+monotone, separable XY projection. The stationary contact proof needs
+a shared basis after reparameterization. Multiple interacting grazing
+events, oblique boundaries, previously trimmed footprints and general
+folded charts still need independent coverage.
 
 ### Surface contacts
 

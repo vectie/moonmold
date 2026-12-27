@@ -133,6 +133,7 @@ fn simple_edges(s : @nurbs.Surface, x : Double, y : Double, w : Double) -> Bool 
 fn SectionField::segments(
   g : SectionField,
   touches? : Array[SheetTouch],
+  rim~ : Bool = false,
 ) -> Array[(Vec, Vec)] raise {
   let out : Array[(Vec, Vec)] = []
   fn visit(
@@ -149,7 +150,7 @@ fn SectionField::segments(
       }
       if touches is Some(points) &&
         g.common &&
-        g.isolated(net, x, y, w) is Some(touch) {
+        g.isolated(net, x, y, w, rim) is Some(touch) {
         if points.any(p => near(p.point, touch.point)) {
           guard points.any(p => {
             p.point.sub(touch.point).length() < 1.0e-10 &&
@@ -283,8 +284,9 @@ fn SectionField::segments(
 fn SectionField::traces(
   g : SectionField,
   touches? : Array[SheetTouch],
+  rim~ : Bool = false,
 ) -> Array[Curve] raise {
-  let segments = g.segments(touches?)
+  let segments = g.segments(touches?, rim~)
   let result = []
   fn emit(path : Array[Vec]) -> Unit raise {
     let a = path[0]

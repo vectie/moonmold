@@ -33,6 +33,10 @@ Open the [spline sweep](fixtures/geometry/spine.design.json),
 [multi-section loft](fixtures/geometry/stations.design.json) or
 [network pad](fixtures/geometry/network.design.json) in the profile
 editor. Drag the centre of the network to change both crossing curves.
+In the [overlapping pads](fixtures/geometry/overlap.design.json), edit
+the second network and choose **Inspect surface contact**. Change X1 Y2
+from 10 to 9.5 mm and inspect again to see a point become an arc.
+
 The native [five-section grip](fixtures/kernel/grip.scene.json)
 uses rational profiles along a spatial curve. The
 [elbow](fixtures/kernel/sector.scene.json) sews six named sheets,

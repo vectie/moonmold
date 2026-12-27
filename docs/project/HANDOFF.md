@@ -2,6 +2,21 @@
 
 ## Exact geometry
 
+- For partially overlapping pads, each side of the overlap belongs
+  to one or both inputs. Carry wall ownership from the actual limit.
+  Match heights on vertical posts before stitching. A regular
+  intersection tangent to a trim can leave either an isolated
+  boundary point or two branches inside the retained region.
+  Check the inward derivative and curvature along the trim.
+- A through cut can detach an entire lens. A STEP reader can then
+  return two products. Check each shell and sum all volumes. The
+  [overlap tests](../../cad/scene/roof_window_wbtest.mbt) would lose
+  0.04π mm³ by looking only at the first item.
+- At high display density a valid small fan in UV can have every
+  ear below a fixed area threshold. If a full pass stalls, scale the
+  turn threshold by the remaining span. Preserve edge samples and the
+  engineering trim. Repeat the readback at multiple display densities.
+
 - One-sided control heights can still give zero clearance at a
   repeated interior knot. A [pair of network pads](../../fixtures/geometry/contact.design.json)
   touches exactly at the centre. Check interior knot spans even

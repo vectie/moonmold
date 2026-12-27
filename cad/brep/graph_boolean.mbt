@@ -56,17 +56,24 @@ fn Body::roof(b : Body, template : @nurbs.Surface) -> Roof raise {
     None => {
       let (lo, hi) = b.bounds()
       let box = spline_limits(template)
-      guard near(lo, v(box.low.x, box.low.y, 0)) &&
-        near(hi, v(box.high.x, box.high.y, h)) else {
-        fail("Plane must span the graph footprint")
+      if !same_footprint({ low: lo, high: hi, }, box) {
+        let line = @nurbs.bezier(1)
+        @nurbs.surface(
+          line,
+          line,
+          [lo.x, hi.x].map(x => {
+            [lo.y, hi.y].map(y => { point: v(x, y, h), weight: 1, })
+          }),
+        )
+      } else {
+        @nurbs.surface(
+          template.u,
+          template.v,
+          template.net.map(row => {
+            row.map(p => { ..p, point: { ..p.point, z: h, }, })
+          }),
+        )
       }
-      @nurbs.surface(
-        template.u,
-        template.v,
-        template.net.map(row => {
-          row.map(p => { ..p, point: { ..p.point, z: h, }, })
-        }),
-      )
     }
   }
   guard s.net.all(row => row.all(p => p.point.z > EPS)) else {
@@ -196,9 +203,14 @@ fn graph_boolean(left : Body, right : Body, op : Boolean) -> Part raise {
     _ => {
       let x = spline_limits(a.net)
       let y = spline_limits(b.net)
-      guard near({ ..x.low, z: 0, }, { ..y.low, z: 0, }) &&
-        near({ ..x.high, z: 0, }, { ..y.high, z: 0, }) else {
-        fail("Different graph footprints")
+      if !same_footprint(x, y) {
+        guard roof_overlap(a.net, b.net) is Some(pair) else {
+          if op == Cut {
+            return { form: Boundary(left), }
+          }
+          return spatial_boolean(left, right, op)
+        }
+        return trim_roofs(a, b, op, false, windows=pair)
       }
       return trim_roofs(a, b, op, false)
     }
