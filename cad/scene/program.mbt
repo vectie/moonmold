@@ -198,7 +198,12 @@ fn Program::lower(
     }
     Loft(a, b) => p.emit(Ruled(a, b), site)
     Blend(a, b) => p.emit(BlendRings(a, b), site)
-    Revolve(ring, deg, n) => p.emit(Turn(ring, deg, n), site)
+    Revolve(ring, deg, n) => {
+      @solid.check_turn(ring, deg, n) catch {
+        err => fail(diagnostic(site, err))
+      }
+      p.emit(Turn(ring, deg, n), site)
+    }
     Sweep(ring, rail) => p.emit(Rail(ring, rail), site)
     Common(a, b) => {
       let left = p.lower(a, site + "/left", depth + 1)

@@ -12,6 +12,8 @@ pub fn block(String, Double, Double, Double) -> Part raise
 
 pub fn frustum(String, Double, Double, Double) -> Part raise
 
+pub fn loft(String, Array[@solid.Vec], Array[@solid.Vec], blend~ : Bool) -> Part raise
+
 pub fn material(Array[Cell], Array[String]) -> Array[Cell] raise
 
 pub fn prism(String, Array[(String, Curve)], Double) -> Part raise
@@ -23,6 +25,8 @@ pub fn rounded(String, Double, Double, Double, Double) -> Part raise
 pub fn sew(Array[InputFace]) -> Part raise
 
 pub fn sketch_cells(Array[(String, Curve)]) -> Array[Cell] raise
+
+pub fn sweep(String, Array[@solid.Vec], Array[@solid.Vec]) -> Part raise
 
 // Errors
 

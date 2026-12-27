@@ -247,11 +247,42 @@ fn checked_patches(patches : Array[Patch]) -> Body raise {
   // boundary edge. Test bounded intersections, not just the shell graph.
   for i, patch in patches {
     let domain = patch.domain()
+    let bounds = patch.limits()
     for edge in body.edges {
       if edge.faces.contains(i) {
         continue
       }
       let c = edge.curve
+      if c is Line(a, b) {
+        let box : Limits = {
+          low: v(a.x.min(b.x), a.y.min(b.y), a.z.min(b.z)),
+          high: v(a.x.max(b.x), a.y.max(b.y), a.z.max(b.z)),
+        }
+        if !bounds.overlaps(box) {
+          continue
+        }
+        // A returning span can cross a coplanar wall. The implicit
+        // polynomial vanishes identically, so it has no isolated roots.
+        if patch.surface is Plane(o, n) &&
+          patch.surface.on(a) &&
+          patch.surface.on(b) {
+          let frame = normal_frame(o, n).inverse()
+          let line = c.placed(frame)
+          for w in patch.loops {
+            for side in w {
+              let other = side.placed(frame)
+              let mut crossed = false
+              crossings(line, other, p => {
+                if !(near(p, line.at(0)) || near(p, line.at(1))) ||
+                  !(near(p, other.at(0)) || near(p, other.at(1))) {
+                  crossed = true
+                }
+              })
+              guard !crossed else { fail("Edited boundaries intersect") }
+            }
+          }
+        }
+      }
       for t in c.pierce(patch.surface) {
         let p = c.at(t)
         if patch.surface.on(p) && !domain.border(p) && domain.contains(p) {

@@ -86,9 +86,8 @@ fn Program::run(
       prior[k]
     })
     match op {
-      Frustum(_, _, _, n) | RoundBox(_, _, _, _, n) | Turn(_, _, n) =>
-        density[id] = n
-      Lathe(_, _, n) => density[id] = n.max(4)
+      Frustum(_, _, _, n) | RoundBox(_, _, _, _, n) => density[id] = n
+      Lathe(_, _, n) | Turn(_, _, n) => density[id] = n.max(4)
       Profile(_, _) => density[id] = 48
       _ => ()
     }

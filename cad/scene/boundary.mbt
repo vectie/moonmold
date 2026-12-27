@@ -29,27 +29,17 @@ fn Instruction::exact(
       )
     Lathe(profile, deg, _) => @brep.revolve("~", profile, deg)
     Profile(profile, h) => @brep.prism("~", profile, h)
-    Ruled(a, b) => {
-      // A polygon supplied as a polygon stays polygonal. A sampled source
-      // cannot safely recover a curve merely by matching its vertices.
-      guard a.length() >= 3 && a.length() == b.length() else {
-        fail("Invalid loft")
-      }
-      let base = a[0].z
-      let h = b[0].z - base
-      guard a.length() == 4 &&
-        a.all(p => p.z == base) &&
-        b == a.map(p => @solid.v(p.x, p.y, b[0].z)) else {
-        fail("Profile requires analytic trims")
-      }
-      let points = a.map(p => @solid.v(p.x, p.y, 0))
-      let sides = points.mapi((i, p) => {
-        (i.to_string(), @brep.Curve::Line(p, points[(i + 1) % points.length()]))
-      })
-      @brep.prism("~", sides, h).transform(
-        @solid.translation(@solid.v(0, 0, base)),
+    Ruled(a, b) => @brep.loft("~", a, b, blend=false)
+    BlendRings(a, b) => @brep.loft("~", a, b, blend=true)
+    Rail(profile, rail) => @brep.sweep("~", profile, rail)
+    Turn(profile, deg, _) =>
+      @brep.revolve(
+        "~",
+        profile.mapi((i, p) => {
+          (i.to_string(), Line(p, profile[(i + 1) % profile.length()]))
+        }),
+        deg,
       )
-    }
     Place(f, a) => get(a).transform(f)
     Difference(a, b) => get(a).combine(get(b).scope("~tool"), Cut)
     Intersection(a, b) => get(a).combine(get(b).scope("~tool"), Common)
@@ -60,7 +50,6 @@ fn Instruction::exact(
       }
       part
     }
-    _ => fail("No analytic support for this operation")
   }
 }
 

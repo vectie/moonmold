@@ -1,4 +1,6 @@
 import {
+  "vectie/moonmold/cad/scene",
+  "moonbitlang/core/json",
   "vectie/moonmold-rabbita/browser/host",
 }
 

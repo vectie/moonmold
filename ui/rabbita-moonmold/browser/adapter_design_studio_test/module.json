@@ -11,7 +11,8 @@
     "./native-building.mjs",
     "../ui/workbench/design/review.mjs",
     "../ui/workbench/design/direct.mjs",
-    "../ui/workbench/solid-viewer.mjs"
+    "../ui/workbench/solid-viewer.mjs",
+    "../ui/workbench/design/native-scene.mjs"
   ],
   "dynamic": {}
 }

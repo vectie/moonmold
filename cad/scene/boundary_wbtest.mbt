@@ -110,7 +110,14 @@ test "a polygon review reports the same failing operation as rejected exchange" 
     @solid.v(2, 3, 0),
     @solid.v(0, 3, 0),
   ]
-  let rail = Form::Sweep(corners, [@solid.v(0, 0, 0), @solid.v(0, 0, 5)])
+  // A miter can be locally valid and still re-enter a previous span.
+  let rail = Form::Sweep(corners, [
+    @solid.v(0, 0, 0),
+    @solid.v(0, 0, 25),
+    @solid.v(12, 0, 25),
+    @solid.v(12, 0, 8),
+    @solid.v(-12, 0, 8),
+  ])
   for
     (form, site) in [
       (rail, "plate"),
@@ -120,9 +127,9 @@ test "a polygon review reports the same failing operation as rejected exchange" 
     let k = p.lower(form, "plate", 0)
     let review = p.run([k], None).surface(0, "plate")
     guard review.engineering is Err(why) else {
-      fail("A sampled sweep cannot be exchanged as analytic")
+      fail("A self-intersecting sweep cannot be exchanged")
     }
-    assert_eq(why, site + ": No analytic support for this operation")
+    assert_eq(why, site + ": Edited boundaries intersect")
     let error = try {
       ignore(p.boundaries([k]))
       ""

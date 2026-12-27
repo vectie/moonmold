@@ -104,23 +104,12 @@ fn cap_faces(ring : Array[Vec]) -> Array[Polygon] raise {
 /// ```
 pub fn loft(base : Array[Vec], top : Array[Vec]) -> Solid raise {
   let n = base.length()
-  guard n >= 3 &&
-    n <= 256 &&
-    top.length() == n &&
-    top[0].z - base[0].z > WELD_TOLERANCE_MM else {
-    fail("invalid loft rings")
-  }
-  check_ring(base)
-  check_ring(top)
+  check_sections(base, top, blend=false)
   let faces = cap_faces(base).map(p => p.flip())
   faces.append(cap_faces(top))
   for i in 0..<n {
     let j = (i + 1) % n
-    let lower = base[j].sub(base[i])
-    let upper = top[j].sub(top[i])
-    guard lower.dot(upper) > 0 &&
-      lower.unit().cross(upper.unit()).length() < 1.0e-8 &&
-      polygon([base[i], base[j], top[j], top[i]]) is Some(side) else {
+    guard polygon([base[i], base[j], top[j], top[i]]) is Some(side) else {
       fail("loft sides must be planar and consistently ordered")
     }
     faces.push(side)

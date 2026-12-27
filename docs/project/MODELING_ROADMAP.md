@@ -189,3 +189,8 @@ MoonMold measurements above were run here.
    bent bracket. Require the hole location and developed length to
    survive a thickness edit, folding and unfolding before expanding
    into a larger sheet-metal toolset.
+
+## Exact geometry compilation and downstream work
+
+See the [v23–v29 phases and checks](EXACT_GEOMETRY.md) for the
+post-v22 comparison, compiler coverage and remaining scope.

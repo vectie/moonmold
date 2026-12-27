@@ -1,5 +1,17 @@
 # Working notes
 
+## Exact geometry
+
+- [Milestones and evidence](EXACT_GEOMETRY.md). Validate revolution
+  sector counts before removing density from the analytic cache key.
+  The STEP and live builders share that key.
+- A rail can fold back through an earlier span with every miter locally
+  valid. An edge in the wall plane has no isolated plane roots. Check
+  intersections in the wall chart too.
+- The saved draft example offsets a discretized cubic. Its STEP faces
+  describe the declared polygon exactly. Preserve the editable curve
+  in the journal and do not reconstruct a smooth offset from STEP.
+
 ## Topology repair
 
 - [v22 rules and examples](TOPOLOGY_REPAIR.md). A catalog cannot

@@ -152,6 +152,9 @@ fn Section::solid(
   fn raised(points : Array[V3], height : Double) -> Json {
     Json(points.map(p => { ..p, z: height, }))
   }
+  fn feature(shape : Json) -> Json {
+    ["Feature", "g" + s.id.to_string(), shape]
+  }
   match s.form {
     Prism(h, _) | Rib(h, _) => {
       let draft = match s.form {
@@ -162,10 +165,10 @@ fn Section::solid(
         fail("Check height and draft angle")
       }
       if s.form is Prism(_, 0) && s.offset == 0 && !finish {
-        return ["Feature", "g" + s.id.to_string(), ["Extrude", Json(trims), h]]
+        return feature(["Extrude", Json(trims), h])
       }
       let top = parallel_curve(profile, -h * @math.tan(draft * @math.PI / 180))
-      let body : Json = ["Loft", Json(profile), raised(top, h)]
+      let body = feature(["Loft", Json(profile), raised(top, h)])
       if finish {
         ["Cut", body, Json(rim_tools(s.nodes, profile, h, raw))]
       } else {
@@ -192,13 +195,9 @@ fn Section::solid(
             _ => false
           }
         }) {
-        return [
-          "Feature",
-          "g" + s.id.to_string(),
-          ["Revolved", Json(trims), Json(deg), Json(n)],
-        ]
+        return feature(["Revolved", Json(trims), Json(deg), Json(n)])
       }
-      ["Revolve", Json(profile), Json(deg), Json(n)]
+      feature(["Revolve", Json(profile), Json(deg), Json(n)])
     }
     Rail(path) => {
       guard path.length() >= 2 &&
@@ -214,7 +213,7 @@ fn Section::solid(
           ignore(p.minus(path[i - 1]).unit())
         }
       }
-      ["Sweep", Json(profile), Json(path)]
+      feature(["Sweep", Json(profile), Json(path)])
     }
     Loft(h, other) => {
       guard other.iter().all(p => p.rim is Sharp && p.id < s.cursor) else {
@@ -224,7 +223,7 @@ fn Section::solid(
       guard size_ok(h) && h <= 10000 && top.length() == profile.length() else {
         fail("Match the two section counts and set height")
       }
-      ["Blend", Json(profile), raised(top, h)]
+      feature(["Blend", Json(profile), raised(top, h)])
     }
     Direct(_) => fail("Face edit needs an earlier solid")
   }

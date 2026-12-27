@@ -1,7 +1,12 @@
 ///|
 // Adjacent sections share all vertices. A non-planar quad is split on
 // the same diagonal throughout a loft. Axis edges vanish on revolution.
-fn strip(faces : Array[Polygon], a : Array[Vec], b : Array[Vec]) -> Unit raise {
+pub fn section_sides(
+  a : Array[Vec],
+  b : Array[Vec],
+  emit : (Int32, Array[Vec]) -> Unit raise,
+) -> Unit raise {
+  guard a.length() == b.length() else { fail("Mismatched section") }
   for i, p in a {
     let j = (i + 1) % a.length()
     let q = a[j]
@@ -14,20 +19,30 @@ fn strip(faces : Array[Polygon], a : Array[Vec], b : Array[Vec]) -> Unit raise {
     if p == s ||
       q == r ||
       normal.dot(s.sub(p)).abs() <= normal.length() * 1.0e-9 {
-      guard polygon([p, q, r, s]) is Some(side) else {
-        fail("Collapsed section side")
-      }
-      faces.push(side)
+      emit(
+        i,
+        if p == s || q == r {
+          [p, q, if q == r { s } else { r }]
+        } else {
+          [p, q, r, s]
+        },
+      )
     } else {
-      guard polygon([p, q, r]) is Some(first) &&
-        polygon([p, r, s]) is Some(second) &&
-        first.plane.normal.dot(second.plane.normal) > 0 else {
+      guard normal.dot(r.sub(p).cross(s.sub(p))) > 0 else {
         fail("Folded loft side")
       }
-      faces.push(first)
-      faces.push(second)
+      emit(i, [p, q, r])
+      emit(i, [p, r, s])
     }
   }
+}
+
+///|
+fn strip(faces : Array[Polygon], a : Array[Vec], b : Array[Vec]) -> Unit raise {
+  section_sides(a, b, (_, points) => {
+    guard polygon(points) is Some(side) else { fail("Collapsed section side") }
+    faces.push(side)
+  })
 }
 
 ///|
@@ -44,6 +59,19 @@ fn strip(faces : Array[Polygon], a : Array[Vec], b : Array[Vec]) -> Unit raise {
 /// }
 /// ```
 pub fn blend(a : Array[Vec], b : Array[Vec]) -> Solid raise {
+  check_sections(a, b, blend=true)
+  let faces = cap_faces(a).map(p => p.flip())
+  strip(faces, a, b)
+  faces.append(cap_faces(b))
+  { faces, }
+}
+
+///|
+pub fn check_sections(
+  a : Array[Vec],
+  b : Array[Vec],
+  blend~ : Bool,
+) -> Unit raise {
   guard a.length() >= 3 &&
     a.length() <= 256 &&
     b.length() == a.length() &&
@@ -52,14 +80,22 @@ pub fn blend(a : Array[Vec], b : Array[Vec]) -> Solid raise {
   }
   check_ring(a)
   check_ring(b)
+  if !blend {
+    for i, p in a {
+      let j = (i + 1) % a.length()
+      let lower = a[j].sub(p)
+      let upper = b[j].sub(b[i])
+      guard lower.dot(upper) > 0 &&
+        lower.unit().cross(upper.unit()).length() < 1.0e-8 else {
+        fail("loft sides must be planar and consistently ordered")
+      }
+    }
+    return
+  }
   for k in 1..<8 {
     let t = k.to_double() / 8
     check_ring(a.mapi((i, p) => p.scale(1 - t).add(b[i].scale(t))))
   }
-  let faces = cap_faces(a).map(p => p.flip())
-  strip(faces, a, b)
-  faces.append(cap_faces(b))
-  { faces, }
 }
 
 ///|
@@ -97,18 +133,7 @@ pub fn revolve(
   degrees : Double,
   sectors : Int32,
 ) -> Solid raise {
-  guard profile.length() >= 3 &&
-    profile.length() <= 256 &&
-    profile.length() * sectors <= 8192 &&
-    degrees >= 0.01 &&
-    degrees <= 360 &&
-    sectors >= 1 &&
-    sectors <= 256 &&
-    degrees <= 90 * sectors.to_double() &&
-    profile.iter().all(p => p.x >= 0 && p.z == 0) else {
-    fail("Invalid revolution")
-  }
-  check_ring(profile)
+  check_turn(profile, degrees, sectors)
   fn at(angle : Double) -> Frame {
     let f = rz(-angle)
     { x: f.x, y: f.z, z: f.y.scale(-1), origin: f.origin, }
@@ -135,6 +160,26 @@ pub fn revolve(
 }
 
 ///|
+pub fn check_turn(
+  profile : Array[Vec],
+  degrees : Double,
+  sectors : Int32,
+) -> Unit raise {
+  guard profile.length() >= 3 &&
+    profile.length() <= 256 &&
+    sectors >= 1 &&
+    sectors <= 256 &&
+    profile.length() * sectors <= 8192 &&
+    degrees >= 0.01 &&
+    degrees <= 360 &&
+    degrees <= 90 * sectors.to_double() &&
+    profile.all(p => p.x >= 0 && p.z == 0) else {
+    fail("Invalid revolution")
+  }
+  check_ring(profile)
+}
+
+///|
 // Minimal rotation from one tangent to the next. Avoid the arbitrary
 // twist that a new global up vector at each bend would introduce.
 fn transport(x : Vec, from : Vec, to : Vec) -> Vec raise {
@@ -158,6 +203,20 @@ fn transport(x : Vec, from : Vec, to : Vec) -> Vec raise {
 /// }
 /// ```
 pub fn sweep(profile : Array[Vec], rail : Array[Vec]) -> Solid raise {
+  let (first, rings, last) = sweep_stations(profile, rail)
+  let faces = section_cap(profile, first, true)
+  for i in 1..<rings.length() {
+    strip(faces, rings[i - 1], rings[i])
+  }
+  faces.append(section_cap(profile, last, false))
+  { faces, }
+}
+
+///|
+pub fn sweep_stations(
+  profile : Array[Vec],
+  rail : Array[Vec],
+) -> (Frame, Array[Array[Vec]], Frame) raise {
   guard profile.length() >= 3 &&
     profile.length() <= 256 &&
     profile.iter().all(p => p.z == 0) &&
@@ -185,8 +244,9 @@ pub fn sweep(profile : Array[Vec], rail : Array[Vec]) -> Solid raise {
     transport(v(1, 0, 0), v(0, 0, 1), z)
   }
   let mut frame : Frame = { x, y: z.cross(x), z, origin: rail[0], }
-  let faces = section_cap(profile, frame, true)
+  let first = frame
   let mut prev = profile.map(p => frame.point(p))
+  let rings = [prev]
   for i, dir in dirs {
     let next = if i + 1 < dirs.length() { dirs[i + 1] } else { dir }
     let nx = transport(frame.x, dir, next)
@@ -201,10 +261,9 @@ pub fn sweep(profile : Array[Vec], rail : Array[Vec]) -> Solid raise {
         fail("Sweep folds at a short bend")
       }
     }
-    strip(faces, prev, ring)
+    rings.push(ring)
     prev = ring
     frame = { x: nx, y: next.cross(nx), z: next, origin, }
   }
-  faces.append(section_cap(profile, frame, false))
-  { faces, }
+  (first, rings, frame)
 }

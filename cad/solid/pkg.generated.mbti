@@ -15,6 +15,10 @@ pub fn box(Double, Double, Double) -> Solid
 
 pub fn capsule(Vec, Vec, Double, Double, segments? : Int32) -> Solid
 
+pub fn check_sections(Array[Vec], Array[Vec], blend~ : Bool) -> Unit raise
+
+pub fn check_turn(Array[Vec], Double, Int32) -> Unit raise
+
 pub fn combine_meshes(Array[Mesh]) -> Mesh
 
 pub fn convex_hull_prism(Array[Vec], Double) -> Solid
@@ -47,7 +51,11 @@ pub fn ry(Double) -> Frame
 
 pub fn rz(Double) -> Frame
 
+pub fn section_sides(Array[Vec], Array[Vec], (Int32, Array[Vec]) -> Unit raise) -> Unit raise
+
 pub fn sweep(Array[Vec], Array[Vec]) -> Solid raise
+
+pub fn sweep_stations(Array[Vec], Array[Vec]) -> (Frame, Array[Array[Vec]], Frame) raise
 
 pub fn translation(Vec) -> Frame
 
