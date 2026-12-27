@@ -114,7 +114,11 @@ secondary operands and multiple seam or split candidates need an explicit
 choice. Reusing a common subexpression never transfers an occurrence binding.
 Revisions can be compared from two source files without loading a session.
 
-### Supported intersection families
+### Initial intersection families at 14a3b2a
+
+The [surface Boolean kernel](SURFACE_BOOLEAN.md) extends this initial
+scope to general face-pair processing. The following describes the
+original fast paths and the limitations that motivated that work.
 
 - Parallel prismatic layers support line, circular and cubic profile edges,
   blind and through cuts, pockets, cavities, multiple islands, overlapping

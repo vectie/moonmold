@@ -26,6 +26,8 @@ MoonMold 是可独立安装的 MoonSuite 领域包，将受控的空间意图、
 [联立约束草图](fixtures/geometry/solved.design.json) 修改距离，在特征编辑器中
 [比较尺寸方案](docs/EDITABLE_DESIGN.md#compare-sizes)，或通过命令行将符合条件的零件
 [导出为 STEP 和正投影视图](docs/NATIVE_SCENE.md#analytic-exchange)。
+[曲面求交与布尔运算](docs/project/SURFACE_BOOLEAN.md) 记录了不等径交叉孔、球面、
+圆环面和三次曲线拉伸壁的连续编辑及独立回读结果。
 
 ## 定位与边界
 

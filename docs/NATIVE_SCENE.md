@@ -51,9 +51,17 @@ moon run --target native --release cmd/native_cad -- exchange \
 
 The [MoonBit kernel](project/BREP_KERNEL.md) supports planar, cylindrical,
 conical, spherical, toroidal and profile extrusion surfaces. Its Boolean
-operators cover parallel curved profiles, polyhedral solids in different
-frames, full elliptic sections on convex stock and specified intersecting
-cylinders. A surface type alone does not imply every intersection is available.
+operators keep the analytic paths for parallel profiles, planar solids
+and known conic sections. The [spatial path](project/SURFACE_BOOLEAN.md)
+intersects trimmed supports, including unequal or skew cylinders.
+Try [the cross drill](../fixtures/cross-bore.scene.json) or
+[four surface pairs](../fixtures/surface-pairs.scene.json).
+In a boundary table, `Trace` is a fitted intersection with 3n + 1
+control points. Every consecutive group of four, advancing by three,
+is a cubic Bézier span. STEP encodes the edge as a single cubic B-spline.
+Only authored lines, arcs and Béziers are valid profile inputs.
+Branch fits are checked numerically. Singular contacts, coincident
+supports and some combinations of trims remain outside the solver.
 An unsupported live operation stops exchange before files are written.
 
 For ordinary review, inspect each object's `geometry.kind` in

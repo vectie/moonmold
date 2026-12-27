@@ -1,5 +1,22 @@
 # Working notes
 
+## Surface Booleans
+
+- [Plan, tests and independent checks](SURFACE_BOOLEAN.md). Use the
+  unequal cross drill to exercise the general path. Equal radii on
+  intersecting axes take a different analytical path and change the
+  branch topology. Retain explicit ambiguity across this transition.
+- A seam may survive in several pieces with the same direction. Use
+  incident producer sets at both ends. Include the other operand when
+  naming a split island so reordering independent cuts keeps the names.
+- Two curved patches with identical boundary vertices can have different
+  interiors. Give interior chords face-local vertices. Respect the
+  sagitta of shared boundary samples when refining lifted triangles.
+- Use chord-length STEP knots for adaptive spans. Reader mass integrals
+  can vary with parameterization. Check a separate section integral and
+  repeat readback. The four-part surface fixture needs a mesh size fine
+  enough to resolve its small holes (`-clmax 0.45` with Gmsh 4.15.2).
+
 ## Boundary kernel
 
 - [Plan and measured results](BREP_KERNEL.md). Preserve curve ids and authored

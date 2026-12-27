@@ -161,7 +161,9 @@ The solver reports local degrees of freedom among explicitly released offsets.
 It does not establish uniqueness across disconnected solution branches.
 The feature comparison samples at most four values per chosen dimension.
 The [kernel report](BREP_KERNEL.md) supersedes the initial exchange subset.
-Arbitrary surface intersections, general rolling-ball fillets, parametric
+The [surface Boolean pass](SURFACE_BOOLEAN.md) now evaluates clipped
+sections directly in the existing geometry graph. Arbitrary free-form
+intersections, general rolling-ball fillets, parametric
 STEP history and numerical study of a holed body remain outside the contract.
 The [editing guide](../EDITABLE_DESIGN.md#solve-a-sketch) and
 [exchange guide](../NATIVE_SCENE.md#analytic-exchange) specify the user contract.
