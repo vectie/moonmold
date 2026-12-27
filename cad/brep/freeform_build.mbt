@@ -96,7 +96,11 @@ fn loft_cap(key : String, wire : Array[Curve], reverse : Bool) -> Patch raise {
 }
 
 ///|
-fn close_loft(id : String, walls : Array[@nurbs.Surface]) -> Part raise {
+fn close_loft(
+  id : String,
+  walls : Array[@nurbs.Surface],
+  swept~ : Bool = false,
+) -> Part raise {
   let first = []
   let last = []
   let patches = []
@@ -116,6 +120,7 @@ fn close_loft(id : String, walls : Array[@nurbs.Surface]) -> Part raise {
       }
     }
   }
+  check_walls(walls, swept, start, end)
   patches.append([start, end])
   let body = stitch(patches)
   ignore(body.properties())
@@ -160,7 +165,7 @@ pub fn construct(id : String, input : Construction) -> Part raise {
       let locals = Array::makei(rows[0].length(), j => {
         @nurbs.loft(ts, rows.map(row => row[j]))
       })
-      close_loft(id, transport(locals, path, x, twist, tolerance))
+      close_loft(id, transport(locals, path, x, twist, tolerance), swept=true)
     }
   }
 }

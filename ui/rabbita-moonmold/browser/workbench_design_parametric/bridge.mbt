@@ -109,6 +109,48 @@ fn sweep_recovery(s : String) -> String? {
 }
 
 ///|
+fn wall_recovery(s : String) -> String? {
+  if s.contains("Wall rails disagree.") {
+    return Some(
+      "相邻侧壁的接缝参数不一致。请统一截面权重或指定共用导线。",
+    )
+  }
+  guard s.split_once("clearance unresolved ") is Some((_, why)) &&
+    why.split_once(". ") is Some((where_, _)) else {
+    return None
+  }
+  if where_.strip_prefix("on profile edge ") is Some(edge) {
+    return Some(
+      "无法确认轮廓第 " +
+      edge.to_owned() +
+      " 条边生成的侧壁是否折叠。请检查截面对齐和曲线控制点。",
+    )
+  }
+  if where_.strip_prefix("between profile edges ") is Some(pair) &&
+    pair.split_once(" and ") is Some((a, b)) {
+    return Some(
+      "无法确认轮廓第 " +
+      a.to_owned() +
+      "、" +
+      b.to_owned() +
+      " 条边生成的侧壁间隙。请移动截面或调整导线。",
+    )
+  }
+  if where_.split_once(" on profile edge ") is Some((cap, edge)) &&
+    (cap == "at start" || cap == "at end") {
+    let name = if cap == "at start" { "起始" } else { "结束" }
+    return Some(
+      "无法确认轮廓第 " +
+      edge.to_owned() +
+      " 条边生成的侧壁与" +
+      name +
+      "端盖的间隙。请将中间截面移离该端盖。",
+    )
+  }
+  None
+}
+
+///|
 fn message(e : Error) -> String {
   let value = match e.to_string().split_once(" FAILED: ") {
     Some((_, reason)) => reason.to_owned()
@@ -122,6 +164,9 @@ fn message(e : Error) -> String {
     return rest.to_owned()
   }
   if sweep_recovery(s) is Some(zh) {
+    return l(s, zh)
+  }
+  if wall_recovery(s) is Some(zh) {
     return l(s, zh)
   }
   if s.strip_prefix("Cannot solve constraint #") is Some(n) {

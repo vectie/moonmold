@@ -213,6 +213,11 @@ offline without an AI service.
    X and Y are scale factors about the sketch origin. Z is the height
    in mm. Keep the first at zero and raise each successive section.
    Both operations preserve sketch curves and require zero outline offset.
+   If the preview names a profile edge, check its curve handles and
+   the start of each contour. For a pair of edges, separate the
+   corresponding walls. For a cap warning, move the intermediate
+   sections away from that end. A smooth fit can overshoot between
+   two otherwise valid sections.
    For **Network pad**, draw an axis-aligned rectangle. Set the two
    middle ratios between 0 and 1 and enter nine positive heights.
    X increases to the right and Y increases upward. Drag the centre

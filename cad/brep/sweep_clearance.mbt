@@ -14,6 +14,24 @@ fn SweepSpan::apart(a : SweepSpan, b : SweepSpan) -> Bool {
   if !a.bounds.overlaps(b.bounds) {
     return true
   }
+  let delta = b.start.origin.sub(a.end.origin)
+  let u = a.end.z
+  let w = b.start.z
+  hulls_apart(a.points, b.points, [
+    u,
+    w,
+    delta,
+    u.cross(w),
+    u.cross(w).scale(-1),
+  ])
+}
+
+///|
+fn hulls_apart(
+  left : Array[Vec],
+  right : Array[Vec],
+  axes : Array[Vec],
+) -> Bool {
   fn support(points : Array[Vec], axis : Vec) -> Vec {
     let mut p = points[0]
     let mut high = p.dot(axis)
@@ -26,20 +44,17 @@ fn SweepSpan::apart(a : SweepSpan, b : SweepSpan) -> Bool {
     }
     p
   }
-  let delta = b.start.origin.sub(a.end.origin)
-  let u = a.end.z
-  let w = b.start.z
   fn gap(d : Vec) -> Vec {
-    support(b.points, d.scale(-1)).sub(support(a.points, d))
+    support(right, d.scale(-1)).sub(support(left, d))
   }
-  for d in [u, w, delta, u.cross(w), u.cross(w).scale(-1)] {
+  for d in axes {
     if d.length() > EPS && gap(d).dot(d) > EPS * d.length() {
       return true
     }
   }
   // Refine the separating direction toward the closest point in B-A.
   // Only a strict projection gap is evidence of clearance.
-  let mut d = b.points[0].sub(a.points[0])
+  let mut d = right[0].sub(left[0])
   for _ in 0..<32 {
     let s = gap(d)
     if s.dot(d) > EPS * d.length() {

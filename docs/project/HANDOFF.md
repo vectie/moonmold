@@ -2,6 +2,14 @@
 
 ## Exact geometry
 
+- A positive volume and consistently oriented station loops can still
+  enclose a pinch, a crossing notch or a wall through the start cap.
+  Check the fitted cells before stitching. Reversing a taper should
+  exchange the offending cap. For weighted sections compare the rail
+  parameterizations between stations, even if every endpoint agrees.
+  Keep the [paired examples](FREEFORM_TO_DELIVERY.md#wall-and-cap-clearance)
+  in the scene tests.
+
 - A failure to bridge a hole on a STEP import can come from the UV
   chart of a periodic wall. Inspect the support and the full rings
   first. For the AP203 plug, two independent circular rims used

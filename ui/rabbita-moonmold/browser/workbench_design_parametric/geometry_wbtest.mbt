@@ -25,6 +25,42 @@ test "sweep recovery preserves the failing station or pair of spans" {
 }
 
 ///|
+test "wall recovery names the section edge, pair or cap after a producer path" {
+  let cases = [
+    (
+      "Wall clearance unresolved on profile edge 4. Check section alignment and curve handles",
+      "第 4 条边",
+    ),
+    (
+      "Wall clearance unresolved between profile edges 1 and 6. Move the sections or adjust the guides",
+      "第 1、6 条边",
+    ),
+    (
+      "Cap clearance unresolved at start on profile edge 2. Move intermediate sections away from the cap",
+      "起始端盖",
+    ),
+    (
+      "Cap clearance unresolved at end on profile edge 3. Move intermediate sections away from the cap",
+      "结束端盖",
+    ),
+    (
+      "Wall rails disagree. Align the section weights or supply a common guide",
+      "统一截面权重",
+    ),
+  ]
+  for (reason, expected) in cases {
+    guard wall_recovery("stock/loft: " + reason) is Some(zh) else {
+      fail(reason)
+    }
+    assert_true(zh.contains(expected))
+  }
+  assert_eq(
+    wall_recovery("Sweep clearance unresolved at station 3. Reduce the profile"),
+    None,
+  )
+}
+
+///|
 test "directed sketch dimensions, arcs, cubic segments and selected rounds survive edits" {
   let s = new_section(1, New)
   let nodes = s.nodes

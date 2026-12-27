@@ -60,7 +60,7 @@ Three differences guide that ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. The grip, arch, clipped crown, sewn sector and returning sweep reopen in a second kernel. | Check local folds inside one fitted span, retrim overlapping curved offsets and handle two folded charts. Include a close but disjoint control. |
+| 1 | Preserve a valid solid on edit. The grip, arch, clipped crown, sewn sector and returning sweep reopen in a second kernel. Paired checks cover local folds, crossing walls and cap penetration. | Retrim overlapping curved offsets and handle two folded charts. Include a close but disjoint control. |
 | 2 | Keep design intent editable. Workbench users can move network heights, edit scaled sections and revise a curved path. The native kernel also accepts independent profiles, guides and matched seams. | Let a user select distinct sketch profiles, edit a guide, inspect the seam continuity and repair a removed reference through the same preview as an AI proposal. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
@@ -193,13 +193,48 @@ alone cannot establish the minimum clearance.
    0.0025 mm yielded 214.953811416 mm³. Volume error need not fall
    monotonically with a positional tolerance.
 
+### Wall and cap clearance
+
+1. Before stitching, compare adjacent rational rails over the union
+   of their knot intervals. Multiply by the positive denominators
+   and bound the difference by the resulting Bernstein coefficients.
+   A shared station vertex alone does not establish a shared rail.
+2. Check each [wall cell](../../cad/brep/wall_contact.mbt) and its
+   neighbours. At fixed V the tangent in U is a positive combination
+   of forward differences of the evaluated rows. Bound those differences
+   over V by the same product construction. Repeat for the other axis.
+   Seek a common projection in which every U and V direction pair
+   has positive determinant. A monotone parameter path between distinct
+   points then has nonzero displacement. Include the wraparound seam.
+3. Separate distant cells by their control hulls. For a loft, check
+   the plane of each filled end, allowing contact along its attached
+   row. A distant cell crossing the extended plane must clear the
+   hull of the end. For sweeps reuse the station-plane and span checks
+   above, comparing individual cells only within each fitted interval.
+4. Subdivide inconclusive cases. Stop at depth 18 per cell, 36 for
+   a pair or 32,768 subdivisions across the build. Report the edge,
+   pair or cap to the editor. This conservative test can refuse a
+   valid shape, especially at a grazing contact or if joining rails
+   use different parameterizations.
+
+[Regression pairs](../../cad/scene/wall_contact_wbtest.mbt) use mm.
+The rejected column records the signed volume the earlier kernel
+accepted. For the valid column both MoonMold and Open CASCADE 7.4
+read the STEP back within 1e-12 mm³. Each transferred as one valid root.
+
+| Edit | Rejected case and former volume in mm³ | Valid control and volume in mm³ |
+| --- | --- | --- |
+| Double the width of a 2 × 2 square over 10 mm | A half turn collapses at 1/3, 40 | A quarter turn, 200/3 |
+| Notch tip heights 7, d and d + 0.1 over 10 mm | d = 0.2 crosses the opposite wall, 669.875 | d = 1, 682.875 |
+| Square half widths 5, 4, 3, 2 at heights 0, 2, h, 10 | h = 0.2 pierces the first cap, 310.56 | h = 0.8, 325.44 |
+
 ### Scope left open
 
 Gordon curves need compatible crossing parameters. Distinct weight
 functions increase the resulting degree. Generated caps must be
-planar. The span check separates distinct intervals of the fitted
-sweep. It cannot exclude every fold inside a single interval or a
-self-crossing profile. The path fit uses sampled residuals.
+planar. Cell checks apply to fitted Through and Spine walls.
+The path fit still uses sampled residuals. General trimmed offset
+and sewn sheet supports require separate contact checks.
 The workbench exposes scaled sections, spline sweeps and rectangular
 3 × 3 networks. Independently sketched section families, explicit
 guides, seam continuity and larger networks
