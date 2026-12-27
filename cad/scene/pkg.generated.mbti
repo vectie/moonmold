@@ -13,6 +13,8 @@ pub const PROTOCOL : String = "vectie.moonmold.native-scene.v1"
 
 pub fn boundary(@json.Json) -> @brep.Body raise
 
+pub fn configure(String) -> @json.Json raise
+
 pub fn export_exchange(String, String) -> Unit raise
 
 pub fn export_factory(String, String) -> Unit raise

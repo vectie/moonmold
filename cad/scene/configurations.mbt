@@ -1,0 +1,234 @@
+///|
+// A table operates on named producers. No source paths, expressions
+// or runtime selectors are part of this contract.
+#derive(ToJson, FromJson)
+priv enum Setting {
+  Width(Double)
+  Depth(Double)
+  Height(Double)
+  Diameter(Double)
+  Thickness(Double)
+  Twist(Double)
+  PathConstraint(Int32, Double)
+  RadiusProfile(Array[(Double, Double)])
+  Suppress
+}
+
+///|
+#derive(ToJson, FromJson)
+priv struct Override {
+  object : String
+  feature : String
+  setting : Setting
+}
+
+///|
+#derive(ToJson, FromJson)
+priv struct Configuration {
+  id : String
+  changes : Array[Override]
+}
+
+///|
+#derive(ToJson, FromJson)
+priv struct Table {
+  schema : String
+  source : Scene
+  variants : Array[Configuration]
+}
+
+///|
+fn Form::configured(form : Form, changes : Array[Override]) -> Form raise {
+  let used = Array::make(changes.length(), false)
+  fn apply(id : String, original : Form) -> Form raise {
+    let mut next = original
+    for i, c in changes {
+      if c.feature != id {
+        continue
+      }
+      guard !used[i] else { fail("Ambiguous producer " + id) }
+      used[i] = true
+      next = match (next, c.setting) {
+        (Box(_, y, z), Width(x)) => Box(x, y, z)
+        (Box(x, _, z), Depth(y)) => Box(x, y, z)
+        (Box(x, y, _), Height(z)) => Box(x, y, z)
+        (Rounded(_, y, z, r, n), Width(x)) => Rounded(x, y, z, r, n)
+        (Rounded(x, _, z, r, n), Depth(y)) => Rounded(x, y, z, r, n)
+        (Rounded(x, y, _, r, n), Height(z)) => Rounded(x, y, z, r, n)
+        (Cylinder(a, b, _, n), Height(z)) => Cylinder(a, b, z, n)
+        (Cylinder(a, b, h, n), Diameter(d)) if a == b => Cylinder(d, d, h, n)
+        (Extrude(edges, _), Height(z)) => Extrude(edges, z)
+        (Thicken(s, _), Thickness(d)) => Thicken(s, d)
+        (Freeform(NormalSkin(s, _, tol)), Thickness(d)) =>
+          Freeform(NormalSkin(s, d, tol))
+        (Freeform(Spine(ts, r, p, x, _, tol)), Twist(a)) =>
+          Freeform(Spine(ts, r, p, x, a, tol))
+        (SpatialSweep(plan, ts, r, x, _, tol), Twist(a)) =>
+          SpatialSweep(plan, ts, r, x, a, tol)
+        (SpatialSweep(plan, ts, r, x, angle, tol), PathConstraint(n, d)) => {
+          let rules = plan.rules.copy()
+          guard n >= 1 && n <= rules.length() else {
+            fail("Unknown path constraint")
+          }
+          rules[n - 1] = match rules[n - 1] {
+            Length(a, b, _) => Length(a, b, d)
+            Offset(a, b, dir, _) => Offset(a, b, dir, d)
+            Angle(a, b, c, _) => Angle(a, b, c, d)
+            _ => fail("Select a dimensional path constraint")
+          }
+          SpatialSweep({ ..plan, rules, }, ts, r, x, angle, tol)
+        }
+        (Finish(k, r, Shell(_), stock), Thickness(d)) =>
+          Finish(k, r, Shell(d), stock)
+        (Finish(k, r, ThroughShell(q, _, tol), stock), Thickness(d)) =>
+          Finish(k, r, ThroughShell(q, d, tol), stock)
+        (
+          Finish(k, r, VariableRound(_, _) | RadiusLaw(_), stock),
+          RadiusProfile(rows),
+        ) => Finish(k, r, RadiusLaw(rows), stock)
+        (Direct(k, r, Hollow(_, q), stock), Thickness(d)) =>
+          Direct(k, r, Hollow(d, q), stock)
+        (Direct(k, r, Drill(h), stock), Diameter(d)) =>
+          Direct(k, r, Drill({ ..h, diameter: d, }), stock)
+        (Direct(k, r, Drill(h), stock), Depth(d)) =>
+          Direct(k, r, Drill({ ..h, depth: Some(d), }), stock)
+        (Direct(_, _, _, stock) | Finish(_, _, _, stock), Suppress) => stock
+        _ => fail("Wrong setting for " + id)
+      }
+    }
+    next
+  }
+  fn visit(f : Form) -> Form raise {
+    match f {
+      Feature(id, child) => Feature(id, apply(id, visit(child)))
+      Direct(id, key, op, child) => apply(id, Direct(id, key, op, visit(child)))
+      Finish(id, key, op, child) => apply(id, Finish(id, key, op, visit(child)))
+      Dimensioned(d, c) => Dimensioned(d, visit(c))
+      Transform(x, c) => Transform(x, visit(c))
+      Move(x, c) => Move(x, visit(c))
+      Cut(c, tools) => Cut(visit(c), tools.map(visit))
+      Common(a, b) => Common(visit(a), visit(b))
+      Join(items) => Join(items.map(visit))
+      other => other
+    }
+  }
+  let out = visit(form)
+  for i, hit in used {
+    if !hit {
+      fail("Unknown producer " + changes[i].feature)
+    }
+  }
+  out
+}
+
+///|
+fn Configuration::instantiate(
+  row : Configuration,
+  source : Scene,
+) -> Scene raise {
+  let keys = Map([])
+  for c in row.changes {
+    guard source.objects.any(o => o.id == c.object && !o.presentation_only) &&
+      valid_id(c.feature) else {
+      fail("Missing engineering occurrence or producer")
+    }
+    let key = (c.object, c.feature)
+    let tags = keys.get(key).unwrap_or([])
+    let tag = match c.setting {
+      Width(_) => "Width"
+      Height(_) => "Height"
+      Diameter(_) => "Diameter"
+      Depth(_) => "Depth"
+      Twist(_) => "Twist"
+      Thickness(_) => "Thickness"
+      PathConstraint(i, _) => "Path" + i.to_string()
+      RadiusProfile(_) => "RadiusProfile"
+      Suppress => "Suppress"
+    }
+    guard !tags.contains(tag) &&
+      !tags.contains("Suppress") &&
+      (tags.is_empty() || tag != "Suppress") else {
+      fail("Conflicting overrides for " + c.feature)
+    }
+    tags.push(tag)
+    keys[key] = tags
+  }
+  let objects = source.objects.map(o => {
+    let changes = row.changes.filter(c => c.object == o.id)
+    if changes.is_empty() {
+      o
+    } else {
+      { ..o, shape: o.shape.configured(changes), }
+    }
+  })
+  { ..source, objects, }
+}
+
+///|
+/// Compile isolated variants of one validated native v3 scene.
+/// Only successful rows advance the incremental compiler.
+///
+/// ```mbt check
+/// test {
+///   let run : (String) -> Json raise = @scene.configure
+///   ignore(run)
+/// }
+/// ```
+pub fn configure(text : String) -> Json raise {
+  let raw = @json.parse(text)
+  let table : Table = @json.from_json(raw)
+  guard raw == Json(table) &&
+    table.schema == "vectie.moonmold.configurations.v1" &&
+    !table.variants.is_empty() &&
+    table.source.schema == "vectie.moonmold.native-scene.v3" else {
+    fail("Invalid configuration table")
+  }
+  let source = decode_scene(Json(table.source).stringify())
+  let baseline = source.compile(None)
+  for i, item in source.objects {
+    if !item.presentation_only {
+      baseline.exact.boundary(i).validate()
+    }
+  }
+  let mut prior = Some(baseline)
+  let ids = []
+  let rows : Array[Json] = []
+  for row in table.variants {
+    guard valid_id(row.id) && !ids.contains(row.id) else {
+      fail("Invalid or duplicate variant")
+    }
+    ids.push(row.id)
+    try {
+      let scene = row.instantiate(source)
+      let g = scene.compile(prior)
+      let parts : Array[Json] = []
+      for i, item in scene.objects {
+        if item.presentation_only {
+          continue
+        }
+        let body = g.exact.boundary(i)
+        body.validate()
+        let (lo, hi) = body.bounds()
+        parts.push({
+          "id": item.id,
+          "properties": Json(body.properties()),
+          "limits_mm": [lo, hi],
+          "faces": body.faces.length(),
+          "edges": body.edges.length(),
+          "vertices": body.vertices.length(),
+        })
+      }
+      rows.push({
+        "id": row.id,
+        "scene": Json(scene),
+        "parts": parts,
+        "stats": g.stats(),
+        "ok": true,
+      })
+      prior = Some(g)
+    } catch {
+      err => rows.push({ "id": row.id, "ok": false, "error": detail(err) })
+    }
+  }
+  { "schema": "vectie.moonmold.configuration-results.v1", "rows": rows }
+}

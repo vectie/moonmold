@@ -98,33 +98,63 @@ pub fn Plan::solve(plan : Plan, input : Array[(Int32, Vec)]) -> Layout raise {
     }
     s.read(x)
   })
+  let (freedom, extra) = solve_rows(
+    values,
+    (j, n) => s.write(plan.free[j], n),
+    owners => s.evaluate(plan.rules, owners),
+    j => plan.free[j] is Size(_),
+    i => {
+      plan.rules[i - 1].kind is (Parallel | Collinear | Perpendicular | Angle)
+    },
+  )
+  let curves = []
+  let solved = plan.entities.map(e => s.entities[e.id])
+  for e in solved {
+    for c in s.curves(e.id) {
+      curves.push((e.id, c))
+    }
+  }
+  let points = input.map(pair => s.points[pair.0])
+  guard points.all(p => p.x.abs() <= 10000 && p.y.abs() <= 10000) else {
+    fail("Invalid sketch point")
+  }
+  { points, entities: solved, curves, freedom, redundant: extra, }
+}
+
+///|
+fn solve_rows(
+  values : Array[Double],
+  write : (Int32, Double) -> Unit,
+  evaluate : (Array[Int32]?) -> Array[Double] raise,
+  positive : (Int32) -> Bool,
+  wrapped : (Int32) -> Bool,
+) -> (Int32, Array[Int32]) raise {
   let mut worst = 0
   for _ in 0..<48 {
     let owners = []
-    let errors = s.evaluate(plan.rules, Some(owners))
+    let errors = evaluate(Some(owners))
     let cost = dot_row(errors, errors)
     let rows = Array::makei(errors.length(), _ => {
       Array::make(values.length(), 0.0)
     })
     // Differentiate only local sketch equations. Neither topology nor
     // Boolean construction runs in the nonlinear iteration.
-    for j, x in plan.free {
+    for j in 0..<values.length() {
       let n = values[j]
       let mut h = 1.0e-6 * n.abs().max(1.0)
-      if x is Size(_) {
+      if positive(j) {
         h = h.min(n.abs() * 0.25)
       }
-      s.write(x, n + h)
-      let plus = s.evaluate(plan.rules, None)
-      s.write(x, n - h)
-      let minus = s.evaluate(plan.rules, None)
-      s.write(x, n)
+      write(j, n + h)
+      let plus = evaluate(None)
+      write(j, n - h)
+      let minus = evaluate(None)
+      write(j, n)
       for k, r in rows {
-        let kind = plan.rules[owners[k] - 1].kind
         let jump = plus[k] - minus[k]
         // At exactly 90° (or 180°) both rotations can be equally
         // short. Pick a single branch for the linearization.
-        let slope = if kind is (Parallel | Collinear | Perpendicular | Angle) &&
+        let slope = if wrapped(owners[k]) &&
           (
             (
               jump.abs() < h * 1.0e-5 &&
@@ -149,13 +179,6 @@ pub fn Plan::solve(plan : Plan, input : Array[(Int32, Vec)]) -> Layout raise {
       values.length(),
     )
     if cost <= 1.0e-20 {
-      let curves = []
-      let solved = plan.entities.map(e => s.entities[e.id])
-      for e in solved {
-        for c in s.curves(e.id) {
-          curves.push((e.id, c))
-        }
-      }
       let extra = []
       for k in redundant {
         let id = owners[k - 1]
@@ -171,11 +194,7 @@ pub fn Plan::solve(plan : Plan, input : Array[(Int32, Vec)]) -> Layout raise {
           }
         }
       }
-      let points = input.map(pair => s.points[pair.0])
-      guard points.all(p => p.x.abs() <= 10000 && p.y.abs() <= 10000) else {
-        fail("Invalid sketch point")
-      }
-      return { points, entities: solved, curves, freedom, redundant: extra, }
+      return (freedom, extra)
     }
     let mut largest = 0.0
     for i, v in errors {
@@ -187,10 +206,10 @@ pub fn Plan::solve(plan : Plan, input : Array[(Int32, Vec)]) -> Layout raise {
     let mut scale = 1.0
     let mut changed = false
     for _ in 0..<16 {
-      for j, x in plan.free {
-        s.write(x, values[j] + scale * delta[j])
+      for j in 0..<values.length() {
+        write(j, values[j] + scale * delta[j])
       }
-      let trial = s.evaluate(plan.rules, None) catch {
+      let trial = evaluate(None) catch {
         _ => {
           scale *= 0.5
           continue

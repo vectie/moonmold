@@ -4,6 +4,7 @@ package "vectie/moonmold/cad/sketch"
 import {
   "moonbitlang/core/json",
   "vectie/moonmold/cad/brep",
+  "vectie/moonmold/cad/nurbs",
   "vectie/moonmold/cad/solid",
 }
 
@@ -13,6 +14,13 @@ pub fn project_rows(Array[Array[Double]], Array[Double], Int32) -> (Array[Double
 // Errors
 
 // Types and methods
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) enum Axis {
+  X
+  Y
+  Z
+}
+
 #derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct Entity {
   id : Int32
@@ -54,6 +62,13 @@ pub struct Layout {
 }
 pub fn Layout::cells(Self) -> Array[@brep.Cell] raise
 
+pub struct Path {
+  points : Array[(Int32, @solid.Vec)]
+  curve : @nurbs.Curve
+  freedom : Int32
+  redundant : Array[Int32]
+}
+
 #derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct Plan {
   next : Int32
@@ -62,6 +77,23 @@ pub(all) struct Plan {
   rules : Array[Rule]
 }
 pub fn Plan::solve(Self, Array[(Int32, @solid.Vec)]) -> Layout raise
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) enum Rail {
+  Interpolate(Array[Int32])
+  Rational(Array[Int32], Int32, Array[Double], Array[Double])
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) enum Relation {
+  Offset(Int32, Int32, Axis, Double)
+  Length(Int32, Int32, Double)
+  Angle(Int32, Int32, Int32, Double)
+  Coincident(Int32, Int32)
+  Midpoint(Int32, Int32, Int32)
+  OnPlane(Int32, Int32, Int32, Int32)
+  OnLine(Int32, Int32, Int32)
+}
 
 #derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct Rule {
@@ -80,6 +112,15 @@ pub(all) enum Shape {
   Cubic(Int32, Int32, Int32, Int32)
   Oval(Int32, Double, Double)
 }
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Spatial {
+  points : Array[(Int32, @solid.Vec)]
+  free : Array[(Int32, Axis)]
+  rules : Array[Relation]
+  rail : Rail
+}
+pub fn Spatial::solve(Self) -> Path raise
 
 #derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) enum Variable {

@@ -220,3 +220,50 @@ independently. The fitted solid reads back at 1833.8916555528 mm³ in
 MoonMold and 1833.8916556217 mm³ in one valid Open CASCADE root.
 The trim check measures the shared curves on the fitted supports.
 It does not certify dimensional tolerances against a standard tap.
+
+## v34 spatial sketches and batch compilation
+
+1. Release selected X, Y and Z coordinates in a spatial sketch. Solve
+   lengths, directed axis offsets, unsigned interior angles, coincidences,
+   midpoints and incidence on moving lines and planes. The 2D and 3D
+   solvers share differentiation, rank reporting and line search. Keep
+   construction points out of the ordered rail. Choose chord-length C1
+   interpolation or a clamped weighted spline with an explicit degree,
+   pole ids, knots and weights. Keep authored seeds after a failure.
+2. Lower `SpatialSweep(plan, stations, sections, x, twist, tolerance)`
+   to the existing spine construction. Use the solved curve in the
+   compiler key. Preserve the sketch itself on the source occurrence.
+3. Run the native CLI with
+   `configure fixtures/kernel/elbow.configurations.json result.json`.
+   The [elbow](../../fixtures/kernel/elbow.configurations.json) changes
+   two 1-based path constraints together. The
+   [handle](../../fixtures/kernel/handle.configurations.json) changes
+   stock and radius stations or suppresses a finish. Every row addresses
+   a named producer in one engineering occurrence. A row starts from
+   the original v3 source. Reuse evaluated geometry from the last
+   successful generation only. Reject duplicate field assignments,
+   incompatible settings and unresolved names. A failed row emits an
+   error without a scene. A successful row has an editable scene,
+   bounds, mass properties, topology counts and compiler statistics.
+4. Compare independent estimates. A 1 mm radius section carried around
+   a quarter circle of radius R encloses π²R/2 mm³. Fit at 0.001 mm.
+   Check cold, warm, restored and STEP geometry. Each exported row
+   below reopened in Open CASCADE as a single valid root.
+
+| R mm | Integral mm³ | MoonMold mm³ | Open CASCADE mm³ |
+| ---: | ---: | ---: | ---: |
+| 10 | 49.3480220054 | 49.3477110308 | 49.3477110308 |
+| 15 | 74.0220330082 | 74.0215665462 | 74.0215665462 |
+| 20 | 98.6960440109 | 98.6954220616 | 98.6954220616 |
+
+The handle volumes are 3188.319529, 4794.129107 and 3200 mm³.
+The last value verifies that suppressing the finish restores the
+original width. Separate tests change an occurrence and reject a bad
+height before requesting the last valid dimensions again. The warm
+compiler executes zero analytic instructions on that repeat.
+
+The table and spatial rail are native contracts. They still need
+workbench authoring and linked assembly references. The solver reports
+local degrees of freedom at the selected seed. It does not enumerate
+all solution branches. The independent checks above cover three
+configurations of one part, leaving wider differential testing open.

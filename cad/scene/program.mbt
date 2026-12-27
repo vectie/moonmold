@@ -153,6 +153,15 @@ fn Program::lower(
     FrameMember(member_) => p.lower(member_.lower(), site + "/stock", depth + 1)
     SplinePad(s) => p.emit(Roof(s), site)
     Freeform(spec) => p.emit(Construct(spec), site)
+    SpatialSweep(sketch, ts, profiles, x, twist, tolerance) => {
+      let path = sketch.solve() catch {
+        err => fail(site + "/path: " + detail(err))
+      }
+      p.emit(
+        Construct(Spine(ts, profiles, path.curve, x, twist, tolerance)),
+        site,
+      )
+    }
     Sheets(pairs) => p.emit(Skins(pairs), site)
     Thicken(s, h) => p.emit(Thickness(s, h), site)
     Finish(key, target, op, child) => {
