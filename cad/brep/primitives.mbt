@@ -34,6 +34,9 @@ fn profile_sides(
   let used : Map[String, Bool] = Map([])
   for i, entry in profile {
     let (key, c) = entry
+    if c is Trace(_) {
+      fail("Intersection traces cannot be authored")
+    }
     guard !key.is_empty() &&
       !used.contains(key) &&
       !near(c.at(0), c.at(1)) &&

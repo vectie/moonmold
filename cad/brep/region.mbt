@@ -99,7 +99,7 @@ fn vertical(side : Side, lo : Double, hi : Double) -> Patch {
     Line(a, b) => (Surface::Plane(a, b.sub(a).cross(z).unit()), true)
     Arc(o, x, y, _) =>
       (Cylinder(axis(o, x.unit(), z), x.length()), x.cross(y).z > 0)
-    Bezier(_, _, _, _) => (Extrusion(low, z), true)
+    Bezier(_, _, _, _) | Trace(_) => (Extrusion(low, z), true)
   }
   {
     sources: side.sources,
@@ -329,20 +329,49 @@ pub fn Part::combine(a : Part, b : Part, op : Boolean) -> Part raise {
       { form: Layers(x.combine(y, op)), }
     (_, Layers(y)) if a.body().slices(y.frame) is Some(stack) =>
       { form: Layers(stack.combine(y, op)), }
-    (Layers(x), Layers(y)) if x.cylinder() is Some(_) && y.cylinder() is Some(_) =>
-      crossing(a.body(), b.body(), op, false)
+    (Layers(x), Layers(y)) if x.cylinder() is Some(r) &&
+      y.cylinder() is Some(s) &&
+      (r - s).abs() <= EPS &&
+      x.frame.origin
+      .sub(y.frame.origin)
+      .dot(x.frame.z.cross(y.frame.z).unit())
+      .abs() <=
+      EPS => crossing(a.body(), b.body(), op, false)
     (_, Layers(y)) if y.cylinder() is Some(r) => {
       let stock = a.body()
-      if op == Cut &&
-        stock.faces.any(f => f.surface is Cylinder(_, _) && !f.positive) {
-        cross_drill(stock, y, r)
+      if stock.faces.all(f => f.surface is Plane(_, _)) {
+        try {
+          return cylinder_boolean(stock, y, r, op)
+        } catch {
+          _ => ()
+        }
+      } else if op == Cut &&
+        stock.faces.filter(f => f.surface is Cylinder(_, _)) is [wall, _] &&
+        !wall.positive &&
+        wall.surface is Cylinder(f, s) &&
+        (r - s).abs() <= EPS &&
+        f.z.cross(y.frame.z).length() > EPS &&
+        f.origin.sub(y.frame.origin).dot(f.z.cross(y.frame.z).unit()).abs() <=
+        EPS {
+        try {
+          return cross_drill(stock, y, r)
+        } catch {
+          _ => ()
+        }
+      }
+      spatial_boolean(stock, b.body(), op)
+    }
+    (Layers(x), _) if op != Cut && x.cylinder() is Some(_) => b.combine(a, op)
+    _ => {
+      let left = a.body()
+      let right = b.body()
+      if left.edges.all(e => e.curve is Line(_, _)) &&
+        right.edges.all(e => e.curve is Line(_, _)) {
+        planar_boolean(left, right, op)
       } else {
-        cylinder_boolean(stock, y, r, op)
+        spatial_boolean(left, right, op)
       }
     }
-    (Layers(x), _) if op != Cut && x.cylinder() is Some(r) =>
-      cylinder_boolean(b.body(), x, r, op)
-    _ => planar_boolean(a.body(), b.body(), op)
   }
 }
 

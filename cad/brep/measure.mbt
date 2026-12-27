@@ -170,6 +170,7 @@ fn Body::integrate(
           Line(_, _) => 1
           Arc(_, _, _, angle) => (angle.abs() * 2).ceil().to_int().max(1)
           Bezier(_, _, _, _) => 12
+          Trace(poles) => poles.length() / 3
         }
         for j in 0..<count {
           for node in gl8 {

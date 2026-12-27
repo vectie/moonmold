@@ -19,12 +19,33 @@ pub(all) enum Curve {
   Line(Vec, Vec)
   Arc(Vec, Vec, Vec, Double)
   Bezier(Vec, Vec, Vec, Vec)
+  // Connected cubic spans. Every third pole is a knot. A numerical
+  // section remains one edge regardless of the number of fitted spans.
+  Trace(Array[Vec])
+}
+
+///|
+fn span_at(poles : Array[Vec], i : Int32) -> Curve {
+  let k = i * 3
+  Bezier(poles[k], poles[k + 1], poles[k + 2], poles[k + 3])
+}
+
+///|
+fn span_parameter(poles : Array[Vec], t : Double) -> (Curve, Double) {
+  let n = poles.length() / 3
+  let u = t * n.to_double()
+  let i = u.floor().to_int().clamp(min=0, max=n - 1)
+  (span_at(poles, i), u - i.to_double())
 }
 
 ///|
 pub fn Curve::at(c : Curve, t : Double) -> Vec {
   let s = 1.0 - t
   match c {
+    Trace(poles) => {
+      let (c, u) = span_parameter(poles, t)
+      c.at(u)
+    }
     Line(a, b) => a.scale(s).add(b.scale(t))
     Arc(o, x, y, a) =>
       o.add(x.scale(@math.cos(t * a))).add(y.scale(@math.sin(t * a)))
@@ -41,6 +62,10 @@ pub fn Curve::at(c : Curve, t : Double) -> Vec {
 fn Curve::derivative(c : Curve, t : Double) -> Vec {
   let s = 1.0 - t
   match c {
+    Trace(poles) => {
+      let (c, u) = span_parameter(poles, t)
+      c.derivative(u).scale((poles.length() / 3).to_double())
+    }
     Line(a, b) => b.sub(a)
     Arc(_, x, y, a) =>
       y.scale(a * @math.cos(t * a)).sub(x.scale(a * @math.sin(t * a)))
@@ -60,6 +85,29 @@ fn Curve::trim(c : Curve, a : Double, b : Double) -> Curve {
   let q = c.at(b)
   let k = (b - a) / 3
   match c {
+    Trace(poles) => {
+      if a == 1 && b == 0 {
+        return Trace(poles.rev())
+      }
+      if a > b {
+        return c.trim(b, a).reverse()
+      }
+      let n = poles.length() / 3
+      let path = [p]
+      for i in 0..<n {
+        let lo = (a * n.to_double() - i.to_double()).max(0)
+        let hi = (b * n.to_double() - i.to_double()).min(1)
+        if hi > lo + 1.0e-12 &&
+          span_at(poles, i).trim(lo, hi) is Bezier(_, m, r, end) {
+          path.append([m, r, end])
+        }
+      }
+      if path.length() == 1 {
+        Line(p, q)
+      } else {
+        Trace(path)
+      }
+    }
     Line(_, _) => Line(p, q)
     Arc(o, _, _, s) =>
       Arc(
@@ -86,6 +134,7 @@ fn Curve::reverse(c : Curve) -> Curve {
 ///|
 fn Curve::placed(c : Curve, f : Frame) -> Curve {
   match c {
+    Trace(poles) => Trace(poles.map(p => f.point(p)))
     Line(a, b) => Line(f.point(a), f.point(b))
     Arc(o, x, y, a) => Arc(f.point(o), f.direction(x), f.direction(y), a)
     Bezier(a, b, p, q) => Bezier(f.point(a), f.point(b), f.point(p), f.point(q))
@@ -94,6 +143,17 @@ fn Curve::placed(c : Curve, f : Frame) -> Curve {
 
 ///|
 fn Curve::same(c : Curve, b : Curve) -> Bool {
+  if c is Trace(a) && b is Trace(d) {
+    if a.length() != d.length() {
+      return false
+    }
+    for i, p in a {
+      if !near(p, d[i]) {
+        return false
+      }
+    }
+    return true
+  }
   [0.0, 0.25, 0.5, 0.75, 1.0].all(t => near(c.at(t), b.at(t)))
 }
 

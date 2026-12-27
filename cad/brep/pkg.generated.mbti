@@ -68,6 +68,7 @@ pub(all) enum Curve {
   Line(@solid.Vec, @solid.Vec)
   Arc(@solid.Vec, @solid.Vec, @solid.Vec, Double)
   Bezier(@solid.Vec, @solid.Vec, @solid.Vec, @solid.Vec)
+  Trace(Array[@solid.Vec])
 }
 pub fn Curve::at(Self, Double) -> @solid.Vec
 

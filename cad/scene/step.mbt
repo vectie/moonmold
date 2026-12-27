@@ -77,6 +77,21 @@ fn Step::loop_bound(
 ///|
 fn Step::curve(s : Step, c : @brep.Curve) -> String {
   match c {
+    Trace(poles) => {
+      let controls = poles.map(p => s.point(p)).join(",")
+      let n = poles.length() / 3
+      let knots = Array::makei(n + 1, i => step_real(i.to_double())).join(",")
+      let mult = Array::makei(n + 1, i => {
+        if i == 0 || i == n {
+          "4"
+        } else {
+          "3"
+        }
+      }).join(",")
+      s.add(
+        "B_SPLINE_CURVE_WITH_KNOTS('',3,(\{controls}),.UNSPECIFIED.,.F.,.F.,(\{mult}),(\{knots}),.UNSPECIFIED.)",
+      )
+    }
     Line(a, b) => s.line(a, b)
     Arc(o, x, y, _) => {
       // Diagonalize conjugate radii. Trimming and oblique sections

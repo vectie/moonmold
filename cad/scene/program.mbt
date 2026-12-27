@@ -145,7 +145,7 @@ fn Program::lower(
         n <= 256 &&
         deg <= 90 * n.to_double() &&
         profile.length() <= 256 &&
-        profile.all(e => valid_id(e.0)) else {
+        profile.all(e => valid_id(e.0) && !(e.1 is Trace(_))) else {
         fail(site + ": invalid revolution")
       }
       p.emit(Lathe(profile, deg, n), site)
@@ -153,7 +153,7 @@ fn Program::lower(
     Extrude(profile, h) => {
       guard size(h) &&
         profile.length() <= 512 &&
-        profile.all(e => valid_id(e.0)) else {
+        profile.all(e => valid_id(e.0) && !(e.1 is Trace(_))) else {
         fail(site + ": invalid profile")
       }
       p.emit(Profile(profile, h), site)

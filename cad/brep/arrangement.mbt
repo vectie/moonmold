@@ -41,6 +41,16 @@ fn Curve::extrema(c : Curve, d : Vec) -> Array[Double] {
     }
   }
   match c {
+    Trace(poles) => {
+      let n = poles.length() / 3
+      for i in 0..<n {
+        for t in span_at(poles, i).extrema(d) {
+          if t < 1 {
+            add((i.to_double() + t) / n.to_double())
+          }
+        }
+      }
+    }
     Line(_, _) => ()
     Arc(_, x, y, s) => {
       let angle = @math.atan2(y.dot(d), x.dot(d))
@@ -105,6 +115,15 @@ fn Curve::parameter(c : Curve, p : Vec) -> Double? {
       p.sub(a).dot(d) / d.dot(d)
     }
     Arc(_, _, _, _) => c.angle_at(p)
+    Trace(poles) => {
+      let n = poles.length() / 3
+      for i in 0..<n {
+        if span_at(poles, i).parameter(p) is Some(t) {
+          return Some((i.to_double() + t) / n.to_double())
+        }
+      }
+      return None
+    }
     Bezier(_, _, _, _) => {
       let d = c.at(1).sub(c.at(0)).unit()
       let knots = c.extrema(d)
