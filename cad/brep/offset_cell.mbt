@@ -299,6 +299,52 @@ fn Body::clip_offsets(
 }
 
 ///|
+// Only the trace domain changes. Positive weights keep the entire
+// discarded strip on the outside of a single bounding plane.
+// Leave the exact supports and their trim coordinates unchanged.
+fn ridge_traces(
+  field : SectionField,
+  planes : Array[LimitPlane],
+) -> Array[Curve] raise {
+  field.traces() catch {
+    original => {
+      let mut net = field.net
+      let mut cropped = false
+      for _ in 0..<2 {
+        for left in [true, false] {
+          let mut keep = 0.0
+          let mut bound = 1.0
+          for _ in 0..<4 {
+            let t = (keep + bound) / 2
+            let (a, b) = net.split(if left { t } else { 1 - t })
+            let strip = if left { a } else { b }
+            if planes.any(p => {
+                strip.net.all(row => {
+                  row.all(q => q.point.sub(p.origin).dot(p.n) > EPS)
+                })
+              }) {
+              keep = t
+            } else {
+              bound = t
+            }
+          }
+          if keep > 0 {
+            net = if left { net.split(keep).1 } else { net.split(1 - keep).0 }
+            cropped = true
+          }
+        }
+        net = net.transpose()
+      }
+      guard cropped else { raise original }
+      let bounded = { ..field, net, }
+      bounded.traces() catch {
+        _ => raise original
+      }
+    }
+  }
+}
+
+///|
 // Build one arrangement for all moved supports. Keep the first
 // opening first in the result for hollow(), including outward shells.
 fn trim_offset_limits(
@@ -364,7 +410,7 @@ fn trim_offset_limits(
         (a, b)
       }
       let field = { ..SectionField::new(chart.net, other.patch.surface), axis, }
-      for c in field.traces() {
+      for c in ridge_traces(field, planes) {
         let cuts = []
         for p in planes {
           cuts.append(c.pierce(p.patch.surface))

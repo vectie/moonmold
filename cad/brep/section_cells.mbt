@@ -75,9 +75,9 @@ fn SectionField::quadric_net(g : SectionField) -> @nurbs.Surface? raise {
 }
 
 ///|
-fn simple_edges(s : @nurbs.Surface) -> Bool {
+fn simple_edges(s : @nurbs.Surface, x : Double, y : Double, w : Double) -> Bool {
   let mut regular = false
-  for axis in [s, s.transpose()] {
+  for dim, axis in [s, s.transpose()] {
     let mut lo = 1.0e50
     let mut hi = -lo
     for i, row in axis.net {
@@ -100,6 +100,25 @@ fn simple_edges(s : @nurbs.Surface) -> Bool {
         }
       }
       if (i == 0 || i == axis.net.length() - 1) && flips > 1 && prev != 0 {
+        // A regular section can touch an internal grid line without
+        // crossing it. For a quadratic Bernstein edge, evaluate its
+        // extremum exactly before requesting another subdivision.
+        let start = if dim == 0 { x } else { y }
+        let boundary = if i == 0 { start } else { start + w }
+        if boundary > 0 &&
+          boundary < 1 &&
+          axis.v.degree == 2 &&
+          row.length() == 3 {
+          let a = row[0].point.z
+          let b = row[1].point.z
+          let c = row[2].point.z
+          if a * b < 0 && b * c < 0 && a.abs() > 1.0e-12 && c.abs() > 1.0e-12 {
+            let peak = (a * c - b * b) / (a - 2 * b + c)
+            if peak * a >= 0 || peak.abs() < 1.0e-14 {
+              continue
+            }
+          }
+        }
         return false
       }
     }
@@ -161,7 +180,7 @@ fn SectionField::segments(g : SectionField) -> Array[(Vec, Vec)] raise {
     }
     let simple = match cell {
       Some(net) =>
-        simple_edges(net) ||
+        simple_edges(net, x, y, w) ||
         (
           (
             spline_limits(net).low.z >= -1.0e-12 ||

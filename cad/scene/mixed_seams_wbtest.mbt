@@ -131,3 +131,40 @@ test "mixed seams use the curved chart even when it comes second" {
     first = Some(vol)
   }
 }
+
+///|
+// The two wings use different relief coefficients (0.003, 0.006).
+// Extend the support to [-7,7]². Each of the existing trim lines is
+// unchanged. The intersection outside the side planes need not fit.
+test "mixed seams with unequal curved wings restrict traces to the stock" {
+  guard mixed_stock(1, false) is Imported(faces) else { fail("Missing faces") }
+  // Bernstein coefficients of x(x-4), y(y+2) and y²(y+2).
+  let xx = [77.0, -49, 21]
+  let yy = [35.0, -21, -35.0 / 3, 63]
+  let yyy = [-245.0, 931.0 / 3, -1127.0 / 3, 441]
+  for i in [9, 10] {
+    let k = if i == 9 { 0.003 } else { 0.006 }
+    let poles = xx.mapi((a, u) => {
+      let x = a.to_double() * 7 - 7
+      yy.mapi((b, _) => {
+        let j = if i == 9 { b } else { 3 - b }
+        let y = b.to_double() * 14 / 3 - 7
+        let z = 8.0 -
+          (if i == 9 { y } else { -y }) +
+          k * (u * yy[j] + (x - 4) * yyy[j])
+        @nurbs.Pole::{ point: v(x, y, z), weight: 1, }
+      })
+    })
+    faces[i] = {
+      ..faces[i],
+      surface: Spline(@nurbs.surface(@nurbs.bezier(2), @nurbs.bezier(3), poles)),
+    }
+  }
+  let stock = Form::Imported(faces)
+  let key = boundary_for(stock).catalog("part").faces[0]
+  for (d, expected) in [(0.25, 51.5333842287), (-0.25, 59.2625923972)] {
+    let wall = boundary_for(Finish("skin", key, Shell(d), stock))
+    wall.validate()
+    assert_true((wall.properties().volume_mm3 - expected).abs() < 0.00001)
+  }
+}

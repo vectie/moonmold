@@ -161,9 +161,16 @@ fn SectionField::fit(
   let c = Curve::Bezier(p, x, y, q)
   for t in [0.5, 0.25, 0.75, 0.125, 0.375, 0.625, 0.875] {
     let r = uv.at(t)
-    let error = g.net.at(r.x, r.y).point.sub(c.at(t)).length() +
-      g.value(r).0.abs()
-    if error > EPS / 16 {
+    let sample = g.net.at(r.x, r.y)
+    let (h, n) = g.value(r)
+    let lift_error = sample.point.sub(c.at(t)).length()
+    // A small separation of near-tangent supports can still put the
+    // trim far from its intersection. Lift the first Newton correction
+    // into model space and bound it independently of chart scaling.
+    let movement = sample.du.scale(n.x).add(sample.dv.scale(n.y)).length() *
+      h.abs()
+    if lift_error + h.abs() > EPS / 16 ||
+      movement > (EPS - lift_error) * n.dot(n) {
       guard depth < 16 else { fail("Unresolved spline section tolerance") }
       let m = g.correct(uv.at(0.5))
       g.fit(a, m, poles, depth + 1)

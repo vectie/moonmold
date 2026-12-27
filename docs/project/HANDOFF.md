@@ -2,6 +2,18 @@
 
 ## Exact geometry
 
+- A double root on a subdivision edge need not be a singular
+  surface intersection. The [grazing cases](../../cad/scene/grazing_wbtest.mbt)
+  include a regular circle touching y = 5.25. Test each internal
+  quadratic edge's extremum before subdividing a regular cell again.
+- A small height residual near tangency can hide a large radial
+  error. Bound the first UV correction after lifting it through the
+  surface derivatives. Check the [off-centre quadratic](../../cad/scene/grazing_wbtest.mbt)
+  by radius and edge incidence even if its volume looks unchanged.
+- Two curved charts may fail to intersect accurately beyond the
+  stock. On retry, remove only parameter strips whose entire control
+  hull lies outside one bounding plane. Cropping the working chart
+  must preserve the full parent surface on the resulting face.
 - When one support of an offset ridge is planar, trace in the
   curved chart. Extrapolating its boundary tangents across an
   oversized plane can fail the section fit outside the stock.

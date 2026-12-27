@@ -48,7 +48,7 @@ observations refer to the paths exercised in this repository.
 | Task | SolidCraft.mbt | MoonMold | Consequence |
 | --- | --- | --- | --- |
 | Change only the middle contour | Surface Loft can use lines from separate sketches. The page omits rails and centrelines. | Guided loft accepts independent outlines or previous sketch references, seam choices and draggable guide points. Path loft carries these sections around a spline with twist. | Allow independently oriented planes and references to neighbouring edges. |
-| Meet another surface smoothly | Match, blend, trim and stitch have page controls. | Weighted networks, derivative matching, bounded trims and whole-edge sewing have native paths. The editor exposes a 3 × 3 height network. | Show the selected edges, direction and measured mismatch while editing and after replay. |
+| Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#L474) is available on the page. | The native sheet recipe solves clamped endpoint derivatives. The editor reads gap and normal angle along a selected loft seam. | Pick any two supported edges, orient them and show the mismatch before and after a constrained edit. |
 | Change a crossing height | Surface from Net is marked engine-only. | A rectangular pad supports dragging the centre crossing and revising any of nine heights numerically. | Preserve direct editing as the network grows. Verify both interpolated curves after an edit. |
 | Switch part sizes | The [configuration table](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L420-L429) is available in the browser. | Typed configuration rows run natively. A failed row identifies its producer. | Use the same row selection for the preview, assembly, bill of materials and drawings. |
 
@@ -75,7 +75,7 @@ Three other differences guide the ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. Paired checks cover local folds, crossing walls, cap penetration, closed Booleans on two folded projections and retrimming offset roofs with both a valley and a ridge. | Check two curved wings, a grazing contact and a small isolated loop through a dimension change. |
+| 1 | Preserve a valid solid on edit. Paired checks cover local folds, crossing walls, cap penetration, folded projections, an isolated near-tangent loop and two curved wings meeting a third face. | Distinguish isolated tangency from a crossing between two curved sheets. Check a disappearing branch under a parameter edit and reject unresolved topology. |
 | 2 | Keep design intent editable. Workbench users can change network heights, link profiles, move a guide, inspect sampled seam gaps and normal angles and carry independent profiles and guides along a curved path. | Pick neighbouring faces to impose and check derivative conditions. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
@@ -541,6 +541,32 @@ reopened with zero open, nonmanifold or misoriented edges.
 This checks a single curved wing against two planar neighbours.
 Two curved wings can still need continuation beyond both charts.
 
+### Unequal curved wings
+
+Reflect the negative y wing across y = 0. Hold k = 0.003 on the
+first wing and use 0.003 or 0.006 on the reflected wing. Keep the
+third plane at 8 + x. Both sides still interpolate the same boundary
+as the flat stock. Changing their interior curvature moves the
+offset intersection and the common vertex.
+
+On [unequal wings](../../cad/scene/mixed_seams_wbtest.mbt) over
+[−7,7]², both signs originally failed during tracing outside the
+walls. On trace failure, bisect each chart margin four times.
+Discard a strip only if every rational control point lies strictly
+outside the same limiting plane. Positive weights place the whole
+strip in that half-space. Trace again at the original tolerance.
+Use the uncropped supports for incidence, final trims and exchange.
+
+Repeat the independent integration above, bisecting the two wing
+heights at each x to locate their seam. For d = +0.25 and −0.25 mm
+the unequal pair gives 51.533384229 and 59.262592397 mm³. Across
+twelve cases varying curvature, support span, face order and sign,
+the maximum volume error was below 2.78 × 10⁻⁶ mm³. Open CASCADE
+accepted one solid per file. Differences from the fitted body were
+below 2.37 × 10⁻⁸ mm³ for that reader and below 8 × 10⁻¹⁰ mm³ on
+both MoonMold readbacks. This does not resolve missing adjacency
+or a singularity inside the retained stock.
+
 ### Overlapping offsets
 
 Use two curved roofs over a 2 × 8 mm base centred on x = 0,
@@ -618,6 +644,63 @@ of its source. These measurements cover the two height grids
 separately from the circular reference case above.
 
 ## v33 composition record
+
+### A shrinking trim at grazing incidence
+
+1. **Reproduce.** On a 10 × 8 mm base take the quadratic height
+   `6 − 0.08 ((x−4.75)² + (y−3.25)²)`. Its peak is off centre.
+   Intersect with a box of height 6 − h. For h > 0 the ideal
+   loop radius is √(h/0.08) and the removed volume is πh²/0.16.
+   At h = 2 × 10⁻⁷ mm the loss is less than 10⁻¹² mm³.
+   Volume alone cannot establish that the loop is present.
+2. **Fit.** The [section fitter](../../cad/brep/freeform.mbt)
+   already limited the height residual and 3D lifting error.
+   For residual H and UV gradient n, estimate the correction in
+   the parameter plane by `−H n / (n·n)`. Lift it with the
+   surface derivatives. Subdivide when its length plus lifting
+   error exceeds 10⁻⁷ mm. Keep the existing residual limit.
+   This is a sampled first-order test on regular intersections.
+3. **Revise.** The [regression](../../cad/scene/grazing_wbtest.mbt)
+   reduces h by factors of ten from 0.2 to 0.0000002 mm.
+   Each solid has seven faces with the cap bounded by two traces.
+   At zero the kernel reports unresolved tangency. At −0.002 mm
+   the uncut roof has six faces. Repeating +0.002 mm reproduces
+   the earlier body and byte-identical STEP.
+4. **Measure independently.** Sample every exported cubic span
+   at 129 parameters. On the smallest loop, maximum radial error
+   fell from 1.0062 × 10⁻⁵ to 9.4944 × 10⁻⁸ mm. The fit grew
+   from 10 to 29 spans. The largest three loops retained their
+   span counts. All eight distinct accepted solids passed Open
+   CASCADE 7.4 inspection. Both STEP readback paths gave closed
+   meshes with consistent orientation. Isolated point contact
+   still requires classification before it can be edited.
+
+### Touching an internal subdivision line
+
+A circle of radius 0.05 mm centred at (5.751,5.3) reaches y = 5.25.
+That is a subdivision line inside the surface. The curve is regular
+there. Counting coefficient sign changes gave a bound of two edge
+roots and led to repeated subdivision. At the depth limit the old
+solver refused a valid loop.
+
+For an internal quadratic Bernstein edge with coefficients a, b, c,
+two sign changes and endpoints clearly away from zero, evaluate
+the extremum `(ac−b²)/(a−2b+c)`. If it retains the endpoint sign
+or is zero within 10⁻¹⁴ in the scalar field, the edge has no
+crossing pair to separate. Keep the cell-wide regularity test.
+Leave outer boundaries, higher degrees and ambiguous corners on
+the existing path. Test horizontal and vertical contacts in both
+directions. This criterion is specific to quadratic edges.
+
+The revision sweep used twelve peak positions, with nine settings
+per position. Each run decreased h from 0.02 to 0.0000002 mm by
+factors of ten, then tried 0, −0.002 and +0.002. The 108 requests
+produced 88 solids, eleven point-contact refusals and nine refusals
+of stock crossing the datum. The latter all used (6.918,5.776).
+Every valid series restored its earlier STEP bytes. Maximum absolute
+volume and sampled radius differences were below 8.36 × 10⁻¹⁰ mm³
+and 9.96 × 10⁻⁸ mm respectively. This is a parameter sweep of one
+surface family. It does not estimate the failure rate on other parts.
 
 ### Surface contacts
 
@@ -1004,6 +1087,21 @@ travel with the output.
   stock row. Render the PDFs using Poppler. Check the two documents
   with qpdf, parse all twelve SVGs with xmllint and read each DXF with
   ezdxf. The final files required no DXF audit fixes.
+
+### Path loft revision across the pipeline
+
+Use the two native scenes saved by the [path loft walkthrough](#carry-the-profiles-around-a-spline).
+Set object `profile-1`, detail face `g1/wall/0`, section fraction 0.5
+and drawing number `MM-PATH`. Move the middle station from 50% to
+45% for revision B. Run `history` and regenerate both drawing plans.
+History identifies 17 preserved and nine modified entities. All
+six named faces still resolve, including the changed detail wall.
+Each section cuts at y = 22.216117289 mm. Both material lists show
+one part. The volume shifts from 141471.270309541 to
+140850.190949973 mm³, matching the independent scene builds.
+The two PDFs each have two pages. Both passed qpdf and rendered
+with Poppler. All four SVGs parsed and ezdxf reported no errors or
+fixes on any of the four DXFs. These are sampled review views.
 
 ### Grip revision across the pipeline
 
