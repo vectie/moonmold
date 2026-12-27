@@ -21,6 +21,15 @@ async fn check_geometry(
   })
   |> ignore
   if small {
+    choose(edit, "顶点", "1")
+    wait(() => {
+      call(locate(edit, "summary:has-text('草图约束')"), "click", [])
+    })
+    |> ignore
+    choose(edit, "可调整 · P2", "1")
+    ready(locate(edit, "span:has-text('自由度 1')"))
+    shot(page, root + "/geometry-touch-constraints")
+    click(edit, "清除约束")
     choose(edit, "操作", "1")
     fill(edit, "角度 °", "270")
     shot(page, root + "/geometry-touch")
@@ -171,10 +180,27 @@ async fn check_geometry(
   |> ignore
   for
     name in [
-      "rim", "hook", "rail", "blend", "rib", "boss", "intersection", "draft",
+      "solved", "rim", "hook", "rail", "blend", "rib", "boss", "intersection", "draft",
     ] {
     wait(() => call(locate(page, "#wb-new-geometry"), "click", [])) |> ignore
     match name {
+      "solved" => {
+        choose(edit, "Vertex", "1")
+        wait(() => {
+          call(
+            locate(edit, "summary:has-text('Sketch constraints')"),
+            "click",
+            [],
+          )
+        })
+        |> ignore
+        choose(edit, "Adjustable · P2", "1")
+        choose(edit, "Reference point", "0")
+        click(edit, "Add relation")
+        fill(edit, "Distance #1", "60")
+        ready(locate(edit, "span:has-text('DOF 0')"))
+        shot(page, root + "/geometry-solver")
+      }
       "rim" => {
         choose(edit, "Extrusion edge", "1")
         fill(edit, "Edge radius", "3")
@@ -273,7 +299,14 @@ async fn check_geometry(
     click(studio, "Apply revision")
     let prefix = root + "/geometry-" + name
     let saved = download(page, studio, "Save design", prefix + ".design.json")
-    assert_true(text(saved, "schema") == "moonmold.editable-design.v13")
+    assert_true(
+      text(saved, "schema") ==
+      (if name == "solved" {
+        "moonmold.editable-design.v14"
+      } else {
+        "moonmold.editable-design.v13"
+      }),
+    )
     choose(studio, "Review file", "scene-manifest.json")
     let report = download(
       page,
@@ -283,6 +316,9 @@ async fn check_geometry(
     )
     let vol = scalar(get(report, "objects.0"), "volume_mm3")
     assert_true(vol > 0)
+    if name == "solved" {
+      assert_true((vol - 14400).abs() < 0.01)
+    }
     if name == "hook" {
       assert_true(
         text(saved, "changes.0.actions.0.layers.0.nodes.1.from_v") == "5",

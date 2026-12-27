@@ -620,25 +620,13 @@ fn review(doc : V, view : V, arg_2 : V) -> V {
           obj([
             (
               "schema",
-              if truthy(
-                  call(
-                    sequence([
-                      prop(prop(api_bindings, "dependency_5"), "INTENT"),
-                      prop(prop(api_bindings, "dependency_5"), "RELATIONS"),
-                      prop(prop(api_bindings, "dependency_0"), "STUDIO"),
-                      prop(prop(api_bindings, "dependency_0"), "PARAMETRIC"),
-                      prop(prop(api_bindings, "dependency_0"), "ASSISTED"),
-                      prop(prop(api_bindings, "dependency_0"), "CONSTRAINED"),
-                      prop(prop(api_bindings, "dependency_0"), "LINKED"),
-                      prop(prop(api_bindings, "dependency_0"), "CONTEXTUAL"),
-                      prop(prop(api_bindings, "dependency_0"), "MATED"),
-                      prop(prop(api_bindings, "dependency_0"), "PLANNED"),
-                      prop(prop(api_bindings, "dependency_0"), "GEOMETRIC"),
-                    ]),
-                    "includes",
+              if @host.number(
+                  invoke(
+                    prop(prop(api_bindings, "dependency_0"), "designVersion"),
                     [prop(prop(doc, "log"), "schema")],
                   ),
-                ) {
+                ).to_int() >=
+                3 {
                 prop(prop(doc, "log"), "schema")
               } else {
                 prop(prop(api_bindings, "dependency_5"), "REVIEW")

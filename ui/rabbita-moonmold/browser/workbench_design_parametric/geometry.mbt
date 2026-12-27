@@ -26,6 +26,7 @@ priv struct Section {
   angles : V3
   cursor : Int32
   nodes : Array[Knot]
+  system : System?
   offset : Double
   form : ShapeOp
   combine : Combine
@@ -64,6 +65,7 @@ fn new_section(id : Int32, combine : Combine) -> Section {
     shift: vec(0, 0, 0),
     angles: vec(0, 0, 0),
     cursor: 5,
+    system: None,
     nodes: rectangle_nodes(0, 0, 48, 30),
     offset: 0,
     form: Prism(8, 0),
@@ -101,6 +103,10 @@ fn placement_frame(shift : V3, a : V3) -> Pose raise {
 
 ///|
 fn Section::samples(s : Section, resolved? : Array[V3]) -> Array[V3] raise {
+  let solved = match resolved {
+    Some(q) => q
+    None => s.solve_profile().points
+  }
   guard s.offset.abs() <= 10000 else { fail("Check section offset") }
   if s.form is Rib(_, width) {
     guard size_ok(width) &&
@@ -108,13 +114,13 @@ fn Section::samples(s : Section, resolved? : Array[V3]) -> Array[V3] raise {
       s.nodes[s.nodes.length() - 1].edge is Line else {
       fail("Check rib width and open path")
     }
-    let path = contour(s.nodes, open=true, resolved?)
+    let path = contour(s.nodes, open=true, resolved=solved)
     return clean_ring(
       parallel_curve(path, s.offset + width / 2, open=true) +
       parallel_curve(path, s.offset - width / 2, open=true).rev(),
     )
   }
-  parallel_curve(contour(s.nodes, resolved?), s.offset)
+  parallel_curve(contour(s.nodes, resolved=solved), s.offset)
 }
 
 ///|
@@ -199,7 +205,7 @@ fn Section::datums(
 ) -> Array[MountPoint] raise {
   let raw = match resolved {
     Some(q) => q
-    None => resolve_knots(s.nodes)
+    None => s.solve_profile().points
   }
   let key = "g" + s.id.to_string()
   let out : Array[MountPoint] = [

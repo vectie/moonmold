@@ -105,15 +105,41 @@ fn contains_action(actions : V, kind : String) -> Bool {
 }
 
 ///|
-fn has_constraints(actions : V) -> Bool {
-  truthy(
-    call(actions, "some", [
-      v(fn(a : V) -> Bool {
-        truthy(@host.get(a, "tree.rules")) ||
-        same(@host.get(a, "intent.focus"), v(-2))
-      }),
-    ]),
-  )
+fn edition(schema : V) -> Int32 {
+  @host.number(
+    invoke(prop(prop(api_bindings, "dependency_0"), "designVersion"), [schema]),
+  ).to_int()
+}
+
+///|
+fn feature_version(actions : V) -> Int32 {
+  let mut required = 0
+  for a in entries(actions) {
+    let n = match @host.text(a, "kind") {
+      "geometry" => {
+        let mut level = 13
+        for layer in entries(opt(a, "layers")) {
+          if truthy(opt(layer, "system")) {
+            level = 14
+          }
+        }
+        level
+      }
+      "designPlan" => 12
+      "mate" => 11
+      "memberFeatures" => 10
+      "assembly" => 9
+      "assistedFeatures" => 7
+      "featureTree" => 6
+      _ => 0
+    }
+    required = required.max(n)
+    if truthy(@host.get(a, "tree.rules")) ||
+      same(@host.get(a, "intent.focus"), v(-2)) {
+      required = required.max(8)
+    }
+  }
+  required
 }
 
 ///|
@@ -135,76 +161,11 @@ fn open_design(text : V) -> V {
         ),
       )
     })
-    let v13 = same(
-      opt(raw_value, "schema"),
-      prop(prop(api_bindings, "dependency_0"), "GEOMETRIC"),
-    )
-    let v12 = v13 ||
-      same(
-        opt(raw_value, "schema"),
-        prop(prop(api_bindings, "dependency_0"), "PLANNED"),
-      )
-    let v11 = v12 ||
-      same(
-        opt(raw_value, "schema"),
-        prop(prop(api_bindings, "dependency_0"), "MATED"),
-      )
-    let v10 = v11 ||
-      same(
-        opt(raw_value, "schema"),
-        prop(prop(api_bindings, "dependency_0"), "CONTEXTUAL"),
-      )
-    let v9 = v10 ||
-      same(
-        opt(raw_value, "schema"),
-        prop(prop(api_bindings, "dependency_0"), "LINKED"),
-      )
-    let v8 = v9 ||
-      same(
-        opt(raw_value, "schema"),
-        prop(prop(api_bindings, "dependency_0"), "CONSTRAINED"),
-      )
-    let v7 = v8 ||
-      same(
-        opt(raw_value, "schema"),
-        prop(prop(api_bindings, "dependency_0"), "ASSISTED"),
-      )
-    let v6 = v7 ||
-      same(
-        opt(raw_value, "schema"),
-        prop(prop(api_bindings, "dependency_0"), "PARAMETRIC"),
-      )
-    let v5 : V = v(
-      v6 ||
-      same(
-        opt(raw_value, "schema"),
-        prop(prop(api_bindings, "dependency_0"), "STUDIO"),
-      ),
-    )
-    let v4 : V = fallback(v5, () => {
-      v(
-        same(
-          opt(raw_value, "schema"),
-          prop(prop(api_bindings, "dependency_2"), "RELATIONS"),
-        ),
-      )
-    })
-    let v3 : V = fallback(v4, () => {
-      v(
-        same(
-          opt(raw_value, "schema"),
-          prop(prop(api_bindings, "dependency_2"), "INTENT"),
-        ),
-      )
-    })
-    let v2 : V = fallback(v3, () => {
-      v(
-        same(
-          opt(raw_value, "schema"),
-          prop(prop(api_bindings, "dependency_2"), "REVIEW"),
-        ),
-      )
-    })
+    let version = edition(opt(raw_value, "schema"))
+    let v5 = v(version >= 5)
+    let v4 = v(version >= 4)
+    let v3 = v(version >= 3)
+    let v2 = v(version >= 2)
     if truthy(wrapped) {
       @host.checked(() => {
         invoke(prop(prop(api_bindings, "dependency_2"), "keys"), [
@@ -453,29 +414,9 @@ fn open_design(text : V) -> V {
           ])
         })
         |> ignore
-        if !v13 && contains_action(prop(row, "actions"), "geometry") {
-          fail("Profile solids require editable design v13")
-        }
-        if !v12 && contains_action(prop(row, "actions"), "designPlan") {
-          fail("Design plans require editable design v12")
-        }
-        if !v11 && contains_action(prop(row, "actions"), "mate") {
-          fail("Mates require editable design v11")
-        }
-        if !v10 && contains_action(prop(row, "actions"), "memberFeatures") {
-          fail("Member features require editable design v10")
-        }
-        if !v9 && contains_action(prop(row, "actions"), "assembly") {
-          fail("Assembly changes require editable design v9")
-        }
-        if !v8 && has_constraints(prop(row, "actions")) {
-          fail("Dimensional constraints require editable design v8")
-        }
-        if !v7 && contains_action(prop(row, "actions"), "assistedFeatures") {
-          fail("Assisted features require editable design v7")
-        }
-        if !v6 && contains_action(prop(row, "actions"), "featureTree") {
-          fail("Feature history requires editable design v6")
+        let required = feature_version(prop(row, "actions"))
+        if version < required {
+          fail("Action requires editable design v" + required.to_string())
         }
         wait(() => apply_group(state, prop(row, "actions"), prop(row, "parent")))
         |> ignore
@@ -587,46 +528,10 @@ let needs_relations : Ref[V] = Ref(undef())
 
 ///|
 fn envelope(log : V, actions : V) -> V {
-  let assisted = prop(prop(api_bindings, "dependency_0"), "ASSISTED")
-  let constrained = prop(prop(api_bindings, "dependency_0"), "CONSTRAINED")
-  let linked = prop(prop(api_bindings, "dependency_0"), "LINKED")
-  let contextual = prop(prop(api_bindings, "dependency_0"), "CONTEXTUAL")
-  let mated = prop(prop(api_bindings, "dependency_0"), "MATED")
-  let planned = prop(prop(api_bindings, "dependency_0"), "PLANNED")
-  let geometric = prop(prop(api_bindings, "dependency_0"), "GEOMETRIC")
-  let version = if same(prop(log, "schema"), geometric) ||
-    contains_action(actions, "geometry") {
-    geometric
-  } else if same(prop(log, "schema"), planned) ||
-    contains_action(actions, "designPlan") {
-    planned
-  } else if same(prop(log, "schema"), mated) || contains_action(actions, "mate") {
-    mated
-  } else if same(prop(log, "schema"), contextual) ||
-    contains_action(actions, "memberFeatures") {
-    contextual
-  } else if same(prop(log, "schema"), linked) ||
-    contains_action(actions, "assembly") {
-    linked
-  } else if same(prop(log, "schema"), constrained) || has_constraints(actions) {
-    constrained
-  } else if same(prop(log, "schema"), assisted) ||
-    contains_action(actions, "assistedFeatures") {
-    assisted
-  } else {
-    prop(prop(api_bindings, "dependency_0"), "PARAMETRIC")
-  }
-  if same(prop(log, "schema"), version) ||
-    same(version, geometric) ||
-    same(version, planned) ||
-    same(version, mated) ||
-    same(version, contextual) ||
-    same(version, linked) ||
-    same(version, constrained) ||
-    same(version, assisted) ||
-    contains_action(actions, "featureTree") {
+  let level = edition(prop(log, "schema")).max(feature_version(actions))
+  if level >= 6 {
     return obj([
-      ("schema", version),
+      ("schema", v("moonmold.editable-design.v" + level.to_string())),
       ("observations", coalesce(prop(log, "observations"), () => sequence([]))),
       ("chapters", coalesce(prop(log, "chapters"), () => sequence([]))),
     ])
@@ -757,24 +662,7 @@ fn continue_design(doc : V) -> V {
             obj([
               (
                 "schema",
-                if truthy(
-                    call(
-                      sequence([
-                        prop(prop(api_bindings, "dependency_0"), "STUDIO"),
-                        prop(prop(api_bindings, "dependency_0"), "PARAMETRIC"),
-                        prop(prop(api_bindings, "dependency_0"), "ASSISTED"),
-                        prop(prop(api_bindings, "dependency_0"), "CONSTRAINED"),
-                        prop(prop(api_bindings, "dependency_0"), "LINKED"),
-                        prop(prop(api_bindings, "dependency_0"), "CONTEXTUAL"),
-                        prop(prop(api_bindings, "dependency_0"), "MATED"),
-                        prop(prop(api_bindings, "dependency_0"), "PLANNED"),
-                        prop(prop(api_bindings, "dependency_0"), "GEOMETRIC"),
-                        prop(prop(api_bindings, "dependency_2"), "RELATIONS"),
-                      ]),
-                      "includes",
-                      [prop(log, "schema")],
-                    ),
-                  ) {
+                if edition(prop(log, "schema")) >= 4 {
                   prop(log, "schema")
                 } else {
                   prop(prop(api_bindings, "dependency_2"), "INTENT")

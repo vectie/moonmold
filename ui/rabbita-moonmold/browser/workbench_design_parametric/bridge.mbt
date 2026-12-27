@@ -118,6 +118,13 @@ fn message(e : Error) -> String {
     "No dimension changed" => "参数没有变化，请调整描述。"
     "Specify the part and its dimensions in mm" =>
       "请补充零件类型和尺寸（毫米）。"
+    "Check adjustable sketch dimensions" =>
+      "请检查可调整的顶点与坐标。"
+    "Choose two existing sketch points" =>
+      "请选择两个不同的现有顶点。"
+    "Check distance" => "请输入正距离。"
+    "Too many sketch constraints" =>
+      "可调整的尺寸与约束分别不能超过 64 项。"
     "Check workplane and angles" =>
       "请检查工作平面的位置和旋转角度。"
     "Check section offset" => "请检查轮廓偏移量。"

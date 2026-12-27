@@ -1,6 +1,7 @@
 {
   "asynchronous": false,
   "exports": [
+    "designVersion",
     "GEOMETRIC",
     "PLANNED",
     "MATED",

@@ -57,12 +57,12 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
     s == hit.source &&
     !e.tracing {
     if e.upper {
-      (resolve_knots(e.nodes()) catch { _ => [] }, hit.upper, hit.ring)
+      (e.edit_points() catch { _ => [] }, hit.upper, hit.ring)
     } else {
-      (hit.raw, hit.ring, hit.upper)
+      (hit.solution.points, hit.ring, hit.upper)
     }
   } else {
-    let raw = resolve_knots(e.nodes()) catch {
+    let raw = e.edit_points() catch {
       _ => e.nodes().map(p => vec(p.u, p.v, 0))
     }
     let ring = s.samples() catch { _ => [] }
@@ -233,7 +233,30 @@ fn SectionEditor::refresh(e : SectionEditor) -> Unit {
     set(b, "disabled", v(e.tracing || e.g.layers.length() >= 24))
   }
   set(e.submit, "disabled", v(problem != ""))
-  set(e.status, "textContent", v(problem))
+  let label = if problem == "" &&
+    e.current().system is Some(_) &&
+    !e.upper &&
+    e.compiler.values.get(e.current().id) is Some(value) {
+    let p = value.solution.points[e.active]
+    let extra = if value.solution.redundant.is_empty() {
+      ""
+    } else {
+      l(" · Redundant ", " · 冗余 ") +
+      value.solution.redundant.map(i => "#" + i.to_string()).join(", ")
+    }
+    vertex_name(e.nodes()[e.active].id) +
+    " (" +
+    snap(p.x).to_string() +
+    ", " +
+    snap(p.y).to_string() +
+    ") · " +
+    l("DOF ", "自由度 ") +
+    value.solution.freedom.to_string() +
+    extra
+  } else {
+    problem
+  }
+  set(e.status, "textContent", v(label))
   e.paint()
 }
 
@@ -274,7 +297,7 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
         e.render()
         return
       }
-      let raw = resolve_knots(nodes) catch { _ => return }
+      let raw = e.edit_points() catch { _ => return }
       let mut best = 22.0
       let mut found = -1
       for i, pt in raw {
@@ -332,4 +355,12 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
       finish()
     }),
   )
+}
+
+///|
+fn SectionEditor::edit_points(e : SectionEditor) -> Array[V3] raise {
+  if e.upper || e.tracing {
+    return resolve_knots(e.nodes())
+  }
+  e.current().solve_profile().points
 }

@@ -143,6 +143,9 @@ fn SectionEditor::point_fields(e : SectionEditor) -> Unit {
     },
     fn() {
       if e.tracing {
+        if !e.upper {
+          e.g.layers[e.index] = { ..e.current(), system: None, }
+        }
         if e.grid != 2 {
           align_path(nodes, e.current().form is Rib(_, _))
         }
@@ -209,7 +212,7 @@ fn SectionEditor::point_fields(e : SectionEditor) -> Unit {
   let current = e.active
   let last = current == nodes.length() - 1
   let insert = button(heading, l("Insert point", "插入点"), fn() {
-    let raw = resolve_knots(nodes) catch { _ => return }
+    let raw = e.edit_points() catch { _ => return }
     let a = raw[current]
     let b = raw[(current + 1) % nodes.length()]
     let q = a.plus(b).times(0.5).plus(b.minus(a).left().times(0.15))
@@ -277,6 +280,7 @@ fn SectionEditor::point_fields(e : SectionEditor) -> Unit {
     "",
   )
   |> ignore
+  e.equation_fields(group)
   if !last || !(e.current().form is Rib(_, _)) {
     let kind = match pt.edge {
       Line => 0
@@ -296,7 +300,7 @@ fn SectionEditor::point_fields(e : SectionEditor) -> Unit {
         let edge = match i {
           1 => Arc(3)
           2 => {
-            let raw = resolve_knots(nodes) catch { _ => return }
+            let raw = e.edit_points() catch { _ => return }
             let delta = raw[(current + 1) % nodes.length()].minus(raw[current])
             let a = delta.times(0.33).plus(delta.left().times(0.2))
             let b = delta.times(-0.33).plus(delta.left().times(0.2))

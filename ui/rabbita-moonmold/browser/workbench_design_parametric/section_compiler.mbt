@@ -3,7 +3,7 @@
 // retaining the editor's arrays would make an edit compare equal to itself.
 priv struct SectionValue {
   source : Section
-  raw : Array[V3]
+  solution : Solution
   ring : Array[V3]
   upper : Array[V3]
   shape : Json
@@ -31,7 +31,7 @@ fn Section::freeze(s : Section) -> Section {
     Rail(path) => Rail(path.copy())
     other => other
   }
-  { ..s, nodes: s.nodes.copy(), form, }
+  { ..s, nodes: s.nodes.copy(), system: s.system.map(sys => sys.copy()), form, }
 }
 
 ///|
@@ -52,16 +52,18 @@ fn SectionCompiler::query(
   if prior is Some(old) && s == old.source && frame == old.frame {
     return old
   }
-  let (raw, ring) = match prior {
-    Some(old) if s.nodes == old.source.nodes &&
+  let (solution, ring) = match prior {
+    Some(old) if s.system == old.source.system &&
+      s.nodes == old.source.nodes &&
       s.offset == old.source.offset &&
-      s.rib_width() == old.source.rib_width() => (old.raw, old.ring)
+      s.rib_width() == old.source.rib_width() => (old.solution, old.ring)
     _ => {
-      let raw = resolve_knots(s.nodes)
+      let sol = s.solve_profile()
       self.sampled += 1
-      (raw, s.samples(resolved=raw))
+      (sol, s.samples(resolved=sol.points))
     }
   }
+  let raw = solution.points
   let upper = match s.form {
     Loft(_, nodes) => {
       guard nodes.iter().all(p => p.id < s.cursor) else {
@@ -84,7 +86,8 @@ fn SectionCompiler::query(
   let shape = match prior {
     Some(old) if s.form == old.source.form &&
       s.offset == old.source.offset &&
-      s.nodes == old.source.nodes => old.shape
+      s.nodes == old.source.nodes &&
+      old.solution.points == raw => old.shape
     _ => {
       self.lowered += 1
       s.solid(ring, upper, raw)
@@ -93,13 +96,14 @@ fn SectionCompiler::query(
   let datums = match prior {
     Some(old) if old.frame == frame &&
       s.form == old.source.form &&
-      s.nodes == old.source.nodes => old.datums
+      s.nodes == old.source.nodes &&
+      old.solution.points == raw => old.datums
     _ => {
       self.placed += 1
       s.datums(frame, resolved=raw)
     }
   }
-  { source: s.freeze(), raw, ring, upper, shape, frame, datums, }
+  { source: s.freeze(), solution, ring, upper, shape, frame, datums, }
 }
 
 ///|

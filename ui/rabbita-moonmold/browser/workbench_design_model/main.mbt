@@ -142,25 +142,9 @@ fn kind(doc : V) -> V {
     return v("reference")
   }
   if truthy(
-      call(
-        sequence([
-          k_design.val,
-          k_review.val,
-          k_intent.val,
-          k_relations.val,
-          prop(prop(api_bindings, "dependency_0"), "STUDIO"),
-          prop(prop(api_bindings, "dependency_0"), "PARAMETRIC"),
-          prop(prop(api_bindings, "dependency_0"), "ASSISTED"),
-          prop(prop(api_bindings, "dependency_0"), "CONSTRAINED"),
-          prop(prop(api_bindings, "dependency_0"), "LINKED"),
-          prop(prop(api_bindings, "dependency_0"), "CONTEXTUAL"),
-          prop(prop(api_bindings, "dependency_0"), "MATED"),
-          prop(prop(api_bindings, "dependency_0"), "PLANNED"),
-          prop(prop(api_bindings, "dependency_0"), "GEOMETRIC"),
-        ]),
-        "includes",
-        [opt(doc, "schema")],
-      ),
+      invoke(prop(prop(api_bindings, "dependency_0"), "designVersion"), [
+        opt(doc, "schema"),
+      ]),
     ) {
     return v("design")
   }

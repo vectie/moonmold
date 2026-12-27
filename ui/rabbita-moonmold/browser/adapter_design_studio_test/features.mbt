@@ -34,7 +34,7 @@ fn register_feature_test() -> Unit {
         for
           name in [
             "arch", "hook", "turn", "rim", "rail", "rib", "draft", "intersection",
-            "boss", "blend",
+            "boss", "blend", "solved",
           ] {
           let source = wait(() => {
             call(prop(api_bindings, "dependency_2"), "readFile", [
@@ -43,6 +43,25 @@ fn register_feature_test() -> Unit {
             ])
           })
           let reopened = wait(() => invoke(prop(doc, "openDesign"), [source]))
+          if name == "solved" {
+            let saved = prop(reopened, "log")
+            assert_true(
+              @host.text(saved, "schema") == "moonmold.editable-design.v14",
+            )
+            let next = wait(() => {
+              invoke(prop(doc, "continueDesign"), [reopened])
+            })
+            assert_true(
+              @host.text(next, "log.schema") == "moonmold.editable-design.v14",
+            )
+            let old = merge([
+              obj([]),
+              saved,
+              obj([("schema", prop(objects, "GEOMETRIC"))]),
+            ])
+            wait(() => call(check, "rejects", [open(old)])) |> ignore
+            continue
+          }
           assert_true(
             @host.text(reopened, "log.schema") == "moonmold.editable-design.v13",
           )

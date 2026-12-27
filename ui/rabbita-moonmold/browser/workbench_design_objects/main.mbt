@@ -1,4 +1,14 @@
 ///|
+fn design_version(schema : V) -> Int32 {
+  for i in 1..<=14 {
+    if same(schema, v("moonmold.editable-design.v" + i.to_string())) {
+      return i
+    }
+  }
+  0
+}
+
+///|
 using @host {
   type V,
   v,
@@ -458,6 +468,7 @@ pub fn initialize(_bindings : V) -> V {
   })
   obj([
     ("STUDIO", k_studio.val),
+    ("designVersion", v(design_version)),
     ("GEOMETRIC", v("moonmold.editable-design.v13")),
     ("PLANNED", v("moonmold.editable-design.v12")),
     ("MATED", v("moonmold.editable-design.v11")),
