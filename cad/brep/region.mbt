@@ -327,6 +327,12 @@ fn Stack::combine(a : Stack, other : Stack, op : Boolean) -> Stack raise {
 
 ///|
 pub fn Part::combine(a : Part, b : Part, op : Boolean) -> Part raise {
+  fn graph(p : Part) -> Bool {
+    p.form is Boundary(body) && body.faces.any(f => f.surface is Spline(_))
+  }
+  if graph(a) || graph(b) {
+    return graph_boolean(a.body(), b.body(), op)
+  }
   match (a.form, b.form) {
     (Layers(x), Layers(y)) if x.frame.z.cross(y.frame.z).length() < 1.0e-11 =>
       { form: Layers(x.combine(y, op)), }

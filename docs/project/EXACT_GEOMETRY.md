@@ -151,3 +151,23 @@ Curved normal offsets and general nonrectangular trimming remain
 unsupported. The regression splits a curved sheet at x = 4 mm, sews
 both sides and checks closed topology, volume and STEP at 0.5, 2 and
 3 mm thickness. The direct and sewn variants agree in volume.
+
+## v26 graph intersections and Booleans
+
+`Join`, `Cut` and `Common` accept two compatible spline pads, or one
+pad and an aligned plane-bounded box with the same footprint and
+datum. Compare control heights over the shared basis. If their
+ordering changes, isolate a candidate u or v section. Require every
+control point of both section curves to agree. Split the actual
+surfaces at that parameter, then prove the order of each child from
+its entire control net. Stitch the surviving caps and walls with one
+shared intersection curve. Preserve source owners and reverse the
+tool face in a difference.
+
+The regression covers curved shared edges and planar sections in both
+directions at two parameter settings. It checks the two complement
+identities, orientation, shared incidence, cold compilation and STEP.
+A diagonal crossing and a mismatched footprint are negative cases.
+This is the certified graph subset. Non-isoparametric intersections,
+multiple branches and tangent contacts still need a more general
+trim representation and classification solver.
