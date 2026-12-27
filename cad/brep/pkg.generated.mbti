@@ -118,6 +118,7 @@ pub(all) enum Construction {
   Sewn(Array[(String, Sheet, Bool)])
   NormalSkin(@nurbs.Surface, Double, Double)
   Through(Array[Double], Array[Array[@nurbs.Curve]], Array[@nurbs.Curve])
+  GuidedSpine(Array[Double], Array[Array[@nurbs.Curve]], Array[@nurbs.Curve], @nurbs.Curve, @solid.Vec, Double, Double)
   Spine(Array[Double], Array[Array[@nurbs.Curve]], @nurbs.Curve, @solid.Vec, Double, Double)
   NetworkPad(Array[Double], Array[@nurbs.Curve], Array[Double], Array[@nurbs.Curve])
 }

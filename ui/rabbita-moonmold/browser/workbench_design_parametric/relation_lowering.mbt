@@ -378,6 +378,7 @@ fn SectionCompiler::associate(
   self.placed += 1
   {
     source: s.freeze(),
+    handles: [],
     edited: None,
     sketch: if s.has_regions() {
       self.sketches.get(s.id)

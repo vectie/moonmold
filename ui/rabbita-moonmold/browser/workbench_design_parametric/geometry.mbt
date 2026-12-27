@@ -8,6 +8,7 @@ priv enum ShapeOp {
   SmoothSweep(Array[V3], Double, Double)
   SmoothLoft(Array[V3])
   GuidedLoft(Array[LoftStation], Array[GuideBend])
+  PathLoft(Array[LoftStation], Array[GuideBend], LoftPath)
   HeightGrid(Array[Double], Double, Double)
   Loft(Double, Array[Knot])
   Rib(Double, Double)
@@ -235,7 +236,8 @@ fn Section::solid(
       }
       feature(["Blend", Json(profile), raised(top, h)])
     }
-    GuidedLoft(_, _) => fail("Resolve the loft profiles first")
+    GuidedLoft(_, _) | PathLoft(_, _, _) =>
+      fail("Resolve the loft profiles first")
     Direct(_) => fail("Face edit needs an earlier solid")
   }
 }
@@ -336,12 +338,13 @@ fn geometry_record(raw : V) -> Geometry raise {
       | SmoothSweep(_, _, _)
       | SmoothLoft(_)
       | GuidedLoft(_, _)
+      | PathLoft(_, _, _)
       | HeightGrid(_, _, _))
     }) &&
     g.kind == "geometry" &&
     g.layers.length() > 0 &&
     g.layers.all(s => {
-      if s.form is GuidedLoft(rows, _) {
+      if s.form.loft_data() is Some((rows, _)) {
         !s.nodes.is_empty() &&
         !rows.is_empty() &&
         rows.all(r => !r.nodes.is_empty() && r.sketch != Some(0))

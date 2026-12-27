@@ -220,13 +220,13 @@ fn SectionEditor::edit_assistant(
             }
           }
           e.g.layers[e.index] = next
-          if next.form is GuidedLoft(_, _) && next.suggestion is Some(note) {
+          if next.form.loft_data() is Some(_) && next.suggestion is Some(note) {
             match (note.step.op, note.step.args) {
               ("guide", [vertex, span, _, _]) => {
                 e.guide = vertex.to_int()
                 e.span = span.to_int()
               }
-              ("station_height", [i, _]) => {
+              ("station_height", [i, _]) | ("position", [i, _]) => {
                 e.station = i.to_int() - 1
                 e.active = 0
               }

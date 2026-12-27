@@ -40,7 +40,7 @@ fn SectionEditor::nodes(e : SectionEditor) -> Array[Knot] {
   if e.station > 0 && e.current().form is Loft(_, top) {
     top
   } else if e.station > 0 &&
-    e.current().form is GuidedLoft(rows, _) &&
+    e.current().form.loft_data() is Some((rows, _)) &&
     rows.get(e.station - 1) is Some(row) {
     row.nodes
   } else {
@@ -82,7 +82,7 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
   if s.reuse is Some(_) {
     return
   }
-  let (raw, outline, ghost) = if s.form is GuidedLoft(rows, _) {
+  let (raw, outline, ghost) = if s.form.loft_data() is Some((rows, _)) {
     let base = s.samples() catch { _ => [] }
     let selected = if e.station == 0 { 0 } else { e.station - 1 }
     let other = if rows.get(selected) is Some(row) {
@@ -392,7 +392,7 @@ fn SectionEditor::refresh(e : SectionEditor) -> Unit {
   )
   set(e.status, "className", v(if problem == "" { "geo-solved" } else { "" }))
   e.guide_path = []
-  if e.current().form is GuidedLoft(_, _) {
+  if e.current().form.loft_data() is Some(_) {
     e.show_guide(problem == "")
   }
   if e.current().suggestion is None {
@@ -634,12 +634,12 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
       e.guide_delta = None
       e.dragging = false
       let s = e.current()
-      if delta.norm() > 0 && s.form is GuidedLoft(rows, bends) {
+      if delta.norm() > 0 && s.form.loft_data() is Some((rows, bends)) {
         let b = e.selected_bend(bends)
         let next = { ..b, dx: snap(b.dx + delta.x), dy: snap(b.dy + delta.y), }
         e.g.layers[e.index] = {
           ..s,
-          form: GuidedLoft(rows, replace_bend(bends, next)),
+          form: s.form.with_loft(rows, replace_bend(bends, next)),
           suggestion: None,
         }
       }

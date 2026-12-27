@@ -2,6 +2,7 @@
 // Query inputs are snapshots. Pointer edits mutate arrays in place, so
 // retaining the editor's arrays would make an edit compare equal to itself.
 priv struct SectionValue {
+  handles : Array[@nurbs.Curve]
   edited : @brep.Body?
   sketch : SketchView?
   inputs : Array[Peer]
@@ -55,6 +56,11 @@ fn Section::freeze(s : Section) -> Section {
     SmoothLoft(stations) => SmoothLoft(stations.copy())
     GuidedLoft(rows, bends) =>
       GuidedLoft(rows.map(r => { ..r, nodes: r.nodes.copy(), }), bends.copy())
+    PathLoft(rows, bends, route) =>
+      PathLoft(rows.map(r => { ..r, nodes: r.nodes.copy(), }), bends.copy(), {
+        ..route,
+        points: route.points.copy(),
+      })
     HeightGrid(h, u, w) => HeightGrid(h.copy(), u, w)
     other => other
   }
@@ -84,7 +90,7 @@ fn SectionCompiler::query(
   frame : Pose,
   earlier : Map[Int32, SectionValue],
 ) -> SectionValue raise {
-  let changed = s.form is GuidedLoft(rows, _) &&
+  let changed = s.form.loft_data() is Some((rows, _)) &&
     rows.any(r => {
       if r.sketch is Some(id) {
         guard earlier.get(id) is Some(a) && self.values.get(id) is Some(b) else {
@@ -136,19 +142,19 @@ fn SectionCompiler::query(
   }
   // Frame changes never affect shape geometry. Reference changes with the
   // same resolved coordinates do not invalidate downstream placements.
-  let (shape, edited) = match prior {
+  let (shape, edited, handles) = match prior {
     Some(old) if !changed &&
       s.form == old.source.form &&
       s.offset == old.source.offset &&
       s.nodes == old.source.nodes &&
-      old.solution.points == raw => (old.shape, old.edited)
+      old.solution.points == raw => (old.shape, old.edited, old.handles)
     _ => {
       self.lowered += 1
-      if s.form is GuidedLoft(rows, bends) {
-        let (form, body) = s.guided_solid(rows, bends, trims, earlier)
-        (form, Some(body))
+      if s.form.loft_data() is Some((rows, bends)) {
+        let (form, body, handles) = s.guided_solid(rows, bends, trims, earlier)
+        (form, Some(body), handles)
       } else {
-        (s.solid(ring, upper, raw, trims), None)
+        (s.solid(ring, upper, raw, trims), None, [])
       }
     }
   }
@@ -166,6 +172,7 @@ fn SectionCompiler::query(
     source: s.freeze(),
     sketch: None,
     edited,
+    handles,
     solution,
     trims,
     ring,

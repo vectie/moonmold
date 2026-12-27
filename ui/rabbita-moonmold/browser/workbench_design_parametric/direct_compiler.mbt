@@ -65,6 +65,7 @@ fn SectionCompiler::edit_face(
   session.lowered += 1
   {
     inputs,
+    handles: [],
     edited: Some(body),
     sketch: None,
     source: s.freeze(),

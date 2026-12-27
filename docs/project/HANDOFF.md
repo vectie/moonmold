@@ -2,6 +2,14 @@
 
 ## Exact geometry
 
+- A guide can introduce a knot on just two walls, both far from
+  wall zero. Seed the transport frames from every wall and the path.
+  Keep the authored station when chord normalization gives the same
+  parameter within roundoff. See the [remote corner check](../../cad/scene/guided_spine_wbtest.mbt).
+- Path loft handles live in the sketch. Resolve the local vertex to
+  the corresponding seam index before finding both transported walls
+  by source. Comparing a sketch point to the world-space endpoints
+  only worked when the path started at the origin with a vertical tangent.
 - When one loft guide gains a midpoint, give all guides the same
   interval partition. Evaluate unchanged natural cubics at their own
   midpoints. Otherwise neighbouring Gordon surfaces can represent

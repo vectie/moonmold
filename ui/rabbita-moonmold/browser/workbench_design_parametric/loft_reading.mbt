@@ -8,21 +8,30 @@ fn SectionValue::seam_reading(
   span : Int32,
 ) -> (Array[V3], Double, Double) raise {
   guard hit.edited is Some(body) &&
-    hit.source.form is GuidedLoft(rows, _) &&
+    hit.source.form.loft_data() is Some((rows, _)) &&
     span >= 1 &&
     span <= rows.length() else {
     fail("No loft")
   }
   let k = seam_edge(hit.trims, vertex)
   let p = section_curves([hit.trims[k]], vec(1, 1, 0))[0].poles[0].point
+  let rails = hit.handles
+  guard rails.search_by(c => c.poles[0].point.sub(p).length() < 1.0e-8)
+    is Some(j) else {
+    fail("No seam")
+  }
+  let prefix = "g" + hit.source.id.to_string() + "/wall/"
+  let outgoing = prefix + j.to_string()
+  let incoming = prefix +
+    ((j + rails.length() - 1) % rails.length()).to_string()
   let mut a = None
   let mut b = None
   for f in body.faces {
     if f.surface is Spline(net) {
-      if net.at(0, 0).point.sub(p).length() < 1.0e-8 {
+      if f.sources.contains(outgoing) {
         a = Some(net)
       }
-      if net.at(0, 1).point.sub(p).length() < 1.0e-8 {
+      if f.sources.contains(incoming) {
         b = Some(net)
       }
     }
@@ -40,7 +49,7 @@ fn SectionValue::seam_reading(
     gap = gap.max(x.point.sub(y.point).length())
     let dot = x.normal().dot(y.normal())
     angle = angle.max(@math.acos(dot.max(-1).min(1)) * 180 / @math.PI)
-    local_vec(x.point)
+    local_vec(rails[j].at(t).point)
   })
   (points, gap, angle)
 }

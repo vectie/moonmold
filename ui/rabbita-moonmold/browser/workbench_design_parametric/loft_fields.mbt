@@ -6,7 +6,7 @@ fn local_profile(nodes : Array[Knot], z : Double) -> LoftStation {
 ///|
 fn SectionEditor::linked_section(e : SectionEditor) -> Int32? {
   if e.station > 0 &&
-    e.current().form is GuidedLoft(rows, _) &&
+    e.current().form.loft_data() is Some((rows, _)) &&
     rows.get(e.station - 1) is Some(r) {
     r.sketch
   } else {
@@ -30,6 +30,15 @@ fn SectionEditor::loft_fields(
   let s = e.current()
   let group = el(e.fields, "div", "", "geo-group")
   let heights = [0.0] + rows.map(r => r.z)
+  let spatial = s.form is PathLoft(_, _, _)
+  let total = heights[rows.length()]
+  fn position(z : Double) -> String {
+    if spatial {
+      snap(z / total * 100).to_string() + "%"
+    } else {
+      z.to_string() + " mm"
+    }
+  }
   fn label(i : Int32) -> String {
     "#" + (i + 1).to_string()
   }
@@ -37,7 +46,7 @@ fn SectionEditor::loft_fields(
   section_choices(
     group,
     l("Edit section", "编辑截面"),
-    heights.mapi((i, z) => label(i) + " · " + z.to_string() + " mm"),
+    heights.mapi((i, z) => label(i) + " · " + position(z)),
     station,
     i => e.show_station(i),
   )
@@ -46,7 +55,7 @@ fn SectionEditor::loft_fields(
     live = guides
     e.update({
       ..e.current(),
-      form: GuidedLoft(next, guides),
+      form: e.current().form.with_loft(next, guides),
       suggestion: None,
     })
   }
@@ -87,16 +96,31 @@ fn SectionEditor::loft_fields(
         e.render()
       },
     )
-    section_num(pair, l("Height mm", "高度 mm"), row.z, fn(z) {
-      rows[station - 1] = { ..rows[station - 1], z, }
-      change(rows, live)
-      let option = call(group, "querySelector", [v("select option:checked")])
-      set(
-        option,
-        "textContent",
-        v(label(station) + " · " + z.to_string() + " mm"),
+    if spatial && station == rows.length() {
+      el(pair, "small", l("Path end · 100%", "路径终点 · 100%"), "")
+      |> ignore
+    } else {
+      section_num(
+        pair,
+        if spatial {
+          l("Position %", "位置 %")
+        } else {
+          l("Height mm", "高度 mm")
+        },
+        if spatial {
+          snap(row.z / total * 100)
+        } else {
+          row.z
+        },
+        fn(n) {
+          let z = if spatial { total * n / 100 } else { n }
+          rows[station - 1] = { ..rows[station - 1], z, }
+          change(rows, live)
+          let option = call(group, "querySelector", [v("select option:checked")])
+          set(option, "textContent", v(label(station) + " · " + position(z)))
+        },
       )
-    })
+    }
     let nodes = if row.sketch is Some(k) &&
       e.g.layers.search_by(r => r.id == k) is Some(i) {
       e.g.layers[i].nodes
@@ -191,7 +215,7 @@ fn SectionEditor::loft_fields(
   let pair = el(rail, "div", "", "ft-pair")
   fn offset(b : GuideBend) {
     bend = b
-    if e.current().form is GuidedLoft(stations, existing) {
+    if e.current().form.loft_data() is Some((stations, existing)) {
       change(stations, replace_bend(existing, b))
     }
   }
@@ -204,7 +228,7 @@ fn SectionEditor::loft_fields(
   el(rail, "small", "", "loft-reading") |> ignore
   let resets = el(rail, "div", "", "geo-buttons")
   button(resets, l("Reset guide", "重置导线"), fn() {
-    if e.current().form is GuidedLoft(stations, existing) {
+    if e.current().form.loft_data() is Some((stations, existing)) {
       change(stations, existing.filter(b => b.vertex != key))
       e.render()
     }
@@ -217,8 +241,13 @@ fn SectionEditor::loft_fields(
     })
     |> ignore
   }
+  e.path_fields()
   e.edit_assistant(
-    "guided",
+    if spatial {
+      "path_loft"
+    } else {
+      "guided"
+    },
     l("Ask AI to edit the loft", "让 AI 修改放样"),
     l(
       "Guide P1, span 1, ΔX 3 mm, ΔY 0 mm", "导线 P1，第 1 段，ΔX 3 mm，ΔY 0 mm",

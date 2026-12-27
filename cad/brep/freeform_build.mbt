@@ -2,13 +2,24 @@
 /// A contour is a closed sequence of directed rational edges. The
 /// first edge supplies the seam. Guides follow corresponding vertices.
 /// Centreline sections are in local XY. Twist is in degrees and the
-/// requested fitting tolerance is measured in millimetres.
+/// requested fitting tolerance is measured in millimetres. GuidedSpine
+/// interpolates the local XY guides before carrying the walls along
+/// the spatial path. All sections and guides use its parameter.
 #derive(Eq, Hash, ToJson, FromJson)
 pub(all) enum Construction {
   SheetSkin(Sheet, Double, Double)
   Sewn(Array[(String, Sheet, Bool)])
   NormalSkin(@nurbs.Surface, Double, Double)
   Through(Array[Double], Array[Array[@nurbs.Curve]], Array[@nurbs.Curve])
+  GuidedSpine(
+    Array[Double],
+    Array[Array[@nurbs.Curve]],
+    Array[@nurbs.Curve],
+    @nurbs.Curve,
+    Vec,
+    Double,
+    Double,
+  )
   Spine(
     Array[Double],
     Array[Array[@nurbs.Curve]],
@@ -70,6 +81,27 @@ pub fn correspond(
       parts.push(rest)
     }
     parts
+  })
+}
+
+///|
+fn profile_walls(
+  ts : Array[Double],
+  profiles : Array[Array[@nurbs.Curve]],
+  rails : Array[@nurbs.Curve],
+) -> Array[@nurbs.Surface] raise {
+  let rows = correspond(profiles)
+  let n = rows[0].length()
+  guard rails.is_empty() || rails.length() == n else {
+    fail("Supply one guide per corresponding seam")
+  }
+  Array::makei(n, j => {
+    let curves = rows.map(row => row[j])
+    if rails.is_empty() {
+      @nurbs.loft(ts, curves)
+    } else {
+      @nurbs.network(ts, curves, [0, 1], [rails[j], rails[(j + 1) % n]])
+    }
   })
 }
 
@@ -145,27 +177,15 @@ pub fn construct(id : String, input : Construction) -> Part raise {
     NormalSkin(s, distance, tol) => normal_skin(id, s, distance, tol)
     NetworkPad(us, sections, vs, guides) =>
       spline_pad(id, @nurbs.network(us, sections, vs, guides))
-    Through(ts, profiles, rails) => {
-      let rows = correspond(profiles)
-      let n = rows[0].length()
-      guard rails.is_empty() || rails.length() == n else {
-        fail("Supply one guide per corresponding seam")
+    Through(ts, profiles, rails) =>
+      close_loft(id, profile_walls(ts, profiles, rails))
+    Spine(ts, profiles, path, x, twist, tolerance)
+    | GuidedSpine(ts, profiles, _, path, x, twist, tolerance) => {
+      let rails = match input {
+        GuidedSpine(_, _, guides, _, _, _, _) => guides
+        _ => []
       }
-      let surfaces = Array::makei(n, j => {
-        let curves = rows.map(row => row[j])
-        if rails.is_empty() {
-          @nurbs.loft(ts, curves)
-        } else {
-          @nurbs.network(ts, curves, [0, 1], [rails[j], rails[(j + 1) % n]])
-        }
-      })
-      close_loft(id, surfaces)
-    }
-    Spine(ts, profiles, path, x, twist, tolerance) => {
-      let rows = correspond(profiles)
-      let locals = Array::makei(rows[0].length(), j => {
-        @nurbs.loft(ts, rows.map(row => row[j]))
-      })
+      let locals = profile_walls(ts, profiles, rails)
       close_loft(id, transport(locals, path, x, twist, tolerance), swept=true)
     }
   }

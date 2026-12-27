@@ -128,7 +128,7 @@ fn Geometry::consumers(
       (g.id == id && s.reuse is Some(r) && tag == "g" + r.sketch.to_string()) ||
       (
         g.id == id &&
-        s.form is GuidedLoft(rows, _) &&
+        s.form.loft_data() is Some((rows, _)) &&
         rows.any(r => r.sketch is Some(k) && tag == "g" + k.to_string())
       ) ||
       (

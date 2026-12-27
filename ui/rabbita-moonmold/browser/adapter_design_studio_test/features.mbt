@@ -630,7 +630,7 @@ fn register_feature_test() -> Unit {
           name in [
             "arch", "hook", "turn", "rim", "rail", "rib", "draft", "intersection",
             "boss", "blend", "solved", "spine", "stations", "network", "guided",
-            "guided-linked",
+            "guided-linked", "path-loft",
           ] {
           let source = wait(() => {
             call(prop(api_bindings, "dependency_2"), "readFile", [

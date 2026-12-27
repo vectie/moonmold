@@ -44,9 +44,20 @@ fn transport(
   }
   let z = p.tangent.unit()
   let initial = axis(p.point, z.cross(x).cross(z).unit(), z)
-  let mut ts = path.basis.breaks()
-  for t in profiles[0].u.breaks() {
-    if !ts.contains(t) {
+  // A guide knot may occur only on the two walls incident on it.
+  // Carry every section and guide knot, in a common station list.
+  let mut ts = []
+  for wall in profiles {
+    for t in wall.u.breaks() {
+      if !ts.contains(t) {
+        ts.push(t)
+      }
+    }
+  }
+  for t in path.basis.breaks() {
+    // Chord length normalization can differ from a station ratio by
+    // one ulp. Keep the authored section in that case.
+    if !ts.any(u => (t - u).abs() <= 1.0e-14) {
       ts.push(t)
     }
   }

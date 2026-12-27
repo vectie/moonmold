@@ -249,6 +249,19 @@ offline without an AI service.
       ΔX 4 mm, ΔY 0 mm” or “Set section 2 height to 26 mm.” Check
       **Preview solid**, then **Apply revision** and **Save design**.
 
+   To bend the loft, choose **Add spline path** or reopen the
+   [path loft](../fixtures/geometry/path-loft.design.json).
+   Set each **Path** point in mm. **Axis** gives the starting X
+   direction. It must have a component perpendicular to the first
+   tangent. **Twist °** rotates the sections along the path.
+   A section at **Position %** 45 lies at 45% of the spline parameter.
+   Parameters at the path points are proportional to cumulative chord
+   length. The distances along the curve can differ. The first and last
+   sections stay at 0 and 100%. The guide handle moves in sketch
+   coordinates. The gap and angle refer to the bent solid. Try “Set
+   total twist to 15 degrees.” **Remove path** restores parallel
+   sections with their current outlines, guide edits and relative spacing.
+
    For **Network pad**, draw an axis-aligned rectangle. Set the two
    middle ratios between 0 and 1 and enter nine positive heights.
    X increases to the right and Y increases upward. Drag the centre

@@ -67,6 +67,8 @@ fn Form::configured(form : Form, changes : Array[Override]) -> Form raise {
           Freeform(SheetSkin(s, d, tol))
         (Freeform(Spine(ts, r, p, x, _, tol)), Twist(a)) =>
           Freeform(Spine(ts, r, p, x, a, tol))
+        (Freeform(GuidedSpine(ts, r, guides, p, x, _, tol)), Twist(a)) =>
+          Freeform(GuidedSpine(ts, r, guides, p, x, a, tol))
         (SpatialSweep(plan, ts, r, x, _, tol), Twist(a)) =>
           SpatialSweep(plan, ts, r, x, a, tol)
         (SpatialSweep(plan, ts, r, x, angle, tol), PathConstraint(n, d)) => {

@@ -8,6 +8,7 @@ fn shape_op_name(op : ShapeOp) -> String {
     SmoothSweep(_, _, _) => l("Spline sweep", "样条扫掠")
     SmoothLoft(_) => l("Multi-section loft", "多截面放样")
     GuidedLoft(_, _) => l("Guided loft", "导线放样")
+    PathLoft(_, _, _) => l("Path loft", "路径放样")
     HeightGrid(_, _, _) => l("Network pad", "曲线网格凸台")
     Loft(_, _) => l("Loft", "放样")
     Rib(_, _) => l("Rib", "加强筋")
@@ -500,7 +501,10 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
     SmoothSweep(_, _, _) => 5
     SmoothLoft(_) => 6
     HeightGrid(_, _, _) => 7
-    GuidedLoft(_, _) => 8
+    GuidedLoft(_, _) | PathLoft(_, _, _) => 8
+  }
+  if s.form is PathLoft(_, _, _) {
+    kinds[8] = s.form
   }
   let top = el(e.fields, "div", "", "ft-pair")
   if !s.has_regions() {
@@ -574,7 +578,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
   }
   match s.form {
     Direct(_) => return
-    GuidedLoft(rows, bends) => {
+    GuidedLoft(rows, bends) | PathLoft(rows, bends, _) => {
       e.loft_fields(rows, bends)
       if s.offset == 0 {
         return

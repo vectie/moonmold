@@ -104,7 +104,7 @@ fn Section::guided_solid(
   bends : Array[GuideBend],
   base : Array[(String, Trim)],
   earlier : Map[Int32, SectionValue],
-) -> (Json, @brep.Body) raise {
+) -> (Json, @brep.Body, Array[@nurbs.Curve]) raise {
   guard s.loft_source() && rows.length() >= 1 && rows.length() <= 63 else {
     fail("Use 2–64 closed profiles without outline offsets or edge finishes")
   }
@@ -112,6 +112,9 @@ fn Section::guided_solid(
   let profiles = [section_curves(base, vec(1, 1, 0))]
   for i, r in rows {
     guard r.z > heights[i] && r.z <= 10000 else {
+      if s.form is PathLoft(_, _, _) {
+        fail("Increase the position at each section")
+      }
       fail("Increase the height at each section")
     }
     guard r.nodes.all(n => n.rim is Sharp && n.id < s.cursor) else {
@@ -149,17 +152,46 @@ fn Section::guided_solid(
     let ordered = Array::makei(trims.length(), j => {
       trims[(k + j) % trims.length()]
     })
-    profiles.push(section_curves(ordered, vec(1, 1, r.z)))
+    profiles.push(
+      section_curves(
+        ordered,
+        vec(1, 1, if s.form is PathLoft(_, _, _) { 0.0 } else { r.z }),
+      ),
+    )
     heights.push(r.z)
   }
   let ts = heights.map(z => z / heights[rows.length()])
   let rails = loft_guides(ts, profiles, base, bends)
   let feature = "g" + s.id.to_string()
-  let spec = @brep.Construction::Through(ts, profiles, rails)
+  let spec : @brep.Construction = match s.form {
+    PathLoft(_, _, route) => {
+      guard route.axis.valid() && route.twist.abs() <= 360 else {
+        fail("Check the starting direction and limit twist to one turn")
+      }
+      let path = spline_path(route.points)
+      let axis = route.axis.native_vec()
+      if rails.is_empty() {
+        Spine(ts, profiles, path, axis, route.twist, 0.01)
+      } else {
+        GuidedSpine(ts, profiles, rails, path, axis, route.twist, 0.01)
+      }
+    }
+    _ => Through(ts, profiles, rails)
+  }
   // A guide can fold between stations despite interpolating every
   // point. Run the same wall checks before publishing the cache entry.
   let body = @brep.construct(feature, spec).body()
-  (["Feature", feature, ["Freeform", Json(spec)]], body)
+  // Keep local curves for the sketch handles. World-space walls
+  // can no longer be identified from the sketch point after transport.
+  let handles = if rails.is_empty() {
+    let matched = @brep.correspond(profiles)
+    Array::makei(matched[0].length(), j => {
+      @nurbs.loft(ts, matched.map(row => row[j])).transpose().iso(0)
+    })
+  } else {
+    rails
+  }
+  (["Feature", feature, ["Freeform", Json(spec)]], body, handles)
 }
 
 ///|
@@ -173,6 +205,7 @@ fn replace_bend(bends : Array[GuideBend], bend : GuideBend) -> Array[GuideBend] 
 
 ///|
 fn revise_loft(
+  op : ShapeOp,
   rows : Array[LoftStation],
   bends : Array[GuideBend],
   step : Instruction,
@@ -185,7 +218,7 @@ fn revise_loft(
       span >= 1 &&
       span <= rows.length().to_double() &&
       vec(dx, dy, 0).valid() =>
-      GuidedLoft(
+      op.with_loft(
         rows,
         replace_bend(bends, {
           vertex: id.to_int(),
@@ -202,7 +235,7 @@ fn revise_loft(
       let changed = rows.copy()
       let k = i.to_int() - 2
       changed[k] = { ..rows[k], z, }
-      GuidedLoft(changed, bends)
+      op.with_loft(changed, bends)
     }
     _ => fail("Invalid freeform suggestion")
   }

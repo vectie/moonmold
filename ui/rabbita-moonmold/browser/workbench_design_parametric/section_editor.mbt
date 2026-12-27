@@ -396,6 +396,13 @@ fn describe_geometry(block : V, raw : V) -> Unit {
         scale.to_string()
       SmoothLoft(stations) =>
         stations.length().to_string() + l(" sections", " 个截面")
+      PathLoft(rows, _, path) =>
+        (rows.length() + 1).to_string() +
+        l(" sections · ", " 个截面 · ") +
+        path.points.length().to_string() +
+        l(" path points · ", " 个路径点 · ") +
+        path.twist.to_string() +
+        "°"
       GuidedLoft(rows, bends) =>
         (rows.length() + 1).to_string() +
         l(" sections · ", " 个截面 · ") +

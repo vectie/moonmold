@@ -63,16 +63,7 @@ fn ShapeOp::freeform(
         scale > 0 else {
         fail("Use 2–64 path points, positive scale and at most one turn")
       }
-      let ts = [0.0]
-      for i in 1..<path.length() {
-        let d = path[i].native_vec().sub(path[i - 1].native_vec()).length()
-        guard d > 1.0e-6 else { fail("Separate adjacent path points") }
-        ts.push(ts[i - 1] + d)
-      }
-      let rail = @nurbs.spline(
-        ts.map(t => t / ts[path.length() - 1]),
-        path.map(p => p.native_vec()),
-      )
+      let rail = spline_path(path)
       let x = if rail.at(0).tangent.unit().x.abs() < 0.95 {
         @solid.v(1, 0, 0)
       } else {
@@ -132,7 +123,25 @@ fn ShapeOp::revise_freeform(op : ShapeOp, step : Instruction) -> ShapeOp raise {
     result
   }
   match (op, step.op, step.args) {
-    (GuidedLoft(rows, bends), _, _) => revise_loft(rows, bends, step)
+    (GuidedLoft(rows, bends), _, _) | (PathLoft(rows, bends, _), "guide", _) =>
+      revise_loft(op, rows, bends, step)
+    (PathLoft(rows, bends, route), "point", [i, x, y, z]) =>
+      PathLoft(rows, bends, {
+        ..route,
+        points: update(route.points, i, x, y, z),
+      })
+    (PathLoft(rows, bends, route), "twist", [angle]) if angle.abs() <= 360 =>
+      PathLoft(rows, bends, { ..route, twist: angle, })
+    (PathLoft(rows, bends, route), "position", [i, percent]) if i.floor() == i &&
+      i >= 2 &&
+      i <= rows.length().to_double() &&
+      percent > 0 &&
+      percent < 100 => {
+      let copy = rows.copy()
+      let j = i.to_int() - 2
+      copy[j] = { ..rows[j], z: rows[rows.length() - 1].z * percent / 100, }
+      PathLoft(copy, bends, route)
+    }
     (HeightGrid(h, u, w), "height", [i, j, z]) if h.length() == 9 &&
       i >= 1 &&
       i <= 3 &&

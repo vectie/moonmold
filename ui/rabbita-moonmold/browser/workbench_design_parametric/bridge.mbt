@@ -244,6 +244,17 @@ fn message(e : Error) -> String {
     "Start the loft at height zero" => "首个截面高度应为零。"
     "Increase the height at each section" =>
       "每个截面的高度必须大于上一层。"
+    "Increase the position at each section" =>
+      "截面位置必须逐层递增，并在 0% 和 100% 之间。"
+    "Use 2–64 path points" => "请设置 2–64 个有效路径点。"
+    "Check the starting direction and limit twist to one turn" =>
+      "请检查起始方向，扭转不超过一圈。"
+    "Choose a section axis transverse to the path" =>
+      "起始 X 方向不能为零或与路径起始切线平行。"
+    "Stationary sweep path" =>
+      "路径切线长度为零，请调整路径点。"
+    "Sweep doubles back" =>
+      "路径在折返点反向，请调整相邻路径点。"
     "Use 2–64 path points, positive scale and at most one turn" =>
       "请使用 2–64 个路径点、正比例，扭转不超过一圈。"
     "Check face distance" | "Check face displacement" =>
