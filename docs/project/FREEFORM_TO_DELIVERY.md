@@ -370,3 +370,56 @@ reliefs. It excludes closed hems and intersecting flange corners. Arc
 ends are radial. Motion is prescribed with a shared input. Dynamic
 contact response and multi-input linkage solving remain open. All
 reports and patterns are derived review evidence.
+
+## v37 drawing record
+
+Run the native CLI with
+`drawings fixtures/kernel/workshop.drawings.json review`. The
+[plan](../../fixtures/kernel/workshop.drawings.json) includes the source
+scene, number, revision, section fraction and an optional detail pick
+per part. Reference names and document identifiers use the existing
+native identifier alphabet. The plan and a machine-readable manifest
+travel with the output.
+
+1. **Projection and visibility.** Project shared edge samples and
+   view-dependent silhouettes. A spatial tree rejects irrelevant
+   triangles. For each remaining triangle intersect the projected
+   segment with its three half-planes and the interval strictly behind
+   the triangle. Merge occluded intervals before stroking hidden and
+   visible segments. Test a line whose middle is hidden with both
+   endpoints visible.
+2. **Associativity.** Derive the Y cutting plane from each occurrence's
+   current bounds. Use half-open cuts and alternating diagonal hatch
+   crossings to leave holes empty. Fit the section separately. A
+   named reference locates the plan detail. Otherwise prefer a small
+   circular feature or the nearest visible outline. A stale pick
+   rejects the revision. Resolve existing named dimensions against
+   the rebuilt analytic body. Keep dimensions independent of tessellation.
+3. **Delivery.** Group by authored local geometry and material, ignoring
+   outer rigid placements. Generate the assembly isometric, BOM, plan,
+   front, section, 3x detail, overall dimensions, named measurement
+   tables and title blocks in one A3 vector layout. Serialize the
+   pages as one PDF, one SVG and one paper-space drawing in DXF
+   millimetres per page. The DXF uses model-space entities at the sheet
+   scale. Keep STEP or the native scene for part geometry.
+
+### Checks
+
+- Regenerating the handle configurations changes the width from 20
+  to 30 and back to 20 mm. The volume table follows the three values
+  in v34. A separate two-occurrence test edits a bore from 4 to
+  6 mm and checks the updated reading, quantity and stale pick.
+- The workshop plan produces seven pages. The additional four-part
+  folds model produces five pages with two identical rails in one
+  stock row. Render the PDFs using Poppler. Check the two documents
+  with qpdf, parse all twelve SVGs with xmllint and read each DXF with
+  ezdxf. The final files required no DXF audit fixes.
+
+### Limits
+
+Occlusion, hatching and outlines are derived from the sampled display
+at density 64. The section is parallel to XZ. Named dimensions are
+tabulated. The package does not claim analytic hidden-line removal,
+arbitrary section planes, GD&T, Unicode text or fabrication authority.
+Existing exchange callers retain their lightweight all-trim SVG.
+Use the separate drawings command when a paginated review is needed.

@@ -2,6 +2,13 @@
 
 ## Exact geometry
 
+- On a nonuniform rational edge, split support checks and integration
+  at the actual knots. Equal subdivisions can miss a short span. When
+  projecting a detail, a bounding-box centre can lie in empty space on
+  a channel or bent rail. Anchor to a resolved pick or visible feature.
+  DXF readers may silently repair a missing LTYPE table handle. Require
+  a clean audit of the original files.
+
 - A swept cubic can cross its chord exactly at the midpoint. An
   interior chord spanning an inflection then escapes a midpoint-only
   test and the adjacent triangles keep subdividing. Use identical
