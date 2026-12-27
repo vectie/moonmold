@@ -9,7 +9,22 @@ fn SectionEditor::edge_fields(
   let panel = el(e.fields, "div", "", "geo-stack direct-panel")
   let key = support(s.anchor) catch { _ => return }
   let fillet = op is Fillet(_, _)
+  let variable = op is VaryRadius(_, _, _)
+  let mut middle = if op is VaryRadius(_, m, _) { m } else { size }
+  let mut last = if op is VaryRadius(_, _, b) { b } else { size }
   let mut amount = size
+  fn profile(anchor : String, refresh : Bool) {
+    e.g.layers[e.index] = direct_layer(
+      s.id,
+      anchor,
+      VaryRadius(amount, middle, last),
+    )
+    if refresh {
+      e.render()
+    } else {
+      e.refresh()
+    }
+  }
   fn revise(
     anchor : String,
     round : Bool,
@@ -28,20 +43,34 @@ fn SectionEditor::edge_fields(
       e.refresh()
     }
   }
+  let names = [l("Fillet", "圆角"), l("Chamfer", "倒角")]
+  if others.is_empty() {
+    names.push(l("Variable fillet", "变半径圆角"))
+  }
   section_choices(
     panel,
     l("Edge treatment", "边处理"),
-    [l("Fillet", "圆角"), l("Chamfer", "倒角")],
-    if fillet {
+    names,
+    if variable {
+      2
+    } else if fillet {
       0
     } else {
       1
     },
-    fn(i) { revise(s.anchor, i == 0, others, true) },
+    fn(i) {
+      if i == 2 {
+        profile(s.anchor, true)
+      } else {
+        revise(s.anchor, i == 0, others, true)
+      }
+    },
   )
   let input = field(
     panel,
-    if fillet {
+    if variable {
+      l("Start radius mm", "起点半径 mm")
+    } else if fillet {
       l("Radius mm", "半径 mm")
     } else {
       l("Setback mm", "退距 mm")
@@ -53,9 +82,34 @@ fn SectionEditor::edge_fields(
     "oninput",
     v(fn() {
       amount = num(input)
-      revise(s.anchor, fillet, others, false)
+      if variable {
+        profile(s.anchor, false)
+      } else {
+        revise(s.anchor, fillet, others, false)
+      }
     }),
   )
+  if variable {
+    let row = el(panel, "div", "", "ft-pair")
+    let m = field(row, l("Midpoint mm", "中点半径 mm"), middle)
+    let b = field(row, l("End radius mm", "终点半径 mm"), last)
+    set(
+      m,
+      "oninput",
+      v(fn() {
+        middle = num(m)
+        profile(s.anchor, false)
+      }),
+    )
+    set(
+      b,
+      "oninput",
+      v(fn() {
+        last = num(b)
+        profile(s.anchor, false)
+      }),
+    )
+  }
   let source = e.prefix() catch { _ => return }
   guard source.0 is Some(shape) else { return }
   let body = @scene.boundary(shape) catch { _ => return }
@@ -80,7 +134,9 @@ fn SectionEditor::edge_fields(
           )
           return
         }
-        if replace {
+        if variable {
+          profile(k, true)
+        } else if replace {
           revise(k, fillet, others, true)
         } else {
           revise(s.anchor, fillet, others + [next.reference], true)
@@ -92,6 +148,20 @@ fn SectionEditor::edge_fields(
   el(panel, "strong", anchor_label(s.anchor), "") |> ignore
   let controls = el(panel, "div", "", "ft-pair")
   button(controls, l("Replace edge", "换边"), fn() { pick(true) }) |> ignore
+  if variable {
+    el(
+      panel,
+      "small",
+      l(
+        "Use a straight edge between perpendicular planes. The middle radius applies halfway along it.",
+        "选择两垂直平面之间的直边，中点半径作用于边长的一半处。",
+      ),
+      "",
+    )
+    |> ignore
+    e.face_assistant(key, op)
+    return
+  }
   button(controls, l("Add edge", "添加边"), fn() { pick(false) }) |> ignore
   for i, target in others {
     let row = el(panel, "div", "", "geo-stack")

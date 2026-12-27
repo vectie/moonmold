@@ -73,3 +73,52 @@ test "finish shell follows the opening and variable rounds stay tangent after re
     )
   }
 }
+
+///|
+test "radius law follows an intermediate station and exact circular sections" {
+  let stock = Form::Feature("stock", Box(20, 16, 10))
+  let b = boundary_for(stock)
+  let e = b.edges
+    .search_by(e => e.curve.at(0).sub(e.curve.at(1)).z.abs() > 9)
+    .unwrap()
+  let key = b.catalog("part").edges[e]
+  let shape = Form::Finish(
+    "soft",
+    key,
+    RadiusLaw([(0, 1), (0.5, 3), (1, 1)]),
+    stock,
+  )
+  let result = check_construction(shape)
+  let edited = boundary_for(Direct("soft", key, VaryRadius(1, 3, 1), stock))
+  assert_eq(Json(edited), Json(result))
+  // Half profile with x = 2t is 1 + 3x - x³. Integral of
+  // its square over [0,1] is 381/70.
+  let loss = 10.0 * (1 - @math.PI / 4) * 381 / 70
+  assert_true((3200.0 - result.properties().volume_mm3 - loss).abs() < 1.0e-7)
+  for face in result.faces {
+    if face.surface is Spline(s) {
+      for t in [0.0, 0.2, 0.5, 0.85, 1] {
+        let x = 2.0 * t.min(1 - t)
+        let r = 1.0 + 3 * x - x * x * x
+        for u in [0.0, 0.25, 0.5, 1] {
+          let k = s.transpose().iso(t).at(u).curvature()
+          assert_true((k * r - 1).abs() < 1.0e-9)
+        }
+      }
+    }
+  }
+  for
+    stations in [
+      [(0.0, 1.0), (0.4, 0.0), (1.0, 1.0)],
+      [(0, 1), (0.5, 17), (1, 1)],
+    ] {
+    assert_true(
+      try {
+        ignore(boundary_for(Finish("soft", key, RadiusLaw(stations), stock)))
+        false
+      } catch {
+        _ => true
+      },
+    )
+  }
+}

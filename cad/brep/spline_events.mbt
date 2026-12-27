@@ -125,13 +125,55 @@ fn Curve::spline_hits(c : Curve, s : @nurbs.Surface) -> Array[Double] raise {
 }
 
 ///|
+// Only the projected operand must be single-valued along the
+// transverse axis. Put a folded support on the tracing side.
+fn projectable(s : @nurbs.Surface, axis : Vec) -> Bool {
+  fn probes(b : @nurbs.Basis) -> Array[Double] {
+    let xs = b.breaks()
+    let ts = [0.0]
+    for i in 1..<xs.length() {
+      for j in 1..<=4 {
+        ts.push(xs[i - 1] + (xs[i] - xs[i - 1]) * j.to_double() / 4)
+      }
+    }
+    ts
+  }
+  let vs = probes(s.v)
+  for u in probes(s.u) {
+    for t in vs {
+      let n = s.area_sample(u, t).1
+      if n.dot(axis) <= 1.0e-10 * n.length() {
+        return false
+      }
+    }
+  }
+  true
+}
+
+///|
 fn Pair::freeform(
   pair : Pair,
   net : @nurbs.Surface,
   other : Surface,
 ) -> Array[Curve] raise {
   let curves = []
-  for c in SectionField::new(net, other).traces() {
+  let mut field = SectionField::new(net, other)
+  if other is Spline(b) && !projectable(b, field.axis) {
+    field = SectionField::new(b, Spline(net))
+    guard projectable(net, field.axis) else {
+      fail("Both transverse spline charts fold")
+    }
+  }
+  if field.other is Spline(s) {
+    let f = s.at(0.5, 0.5)
+    let n = f.normal()
+    if s.net.all(row => {
+        row.all(p => p.point.sub(f.point).dot(n).abs() < 1.0e-11)
+      }) {
+      field = SectionField::new(field.net, Plane(f.point, n))
+    }
+  }
+  for c in field.traces() {
     let params = []
     for p in pair.events {
       if c.parameter(p) is Some(t) {

@@ -149,3 +149,46 @@ may need more surface beyond the original chart. Two-end sleeves
 require compatible, smooth wall joins. A sharp corner needs a miter
 or transition. Arbitrary opening sets, general support extensions and
 global self-intersection isolation remain open.
+
+## v33 composition record
+
+### Surface contacts
+
+A cubic extrusion against a spline is a bounded ruled patch for
+intersection. Compute its axial limits from its trims, form exact
+translated cubic sections and reuse the two domains' trim events.
+Retain the authored extrusion on the result. When a projected chart
+folds, try tracing that chart against its neighbour. Planar splines
+can use an exact plane equation on the other chart. The projection
+test uses span probes. Two folded charts still need subdivision into
+local charts before they can be admitted.
+
+- A 10 × 10 pad of height `4 + xy/100` has volume 425 mm³. Split it
+  with a cubic-ended prism and compare the sum of plug and remainder
+  to this integral. Reverse the operands and sample the common trims.
+- Cut a 270° rational sheet by a planar spline at x = −0.6. The two
+  branches have z = ±0.8. Both operand orders must recover both.
+- The tessellator tests quarter points as well as chord midpoints on
+  cubic extrusions and spline patches. Apply the same test when
+  measuring irreducible boundary sagitta. Integrate area and volume
+  using first derivatives only.
+
+### Radius profiles
+
+Native `Finish(id,edge,RadiusLaw(stations),stock)` interpolates
+positive radius stations along the selected directed edge with a
+natural cubic. Its control hull bounds the required stock. Sweep
+rational circular arcs and share their two contact curves with the
+incident planes. Existing two-end `VariableRound` stays linear.
+The direct edit `VaryRadius(start,middle,end)` fixes the stations at
+0, 0.5 and 1. The same three explicit values are accepted in an AI
+proposal for one selected edge.
+
+[An example](../../fixtures/kernel/variable.scene.json) rounds a
+10 mm edge of a 20 × 16 block with 1, 3 and 1 mm radii. The mean
+squared radius is 381/70 mm². The predicted volume is 3188.3195286078
+mm³. Native, STEP readback and a valid independent Open CASCADE root
+agree within 5e-10 mm³. This case requires perpendicular planes,
+straight stock and square end sections. Variable-radius junctions
+remain open. Constant-radius multi-edge treatments keep their own
+corner solver.

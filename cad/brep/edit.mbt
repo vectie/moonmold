@@ -17,11 +17,12 @@ pub(all) enum Edit {
   Slice(Double, Bool)
   Chamfer(Double, Array[Reference])
   Fillet(Double, Array[Reference])
+  VaryRadius(Double, Double, Double)
 }
 
 ///|
 pub fn Edit::target_kind(op : Edit) -> Kind {
-  if op is (Chamfer(_, _) | Fillet(_, _)) {
+  if op is (Chamfer(_, _) | Fillet(_, _) | VaryRadius(_, _, _)) {
     Edge
   } else {
     Face
@@ -32,6 +33,10 @@ pub fn Edit::target_kind(op : Edit) -> Kind {
 /// Convert occurrence-scoped operands into one part-local instruction.
 /// A copied occurrence shares its shape while retaining its own journal.
 pub fn Edit::for_part(op : Edit, key : Reference) -> (Reference, Edit) raise {
+  if op is VaryRadius(_, _, _) {
+    guard key.kind is Edge else { fail("Select an edge") }
+    return ({ ..key, occurrence: "part", }, op)
+  }
   if op is (Chamfer(d, more) | Fillet(d, more)) {
     guard key.kind is Edge &&
       more.all(k => k.kind is Edge && k.occurrence == key.occurrence) else {
@@ -125,6 +130,13 @@ pub fn Part::edit(
   key : Reference,
   op : Edit,
 ) -> Part raise {
+  if op is VaryRadius(a, m, c) {
+    guard !tag.is_empty() && !key.occurrence.is_empty() else {
+      fail("Choose a named edge")
+    }
+    let (edge, _) = op.for_part(key)
+    return p.finish(tag, edge, RadiusLaw([(0, a), (0.5, m), (1, c)]))
+  }
   if op is (Chamfer(size, more) | Fillet(size, more)) {
     guard !tag.is_empty() &&
       key.kind is Edge &&
@@ -224,7 +236,7 @@ pub fn Part::edit(
       }
       return p.finish(tag, opening, Shell(h))
     }
-    Chamfer(_, _) | Fillet(_, _) => fail("Choose an edge")
+    Chamfer(_, _) | Fillet(_, _) | VaryRadius(_, _, _) => fail("Choose an edge")
     Heal => b.remove_island(i, None)
     Move(v) => {
       guard v.length() > EPS && v.length() <= 10000 else {

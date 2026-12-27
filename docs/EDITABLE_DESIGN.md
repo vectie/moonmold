@@ -1237,6 +1237,12 @@ the finish, switch treatment, remove an extra edge or replace a broken pick.
 If the setback consumes a neighbour, reduce it or revise the selection.
 [Examples and limits](project/MODELING_ROADMAP.md#3-named-edge-treatments-in-v20).
 
+For one straight right-angle edge choose **Variable fillet**. Enter
+start, midpoint and end radii in mm. The midpoint is halfway along
+the original edge. Check the preview to see which end starts the
+profile. Reduce the largest radius if it consumes a neighbour.
+For a single constant size, switch back to **Fillet**.
+
 ## Edit a STEP solid
 
 1. **Open design** accepts a STEP or STP file. Try

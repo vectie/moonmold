@@ -56,7 +56,12 @@ pub fn Frame::curvature(f : Frame) -> (Double, Double) raise {
 }
 
 ///|
-pub fn Surface::at(s : Surface, u : Double, t : Double) -> Frame {
+fn Surface::jets(
+  s : Surface,
+  u : Double,
+  t : Double,
+  second : Bool,
+) -> (Sum, Sum, Sum, Sum, Sum, Sum) {
   let x = s.u.jet(u.max(0).min(1))
   let y = s.v.jet(t.max(0).min(1))
   let a = sum()
@@ -72,12 +77,35 @@ pub fn Surface::at(s : Surface, u : Double, t : Double) -> Frame {
       a.add(pole, ux * vy)
       b.add(pole, x.first[i] * vy)
       c.add(pole, ux * y.first[j])
-      d.add(pole, x.second[i] * vy)
-      e.add(pole, x.first[i] * y.first[j])
-      f.add(pole, ux * y.second[j])
+      if second {
+        d.add(pole, x.second[i] * vy)
+        e.add(pole, x.first[i] * y.first[j])
+        f.add(pole, ux * y.second[j])
+      }
     }
   }
-  let point = a.xyz.scale(1 / a.w)
+  (a, b, c, d, e, f)
+}
+
+///|
+/// Point and oriented differential area, without computing curvature.
+///
+/// ```mbt check
+/// test {
+///   let sample : (@nurbs.Surface, Double, Double) -> (@solid.Vec, @solid.Vec) = @nurbs.Surface::area_sample
+///   ignore(sample)
+/// }
+/// ```
+pub fn Surface::area_sample(s : Surface, u : Double, t : Double) -> (Vec, Vec) {
+  let (a, b, c, _, _, _) = s.jets(u, t, false)
+  let p = a.point()
+  (p, b.derivative(p, a.w).cross(c.derivative(p, a.w)))
+}
+
+///|
+pub fn Surface::at(s : Surface, u : Double, t : Double) -> Frame {
+  let (a, b, c, d, e, f) = s.jets(u, t, true)
+  let point = a.point()
   let du = b.derivative(point, a.w)
   let dv = c.derivative(point, a.w)
   let duu = d.derivative(point, a.w).sub(du.scale(2 * b.w / a.w))
@@ -115,7 +143,7 @@ pub fn Surface::iso(s : Surface, t : Double) -> Curve {
     for i, x in b.value {
       a.add(s.net[b.start + i][j], x)
     }
-    Pole::{ point: a.xyz.scale(1 / a.w), weight: a.w, }
+    Pole::{ point: a.point(), weight: a.w, }
   })
   { basis: s.v, poles, }
 }

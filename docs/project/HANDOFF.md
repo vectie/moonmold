@@ -2,6 +2,11 @@
 
 ## Exact geometry
 
+- A swept cubic can cross its chord exactly at the midpoint. An
+  interior chord spanning an inflection then escapes a midpoint-only
+  test and the adjacent triangles keep subdividing. Use identical
+  quarter probes for boundary and interior chord tests.
+
 - Run live browser tests after `moon test --target all` releases the
   build directory. Native preview starts a release build and can
   queue behind the test runner while Chrome waits at "Opening editable

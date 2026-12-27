@@ -84,6 +84,7 @@ pub struct Surface {
   net : Array[Array[Pole]]
 }
 pub fn Surface::aligned(Self, Self) -> (Self, Self) raise
+pub fn Surface::area_sample(Self, Double, Double) -> (@solid.Vec, @solid.Vec)
 pub fn Surface::at(Self, Double, Double) -> Frame
 pub fn Surface::iso(Self, Double) -> Curve
 pub fn Surface::match_seam(Self, Self, Int32) -> Self raise

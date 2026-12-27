@@ -24,6 +24,11 @@ fn face_instruction(
     @solid.v(1, 0, 0)
   }
   match (step.op, step.args) {
+    ("vary_radius", [a, m, b]) if current
+      is (VaryRadius(_, _, _) | Fillet(_, []) | Chamfer(_, [])) =>
+      VaryRadius(a, m, b)
+    ("fillet", [d]) if current is VaryRadius(_, _, _) => Fillet(d, [])
+    ("chamfer", [d]) if current is VaryRadius(_, _, _) => Chamfer(d, [])
     ("fillet", [d]) if current is (Fillet(_, keys) | Chamfer(_, keys)) =>
       Fillet(d, keys)
     ("chamfer", [d]) if current is (Fillet(_, keys) | Chamfer(_, keys)) =>

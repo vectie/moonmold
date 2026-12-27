@@ -172,6 +172,7 @@ pub(all) enum Edit {
   Slice(Double, Bool)
   Chamfer(Double, Array[Reference])
   Fillet(Double, Array[Reference])
+  VaryRadius(Double, Double, Double)
 }
 pub fn Edit::for_part(Self, Reference) -> (Reference, Self) raise
 pub fn Edit::target_kind(Self) -> Kind
@@ -197,6 +198,7 @@ pub(all) enum Finish {
   Shell(Double)
   ThroughShell(Reference, Double, Double)
   VariableRound(Double, Double)
+  RadiusLaw(Array[(Double, Double)])
 }
 
 #derive(Eq, Hash, @json.FromJson, @json.ToJson)

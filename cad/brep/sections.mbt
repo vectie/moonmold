@@ -107,6 +107,8 @@ fn Pair::sections(pair : Pair) -> Array[Curve] raise {
   let a = pair.a.patch.surface
   let b = pair.b.patch.surface
   match (a, b) {
+    (Spline(_), Extrusion(_, _)) => pair.wall(pair.b, a)
+    (Extrusion(_, _), Spline(_)) => pair.wall(pair.a, b)
     (Spline(net), s) | (s, Spline(net)) => pair.freeform(net, s)
     (Plane(p, n), Plane(q, m)) => {
       let d = n.cross(m)

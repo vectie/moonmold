@@ -140,6 +140,7 @@ fn Body::blend_lines(
   names? : Array[String],
   sizes? : Array[Double],
   ending? : Double,
+  law? : @nurbs.Curve,
 ) -> Body raise {
   let selected = Map([])
   let incident = Array::makei(b.vertices.length(), _ => [])
@@ -203,6 +204,18 @@ fn Body::blend_lines(
     guard e.curve is Line(a, c) else { fail("Interrupted edge chain") }
     let x = p.unwrap_or(a)
     let y = q.unwrap_or(c)
+    if i >= 0 && law is Some(profile) {
+      let shift = x.sub(a).scale(1 / size)
+      let poles = profile.poles.map(r => {
+        let point = e.curve.at(r.point.x).add(shift.scale(r.point.y))
+        { ..r, point, }
+      })
+      let rail = @nurbs.curve(profile.basis, poles)
+      guard near(rail.at(1).point, y) else {
+        fail("Variable fillet requires matching end planes")
+      }
+      return spline_edge(rail)
+    }
     guard y.sub(x).dot(c.sub(a).unit()) > EPS else {
       fail("Reduce the edge size")
     }
@@ -273,7 +286,7 @@ fn Body::blend_lines(
     }
     let p = first.at(0)
     let surface = if ending is Some(_) {
-      tapered_patch(seams[0][0], seams[1][0])
+      tapered_patch(seams[0][0], seams[1][0], e.curve, law)
     } else if round {
       Cylinder(
         axis(p.sub(r.first.scale(size * r.inside)), r.first, r.dir),

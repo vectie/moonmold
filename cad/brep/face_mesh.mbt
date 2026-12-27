@@ -110,18 +110,32 @@ fn Domain::tessellate(
   }
   let mut tolerance = radius *
     (1 - @math.cos(@math.PI / density.to_double().max(12)))
+  // A chord through an inflection can meet the curve exactly at
+  // its midpoint. A missed long chord then forces the other two
+  // sides of a sliver to alternate indefinitely.
+  fn deviation(a : Int32, b : Int32, mid : Vec) -> Double {
+    let mut error = mid
+      .sub(points[index[a]].add(points[index[b]]).scale(0.5))
+      .length()
+    if d.patch.surface is (Extrusion(_, _) | Spline(_)) {
+      for (x, y) in [(a, b), (b, a)] {
+        let q = d.point(uv[x].scale(0.75).add(uv[y].scale(0.25)))
+        let r = points[index[x]].scale(0.75).add(points[index[y]].scale(0.25))
+        error = error.max(q.sub(r).length())
+      }
+    }
+    error
+  }
   // Refinement cannot reduce the sagitta of a shared boundary chord.
   // Trying to do so would bisect edges converging to it indefinitely.
   for (a, b), _ in boundary {
     let p = d.point(uv[a].add(uv[b]).scale(0.5))
-    let q = points[index[a]].add(points[index[b]]).scale(0.5)
-    tolerance = tolerance.max(p.sub(q).length() * 1.001)
+    tolerance = tolerance.max(deviation(a, b, p) * 1.001)
   }
   let seams : Map[(Int32, Int32), Int32] = Map([])
   let out = []
   fn divide(i : Int32, j : Int32, k : Int32, depth : Int32) -> Unit raise {
-    let spline = d.patch.surface is Spline(_)
-    let mut best = if spline { -1.0 } else { tolerance }
+    let mut best = -1.0
     let mut target = None
     for (a, b, c) in [(i, j, k), (j, k, i), (k, i, j)] {
       let key = (a.min(b), a.max(b))
@@ -130,21 +144,11 @@ fn Domain::tessellate(
       }
       let m = uv[a].add(uv[b]).scale(0.5)
       let p = d.point(m)
-      let error = p
-        .sub(points[index[a]].add(points[index[b]]).scale(0.5))
-        .length()
-      // The highest sagitta can alternate between two sides of a
-      // sliver near a spline inflection. Split the longest eligible
-      // chord so adjacent triangles keep the same edge test.
-      let span = if spline { uv[a].sub(uv[b]).length() } else { error }
+      let span = uv[a].sub(uv[b]).length()
       let chord = a < original && b < original
-      if (if spline {
-          span > best && (error > tolerance || chord)
-        } else {
-          error > best || (chord && target is None)
-        }) {
+      if span > best && (chord || deviation(a, b, p) > tolerance) {
         target = Some((a, b, c, key, m, p))
-        best = best.max(span)
+        best = span
       }
     }
     if target is Some((a, b, c, key, m, p)) {

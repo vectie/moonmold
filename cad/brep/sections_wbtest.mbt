@@ -374,3 +374,98 @@ test "disjoint curved solids remain independent and singular contacts are explic
     )
   }
 }
+
+///|
+test "cubic swept wall clips a transverse freeform roof in either order" {
+  let b = @nurbs.bezier(2)
+  let grid = [0.0, 5, 10].map(x => {
+    [0.0, 5, 10].map(y => @nurbs.Pole::{
+      point: v(x, y, 4 + x * y / 100),
+      weight: 1,
+    })
+  })
+  let stock = spline_pad("roof", @nurbs.surface(b, b, grid))
+  let p = v(2, 2, 0)
+  let q = v(8, 2, 0)
+  let r = v(8, 6, 0)
+  let s = v(2, 6, 0)
+  let arc = Curve::Bezier(r, v(6, 9, 0), v(4, 7, 0), s)
+  let tool = prism(
+    "rib",
+    [
+      ("front", Line(p, q)),
+      ("right", Line(q, r)),
+      ("back", arc),
+      ("left", Line(s, p)),
+    ],
+    10,
+  ).transform(@solid.translation(v(0, 0, -2)))
+  let (rest, plug) = stock.split(tool)
+  let removed = plug.body().properties().volume_mm3
+  close(removed, tool.combine(stock, Common).body().properties().volume_mm3)
+  close(removed + rest.body().properties().volume_mm3, 425)
+  for part in [rest, plug] {
+    let body = part.body()
+    body.validate()
+    assert_eq(body.mesh().topology().boundary_edges, 0)
+    let mut found = false
+    for i, e in body.edges {
+      if e.faces.any(k => body.faces[k].surface is Extrusion(_, _)) &&
+        e.faces.any(k => body.faces[k].surface is Spline(_)) {
+        found = true
+        for j in 0..<=64 {
+          assert_true(body.trim_sample(i, j.to_double() / 64).residual_mm < EPS)
+        }
+      }
+    }
+    assert_true(found)
+  }
+}
+
+///|
+test "a folded spline yields both sections in either operand order" {
+  // Sweep three rational quarter circles. A projection along the
+  // middle normal cannot cover both end quarters.
+  let knots = @nurbs.basis(2, [
+    0,
+    0,
+    0,
+    1.0 / 3,
+    1.0 / 3,
+    2.0 / 3,
+    2.0 / 3,
+    1,
+    1,
+    1,
+  ])
+  let arc = [(1.0, 0.0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1)]
+  let ends = @nurbs.bezier(1)
+  let folded = @nurbs.surface(
+    knots,
+    ends,
+    arc.mapi((i, p) => {
+      [0.0, 4].map(y => {
+        point: v(p.0, y, p.1),
+        weight: if i % 2 == 0 {
+          1.0
+        } else {
+          0.5.sqrt()
+        },
+      })
+    }),
+  )
+  let cutter = @nurbs.surface(
+    ends,
+    ends,
+    [-1.0, 5].map(y => [-2.0, 2].map(z => { point: v(-0.6, y, z), weight: 1, })),
+  )
+  let a = skin(folded, spline_wire(folded), true, ["bend"]).domain()
+  let b = skin(cutter, spline_wire(cutter), true, ["cutter"]).domain()
+  for pair in [Pair::new(a, b), Pair::new(b, a)] {
+    let cuts = pair.sections()
+    assert_eq(cuts.length(), 2)
+    for side in [-0.8, 0.8] {
+      assert_true(cuts.any(c => near(c.at(0.5), v(-0.6, 2, side))))
+    }
+  }
+}

@@ -34,6 +34,14 @@ async fn check_edges(
   ready(locate(edit, "button.primary:disabled"))
   fill(edit, "Radius mm", "2")
   ready(locate(edit, ".direct-volume:has-text('-4.292')"))
+  choose(edit, "Edge treatment", "2")
+  fill(edit, "Start radius mm", "1")
+  fill(edit, "Midpoint mm", "3")
+  fill(edit, "End radius mm", "1")
+  ready(locate(edit, ".direct-volume:has-text('-5.84')"))
+  shot(page, root + "/edge-variable")
+  choose(edit, "Edge treatment", "0")
+  fill(edit, "Radius mm", "2")
   for face in ["~/right", "~/front"] {
     click(edit, "Add edge")
     let opt = locate(

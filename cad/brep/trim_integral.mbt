@@ -98,11 +98,10 @@ fn Integral::trimmed(
         for (x, wx) in rule {
           let r = stops[i - 1] + span * x
           let q = o.add(ray.scale(r))
-          let f = s.at(q.x, q.y)
-          let n = f.du.cross(f.dv)
+          let (point, n) = s.area_sample(q.x, q.y)
           guard n.length() > 1.0e-14 else { fail("Singular spline support") }
           let weight = wt * wx * w * span * r * jac
-          cell.add(f.point, n, weight)
+          cell.add(point, n, weight)
           cell.moments[10] += n.length() * weight * sign
         }
       }

@@ -1,0 +1,75 @@
+{
+  "schema": "vectie.moonmold.native-scene.v3",
+  "units": "mm",
+  "coordinate_frame": "z-up-right-handed",
+  "objects": [
+    {
+      "id": "handle",
+      "shape": [
+        "Finish",
+        "soft",
+        {
+          "occurrence": "part",
+          "kind": "Edge",
+          "owners": [
+            [
+              "stock/front"
+            ],
+            [
+              "stock/right"
+            ]
+          ],
+          "seams": []
+        },
+        [
+          "RadiusLaw",
+          [
+            [
+              0,
+              1
+            ],
+            [
+              0.5,
+              3
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        ],
+        [
+          "Feature",
+          "stock",
+          [
+            "Box",
+            20,
+            16,
+            10
+          ]
+        ]
+      ],
+      "material": "resin",
+      "rgb": 3475392,
+      "presentation_only": false
+    }
+  ],
+  "views": [
+    {
+      "name": "render",
+      "width": 720,
+      "height": 720,
+      "eye": {
+        "x": 1.2,
+        "y": -1.6,
+        "z": 0.65
+      },
+      "up": {
+        "x": 0,
+        "y": 0,
+        "z": 1
+      },
+      "hide": []
+    }
+  ]
+}

@@ -172,11 +172,10 @@ fn Integral::spline(
     let cell : Integral = { origin: acc.origin, moments: Array::make(11, 0.0), }
     for (u, a) in rule {
       for (t, b) in rule {
-        let f = s.at(x + u * w, y + t * h)
-        let n = f.du.cross(f.dv)
+        let (p, n) = s.area_sample(x + u * w, y + t * h)
         guard n.length() > 1.0e-14 else { fail("Singular spline support") }
         let weight = a * b * w * h
-        cell.add(f.point, n, weight * sign)
+        cell.add(p, n, weight * sign)
         cell.moments[10] += n.length() * weight
       }
     }

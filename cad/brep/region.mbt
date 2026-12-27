@@ -331,7 +331,9 @@ fn Stack::combine(a : Stack, other : Stack, op : Boolean) -> Stack raise {
 ///|
 pub fn Part::combine(a : Part, b : Part, op : Boolean) -> Part raise {
   fn graph(p : Part) -> Bool {
-    p.form is Boundary(body) && body.faces.any(f => f.surface is Spline(_))
+    p.form
+    is (Boundary(body) | Applied(body, _, _, _, _) | Finished(body, _, _)) &&
+    body.faces.any(f => f.surface is Spline(_))
   }
   if graph(a) || graph(b) {
     return graph_boolean(a.body(), b.body(), op)

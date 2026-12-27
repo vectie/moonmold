@@ -239,6 +239,18 @@ fn Pair::wall(pair : Pair, wall : Domain, s : Surface) -> Array[Curve] raise {
     }
   }
   let stride = 13
+  if s is Spline(_) {
+    // The wall chart has a finite range even when the extrusion
+    // support is unbounded. Preserve the original cubic parameters
+    // and use the same trim events as the neighbouring faces.
+    fn edge(h : Double) -> @nurbs.Curve raise {
+      @nurbs.curve(
+        @nurbs.bezier(3),
+        [a, b, d, e].map(p => { point: p.add(z.scale(h)), weight: 1, }),
+      )
+    }
+    return pair.freeform(@nurbs.ruled(edge(lo), edge(hi)).transpose(), s)
+  }
   let coeff = Array::make(stride + 1, v(0, 0, 0))
   coeff[0] = a.add(z.scale(lo))
   coeff[1] = b.sub(a).scale(3)

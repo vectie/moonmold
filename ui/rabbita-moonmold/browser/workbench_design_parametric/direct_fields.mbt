@@ -4,6 +4,7 @@ fn edit_name(op : @brep.Edit) -> String {
     Hollow(_, None) => l("Shell", "抽壳")
     Hollow(_, Some(_)) => l("Open both ends", "两端开口")
     Fillet(_, _) => l("Fillet", "圆角")
+    VaryRadius(_, _, _) => l("Variable fillet", "变半径圆角")
     Chamfer(_, _) => l("Chamfer", "倒角")
     Offset(_) => l("Offset face", "偏移面")
     Diameter(_) => l("Change diameter", "修改直径")
@@ -33,6 +34,7 @@ fn edit_detail(op : @brep.Edit) -> String {
       (keys.length() + 1).to_string() +
       l(" selected", " 条已选边")
     Offset(h) | Hollow(h, None) => mm(h)
+    VaryRadius(a, m, b) => mm(a) + " → " + mm(m) + " → " + mm(b)
     Hollow(h, Some(other)) => owner_label(other) + " · " + mm(h)
     Diameter(d) => "Ø " + mm(d)
     Move(p) => uv(p) + " mm"
@@ -57,6 +59,10 @@ fn edit_detail(op : @brep.Edit) -> String {
 
 ///|
 fn SectionEditor::face_fields(e : SectionEditor, op : @brep.Edit) -> Unit {
+  if op is VaryRadius(a, _, _) {
+    e.edge_fields(op, a, [])
+    return
+  }
   if op is (Chamfer(d, keys) | Fillet(d, keys)) {
     e.edge_fields(op, d, keys)
     return
@@ -176,7 +182,7 @@ fn SectionEditor::face_fields(e : SectionEditor, op : @brep.Edit) -> Unit {
   let ang = l("Angle °", "角度 °")
   let gap = l("Offset mm", "偏移 mm")
   match op {
-    Chamfer(_, _) | Fillet(_, _) => return
+    Chamfer(_, _) | Fillet(_, _) | VaryRadius(_, _, _) => return
     Offset(h) => numeric(panel, gap, h, x => Offset(x))
     Hollow(h, other) => {
       if other is Some(r) {

@@ -147,3 +147,23 @@ test "direct shell proposal replays with its original planar opening" {
   let g = { ..geom_fixture([s]), create: false, }
   assert_volume(compile_geometry(g, Some(base), None).0, 12000 - 36 * 26 * 8)
 }
+
+///|
+test "three radii require a single selected edge" {
+  let step : Instruction = { op: "vary_radius", args: [1, 3, 1], }
+  assert_true(
+    face_instruction(step, Tangent, Fillet(1, [])) == VaryRadius(1, 3, 1),
+  )
+  let body = @brep.block("stock", 10, 8, 4).body()
+  let other = body.catalog("part").edges[0]
+  for op in [@brep.Edit::Fillet(1, [other]), Offset(2)] {
+    assert_true(
+      try {
+        ignore(face_instruction(step, Tangent, op))
+        false
+      } catch {
+        _ => true
+      },
+    )
+  }
+}

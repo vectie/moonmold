@@ -62,25 +62,34 @@ pub fn Jet::curvature(j : Jet) -> Double raise {
 
 ///|
 priv struct Sum {
-  mut xyz : Vec
+  mut x : Double
+  mut y : Double
+  mut z : Double
   mut w : Double
 }
 
 ///|
 fn sum() -> Sum {
-  { xyz: v(0, 0, 0), w: 0, }
+  { x: 0, y: 0, z: 0, w: 0, }
+}
+
+///|
+fn Sum::point(a : Sum) -> Vec {
+  v(a.x, a.y, a.z).scale(1 / a.w)
 }
 
 ///|
 fn Sum::add(a : Sum, p : Pole, b : Double) -> Unit {
   let w = b * p.weight
-  a.xyz = a.xyz.add(p.point.scale(w))
+  a.x += p.point.x * w
+  a.y += p.point.y * w
+  a.z += p.point.z * w
   a.w += w
 }
 
 ///|
 fn Sum::derivative(a : Sum, x : Vec, w : Double) -> Vec {
-  a.xyz.sub(x.scale(a.w)).scale(1 / w)
+  v(a.x - x.x * a.w, a.y - x.y * a.w, a.z - x.z * a.w).scale(1 / w)
 }
 
 ///|
@@ -95,7 +104,7 @@ pub fn Curve::at(c : Curve, t : Double) -> Jet {
     d.add(p, b.first[i])
     dd.add(p, b.second[i])
   }
-  let point = a.xyz.scale(1 / a.w)
+  let point = a.point()
   let tangent = d.derivative(point, a.w)
   let acceleration = dd.derivative(point, a.w).sub(tangent.scale(2 * d.w / a.w))
   { point, tangent, acceleration, }

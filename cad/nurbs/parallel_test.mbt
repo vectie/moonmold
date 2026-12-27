@@ -29,6 +29,8 @@ test "normal offset detects focal crossing even after both principal directions 
   for u in [0.075, 0.274, 0.701, 0.89] {
     for t in [0.033, 0.37, 0.59, 0.803] {
       let f = s.at(u, t)
+      let (point, area) = s.area_sample(u, t)
+      assert_true(point == f.point && area == f.du.cross(f.dv))
       assert_true(x.at(u, t).point.sub(f.point).length() < 1.0e-10)
       assert_true(
         y.at(u, t).point.sub(f.point).add(f.normal().scale(0.1)).length() <
