@@ -39,16 +39,15 @@ fn spline_edge(c : @nurbs.Curve) -> Curve raise {
     let o = a.add(b).sub(m.point)
     let x = a.sub(o)
     let y = b.sub(o)
-    guard x.length() > EPS &&
+    if x.length() > EPS &&
       y.length() > EPS &&
-      x.unit().dot(y.unit()).abs() < EPS else {
-      fail("Invalid quarter arc")
+      x.unit().dot(y.unit()).abs() < EPS {
+      return Arc(o, x, y, @math.PI / 2)
     }
-    return Arc(o, x, y, @math.PI / 2)
   }
   guard c.poles.all(p => p.weight == c.poles[0].weight) &&
     c.poles.length() == c.basis.degree + 1 else {
-    fail("Unrepresentable rational boundary trim")
+    return spline_trace(c)
   }
   match c.poles {
     [_, p, q, _] => Bezier(a, p.point, q.point, b)
@@ -59,7 +58,7 @@ fn spline_edge(c : @nurbs.Curve) -> Curve raise {
         b.add(p.point.sub(b).scale(2.0 / 3)),
         b,
       )
-    _ => fail("Unsupported spline boundary degree")
+    _ => spline_trace(c)
   }
 }
 

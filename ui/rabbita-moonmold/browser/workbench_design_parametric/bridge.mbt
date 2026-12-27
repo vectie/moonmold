@@ -113,6 +113,17 @@ fn message(e : Error) -> String {
     s
   }
   let zh = match s {
+    "Invalid freeform suggestion" =>
+      "建议与当前曲面操作不符，请检查序号和尺寸。"
+    "Set outline offset to zero for a spline feature" =>
+      "请先将轮廓偏移设为零。"
+    "Separate adjacent path points" => "请分开相邻路径点。"
+    "Check section scale and height" => "请检查截面比例和高度。"
+    "Start the loft at height zero" => "首个截面高度应为零。"
+    "Increase the height at each section" =>
+      "每个截面的高度必须大于上一层。"
+    "Use 2–64 path points, positive scale and at most one turn" =>
+      "请使用 2–64 个路径点、正比例，扭转不超过一圈。"
     "Check face distance" | "Check face displacement" =>
       "请检查面的移动距离。"
     "Invalid face suggestion" =>

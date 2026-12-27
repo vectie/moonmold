@@ -595,7 +595,7 @@ fn register_feature_test() -> Unit {
         for
           name in [
             "arch", "hook", "turn", "rim", "rail", "rib", "draft", "intersection",
-            "boss", "blend", "solved",
+            "boss", "blend", "solved", "spine", "stations",
           ] {
           let source = wait(() => {
             call(prop(api_bindings, "dependency_2"), "readFile", [

@@ -1,0 +1,106 @@
+{
+  "schema": "moonmold.editable-design.v13",
+  "observations": [],
+  "chapters": [],
+  "source": "{\"schema\":\"moonmold.blank.v1\",\"units\":\"mm\"}",
+  "source_sha256": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+  "changes": [
+    {
+      "parent": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+      "actions": [
+        {
+          "kind": "geometry",
+          "id": "i1",
+          "create": true,
+          "next": 2,
+          "layers": [
+            {
+              "id": 1,
+              "anchor": "origin",
+              "shift": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "angles": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "cursor": 5,
+              "nodes": [
+                {
+                  "id": 1,
+                  "u": 0,
+                  "v": 0,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 2,
+                  "u": 48,
+                  "v": 0,
+                  "from_u": 1,
+                  "from_v": 1,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 3,
+                  "u": 0,
+                  "v": 30,
+                  "from_u": 2,
+                  "from_v": 2,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 4,
+                  "u": 0,
+                  "v": 0,
+                  "from_u": 1,
+                  "from_v": 3,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                }
+              ],
+              "offset": 0,
+              "form": [
+                "SmoothSweep",
+                [
+                  {
+                    "x": 0,
+                    "y": 0,
+                    "z": 0
+                  },
+                  {
+                    "x": 0,
+                    "y": 0,
+                    "z": 50
+                  },
+                  {
+                    "x": 8,
+                    "y": 10,
+                    "z": 100
+                  }
+                ],
+                15,
+                0.75
+              ],
+              "combine": "New"
+            }
+          ]
+        }
+      ],
+      "digest": "e0ef4c9acc4e08f246a7feca62454b92a4717e9399041b300ab25af2c6753d19"
+    }
+  ],
+  "head": "e0ef4c9acc4e08f246a7feca62454b92a4717e9399041b300ab25af2c6753d19",
+  "construction_release": false
+}

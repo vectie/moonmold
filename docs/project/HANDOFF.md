@@ -2,6 +2,15 @@
 
 ## Exact geometry
 
+- [Construction through delivery](FREEFORM_TO_DELIVERY.md). After
+  splitting a NURBS curve, read the next break from the normalized
+  remainder. Recomputing it from the original stations can insert
+  a second nearly identical knot and make a valid sweep fail.
+  Test a multi-span centreline with twist and unequal end scales.
+- Keep the requested spine fit in mm separate from the residual of
+  the trim on the generated surface. A small trim error says nothing
+  about the distance of an intermediate section to the design path.
+
 - [Freeform trims](FREEFORM_TRIMMING.md) use the same space curve on
   both faces. Keep one owner when a section lies on a subdivision line.
   Otherwise a two-branch section can appear to fork. Split the floor

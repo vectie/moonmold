@@ -5,6 +5,8 @@ priv enum ShapeOp {
   Prism(Double, Double)
   Turn(Double, Int32)
   Rail(Array[V3])
+  SmoothSweep(Array[V3], Double, Double)
+  SmoothLoft(Array[V3])
   Loft(Double, Array[Knot])
   Rib(Double, Double)
 }
@@ -215,6 +217,12 @@ fn Section::solid(
       }
       feature(["Sweep", Json(profile), Json(path)])
     }
+    SmoothSweep(_, _, _) | SmoothLoft(_) => {
+      guard s.offset == 0 else {
+        fail("Set outline offset to zero for a spline feature")
+      }
+      feature(["Freeform", Json(s.form.freeform(trims))])
+    }
     Loft(h, other) => {
       guard other.iter().all(p => p.rim is Sharp && p.id < s.cursor) else {
         fail("Check upper section points")
@@ -318,7 +326,10 @@ fn geometry_record(raw : V) -> Geometry raise {
   let data = parsed(raw)
   let g : Geometry = @json.from_json(data)
   guard data == Json(g) &&
-    g.layers.all(s => s.suggestion is None || s.form is Direct(_)) &&
+    g.layers.all(s => {
+      s.suggestion is None ||
+      s.form is (Direct(_) | SmoothSweep(_, _, _) | SmoothLoft(_))
+    }) &&
     g.kind == "geometry" &&
     g.layers.length() > 0 &&
     (!g.create || g.layers[0].combine is New) else {

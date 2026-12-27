@@ -51,6 +51,8 @@ fn Section::freeze(s : Section) -> Section {
     Direct(Fillet(d, more)) => Direct(Fillet(d, more.copy()))
     Loft(h, top) => Loft(h, top.copy())
     Rail(path) => Rail(path.copy())
+    SmoothSweep(path, a, k) => SmoothSweep(path.copy(), a, k)
+    SmoothLoft(stations) => SmoothLoft(stations.copy())
     other => other
   }
   {
@@ -187,6 +189,14 @@ fn compile_geometry(
       fail("Duplicate section identity")
     }
     let value = try {
+      if s.suggestion is Some(note) && !(s.form is Direct(_)) {
+        guard note.model == "qwen3:4b-instruct" &&
+          !face_request(note.request).is_empty() &&
+          note.request.length() <= 1500 &&
+          s.form.revise_freeform(note.step) == s.form else {
+          fail("Invalid freeform suggestion")
+        }
+      }
       if review is Some(check) {
         check(s, body)
       }

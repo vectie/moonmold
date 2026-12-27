@@ -380,6 +380,14 @@ fn describe_geometry(block : V, raw : V) -> Unit {
         a.to_string() + "° · " + n.to_string() + l(" facets", " 段")
       Rail(path) =>
         path.length().to_string() + l(" path points", " 个路径点")
+      SmoothSweep(path, twist, scale) =>
+        path.length().to_string() +
+        l(" path points · ", " 个路径点 · ") +
+        twist.to_string() +
+        "° · ×" +
+        scale.to_string()
+      SmoothLoft(stations) =>
+        stations.length().to_string() + l(" sections", " 个截面")
       Loft(h, _) => h.to_string() + " mm"
       Rib(h, w) => h.to_string() + " × " + w.to_string() + " mm"
     }

@@ -4,6 +4,8 @@
 
 [English](README.md)
 
+在轮廓编辑器打开[样条扫掠](fixtures/geometry/spine.design.json)或[多截面放样](fixtures/geometry/stations.design.json)，修改路径点、扭转角或截面比例。[五截面手柄](fixtures/kernel/grip.scene.json)是沿空间曲线构造的原生曲面样例。详见[构造路线与验证记录](docs/project/FREEFORM_TO_DELIVERY.md)。
+
 在[加权曲面裁剪样例](fixtures/kernel/trimmed-crown.scene.json)里修改盒子的高度，观察封闭交线和保留体积的变化。[双曲面相减样例](fixtures/kernel/trimmed-pair.scene.json)展示同一条交线在两侧不同的 UV 坐标。参阅[求交、裁剪与 STEP 验证](docs/project/FREEFORM_TRIMMING.md)。
 
 原生内核示例包括[加权曲面实体](fixtures/kernel/weighted-pad.scene.json)和[折弯支架与框架](fixtures/kernel/workshop.scene.json)。按[精确几何编译指南](docs/project/EXACT_GEOMETRY.md)修改板厚、展开并核对孔位、下料表和关联尺寸。装配中的 **检查行程** 同时给出连续行程的间隙范围和采样结果，无法判定的区间会单独显示。

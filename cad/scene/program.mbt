@@ -5,6 +5,7 @@
 priv enum Instruction {
   Sew(Array[@brep.InputFace])
   Roof(@nurbs.Surface)
+  Construct(@brep.Construction)
   Skins(Array[(@nurbs.Surface, @nurbs.Surface)])
   Thickness(@nurbs.Surface, Double)
   Producer(String, Int32)
@@ -151,6 +152,7 @@ fn Program::lower(
       p.lower(sheet.lower(flat), site + "/bend", depth + 1)
     FrameMember(member_) => p.lower(member_.lower(), site + "/stock", depth + 1)
     SplinePad(s) => p.emit(Roof(s), site)
+    Freeform(spec) => p.emit(Construct(spec), site)
     Sheets(pairs) => p.emit(Skins(pairs), site)
     Thicken(s, h) => p.emit(Thickness(s, h), site)
     Finish(key, target, op, child) => {

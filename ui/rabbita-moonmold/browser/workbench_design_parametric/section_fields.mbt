@@ -5,6 +5,8 @@ fn shape_op_name(op : ShapeOp) -> String {
     Prism(_, _) => l("Extrude", "拉伸")
     Turn(_, _) => l("Revolve", "旋转成形")
     Rail(_) => l("Sweep", "扫掠")
+    SmoothSweep(_, _, _) => l("Spline sweep", "样条扫掠")
+    SmoothLoft(_) => l("Multi-section loft", "多截面放样")
     Loft(_, _) => l("Loft", "放样")
     Rib(_, _) => l("Rib", "加强筋")
   }
@@ -481,6 +483,8 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
     Rail([vec(0, 0, 0), vec(0, 0, 40), vec(30, 0, 70)]),
     Loft(24, s.nodes.copy()),
     Rib(10, 2),
+    SmoothSweep([vec(0, 0, 0), vec(0, 0, 50), vec(8, 10, 100)], 0, 1),
+    SmoothLoft([vec(1, 1, 0), vec(1.2, 1.1, 24), vec(0.8, 0.8, 48)]),
   ]
   let k = match s.form {
     Direct(_) => return
@@ -489,6 +493,8 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
     Rail(_) => 2
     Loft(_, _) => 3
     Rib(_, _) => 4
+    SmoothSweep(_, _, _) => 5
+    SmoothLoft(_) => 6
   }
   let top = el(e.fields, "div", "", "ft-pair")
   if !s.has_regions() {
@@ -523,7 +529,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
           )
           return
         }
-        e.update({ ..current, form, })
+        e.update({ ..current, form, suggestion: None, })
         e.render()
       },
     )
@@ -551,7 +557,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
   )
   let pair = el(e.fields, "div", "", "ft-pair")
   fn change(form : ShapeOp) {
-    e.update({ ..e.current(), form, })
+    e.update({ ..e.current(), form, suggestion: None, })
   }
   match s.form {
     Direct(_) => return
@@ -634,34 +640,119 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
       )
       |> ignore
     }
-    Rail(path) => {
+    Rail(path) | SmoothSweep(path, _, _) | SmoothLoft(path) => {
+      let loft = s.form is SmoothLoft(_)
+      if s.form is SmoothSweep(_, twist, scale) {
+        section_num(pair, l("Twist °", "扭转 °"), twist, fn(a) {
+          if e.current().form is SmoothSweep(p, _, k) {
+            change(SmoothSweep(p, a, k))
+          }
+        })
+        section_num(pair, l("End scale", "末端比例"), scale, fn(k) {
+          if e.current().form is SmoothSweep(p, a, _) {
+            change(SmoothSweep(p, a, k))
+          }
+        })
+      }
       let d = el(e.fields, "details", "", "geo-datum")
+      if !(s.form is Rail(_)) {
+        set(d, "open", v(true))
+      }
       el(
         d,
         "summary",
-        l("Sweep path", "扫掠路径") + " · " + path.length().to_string(),
+        (if loft {
+          l("Sections", "截面")
+        } else {
+          l("Sweep path", "扫掠路径")
+        }) +
+        " · " +
+        path.length().to_string(),
         "",
       )
       |> ignore
-      for i, point in path {
-        vector_inputs(d, "#" + (i + 1).to_string() + " ", point, fn(q) {
-          path[i] = q
-          e.refresh()
-        })
-      }
-      let buttons = el(d, "div", "", "geo-buttons")
-      button(buttons, l("Add station", "添加路径点"), fn() {
-        path.push(path[path.length() - 1].plus(vec(0, 0, 30)))
-        e.render()
-      })
-      |> ignore
-      if path.length() > 2 {
-        button(buttons, l("Remove last", "移除末点"), fn() {
-          ignore(path.pop())
-          e.render()
-        })
+      if loft {
+        el(
+          d,
+          "small",
+          l(
+            "X and Y scale the sketch. Increase Z from 0 mm.", "X 和 Y 为草图缩放比例，Z 从 0 mm 逐层增加。",
+          ),
+          "",
+        )
         |> ignore
       }
+      for i, point in path {
+        vector_inputs(
+          d,
+          "#" + (i + 1).to_string() + " ",
+          point,
+          skip=dest => loft && i == 0 && dest is OffsetZ,
+          fn(q) {
+            path[i] = q
+            e.update({ ..e.current(), suggestion: None, })
+          },
+        )
+      }
+      let buttons = el(d, "div", "", "geo-buttons")
+      button(
+        buttons,
+        if loft {
+          l("Add section", "添加截面")
+        } else {
+          l("Add station", "添加路径点")
+        },
+        fn() {
+          path.push(path[path.length() - 1].plus(vec(0, 0, 30)))
+          e.update({ ..e.current(), suggestion: None, })
+          e.render()
+        },
+      )
+      |> ignore
+      if path.length() > 2 {
+        button(
+          buttons,
+          if loft {
+            l("Remove last", "移除末段")
+          } else {
+            l("Remove last", "移除末点")
+          },
+          fn() {
+            ignore(path.pop())
+            e.update({ ..e.current(), suggestion: None, })
+            e.render()
+          },
+        )
+        |> ignore
+      }
+    }
+  }
+  if s.form is (SmoothLoft(_) | SmoothSweep(_, _, _)) {
+    let loft = s.form is SmoothLoft(_)
+    e.edit_assistant(
+      if loft {
+        "loft"
+      } else {
+        "sweep"
+      },
+      if loft {
+        l("Ask AI to edit a section", "让 AI 修改截面")
+      } else {
+        l("Ask AI to edit the sweep", "让 AI 修改扫掠")
+      },
+      if loft {
+        l(
+          "Section 2 at 25 mm, scale X 1.3 and Y 1.2", "第 2 层高 25 mm，X 比例 1.3，Y 比例 1.2",
+        )
+      } else {
+        l("Set twist to 20 degrees", "扭转角改为 20 度")
+      },
+      "/api/design/freeform",
+      "moonmold.freeform-plan.v1",
+      freeform_suggestion,
+    )
+    if s.offset == 0 {
+      return
     }
   }
   if s.has_regions() || (s.derived() && s.offset == 0) {

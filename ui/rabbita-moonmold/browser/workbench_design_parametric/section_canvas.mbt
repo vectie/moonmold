@@ -306,13 +306,13 @@ fn SectionEditor::refresh(e : SectionEditor) -> Unit {
     v(if e.draft.first is Some(pick) && !pick.recovered { "" } else { label }),
   )
   set(e.status, "className", v(if problem == "" { "geo-solved" } else { "" }))
-  let hint = if e.current().form is Direct(op) {
-    if e.current().suggestion is None {
-      let receipt = call(e.fields, "querySelector", [v(".direct-note")])
-      if exists(receipt) {
-        call_void(receipt, "remove", [])
-      }
+  if e.current().suggestion is None {
+    let receipt = call(e.fields, "querySelector", [v(".direct-note")])
+    if exists(receipt) {
+      call_void(receipt, "remove", [])
     }
+  }
+  let hint = if e.current().form is Direct(op) {
     e.face_preview(problem)
     match op {
       Offset(_) | Diameter(_) | Move(_) =>

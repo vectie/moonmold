@@ -30,6 +30,9 @@ async fn check_geometry(
     ready(locate(edit, "span:has-text('自由度 1')"))
     shot(page, root + "/geometry-touch-constraints")
     click(edit, "清除约束")
+    choose(edit, "操作", "6")
+    fill(edit, "#2 X", "1.2")
+    shot(page, root + "/geometry-touch-stations")
     choose(edit, "操作", "1")
     fill(edit, "角度 °", "270")
     shot(page, root + "/geometry-touch")
@@ -184,6 +187,7 @@ async fn check_geometry(
   for
     name in [
       "solved", "rim", "hook", "rail", "blend", "rib", "boss", "intersection", "draft",
+      "spine", "stations",
     ] {
     wait(() => call(locate(page, "#wb-new-geometry"), "click", [])) |> ignore
     match name {
@@ -269,6 +273,34 @@ async fn check_geometry(
         |> ignore
         fill(edit, "#3 Y", "10")
       }
+      "spine" => {
+        choose(edit, "Operation", "5")
+        fill(edit, "Twist °", "15")
+        fill(edit, "End scale", "0.75")
+        if text(global_value("process"), "env.MOONMOLD_FACE_AI") == "1" {
+          wait(() => {
+            call(locate(edit, "summary:has-text('Ask AI')"), "click", [])
+          })
+          |> ignore
+          fill(
+            edit, "Describe one change", "Set the sweep twist to 20 degrees.",
+          )
+          click(edit, "Suggest edit")
+          wait(() => {
+            call(locate(edit, ".direct-note"), "waitFor", [
+              obj([("timeout", v(70000))]),
+            ])
+          })
+          |> ignore
+        }
+        shot(page, root + "/geometry-spine-edit")
+      }
+      "stations" => {
+        choose(edit, "Operation", "6")
+        fill(edit, "#2 X", "1.4")
+        fill(edit, "#3 Z", "64")
+        shot(page, root + "/geometry-stations-edit")
+      }
       "blend" => {
         choose(edit, "Operation", "3")
         choose(edit, "Edit section", "1")
@@ -328,6 +360,19 @@ async fn check_geometry(
     )
     let vol = scalar(get(report, "objects.0"), "volume_mm3")
     assert_true(vol > 0)
+    if name == "stations" || name == "spine" {
+      assert_true(
+        text(saved, "changes.0.actions.0.layers.0.form.0") ==
+        (if name == "stations" { "SmoothLoft" } else { "SmoothSweep" }),
+      )
+      assert_true(text(report, "objects.0.geometry.kind") == "brep")
+      if name == "spine" &&
+        text(global_value("process"), "env.MOONMOLD_FACE_AI") == "1" {
+        assert_true(
+          scalar(get(saved, "changes.0.actions.0.layers.0.form"), "2") == 20,
+        )
+      }
+    }
     if name == "solved" {
       assert_true((vol - 14400).abs() < 0.01)
       choose(studio, "Review file", "model.scene.json")

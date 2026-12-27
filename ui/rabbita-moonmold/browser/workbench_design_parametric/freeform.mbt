@@ -1,0 +1,174 @@
+///|
+// Lift the actual directed sketch edges. Keep circular segments rational
+// when a nonuniform station scale turns them into elliptical arcs.
+fn section_curves(
+  trims : Array[(String, Trim)],
+  scale : V3,
+) -> Array[@nurbs.Curve] raise {
+  guard scale.x > 0 && scale.y > 0 && scale.valid() else {
+    fail("Check section scale and height")
+  }
+  let curves = []
+  fn pole(p : V3, w : Double) -> @nurbs.Pole {
+    { point: @solid.v(p.x * scale.x, p.y * scale.y, scale.z), weight: w, }
+  }
+  for (_, trim) in trims {
+    match trim {
+      Line(a, b) =>
+        curves.push(@nurbs.curve(@nurbs.bezier(1), [pole(a, 1), pole(b, 1)]))
+      Bezier(a, b, c, d) =>
+        curves.push(
+          @nurbs.curve(@nurbs.bezier(3), [a, b, c, d].map(p => pole(p, 1))),
+        )
+      Arc(o, x, y, angle) => {
+        let n = (angle * 2 / @math.PI).ceil().to_int().max(1)
+        let step = angle / n.to_double()
+        let w = @math.cos(step / 2)
+        fn point(t : Double, weight : Double) -> @nurbs.Pole {
+          pole(
+            o
+            .plus(x.times(@math.cos(t) / weight))
+            .plus(y.times(@math.sin(t) / weight)),
+            weight,
+          )
+        }
+        for i in 0..<n {
+          let t = i.to_double() * step
+          curves.push(
+            @nurbs.curve(@nurbs.bezier(2), [
+              point(t, 1),
+              point(t + step / 2, w),
+              point(t + step, 1),
+            ]),
+          )
+        }
+      }
+    }
+  }
+  curves
+}
+
+///|
+fn ShapeOp::freeform(
+  op : ShapeOp,
+  trims : Array[(String, Trim)],
+) -> @brep.Construction raise {
+  match op {
+    SmoothSweep(path, twist, scale) => {
+      guard path.length() >= 2 &&
+        path.length() <= 64 &&
+        path.all(p => p.valid()) &&
+        twist.abs() <= 360 &&
+        scale > 0 else {
+        fail("Use 2–64 path points, positive scale and at most one turn")
+      }
+      let ts = [0.0]
+      for i in 1..<path.length() {
+        let d = path[i].native_vec().sub(path[i - 1].native_vec()).length()
+        guard d > 1.0e-6 else { fail("Separate adjacent path points") }
+        ts.push(ts[i - 1] + d)
+      }
+      let rail = @nurbs.spline(
+        ts.map(t => t / ts[path.length() - 1]),
+        path.map(p => p.native_vec()),
+      )
+      let x = if rail.at(0).tangent.unit().x.abs() < 0.95 {
+        @solid.v(1, 0, 0)
+      } else {
+        @solid.v(0, 1, 0)
+      }
+      Spine(
+        [0, 1],
+        [
+          section_curves(trims, vec(1, 1, 0)),
+          section_curves(trims, vec(scale, scale, 0)),
+        ],
+        rail,
+        x,
+        twist,
+        0.01,
+      )
+    }
+    SmoothLoft(stations) => {
+      guard stations.length() >= 2 &&
+        stations.length() <= 64 &&
+        stations[0].z == 0 else {
+        fail("Start the loft at height zero")
+      }
+      for i in 1..<stations.length() {
+        guard stations[i].z > stations[i - 1].z else {
+          fail("Increase the height at each section")
+        }
+      }
+      let height = stations[stations.length() - 1].z
+      Through(
+        stations.map(p => p.z / height),
+        stations.map(p => section_curves(trims, p)),
+        [],
+      )
+    }
+    _ => fail("Choose a spline feature")
+  }
+}
+
+///|
+fn ShapeOp::revise_freeform(op : ShapeOp, step : Instruction) -> ShapeOp raise {
+  fn update(
+    points : Array[V3],
+    i : Double,
+    x : Double,
+    y : Double,
+    z : Double,
+  ) -> Array[V3] raise {
+    guard i >= 1 &&
+      i <= points.length().to_double() &&
+      i.floor() == i &&
+      vec(x, y, z).valid() else {
+      fail("Invalid freeform suggestion")
+    }
+    let result = points.copy()
+    result[i.to_int() - 1] = vec(x, y, z)
+    result
+  }
+  match (op, step.op, step.args) {
+    (SmoothSweep(p, _, s), "twist", [a]) if a.abs() <= 360 =>
+      SmoothSweep(p, a, s)
+    (SmoothSweep(p, a, _), "end_scale", [k]) if k > 0 && k.is_finite() =>
+      SmoothSweep(p, a, k)
+    (SmoothSweep(p, a, s), "point", [i, x, y, z]) =>
+      SmoothSweep(update(p, i, x, y, z), a, s)
+    (SmoothLoft(p), "section", [i, x, y, z]) if x > 0 && y > 0 =>
+      SmoothLoft(update(p, i, x, y, z))
+    _ => fail("Invalid freeform suggestion")
+  }
+}
+
+///|
+fn freeform_suggestion(
+  s : Section,
+  request : String,
+  raw : Json,
+) -> Section raise {
+  guard raw is { "plan": plan, .. } &&
+    raw ==
+    (
+      {
+        "schema": "moonmold.freeform-plan.v1",
+        "model": "qwen3:4b-instruct",
+        "plan": plan,
+      } : Json) else {
+    fail("Invalid freeform suggestion")
+  }
+  let p = proposal(plan)
+  if p.steps.is_empty() && !p.question.is_empty() {
+    fail(p.question)
+  }
+  guard p.question.is_empty() && p.steps is [step] else {
+    fail("Invalid freeform suggestion")
+  }
+  {
+    ..s,
+    form: s.form.revise_freeform(step),
+    suggestion: Some({ request, model: "qwen3:4b-instruct", step, }),
+  }
+}

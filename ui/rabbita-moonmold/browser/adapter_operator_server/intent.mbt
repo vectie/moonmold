@@ -323,3 +323,45 @@ async fn plan_face(input : V, signal : V) -> V {
     signal,
   )
 }
+
+///|
+async fn plan_freeform(input : V, signal : V) -> V {
+  @host.checked(() => {
+    exact_keys(
+      input,
+      sequence([v("request"), v("surface")]),
+      v("freeform request"),
+    )
+  })
+  |> ignore
+  let surface = prop(input, "surface")
+  let request = prop(input, "request")
+  guard type_name(request) == "string" &&
+    scalar(request, "length") <= 1500 &&
+    string(call(request, "trim", [])).length() > 0 &&
+    (same(surface, v("sweep")) || same(surface, v("loft"))) else {
+    fail("Invalid freeform request")
+  }
+  let sweep = same(surface, v("sweep"))
+  let format = operation_format(
+    if sweep {
+      ["twist", "end_scale", "point"]
+    } else {
+      ["section"]
+    },
+    4,
+  )
+  put(@host.get(format, "properties.steps"), "maxItems", v(1)) |> ignore
+  let instructions =
+    #|Translate one explicit numeric edit for the active CAD operation. Use one step. If a value is missing or the change is unsupported, give empty steps and ask a short question in the user's language. Never invent dimensions. Use one-based indices, millimetres, absolute degrees and absolute scale ratios.
+    #|For sweep use twist[degrees], end_scale[ratio] or point[index,x,y,z]. For loft use section[index,x_scale,y_scale,height]. Supply all four values for a point or section.
+    #|Example: Set twist to 20 degrees => {"steps":[{"op":"twist","args":[20]}],"question":""}
+    #|Example: 第2层改为 X 比例 1.3，Y 比例 1.2，高度 25 mm => {"steps":[{"op":"section","args":[2,1.3,1.2,25]}],"question":""}
+  infer_plan(
+    instructions,
+    string(surface) + "\n" + string(request),
+    format,
+    "moonmold.freeform-plan.v1",
+    signal,
+  )
+}

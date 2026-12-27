@@ -201,6 +201,17 @@ offline without an AI service.
    local XYZ stations under **Sweep path**. For **Loft**, switch
    between lower and upper sections. The dashed outline shows the
    other section. Keep equal sample counts and corresponding starts.
+   For **Spline sweep**, use a [curved path](../fixtures/geometry/spine.design.json).
+   Set **Twist °** and **End scale**. The first local section is
+   perpendicular to the starting tangent. The curve passes through
+   the stations. For **Multi-section loft**, edit the
+   [three section example](../fixtures/geometry/stations.design.json).
+   X and Y are scale factors about the sketch origin. Z is the height
+   in mm. Keep the first at zero and raise each successive section.
+   Both operations preserve sketch curves and require zero outline offset.
+   To propose one change using local Ollama, open the AI section,
+   describe the change and choose **Suggest edit**. Check the numbers
+   and the native preview before applying. Manual edits work offline.
 5. Set **Workplane** to a named stock datum or earlier sketch, point,
    edge chord or end plane. Translation is in that frame. Rotations
    apply about X, then Y, then Z in degrees. **Union**, **Cut** and

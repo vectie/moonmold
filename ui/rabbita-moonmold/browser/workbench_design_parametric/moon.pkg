@@ -2,6 +2,7 @@ import {
   "vectie/moonmold/cad/motion",
   "vectie/moonmold/cad/sketch",
   "vectie/moonmold/cad/brep",
+  "vectie/moonmold/cad/nurbs",
   "vectie/moonmold/cad/solid",
   "vectie/moonmold/cad/scene",
   "vectie/moonmold-rabbita/browser/host",

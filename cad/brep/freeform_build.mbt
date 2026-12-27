@@ -1,0 +1,159 @@
+///|
+/// A contour is a closed sequence of directed rational edges. The
+/// first edge supplies the seam. Guides follow corresponding vertices.
+/// Centreline sections are in local XY. Twist is in degrees and the
+/// requested fitting tolerance is measured in millimetres.
+#derive(Eq, Hash, ToJson, FromJson)
+pub(all) enum Construction {
+  Through(Array[Double], Array[Array[@nurbs.Curve]], Array[@nurbs.Curve])
+  Spine(
+    Array[Double],
+    Array[Array[@nurbs.Curve]],
+    @nurbs.Curve,
+    Vec,
+    Double,
+    Double,
+  )
+  NetworkPad(
+    Array[Double],
+    Array[@nurbs.Curve],
+    Array[Double],
+    Array[@nurbs.Curve],
+  )
+}
+
+///|
+// Preserve every authored corner. Add cuts at the union of normalized
+// edge indices so unequal contour counts do not force resampling.
+fn correspond(
+  profiles : Array[Array[@nurbs.Curve]],
+) -> Array[Array[@nurbs.Curve]] raise {
+  guard profiles.length() >= 2 else { fail("Provide at least two profiles") }
+  let stops = []
+  for row in profiles {
+    guard row.length() >= 2 else { fail("Split a closed profile at its seam") }
+    for c in row {
+      c.validate()
+    }
+    for i, c in row {
+      guard near(
+        c.poles[c.poles.length() - 1].point,
+        row[(i + 1) % row.length()].poles[0].point,
+      ) else {
+        fail("Open loft profile")
+      }
+      let t = i.to_double() / row.length().to_double()
+      if !stops.contains(t) {
+        stops.push(t)
+      }
+    }
+  }
+  stops.sort()
+  profiles.map(row => {
+    let parts = []
+    for i, c in row {
+      let mut rest = c
+      let mut start = 0.0
+      for t in stops {
+        let u = t * row.length().to_double() - i.to_double()
+        if u > 1.0e-12 && u < 1 - 1.0e-12 {
+          let (a, b) = rest.split((u - start) / (1 - start))
+          parts.push(a)
+          rest = b
+          start = u
+        }
+      }
+      parts.push(rest)
+    }
+    parts
+  })
+}
+
+///|
+fn loft_cap(key : String, wire : Array[Curve], reverse : Bool) -> Patch raise {
+  let o = wire[0].at(0)
+  let mut n = v(0, 0, 0)
+  for c in wire {
+    let mut a = c.at(0).sub(o)
+    for k in 1..<=8 {
+      let b = c.at(k.to_double() / 8).sub(o)
+      n = n.add(a.cross(b))
+      a = b
+    }
+  }
+  guard n.length() > EPS * EPS else { fail("Collapsed loft cap") }
+  let z = n.unit()
+  for c in wire {
+    guard c.extrema(z).all(t => c.at(t).sub(o).dot(z).abs() <= EPS) else {
+      fail("Nonplanar end section")
+    }
+  }
+  let loop_ = if reverse { wire.rev().map(c => c.reverse()) } else { wire }
+  { surface: Plane(o, z), positive: !reverse, sources: [key], loops: [loop_], }
+}
+
+///|
+fn close_loft(id : String, walls : Array[@nurbs.Surface]) -> Part raise {
+  let first = []
+  let last = []
+  let patches = []
+  for j, s in walls {
+    let w = spline_wire(s)
+    first.push(w[3].reverse())
+    last.push(w[1])
+    patches.push(skin(s, w, false, [id + "/wall/" + j.to_string()]))
+  }
+  let start = loft_cap(id + "/start", first, true)
+  let end = loft_cap(id + "/end", last, false)
+  for s in walls {
+    for t in [0.0, 0.25, 0.5, 0.75, 1] {
+      guard s.at(0, t).du.dot(start.outward(first[0].at(0))) < -EPS &&
+        s.at(1, t).du.dot(end.outward(last[0].at(0))) > EPS else {
+        fail("Orient each profile counterclockwise along the path")
+      }
+    }
+  }
+  patches.append([start, end])
+  let body = stitch(patches)
+  ignore(body.properties())
+  { form: Boundary(body), }
+}
+
+///|
+/// Construct named tensor walls and caps without a polygonal intermediate.
+///
+/// ```mbt check
+/// test {
+///   let build : (String, @brep.Construction) -> @brep.Part raise = @brep.construct
+///   ignore(build)
+/// }
+/// ```
+pub fn construct(id : String, input : Construction) -> Part raise {
+  match input {
+    NetworkPad(us, sections, vs, guides) =>
+      spline_pad(id, @nurbs.network(us, sections, vs, guides))
+    Through(ts, profiles, rails) => {
+      let rows = correspond(profiles)
+      let n = rows[0].length()
+      guard rails.is_empty() || rails.length() == n else {
+        fail("Supply one guide per corresponding seam")
+      }
+      let surfaces = Array::makei(n, j => {
+        let curves = rows.map(row => row[j])
+        if rails.is_empty() {
+          @nurbs.loft(ts, curves)
+        } else {
+          @nurbs.network(ts, curves, [0, 1], [rails[j], rails[(j + 1) % n]])
+        }
+      })
+      close_loft(id, surfaces)
+    }
+    Spine(ts, profiles, path, x, twist, tolerance) => {
+      let rows = correspond(profiles)
+      let locals = Array::makei(rows[0].length(), j => {
+        @nurbs.loft(ts, rows.map(row => row[j]))
+      })
+      close_loft(id, transport(locals, path, x, twist, tolerance))
+    }
+  }
+}

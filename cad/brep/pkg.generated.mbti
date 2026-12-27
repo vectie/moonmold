@@ -11,6 +11,8 @@ import {
 // Values
 pub fn block(String, Double, Double, Double) -> Part raise
 
+pub fn construct(String, Construction) -> Part raise
+
 pub fn frustum(String, Double, Double, Double) -> Part raise
 
 pub fn loft(String, Array[@solid.Vec], Array[@solid.Vec], blend~ : Bool) -> Part raise
@@ -106,6 +108,13 @@ pub struct Clearance {
   common_mm3 : Double
   first : @solid.Vec
   second : @solid.Vec
+}
+
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub(all) enum Construction {
+  Through(Array[Double], Array[Array[@nurbs.Curve]], Array[@nurbs.Curve])
+  Spine(Array[Double], Array[Array[@nurbs.Curve]], @nurbs.Curve, @solid.Vec, Double, Double)
+  NetworkPad(Array[Double], Array[@nurbs.Curve], Array[Double], Array[@nurbs.Curve])
 }
 
 #derive(Eq, @json.ToJson)

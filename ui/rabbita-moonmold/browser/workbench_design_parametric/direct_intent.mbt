@@ -86,36 +86,53 @@ fn SectionEditor::face_assistant(
   key : Support,
   edit : @brep.Edit,
 ) -> Unit {
-  let box = el(e.fields, "details", "", "geo-datum")
   let edge = key.reference.kind is Edge
-  el(
-    box,
-    "summary",
+  let surface = if edge {
+    "edge"
+  } else if key.role is Cylindrical {
+    "cylinder"
+  } else if edit is (Merge(_) | Replace(_, _)) {
+    "planes"
+  } else {
+    "plane"
+  }
+  e.edit_assistant(
+    surface,
     if edge {
       l("Ask AI to finish edges", "让 AI 处理边")
     } else {
       l("Ask AI to edit this face", "让 AI 修改此面")
     },
-    "",
+    if edge {
+      l("Fillet with a 2 mm radius", "添加半径 2 mm 的圆角")
+    } else if key.role is Cylindrical {
+      l("Set diameter to 8 mm", "把直径改为 8 mm")
+    } else {
+      l("Push this face out by 5 mm", "将这个面向外推 5 mm")
+    },
+    "/api/design/face",
+    "moonmold.face-plan.v1",
+    face_suggestion,
   )
-  |> ignore
+}
+
+///|
+fn SectionEditor::edit_assistant(
+  e : SectionEditor,
+  surface : String,
+  title : String,
+  example : String,
+  route : String,
+  schema : String,
+  apply : (Section, String, Json) -> Section raise,
+) -> Unit {
+  let box = el(e.fields, "details", "", "geo-datum")
+  el(box, "summary", title, "") |> ignore
   let panel = el(box, "div", "", "geo-stack direct-panel")
   let label = l("Describe one change", "描述一项修改")
   let prompt = el(panel, "textarea", "", "")
   set(prompt, "ariaLabel", v(label))
-  set(
-    prompt,
-    "placeholder",
-    v(
-      if edge {
-        l("Fillet with a 2 mm radius", "添加半径 2 mm 的圆角")
-      } else if key.role is Cylindrical {
-        l("Set diameter to 8 mm", "把直径改为 8 mm")
-      } else {
-        l("Push this face out by 5 mm", "将这个面向外推 5 mm")
-      },
-    ),
-  )
+  set(prompt, "placeholder", v(example))
   set(prompt, "maxLength", v(1500))
   set(prompt, "rows", v(2))
   let ask = button(panel, l("Suggest edit", "生成修改建议"), fn() {  })
@@ -123,7 +140,7 @@ fn SectionEditor::face_assistant(
     panel,
     "small",
     l(
-      "Local Ollama · Only the description and face type are sent.", "本机 Ollama · 仅发送描述和面类型。",
+      "Local Ollama · Only the description and target type are sent.", "本机 Ollama · 仅发送描述和目标类型。",
     ),
     "",
   )
@@ -141,16 +158,7 @@ fn SectionEditor::face_assistant(
         set(status, "textContent", v(label))
         return
       }
-      let s = e.current()
-      let surface = if edge {
-        "edge"
-      } else if key.role is Cylindrical {
-        "cylinder"
-      } else if edit is (Merge(_) | Replace(_, _)) {
-        "planes"
-      } else {
-        "plane"
-      }
+      let s = e.current().freeze()
       let controller = create("AbortController", [])
       let input = obj([("request", v(request)), ("surface", v(surface))])
       set(ask, "disabled", v(true))
@@ -160,7 +168,7 @@ fn SectionEditor::face_assistant(
         v(l("Waiting for local model…", "正在等待本机模型…")),
       )
       @host.promise(() => {
-        let result = request_plan("/api/design/face", input, controller)
+        let result = request_plan(route, input, controller)
         if !truthy(prop(ask, "isConnected")) {
           return undef()
         }
@@ -170,9 +178,8 @@ fn SectionEditor::face_assistant(
           l(
             "The edit changed. Try again.", "编辑已改变，请重新生成。",
           )
-        } else if result is Ok(reply) &&
-          text(reply, "schema") == "moonmold.face-plan.v1" {
-          let next = face_suggestion(s, request, parsed(reply)) catch {
+        } else if result is Ok(reply) && text(reply, "schema") == schema {
+          let next = apply(s, request, parsed(reply)) catch {
             err => {
               set(status, "textContent", v(message(err)))
               return undef()

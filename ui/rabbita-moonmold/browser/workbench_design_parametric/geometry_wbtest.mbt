@@ -172,3 +172,62 @@ test "incremental section queries follow only changed local inputs and resolved 
   check((0, 0, 0))
   assert_eq(session.values.length(), 2)
 }
+
+///|
+test "freeform sections keep typed station edits, freeze and reject reversed order" {
+  let s = new_section(1, New)
+  let path = [vec(0, 0, 0), vec(1, 0, 50), vec(10, 3, 100)]
+  let rows = [vec(1, 1, 0), vec(1.3, 0.8, 25), vec(1, 1, 60)]
+  for form in [ShapeOp::SmoothLoft(rows), SmoothSweep(path, 20, 0.7)] {
+    let g = geom_fixture([{ ..s, form, }])
+    let decoded = geometry_record(native(Json(g)))
+    let (solid, _) = compile_geometry(decoded, None, None)
+    guard solid
+      is [
+        String("Transform"),
+        _,
+        [String("Feature"), String("g1"), [String("Freeform"), spec]],
+      ] else {
+      fail("Missing freeform instruction")
+    }
+    let body = @brep.construct("g1", @json.from_json(spec)).body()
+    assert_true(body.properties().volume_mm3 > 1000)
+    assert_true(body.faces.any(f => f.surface is Spline(_)))
+  }
+  let snap = { ..s, form: SmoothLoft(rows), }.freeze()
+  rows[1] = vec(1, 1, 61)
+  assert_true(snap.form != SmoothLoft(rows))
+  let bad = geom_fixture([{ ..s, form: SmoothLoft(rows), }])
+  assert_true(
+    (Some(compile_geometry(bad, None, None)) catch { _ => None }) is None,
+  )
+}
+
+///|
+test "freeform suggestion replays only on its selected operation" {
+  let s = {
+    ..new_section(1, New),
+    form: SmoothLoft([vec(1, 1, 0), vec(1, 1, 50)]),
+  }
+  let next = freeform_suggestion(s, "Section 2 scale X 1.4 Y 1.2 at 65 mm", {
+    "schema": "moonmold.freeform-plan.v1",
+    "model": "qwen3:4b-instruct",
+    "plan": {
+      "steps": [{ "op": "section", "args": [2, 1.4, 1.2, 65] }],
+      "question": "",
+    },
+  })
+  let g = geometry_record(native(Json(geom_fixture([next]))))
+  ignore(compile_geometry(g, None, None))
+  assert_eq(g.layers[0].form is SmoothLoft([_, { z: 65, .. }]), true)
+  let stale = geom_fixture([{ ..next, form: s.form, }])
+  assert_true(
+    (Some(compile_geometry(stale, None, None)) catch { _ => None }) is None,
+  )
+  assert_true(
+    (Some(s.form.revise_freeform({ op: "twist", args: [25], })) catch {
+      _ => None
+    })
+    is None,
+  )
+}

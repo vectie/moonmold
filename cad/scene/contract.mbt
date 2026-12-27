@@ -9,6 +9,7 @@ priv enum Form {
   FrameMember(Member)
   Dimensioned(Array[Dimension], Form)
   SplinePad(@nurbs.Surface)
+  Freeform(@brep.Construction)
   Sheets(Array[(@nurbs.Surface, @nurbs.Surface)])
   Thicken(@nurbs.Surface, Double)
   Box(Double, Double, Double)
@@ -104,6 +105,7 @@ fn Form::analytic_form(f : Form) -> Bool {
     BentSheet(_, _) | FrameMember(_) | Dimensioned(_, _) => true
     Imported(_)
     | SplinePad(_)
+    | Freeform(_)
     | Sheets(_)
     | Thicken(_, _)
     | Finish(_, _, _, _) => true
