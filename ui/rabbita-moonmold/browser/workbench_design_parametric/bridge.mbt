@@ -83,6 +83,32 @@ fn rebuild(def : V, tree : V) -> V {
 }
 
 ///|
+fn sweep_recovery(s : String) -> String? {
+  guard s.split_once("Sweep clearance unresolved ") is Some((_, why)) &&
+    why.split_once(". ") is Some((where_, _)) else {
+    return None
+  }
+  if where_.strip_prefix("at station ") is Some(index) {
+    return Some(
+      "扫掠在站位 " +
+      index.to_owned() +
+      " 附近无法确认间隙。请缩小截面或增大弯曲半径。",
+    )
+  }
+  if where_.strip_prefix("between spans ") is Some(pair) &&
+    pair.split_once(" and ") is Some((a, b)) {
+    return Some(
+      "无法确认扫掠第 " +
+      a.to_owned() +
+      " 段与第 " +
+      b.to_owned() +
+      " 段的间隙。请拉开两段路径或缩小截面。",
+    )
+  }
+  None
+}
+
+///|
 fn message(e : Error) -> String {
   let value = match e.to_string().split_once(" FAILED: ") {
     Some((_, reason)) => reason.to_owned()
@@ -94,6 +120,9 @@ fn message(e : Error) -> String {
   }
   if s.strip_prefix("Constraint · ") is Some(rest) {
     return rest.to_owned()
+  }
+  if sweep_recovery(s) is Some(zh) {
+    return l(s, zh)
   }
   if s.strip_prefix("Cannot solve constraint #") is Some(n) {
     return l(

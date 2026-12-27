@@ -112,6 +112,7 @@ fn transport(
       refined.push(b)
     }
     if refined.length() == ts.length() {
+      check_sweep_spans(sheets, frames)
       return sheets
     }
     ts = refined

@@ -41,7 +41,7 @@ result, the frequency of a revision and the difficulty of recovery.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. The grip, arch, clipped crown and sewn sector reopen in a second kernel. | Detect distant self-contact in a returning sweep, retrim overlapping curved offsets and handle two folded charts. Include a close but disjoint control. |
+| 1 | Preserve a valid solid on edit. The grip, arch, clipped crown, sewn sector and returning sweep reopen in a second kernel. | Check local folds inside one fitted span, retrim overlapping curved offsets and handle two folded charts. Include a close but disjoint control. |
 | 2 | Keep design intent editable. Workbench users can move network heights, edit scaled sections and revise a curved path. The native kernel also accepts independent profiles, guides and matched seams. | Let a user select distinct sketch profiles, edit a guide, inspect the seam continuity and repair a removed reference through the same preview as an AI proposal. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
@@ -145,15 +145,45 @@ root at 243.8678533753 mm³. A separate asymmetric network test
 compares positions and tangents at 41 parameters per curve and
 checks the interior against the direct sum of the interpolants.
 
+### Clearance on a returning spine
+
+The [overpass](../../fixtures/kernel/overpass.scene.json) sweeps a circle
+of diameter 1.5 mm. In plan, the cubic crosses itself at parameters
+0.25 and 0.75. Its linear Z coordinate rises by 3.4 mm. The centres
+at those parameters differ by 1.7 mm in height. That difference
+alone cannot establish the minimum clearance.
+
+1. Enclose each fitted longitudinal interval in the convex hull of
+   the four homogeneous rows after projection to Euclidean points.
+   All weights are positive. Check the two station planes. The
+   interior rows must stay strictly inside and each endpoint row
+   must lie on its own plane. Adjacent spans share the station.
+2. Compare nonadjacent spans. Disjoint boxes clear most pairs.
+   Otherwise test support extrema along candidate axes and refine
+   the direction in the difference of the two hulls. A strict gap
+   clears the pair. If needed, subdivide each profile into quarters
+   by its blossom and test the tighter hulls again. Report the pair
+   if the result is still unresolved.
+3. For either sign, rises of 3.1, 3.2, 3.4 and 4 mm passed.
+   Rises of 0, ±2.8, ±2.99, ±3 and ±3.01 mm were refused. Failure
+   to separate the hulls does not prove the surfaces intersect.
+4. At 3.4 mm rise and a 0.02 mm fitting target, native, reopened
+   and independent Open CASCADE volumes agree at 214.966257463 mm³.
+   An independent integral of circular area times centreline speed
+   gives 214.953847912 mm³ for the ideal pipe. Tightening the fit to
+   0.0025 mm yielded 214.953811416 mm³. Volume error need not fall
+   monotonically with a positional tolerance.
+
 ### Scope left open
 
 Gordon curves need compatible crossing parameters. Distinct weight
 functions increase the resulting degree. Generated caps must be
-planar. A folded or self-intersecting spine needs a separate global
-check. Sampled sweep refinement does not certify such a check.
+planar. The span check separates distinct intervals of the fitted
+sweep. It cannot exclude every fold inside a single interval or a
+self-crossing profile. The path fit uses sampled residuals.
 The workbench exposes scaled sections, spline sweeps and rectangular
-3 × 3 networks. Independently sketched
-section families, explicit guides, seam continuity and larger networks
+3 × 3 networks. Independently sketched section families, explicit
+guides, seam continuity and larger networks
 remain native controls.
 
 ### Replay evidence

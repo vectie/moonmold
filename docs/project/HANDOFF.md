@@ -2,6 +2,11 @@
 
 ## Exact geometry
 
+- The middle pole of a rational quadrant sits outside the circle.
+  An initial overlap between sweep hulls may be spurious. Restrict
+  the profile spans before rejecting a near pass and check both
+  signs of the rise on the overpass fixture.
+
 - Opening a sleeve deletes the selected end face. A drawing detail
   attached to `handle/start` should fail. Resolve the intended rim
   against the finished part, for example `hollow/start/handle/wall/0`.

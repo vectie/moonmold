@@ -4,6 +4,27 @@ fn geom_fixture(layers : Array[Section]) -> Geometry {
 }
 
 ///|
+test "sweep recovery preserves the failing station or pair of spans" {
+  assert_eq(
+    sweep_recovery(
+      "tube/handle: Sweep clearance unresolved between spans 7 and 21. Separate the path or reduce the profile",
+    ),
+    Some(
+      "无法确认扫掠第 7 段与第 21 段的间隙。请拉开两段路径或缩小截面。",
+    ),
+  )
+  assert_eq(
+    sweep_recovery(
+      "Sweep clearance unresolved at station 12. Reduce the profile or increase the bend radius",
+    ),
+    Some(
+      "扫掠在站位 12 附近无法确认间隙。请缩小截面或增大弯曲半径。",
+    ),
+  )
+  assert_eq(sweep_recovery("Stationary sweep path"), None)
+}
+
+///|
 test "directed sketch dimensions, arcs, cubic segments and selected rounds survive edits" {
   let s = new_section(1, New)
   let nodes = s.nodes

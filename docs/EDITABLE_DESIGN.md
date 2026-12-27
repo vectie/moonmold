@@ -204,7 +204,11 @@ offline without an AI service.
    For **Spline sweep**, use a [curved path](../fixtures/geometry/spine.design.json).
    Set **Twist °** and **End scale**. The first local section is
    perpendicular to the starting tangent. The curve passes through
-   the stations. For **Multi-section loft**, edit the
+   the stations. If the preview reports unresolved clearance at
+   a station, widen the bend. If it names two spans, separate those
+   parts of the path or reduce the profile. The span numbers refer
+   to the fitted curve and may change after an edit.
+   For **Multi-section loft**, edit the
    [three section example](../fixtures/geometry/stations.design.json).
    X and Y are scale factors about the sketch origin. Z is the height
    in mm. Keep the first at zero and raise each successive section.
