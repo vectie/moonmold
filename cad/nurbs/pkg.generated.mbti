@@ -49,7 +49,9 @@ pub struct Curve {
 pub fn Curve::at(Self, Double) -> Jet
 pub fn Curve::elevate(Self) -> Self raise
 pub fn Curve::insert(Self, Double) -> Self raise
+pub fn Curve::placed(Self, @solid.Frame) -> Self
 pub fn Curve::project(Self, @solid.Vec) -> Double
+pub fn Curve::spans(Self, Double, Double) -> Array[(Double, Double, Array[Pole])]
 pub fn Curve::split(Self, Double) -> (Self, Self) raise
 pub fn Curve::validate(Self) -> Unit raise
 

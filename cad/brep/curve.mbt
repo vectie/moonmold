@@ -21,6 +21,7 @@ pub(all) enum Curve {
   Arc(Vec, Vec, Vec, Double)
   Bezier(Vec, Vec, Vec, Vec)
   Trace(Array[Vec])
+  Rational(@nurbs.Curve, Double, Double)
 }
 
 ///|
@@ -56,6 +57,7 @@ fn span_parameter(poles : Array[Vec], t : Double) -> (Curve, Double) {
 pub fn Curve::at(c : Curve, t : Double) -> Vec {
   let s = 1.0 - t
   match c {
+    Rational(net, a, b) => net.at(a * (1 - t) + b * t).point
     Trace(poles) => {
       let (c, u) = span_parameter(poles, t)
       c.at(u)
@@ -76,6 +78,7 @@ pub fn Curve::at(c : Curve, t : Double) -> Vec {
 fn Curve::derivative(c : Curve, t : Double) -> Vec {
   let s = 1.0 - t
   match c {
+    Rational(net, a, b) => net.at(a + (b - a) * t).tangent.scale(b - a)
     Trace(poles) => {
       let (c, u) = span_parameter(poles, t)
       c.derivative(u).scale((poles.length() / 3).to_double())
@@ -99,6 +102,8 @@ fn Curve::trim(c : Curve, a : Double, b : Double) -> Curve {
   let q = c.at(b)
   let k = (b - a) / 3
   match c {
+    Rational(net, u, w) =>
+      Rational(net, u * (1 - a) + w * a, u * (1 - b) + w * b)
     Trace(poles) => {
       if a == 1 && b == 0 {
         return Trace(poles.rev())
@@ -148,6 +153,7 @@ pub fn Curve::reverse(c : Curve) -> Curve {
 ///|
 fn Curve::placed(c : Curve, f : Frame) -> Curve {
   match c {
+    Rational(net, a, b) => Rational(net.placed(f), a, b)
     Trace(poles) => Trace(poles.map(p => f.point(p)))
     Line(a, b) => Line(f.point(a), f.point(b))
     Arc(o, x, y, a) => Arc(f.point(o), f.direction(x), f.direction(y), a)

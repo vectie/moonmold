@@ -163,6 +163,7 @@ fn Curve::intervals(c : Curve) -> Int32 {
     Arc(_, _, _, a) => (a * 6).ceil().to_int().max(4)
     Bezier(_, _, _, _) => 16
     Trace(poles) => poles.length() / 3
+    Rational(net, _, _) => (net.poles.length() * 4).max(16)
   }
 }
 

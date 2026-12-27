@@ -41,6 +41,22 @@ fn Curve::extrema(c : Curve, d : Vec) -> Array[Double] {
     }
   }
   match c {
+    Rational(net, a, b) =>
+      for (u, w, poles) in net.spans(a, b) {
+        add(u)
+        let p = homogeneous_span(poles)
+        let x = Poly(p.coeff.map(q => q.dot(d)))
+        for
+          t in x
+          .diff()
+          .times(p.weight)
+          .plus(p.weight.diff().times(x).scale(-1))
+          .roots() {
+          if t > 0 && t < 1 {
+            add(u + t * (w - u))
+          }
+        }
+      }
     Trace(poles) => {
       let n = poles.length() / 3
       for i in 0..<n {
@@ -124,7 +140,7 @@ fn Curve::parameter(c : Curve, p : Vec) -> Double? {
       }
       return None
     }
-    Bezier(_, _, _, _) => {
+    Bezier(_, _, _, _) | Rational(_, _, _) => {
       let d = c.at(1).sub(c.at(0)).unit()
       let knots = c.extrema(d)
       let k = d.dot(p)

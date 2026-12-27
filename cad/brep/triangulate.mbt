@@ -148,6 +148,7 @@ fn Curve::divisions(c : Curve, density : Int32) -> Int32 {
       (a * density.to_double() / (2 * @math.PI) - 1.0e-9).ceil().to_int().max(2)
     Bezier(_, _, _, _) => density.max(12)
     Trace(_) => density.max(12)
+    Rational(net, _, _) => density.max(net.poles.length() * 2).max(12)
   }
 }
 

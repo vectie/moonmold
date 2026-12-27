@@ -1,9 +1,30 @@
 ///|
 // Expand child representations along their parent paths. Several assembly
 // slots may share the same definition. Only the occurrence carries a pose.
-fn Exchange::placements(db : Exchange) -> Map[Int32, Array[@solid.Frame]] raise {
+fn Exchange::placements(
+  db : Exchange,
+  graph : StepGraph,
+) -> Map[Int32, Array[@solid.Frame]] raise {
   let parents : Map[Int32, Array[(Int32, @solid.Frame)]] = Map([])
-  let definitions : Map[Int32, Int32] = Map([])
+  let definitions = graph.owners
+  // Resolve names before the links. Part 21 permits forward references.
+  let named = Map([])
+  for id, records in db.rows {
+    if records
+      is [
+        (
+          "ADVANCED_BREP_SHAPE_REPRESENTATION"
+          | "SHAPE_REPRESENTATION"
+          | "FACETED_BREP_SHAPE_REPRESENTATION",
+          [Text(name), _, _],
+        ),
+      ] &&
+      valid_id(name) &&
+      !named.contains(name) {
+      named[name] = true
+      graph.names[id] = name
+    }
+  }
   for id, parts in db.rows {
     for (kind, fields) in parts {
       match kind {
@@ -29,13 +50,22 @@ fn Exchange::placements(db : Exchange) -> Map[Int32, Array[@solid.Frame]] raise 
           guard fields is [t] &&
             parts.search_by(row => row.0 == "REPRESENTATION_RELATIONSHIP")
             is Some(i) &&
-            parts[i].1 is [_, _, Ref(child), Ref(parent)] &&
+            parts[i].1 is [Text(label), _, Ref(child), Ref(parent)] &&
             db.args(t, "ITEM_DEFINED_TRANSFORMATION") is [_, _, from, to] &&
             db.rows.contains(child) &&
             db.rows.contains(parent) else {
             fail("Unsupported STEP placement")
           }
           let pose = db.frame(to).then(db.frame(from).inverse())
+          let child_id = graph.product(child).id
+          let slots = graph.product(parent).slots
+          let key = if valid_id(label) && !slots.any(s => s.id == label) {
+            label
+          } else {
+            "slot" + id.to_string()
+          }
+          slots.push({ id: key, child: child_id, pose, })
+          graph.children[child] = true
           let links = parents.get(child).unwrap_or([])
           links.push((parent, pose))
           parents[child] = links

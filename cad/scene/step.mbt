@@ -77,6 +77,7 @@ fn Step::loop_bound(
 ///|
 fn Step::curve(s : Step, c : @brep.Curve) -> String {
   match c {
+    Rational(net, a, b) => s.rational_edge(net, a, b)
     Trace(poles) => {
       let controls = poles.map(p => s.point(p)).join(",")
       let n = poles.length() / 3
@@ -132,14 +133,7 @@ fn Step::support(s : Step, surface : @brep.Surface) -> String {
   }
   match surface {
     Spline(net) => s.tensor(net)
-    Plane(o, n) => {
-      let tangent = if n.x.abs() < 0.8 {
-        @solid.v(1, 0, 0)
-      } else {
-        @solid.v(0, 1, 0)
-      }
-      s.add("PLANE('',\{s.axis(o,n,n.cross(tangent).unit())})")
-    }
+    Plane(o, n) => s.add("PLANE('',\{axis(step_plane(o,n))})")
     Cylinder(f, r) =>
       s.add("CYLINDRICAL_SURFACE('',\{axis(f)},\{step_real(r)})")
     Cone(f, r, m) =>
@@ -159,8 +153,24 @@ fn Step::support(s : Step, surface : @brep.Surface) -> String {
 ///|
 fn Step::solids(s : Step, id : String, b : @brep.Body) -> Array[String] raise {
   let vertices = b.vertices.map(p => s.add("VERTEX_POINT('',\{s.point(p)})"))
+  let supports = b.faces.map(f => s.support(f.surface))
   let edges = b.edges.map(e => {
-    s.edge(vertices[e.start], vertices[e.end], s.curve(e.curve))
+    let curve = s.curve(e.curve)
+    let pcurves = []
+    if e.curve is Rational(net, a, end) {
+      for j in e.faces {
+        if b.faces[j].surface is Plane(o, n) {
+          let uv = s.rational_edge(net, a, end, plane=step_plane(o, n))
+          pcurves.push(s.pcurve(supports[j], uv))
+        }
+      }
+    }
+    let geometry = if pcurves.is_empty() {
+      curve
+    } else {
+      s.add("SURFACE_CURVE('',\{curve},(\{pcurves.join(",")}),.CURVE_3D.)")
+    }
+    s.edge(vertices[e.start], vertices[e.end], geometry)
   })
   fn shell(k : Int32, flip : Bool) -> String {
     let refs = b.shells[k].map(j => {
@@ -173,9 +183,7 @@ fn Step::solids(s : Step, id : String, b : @brep.Body) -> Array[String] raise {
         )
       })
       let sense = if face.positive != flip { ".T." } else { ".F." }
-      s.add(
-        "ADVANCED_FACE('',(\{bounds.join(",")}),\{s.support(face.surface)},\{sense})",
-      )
+      s.add("ADVANCED_FACE('',(\{bounds.join(",")}),\{supports[j]},\{sense})")
     })
     s.add("CLOSED_SHELL('',(\{refs.join(",")}))")
   }
@@ -202,6 +210,7 @@ fn Step::solids(s : Step, id : String, b : @brep.Body) -> Array[String] raise {
 fn encode_step(
   parts : Array[Component],
   bodies : Array[@brep.Body],
+  tree? : ProductTree,
 ) -> String raise {
   let s : Step = { rows: [], }
   let app = s.add("APPLICATION_CONTEXT('automotive design')")
@@ -227,11 +236,15 @@ fn encode_step(
   let geo = s.add(
     "(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((\{tol})) GLOBAL_UNIT_ASSIGNED_CONTEXT((\{mm},\{rad},\{sr})) REPRESENTATION_CONTEXT('','3D'))",
   )
-  let models = parts.mapi((i, p) => s.solids(p.id, bodies[i])).flatten()
-  let rep = s.add(
-    "ADVANCED_BREP_SHAPE_REPRESENTATION('',(\{models.join(",")}),\{geo})",
-  )
-  ignore(s.add("SHAPE_DEFINITION_REPRESENTATION(\{shape},\{rep})"))
+  if tree is Some(assembly) {
+    s.structure(assembly, context, view, def, shape, geo)
+  } else {
+    let models = parts.mapi((i, p) => s.solids(p.id, bodies[i])).flatten()
+    let rep = s.add(
+      "ADVANCED_BREP_SHAPE_REPRESENTATION('',(\{models.join(",")}),\{geo})",
+    )
+    ignore(s.add("SHAPE_DEFINITION_REPRESENTATION(\{shape},\{rep})"))
+  }
   [
     "ISO-10303-21;",
     "HEADER;",

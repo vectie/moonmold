@@ -267,3 +267,55 @@ workbench authoring and linked assembly references. The solver reports
 local degrees of freedom at the selected seed. It does not enumerate
 all solution branches. The independent checks above cover three
 configurations of one part, leaving wider differential testing open.
+
+## v35 exchange record
+
+### Rational trims
+
+Read open, clamped STEP B-splines, including complex instances with
+positive rational weights. Preserve the homogeneous curve and directed
+trim interval. Restrict a span by evaluating the blossom at its two
+limits. Reversal changes the order of spans and poles. Use the same
+knot breaks for support samples and quadrature. Convert homogeneous
+Bernstein coefficients to polynomials for stationary points and
+intersections with implicit surfaces. Existing cubic intersection
+traces retain their established representation.
+
+For a rational edge incident on a plane, the local coordinates of
+the control points give an exact parameter-space curve. Write it on
+the same STEP support as the face. Check the lifted p-curve against
+samples on the 3D edge when reopening. A changed planar p-curve must
+fail the test. The analytical test covers an interior tangency, two
+crossings on a reversed subinterval, unequal knot intervals and a
+nonuniform rational cylinder. Its radius is 5 mm and height 6 mm.
+The expected volume is 150π mm³. MoonMold measures 471.2388980341.
+Open CASCADE reopens one valid root at 471.2388980385.
+
+### Shared parts
+
+1. Run the native CLI with
+   `import-step fixtures/geometry/plate-pair.stp plates`. The normal
+   occurrence scene stays editable. For a placed assembly the same
+   import adds `plates/assembly.json`, a product tree with local parts,
+   named child slots and relative rigid frames in mm.
+2. Edit the definition once or change a slot frame. Call
+   `@scene.assembly_scene` to expand a tree or run
+   `exchange-assembly plates/assembly.json revision` to retain the tree
+   alongside the expanded scene and STEP output. Resolve every
+   definition before export. Refuse cycles and unreachable products.
+3. The Open CASCADE pair has two positions 14 mm apart. Re-export one
+   local plate definition and two assembly relationships. Independent
+   readback yielded one valid root at 13796.8142105108 mm³, agreeing
+   with twice the 6 mm plate volume less the two 8 mm bores. A second
+   test places a two-pin subassembly twice, rotating one parent by 90°.
+   A shared height edit changes all four volumes from 48 to 64 mm³.
+
+### Remaining exchange limits
+
+The p-curve check is sampled. Curved supports, general periodic splines
+and alternative STEP placement encodings need separate coverage.
+Geometry and placement survive the product-tree path. Material
+catalogues, display styling and arbitrary product metadata are outside
+that contract. Imported solids have the existing direct face operations.
+The coverage above leaves repair of inconsistent geometry and a larger
+external AP203/214/242 corpus open.

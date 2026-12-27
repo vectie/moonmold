@@ -121,38 +121,6 @@ fn Exchange::frame(db : Exchange, link : Field) -> @solid.Frame raise {
 }
 
 ///|
-fn Exchange::spline(db : Exchange, link : Field) -> @brep.Curve raise {
-  guard db.args(link, "B_SPLINE_CURVE_WITH_KNOTS")
-    is [
-      _,
-      degree,
-      Group(controls),
-      _,
-      Atom(".F."),
-      _,
-      Group(mult),
-      Group(knots),
-      _,
-    ] &&
-    degree.real() == 3 &&
-    mult.length() >= 2 &&
-    mult.length() == knots.length() &&
-    controls.length() == 3 * (knots.length() - 1) + 1 else {
-    fail("Expected a clamped cubic STEP curve")
-  }
-  for i, k in mult {
-    guard k.real() == (if i == 0 || i == mult.length() - 1 { 4.0 } else { 3.0 }) &&
-      (i == 0 || knots[i].real() > knots[i - 1].real()) else {
-      fail("Unsupported STEP knots")
-    }
-  }
-  match controls.map(p => db.point(p)) {
-    [a, b, c, d] => Bezier(a, b, c, d)
-    path => Trace(path)
-  }
-}
-
-///|
 fn Exchange::support(db : Exchange, link : Field) -> @brep.Surface raise {
   if db.rows.get(link.id()) is Some(records) &&
     records.any(r => r.0 == "B_SPLINE_SURFACE_WITH_KNOTS") {
@@ -184,11 +152,11 @@ fn Exchange::curve(
   a : @solid.Vec,
   b : @solid.Vec,
 ) -> @brep.Curve raise {
-  let basis = match db.record(link) {
+  let basis = match db.curve_record(link) {
     ("SURFACE_CURVE", [_, c, _, _]) | ("SEAM_CURVE", [_, c, _, _]) => c
     _ => link
   }
-  let c : @brep.Curve = match db.record(basis) {
+  let c : @brep.Curve = match db.curve_record(basis) {
     ("LINE", [_, p, v]) => {
       let o = db.point(p)
       let d = db.vector(v)
@@ -217,12 +185,25 @@ fn Exchange::curve(
       let x = f.x.scale(u * @math.cos(t)).add(f.y.scale(v * @math.sin(t)))
       Arc(f.origin, x, y, if delta <= 0 { delta + 2 * @math.PI } else { delta })
     }
-    ("B_SPLINE_CURVE_WITH_KNOTS", _) => db.spline(basis)
+    ("B_SPLINE_CURVE_WITH_KNOTS", _) => {
+      let full = db.spline(basis)
+      if a.sub(full.at(0)).length() < 1.0e-7 &&
+        b.sub(full.at(1)).length() < 1.0e-7 {
+        full
+      } else {
+        let net = db.edge_spline(basis)
+        let u = net.project(a)
+        let v = net.project(b)
+        guard u < v else { fail("Invalid STEP spline orientation") }
+        Rational(net, u, v)
+      }
+    }
     (kind, _) =>
       fail("Unsupported STEP curve #" + basis.id().to_string() + " " + kind)
   }
   guard a.sub(c.at(0)).length() < 1.0e-7 && b.sub(c.at(1)).length() < 1.0e-7 else {
     fail("Invalid STEP curve endpoints")
   }
+  db.check_plane_curves(link, c)
   c
 }

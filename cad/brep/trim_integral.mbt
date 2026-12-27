@@ -142,19 +142,9 @@ fn Integral::trimmed(
       fail("Inverted spline trim")
     }
     for c in wire {
-      let n = match c {
-        Trace(poles) => poles.length() / 3
-        _ => 1
-      }
-      for j in 0..<n {
-        area += integrate(
-          c,
-          j.to_double() / n.to_double(),
-          1 / n.to_double(),
-          0,
-          1,
-          0,
-        )
+      let stops = c.partitions(1)
+      for j in 1..<stops.length() {
+        area += integrate(c, stops[j - 1], stops[j] - stops[j - 1], 0, 1, 0)
       }
     }
   }

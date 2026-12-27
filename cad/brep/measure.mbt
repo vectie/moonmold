@@ -179,15 +179,18 @@ fn Body::integrate(
           Arc(_, _, _, angle) => (angle.abs() * 2).ceil().to_int().max(1)
           Bezier(_, _, _, _) => 12
           Trace(poles) => poles.length() / 3
+          Rational(_, _, _) => 1
         }
-        for j in 0..<count {
+        let stops = c.partitions(count)
+        for j in 1..<stops.length() {
+          let width = stops[j] - stops[j - 1]
           for node in gl8 {
-            let t = (j.to_double() + node.0) / count.to_double()
+            let t = stops[j - 1] + width * node.0
             a += acc.strip(
               face.surface,
               c.at(t),
               c.derivative(t),
-              node.1 / count.to_double(),
+              node.1 * width,
             )
           }
         }

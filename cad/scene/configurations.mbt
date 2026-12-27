@@ -175,7 +175,7 @@ fn Configuration::instantiate(
 /// }
 /// ```
 pub fn configure(text : String) -> Json raise {
-  let raw = @json.parse(text)
+  let raw = @json.parse(text, reject_duplicate_keys=true)
   let table : Table = @json.from_json(raw)
   guard raw == Json(table) &&
     table.schema == "vectie.moonmold.configurations.v1" &&

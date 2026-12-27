@@ -99,7 +99,8 @@ fn vertical(side : Side, lo : Double, hi : Double) -> Patch {
     Line(a, b) => (Surface::Plane(a, b.sub(a).cross(z).unit()), true)
     Arc(o, x, y, _) =>
       (Cylinder(axis(o, x.unit(), z), x.length()), x.cross(y).z > 0)
-    Bezier(_, _, _, _) | Trace(_) => (Extrusion(low, z), true)
+    Bezier(_, _, _, _) | Trace(_) | Rational(_, _, _) =>
+      (Extrusion(low, z), true)
   }
   {
     sources: side.sources,

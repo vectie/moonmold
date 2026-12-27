@@ -12,6 +12,18 @@ pub(all) struct InputFace {
 ///|
 fn Curve::valid_input(c : Curve) -> Bool {
   match c {
+    Rational(net, a, b) =>
+      try {
+        net.validate()
+        a >= 0 &&
+        a <= 1 &&
+        b >= 0 &&
+        b <= 1 &&
+        a != b &&
+        !near(c.at(0), c.at(1))
+      } catch {
+        _ => false
+      }
     Line(a, b) => !near(a, b)
     Arc(_, x, y, t) =>
       t > 0 && t <= 2 * @math.PI && x.cross(y).length() > EPS * EPS

@@ -179,13 +179,10 @@ fn stitch(patches : Array[Patch]) -> Body raise {
         guard near(c.at(1), wire[(j + 1) % wire.length()].at(0)) else {
           fail("Open wire")
         }
-        let spans = match c {
-          Trace(poles) => poles.length() / 3
-          _ => 1
-        }
-        for k in 0..<spans {
+        let stops = c.partitions(1)
+        for k in 1..<stops.length() {
           guard [0.0, 0.25, 0.5, 0.75, 1.0].all(t => {
-            patch.surface.on(c.at((k.to_double() + t) / spans.to_double()))
+            patch.surface.on(c.at(stops[k - 1] * (1 - t) + stops[k] * t))
           }) else {
             fail("Edge off support surface")
           }

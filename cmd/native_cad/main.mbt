@@ -47,7 +47,7 @@ async fn main {
   }
   guard args is [_, command, input, output] else {
     fail(
-      "usage: moonmold-native-cad version | factory-version | factory JOB OUTPUT_DIR | scene-version | scene REQUEST OUTPUT_DIR | configure TABLE OUTPUT.json | history BEFORE AFTER OUTPUT.json | import-step INPUT.step OUTPUT_DIR | exchange REQUEST OUTPUT_DIR | batch REQUEST OUTPUT_DIR | verify REQUEST OUTPUT_DIR | verify-editable REQUEST OUTPUT_DIR | preview INPUT OUTPUT.json | recipe INPUT OUTPUT.3mf",
+      "usage: moonmold-native-cad version | factory-version | factory JOB OUTPUT_DIR | scene-version | scene REQUEST OUTPUT_DIR | configure TABLE OUTPUT.json | history BEFORE AFTER OUTPUT.json | import-step INPUT.step OUTPUT_DIR | exchange-assembly TREE OUTPUT_DIR | exchange REQUEST OUTPUT_DIR | batch REQUEST OUTPUT_DIR | verify REQUEST OUTPUT_DIR | verify-editable REQUEST OUTPUT_DIR | preview INPUT OUTPUT.json | recipe INPUT OUTPUT.3mf",
     )
   }
   match command {
@@ -60,6 +60,7 @@ async fn main {
     }
     "factory" => @scene.export_factory(input, output)
     "exchange" => @scene.export_exchange(input, output)
+    "exchange-assembly" => @scene.export_assembly(input, output)
     "import-step" => @scene.import_step_file(input, output)
     "scene" => @scene.export_scene(input, output)
     "batch" => @batch.build(input, output)

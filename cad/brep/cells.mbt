@@ -88,7 +88,7 @@ fn Curve::departure(c : Curve) -> (Double, Double) raise {
       }
     Bezier(a, b, p, _) =>
       v0.cross(p.sub(b.scale(2)).add(a)).z * 6 / (v0.dot(v0) * v0.length())
-    Trace(_) => fail("Unsupported sketch curve")
+    Trace(_) | Rational(_, _, _) => fail("Unsupported sketch curve")
   }
   let a = @math.atan2(t.y, t.x)
   (a, k)
@@ -121,7 +121,7 @@ pub fn sketch_cells(input : Array[(String, Curve)]) -> Array[Cell] raise {
     guard !key.is_empty() &&
       !key.contains(",") &&
       !keys.contains(key) &&
-      !(c is Trace(_)) &&
+      !(c is (Trace(_) | Rational(_, _, _))) &&
       !near(c.at(0), c.at(1)) &&
       [0.0, 0.25, 0.75, 1.0].all(t => c.at(t).z.abs() < EPS) else {
       fail("Invalid sketch curve")

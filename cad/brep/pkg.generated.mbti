@@ -131,6 +131,7 @@ pub(all) enum Curve {
   Arc(@solid.Vec, @solid.Vec, @solid.Vec, Double)
   Bezier(@solid.Vec, @solid.Vec, @solid.Vec, @solid.Vec)
   Trace(Array[@solid.Vec])
+  Rational(@nurbs.Curve, Double, Double)
 }
 pub fn Curve::at(Self, Double) -> @solid.Vec
 pub fn Curve::reverse(Self) -> Self

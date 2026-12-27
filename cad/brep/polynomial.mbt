@@ -139,6 +139,15 @@ fn Curve::pierce(c : Curve, s : Surface) -> Array[Double] raise {
     return c.spline_hits(net)
   }
   match c {
+    Rational(net, a, b) => {
+      let out = []
+      for (u, w, poles) in net.spans(a, b) {
+        for t in s.implicit(homogeneous_span(poles)).roots() {
+          out.push(u + t * (w - u))
+        }
+      }
+      out
+    }
     Trace(poles) => {
       let ts = []
       let n = poles.length() / 3

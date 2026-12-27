@@ -99,9 +99,12 @@ fn Exchange::shell(
 }
 
 ///|
-fn Exchange::components(db : Exchange) -> Array[Component] raise {
+fn Exchange::components(
+  db : Exchange,
+  graph~ : StepGraph = StepGraph::new(),
+) -> Array[Component] raise {
   db.units()
-  let placed = db.placements()
+  let placed = db.placements(graph)
   let objects = []
   let names = Map([])
   for id, parts in db.rows {
@@ -129,6 +132,22 @@ fn Exchange::components(db : Exchange) -> Array[Component] raise {
           ignore(body.mesh())
           guard placed.is_empty() || placed.contains(id) else {
             fail("Unplaced STEP solid")
+          }
+          if !placed.is_empty() {
+            let local_parts = graph.product(graph.owners[id]).parts
+            let part_id = if valid_id(label) &&
+              !local_parts.any(o => o.id == label) {
+              label
+            } else {
+              "part" + id.to_string()
+            }
+            local_parts.push({
+              id: part_id,
+              material: "unspecified",
+              rgb: 0x79a5ad,
+              presentation_only: false,
+              shape: Imported(faces),
+            })
           }
           for pose in placed.get(id).unwrap_or([@solid.identity()]) {
             let mut key = if valid_id(label) {
@@ -182,13 +201,12 @@ fn Exchange::components(db : Exchange) -> Array[Component] raise {
 }
 
 ///|
-/// Parse a Part 21 exchange into editable analytic scene operands in mm.
-pub fn import_step(text : String) -> Json raise {
-  let scene : Scene = {
+fn step_scene(objects : Array[Component]) -> Scene {
+  {
     schema: "vectie.moonmold.native-scene.v3",
     units: "mm",
     coordinate_frame: "z-up-right-handed",
-    objects: read_exchange(text).components(),
+    objects,
     views: [
       {
         name: "iso",
@@ -200,7 +218,12 @@ pub fn import_step(text : String) -> Json raise {
       },
     ],
   }
-  let value = Json(scene)
+}
+
+///|
+/// Parse a Part 21 exchange into editable analytic scene operands in mm.
+pub fn import_step(text : String) -> Json raise {
+  let value = Json(step_scene(read_exchange(text).components()))
   ignore(decode_scene(value.stringify()))
   value
 }
@@ -209,6 +232,12 @@ pub fn import_step(text : String) -> Json raise {
 /// Load STEP into a native scene directory, preserving the original text.
 pub fn import_step_file(input : String, output : String) -> Unit raise {
   let source = @fs.read_file_to_string(input)
-  write_scene(import_step(source).stringify(), output)
+  let graph = StepGraph::new()
+  let parts = read_exchange(source).components(graph~)
+  let tree = if graph.products.is_empty() { None } else { Some(graph.tree()) }
+  write_scene(Json(step_scene(parts)).stringify(), output)
+  if tree is Some(t) {
+    @fs.write_string_to_file(output + "/assembly.json", Json(t).stringify())
+  }
   @fs.write_string_to_file(output + "/source.step", source)
 }

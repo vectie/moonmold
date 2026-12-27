@@ -95,6 +95,7 @@ pub fn Body::project_face(
         }
         Bezier(a, p, q, z) => Bezier(flat(a), flat(p), flat(q), flat(z))
         Trace(_) => fail("Fitted intersection traces cannot drive an extrusion")
+        Rational(_, _, _) => fail("Project a planar sketch profile")
       }
       row.push((edge, curve))
     }

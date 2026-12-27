@@ -30,7 +30,7 @@ fn profile_sides(
   guard profile.length() >= 2 && profile.length() <= 512 else {
     fail("Invalid profile size")
   }
-  if profile.any(entry => entry.1 is Trace(_)) {
+  if profile.any(entry => entry.1 is (Trace(_) | Rational(_, _, _))) {
     fail("Intersection traces cannot be authored")
   }
   let sides : Array[Side] = []

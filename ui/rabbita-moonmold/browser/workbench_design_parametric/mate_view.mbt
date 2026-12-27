@@ -214,6 +214,7 @@ fn draw_mate(
           Arc(_, _, _, angle) => (angle * 10).ceil().to_int().max(2)
           Bezier(_, _, _, _) => 24
           Trace(poles) => poles.length().min(128)
+          Rational(net, _, _) => (net.poles.length() * 4).clamp(min=24, max=128)
         }
         paths.push(
           (
