@@ -98,8 +98,12 @@ fn SolidPair::detail(pair : SolidPair) -> String {
 }
 
 ///|
-fn solid_report(parts : Array[Component]) -> String {
-  let pairs = SolidQuery::new().pairs(parts, None)
+fn SolidQuery::solid_report(
+  query : SolidQuery,
+  parts : Array[Component],
+  preview~ : Bool,
+) -> String {
+  let pairs = query.pairs(parts, None)
   if pairs.is_empty() {
     return l(
       "Add another part to measure clearance.", "请添加另一个零件以测量间隙。",
@@ -116,7 +120,11 @@ fn solid_report(parts : Array[Component]) -> String {
     }
     rank(a).compare(rank(b))
   })
-  l("Current pose · world coordinates", "当前姿态 · 世界坐标") +
+  (if preview {
+    l("Mate preview · world coordinates", "配合预览 · 世界坐标")
+  } else {
+    l("Current pose · world coordinates", "当前姿态 · 世界坐标")
+  }) +
   "\n" +
   pairs.map(p => p.detail()).join("\n")
 }

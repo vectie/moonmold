@@ -4,6 +4,10 @@
 
 [English](README.md)
 
+打开[共享草图连杆](fixtures/geometry/shared-link.design.json)，在 **变更 → g1** 修改孔距，观察两个下游特征一起重建。打开[三边圆角](fixtures/geometry/corner.design.json)，在 **编辑轮廓** 修改半径或改为倒角。
+
+**打开设计** 支持 [STEP 带孔板](fixtures/geometry/plate.step)。选择孔壁，将孔径从 8 mm 改为 10 mm，保存设计即可保留原始 STEP 和修改记录。打开[双板装配](fixtures/geometry/plate-pair.stp)，通过 **配合 → 实体检查** 测量两板之间的 8 mm 间隙。详见[建模路线与验证记录](docs/project/MODELING_ROADMAP.md)。
+
 > **领域包 · 数字模型早期 Alpha 版本。** 完整的能力边界、表达真实性、原生 CAD 证据、权限上限及发布门禁，请先阅读 [产品契约](docs/PRODUCT_CONTRACT.md)。
 
 MoonMold 是可独立安装的 MoonSuite 领域包，将受控的空间意图、参考几何及约束条件转化为可编辑的数字模型，同时附上针对特定表达形态的校验证据。它可以产出制造候选件，但绝不宣称结构安全或物理可用，也不具备触发任何物理动作的权限。

@@ -8,6 +8,34 @@ async fn check_step(
   wait(() => call(page, "goto", [v(url)])) |> ignore
   let input = locate(page, "#layout-file")
   let studio = locate(page, "dialog.design:not(.ft)")
+  wait(() => {
+    call(input, "setInputFiles", [v("fixtures/geometry/plate-pair.stp")])
+  })
+  |> ignore
+  wait(() => call(locate(studio, "[data-instance=i2]"), "click", [])) |> ignore
+  click(studio, if small { "配合" } else { "Mates" })
+  let panel = locate(page, "dialog.mate-editor")
+  let check = if small { "实体检查" } else { "Check solids" }
+  let kind = if small { "配合类型" } else { "Mate type" }
+  click(panel, check)
+  ready(locate(panel, ".mate-check:has-text('8 mm')"))
+  shot(page, root + (if small { "/step-pair-touch" } else { "/step-pair" }))
+  choose(panel, kind, "fixed")
+  assert_true(
+    @host.number(
+      wait(() => call(locate(panel, ".mate-check:empty"), "count", [])),
+    ) ==
+    1,
+  )
+  click(panel, check)
+  ready(locate(panel, ".mate-check:has-text('6898.407')"))
+  choose(panel, kind, "current")
+  click(panel, check)
+  ready(locate(panel, ".mate-check:has-text('8 mm')"))
+  click(panel, if small { "取消" } else { "Cancel" })
+  click(studio, if small { "返回" } else { "Back" })
+  wait(() => call(studio, "waitFor", [obj([("state", v("detached"))])]))
+  |> ignore
   let picker = locate(page, "dialog.topo")
   let edit = locate(page, "dialog.geo")
   let path = "fixtures/geometry/plate.step"

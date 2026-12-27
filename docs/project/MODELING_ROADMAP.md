@@ -155,3 +155,31 @@ also cover rotation, unit scaling, unsupported surfaces and malformed input.
 The supported subset is listed in [Native scene](../NATIVE_SCENE.md#step-input).
 Feature history starts at the imported boundary. Original mates, sketches,
 material specifications and source CAD feature trees are not inferred.
+
+## What to prioritize after v21
+
+The comparison is against the MoonBit port. Its [feature inventory](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/README.md#L292-L301)
+includes a broader range of surface operations and sheet-metal tools.
+Its [STEP reader](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/README.md#L111)
+covers multiple application protocols. Its [known limitations](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/README.md#L385-L444)
+include interrupted rounds and motion. These are author reports. The
+MoonMold measurements above were run here.
+
+1. **Make changes survive topology changes.** A moved hole can split
+   a face and invalidate a downstream round and mate at once. Show
+   the first ambiguous reference, the affected consumers and a local
+   replacement preview. Test mixed radii, a bore approaching a fillet,
+   recovery, undo and reopen. A plausible but wrong reattachment fails.
+2. **Extend actual surface coverage.** A common rational spline surface
+   representation would support imported shapes, local pole editing and
+   further blends. Start with independent trimmed surfaces and compare
+   bounds, volume, normals and seam continuity across STEP round trips.
+   Test trimming, stitching and thickening before specialist commands.
+3. **Find the first contact along a movement.** A small obstacle can
+   fit between the current 13 samples. Test a collision entirely between
+   two sample poses, with witnesses at the first contact. Retain an
+   unresolved interval whenever separation cannot be established.
+4. **Build specialist workflows against real parts.** Start with one
+   bent bracket. Require the hole location and developed length to
+   survive a thickness edit, folding and unfolding before expanding
+   into a larger sheet-metal toolset.

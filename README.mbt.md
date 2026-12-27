@@ -18,6 +18,14 @@ face, edge or vertex and attach a profile or mate. Resize the plate in
 [this example](fixtures/geometry/topology.design.json) to see the boss follow
 the centre of its top face.
 
+Try the [five modeling workflows](docs/project/MODELING_ROADMAP.md).
+Open the [shared sketch](fixtures/geometry/shared-link.design.json)
+and select **Changes → g1** to revise its two consumers. Pick edges
+to [round a corner](fixtures/geometry/corner.design.json). Open a
+[STEP plate](fixtures/geometry/plate.step) to change the bore diameter
+or load the [pair](fixtures/geometry/plate-pair.stp) and use
+**Mates → Check solids** to measure the 8 mm gap.
+
 Try the [shaft and plate](fixtures/geometry/shaft.design.json). Change
 the shaft diameter from 8 to 10 mm and the hole grows to 10.2 mm. Move
 the shaft and the hole follows. [Relations](docs/EDITABLE_DESIGN.md#link-a-feature-to-geometry)

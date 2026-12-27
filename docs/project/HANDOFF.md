@@ -37,6 +37,12 @@
 
 ## Solid clearance
 
+- An unconnected pair at its imported locations can have a positive
+  gap while a proposed rigid mate aligns both origins. Check the actual
+  placements before solving any new mate. The plate pair trial must
+  switch from an 8 mm gap to 6898.407 mm³ interference and back,
+  without applying a revision.
+
 - [Implementation and evidence](MODELING_ROADMAP.md#2-solid-clearance).
   Use the regenerated local shape for each occurrence before placement.
   A motion sample can change a driven dimension. Caching by id alone

@@ -285,7 +285,12 @@ amber point marks its selected datum.
 1. Drag horizontally in the diagram or enter **Position**. The tray
    turns about the shaft from 20° to 75°. Its lower lip follows.
    A numeric entry outside that interval stops preview.
-2. Choose **Check solids** to compare every pair at the current pose.
+2. Choose **Check solids** to compare every pair. **Current pose**
+   measures the applied placements. A mate preview measures the
+   proposed placements. Unconnected parts in a multi-part assembly
+   open at their current positions. Try the [plate pair](../fixtures/geometry/plate-pair.stp)
+   to see an 8 mm gap, then choose **Rigid** to preview coincident
+   origins. Return to **Current pose** to inspect the gap again.
    For a gap, the two points are nearest witnesses in world mm. A
    contact has a common point. For interference, inspect the shared
    volume in mm³ and a point in the overlap. **Unresolved** means the
@@ -293,7 +298,8 @@ amber point marks its selected datum.
    the report. **Check range** compares moving parts to stationary parts
    at 13 positions, including both limits. The stand has 104 pair checks
    with a minimum positive gap of 0.5 mm. Motion between samples can
-   still cause interference. The diagram continues to show stock boxes.
+   still cause interference. The diagram shows stock boxes or, for
+   imported parts without stock, available boundary edges.
 3. **Preview mate** rebuilds the native parts. Compare **Before** and
    **Candidate**, then **Apply revision** or **Cancel**.
 4. Select the base `box-1`, resize +X from 89 to 114 mm and review the

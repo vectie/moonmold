@@ -167,6 +167,7 @@ fn draw_mate(
   parts : Array[Component],
   id : String,
   pivot : Pose?,
+  query : SolidQuery,
 ) -> Unit {
   let w = scalar(canvas, "clientWidth")
   let h = scalar(canvas, "clientHeight")
@@ -195,8 +196,26 @@ fn draw_mate(
     vec(x, y, q.dot(front))
   }
   let faces : Array[StockFace] = []
+  let paths : Array[(Bool, Array[V3])] = []
   for c in parts {
     if c.tree is None {
+      let body = query.world(c) catch { _ => continue }
+      for e in body.edges {
+        let n = match e.curve {
+          Line(_, _) => 1
+          Arc(_, _, _, angle) => (angle * 10).ceil().to_int().max(2)
+          Bezier(_, _, _, _) => 24
+          Trace(poles) => poles.length().min(128)
+        }
+        paths.push(
+          (
+            c.id == id,
+            Array::makei(n + 1, i => {
+              project(local_vec(e.curve.at(i.to_double() / n.to_double())))
+            }),
+          ),
+        )
+      }
       continue
     }
     let e = c.extent().times(0.5)
@@ -258,6 +277,18 @@ fn draw_mate(
     )
     set(ctx, "strokeStyle", v(if f.selected { "#b5f4d9" } else { "#8aabba" }))
     call_void(ctx, "fill", [])
+    call_void(ctx, "stroke", [])
+  }
+  for (selected, points) in paths {
+    call_void(ctx, "beginPath", [])
+    for i, q in points {
+      call_void(ctx, if i == 0 { "moveTo" } else { "lineTo" }, [
+        v(x(q)),
+        v(y(q)),
+      ])
+    }
+    set(ctx, "strokeStyle", v(if selected { "#9ce9d1" } else { "#84a7c4" }))
+    set(ctx, "lineWidth", v(if selected { 1.6 } else { 1.0 }))
     call_void(ctx, "stroke", [])
   }
   if mark is Some(o) {

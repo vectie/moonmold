@@ -229,20 +229,20 @@ fn mate_editor(
     "ariaLabel",
     v(
       l(
-        "Stock positions. Drag horizontally to change joint position.", "基体位置，左右拖动调整关节位置。",
+        "Part positions. Drag horizontally to change joint position.", "零件位置，左右拖动调整关节位置。",
       ),
     ),
   )
   let status = el(view, "output", "", "ft-evidence")
   set(status, "role", v("status"))
   let hint = el(view, "small", "", "")
+  let query = SolidQuery::new()
   if parts.any(c => c.tree is None) {
     el(
       view,
       "small",
       l(
-        "The box view omits parts without stock. The solid check includes them.",
-        "无基体的零件未绘制在包围盒视图中，仍参与实体检查。",
+        "Parts without stock use available boundary edges.", "无基体的零件以可用的实体边线显示。",
       ),
       "",
     )
@@ -251,18 +251,21 @@ fn mate_editor(
   let form = el(body, "div", "", "assembly-form")
   let top = el(form, "div", "", "mate-pair")
   let options = mate_options()
+  if parts.length() > 1 {
+    options.insert(0, ("current", l("Current pose", "当前姿态")))
+  }
   let kind = choice(
     top,
     l("Mate type", "配合类型"),
     if choices.is_empty() {
-      [options[0]]
+      options.filter(entry => entry.0 is ("ground" | "current"))
     } else {
       options
     },
     match previous {
       Some(Attach(m)) => m.joint.code()
       Some(Ground) => "ground"
-      _ => if choices.is_empty() { "ground" } else { "fixed" }
+      _ => if parts.length() == 1 { "ground" } else { "current" }
     },
   )
   let parent = choice(
@@ -298,6 +301,39 @@ fn mate_editor(
     call_void(fields, "replaceChildren", [])
     set(result, "textContent", v(""))
     let k = value(kind)
+    set(apply, "hidden", v(k == "current"))
+    if k == "current" {
+      // Inspection must never propose aligning two unconnected origins.
+      set(parent, "disabled", v(true))
+      set(check, "hidden", v(true))
+      set(apply, "onclick", undef())
+      set(canvas, "onpointerdown", undef())
+      set(measure, "disabled", v(false))
+      set(status, "textContent", v(l("Current pose", "当前姿态")))
+      set(
+        hint,
+        "textContent",
+        v(
+          l(
+            "Choose a mate type to preview a different pose.", "选择配合类型可预览其他姿态。",
+          ),
+        ),
+      )
+      draw_mate(canvas, parts, id, None, query)
+      set(
+        measure,
+        "onclick",
+        v(fn() {
+          set(
+            result,
+            "textContent",
+            v(query.solid_report(parts, preview=false)),
+          )
+          set(dlg, "scrollTop", v(0))
+        }),
+      )
+      return
+    }
     let ground = k == "ground"
     let moving = k == "revolute" || k == "slider"
     let rotary = k == "revolute"
@@ -521,7 +557,7 @@ fn mate_editor(
         } else {
           None
         }
-        draw_mate(canvas, solved, id, pivot)
+        draw_mate(canvas, solved, id, pivot, query)
         let size = if a.placement is Attach({ size: Follow(_, _, _, _), .. }) &&
           solved[i].tree is Some(t) {
           " · " + dims(t.base) + " mm"
@@ -597,8 +633,9 @@ fn mate_editor(
       measure,
       "onclick",
       v(fn() {
-        let answer = solid_report(
+        let answer = query.solid_report(
           resolve_mates(parts, change_mate(mates, read())),
+          preview=true,
         ) catch {
           e => message(e)
         }
