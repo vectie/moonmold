@@ -58,7 +58,7 @@ Three other differences guide the ordering.
   reports 20,561 edits across 8,325 designs against a separate
   application. The authors report 19,888 matches and 57 differences
   without a warning. These are their results across two builds.
-  Our eighteen-scene exchange set, three external AP203 inputs and
+  Our twenty-scene exchange set, three external AP203 inputs and
   84 controlled section edits address narrower questions. Add
   independent multi-step revisions, including failures, before
   drawing a general conclusion from successful transfers.
@@ -75,7 +75,7 @@ Three other differences guide the ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. Paired checks cover local folds, crossing walls, cap penetration, closed Booleans on two folded projections and retrimming intersecting offset roofs. | Resolve offset junctions with mixed convex and concave joins. Check a grazing contact and a small isolated loop through a dimension change. |
+| 1 | Preserve a valid solid on edit. Paired checks cover local folds, crossing walls, cap penetration, closed Booleans on two folded projections and retrimming offset roofs with both a valley and a ridge. | Check two curved wings, a grazing contact and a small isolated loop through a dimension change. |
 | 2 | Keep design intent editable. Workbench users can change network heights, link profiles, move a guide, inspect sampled seam gaps and normal angles and carry independent profiles and guides along a curved path. | Pick neighbouring faces to impose and check derivative conditions. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
@@ -460,10 +460,86 @@ global separation. The curved cell path requires a transverse chart
 and planar limits. Continuation can fail on a fold or a nonpositive
 weight. Two-end sleeves with curved walls require smooth wall joins.
 The multi-roof solver needs a common transverse direction and a
-consistent choice of upper or lower envelope. Mixed convex and concave
-ridges, tangent joins, overhangs and global self-intersection
-isolation remain open. The workbench offers one
+consistent nesting of upper and lower envelopes. For mixed joins
+each pair must have a known relationship. Gaps in that adjacency,
+tangent joins, overhangs and global self-intersection isolation
+remain open. The workbench offers one
 opening or a pair of spline ends. Larger sets use the native contract.
+
+### A valley and a ridge at the same junction
+
+1. **Recover the order.** The [mixed stock](../../fixtures/geometry/mixed.step)
+   has three spline supports meeting at (0,0,8) mm. The previous
+   single choice of upper or lower envelope refused it. Record
+   the crease direction for each pair from its oriented edge.
+   Combine two supports when they have identical relationships
+   to every other branch. Repeat to obtain a tree of minima and
+   maxima. Refuse incomplete pair information or a tree that
+   [cannot be reduced](../../cad/brep/offset_order_wbtest.mbt).
+2. **Retrim.** Offset and intersect the underlying surfaces. Retain
+   a ridge only when both of its faces contribute to the final
+   height. Use the local pair's turn for its winding. A buried
+   intersection can have one contributing face and the correct
+   height. Reject it. Preserve the uniform rule when all turns agree.
+3. **Measure.** The [native case](../../fixtures/kernel/mixed.scene.json)
+   uses the height `8 + s min(x, |y|)` over a centred 8 × 4 mm base,
+   with s = +1. The [tests](../../cad/scene/mixed_seams_wbtest.mbt)
+   also reverse the relief, reverse face order and transpose one
+   support. For thickness d use a = 4 − d, b = 2 − d. All slopes
+   have magnitude 1, so the moved junction lies at z = 8 − √2 d.
+   Integrating in x then y gives
+   `V(d) = 4ab(8 − √2 d) + s(ab² − b³/3 − a²b)`.
+   Compare shell volume with |V(0) − V(d)|.
+
+   | Relief s | +0.25 mm inward (mm³) | −0.25 mm outward (mm³) |
+   | ---: | ---: | ---: |
+   | +1 | 51.525568170 | 59.268208857 |
+   | −1 | 59.035984836 | 67.778625524 |
+
+4. **Recover and exchange.** Open the stock, pick floor `step/228`
+   and choose Shell. At 2 mm the opening closes. Enter 0.25 mm,
+   preview, apply, save and reopen. The browser report gives
+   51.525568170 mm³. Open CASCADE 7.4 validated eight native STEP
+   files, with one root each. Maximum volume error against the
+   integral across native, external and both readback paths was
+   below 4 × 10⁻¹¹ mm³. All AP214 rewrites returned with zero open,
+   nonmanifold or misoriented edges. These junctions use planar
+   spline supports. The curved two-face cases below exercise
+   normal fitting separately.
+
+### Change one wing without moving its boundary
+
+On the negative y wing of the [curved junction](../../fixtures/kernel/mixed-curved.scene.json)
+replace the plane by the polynomial
+`f(x,y) = 8 − y + k (x+y)(x−4)y(y+2)`.
+The four factors keep the old trims exactly. At k = 0.003 the
+degree (2,3) support spans [−5,5] × [−3,3] mm. The other two
+supports span [−6,6]². Tracing first in a wider planar chart used
+to fail outside the intended stock. When exactly one control hull
+is planar, use the curved chart for the trace and the plane for
+the transverse height. Keep both trimmed domains and the same
+fit tolerance. Swapping the first two faces now preserves volume
+within 10⁻¹² mm³ in the four narrow cases.
+
+For an independent check, solve the two horizontal coordinates
+of the displaced wing at each integration point. With
+`w = √(1 + fᵤ² + fᵥ²)`, solve
+`(x,y) = (u,v) + d(fᵤ,fᵥ)/w` and evaluate `f(u,v) − d/w`.
+Bisect the crossings with both planes and split the quadrature at
+the triple point and side-wall crossings. Increasing the Gauss
+order from 12 to 20 changed the reference volumes by less than
+10⁻¹² mm³. The k = 0.003 references at d = ±0.25 mm are
+51.528142253 and 59.266327781 mm³.
+
+Fourteen cases include two support ranges, two orders of the
+narrow supports, k from 0.001 to 0.006 and both signs. Maximum
+error against integration was below 1.38 × 10⁻⁶ mm³.
+Open CASCADE 7.4 accepted all fourteen STEP solids. The largest
+difference from the fitted body across the external reader and
+both MoonMold readbacks was below 1.60 × 10⁻⁸ mm³. Each mesh
+reopened with zero open, nonmanifold or misoriented edges.
+This checks a single curved wing against two planar neighbours.
+Two curved wings can still need continuation beyond both charts.
 
 ### Overlapping offsets
 
@@ -774,13 +850,13 @@ volume with BRepGProp and write it again with STEPControl in AsIs
 mode. Use `import-step` on the resulting AP214 files. Compare object
 counts and volumes summed per scene.
 
-All 18 scenes (23 objects) produced a valid root and reopened with
+All 20 scenes (25 objects) produced a valid root and reopened with
 the original object count. Maximum absolute volume differences
 against the source, in mm³, were as follows.
 
 | Reader and input | Maximum difference | Scene |
 | --- | ---: | --- |
-| MoonMold, original STEP | 7.10e-11 | folds |
+| MoonMold, original STEP | 1.86e-9 | mixed-curved |
 | Open CASCADE, original STEP | 1.80e-5 | crown-open |
 | MoonMold, independently rewritten STEP | 2.46e-9 | grip |
 

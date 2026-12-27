@@ -117,9 +117,16 @@ fn wall_recovery(s : String) -> String? {
     s.contains("Offset meets a roof edge.") {
     return Some("偏移面与相邻曲面或边相碰。请减小壁厚。")
   }
-  if s.contains("Mixed inside and outside roof seams") {
+  if s.contains("Inconsistent roof seam") {
     return Some(
-      "相邻曲面同时有内凹和外凸接缝。请分开抽壳。",
+      "同一对曲面的接缝转向不一致。请检查接缝处的切向。",
+    )
+  }
+  if s.contains("Ambiguous mixed roof seams") ||
+    s.contains("Unresolved mixed roof junction") ||
+    s.contains("Mixed inside and outside roof seams") {
+    return Some(
+      "无法确定凹凸接缝的裁剪顺序。请检查曲面交线或分开抽壳。",
     )
   }
   if s.contains("Choose an opening opposite the freeform face") {

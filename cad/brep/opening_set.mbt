@@ -1,4 +1,16 @@
 ///|
+fn spline_plane(s : @nurbs.Surface) -> Surface? raise {
+  let p = s.at(0.5, 0.5)
+  let n = p.normal()
+  guard s.net.all(row => {
+    row.all(pole => pole.point.sub(p.point).dot(n).abs() < EPS)
+  }) else {
+    return None
+  }
+  Some(Plane(p.point, n))
+}
+
+///|
 // A straight-sided loft may encode flat walls as spline supports.
 // Certify the entire control hull before using the plane miter solver.
 fn Body::straight_supports(b : Body) -> Body? raise {
@@ -8,14 +20,8 @@ fn Body::straight_supports(b : Body) -> Body? raise {
   let faces = b.faces.copy()
   for i, f in b.faces {
     if f.surface is Spline(s) {
-      let p = s.at(0.5, 0.5)
-      let n = p.normal()
-      guard s.net.all(row => {
-        row.all(pole => pole.point.sub(p.point).dot(n).abs() < EPS)
-      }) else {
-        return None
-      }
-      faces[i] = { ..f, surface: Plane(p.point, n), }
+      guard spline_plane(s) is Some(plane) else { return None }
+      faces[i] = { ..f, surface: plane, }
     } else if !(f.surface is Plane(_, _)) {
       return None
     }

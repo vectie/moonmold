@@ -1312,6 +1312,14 @@ you reopen the file. At 15 mm the opening closes. Reduce the value
 to restore the preview. See the
 [measurements and supported joins](project/FREEFORM_TO_DELIVERY.md#overlapping-offsets).
 
+For a ridge and valley meeting at one point, open
+[mixed.step](../fixtures/geometry/mixed.step). In **Pick geometry**
+select the bottom plane `step/228`. Choose **Edit face → Shell**.
+Setting 2 mm closes the opening. Change to 0.25 mm and check the
+preview. Applying the change leaves 51.526 mm³ of material.
+The [junction measurements](project/FREEFORM_TO_DELIVERY.md#a-valley-and-a-ridge-at-the-same-junction)
+include a curved variant and limits on ambiguous junctions.
+
 ## Finish selected edges
 
 In **Model → Pick geometry → Edge**, choose an edge and **Finish edge**.

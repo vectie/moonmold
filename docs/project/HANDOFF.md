@@ -2,6 +2,18 @@
 
 ## Exact geometry
 
+- When one support of an offset ridge is planar, trace in the
+  curved chart. Extrapolating its boundary tangents across an
+  oversized plane can fail the section fit outside the stock.
+  Verify both face orders with the [curved wing](../../fixtures/kernel/mixed-curved.scene.json).
+- For a mixed ridge and valley the sign of a single edge does not
+  select the whole roof. Preserve the sign for each pair of supports.
+  At an intersection both incident leaves must still contribute
+  after combining their subtrees. Testing only the final height can
+  add a buried edge. See the [two opposite junctions](../../cad/scene/mixed_seams_wbtest.mbt).
+- The face label for a simple imported STEP plane can end at the
+  entity number, as in `step/228` on the [mixed stock](../../fixtures/geometry/mixed.step).
+  Do not assume the suffix used for a split cylinder.
 - A guide can introduce a knot on just two walls, both far from
   wall zero. Seed the transport frames from every wall and the path.
   Keep the authored station when chord normalization gives the same

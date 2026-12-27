@@ -38,6 +38,54 @@ async fn check_step(
   |> ignore
   let picker = locate(page, "dialog.topo")
   let edit = locate(page, "dialog.geo")
+  wait(() => call(input, "setInputFiles", [v("fixtures/geometry/mixed.step")]))
+  |> ignore
+  click(studio, if small { "选择几何" } else { "Pick geometry" })
+  let floor = locate(picker, "option:has-text('step/228')")
+  choose(
+    picker,
+    if small {
+      "几何元素"
+    } else {
+      "Entity"
+    },
+    string(wait(() => call(floor, "getAttribute", [v("value")]))),
+  )
+  click(picker, if small { "编辑面" } else { "Edit face" })
+  choose(edit, if small { "面操作" } else { "Face operation" }, "9")
+  let wall = if small { "壁厚 mm" } else { "Wall thickness mm" }
+  fill(edit, wall, "2")
+  ready(locate(edit, "button.primary:disabled"))
+  fill(edit, wall, "0.25")
+  ready(locate(edit, "button.primary:enabled"))
+  let prefix = root + (if small { "/mixed-touch" } else { "/mixed" })
+  shot(page, prefix + "-shell")
+  click(edit, if small { "预览实体" } else { "Preview solid" })
+  click(studio, if small { "应用修订" } else { "Apply revision" })
+  if !small {
+    choose(studio, "Review file", "scene-manifest.json")
+    let report = download(
+      page,
+      studio,
+      "Download file",
+      prefix + ".report.json",
+    )
+    assert_true(
+      (scalar(get(report, "objects.0"), "volume_mm3") - 51.52556817).abs() <
+      1.0e-6,
+    )
+  }
+  let save = if small { "保存设计" } else { "Save design" }
+  let saved_shell = prefix + ".design.json"
+  ignore(download(page, studio, save, saved_shell))
+  click(studio, if small { "返回" } else { "Back" })
+  wait(() => call(studio, "waitFor", [obj([("state", v("detached"))])]))
+  |> ignore
+  wait(() => call(input, "setInputFiles", [v(saved_shell)])) |> ignore
+  ready(locate(studio, "[data-instance=i1]"))
+  click(studio, if small { "返回" } else { "Back" })
+  wait(() => call(studio, "waitFor", [obj([("state", v("detached"))])]))
+  |> ignore
   let path = "fixtures/geometry/plate.step"
   wait(() => call(input, "setInputFiles", [v(path)])) |> ignore
   click(studio, if small { "选择几何" } else { "Pick geometry" })

@@ -64,33 +64,125 @@ fn check_roof_gap(
 }
 
 ///|
+// Reading out nested unions and intersections requires the *pair*
+// of faces at each crease. Use the order of spline faces in stock,
+// which is also the order of the offset supports.
+priv enum RoofRule {
+  Leaf(Int32)
+  Join(Bool, RoofRule, RoofRule)
+}
+
+///|
+priv enum RoofOrder {
+  Uniform(Bool)
+  Mixed(RoofRule, Map[(Int32, Int32), Bool])
+}
+
+///|
 // Stitch stores the first incident face in the direction of the edge.
 // The normal cross product follows that direction for a common volume,
-// and opposes it for a union. Recover the retained side from topology
-// so an imported part does not need its construction history.
-fn Body::upper_envelope(b : Body) -> Bool raise {
-  let mut upper = None
+// and opposes it for a union.
+fn Body::roof_order(b : Body) -> RoofOrder raise {
+  let ids : Map[Int32, Int32] = Map([])
+  for i, f in b.faces {
+    if f.surface is Spline(_) {
+      ids[i] = ids.length()
+    }
+  }
+  let seams : Map[(Int32, Int32), Bool] = Map([])
+  let mut lower = false
+  let mut upper = false
   for edge in b.edges {
-    let i = b.faces[edge.faces[0]]
-    let j = b.faces[edge.faces[1]]
-    if i.surface is Spline(_) && j.surface is Spline(_) {
-      let a = b.patch(i)
-      let c = b.patch(j)
+    if ids.get(edge.faces[0]) is Some(i) && ids.get(edge.faces[1]) is Some(j) {
+      let a = b.patch(b.faces[edge.faces[0]])
+      let c = b.patch(b.faces[edge.faces[1]])
+      let pair = (i.min(j), i.max(j))
       for t in [0.25, 0.5, 0.75] {
         let p = edge.curve.at(t)
         let tangent = edge.curve.derivative(t).unit()
         let turn = a.outward(p).cross(c.outward(p)).dot(tangent)
         guard turn.abs() > EPS else { fail("Expected a transverse roof seam") }
         let next = turn < 0
-        if upper is Some(old) && next != old {
-          fail("Mixed inside and outside roof seams")
+        if seams.get(pair) is Some(old) && next != old {
+          fail("Inconsistent roof seam")
         }
-        upper = Some(next)
+        seams[pair] = next
+        if next {
+          upper = true
+        } else {
+          lower = true
+        }
       }
     }
   }
-  guard upper is Some(side) else { fail("Expected adjacent freeform roofs") }
-  side
+  let n = ids.length()
+  guard n <= 1 || lower || upper else {
+    fail("Expected adjacent freeform roofs")
+  }
+  if !lower || !upper {
+    return Uniform(upper)
+  }
+  mixed_order(n, seams)
+}
+
+///|
+// Do not choose a precedence for a pair without a common edge.
+fn mixed_order(n : Int32, seams : Map[(Int32, Int32), Bool]) -> RoofOrder raise {
+  // Two siblings in a min/max tree have identical relationships to
+  // all other branches. Reduce one such pair and repeat.
+  guard seams.length() == n * (n - 1) / 2 else {
+    fail("Ambiguous mixed roof seams")
+  }
+  let active = Array::makei(n, i => i)
+  let rules = Array::makei(n, i => RoofRule::Leaf(i))
+  fn relation(i : Int32, j : Int32) -> Bool {
+    seams[(i.min(j), i.max(j))]
+  }
+  while active.length() > 1 {
+    let mut combined = false
+    for i, a in active {
+      for j in (i + 1)..<active.length() {
+        let b = active[j]
+        if active.all(k => k == a || k == b || relation(a, k) == relation(b, k)) {
+          rules[a] = Join(relation(a, b), rules[a], rules[b])
+          ignore(active.remove(j))
+          combined = true
+          break
+        }
+      }
+      if combined {
+        break
+      }
+    }
+    guard combined else { fail("Unresolved mixed roof junction") }
+  }
+  Mixed(rules[active[0]], seams)
+}
+
+///|
+// Residual is point height minus support height. A union takes the
+// smaller residual. Track how many of the queried faces actually win:
+// equality to the final height alone can accept a buried intersection.
+fn RoofRule::active(
+  self : RoofRule,
+  curved : Array[LimitRoof],
+  axis : Vec,
+  x : Vec,
+  first : Int32,
+  second : Int32,
+) -> (Double, Int32) raise {
+  match self {
+    Leaf(k) if k == first || k == second => (0, 1)
+    Leaf(k) => (transverse(curved[k].net, axis, x).0, 0)
+    Join(upper, left, right) => {
+      let (a, i) = left.active(curved, axis, x, first, second)
+      let (b, j) = right.active(curved, axis, x, first, second)
+      let h = if upper { a.min(b) } else { a.max(b) }
+      let count = (if (a - h).abs() <= EPS { i } else { 0 }) +
+        (if (b - h).abs() <= EPS { j } else { 0 })
+      (h, count)
+    }
+  }
 }
 
 ///|
@@ -135,7 +227,7 @@ fn Body::clip_offsets(
   let planes : Array[LimitPlane] = []
   let curved : Array[LimitRoof] = []
   let multiple = b.faces.filter(f => f.surface is Spline(_)).length() > 1
-  let upper = multiple && b.upper_envelope()
+  let order = b.roof_order()
   // Both fitted supports contribute to the position of a ridge.
   let tol = distance.abs().min(1) * (if multiple { 0.0001 } else { 0.001 })
   let stock = b.patches()
@@ -199,7 +291,7 @@ fn Body::clip_offsets(
       _ => fail("Expected transverse freeform supports and bounding planes")
     }
   }
-  let (out, roofs) = trim_offset_limits(planes, curved, axis, upper)
+  let (out, roofs) = trim_offset_limits(planes, curved, axis, order)
   if multiple {
     check_roof_gap(stock, roofs, distance.abs() - tol)
   }
@@ -213,7 +305,7 @@ fn trim_offset_limits(
   planes : Array[LimitPlane],
   curved : Array[LimitRoof],
   axis : Vec,
-  upper : Bool,
+  order : RoofOrder,
 ) -> (Array[Patch], Array[Patch]) raise {
   fn inside_planes(x : Vec) -> Bool {
     planes.all(p => x.sub(p.origin).dot(p.n) <= EPS)
@@ -228,6 +320,16 @@ fn trim_offset_limits(
   // on a roof must also belong to the active (highest or lowest)
   // support. Skip only the surfaces that produced this very trace.
   fn retained(x : Vec, skip : Int32, also : Int32) -> Bool raise {
+    let upper = match order {
+      Uniform(side) => side
+      Mixed(rule, _) => {
+        let (h, count) = rule.active(curved, axis, x, skip, also)
+        if skip < 0 {
+          return h <= EPS
+        }
+        return count == (if also < 0 { 1 } else { 2 })
+      }
+    }
     for k, r in curved {
       if k == skip || k == also {
         continue
@@ -248,7 +350,20 @@ fn trim_offset_limits(
   for i, a in curved {
     for j in (i + 1)..<curved.length() {
       let b = curved[j]
-      let field = { ..SectionField::new(a.net, b.patch.surface), axis, }
+      let upper = match order {
+        Uniform(side) => side
+        Mixed(_, seams) => seams[(i, j)]
+      }
+      // Trace in the curved chart when the other support is flat.
+      // A plane continues exactly beyond its trim. Extrapolating a
+      // narrower curved chart instead can break the fit outside stock.
+      let (chart, other) = if spline_plane(a.net) is Some(_) &&
+        spline_plane(b.net) is None {
+        (b, a)
+      } else {
+        (a, b)
+      }
+      let field = { ..SectionField::new(chart.net, other.patch.surface), axis, }
       for c in field.traces() {
         let cuts = []
         for p in planes {
@@ -264,7 +379,7 @@ fn trim_offset_limits(
           if !inside_planes(x) || !retained(x, i, j) {
             continue
           }
-          guard [e.at(0), x, e.at(1)].all(p => b.patch.surface.on(p)) else {
+          guard [e.at(0), x, e.at(1)].all(p => other.patch.surface.on(p)) else {
             fail("Extend the offset surfaces to their common ridge")
           }
           let tangent = a.patch.outward(x).cross(b.patch.outward(x))
