@@ -22,6 +22,11 @@ MoonMold 是可独立安装的 MoonSuite 领域包，将受控的空间意图、
 
 在本地工作台中，你可以直接[打开并修改装配设计](docs/EDITABLE_DESIGN.md)，将当前方案与候选改动做对比，追踪缺失的几何关系，区分硬性限制与偏好设置，并测试小幅偏移。重新打开设计文件时，原始输入、测量记录和历史决策都会完整保留。详细决策路线与验收记录见 [决策计划](docs/project/DECISION_PLAN.md)。
 
+[设计编译器](docs/project/DESIGN_COMPILER.md) 会复用未改变的几何。可以打开
+[联立约束草图](fixtures/geometry/solved.design.json) 修改距离，在特征编辑器中
+[比较尺寸方案](docs/EDITABLE_DESIGN.md#compare-sizes)，或通过命令行将符合条件的零件
+[导出为 STEP 和正投影视图](docs/NATIVE_SCENE.md#analytic-exchange)。
+
 ## 定位与边界
 
 MoonMold 负责语义化空间操作、可编辑模型产物、表达形态转换、校验发现记录以及制造候选件准备。以下内容明确落在范围之外：

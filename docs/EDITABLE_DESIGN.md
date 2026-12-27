@@ -71,6 +71,29 @@ MoonClaw plans retain their existing vocabulary. A profile can extend a
 planned part after review. Static force studies still require supported
 primitive geometry.
 
+### Solve a sketch
+
+Open the [solved example](../fixtures/geometry/solved.design.json) or start
+with the default rectangle. Choose **Vertex → P2**, open **Sketch constraints**
+and set **Adjustable · P2** to U. Choose **Distance** and **Reference point → P1**.
+Add the relation and set **Distance #1** to 60. P3 follows P2. With the original
+30 mm depth and 8 mm height the result is 14,400 mm³.
+
+U and V remain the starting offsets. The footer shows the solved point and
+remaining local degrees of freedom. A repeated relation may be redundant.
+For a conflict, remove the numbered rule, adjust its target or release another
+offset. A failed solve leaves the applied revision intact. **Clear constraints**
+returns to the starting dimensions. **Finish path** replaces the previous points
+and their rules. **Restore path** cancels that redraw.
+
+Distance, horizontal and vertical rules use the selected point and reference.
+Equal length, parallel and perpendicular compare their outgoing chords.
+A chord measures the straight span between endpoints, including on arcs.
+The solver works on the primary section only. It accepts up to 64 adjustable
+offsets and 64 rules. A solution is local to the starting configuration.
+Saved actions with a system use editable design v14. The exported scene retains
+the resolved shape. Keep the design file to edit equations.
+
 ## Plan a design with MoonClaw
 
 Use **AI design** from the empty workbench or clear the selection in a
@@ -312,6 +335,21 @@ requirement explicitly to add interfering features. Fit is a nominal
 geometric check with equal wall and floor thickness. It makes no allowance
 for deformation, manufacturing variation or an insertion path.
 
+### Compare sizes
+
+From a standalone manual or AI feature draft choose **Constraints → Required
+range → Add**. Choose a free dimension, set its limits and preferred size, then
+choose **Compare sizes**. For example, use a 90 mm wide plate and a preference
+of 100 mm. The editor tries the current, preferred and two limit values once
+each. It solves all linked dimensions and checks each candidate feature tree.
+Infeasible options show a reason. Feasible options appear in order of total
+absolute deviation from all preferences, each divided by its allowed span.
+
+**Try 100 mm** updates the draft. Use **Preview features** to run the native
+review before **Apply revision**. Changing an input clears the comparison.
+For a locked, linked or fitted dimension, compare a free driving dimension.
+Shared assembly dimensions stay under assembly control.
+
 ### Link a hole to a plate
 
 Create a 100 × 60 × 5 box, open **Features** and add a **Hole**. Choose
@@ -550,7 +588,7 @@ No Blender, simulation or manufacturing approval follows from these checks.
 | Native shape v1 | Editable scalar dimensions and one local placement | Exporting the recipe alone omits placement. The CLI's legacy shape alias is also read when it has a part name. |
 | Extrusion v1 or v2 | Height, outline, cutout if present and local translation | Save the design for both pose and recipe. Retain any original drawing separately. |
 | Reference layout v1 | Embedded sources, existing transforms and translation edits | Use **Export → Continue in design** from the layout. A derived OBJ may identify a recipe by digest only. Open the source recipe for shape edits. |
-| Editable design v1 through v13 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
+| Editable design v1 through v14 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
 
 **Continue in design** from the profile editor starts with the current
 extrusion recipe. Both bridges start independent local histories. Back returns

@@ -8,6 +8,11 @@
 > [product contract](docs/PRODUCT_CONTRACT.md) for representation truth,
 > native CAD evidence, authority limits, and release gates.
 
+The [design compiler](docs/project/DESIGN_COMPILER.md) reuses unchanged
+geometry across edits. Try the [dimensioned sketch](fixtures/geometry/solved.design.json),
+[compare feature sizes](docs/EDITABLE_DESIGN.md#compare-sizes) or
+[export STEP and part drawings](docs/NATIVE_SCENE.md#analytic-exchange).
+
 [Draw a profile solid](docs/EDITABLE_DESIGN.md#draw-a-profile-solid)
 from a blank canvas or extend an existing part. Edit the
 [desk hook](fixtures/geometry/hook.design.json), a

@@ -2,7 +2,7 @@
 
 Class: domain pack
 Maturity: early digital-model alpha
-Last reviewed: 2026-12-13
+Last reviewed: 2026-12-27
 
 ## Outcome
 
@@ -40,7 +40,9 @@ certification, machine control, robot control or fabrication authority.
 | [General assembly and mates](project/MATES_PLAN.md) | v11 directed rigid frames, driven stock dimensions, bounded revolute and sliding joints, sampled stock overlap screening and native placement review |
 | [AI design orchestration](project/ORCHESTRATION_PLAN.md) | v12 local MoonClaw plans, optional MoonProj task references, native feature and mate compilation, one preview and offline replay |
 | [Profile solids](project/GENERAL_GEOMETRY_PLAN.md) | v13 editable sections, directed point dimensions, local datums, selected edges and v2 native scene solids for digital review |
-| General simultaneous sketch solving, closed-chain mate solving and continuous solid collision | outside the current implementation |
+| [Design compiler](project/DESIGN_COMPILER.md) | v14 simultaneous point and chord constraints, ranked feature drafts, incremental section queries and shared native scene instructions |
+| [Analytic exchange](NATIVE_SCENE.md#analytic-exchange) | CLI export of boxes, rectangular extrusions, straight cylinders and isolated axial through holes to STEP and SVG |
+| General curve constraints, closed-chain mate solving and continuous solid collision | outside the current implementation |
 | Fabrication authorization | excluded |
 
 ## Representation truth

@@ -25,6 +25,37 @@ editable scene. Use `npm run demo` and `npm run demo:transfer` for the two
 native fixture builds. The original deterministic semantic checks are
 `npm run demo:reference` and `npm run demo:reference:transfer`.
 
+## Analytic exchange
+
+Use the [example scene](../fixtures/compiler.scene.json) or download
+`model.scene.json` from a review. Give each export an empty destination.
+
+```sh
+moon run --target native --release cmd/native_cad -- exchange \
+  fixtures/compiler.scene.json .tmp/plate-exchange
+```
+
+- `model.step` contains named, placed solids in mm. A single product holds
+  the engineering occurrences. It carries the result, without feature history,
+  mates, colors or a parametric assembly tree.
+- `part-N.svg` shows each part in local XY and XZ with nominal dimensions
+  and through-hole coordinates. The views are for review. They do not define
+  tolerances, a scale for printing or a machining sequence.
+- `exchange.json` records source ids, frames, material names, analytical
+  volumes and drawing paths. The original bytes are in `model.scene.json`.
+  Presentation-only objects stay in the source and are excluded from exchange.
+
+The [compiler](project/DESIGN_COMPILER.md) accepts blocks, straight cylinders,
+positive axis-aligned rectangular section extrusions, right-handed placements
+and separated straight cylindrical through holes along local +Z. Holes must
+fit inside the perimeter. Circular surfaces come from cylinder diameters,
+independent of display segment counts. Tessellated volume can therefore differ
+from analytical volume. Never substitute one for the other in a study.
+
+A live unsupported operation, such as a fillet, taper, blind cut or arbitrary
+loft, stops the exchange before files are written. Use the scene command for
+the ordinary digital review. Keep the editable journal for subsequent changes.
+
 ## Source and representation boundaries
 
 `model.scene.json` retains the exact input to the CLI. Its schema is

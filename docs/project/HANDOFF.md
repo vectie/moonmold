@@ -1,10 +1,30 @@
 # Working notes
 
+## Design compiler
+
+- [Architecture and checks](DESIGN_COMPILER.md). A sketch system uses v14.
+  Update the shared design edition lookup and action minimum together.
+  Replay and continuation must carry the same version as the source.
+- The form and pointer handlers mutate arrays in place. Freeze knots, top
+  sections, rail paths and equation arrays at query commit. Advance the
+  section snapshot only after every dependent section succeeds. Rebuild
+  stock-driven profiles after their inputs resolve.
+- Register numbers are generation-local. Remap operands before reuse.
+  Keep counts outside the delivery files. A worker is reusable only in
+  the same workspace with the same binary digest. A cancelled process
+  cannot serve a later preview.
+- Compare OpenCASCADE solid mass properties with analytic volume. A coarse
+  tetrahedral mesh gives visibly different values for circular holes.
+  Keep the scene and STEP targets independent. A mesh cannot restore the
+  authored analytic curve or the released sketch dimensions.
+- The repository demo commands can report an idempotent no-op. Use fresh
+  output directories to exercise the current native compiler.
+
 ## General parametric geometry
 
 - [Walkthrough](../EDITABLE_DESIGN.md#draw-a-profile-solid) and
-  [contract](GENERAL_GEOMETRY_PLAN.md). A geometry change upgrades the
-  design to v13. A profile scene uses native v2. Preserve the outer
+  [contract](GENERAL_GEOMETRY_PLAN.md). An unconstrained profile requires
+  at least v13. A profile scene uses native v2. Preserve the outer
   occurrence Move or Transform when checking a local cutting plane.
 - Keep the seed separate from the regenerated result. Rebuild after
   stock and mate drives. Copying the geometry record also copies its
