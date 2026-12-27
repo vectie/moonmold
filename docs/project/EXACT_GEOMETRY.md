@@ -171,3 +171,22 @@ A diagonal crossing and a mismatched footprint are negative cases.
 This is the certified graph subset. Non-isoparametric intersections,
 multiple branches and tangent contacts still need a more general
 trim representation and classification solver.
+
+## v27 topology-driven finishes
+
+Native `Finish` binds a producer, a local topology reference, an
+operation and a child. `Shell(d)` removes the selected face of convex
+planar stock and offsets the remaining planes inward by d. Intersect
+the three incident planes at each corner, check the half-spaces,
+reverse the inner skin and add an opening to the rim. Collapse is a
+failed feature. Existing connected edge groups continue to use their
+shared miter, unequal-radius and spherical junction solvers.
+
+`VariableRound(start, end)` follows an oriented, straight right-angle
+edge with square end sections. Join two rational quarter arcs into a
+ruled tensor face with tangent rails. Verify the largest setback first.
+A later face offset rebuilds the sharp parent and reapplies the
+finish. The height sweep checks shell volume and the integral of the
+squared linear radius, tangent normals, STEP and a downstream resize.
+The solver does not claim arbitrary variable-radius junctions or
+shells whose inward offset changes topology.

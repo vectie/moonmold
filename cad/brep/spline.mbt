@@ -32,6 +32,20 @@ fn spline_edge(c : @nurbs.Curve) -> Curve raise {
   if linear {
     return Line(a, b)
   }
+  if c.poles is [p, m, q] &&
+    c.basis.degree == 2 &&
+    (m.weight / p.weight - 0.5.sqrt()).abs() < 1.0e-12 &&
+    p.weight == q.weight {
+    let o = a.add(b).sub(m.point)
+    let x = a.sub(o)
+    let y = b.sub(o)
+    guard x.length() > EPS &&
+      y.length() > EPS &&
+      x.unit().dot(y.unit()).abs() < EPS else {
+      fail("Invalid quarter arc")
+    }
+    return Arc(o, x, y, @math.PI / 2)
+  }
   guard c.poles.all(p => p.weight == c.poles[0].weight) &&
     c.poles.length() == c.basis.degree + 1 else {
     fail("Unrepresentable rational boundary trim")

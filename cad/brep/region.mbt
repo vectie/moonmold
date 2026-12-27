@@ -148,13 +148,14 @@ priv enum Form {
   Layers(Stack)
   Boundary(Body)
   Finished(Body, Part, Array[EdgeSet])
+  Applied(Body, Part, String, Reference, Finish)
 }
 
 ///|
 pub fn Part::body(self : Part) -> Body raise {
   let stack = match self.form {
     Layers(s) => s
-    Boundary(b) | Finished(b, _, _) => return b
+    Boundary(b) | Finished(b, _, _) | Applied(b, _, _, _, _) => return b
   }
   let patches = []
   // Carry entire unchanged loops across unrelated depth events. A blind
@@ -208,6 +209,8 @@ pub fn Part::transform(self : Part, f : Frame) -> Part raise {
     Boundary(b) => { form: Boundary(b.transform(f)), }
     Finished(b, base, edits) =>
       { form: Finished(b.transform(f), base.transform(f), edits), }
+    Applied(b, base, id, key, op) =>
+      { form: Applied(b.transform(f), base.transform(f), id, key, op), }
   }
 }
 

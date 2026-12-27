@@ -139,6 +139,7 @@ fn Body::blend_lines(
   round : Bool,
   names? : Array[String],
   sizes? : Array[Double],
+  ending? : Double,
 ) -> Body raise {
   let selected = Map([])
   let incident = Array::makei(b.vertices.length(), _ => [])
@@ -181,6 +182,16 @@ fn Body::blend_lines(
     mixed[vertex] = b.junction(vertex, small, large, selected)
   }
   let ends = b.rail_points(selected, mixed)
+  if ending is Some(radius) {
+    guard indices is [k] else { fail("Select one variable edge") }
+    let e = b.edges[k]
+    let alt = Map([(k, b.rail(e, radius, true, selected[k].name))])
+    for key, point in b.rail_points(alt, mixed) {
+      if key.2 == e.end {
+        ends[key] = point
+      }
+    }
+  }
   fn line(k : Int32, face : Int32) -> Curve raise {
     let e = b.edges[k]
     let i = if selected.contains(k) { face } else { -1 }
@@ -242,7 +253,11 @@ fn Body::blend_lines(
       let rim = r.cap(
         ends[(k, i, vertex)],
         ends[(k, j, vertex)],
-        size,
+        if start {
+          size
+        } else {
+          ending.unwrap_or(size)
+        },
         axis,
         round,
       )
@@ -257,7 +272,9 @@ fn Body::blend_lines(
       }
     }
     let p = first.at(0)
-    let surface = if round {
+    let surface = if ending is Some(_) {
+      tapered_patch(seams[0][0], seams[1][0])
+    } else if round {
       Cylinder(
         axis(p.sub(r.first.scale(size * r.inside)), r.first, r.dir),
         size,
@@ -328,6 +345,9 @@ fn Body::blend_lines(
     out.push({ ..b.patch(face), loops, })
   }
   out.append(additions)
+  if ending is Some(_) {
+    return stitch(out)
+  }
   let reason = try checked_patches(out) catch {
     err => err
   } noraise {

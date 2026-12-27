@@ -24,6 +24,7 @@ fn Instruction::exact(
     Thickness(s, h) => @brep.thicken("~", s, h)
     Producer(key, k) => get(k).scope(key)
     EditFace(key, face, op, k) => get(k).edit(key, face, op)
+    FinishPart(key, target, op, k) => get(k).finish(key, target, op)
     Block(x, y, z) => @brep.block("~", x, y, z)
     Frustum(a, b, h, _) => @brep.frustum("~", a / 2, b / 2, h)
     RoundBox(x, y, z, r, _) =>

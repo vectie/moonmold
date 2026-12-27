@@ -181,6 +181,12 @@ pub struct Face {
 }
 
 #derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub(all) enum Finish {
+  Shell(Double)
+  VariableRound(Double, Double)
+}
+
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
 pub(all) struct InputFace {
   entity : Int32
   surface : Surface
@@ -201,6 +207,7 @@ pub struct Part {
 pub fn Part::body(Self) -> Body raise
 pub fn Part::combine(Self, Self, Boolean) -> Self raise
 pub fn Part::edit(Self, String, Reference, Edit) -> Self raise
+pub fn Part::finish(Self, String, Reference, Finish) -> Self raise
 pub fn Part::scope(Self, String) -> Self
 pub fn Part::split(Self, Self) -> (Self, Self) raise
 pub fn Part::transform(Self, @solid.Frame) -> Self raise

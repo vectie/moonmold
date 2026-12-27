@@ -9,6 +9,7 @@ priv enum Instruction {
   Thickness(@nurbs.Surface, Double)
   Producer(String, Int32)
   EditFace(String, @brep.Reference, @brep.Edit, Int32)
+  FinishPart(String, @brep.Reference, @brep.Finish, Int32)
   Lathe(Array[(String, @brep.Curve)], Double, Int32)
   Profile(Array[(String, @brep.Curve)], Double)
   Block(Double, Double, Double)
@@ -33,6 +34,7 @@ fn Instruction::map_inputs(
   match op {
     Producer(k, a) => Producer(k, f(a))
     EditFace(k, face, op, a) => EditFace(k, face, op, f(a))
+    FinishPart(k, ref_, op, a) => FinishPart(k, ref_, op, f(a))
     Place(frame, a) => Place(frame, f(a))
     Difference(a, b) => Difference(f(a), f(b))
     Intersection(a, b) => Intersection(f(a), f(b))
@@ -140,6 +142,16 @@ fn Program::lower(
     SplinePad(s) => p.emit(Roof(s), site)
     Sheets(pairs) => p.emit(Skins(pairs), site)
     Thicken(s, h) => p.emit(Thickness(s, h), site)
+    Finish(key, target, op, child) => {
+      guard valid_id(key) &&
+        !p.names.contains(key) &&
+        target.occurrence == "part" else {
+        fail(site + ": invalid finish")
+      }
+      p.names[key] = true
+      let k = p.lower(child, site + "/" + key, depth + 1)
+      p.emit(FinishPart(key, target, op, k), site + "/" + key)
+    }
     Direct(key, face, op, child) => {
       guard valid_id(key) &&
         !p.names.contains(key) &&

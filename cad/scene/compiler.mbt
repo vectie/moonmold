@@ -34,6 +34,7 @@ fn Instruction::execute(
     Roof(_) => fail("Spline pad requires a resolved boundary")
     Skins(_) | Thickness(_, _) => fail("Sheets require a resolved boundary")
     Producer(_, a) => get(a)
+    FinishPart(_, _, _, _) => fail("Finish needs a resolved boundary")
     EditFace(_, _, _, _) =>
       fail("Face editing requires a resolved analytic boundary")
     Lathe(profile, deg, n) =>

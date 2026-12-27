@@ -162,6 +162,11 @@ pub fn Part::edit(
   let b = p.body()
   let i = b.locate(key.occurrence, key)
   let d = b.datum(key.occurrence, key)
+  if p.form is Applied(_, base, id, target, finish) &&
+    op is (Offset(_) | Move(_)) &&
+    base.body().catalog(key.occurrence).faces.contains(key.plain()) {
+    return base.edit(tag, key, op).finish(id, target, finish)
+  }
   if p.form is Finished(_, base, jobs) &&
     (try {
       ignore(base.body().locate(key.occurrence, key))

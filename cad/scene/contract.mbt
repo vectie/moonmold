@@ -11,6 +11,7 @@ priv enum Form {
   Box(Double, Double, Double)
   Feature(String, Form)
   Direct(String, @brep.Reference, @brep.Edit, Form)
+  Finish(String, @brep.Reference, @brep.Finish, Form)
   Revolved(Array[(String, @brep.Curve)], Double, Int32)
   Extrude(Array[(String, @brep.Curve)], Double)
   Cylinder(Double, Double, Double, Int32)
@@ -97,7 +98,11 @@ fn Form::advanced(f : Form) -> Bool {
 ///|
 fn Form::analytic_form(f : Form) -> Bool {
   match f {
-    Imported(_) | SplinePad(_) | Sheets(_) | Thicken(_, _) => true
+    Imported(_)
+    | SplinePad(_)
+    | Sheets(_)
+    | Thicken(_, _)
+    | Finish(_, _, _, _) => true
     Direct(_, _, _, _) | Feature(_, _) | Revolved(_, _, _) | Extrude(_, _) =>
       true
     Transform(_, child) | Move(_, child) => child.analytic_form()
