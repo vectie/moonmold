@@ -1181,6 +1181,13 @@
 .topo .ft-bar button:hover { background: #25333e; }
 .topo-z { color: #ffbd68; }
 .geo-datum > button { margin-top: 10px; }
+.geo-relations .geo-stack { margin-top: 10px; overflow-wrap: anywhere; }
+.geo-relations .geo-stack > button { white-space: normal; overflow-wrap: anywhere; }
+.geo-relations .geo-driver { border-top: 1px solid var(--line); padding-top: 10px; }
+.geo-relations .geo-linked-output, .geo-uses { color: var(--accent); font-size: 13px; }
+.geo-linked-output:empty { display: none; }
+.geo-relations input, .geo-relations select { min-width: 0; max-width: 100%; }
+.geo-relations .geo-buttons button { min-height: 32px; }
 @media (max-width: 700px) {
   .topo .ft-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 38%); }
   .topo .ft-form { gap: 10px; }

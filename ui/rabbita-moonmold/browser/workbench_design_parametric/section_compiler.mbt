@@ -2,6 +2,10 @@
 // Query inputs are snapshots. Pointer edits mutate arrays in place, so
 // retaining the editor's arrays would make an edit compare equal to itself.
 priv struct SectionValue {
+  inputs : Array[Peer]
+  voids : Array[Array[V3]]
+  extent : (Double, Double)?
+  dimensions : Array[(Destination, Double)]
   source : Section
   solution : Solution
   trims : Array[(String, Trim)]
@@ -14,6 +18,7 @@ priv struct SectionValue {
 
 ///|
 priv struct SectionCompiler {
+  peers : Map[String, Peer]
   mut supports : Map[Int32, Resolved]
   mut values : Map[Int32, SectionValue]
   mut sampled : Int32
@@ -22,8 +27,17 @@ priv struct SectionCompiler {
 }
 
 ///|
-fn SectionCompiler::new() -> SectionCompiler {
-  { values: Map([]), supports: Map([]), sampled: 0, lowered: 0, placed: 0, }
+fn SectionCompiler::new(
+  peers~ : Map[String, Peer] = Map([]),
+) -> SectionCompiler {
+  {
+    peers,
+    values: Map([]),
+    supports: Map([]),
+    sampled: 0,
+    lowered: 0,
+    placed: 0,
+  }
 }
 
 ///|
@@ -33,7 +47,13 @@ fn Section::freeze(s : Section) -> Section {
     Rail(path) => Rail(path.copy())
     other => other
   }
-  { ..s, nodes: s.nodes.copy(), system: s.system.map(sys => sys.copy()), form, }
+  {
+    ..s,
+    nodes: s.nodes.copy(),
+    system: s.system.map(sys => sys.copy()),
+    links: s.links.map(r => { ..r, drives: r.drives.copy(), }),
+    form,
+  }
 }
 
 ///|
@@ -50,7 +70,10 @@ fn SectionCompiler::query(
   s : Section,
   frame : Pose,
 ) -> SectionValue raise {
-  let prior = self.values.get(s.id)
+  let prior = match self.values.get(s.id) {
+    Some(old) if old.source.links is None => Some(old)
+    _ => None
+  }
   if prior is Some(old) && s == old.source && frame == old.frame {
     return old
   }
@@ -107,7 +130,20 @@ fn SectionCompiler::query(
       s.datums(frame, resolved=raw)
     }
   }
-  { source: s.freeze(), solution, trims, ring, upper, shape, frame, datums, }
+  {
+    source: s.freeze(),
+    solution,
+    trims,
+    ring,
+    upper,
+    shape,
+    frame,
+    datums,
+    inputs: [],
+    voids: [],
+    extent: None,
+    dimensions: [],
+  }
 }
 
 ///|
@@ -146,7 +182,10 @@ fn compile_geometry(
       } else {
         section_frame(s, points)
       }
-      session.query(s, frame)
+      match s.links {
+        Some(links) => session.associate(g.id, s, links, frame, body)
+        None => session.query(s, frame)
+      }
     } catch {
       err => fail("Constraint · g" + s.id.to_string() + " · " + message(err))
     }

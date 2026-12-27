@@ -1,6 +1,6 @@
 ///|
 fn design_version(schema : V) -> Int32 {
-  for i in 1..<=15 {
+  for i in 1..<=16 {
     if same(schema, v("moonmold.editable-design.v" + i.to_string())) {
       return i
     }
@@ -283,6 +283,25 @@ fn mutate_objects(s : V, a : V, arg_2 : V) -> V {
             // Copy the verified local bindings with their new occurrence.
             // Producer names and references in the source remain unchanged.
             for layer in entries(prop(value, "layers")) {
+              let links = prop(layer, "links")
+              if truthy(links) {
+                fn remap(r : V) {
+                  if same(
+                      @host.get(r, "reference.occurrence"),
+                      prop(value, "id"),
+                    ) {
+                    put(prop(r, "reference"), "occurrence", prop(a, "id"))
+                    |> ignore
+                  }
+                }
+                remap(@host.get(links, "profile.1"))
+                remap(@host.get(links, "profile.2.0"))
+                remap(@host.get(links, "end.1"))
+                for drive in entries(prop(links, "drives")) {
+                  remap(prop(drive, "source"))
+                  remap(@host.get(drive, "measure.1"))
+                }
+              }
               let key = @host.text(layer, "anchor")
               if key.has_prefix("topo:") {
                 let json = global_value("JSON")

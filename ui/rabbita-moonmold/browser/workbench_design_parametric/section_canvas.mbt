@@ -1,5 +1,8 @@
 ///|
 priv struct SectionEditor {
+  hint : V
+  state : V
+  mut source_id : String
   g : Geometry
   compiler : SectionCompiler
   tree : Tree?
@@ -62,6 +65,10 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
       (hit.solution.points, hit.ring, hit.upper)
     }
   } else {
+    if s.derived() {
+      call_void(ctx, "clearRect", [v(0), v(0), v(w), v(h)])
+      return
+    }
     let raw = e.edit_points() catch {
       _ => e.nodes().map(p => vec(p.u, p.v, 0))
     }
@@ -172,6 +179,11 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
   set(ctx, "lineWidth", v(2))
   if !e.tracing {
     trace(outline, "#9adcc9", true, true)
+    if e.compiler.values.get(s.id) is Some(value) && value.source == s {
+      for ring in value.voids {
+        trace(ring, "#9adcc9", false, true)
+      }
+    }
   }
   if !e.tracing &&
     raw.length() > 1 &&
@@ -267,6 +279,37 @@ fn SectionEditor::refresh(e : SectionEditor) -> Unit {
     problem
   }
   set(e.status, "textContent", v(label))
+  let hint = if e.current().derived() {
+    l("Edit the profile in Relations.", "在「关联」中编辑轮廓。")
+  } else {
+    l(
+      "Select or drag a point. Use the inspector for exact dimensions.", "点选或拖动顶点，可在属性中精确输入尺寸。",
+    )
+  }
+  set(e.hint, "textContent", v(hint))
+  let report = call(e.fields, "querySelector", [v(".geo-linked-output")])
+  if exists(report) {
+    let answer = if problem == "" &&
+      e.compiler.values.get(e.current().id) is Some(hit) &&
+      hit.extent is Some((lo, hi)) {
+      let p = hit.frame.origin
+      let values = hit.dimensions
+        .map(pair => pair.0.label() + " " + snap(pair.1).to_string() + " mm · ")
+        .join("")
+      values +
+      l("Local Z", "局部 Z") +
+      "  " +
+      snap(lo).to_string() +
+      " … " +
+      snap(hi).to_string() +
+      " mm · " +
+      l("Origin ", "原点 ") +
+      [p.x, p.y, p.z].map(t => snap(t).to_string()).join(", ")
+    } else {
+      ""
+    }
+    set(report, "textContent", v(answer))
+  }
   e.paint()
 }
 
@@ -279,7 +322,7 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
     c,
     "onpointerdown",
     v(fn(event : V) {
-      if e.view.z <= 0 {
+      if e.view.z <= 0 || e.current().derived() {
         return
       }
       let x = scalar(event, "offsetX")
@@ -342,8 +385,16 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
       }
       e.nodes()[e.active] = {
         ..original,
-        u: snap(original.u + dx / e.view.z),
-        v: snap(original.v - dy / e.view.z),
+        u: if e.current().driven(PointU(original.id)) {
+          original.u
+        } else {
+          snap(original.u + dx / e.view.z)
+        },
+        v: if e.current().driven(PointV(original.id)) {
+          original.v
+        } else {
+          snap(original.v - dy / e.view.z)
+        },
       }
       e.paint()
     }),
@@ -371,6 +422,12 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
 fn SectionEditor::edit_points(e : SectionEditor) -> Array[V3] raise {
   if e.upper || e.tracing {
     return resolve_knots(e.nodes())
+  }
+  let s = e.current()
+  if s.links is Some(_) &&
+    e.compiler.values.get(s.id) is Some(hit) &&
+    hit.source == s {
+    return hit.solution.points
   }
   e.current().solve_profile().points
 }

@@ -18,6 +18,11 @@ face, edge or vertex and attach a profile or mate. Resize the plate in
 [this example](fixtures/geometry/topology.design.json) to see the boss follow
 the centre of its top face.
 
+Try the [shaft and plate](fixtures/geometry/shaft.design.json). Change
+the shaft diameter from 8 to 10 mm and the hole grows to 10.2 mm. Move
+the shaft and the hole follows. [Relations](docs/EDITABLE_DESIGN.md#link-a-feature-to-geometry)
+also support projected faces, measured dimensions and extrusion limits.
+
 Try the [dimensioned sketch](fixtures/geometry/solved.design.json),
 [compare feature sizes](docs/EDITABLE_DESIGN.md#compare-sizes) or
 [export STEP and part drawings](docs/NATIVE_SCENE.md#analytic-exchange).

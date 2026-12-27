@@ -2071,13 +2071,10 @@ pub fn initialize(bindings : V) -> V {
               put(def, "needsRebuild", v(false)) |> ignore
             }
           }
-          if truthy(@host.get(state, "mates.length")) {
-            invoke(
-              prop(prop(api_bindings, "dependency_2"), "regenerateMates"),
-              [state],
-            )
-            |> ignore
-          }
+          invoke(prop(prop(api_bindings, "dependency_2"), "regenerateMates"), [
+            state,
+          ])
+          |> ignore
         }
       }),
     ),

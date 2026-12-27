@@ -19,6 +19,97 @@ fn register_feature_test() -> Unit {
 
   invoke(@host.get(api_bindings, "dependency_0.default"), [
     v(
+      "associative references rebind local copies, retain peers and require v16",
+    ),
+    v(fn() -> V {
+      promise(() => {
+        for file in ["blind", "shaft"] {
+          let source = wait(() => {
+            call(prop(api_bindings, "dependency_2"), "readFile", [
+              v("fixtures/geometry/" + file + ".design.json"),
+              v("utf8"),
+            ])
+          })
+          let opened = wait(() => invoke(prop(doc, "openDesign"), [source]))
+          let old = merge([
+            obj([]),
+            prop(opened, "log"),
+            obj([("schema", v("moonmold.editable-design.v15"))]),
+          ])
+          wait(() => call(check, "rejects", [open(old)])) |> ignore
+          let chapter = wait(() => invoke(prop(doc, "continueDesign"), [opened]))
+          let id = if file == "blind" { "i2" } else { "i3" }
+          let duplicate = obj([
+            ("kind", v("duplicate")),
+            ("id", v(id)),
+            ("source", v("i1")),
+            ("origin", origin.val),
+          ])
+          let copied = wait(() => invoke(step.val, [chapter, duplicate]))
+          let result = wait(() => open(prop(copied, "log")))
+          let parts = "state.request.parts."
+          let path = parts +
+            (if file == "blind" { "1" } else { "2" }) +
+            ".geometry"
+          let layer = path + ".layers.0"
+          assert_true(@host.text(result, layer + ".anchor").contains(id))
+          if file == "blind" {
+            assert_true(
+              @host.text(result, layer + ".links.end.1.reference.occurrence") ==
+              id,
+            )
+          } else {
+            assert_true(
+              @host.text(
+                result,
+                layer + ".links.profile.2.0.reference.occurrence",
+              ) ==
+              "i2",
+            )
+            assert_true(
+              @host.text(
+                result,
+                layer + ".links.drives.0.source.reference.occurrence",
+              ) ==
+              "i2",
+            )
+            let bad = invoke(global_value("structuredClone"), [
+              @host.get(result, path),
+            ])
+            put(@host.get(bad, "layers.0.links.drives.0"), "unknown", v(1))
+            |> ignore
+            let remove = obj([("kind", v("removeObject")), ("id", v("i2"))])
+            for action in [bad, remove] {
+              wait(() => {
+                call(check, "rejects", [invoke(step.val, [result, action])])
+              })
+              |> ignore
+            }
+            let translate = obj([
+              ("kind", v("move")),
+              ("id", v("i2")),
+              ("field", v("x")),
+              ("value", v(36)),
+            ])
+            let moved = wait(() => invoke(step.val, [result, translate]))
+            let again = wait(() => open(prop(moved, "log")))
+            for i in ["0", "2"] {
+              assert_true(
+                @host.text(again, parts + i + ".shape.2.0.1.origin.x") == "36",
+              )
+              assert_true(
+                @host.text(result, parts + i + ".shape.2.0.1.origin.x") == "40",
+              )
+            }
+          }
+        }
+        undef()
+      })
+    }),
+  ])
+  |> ignore
+  invoke(@host.get(api_bindings, "dependency_0.default"), [
+    v(
       "topology references are scoped to the copy, survive resizing and require v15",
     ),
     v(fn() -> V {

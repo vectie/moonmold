@@ -1,5 +1,21 @@
 # Working notes
 
+## Associative parametric modeling
+
+- [Plan and verification](ASSOCIATIVE_MODELING.md). Use the local prefix
+  for local names and the regenerated shape plus relative placement for
+  peers. Check both placement and geometry edges in the same traversal.
+  A stock edit alone can change another part even without a mate.
+- The picked boss starts 0.01 mm inside the face. Switching that default
+  to a blind hole must start at the face and point inward. A render can
+  hide the resulting skin. Test a ray down the bore and the removed volume.
+- Derive next-face rays and inclined limits from the analytic profile
+  bounds. The number of plotted arc samples must never change a stop.
+- Scan every layer for the minimum edition. A topology anchor on the
+  first layer can precede a v16 link. In the wire format a present
+  optional hole axis is wrapped once at `profile.2.0`. Retarget local
+  occurrences when copying and leave external occurrences unchanged.
+
 ## Topology-native modeling
 
 - [Plan and verification](TOPOLOGY_MODELING.md). Workplanes read the

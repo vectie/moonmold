@@ -49,10 +49,20 @@ fn vector_inputs(
   prefix : String,
   point : V3,
   change : (V3) -> Unit,
+  skip~ : (Destination) -> Bool = _ => false,
 ) -> Unit {
   let grid = el(parent, "div", "", "geo-three")
   let mut d = point
   for (name, n) in [("X", point.x), ("Y", point.y), ("Z", point.z)] {
+    if skip(
+        match name {
+          "X" => OffsetX
+          "Y" => OffsetY
+          _ => OffsetZ
+        },
+      ) {
+      continue
+    }
     section_num(grid, prefix + name, n, fn(v) {
       d = match name {
         "X" => { ..d, x: v, }
@@ -133,9 +143,15 @@ fn SectionEditor::plane_fields(e : SectionEditor) -> Unit {
       )
     }),
   )
-  vector_inputs(form, l("Move ", "平移 "), s.shift, fn(shift) {
-    e.update({ ..e.current(), shift, })
-  })
+  vector_inputs(
+    form,
+    l("Move ", "平移 "),
+    s.shift,
+    fn(shift) { e.update({ ..e.current(), shift, }) },
+    skip=t => {
+      s.driven(t) || (t != OffsetZ && e.links().profile is Hole(_, Some(_)))
+    },
+  )
   vector_inputs(form, l("Rotate ° ", "旋转 ° "), s.angles, fn(angles) {
     e.update({ ..e.current(), angles, })
   })
@@ -269,6 +285,12 @@ fn SectionEditor::point_fields(e : SectionEditor) -> Unit {
   let axes = el(group, "div", "", "ft-pair")
   for (axis, n, from) in [("U", pt.u, pt.from_u), ("V", pt.v, pt.from_v)] {
     let box = el(axes, "div", "", "geo-stack")
+    if e
+      .current()
+      .driven(if axis == "U" { PointU(pt.id) } else { PointV(pt.id) }) {
+      el(box, "small", axis + l(" · Linked", " · 已关联"), "") |> ignore
+      continue
+    }
     section_num(box, axis, n, fn(x) {
       e.edit_point(
         if axis == "U" {
@@ -473,6 +495,19 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
     let form = if i == 3 { Loft(24, current.nodes.copy()) } else { kinds[i] }
     e.upper = false
     e.active = 0
+    if current.links is Some(_) && i != k {
+      set(
+        e.status,
+        "textContent",
+        v(
+          l(
+            "Remove relations before switching operation.", "切换操作前请先移除关联。",
+          ),
+        ),
+      )
+      set(call(top, "querySelector", [v("select")]), "value", v(k.to_string()))
+      return
+    }
     e.update({ ..current, form, })
     e.render()
   })
@@ -500,29 +535,34 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
     e.update({ ..e.current(), form, })
   }
   match s.form {
-    Prism(h, a) => {
-      section_num(pair, l("Height", "高度"), h, fn(n) {
-        if e.current().form is Prism(_, q) {
-          change(Prism(n, q))
+    Prism(h, a) | Rib(h, a) => {
+      if e.links().end is Blind && !s.driven(Depth) {
+        section_num(pair, l("Height", "高度"), h, fn(n) {
+          match e.current().form {
+            Prism(_, q) => change(Prism(n, q))
+            Rib(_, q) => change(Rib(n, q))
+            _ => ()
+          }
+        })
+      } else if s.form is Prism(_, _) {
+        set(pair, "hidden", v(true))
+      }
+      if s.form is Prism(_, _) {
+        if s.links is None {
+          section_num(pair, l("Draft °", "拔模 °"), a, fn(n) {
+            if e.current().form is Prism(q, _) {
+              change(Prism(q, n))
+            }
+          })
         }
-      })
-      section_num(pair, l("Draft °", "拔模 °"), a, fn(n) {
-        if e.current().form is Prism(q, _) {
-          change(Prism(q, n))
-        }
-      })
-    }
-    Rib(h, w) => {
-      section_num(pair, l("Height", "高度"), h, fn(n) {
-        if e.current().form is Rib(_, q) {
-          change(Rib(n, q))
-        }
-      })
-      section_num(pair, l("Thickness", "厚度"), w, fn(n) {
-        if e.current().form is Rib(q, _) {
-          change(Rib(q, n))
-        }
-      })
+      } else {
+        let w = a
+        section_num(pair, l("Thickness", "厚度"), w, fn(n) {
+          if e.current().form is Rib(q, _) {
+            change(Rib(q, n))
+          }
+        })
+      }
     }
     Loft(h, upper) => {
       section_num(pair, l("Height", "高度"), h, fn(n) {
@@ -603,6 +643,9 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
         |> ignore
       }
     }
+  }
+  if s.derived() && s.offset == 0 {
+    return
   }
   section_num(e.fields, l("Outline offset", "轮廓偏移"), s.offset, fn(
     offset,

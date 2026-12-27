@@ -131,6 +131,8 @@ priv struct MateEdit {
 
 ///|
 priv struct Component {
+  peers : Map[String, Peer]
+  grouped : Bool
   seed : Json?
   geometry : Geometry?
   id : String
@@ -178,7 +180,12 @@ fn Component::base_shape(c : Component) -> Json? raise {
 fn Component::shape(c : Component) -> Json raise {
   let seed = c.base_shape()
   if c.geometry is Some(g) {
-    return compile_geometry(g, seed, c.tree).0
+    return compile_geometry(
+        g,
+        seed,
+        c.tree,
+        session=SectionCompiler::new(peers=c.peers),
+      ).0
   }
   guard seed is Some(shape) else { fail("Missing support geometry") }
   shape
@@ -188,8 +195,13 @@ fn Component::shape(c : Component) -> Json raise {
 fn Component::anchors(c : Component) -> Array[MountPoint] raise {
   let out = c.stock_anchors()
   if c.geometry is Some(g) {
-    if g.layers.any(s => s.anchor.has_prefix("topo:")) {
-      return compile_geometry(g, c.base_shape(), c.tree).1
+    if g.layers.any(s => s.links is Some(_) || s.anchor.has_prefix("topo:")) {
+      return compile_geometry(
+          g,
+          c.base_shape(),
+          c.tree,
+          session=SectionCompiler::new(peers=c.peers),
+        ).1
     }
     for s in g.layers {
       out.append(s.datums(section_frame(s, out)))
@@ -269,7 +281,8 @@ fn Component::mount_point(c : Component, key : String) -> Pose raise {
   if key.has_prefix("topo:") {
     return resolved_pose(c.shape(), c.id, key)
   }
-  for a in c.anchors() {
+  let points = if key.has_prefix("g") { c.anchors() } else { c.stock_anchors() }
+  for a in points {
     if a.key == key {
       return a.frame
     }
@@ -406,6 +419,7 @@ fn resolve_mates(
   for a in mates {
     guard a.kind == "mate" &&
       index.contains(a.id) &&
+      !parts[index[a.id]].grouped &&
       !incoming.contains(a.id) &&
       !(a.placement is Release) else {
       fail(
@@ -437,26 +451,57 @@ fn resolve_mates(
       return solved[i]
     }
     visited[id] = false
+    let mut c = parts[i]
+    let peers : Map[String, Peer] = Map([])
+    if c.geometry is Some(g) {
+      for dep in g.dependencies() {
+        guard index.contains(dep) else { fail("Missing part · " + dep) }
+        guard visited.get(dep) != Some(false) else {
+          fail("Circular geometry dependency · " + id + " → " + dep)
+        }
+        let source = visit(dep)
+        peers[dep] = { shape: source.shape(), pose: source.pose, }
+      }
+    }
+    fn at(pose : Pose) -> Map[String, Peer] {
+      let result = Map([])
+      for k, peer in peers {
+        result[k] = { ..peer, pose: pose.inverse().compose(peer.pose), }
+      }
+      result
+    }
+    c = { ..c, peers: at(c.pose), }
     if incoming.get(id) is Some(Attach(m)) {
       let p = visit(m.parent)
-      let c = parts[i].driven(p, m.size)
+      guard !p.grouped else { fail("Choose an independent mate parent") }
+      c = c.driven(p, m.size)
+      let target = c.mount_point(m.target)
       let pose = p.pose
         .compose(p.mount_point(m.source))
         .compose(m.transform())
-        .compose(c.mount_point(m.target).inverse())
+        .compose(target.inverse())
       guard pose.origin.valid() else {
         fail(
           "Constraint · " +
           l("Placement out of range.", "放置位置超出范围。"),
         )
       }
-      solved[i] = { ..c, pose, }
+      c = { ..c, pose, peers: at(pose), }
+      if !peers.is_empty() && c.mount_point(m.target) != target {
+        fail("The mate drives its own datum. Choose a stock datum")
+      }
     }
+    solved[i] = c
     visited[id] = true
     solved[i]
   }
   for a in mates {
     ignore(visit(a.id))
+  }
+  for part in parts {
+    if part.geometry is Some(g) && !g.dependencies().is_empty() {
+      ignore(visit(part.id))
+    }
   }
   solved
 }

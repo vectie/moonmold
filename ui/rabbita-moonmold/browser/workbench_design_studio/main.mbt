@@ -1657,7 +1657,7 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
         ])
       }
       invoke(prop(prop(api_bindings, "dependency_14"), "reviseGeometry"), [
-        rail, first, def, feature_preview,
+        rail, first, def, feature_preview, before,
       ])
       |> ignore
     }
@@ -2387,6 +2387,7 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
             permitted,
             feature_preview,
             undef(),
+            state,
           ])
           |> ignore
         } else if same(prop(state, "type"), v("scene")) {
@@ -2421,6 +2422,7 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
               }
               undef()
             }),
+            state,
           ])
           |> ignore
         }

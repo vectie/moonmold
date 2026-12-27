@@ -42,6 +42,7 @@ certification, machine control, robot control or fabrication authority.
 | [Profile solids](project/GENERAL_GEOMETRY_PLAN.md) | v13 editable sections, directed point dimensions, local datums, selected edges and v2 native scene solids for digital review |
 | [Design compiler](project/DESIGN_COMPILER.md) | v14 simultaneous point and chord constraints, ranked feature drafts, incremental section queries and shared native scene instructions |
 | [Topology-native modeling](project/TOPOLOGY_MODELING.md) | v15 occurrence-scoped face, edge and vertex datums for profile workplanes and both ends of mates. Unresolved names block the edit. |
+| [Associative parametric modeling](project/ASSOCIATIVE_MODELING.md) | v16 named geometry drives section dimensions, coaxial cuts, projected face wires and end conditions across features and occurrences. Cycles and stale references block the revision. |
 | [Analytic exchange](NATIVE_SCENE.md#analytic-exchange) | Independent [MoonBit B-Rep kernel](project/BREP_KERNEL.md), persistent topology, revision comparisons, mass properties, STEP solids and SVG projections |
 | General curve constraints, closed-chain mate solving and continuous solid collision | outside the current implementation |
 | Fabrication authorization | excluded |

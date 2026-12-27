@@ -5,6 +5,8 @@ fn fixture_part(id : String, base : Stock) -> Component {
     name: id,
     geometry: None,
     seed: None,
+    peers: Map([]),
+    grouped: false,
     tree: Some({ base, steps: [], rules: [], next_id: 1, }),
     pose: identity(),
   }

@@ -27,6 +27,7 @@ priv struct Section {
   cursor : Int32
   nodes : Array[Knot]
   system : System?
+  links : Links?
   offset : Double
   form : ShapeOp
   combine : Combine
@@ -66,6 +67,7 @@ fn new_section(id : Int32, combine : Combine) -> Section {
     angles: vec(0, 0, 0),
     cursor: 5,
     system: None,
+    links: None,
     nodes: rectangle_nodes(0, 0, 48, 30),
     offset: 0,
     form: Prism(8, 0),
@@ -292,6 +294,8 @@ fn Section::placed_on(s : Section, support : Pose) -> Pose raise {
 fn seed_points(base : Tree?) -> Array[MountPoint] raise {
   let component : Component = {
     seed: None,
+    peers: Map([]),
+    grouped: false,
     geometry: None,
     id: "",
     name: "",

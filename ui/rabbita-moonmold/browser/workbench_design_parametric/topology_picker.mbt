@@ -25,6 +25,7 @@ fn pick_support(
   accept : (String) -> Unit,
   hit~ : V = undef(),
   edits~ : Array[(String, String, () -> Unit)] = [],
+  consumers~ : (String) -> Array[String] = _ => [],
   full~ : Bool = false,
 ) -> Unit {
   let dlg = el(
@@ -160,6 +161,16 @@ fn pick_support(
               edit()
             })
             |> ignore
+            let used = consumers(tag)
+            if !used.is_empty() {
+              el(
+                info,
+                "small",
+                l("Used by ", "使用此特征的对象 ") + used.join(", "),
+                "geo-uses",
+              )
+              |> ignore
+            }
           }
         }
       }

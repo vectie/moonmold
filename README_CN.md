@@ -32,6 +32,11 @@ MoonMold 是可独立安装的 MoonSuite 领域包，将受控的空间意图、
 顶点的几何信息，并将其设为工作平面或配合基准。打开[顶面凸台示例](fixtures/geometry/topology.design.json)
 修改底板宽度，可以看到凸台随顶面中心移动。
 
+打开[轴与底板](fixtures/geometry/shaft.design.json)，把轴径从 8 改到 10 mm，
+孔径会跟着变成 10.2 mm。移动轴时，孔中心也会移动。在轮廓实体的
+[关联](docs/EDITABLE_DESIGN.md#link-a-feature-to-geometry)中还可以投影面轮廓、
+用几何测量值驱动尺寸，或让拉伸停在指定面。
+
 ## 定位与边界
 
 MoonMold 负责语义化空间操作、可编辑模型产物、表达形态转换、校验发现记录以及制造候选件准备。以下内容明确落在范围之外：

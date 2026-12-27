@@ -554,6 +554,7 @@ pub fn initialize(bindings : V) -> V {
           let attempt = wrap_async(() => {
             if text(global_value("process"), "env.MOONMOLD_GEOMETRY_TRIAL") ==
               "1" {
+              check_associative(page, root, url, small)
               check_topology(page, root, url, small)
               check_geometry(page, root, url, small)
             } else if small {

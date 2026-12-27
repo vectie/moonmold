@@ -2,7 +2,7 @@
 // Both workplanes and mate slots already carry a datum key. Reserve one
 // namespace for canonical, typed names. Neither a coordinate nor a mesh
 // index is a permissible substitute for a lost name.
-#derive(FromJson, ToJson)
+#derive(Eq, FromJson, ToJson)
 priv struct Support {
   reference : @brep.Reference
   role : @brep.Role

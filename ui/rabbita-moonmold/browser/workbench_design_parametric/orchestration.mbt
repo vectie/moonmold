@@ -233,6 +233,8 @@ fn construct(steps : Array[Instruction], serial : Int32) -> Construction raise {
     parts.push({
       geometry: None,
       seed: None,
+      peers: Map([]),
+      grouped: false,
       id,
       name: id,
       tree: Some(tree),

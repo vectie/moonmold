@@ -64,6 +64,58 @@ fn message(e : Error) -> String {
     return rest.to_owned()
   }
   let zh = match s {
+    "Missing driven sketch point" =>
+      "找不到受驱动的草图点，请解除或更换引用。"
+    "Choose a round source" => "请选择圆柱面或圆弧。"
+    "Choose an edge" => "请选择一条边。"
+    "Choose two parallel faces" => "请选择两个平行的平面。"
+    "The axis already locates the hole" =>
+      "孔的位置已由轴线确定，请移除平移关联。"
+    "Choose an axis normal to the workplane" =>
+      "请选择与工作平面垂直的轴。"
+    "A dimension has two drivers" =>
+      "同一尺寸只能设置一个驱动来源。"
+    "Check dimension scale and offset" => "请检查倍率和余量。"
+    "A projection cannot drive its own plane" =>
+      "投影不能驱动自身的平面。"
+    "Project onto an absolute sketch coordinate" =>
+      "请先将草图坐标改为绝对坐标。"
+    "Depth already follows a boundary" =>
+      "高度已由终止条件确定，请解除高度驱动。"
+    "A solved coordinate cannot also follow geometry" =>
+      "已参与求解的坐标不能同时关联几何。"
+    "Choose a hole for a diameter" => "直径关联只能用于圆孔。"
+    "Target is behind the profile. Reverse direction" =>
+      "目标位于轮廓后方，请反转方向。"
+    "Target plane is parallel to the extrusion direction" =>
+      "目标平面与拉伸方向平行，请重新选择。"
+    "Target cuts across the starting profile" =>
+      "目标面与起始轮廓相交，请调整起点。"
+    "Choose a planar end face and check its offset" =>
+      "请选择平面并检查法向偏移。"
+    "Choose a planar face" => "请选择平面。"
+    "Through all requires Cut" => "贯穿全部需要选择切除。"
+    "No boundary ahead of the profile" =>
+      "前方没有边界，请反转方向或调整起点。"
+    "Next boundary meets a corner" =>
+      "射线经过棱角，请指定终止面。"
+    "Next surface is curved. Choose a planar limit" =>
+      "下一面为曲面，请指定平面。"
+    "Use a positive diameter and Cut for a hole" =>
+      "圆孔需要正直径并使用切除。"
+    "Clear sketch constraints, offset and rim finishes first" =>
+      "请先清除约束、偏移和边处理。"
+    "Relations require a straight extrusion or rib" =>
+      "关联需要无拔模的拉伸或加强筋。"
+    "Choose a face with a nonzero projected area" =>
+      "请选择投影面积非零的平面。"
+    "Project circular edges onto a parallel plane" =>
+      "请将圆弧投影到平行平面。"
+    "Fitted intersection traces cannot drive an extrusion" =>
+      "拟合交线不能用于驱动拉伸。"
+    "The mate drives its own datum. Choose a stock datum" =>
+      "配合会改变自身的基准，请改选基体基准。"
+    "Choose an earlier solid" => "请选择已有实体。"
     "Deleted or missing topology reference" =>
       "引用的几何已删除或丢失。"
     "Changed or merged topology reference. Rebind explicitly" =>
@@ -215,8 +267,16 @@ fn set(node : V, key : String, value : V) -> Unit {
 }
 
 ///|
-fn mount(rail : V, def : V, id : V, allowed : V, submit : V, hit : V) -> Unit {
-  mount_geometry(rail, def, id, allowed, submit, hit)
+fn mount(
+  rail : V,
+  def : V,
+  id : V,
+  allowed : V,
+  submit : V,
+  hit : V,
+  state : V,
+) -> Unit {
+  mount_geometry(rail, def, id, allowed, submit, hit, state)
   if !exists(def) {
     let plan = button(rail, l("AI design", "AI 设计"), fn() {
       if truthy(invoke(allowed, [])) {

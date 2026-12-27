@@ -202,7 +202,7 @@ fn mate_editor(
   submit : (MateEdit) -> Unit,
 ) -> Unit {
   let id = child.id
-  let choices = parts.filter(c => c.id != id)
+  let choices = parts.filter(c => c.id != id && !c.grouped)
   let previous = mates.search_by(a => a.id == id).map(i => mates[i].placement)
   let initial = match previous {
     Some(Attach(m)) => Some(m)

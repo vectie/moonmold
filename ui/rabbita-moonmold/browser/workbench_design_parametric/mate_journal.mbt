@@ -9,9 +9,6 @@ fn components(state : V) -> Array[Component] raise {
   for i, item in @host.entries(get(state, "request.assembly.instances")) {
     let name = text(item, "part")
     let def = defs[name]
-    if exists(prop(def, "assemblyLink")) {
-      continue
-    }
     let tree = if exists(prop(def, "featureTree")) {
       Some(decode(parsed(prop(def, "featureTree"))))
     } else {
@@ -29,6 +26,8 @@ fn components(state : V) -> Array[Component] raise {
       }
     }
     parts.push(Component::{
+      grouped: exists(prop(def, "assemblyLink")),
+      peers: Map([]),
       seed: if tree is None {
         geometry_seed(def, tree)
       } else {
@@ -44,6 +43,11 @@ fn components(state : V) -> Array[Component] raise {
       pose: @json.from_json(parsed(prop(item, "frame"))),
       tree,
     })
+  }
+  for i, c in parts {
+    if c.geometry is Some(g) && !g.dependencies().is_empty() {
+      parts[i] = { ..c, peers: peer_table(state, c.id), }
+    }
   }
   parts
 }
@@ -107,12 +111,18 @@ fn install_poses(
         v(c.id),
       ])
     }
-    if c.tree is Some(t) && before[i].tree is Some(old) && Json(t) != Json(old) {
+    let driven = c.tree is Some(t) &&
+      before[i].tree is Some(old) &&
+      Json(t) != Json(old)
+    if driven || !c.peers.is_empty() {
       let d = defs[c.name]
-      if exists(prop(d, "featureTree")) {
+      if driven && c.tree is Some(t) && exists(prop(d, "featureTree")) {
         set(d, "featureTree", native(Json(t)))
       }
-      let shape = finish_stock(d, t)
+      let shape = c.shape()
+      if parsed(prop(d, "shape")) == shape {
+        continue
+      }
       set(d, "shape", native(shape))
       call_void(global_value("Reflect"), "deleteProperty", [
         prop(state, "datums"),
@@ -124,7 +134,7 @@ fn install_poses(
 
 ///|
 fn regenerate_mates(state : V) -> Unit {
-  if !truthy(get(state, "mates.length")) {
+  if !truthy(get(state, "mates.length")) && !has_associations(state) {
     return
   }
   try {

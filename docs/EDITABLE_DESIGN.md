@@ -42,6 +42,48 @@ the upstream change or explicitly choose another support. A mesh-only
 operation may have no analytic boundary. Select a sketch datum instead.
 See [frame conventions and limits](project/TOPOLOGY_MODELING.md).
 
+## Link a feature to geometry
+
+Open the [shaft and plate](../fixtures/geometry/shaft.design.json).
+Select the shaft (i2), open **Features**, set **Diameter** to 10 mm,
+preview and apply. The plate now has a 10.2 mm hole. Moving the shaft
+along X or Y moves the hole. In **Pick geometry**, select the shaft wall
+to see **Used by** with the plate and operation ID. The 0.2 mm allowance
+applies to the diameter, giving 0.1 mm per side.
+
+To build the example, start with a 100 × 60 × 5 mm box. Add an 8 mm
+cylinder at X = 40 and Y = 25 mm. Apply the revision. Select the plate
+and use **Pick geometry → top face → Use datum**.
+
+1. Open **Relations**. Choose **Hole** under **Profile source** and
+   **Through all** under **End condition**.
+2. Set **Source part** to i2. **Pick coaxial axis** and confirm a
+   cylindrical wall. **Source part** controls the next pick. Changing
+   it leaves existing references alone.
+3. In **Link dimension**, drive **Diameter** from **Diameter**.
+   **Pick reference** on the same cylinder, leave **Scale** at 1 and
+   set **Allowance** to 0.2 mm. Check the resolved diameter of 8.2 mm
+   and the origin, then **Preview solid → Apply revision**.
+4. **Save design** preserves the relationship for offline editing.
+   **Download file** exports the current result. Use **Replace source**
+   to rebind, **Unlink** to restore a stored input or **Remove relations**
+   to return to the underlying sketch. Preview before accepting changes.
+
+For a [blind hole](../fixtures/geometry/blind.design.json), choose
+**Up to face**, select the bottom face and enter −1 mm along that face's
+outward normal. With the sketch on the top face pointing inward (−Z),
+this leaves a 1 mm floor. **Up to next** casts a ray through the centre
+of the profile bounds and stops at the first transverse planar crossing.
+**Through all** cuts in both directions through the current part.
+
+Choose **Projected face** to follow a planar outline and its internal
+loops. Use **Link dimension** for an edge length, radius, diameter,
+parallel face separation or projected datum coordinate. To project a
+vertex into a sketch, link its U and V separately with both coordinates
+relative to the origin. A point coordinate can have only one driver.
+For a rib, drive **Height** from **Face separation** and pick two
+parallel faces. See the [geometry limits and replay rules](project/ASSOCIATIVE_MODELING.md).
+
 ## Draw a profile solid
 
 Choose **Profile solid** on the start screen, or select a native scene
@@ -619,7 +661,7 @@ No Blender, simulation or manufacturing approval follows from these checks.
 | Native shape v1 | Editable scalar dimensions and one local placement | Exporting the recipe alone omits placement. The CLI's legacy shape alias is also read when it has a part name. |
 | Extrusion v1 or v2 | Height, outline, cutout if present and local translation | Save the design for both pose and recipe. Retain any original drawing separately. |
 | Reference layout v1 | Embedded sources, existing transforms and translation edits | Use **Export → Continue in design** from the layout. A derived OBJ may identify a recipe by digest only. Open the source recipe for shape edits. |
-| Editable design v1 through v15 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
+| Editable design v1 through v16 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
 
 **Continue in design** from the profile editor starts with the current
 extrusion recipe. Both bridges start independent local histories. Back returns

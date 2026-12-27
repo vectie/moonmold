@@ -30,9 +30,22 @@ fn SectionEditor::render(e : SectionEditor) -> Unit {
   call_void(e.fields, "replaceChildren", [])
   if !e.tracing {
     e.form_fields()
+    e.relation_fields()
     e.plane_fields()
+    let downstream = e.g.dependents(e.state, "g" + e.current().id.to_string())
+    if !downstream.is_empty() {
+      el(
+        e.fields,
+        "small",
+        l("Used by ", "使用此特征的对象 ") + downstream.join(", "),
+        "geo-uses",
+      )
+      |> ignore
+    }
   }
-  e.point_fields()
+  if !e.current().derived() {
+    e.point_fields()
+  }
   if !e.tracing && e.g.layers.length() > 1 && !(e.current().combine is New) {
     let b = button(e.fields, l("Remove operation", "移除操作"), fn() {
       ignore(e.g.layers.remove(e.index))
@@ -52,7 +65,10 @@ fn SectionEditor::append(e : SectionEditor, mode : Combine) -> Unit {
   let s = e.current()
   let mut x = 0.0
   let mut y = 0.0
-  let points = s.samples() catch { _ => [] }
+  let points = match e.compiler.values.get(s.id) {
+    Some(hit) if hit.source == s => hit.ring
+    _ => s.samples() catch { _ => [] }
+  }
   if !points.is_empty() {
     for pt in points {
       x += pt.x
@@ -78,7 +94,14 @@ fn SectionEditor::append(e : SectionEditor, mode : Combine) -> Unit {
 }
 
 ///|
-fn section_editor(g : Geometry, def : V, submit : V, focus? : Int32) -> Unit {
+fn section_editor(
+  g : Geometry,
+  def : V,
+  submit : V,
+  state : V,
+  focus? : Int32,
+) -> Unit {
+  let peers = peer_table(state, g.id) catch { _ => Map([]) }
   let tree = support_tree(def) catch { _ => return }
   let seed = geometry_seed(def, tree) catch { _ => return }
   let dlg = el(
@@ -109,15 +132,7 @@ fn section_editor(g : Geometry, def : V, submit : V, focus? : Int32) -> Unit {
     "ariaLabel",
     v(l("Section sketch in millimetres", "截面草图，单位毫米")),
   )
-  el(
-    stage,
-    "p",
-    l(
-      "Select or drag a point. Use the inspector for exact dimensions.", "点选或拖动顶点，可在属性中精确输入尺寸。",
-    ),
-    "ft-hint",
-  )
-  |> ignore
+  let hint = el(stage, "p", "", "ft-hint")
   let fields = el(body, "div", "", "ft-form")
   let footer = el(dlg, "div", "", "ft-foot")
   button(footer, l("Cancel", "取消"), fn() { call_void(dlg, "close", []) })
@@ -130,8 +145,11 @@ fn section_editor(g : Geometry, def : V, submit : V, focus? : Int32) -> Unit {
   })
   set(apply, "className", v("primary"))
   let e : SectionEditor = {
+    hint,
     g,
-    compiler: SectionCompiler::new(),
+    compiler: SectionCompiler::new(peers~),
+    source_id: g.id,
+    state,
     tree,
     seed,
     canvas,
@@ -176,6 +194,7 @@ fn mount_geometry(
   allowed : V,
   submit : V,
   hit : V,
+  state : V,
 ) -> Unit {
   let existing = exists(def) && exists(prop(def, "geometry"))
   let b = button(
@@ -217,7 +236,7 @@ fn mount_geometry(
           layers: [s],
         }
       }
-      section_editor(g, def, submit)
+      section_editor(g, def, submit, state)
     },
   )
   call_void(b, "setAttribute", [v("data-geometry"), v("")])
@@ -246,7 +265,7 @@ fn mount_geometry(
             layer.title(),
             fn() {
               if truthy(invoke(allowed, [])) {
-                section_editor(g, def, submit, focus=i)
+                section_editor(g, def, submit, state, focus=i)
               }
             },
           ),
@@ -292,9 +311,10 @@ fn mount_geometry(
             shift: vec(0, 0, -0.01),
           })
           g.next += 1
-          section_editor(g, def, submit)
+          section_editor(g, def, submit, state)
         },
         hit=invoke(hit, []),
+        consumers=tag => g.dependents(state, tag),
         edits~,
         full=g.layers.length() >= 24,
       )
@@ -304,10 +324,10 @@ fn mount_geometry(
 }
 
 ///|
-fn revise_geometry(rail : V, raw : V, def : V, submit : V) -> Unit {
+fn revise_geometry(rail : V, raw : V, def : V, submit : V, state : V) -> Unit {
   button(rail, l("Revise solid", "修改实体"), fn() {
     let g = geometry_record(raw) catch { _ => return }
-    section_editor(g, def, submit)
+    section_editor(g, def, submit, state)
   })
   |> ignore
 }
@@ -330,6 +350,7 @@ fn describe_geometry(block : V, raw : V) -> Unit {
     )
     |> ignore
     let detail = match s.form {
+      Prism(_, _) if s.links is Some(r) => r.description()
       Prism(h, a) => h.to_string() + " mm · " + a.to_string() + "°"
       Turn(a, n) =>
         a.to_string() + "° · " + n.to_string() + l(" facets", " 段")
@@ -341,8 +362,11 @@ fn describe_geometry(block : V, raw : V) -> Unit {
     el(
       block,
       "small",
-      s.nodes.length().to_string() +
-      l(" vertices · ", " 个顶点 · ") +
+      (if s.derived() {
+        ""
+      } else {
+        s.nodes.length().to_string() + l(" vertices · ", " 个顶点 · ")
+      }) +
       detail +
       " · " +
       l("offset ", "偏移 ") +

@@ -42,6 +42,11 @@ fn finish_stock(def : V, t : Tree) -> Json raise {
   let seed = build(t)
   if exists(prop(def, "geometry")) {
     let g = geometry_record(prop(def, "geometry"))
+    // A grouped revision may still be changing peer dimensions. Rebuild
+    // these sections once their inputs have been ordered by resolve_mates.
+    if !g.dependencies().is_empty() {
+      return seed
+    }
     return compile_geometry(g, Some(seed), Some(t)).0
   }
   seed
@@ -74,7 +79,12 @@ fn apply_geometry(state : V, raw : V, add : V, locate : V) -> Unit {
     }
     let tree = support_tree(old)
     let seed = geometry_seed(old, tree)
-    let (body, _) = compile_geometry(g, seed, tree)
+    let session = if g.dependencies().is_empty() {
+      SectionCompiler::new()
+    } else {
+      SectionCompiler::new(peers=peer_table(state, g.id))
+    }
+    let (body, _) = compile_geometry(g, seed, tree, session~)
     let shape = native(body)
     if g.create {
       invoke(add, [
@@ -103,4 +113,51 @@ fn apply_geometry(state : V, raw : V, add : V, locate : V) -> Unit {
   } catch {
     e => @host.throw_value(create("Error", [v(message(e))])) |> ignore
   }
+}
+
+///|
+fn has_associations(state : V) -> Bool {
+  for def in @host.entries(get(state, "request.parts")) {
+    if exists(prop(def, "geometry")) {
+      for s in @host.entries(get(def, "geometry.layers")) {
+        if exists(prop(s, "links")) {
+          return true
+        }
+      }
+    }
+  }
+  false
+}
+
+///|
+// Snapshot placements relative to the edited occurrence. A new part is
+// added at the origin. Raw absolute positions are never journal inputs.
+fn peer_table(state : V, id : String) -> Map[String, Peer] raise {
+  let out = Map([])
+  if !exists(state) {
+    return out
+  }
+  let names = prop(state, "ids")
+  let items = @host.entries(get(state, "request.assembly.instances"))
+  let shapes = Map([])
+  for def in @host.entries(get(state, "request.parts")) {
+    shapes[text(def, "part")] = prop(def, "shape")
+  }
+  let mut owner = identity()
+  for i, item in items {
+    if string(@host.lookup(names, v(i))) == id {
+      owner = @json.from_json(parsed(prop(item, "frame")))
+    }
+  }
+  for i, item in items {
+    let other = string(@host.lookup(names, v(i)))
+    if other != id {
+      let pose : Pose = @json.from_json(parsed(prop(item, "frame")))
+      out[other] = {
+        pose: owner.inverse().compose(pose),
+        shape: parsed(shapes[text(item, "part")]),
+      }
+    }
+  }
+  out
 }
