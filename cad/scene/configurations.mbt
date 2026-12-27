@@ -63,6 +63,8 @@ fn Form::configured(form : Form, changes : Array[Override]) -> Form raise {
           FoldedSheet({ ..b, thickness: t, }, flat)
         (Freeform(NormalSkin(s, _, tol)), Thickness(d)) =>
           Freeform(NormalSkin(s, d, tol))
+        (Freeform(SheetSkin(s, _, tol)), Thickness(d)) =>
+          Freeform(SheetSkin(s, d, tol))
         (Freeform(Spine(ts, r, p, x, _, tol)), Twist(a)) =>
           Freeform(Spine(ts, r, p, x, a, tol))
         (SpatialSweep(plan, ts, r, x, _, tol), Twist(a)) =>

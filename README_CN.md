@@ -4,7 +4,9 @@
 
 [English](README.md)
 
-在轮廓编辑器打开[样条扫掠](fixtures/geometry/spine.design.json)或[多截面放样](fixtures/geometry/stations.design.json)，修改路径点、扭转角或截面比例。[五截面手柄](fixtures/kernel/grip.scene.json)是沿空间曲线构造的原生曲面样例。详见[构造路线与验证记录](docs/project/FREEFORM_TO_DELIVERY.md)。
+在轮廓编辑器打开[样条扫掠](fixtures/geometry/spine.design.json)或[多截面放样](fixtures/geometry/stations.design.json)，修改路径点、扭转角或截面比例。打开[曲线网格凸台](fixtures/geometry/network.design.json)，上下拖动中心交点，同时修改两条曲线。
+
+原生示例包括沿空间曲线生成的[五截面手柄](fixtures/kernel/grip.scene.json)、由六片曲面缝合的[弯环段](fixtures/kernel/sector.scene.json)，以及保留裁剪前母面的[加厚面片](fixtures/kernel/sheet-skin.scene.json)。详见[构造路线与验证记录](docs/project/FREEFORM_TO_DELIVERY.md)。
 
 在[加权曲面裁剪样例](fixtures/kernel/trimmed-crown.scene.json)里修改盒子的高度，观察封闭交线和保留体积的变化。[双曲面相减样例](fixtures/kernel/trimmed-pair.scene.json)展示同一条交线在两侧不同的 UV 坐标。参阅[求交、裁剪与 STEP 验证](docs/project/FREEFORM_TRIMMING.md)。
 

@@ -5,6 +5,8 @@
 /// requested fitting tolerance is measured in millimetres.
 #derive(Eq, Hash, ToJson, FromJson)
 pub(all) enum Construction {
+  SheetSkin(Sheet, Double, Double)
+  Sewn(Array[(String, Sheet, Bool)])
   NormalSkin(@nurbs.Surface, Double, Double)
   Through(Array[Double], Array[Array[@nurbs.Curve]], Array[@nurbs.Curve])
   Spine(
@@ -131,6 +133,9 @@ fn close_loft(id : String, walls : Array[@nurbs.Surface]) -> Part raise {
 /// ```
 pub fn construct(id : String, input : Construction) -> Part raise {
   match input {
+    SheetSkin(recipe, d, tolerance) =>
+      normal_skin(id, recipe.build(), d, tolerance)
+    Sewn(faces) => sew_sheets(id, faces)
     NormalSkin(s, distance, tol) => normal_skin(id, s, distance, tol)
     NetworkPad(us, sections, vs, guides) =>
       spline_pad(id, @nurbs.network(us, sections, vs, guides))

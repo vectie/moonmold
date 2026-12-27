@@ -2,6 +2,11 @@
 
 ## Exact geometry
 
+- Opening a sleeve deletes the selected end face. A drawing detail
+  attached to `handle/start` should fail. Resolve the intended rim
+  against the finished part, for example `hollow/start/handle/wall/0`.
+  Preserve that reference on subsequent path and wall edits.
+
 - Scaling each rational curve to agree at its first crossing does
   not make its denominator agree at other stations. Interpolate the
   Euclidean Gordon sum over common denominators in both directions.

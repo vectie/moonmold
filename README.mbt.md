@@ -29,10 +29,15 @@ to move a closed trim. The [two-surface example](fixtures/kernel/trimmed-pair.sc
 uses different UV coordinates for the same edge. See the
 [intersection and STEP checks](docs/project/FREEFORM_TRIMMING.md).
 
-Open the [spline sweep](fixtures/geometry/spine.design.json) or
-[multi-section loft](fixtures/geometry/stations.design.json) in the
-profile editor. The [five-section grip](fixtures/kernel/grip.scene.json)
-uses rational profiles along a spatial curve. See the
+Open the [spline sweep](fixtures/geometry/spine.design.json),
+[multi-section loft](fixtures/geometry/stations.design.json) or
+[network pad](fixtures/geometry/network.design.json) in the profile
+editor. Drag the centre of the network to change both crossing curves.
+The native [five-section grip](fixtures/kernel/grip.scene.json)
+uses rational profiles along a spatial curve. The
+[elbow](fixtures/kernel/sector.scene.json) sews six named sheets,
+and the [trimmed sheet](fixtures/kernel/sheet-skin.scene.json)
+retains its original support under a thickness edit. See the
 [construction plan and results](docs/project/FREEFORM_TO_DELIVERY.md).
 
 Open the [shared sketch](fixtures/geometry/shared-link.design.json)

@@ -1,9 +1,10 @@
 ///|
-/// A ruled patch between compatible rational curves. The input
+/// A ruled patch between rational curves. Align dissimilar bases
+/// by degree elevation and knot insertion. The input
 /// parameters remain the v coordinates of both boundaries.
 pub fn ruled(a : Curve, b : Curve) -> Surface raise {
-  guard a.basis == b.basis else { fail("Match section knots before ruling") }
-  surface(bezier(1), a.basis, [a.poles, b.poles])
+  let pair = if a.basis == b.basis { [a, b] } else { compatible([a, b]) }
+  surface(bezier(1), pair[0].basis, pair.map(c => c.poles))
 }
 
 ///|
@@ -17,17 +18,21 @@ fn Basis::greville(b : Basis, i : Int32) -> Double {
 
 ///|
 /// Transfinite Coons interpolation. Opposite sides run in the same
-/// direction. Greville abscissae reproduce the affine blending factors.
+/// direction. Greville abscissae reproduce the affine blending factors
+/// for compatible polynomial curves. Use Gordon blending otherwise.
 pub fn fill(
   bottom : Curve,
   top : Curve,
   left : Curve,
   right : Curve,
 ) -> Surface raise {
+  for c in [bottom, top, left, right] {
+    c.validate()
+  }
   guard bottom.basis == top.basis &&
     left.basis == right.basis &&
     [bottom, top, left, right].all(c => c.poles.all(p => p.weight == 1)) else {
-    fail("Expected compatible polynomial edges")
+    return network([0, 1], [left, right], [0, 1], [bottom, top])
   }
   let corners = [
     bottom.at(0).point,

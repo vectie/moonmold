@@ -112,6 +112,8 @@ pub struct Clearance {
 
 #derive(Eq, Hash, @json.FromJson, @json.ToJson)
 pub(all) enum Construction {
+  SheetSkin(Sheet, Double, Double)
+  Sewn(Array[(String, Sheet, Bool)])
   NormalSkin(@nurbs.Surface, Double, Double)
   Through(Array[Double], Array[Array[@nurbs.Curve]], Array[@nurbs.Curve])
   Spine(Array[Double], Array[Array[@nurbs.Curve]], @nurbs.Curve, @solid.Vec, Double, Double)
@@ -277,6 +279,24 @@ pub(all) enum Role {
   ArcAxis
   Point
 }
+
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub(all) enum Sheet {
+  Net(@nurbs.Surface)
+  Rule(@nurbs.Curve, @nurbs.Curve)
+  Extrude(@nurbs.Curve, @solid.Vec)
+  Turn(@nurbs.Curve, @solid.Vec, @solid.Vec, Double)
+  Fill(@nurbs.Curve, @nurbs.Curve, @nurbs.Curve, @nurbs.Curve)
+  Loft(Array[Double], Array[@nurbs.Curve])
+  Network(Array[Double], Array[@nurbs.Curve], Array[Double], Array[@nurbs.Curve])
+  Trim(Sheet, Double, Double, Double, Double)
+  Untrim(Sheet)
+  Extend(Sheet, Double)
+  Match(Sheet, Sheet, Int32)
+  Offset(Sheet, Double, Double)
+  Swap(Sheet)
+}
+pub fn Sheet::build(Self) -> @nurbs.Surface raise
 
 #derive(Eq, Hash, @json.FromJson, @json.ToJson)
 pub(all) enum Surface {

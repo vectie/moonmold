@@ -1,0 +1,87 @@
+{
+  "schema": "vectie.moonmold.native-scene.v3",
+  "units": "mm",
+  "coordinate_frame": "z-up-right-handed",
+  "objects": [
+    {
+      "id": "patch",
+      "material": "porcelain",
+      "rgb": 9157061,
+      "presentation_only": false,
+      "shape": [
+        "Feature",
+        "seat",
+        [
+          "Freeform",
+          [
+            "SheetSkin",
+            [
+              "Trim",
+              [
+                "Extrude",
+                {
+                  "basis": {
+                    "degree": 1,
+                    "knots": [
+                      0,
+                      0,
+                      1,
+                      1
+                    ]
+                  },
+                  "poles": [
+                    {
+                      "point": {
+                        "x": 3,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "weight": 1
+                    },
+                    {
+                      "point": {
+                        "x": 5,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "weight": 1
+                    }
+                  ]
+                },
+                {
+                  "x": 0,
+                  "y": 0,
+                  "z": 6
+                }
+              ],
+              0.1,
+              0.7,
+              0.25,
+              0.75
+            ],
+            1.5,
+            0.001
+          ]
+        ]
+      ]
+    }
+  ],
+  "views": [
+    {
+      "name": "render",
+      "width": 640,
+      "height": 480,
+      "eye": {
+        "x": 1.2,
+        "y": -1.5,
+        "z": 0.9
+      },
+      "up": {
+        "x": 0,
+        "y": 0,
+        "z": 1
+      },
+      "hide": []
+    }
+  ]
+}

@@ -31,6 +31,26 @@ Track numeric limits and unresolved cases beside the evidence. Run the
 repository checks and both demos for compiler changes, plus generated
 module and browser checks for workbench paths.
 
+## Priorities after the v37 pass
+
+The comparison is against the [published MoonBit port](https://github.com/bobzhang/solidcraft.mbt#readme).
+Its inventory separates supported cases from refused ones. It also
+distinguishes an engine operation from a browser control. Apply the
+same distinction here. Rank the next work by the cost of a wrong
+result, the frequency of a revision and the difficulty of recovery.
+
+| Order | User outcome and demonstrated path | Next acceptance case |
+| --- | --- | --- |
+| 1 | Preserve a valid solid on edit. The grip, arch, clipped crown and sewn sector reopen in a second kernel. | Detect distant self-contact in a returning sweep, retrim overlapping curved offsets and handle two folded charts. Include a close but disjoint control. |
+| 2 | Keep design intent editable. Workbench users can move network heights, edit scaled sections and revise a curved path. The native kernel also accepts independent profiles, guides and matched seams. | Let a user select distinct sketch profiles, edit a guide, inspect the seam continuity and repair a removed reference through the same preview as an AI proposal. |
+| 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
+| 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
+| 5 | Deliver a revision without manual transcription. Tables, travel reports, flat patterns and dimensioned drawing packages run natively. | Share selected configurations with the workbench and assembly. Add corner treatments, fit and thread tables, and editable drawing annotations with non-ASCII text. |
+
+These are independent acceptance cases. A successful sample does
+not close the broader category. The first three protect the model
+that every downstream exchange and drawing consumes.
+
 ## v31 construction record
 
 ### Typed inputs and compilation
@@ -58,6 +78,8 @@ by value. A failed solve reports the producer path.
 - `NetworkPad(u, sections, v, guides)` uses the full Gordon surface,
   closing a monotone graph to the datum. Open networks are also
   available directly as `@nurbs.network`.
+- `SheetSkin(sheet, distance, tolerance)` and `Sewn(faces)` retain the
+  open-sheet construction until the requested material operation.
 
 [Curve compatibility and construction](../../cad/nurbs/construction.mbt)
 use degree elevation, knot insertion and a tridiagonal solve for
@@ -73,6 +95,35 @@ two derivatives. This supplies a parametric form of G0/G1/G2.
 Retain rational weights when lofting. Preserve lines, quarter arcs
 and polynomial cubic spans. Keep other weighted and higher degree
 boundaries as rational B-Rep edges, including through STEP.
+
+### Editable sheets
+
+1. Build an [open support](../../cad/brep/sheet_recipe.mbt) using
+   `Net`, `Rule`, `Extrude`, `Turn`, `Fill`, `Loft` or `Network`.
+   A signed turn carries the generating curve around the supplied
+   axis through its origin. Rational quadratic spans each cover at
+   most a quadrant. Evaluate the result directly with `Sheet::build`.
+2. `Trim` takes a normalized rectangle. `Untrim` returns to the input
+   of that crop. `Extend` continues end spans. `Swap` exchanges U and
+   V. `Match` takes the new sheet, previous sheet and order. `Offset`
+   uses the same normal-distance fit as thickness.
+3. To retain an open boundary while changing stock, wrap the sheet
+   in [SheetSkin](../../fixtures/kernel/sheet-skin.scene.json). The
+   configuration table can change its thickness. For a closed shell
+   pass a list of name, sheet and orientation triples to
+   [Sewn](../../fixtures/kernel/sector.scene.json). Use each name
+   once. Opposite uses of a shared edge must agree. A missing wall
+   rejects the result before exchange.
+4. The six-sheet example has inner radius 3, outer radius 5, height
+   6 mm and angle 90°. Its volume is 24π mm³. MoonMold returned
+   75.3982236862 mm³ before and after STEP. Open CASCADE returned
+   75.3982236461 mm³. Trimming the 6 × 2 wall to 60% by 50% and
+   thickening it by 1.5 mm yielded 5.4 mm³ in both readers.
+
+An open sheet alone carries no solid volume. Sewing expects whole
+matching isocurves and one closed shell. Split a circular wrap into
+patches with distinct end vertices before sewing. Untrim requires
+the source recipe. It cannot recover a support discarded upstream.
 
 ### Independent example
 
@@ -445,6 +496,25 @@ travel with the output.
   stock row. Render the PDFs using Poppler. Check the two documents
   with qpdf, parse all twelve SVGs with xmllint and read each DXF with
   ezdxf. The final files required no DXF audit fixes.
+
+### Grip revision across the pipeline
+
+Start from [the sleeve](../../fixtures/kernel/sleeve.scene.json). Set the
+detail on the finished grip to the face `hollow/start/handle/wall/0`.
+The earlier `handle/start` was removed by the opening and correctly
+fails to resolve. Keep a section fraction of 0.5. For B change X on the
+third spine pole from 24 to 21 mm and wall thickness from 1.5 to 1.8 mm.
+Reuse the same detail pick. Run `exchange`, `import-step` and `drawings`
+for each revision.
+
+| Revision | Overall X mm | Native volume mm³ | STEP reopened mm³ | Open CASCADE mm³ |
+| --- | ---: | ---: | ---: | ---: |
+| A | 43.494 | 11503.2709161 | 11503.2709161 | 11503.2709047 |
+| B | 43.595 | 13567.4851183 | 13567.4851183 | 13567.4850667 |
+
+Each independent read returned one valid root. Both two-page PDFs
+passed qpdf and were rendered with Poppler. All four SVGs parsed
+and all four DXFs passed ezdxf audit without fixes.
 
 ### Limits
 
