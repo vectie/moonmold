@@ -75,7 +75,51 @@ fn message(e : Error) -> String {
       ) +
       id.to_owned()
   }
+  let s = if s.has_prefix("support/") && s.split_once(": ") is Some((_, why)) {
+    why.to_owned()
+  } else {
+    s
+  }
   let zh = match s {
+    "Check face distance" | "Check face displacement" =>
+      "请检查面的移动距离。"
+    "Invalid face suggestion" =>
+      "建议与所选面不符，请改写描述或手动设置。"
+    "Choose a local face" | "Invalid face edit" =>
+      "请重新选择本零件上的面。"
+    "Choose a regular extrusion" | "Choose a complete round wall" =>
+      "请选择未被切开的完整拉伸面。"
+    "Choose an isolated boss or pocket"
+    | "Feature does not have a closed rim" =>
+      "请选择底部轮廓封闭的独立凸台或凹槽。"
+    "Move the feature along its base" | "Move the feature in its plane" =>
+      "请沿底面平移特征。"
+    "Choose a plane or cylinder" => "请选择平面或圆柱面。"
+    "Face would collapse"
+    | "Face would cross an adjacent edge"
+    | "Edited boundaries intersect"
+    | "Opening leaves the face"
+    | "Openings overlap"
+    | "Empty boundary" => "边界相交或实体消失，请减小修改量。"
+    "Adjacent faces disagree at a vertex"
+    | "Unresolved face junction"
+    | "Cannot extend this neighbouring surface"
+    | "Cannot extend this neighbouring curve" =>
+      "无法延伸相邻面，请调整尺寸或改选其他面。"
+    "Check cylinder radius" | "Choose a cylinder and a positive diameter" =>
+      "请检查圆柱直径，半径必须大于零。"
+    "Check face angle" => "请输入 −90° 与 90° 之间的非零角度。"
+    "Enter a nonzero face offset" => "请输入非零偏移量。"
+    "Choose coplanar faces" | "Faces do not share an edge" =>
+      "请选择共用边的相邻共面面片。"
+    "Replacement plane is perpendicular" =>
+      "请选择与原面不垂直的替换面。"
+    "Split must cross two boundary edges"
+    | "Move the split away from a vertex or tangent" =>
+      "请让分割线穿过两条边，并避开顶点和切点。"
+    "Plane misses the solid" => "请将分割平面移到实体内部。"
+    "Cylinder has an intersecting feature" =>
+      "所选圆柱面与其他特征相交，请先修改相邻特征。"
     "Select material in the sketch" => "请在封闭区域内点选材料。"
     "Region changed. Select material again" =>
       "区域已改变，请清空选择并重新选取。"

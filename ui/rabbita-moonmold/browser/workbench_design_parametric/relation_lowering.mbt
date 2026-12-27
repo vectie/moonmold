@@ -363,6 +363,7 @@ fn SectionCompiler::associate(
   self.placed += 1
   {
     source: s.freeze(),
+    edited: None,
     sketch: if s.drawing is Some(_) {
       self.sketches.get(s.id)
     } else {

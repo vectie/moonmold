@@ -2,6 +2,7 @@
 // Query inputs are snapshots. Pointer edits mutate arrays in place, so
 // retaining the editor's arrays would make an edit compare equal to itself.
 priv struct SectionValue {
+  edited : @brep.Body?
   sketch : SketchView?
   inputs : Array[Peer]
   voids : Array[Array[V3]]
@@ -138,6 +139,7 @@ fn SectionCompiler::query(
   {
     source: s.freeze(),
     sketch: None,
+    edited: None,
     solution,
     trims,
     ring,
@@ -188,11 +190,16 @@ fn compile_geometry(
       } else {
         section_frame(s, points)
       }
-      match s.links {
-        Some(links) => session.associate(g.id, s, links, frame, body)
-        None if s.drawing is Some(_) =>
-          session.associate(g.id, s, Links::new(), frame, body)
-        None => session.query(s, frame)
+      if s.form is Direct(op) {
+        guard supports.get(s.id) is Some(r) else { fail("Choose a local face") }
+        session.edit_face(g.id, s, op, body, r)
+      } else {
+        match s.links {
+          Some(links) => session.associate(g.id, s, links, frame, body)
+          None if s.drawing is Some(_) =>
+            session.associate(g.id, s, Links::new(), frame, body)
+          None => session.query(s, frame)
+        }
       }
     } catch {
       err => fail("Constraint · g" + s.id.to_string() + " · " + message(err))
@@ -200,6 +207,7 @@ fn compile_geometry(
     let tool : Json = ["Transform", Json(value.frame), value.shape]
     body = Some(
       match (body, s.combine) {
+        (Some(_), Modify) if s.form is Direct(_) => value.shape
         (None, New) => tool
         (Some(a), Add) => ["Join", [a, tool]]
         (Some(a), Remove) => ["Cut", a, [tool]]

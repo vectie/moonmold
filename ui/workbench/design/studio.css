@@ -1211,3 +1211,13 @@
   .topo .geo-head { padding-inline: 10px; gap: 8px; }
   .topo button { min-height: 40px; }
 }
+
+/* A face edit shares the profile editor and its review footer. */
+.design .direct-panel { margin-bottom: 12px; overflow-wrap: anywhere; }
+.design .direct-panel > .ft-pair:empty { display: none; }
+.design .direct-volume, .design .direct-note { display: block; margin: 10px 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.design .direct-volume { color: #a7dacc; }
+.design .direct-panel textarea { width: 100%; resize: vertical; font: inherit; padding: 8px; color: inherit; background: #141e28; border: 1px solid #415363; border-radius: 5px; }
+.design .direct-panel textarea:focus-visible { outline: 2px solid #91d2c2; }
+.design .direct-panel textarea::placeholder { color: #a7b6c5; }
+.design .direct-start { background: #284740; color: #cbf3e8; }

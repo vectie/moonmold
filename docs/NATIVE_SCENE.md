@@ -166,6 +166,20 @@ Cubic handles are absolute. The scene compiler preserves curve ids through
 placement and clipping. Unsupported freeform operations remain explicit
 polygon targets.
 
+## Face operations in v3
+
+`["Direct", producer, face, edit, prefix]` evaluates the complete preceding
+solid, including cuts, before resolving the face. The editable design
+binds the occurrence. Its compiler converts the primary and any secondary
+face to the local occurrence `part` for the native instruction. Placement
+wraps the result. An offset of 5 mm is encoded as `["Offset", 5]`.
+See the [typed operations](../cad/brep/edit.mbt) and
+[supported intersections](project/DIRECT_MODELING.md).
+
+An unresolved face or unsupported trim fails analytic evaluation. Rendering
+cannot recover that failure by moving triangles. Keep the v18 design for
+the revision log, editable fields and any accepted assistant suggestion.
+
 ## Section operations in v2
 
 Version 2 accepts the original forms and the four tags below. Version 1

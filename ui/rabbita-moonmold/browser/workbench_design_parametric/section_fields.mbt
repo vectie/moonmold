@@ -1,6 +1,7 @@
 ///|
 fn shape_op_name(op : ShapeOp) -> String {
   match op {
+    Direct(edit) => edit_name(edit)
     Prism(_, _) => l("Extrude", "拉伸")
     Turn(_, _) => l("Revolve", "旋转成形")
     Rail(_) => l("Sweep", "扫掠")
@@ -12,6 +13,7 @@ fn shape_op_name(op : ShapeOp) -> String {
 ///|
 fn combine_name(mode : Combine) -> String {
   match mode {
+    Modify => l("Edit face", "编辑面")
     New => l("New body", "新实体")
     Add => l("Union", "并集")
     Remove => l("Cut", "切除")
@@ -481,6 +483,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
     Rib(10, 2),
   ]
   let k = match s.form {
+    Direct(_) => return
     Prism(_, _) => 0
     Turn(_, _) => 1
     Rail(_) => 2
@@ -551,6 +554,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
     e.update({ ..e.current(), form, })
   }
   match s.form {
+    Direct(_) => return
     Prism(h, a) | Rib(h, a) => {
       if e.links().end is Blind && !s.driven(Depth) {
         section_num(pair, l("Height", "高度"), h, fn(n) {

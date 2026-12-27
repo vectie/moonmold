@@ -1,0 +1,104 @@
+///|
+test "direct push regenerates a downstream workplane, retains the good cache and follows stock" {
+  let stock : Json = ["Box", 40, 30, 10]
+  let key = plane_support(stock, "i1", "~/top").key()
+  let push = direct_layer(1, key, Offset(3))
+  let pocket = {
+    ..new_section(2, Remove),
+    anchor: key,
+    shift: vec(0, 0, -2),
+    nodes: rectangle_nodes(-2, -2, 4, 4),
+  }
+  let g = { ..geom_fixture([push, pocket]), create: false, }
+  let session = SectionCompiler::new()
+  for w in [40.0, 60.0] {
+    let base : Json = ["Box", w, 30, 10]
+    let result = compile_geometry(g, Some(base), None, session~)
+    assert_volume(result.0, w * 30 * 13 - 32)
+    assert_true(session.values[2].frame.origin == vec(w / 2, 15, 11))
+    assert_eq(result.0, compile_geometry(g, Some(base), None).0)
+    ignore(compile_geometry(g, Some(base), None, session~))
+    assert_eq(session.lowered, 0)
+  }
+  let previous = session.values[1].shape
+  for
+    bad in [
+      { ..push, nodes: pocket.nodes, },
+      { ..push, shift: vec(1, 0, 0), },
+      direct_layer(1, key, Offset(-12)),
+      direct_layer(1, key, Divide(@solid.v(1, 0, 0), 0)),
+    ] {
+    g.layers[0] = bad
+    assert_true(
+      try {
+        ignore(compile_geometry(g, Some(stock), None, session~))
+        false
+      } catch {
+        _ => true
+      },
+    )
+    assert_eq(previous, session.values[1].shape)
+  }
+}
+
+///|
+test "direct edits drive topology mates in the regenerated occurrence frame" {
+  let parent = fixture_part("base", Box(40, 30, 10))
+  let child = fixture_part("pin", Box(6, 8, 12))
+  let key = plane_support(parent.shape(), "base", "~/top").key()
+  let joint = mate("pin", { ..fixture_link(Fixed), source: key, })
+  for h in [2.0, 6.0] {
+    let g = {
+      ..geom_fixture([direct_layer(1, key, Offset(h))]),
+      id: "base",
+      create: false,
+    }
+    let result = resolve_mates([{ ..parent, geometry: Some(g), }, child], [
+      joint,
+    ])
+    let target = result[1].pose.compose(result[1].mount_point("-Z"))
+    assert_true(target.origin == vec(20, 15, 10 + h))
+  }
+}
+
+///|
+test "direct face proposals cannot switch target or replay a mismatched receipt" {
+  let stock : Json = ["Box", 40, 30, 10]
+  let key = plane_support(stock, "i1", "~/top").key()
+  let s = direct_layer(1, key, Offset(1))
+  fn parse(step : Json) -> Section raise {
+    face_suggestion(s, "Push out 4 mm", {
+      "schema": "moonmold.face-plan.v1",
+      "model": "qwen3:4b-instruct",
+      "plan": { "steps": [step] },
+    })
+  }
+  let suggested = parse({ "op": "offset", "args": [4] })
+  let g = { ..geom_fixture([suggested]), create: false, }
+  assert_volume(compile_geometry(g, Some(stock), None).0, 16800)
+  g.layers[0] = { ..suggested, form: Direct(Offset(6)), }
+  assert_true(
+    try {
+      ignore(compile_geometry(g, Some(stock), None))
+      false
+    } catch {
+      _ => true
+    },
+  )
+  let wrong : Array[Json] = [
+    { "op": "offset", "args": [1, 2] },
+    { "op": "diameter", "args": [4] },
+    { "op": "eval", "args": [] },
+    { "op": "offset", "args": [1], "face": "other" },
+  ]
+  for step in wrong {
+    assert_true(
+      try {
+        ignore(parse(step))
+        false
+      } catch {
+        _ => true
+      },
+    )
+  }
+}

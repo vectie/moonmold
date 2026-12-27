@@ -109,6 +109,27 @@ profile → Constraints**. Set the first distance to 80 mm. Check 3 of 5
 regions, 2385.611 mm² and zero degrees of freedom. See the
 [supported constraints and limits](project/SKETCH_REGIONS.md).
 
+## Edit a face
+
+1. Open the [link](../fixtures/geometry/link.design.json). In **Model**,
+   choose **Pick geometry**. Pick a bore wall in the view or choose
+   `g1.e5p0s0n1/side/e5p0s0n1` under **Entity**. Choose **Edit face**.
+2. Enter 12 in **Diameter mm**. The part loses 207.345 mm³. Choose
+   **Preview solid → Apply revision**.
+3. Pick the same wall again. Choose **Move feature**, enter 2 for **U mm**
+   and 1 for **V mm**. The volume change should be zero. Apply and save,
+   or open the [finished example](../fixtures/geometry/direct-link.design.json).
+4. Use **Edit profile** to revise an earlier operation. The original
+   sketch still drives the stock. If a referenced face disappears,
+   **Pick another face** on the preceding solid or cancel the edit.
+
+On a box, drag the highlighted face or handle to offset it. Drag outside
+to orbit. Type the final distance for an exact value. **Split face** lets
+you push one side later. **Split body** keeps the side you specify.
+For an optional local suggestion, open **Ask AI**, describe one change
+and choose **Suggest edit**. Review the fields and volume before applying.
+See [operation limits and evidence](project/DIRECT_MODELING.md).
+
 ## Draw a profile solid
 
 Choose **Profile solid** on the start screen, or select a native scene
@@ -686,7 +707,7 @@ No Blender, simulation or manufacturing approval follows from these checks.
 | Native shape v1 | Editable scalar dimensions and one local placement | Exporting the recipe alone omits placement. The CLI's legacy shape alias is also read when it has a part name. |
 | Extrusion v1 or v2 | Height, outline, cutout if present and local translation | Save the design for both pose and recipe. Retain any original drawing separately. |
 | Reference layout v1 | Embedded sources, existing transforms and translation edits | Use **Export → Continue in design** from the layout. A derived OBJ may identify a recipe by digest only. Open the source recipe for shape edits. |
-| Editable design v1 through v17 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
+| Editable design v1 through v18 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
 
 **Continue in design** from the profile editor starts with the current
 extrusion recipe. Both bridges start independent local histories. Back returns

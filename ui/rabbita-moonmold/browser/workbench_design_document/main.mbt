@@ -119,9 +119,12 @@ fn feature_version(actions : V) -> Int32 {
       "geometry" => {
         let mut level = 13
         for layer in entries(opt(a, "layers")) {
-          if truthy(opt(layer, "drawing")) {
-            level = 17
+          if @host.text(layer, "form.0") == "Direct" {
+            level = 18
             break
+          }
+          if truthy(opt(layer, "drawing")) {
+            level = level.max(17)
           }
           if truthy(opt(layer, "links")) {
             level = level.max(16)

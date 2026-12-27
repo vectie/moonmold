@@ -44,6 +44,7 @@ certification, machine control, robot control or fabrication authority.
 | [Topology-native modeling](project/TOPOLOGY_MODELING.md) | v15 occurrence-scoped face, edge and vertex datums for profile workplanes and both ends of mates. Unresolved names block the edit. |
 | [Associative parametric modeling](project/ASSOCIATIVE_MODELING.md) | v16 named geometry drives section dimensions, coaxial cuts, projected face wires and end conditions across features and occurrences. Cycles and stale references block the revision. |
 | [Geometric sketches and regions](project/SKETCH_REGIONS.md) | v17 stores independent curves, construction geometry, released variables, geometric constraints and explicit material choices. Unsolved constraints and missing regions block extrusion and replay. |
+| [Direct modeling](project/DIRECT_MODELING.md) | v18 stores face operations on the current analytic part and the optional accepted suggestion. Regeneration resolves local names again and blocks missing or ambiguous targets. |
 | [Analytic exchange](NATIVE_SCENE.md#analytic-exchange) | Independent [MoonBit B-Rep kernel](project/BREP_KERNEL.md), persistent topology, revision comparisons, mass properties, STEP solids and SVG projections |
 | General curve constraints, closed-chain mate solving and continuous solid collision | outside the current implementation |
 | Fabrication authorization | excluded |

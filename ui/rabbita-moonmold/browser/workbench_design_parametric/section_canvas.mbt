@@ -1,5 +1,6 @@
 ///|
 priv struct SectionEditor {
+  mut surgery : FaceView?
   mut board : Board
   hint : V
   state : V
@@ -46,6 +47,14 @@ fn SectionEditor::position(e : SectionEditor, p : V3) -> V3 {
 ///|
 fn SectionEditor::paint(e : SectionEditor) -> Unit {
   let c = e.canvas
+  if e.current().form is Direct(_) {
+    if e.surgery is Some(v) {
+      v.live.draw()
+    } else {
+      set(c, "width", v(1))
+    }
+    return
+  }
   let w = scalar(c, "clientWidth")
   let h = scalar(c, "clientHeight")
   if w < 24 || h < 24 {
@@ -287,7 +296,25 @@ fn SectionEditor::refresh(e : SectionEditor) -> Unit {
   }
   set(e.status, "textContent", v(label))
   set(e.status, "className", v(if problem == "" { "geo-solved" } else { "" }))
-  let hint = if e.current().drawing is Some(_) {
+  let hint = if e.current().form is Direct(op) {
+    if e.current().suggestion is None {
+      let receipt = call(e.fields, "querySelector", [v(".direct-note")])
+      if exists(receipt) {
+        call_void(receipt, "remove", [])
+      }
+    }
+    e.face_preview(problem)
+    match op {
+      Offset(_) | Diameter(_) | Move(_) =>
+        l(
+          "Drag the highlighted face to adjust it. Drag elsewhere to orbit.", "拖动高亮面调整尺寸或位置，拖动其他位置旋转视图。",
+        )
+      _ =>
+        l(
+          "Drag to orbit. Change the edit in the inspector.", "拖动旋转视图，在属性栏修改操作。",
+        )
+    }
+  } else if e.current().drawing is Some(_) {
     e.board.hint()
   } else if e.current().derived() {
     l("Edit the profile in Relations.", "在「关联」中编辑轮廓。")
@@ -332,6 +359,10 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
     c,
     "onpointerdown",
     v(fn(event : V) {
+      if e.surgery is Some(state) {
+        state.begin(e, event)
+        return
+      }
       if e.view.z <= 0 || e.current().derived() {
         return
       }
@@ -396,6 +427,10 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
     c,
     "onpointermove",
     v(fn(event : V) {
+      if e.surgery is Some(state) {
+        state.drag(e, event)
+        return
+      }
       if !e.dragging {
         return
       }
@@ -425,6 +460,10 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
     }),
   )
   fn finish() {
+    if e.surgery is Some(state) {
+      state.dragging = None
+      return
+    }
     if e.dragging {
       e.dragging = false
       e.render()
@@ -435,6 +474,12 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
     c,
     "onpointercancel",
     v(fn() {
+      if e.surgery is Some(state) && state.dragging is Some(start) {
+        state.dragging = None
+        e.g.layers[e.index] = start.layer
+        e.render()
+        return
+      }
       if e.dragging {
         e.nodes()[e.active] = original
       }

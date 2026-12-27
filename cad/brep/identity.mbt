@@ -2,7 +2,7 @@
 // An edge is the meeting of two producers. A vertex is the meeting of
 // the faces in its link. A face can inherit several names after a merge.
 // Numeric slots are valid only inside one evaluated Body.
-#derive(Eq, ToJson, FromJson)
+#derive(Eq, Hash, ToJson, FromJson)
 pub(all) enum Kind {
   Face
   Edge
@@ -10,7 +10,7 @@ pub(all) enum Kind {
 }
 
 ///|
-#derive(Eq, ToJson, FromJson)
+#derive(Eq, Hash, ToJson, FromJson)
 pub struct Reference {
   occurrence : String
   kind : Kind

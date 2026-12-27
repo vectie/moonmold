@@ -1,0 +1,176 @@
+///|
+#derive(Eq, FromJson, ToJson)
+priv struct FaceNote {
+  request : String
+  model : String
+  step : Instruction
+}
+
+///|
+fn face_request(input : String) -> String {
+  input.trim(chars=" \t\r\n").to_owned()
+}
+
+///|
+fn face_instruction(
+  step : Instruction,
+  role : @brep.Role,
+  current : @brep.Edit,
+) -> @brep.Edit raise {
+  let plane = role is Planar
+  let axis = if step.op.has_suffix("_v") {
+    @solid.v(0, 1, 0)
+  } else {
+    @solid.v(1, 0, 0)
+  }
+  match (step.op, step.args) {
+    ("offset", [d]) => Offset(d)
+    ("move", [x, y]) => Move(@solid.v(x, y, 0))
+    ("diameter", [d]) if role is Cylindrical => Diameter(d)
+    ("rotate_u" | "rotate_v", [a]) => Rotate(axis, a)
+    ("draft_u" | "draft_v", [a, h]) if plane => Draft(axis, a, h)
+    ("split_u" | "split_v", [n]) if plane => Divide(axis, n)
+    ("heal", []) => Heal
+    ("keep_positive" | "keep_negative", [h]) if plane =>
+      Slice(h, step.op == "keep_positive")
+    ("replace", [gap]) if plane &&
+      current is (Replace(target, _) | Merge(target)) => Replace(target, gap)
+    ("merge", []) if plane && current is (Replace(target, _) | Merge(target)) =>
+      Merge(target)
+    _ => fail("Invalid face suggestion")
+  }
+}
+
+///|
+fn face_suggestion(s : Section, request : String, raw : Json) -> Section raise {
+  guard s.form is Direct(current) &&
+    raw
+    is {
+      "schema": String("moonmold.face-plan.v1"),
+      "model": String("qwen3:4b-instruct"),
+      "plan": plan,
+      ..
+    } &&
+    raw ==
+    (
+      {
+        "schema": "moonmold.face-plan.v1",
+        "model": "qwen3:4b-instruct",
+        "plan": plan,
+      } : Json) else {
+    fail("Invalid face suggestion")
+  }
+  let p = proposal(plan)
+  if p.steps.is_empty() && !p.question.is_empty() {
+    fail(p.question)
+  }
+  guard p.question.is_empty() && p.steps is [step] else {
+    fail("Invalid face suggestion")
+  }
+  let op = face_instruction(step, support(s.anchor).role, current)
+  {
+    ..s,
+    form: Direct(op),
+    suggestion: Some({ request, model: "qwen3:4b-instruct", step, }),
+  }
+}
+
+///|
+fn SectionEditor::face_assistant(
+  e : SectionEditor,
+  key : Support,
+  edit : @brep.Edit,
+) -> Unit {
+  let box = el(e.fields, "details", "", "geo-datum")
+  el(box, "summary", l("Ask AI to edit this face", "让 AI 修改此面"), "")
+  |> ignore
+  let panel = el(box, "div", "", "geo-stack direct-panel")
+  let label = l("Describe one change", "描述一项修改")
+  let prompt = el(panel, "textarea", "", "")
+  set(prompt, "ariaLabel", v(label))
+  set(
+    prompt,
+    "placeholder",
+    v(
+      if key.role is Cylindrical {
+        l("Set diameter to 8 mm", "把直径改为 8 mm")
+      } else {
+        l("Push this face out by 5 mm", "将这个面向外推 5 mm")
+      },
+    ),
+  )
+  set(prompt, "maxLength", v(1500))
+  set(prompt, "rows", v(2))
+  let ask = button(panel, l("Suggest edit", "生成修改建议"), fn() {  })
+  let status = el(
+    panel,
+    "small",
+    l(
+      "Local Ollama · Only the description and face type are sent.", "本机 Ollama · 仅发送描述和面类型。",
+    ),
+    "",
+  )
+  set(status, "role", v("status"))
+  if e.current().suggestion is Some(r) {
+    el(e.fields, "small", r.model + " · " + r.request, "direct-note") |> ignore
+    set(prompt, "value", v(r.request))
+  }
+  set(
+    ask,
+    "onclick",
+    v(fn() {
+      let request = face_request(value(prompt))
+      if request.is_empty() {
+        set(status, "textContent", v(label))
+        return
+      }
+      let s = e.current()
+      let surface = if key.role is Cylindrical {
+        "cylinder"
+      } else if edit is (Merge(_) | Replace(_, _)) {
+        "planes"
+      } else {
+        "plane"
+      }
+      let controller = create("AbortController", [])
+      let input = obj([("request", v(request)), ("surface", v(surface))])
+      set(ask, "disabled", v(true))
+      set(
+        status,
+        "textContent",
+        v(l("Waiting for local model…", "正在等待本机模型…")),
+      )
+      @host.promise(() => {
+        let result = request_plan("/api/design/face", input, controller)
+        if !truthy(prop(ask, "isConnected")) {
+          return undef()
+        }
+        set(ask, "disabled", v(false))
+        let error = if s != e.current() ||
+          request != face_request(value(prompt)) {
+          l(
+            "The edit changed. Try again.", "编辑已改变，请重新生成。",
+          )
+        } else if result is Ok(reply) &&
+          text(reply, "schema") == "moonmold.face-plan.v1" {
+          let next = face_suggestion(s, request, parsed(reply)) catch {
+            err => {
+              set(status, "textContent", v(message(err)))
+              return undef()
+            }
+          }
+          e.g.layers[e.index] = next
+          e.render()
+          return undef()
+        } else {
+          l(
+            "Start Ollama with qwen3:4b-instruct and try again.", "启动 Ollama 和 qwen3:4b-instruct 后重试。",
+          )
+        }
+        set(status, "textContent", v(error))
+        undef()
+      })
+      |> ignore
+    }),
+  )
+}

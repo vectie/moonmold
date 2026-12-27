@@ -29,7 +29,10 @@ fn SectionEditor::render(e : SectionEditor) -> Unit {
     set(b, "disabled", v(e.tracing))
   }
   call_void(e.fields, "replaceChildren", [])
-  if !e.tracing {
+  e.surgery = None
+  if e.current().form is Direct(edit) {
+    e.face_fields(edit)
+  } else if !e.tracing {
     if e.current().drawing is Some(d) {
       e.board_fields(d)
     }
@@ -86,7 +89,12 @@ fn SectionEditor::append(e : SectionEditor, mode : Combine) -> Unit {
     Prism(h, _) | Loft(h, _) | Rib(h, _) => h
     _ => 0.0
   }
-  let anchor = "g" + s.id.to_string() + (if height > 0 { ".end" } else { "" })
+  let anchor = if s.form is Direct(_) &&
+    !(e.compiler.values.get(s.id) is Some(v) && !v.datums.is_empty()) {
+    "origin"
+  } else {
+    "g" + s.id.to_string() + (if height > 0 { ".end" } else { "" })
+  }
   let item = {
     ..new_section(e.g.next, mode),
     anchor,
@@ -150,6 +158,7 @@ fn section_editor(
   })
   set(apply, "className", v("primary"))
   let e : SectionEditor = {
+    surgery: None,
     board: Board::new(),
     hint,
     g,
@@ -321,6 +330,13 @@ fn mount_geometry(
         },
         hit=invoke(hit, []),
         consumers=tag => g.dependents(state, tag),
+        direct=Some(fn(key, op) {
+          if truthy(invoke(allowed, [])) {
+            g.layers.push(direct_layer(g.next, key, op))
+            g.next += 1
+            section_editor(g, def, submit, state)
+          }
+        }),
         edits~,
         full=g.layers.length() >= 24,
       )
@@ -355,7 +371,15 @@ fn describe_geometry(block : V, raw : V) -> Unit {
       "",
     )
     |> ignore
+    if s.form is Direct(edit) {
+      el(block, "small", edit_detail(edit), "") |> ignore
+      if s.suggestion is Some(note) {
+        el(block, "p", note.model + " · " + note.request, "") |> ignore
+      }
+      continue
+    }
     let detail = match s.form {
+      Direct(_) => continue
       Prism(h, _) if s.drawing is Some(d) =>
         d.plan.entities.length().to_string() +
         l(" curves · ", " 条曲线 · ") +

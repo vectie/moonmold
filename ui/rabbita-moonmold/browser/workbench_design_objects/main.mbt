@@ -1,6 +1,6 @@
 ///|
 fn design_version(schema : V) -> Int32 {
-  for i in 1..<=17 {
+  for i in 1..<=18 {
     if same(schema, v("moonmold.editable-design.v" + i.to_string())) {
       return i
     }
@@ -283,6 +283,11 @@ fn mutate_objects(s : V, a : V, arg_2 : V) -> V {
             // Copy the verified local bindings with their new occurrence.
             // Producer names and references in the source remain unchanged.
             for layer in entries(prop(value, "layers")) {
+              if @host.text(layer, "form.0") == "Direct" &&
+                @host.text(layer, "form.1.0") is ("Replace" | "Merge") {
+                put(@host.get(layer, "form.1.1"), "occurrence", prop(a, "id"))
+                |> ignore
+              }
               let links = prop(layer, "links")
               if truthy(links) {
                 fn remap(r : V) {

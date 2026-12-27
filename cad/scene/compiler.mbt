@@ -31,6 +31,8 @@ fn Instruction::execute(
 ) -> @solid.Solid raise {
   match op {
     Producer(_, a) => get(a)
+    EditFace(_, _, _, _) =>
+      fail("Face editing requires a resolved analytic boundary")
     Lathe(profile, deg, n) =>
       @solid.from_boundary(
         @brep.revolve("~", profile, deg).body().mesh(density=n.max(4)),

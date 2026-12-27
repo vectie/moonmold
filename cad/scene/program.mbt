@@ -4,6 +4,7 @@
 #derive(Eq, Hash)
 priv enum Instruction {
   Producer(String, Int32)
+  EditFace(String, @brep.Reference, @brep.Edit, Int32)
   Lathe(Array[(String, @brep.Curve)], Double, Int32)
   Profile(Array[(String, @brep.Curve)], Double)
   Block(Double, Double, Double)
@@ -27,6 +28,7 @@ fn Instruction::map_inputs(
 ) -> Instruction {
   match op {
     Producer(k, a) => Producer(k, f(a))
+    EditFace(k, face, op, a) => EditFace(k, face, op, f(a))
     Place(frame, a) => Place(frame, f(a))
     Difference(a, b) => Difference(f(a), f(b))
     Intersection(a, b) => Intersection(f(a), f(b))
@@ -130,6 +132,14 @@ fn Program::lower(
     fail(site + ": excessive scene complexity")
   }
   match form {
+    Direct(key, face, op, child) => {
+      guard valid_id(key) && !p.names.contains(key) && face.kind is Face else {
+        fail(site + ": invalid face edit")
+      }
+      p.names[key] = true
+      let k = p.lower(child, site + "/" + key, depth + 1)
+      p.emit(EditFace(key, face, op, k), site + "/" + key)
+    }
     Feature(key, child) => {
       guard valid_id(key) && !p.names.contains(key) else {
         fail(site + ": duplicate or invalid producer")

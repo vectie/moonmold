@@ -271,3 +271,50 @@ let wall_instructions =
 let vent_instructions =
   #|For a row of round vents along X with equal end margins use vent_row[hole_diameter,count,end_margin,y_offset]. End margin is centre to edge. Do not compute pitch.
   #|Example: seven centred vents diameter 4, first and last centres 15 from edges => {"steps":[{"op":"vent_row","args":[4,7,15,0]}],"question":""}
+
+///|
+// Only the request and the class of the locked support leave the editor.
+// The local model has no authority to choose an occurrence or face.
+async fn plan_face(input : V, signal : V) -> V {
+  @host.checked(() => {
+    exact_keys(input, sequence([v("request"), v("surface")]), v("face request"))
+  })
+  |> ignore
+  let surface = prop(input, "surface")
+  let request = prop(input, "request")
+  guard type_name(request) == "string" &&
+    scalar(request, "length") <= 1500 &&
+    string(call(request, "trim", [])).length() > 0 &&
+    (
+      same(surface, v("plane")) ||
+      same(surface, v("cylinder")) ||
+      same(surface, v("planes"))
+    ) else {
+    fail("Invalid face request")
+  }
+  let names = ["offset", "move", "rotate_u", "rotate_v", "heal"]
+  if same(surface, v("cylinder")) {
+    names.push("diameter")
+  } else {
+    names.append([
+      "draft_u", "draft_v", "split_u", "split_v", "keep_positive", "keep_negative",
+    ])
+    if same(surface, v("planes")) {
+      names.append(["replace", "merge"])
+    }
+  }
+  let format = operation_format(names, 2)
+  put(@host.get(format, "properties.steps"), "maxItems", v(1)) |> ignore
+  let instructions =
+    #|Translate a single requested change to the selected CAD face. Emit exactly one step with numbers in mm and degrees. Never invent a dimension, substitute a different operation, or choose another target. If ambiguous or unsupported return empty steps and a short question in the user's language.
+    #|offset[signed distance] along outward material normal, positive out. diameter[absolute mm] resizes a cylinder. move[U,V] translates a hole or boss in plane, unchanged axis 0. rotate_u[degrees] or rotate_v[degrees]. draft_u[degrees,pivot offset] or draft_v. split_u[offset] or split_v divides the face at that local coordinate. keep_positive[offset] or keep_negative splits the solid parallel to the selected face and keeps one side. heal[] deletes the feature and heals the opening. Only with two selected planes use replace[gap] or merge[].
+    #|Example: Push this face out by 5 mm => {"steps":[{"op":"offset","args":[5]}],"question":""}
+    #|Example: 将孔沿 U 轴移动 3 mm => {"steps":[{"op":"move","args":[3,0]}],"question":""}
+  infer_plan(
+    instructions,
+    string(surface) + "\n" + string(request),
+    format,
+    "moonmold.face-plan.v1",
+    signal,
+  )
+}

@@ -125,6 +125,10 @@ fn Geometry::consumers(
   let out = []
   for s in g.layers {
     if (g.id == id && uses_key(s.anchor, id, tag)) ||
+      (
+        s.form is Direct(Replace(second, _) | Merge(second)) &&
+        Support::{ reference: second, role: Planar, }.uses(id, tag)
+      ) ||
       (s.links is Some(r) && r.references().any(a => a.uses(id, tag))) {
       out.push(g.id + " · g" + s.id.to_string())
     }

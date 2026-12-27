@@ -28,6 +28,11 @@ Open the [two-hole link](fixtures/geometry/link.design.json) and choose
 80 mm. Both sides stay tangent and both holes stay open. Learn how to
 [draw a sketch and select material](docs/EDITABLE_DESIGN.md#select-sketch-regions).
 
+To move just one hole, use **Pick geometry → Edit face** on its wall.
+The [edited link](fixtures/geometry/direct-link.design.json) keeps the
+sketch and adds a 12 mm diameter and a separate move. You can
+[revise either change](docs/EDITABLE_DESIGN.md#edit-a-face) or undo it.
+
 Try the [dimensioned sketch](fixtures/geometry/solved.design.json),
 [compare feature sizes](docs/EDITABLE_DESIGN.md#compare-sizes) or
 [export STEP and part drawings](docs/NATIVE_SCENE.md#analytic-exchange).

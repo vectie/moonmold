@@ -1,5 +1,5 @@
 ///|
-#derive(FromJson, ToJson)
+#derive(Eq, FromJson, ToJson)
 priv struct Instruction {
   op : String
   args : Array[Double]

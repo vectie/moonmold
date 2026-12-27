@@ -2951,6 +2951,7 @@ fn create_operator_server(arg_0 : V) -> V {
             } else if same(prop(request, "method"), v("POST")) &&
               (
                 same(prop(url, "pathname"), v("/api/design/orchestrate")) ||
+                same(prop(url, "pathname"), v("/api/design/face")) ||
                 same(prop(url, "pathname"), v("/api/design/intent")) ||
                 same(prop(url, "pathname"), v("/api/design/assembly"))
               ) {
@@ -2966,6 +2967,8 @@ fn create_operator_server(arg_0 : V) -> V {
                   v("/api/design/orchestrate"),
                 ) {
                 orchestrate(workspace, input, prop(controller, "signal"))
+              } else if same(prop(url, "pathname"), v("/api/design/face")) {
+                plan_face(input, prop(controller, "signal"))
               } else if same(prop(url, "pathname"), v("/api/design/assembly")) {
                 plan_assembly(input, prop(controller, "signal"))
               } else {

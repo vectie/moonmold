@@ -41,6 +41,10 @@ MoonMold 是可独立安装的 MoonSuite 领域包，将受控的空间意图、
 从 100 改为 80 mm。两侧直线保持相切，两个通孔仍然贯通。也可以从
 **轮廓实体 → 草图区域 → 空白草图**开始，[绘制曲线并选择要保留的材料](docs/EDITABLE_DESIGN.md#select-sketch-regions)。
 
+只想移动一个孔时，打开**选择几何**，选中孔壁后点击**编辑面**。
+[修改后的连杆](fixtures/geometry/direct-link.design.json)保留了原草图，
+将孔径改成 12 mm 和移动孔位是两次[可独立修改的操作](docs/EDITABLE_DESIGN.md#edit-a-face)。
+
 ## 定位与边界
 
 MoonMold 负责语义化空间操作、可编辑模型产物、表达形态转换、校验发现记录以及制造候选件准备。以下内容明确落在范围之外：

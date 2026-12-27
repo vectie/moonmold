@@ -25,8 +25,10 @@ fn pick_support(
   accept : (String) -> Unit,
   hit~ : V = undef(),
   edits~ : Array[(String, String, () -> Unit)] = [],
+  direct~ : ((String, @brep.Edit) -> Unit)? = None,
   consumers~ : (String) -> Array[String] = _ => [],
   full~ : Bool = false,
+  faces_only~ : Bool = false,
 ) -> Unit {
   let dlg = el(
     prop(global_value("document"), "body"),
@@ -212,8 +214,31 @@ fn pick_support(
         "topo-z",
       )
       |> ignore
+      if !full &&
+        direct is Some(start) &&
+        reference.kind is Face &&
+        d.role is (Planar | Cylindrical) {
+        let edit = button(info, l("Edit face", "编辑面"), fn() {
+          call_void(dlg, "close", [])
+          start(
+            key,
+            if d.radius_mm is Some(r) {
+              Diameter(2 * r + 1)
+            } else {
+              Offset(1)
+            },
+          )
+        })
+        set(edit, "className", v("direct-start"))
+      }
       producers()
-      if full {
+      if faces_only && !(d.role is (Planar | Cylindrical)) {
+        set(
+          status,
+          "textContent",
+          v(l("Choose a plane or cylinder", "请选择平面或圆柱面")),
+        )
+      } else if full {
         set(
           status,
           "textContent",
@@ -255,6 +280,9 @@ fn pick_support(
     (Vertex, l("Vertex", "顶点")),
   ]
   for (k, label) in kinds {
+    if faces_only && !(k is Face) {
+      continue
+    }
     let b = button(bar, label, fn() { mode(k, -1) })
     buttons.push((k, b))
   }

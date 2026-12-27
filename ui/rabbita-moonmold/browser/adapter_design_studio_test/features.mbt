@@ -18,6 +18,89 @@ fn register_feature_test() -> Unit {
   }
 
   invoke(@host.get(api_bindings, "dependency_0.default"), [
+    v("direct edits require v18, survive a copy and follow the link sketch"),
+    v(fn() -> V {
+      promise(() => {
+        let source = wait(() => {
+          call(prop(api_bindings, "dependency_2"), "readFile", [
+            v("fixtures/geometry/direct-link.design.json"),
+            v("utf8"),
+          ])
+        })
+        let opened = wait(() => invoke(prop(doc, "openDesign"), [source]))
+        let old = merge([
+          obj([]),
+          prop(opened, "log"),
+          obj([("schema", v("moonmold.editable-design.v17"))]),
+        ])
+        wait(() => call(check, "rejects", [open(old)])) |> ignore
+        let chapter = wait(() => invoke(prop(doc, "continueDesign"), [opened]))
+        let copied = wait(() => {
+          invoke(step.val, [
+            chapter,
+            obj([
+              ("kind", v("duplicate")),
+              ("source", v("i1")),
+              ("id", v("i2")),
+              ("origin", origin.val),
+            ]),
+          ])
+        })
+        let base = "state.request.parts."
+        let target = base + "1.geometry"
+        let action = invoke(global_value("structuredClone"), [
+          @host.get(copied, target),
+        ])
+        let layers = "layers."
+        for k in ["1", "2"] {
+          assert_true(@host.text(action, layers + k + ".anchor").contains("i2"))
+        }
+        put(@host.get(action, "layers.0.drawing.plan.rules.0"), "value", v(80))
+        |> ignore
+        let changed = wait(() => invoke(step.val, [copied, action]))
+        let replay = wait(() => open(prop(changed, "log")))
+        assert_true(
+          @host.text(replay, target + ".layers.0.drawing.plan.rules.0.value") ==
+          "80",
+        )
+        assert_true(
+          @host.text(
+            replay,
+            base + "0.geometry.layers.0.drawing.plan.rules.0.value",
+          ) ==
+          "100",
+        )
+        for index in ["0", "1"] {
+          let shape = base + index + ".shape."
+          assert_true(@host.text(replay, shape + "0") == "Direct")
+          assert_true(@host.text(replay, shape + "2.occurrence") == "part")
+          assert_true(@host.text(replay, shape + "3.1.x") == "2")
+          assert_true(@host.text(replay, shape + "4.3.1") == "12")
+        }
+        for invalid in ["anchor", "unknown", "collapse"] {
+          let bad = invoke(global_value("structuredClone"), [action])
+          let last = @host.get(bad, "layers.2")
+          if invalid == "anchor" {
+            put(
+              last,
+              "anchor",
+              @host.get(replay, base + "0.geometry.layers.2.anchor"),
+            )
+            |> ignore
+          } else if invalid == "unknown" {
+            put(last, "unknown", v(1)) |> ignore
+          } else {
+            put(@host.get(last, "form.1.1"), "x", v(100)) |> ignore
+          }
+          wait(() => call(check, "rejects", [invoke(step.val, [copied, bad])]))
+          |> ignore
+        }
+        undef()
+      })
+    }),
+  ])
+  |> ignore
+  invoke(@host.get(api_bindings, "dependency_0.default"), [
     v(
       "region sketches require v17, replay dimension edits and reject stale material",
     ),

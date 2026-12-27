@@ -110,6 +110,21 @@ pub struct Edge {
   faces : Array[Int32]
 }
 
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub(all) enum Edit {
+  Offset(Double)
+  Move(@solid.Vec)
+  Diameter(Double)
+  Rotate(@solid.Vec, Double)
+  Draft(@solid.Vec, Double, Double)
+  Replace(Reference, Double)
+  Heal
+  Divide(@solid.Vec, Double)
+  Merge(Reference)
+  Slice(Double, Bool)
+}
+pub fn Edit::for_part(Self, Reference) -> (Reference, Self) raise
+
 #derive(@json.ToJson)
 pub struct Evolution {
   change : Change
@@ -126,7 +141,7 @@ pub struct Face {
   loops : Array[Array[Use]]
 }
 
-#derive(Eq, @json.FromJson, @json.ToJson)
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
 pub(all) enum Kind {
   Face
   Edge
@@ -138,6 +153,7 @@ pub struct Part {
 }
 pub fn Part::body(Self) -> Body raise
 pub fn Part::combine(Self, Self, Boolean) -> Self raise
+pub fn Part::edit(Self, String, Reference, Edit) -> Self raise
 pub fn Part::scope(Self, String) -> Self
 pub fn Part::split(Self, Self) -> (Self, Self) raise
 pub fn Part::transform(Self, @solid.Frame) -> Self raise
@@ -150,7 +166,7 @@ pub struct Properties {
   inertia_mm5 : Array[Double]
 }
 
-#derive(Eq, @json.FromJson, @json.ToJson)
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
 pub struct Reference {
   occurrence : String
   kind : Kind

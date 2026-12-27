@@ -1,0 +1,234 @@
+///|
+fn edit_name(op : @brep.Edit) -> String {
+  match op {
+    Offset(_) => l("Offset face", "偏移面")
+    Diameter(_) => l("Change diameter", "修改直径")
+    Move(_) => l("Move feature", "移动特征")
+    Rotate(_, _) => l("Rotate face", "旋转面")
+    Draft(_, _, _) => l("Draft face", "拔模")
+    Replace(_, _) => l("Replace face", "替换面")
+    Divide(_, _) => l("Split face", "分割面")
+    Merge(_) => l("Merge faces", "合并面")
+    Slice(_, _) => l("Split body", "分割实体")
+    Heal => l("Delete and heal", "删除并修复")
+  }
+}
+
+///|
+fn edit_detail(op : @brep.Edit) -> String {
+  fn mm(x : Double) -> String {
+    snap(x).to_string() + " mm"
+  }
+  fn uv(p : @solid.Vec) -> String {
+    "U " + snap(p.x).to_string() + " · V " + snap(p.y).to_string()
+  }
+  match op {
+    Offset(h) => mm(h)
+    Diameter(d) => "Ø " + mm(d)
+    Move(p) => uv(p) + " mm"
+    Rotate(u, a) => uv(u) + " · " + a.to_string() + "°"
+    Draft(u, a, h) => uv(u) + " · " + a.to_string() + "° · " + mm(h)
+    Replace(target, h) => owner_label(target) + " · " + mm(h)
+    Divide(u, h) => uv(u) + " · " + mm(h)
+    Merge(target) => owner_label(target)
+    Slice(h, above) =>
+      mm(h) +
+      (if above {
+        l(" · positive side", " · 正侧")
+      } else {
+        l(" · negative side", " · 负侧")
+      })
+    Heal =>
+      l(
+        "Remove the enclosed feature and close the opening.", "移除封闭特征并封合开口。",
+      )
+  }
+}
+
+///|
+fn SectionEditor::face_fields(e : SectionEditor, op : @brep.Edit) -> Unit {
+  let s = e.current()
+  let panel = el(e.fields, "div", "", "geo-stack direct-panel")
+  el(panel, "strong", anchor_label(s.anchor), "") |> ignore
+  button(panel, l("Pick another face", "重新选择面"), fn() {
+    pick_support(
+      e.g.id,
+      fn() -> Json raise {
+        guard e.prefix().0 is Some(shape) else {
+          fail("Choose an earlier solid")
+        }
+        shape
+      },
+      s.anchor,
+      fn(key) {
+        let picked = support(key) catch { _ => return }
+        if picked.role is (Planar | Cylindrical) &&
+          picked.reference.kind is Face {
+          e.g.layers[e.index] = direct_layer(s.id, key, Offset(1))
+          e.render()
+        }
+      },
+      faces_only=true,
+    )
+  })
+  |> ignore
+  let key = support(s.anchor) catch { _ => return }
+  let source = e.prefix() catch { _ => return }
+  guard source.0 is Some(shape) else { return }
+  let body = @scene.boundary(shape) catch { _ => return }
+  let datum = body.datum(e.g.id, key.reference) catch { _ => return }
+  let view = face_view(e, key, body) catch { _ => return }
+  e.surgery = Some(view)
+  let u = @solid.v(1, 0, 0)
+  let y = @solid.v(0, 1, 0)
+  let options : Array[@brep.Edit] = [Offset(1), Move(u), Rotate(u, 5)]
+  let targets = body.catalog(e.g.id).faces.filter(target => {
+    if target == key.reference {
+      return false
+    }
+    let d = body.datum(e.g.id, target) catch { _ => return false }
+    d.role is Planar
+  })
+  if datum.role is Planar {
+    options.append([Draft(u, 5, 0), Divide(u, 0), Slice(-1, false)])
+    if targets is [first, ..] {
+      options.append([Replace(first, 0), Merge(first)])
+    }
+  } else if datum.radius_mm is Some(r) {
+    options.push(Diameter(2 * r + 1))
+  }
+  options.push(Heal)
+  e.face_assistant(key, op)
+  let names = options.map(edit_name)
+  fn change(edit : @brep.Edit, refresh : Bool) {
+    e.g.layers[e.index] = direct_layer(s.id, s.anchor, edit)
+    if refresh {
+      e.render()
+    } else {
+      e.refresh()
+    }
+  }
+  section_choices(
+    panel,
+    l("Face operation", "面操作"),
+    names,
+    names.search_by(n => n == edit_name(op)).unwrap_or(0),
+    fn(i) { change(options[i], true) },
+  )
+  fn numeric(
+    box : V,
+    label : String,
+    initial : Double,
+    make : (Double) -> @brep.Edit,
+  ) {
+    let f = field(box, label, initial)
+    view.inputs.push(f)
+    set(f, "oninput", v(fn() { change(make(num(f)), false) }))
+  }
+  fn direction(axis : @solid.Vec, apply : (@solid.Vec) -> @brep.Edit) {
+    section_choices(
+      panel,
+      l("Axis", "轴向"),
+      ["U", "V"],
+      if axis == y {
+        1
+      } else {
+        0
+      },
+      fn(i) { change(apply(if i == 0 { u } else { y }), true) },
+    )
+  }
+  let pair = el(panel, "div", "", "ft-pair")
+  let ang = l("Angle °", "角度 °")
+  let gap = l("Offset mm", "偏移 mm")
+  match op {
+    Offset(h) => numeric(panel, gap, h, x => Offset(x))
+    Diameter(d) =>
+      numeric(panel, l("Diameter mm", "直径 mm"), d, x => Diameter(x))
+    Move(p) =>
+      for (name, a) in [("U", p.x), ("V", p.y)] {
+        numeric(pair, name + " mm", a, fn(n) {
+          guard e.current().form is Direct(Move(q)) else { return op }
+          Move(if name == "U" { { ..q, x: n, } } else { { ..q, y: n, } })
+        })
+      }
+    Rotate(axis, a) => {
+      direction(axis, axis => {
+        Rotate(
+          axis,
+          if e.current().form is Direct(Rotate(_, angle)) {
+            angle
+          } else {
+            a
+          },
+        )
+      })
+      numeric(panel, ang, a, x => Rotate(axis, x))
+    }
+    Draft(axis, a, h) => {
+      let mut angle = a
+      let mut height = h
+      direction(axis, x => Draft(x, angle, height))
+      numeric(pair, ang, a, fn(n) {
+        angle = n
+        Draft(axis, angle, height)
+      })
+      numeric(pair, l("Pivot mm", "枢轴偏移 mm"), h, fn(n) {
+        height = n
+        Draft(axis, angle, height)
+      })
+    }
+    Divide(axis, h) => {
+      let mut height = h
+      direction(axis, x => Divide(x, height))
+      numeric(panel, gap, h, fn(n) {
+        height = n
+        Divide(axis, height)
+      })
+    }
+    Slice(h, above) => {
+      let mut height = h
+      numeric(panel, gap, h, fn(n) {
+        height = n
+        Slice(height, above)
+      })
+      section_choices(
+        panel,
+        l("Keep side", "保留侧"),
+        [l("Negative", "负侧"), l("Positive", "正侧")],
+        if above {
+          1
+        } else {
+          0
+        },
+        i => change(Slice(height, i == 1), true),
+      )
+    }
+    Replace(target, _) | Merge(target) => {
+      let mut gap_value = if op is Replace(_, h) { h } else { 0.0 }
+      section_choices(
+        panel,
+        l("Second face", "第二个面"),
+        targets.map(owner_label),
+        targets.search_by(k => k == target).unwrap_or(-1),
+        fn(i) {
+          change(
+            if op is Merge(_) {
+              Merge(targets[i])
+            } else {
+              Replace(targets[i], gap_value)
+            },
+            true,
+          )
+        },
+      )
+      if op is Replace(_, h) {
+        numeric(panel, gap, h, fn(n) {
+          gap_value = n
+          Replace(target, n)
+        })
+      }
+    }
+    Heal => el(panel, "small", edit_detail(op), "") |> ignore
+  }
+}

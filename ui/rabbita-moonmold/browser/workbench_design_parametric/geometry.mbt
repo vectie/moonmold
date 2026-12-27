@@ -1,6 +1,7 @@
 ///|
 #derive(Eq, FromJson, ToJson)
 priv enum ShapeOp {
+  Direct(@brep.Edit)
   Prism(Double, Double)
   Turn(Double, Int32)
   Rail(Array[V3])
@@ -11,6 +12,7 @@ priv enum ShapeOp {
 ///|
 #derive(Eq, FromJson, ToJson)
 priv enum Combine {
+  Modify
   New
   Add
   Remove
@@ -28,6 +30,7 @@ priv struct Section {
   nodes : Array[Knot]
   system : System?
   drawing : Drawing?
+  suggestion : FaceNote?
   links : Links?
   offset : Double
   form : ShapeOp
@@ -69,6 +72,7 @@ fn new_section(id : Int32, combine : Combine) -> Section {
     cursor: 5,
     system: None,
     drawing: None,
+    suggestion: None,
     links: None,
     nodes: rectangle_nodes(0, 0, 48, 30),
     offset: 0,
@@ -220,6 +224,7 @@ fn Section::solid(
       }
       ["Blend", Json(profile), raised(top, h)]
     }
+    Direct(_) => fail("Face edit needs an earlier solid")
   }
 }
 
@@ -312,6 +317,7 @@ fn geometry_record(raw : V) -> Geometry raise {
   let data = parsed(raw)
   let g : Geometry = @json.from_json(data)
   guard data == Json(g) &&
+    g.layers.all(s => s.suggestion is None || s.form is Direct(_)) &&
     g.kind == "geometry" &&
     g.layers.length() > 0 &&
     (!g.create || g.layers[0].combine is New) else {

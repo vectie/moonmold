@@ -1,5 +1,19 @@
 # Working notes
 
+## Direct modeling
+
+- [Plan, limits and tests](DIRECT_MODELING.md). A face edit consumes the
+  complete preceding solid. Remap both named faces on copy. Check their
+  occurrence before lowering to `part`. A v17 sketch can precede a v18
+  face edit, so scan the entire stack for the required version.
+- Use one transverse frame for both halves of a periodic wall. A frame
+  tied to the selected seam can reverse the same move on the other half.
+- A positive volume and a sewn shell can still hide a blind floor that
+  crosses the back of the stock. Check nonincident faces. For a parallel
+  breakthrough, rebuild the cut so the new exit belongs to the back face.
+- With local Ollama available, add `MOONMOLD_FACE_AI=1` to the geometry
+  browser trial to check a suggested offset through approval and save.
+
 ## Sketch constraints and region modeling
 
 - [Plan, semantics and checks](SKETCH_REGIONS.md). Keep the authored

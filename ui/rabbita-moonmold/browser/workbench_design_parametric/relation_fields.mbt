@@ -1,6 +1,6 @@
 ///|
 fn Section::derived(s : Section) -> Bool {
-  s.links is Some(r) && !(r.profile is Sketch)
+  s.form is Direct(_) || (s.links is Some(r) && !(r.profile is Sketch))
 }
 
 ///|
