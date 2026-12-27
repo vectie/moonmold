@@ -41,6 +41,7 @@ certification, machine control, robot control or fabrication authority.
 | [AI design orchestration](project/ORCHESTRATION_PLAN.md) | v12 local MoonClaw plans, optional MoonProj task references, native feature and mate compilation, one preview and offline replay |
 | [Profile solids](project/GENERAL_GEOMETRY_PLAN.md) | v13 editable sections, directed point dimensions, local datums, selected edges and v2 native scene solids for digital review |
 | [Design compiler](project/DESIGN_COMPILER.md) | v14 simultaneous point and chord constraints, ranked feature drafts, incremental section queries and shared native scene instructions |
+| [Topology-native modeling](project/TOPOLOGY_MODELING.md) | v15 occurrence-scoped face, edge and vertex datums for profile workplanes and both ends of mates. Unresolved names block the edit. |
 | [Analytic exchange](NATIVE_SCENE.md#analytic-exchange) | Independent [MoonBit B-Rep kernel](project/BREP_KERNEL.md), persistent topology, revision comparisons, mass properties, STEP solids and SVG projections |
 | General curve constraints, closed-chain mate solving and continuous solid collision | outside the current implementation |
 | Fabrication authorization | excluded |

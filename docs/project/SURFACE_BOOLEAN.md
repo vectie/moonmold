@@ -177,5 +177,7 @@ parameter cuts. An empty result is not an exchange solid. Nonmanifold
 results and unresolved fits must not become solid evidence. The existing
 review target may instead produce a labelled polygon result and reason.
 General NURBS surfaces, free-form blends and rail sweeps remain open.
-The topology report only resolves unambiguous references. Direct picking
-and editing of arbitrary surviving faces remain separate product work.
+The topology report only resolves unambiguous references.
+[Topology-native modeling](TOPOLOGY_MODELING.md) uses those names for
+picking, feature editing, workplanes and mates. Arbitrary direct surface
+replacement remains outside this kernel.

@@ -1173,3 +1173,18 @@
   .geo .ft-bar small { white-space: nowrap; }
   .geo .ft-foot span { font-size: 12px; }
 }
+
+.topo .ft-main { grid-template-columns: minmax(0, 1fr) minmax(272px, 29%); grid-template-rows: minmax(0, 1fr); }
+.topo .ft-stage { background: #0d151d; }
+.topo .ft-form, .topo .ft-foot span, .geo-datum summary { overflow-wrap: anywhere; }
+.topo .ft-bar button[aria-pressed="true"] { color: var(--accent); background: #254540; }
+.topo .ft-bar button:hover { background: #25333e; }
+.topo-z { color: #ffbd68; }
+.geo-datum > button { margin-top: 10px; }
+@media (max-width: 700px) {
+  .topo .ft-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 38%); }
+  .topo .ft-form { gap: 10px; }
+  .topo .ft-form select { font-size: 16px; }
+  .topo .geo-head { padding-inline: 10px; gap: 8px; }
+  .topo button { min-height: 40px; }
+}

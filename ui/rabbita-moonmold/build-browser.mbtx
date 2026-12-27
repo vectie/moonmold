@@ -173,7 +173,7 @@ async fn main {
     fail("MoonBit browser build failed")
   }
   for pkg in names {
-    let base = "_build/js/release/build/browser/" + pkg + "/"
+    let base = "_build/js/release/build/vectie/moonmold-rabbita/browser/" + pkg + "/"
     let target = "../../" + targets[pkg]
     let embedded = target.has_suffix(".html")
     let format = if embedded { "iife" } else { "esm" }

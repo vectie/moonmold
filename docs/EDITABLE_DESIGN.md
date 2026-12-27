@@ -15,6 +15,33 @@ start from a blank plane. **Open design** accepts existing files. **Try an
 assembly** opens a small example. The existing reference tools remain available. Use
 `/operations` for the separately built semantic operator.
 
+## Pick geometry
+
+Select a native part and choose **Pick geometry**. Drag to rotate, then
+click or tap a visible face. **Edge** and **Vertex** let you reach through
+the wireframe. Use **Entity** to choose from the keyboard. The green
+highlight identifies the selection. The amber marker shows the local
+origin and positive Z direction. The inspector reports area of the
+selected trimmed patch, edge length or point coordinates in millimetres
+and square millimetres. A cylinder can have two separate half faces.
+
+**Cancel** leaves the part unchanged. Use **Edit** beside a named source
+to revise the feature that produced the selected geometry. An edge may
+have several sources. **Use datum** opens a new profile
+operation with a centred rectangle. Choose the operation, dimensions
+and local offset, then preview and apply. For an existing profile open
+**Workplane → Pick geometry** to replace its support while keeping its
+sketch and offsets. You can select only geometry that exists before that
+operation. In **Mates**, use the pick button beside either datum and
+preview the resulting placement.
+
+Open the [plate with a boss](../fixtures/geometry/topology.design.json).
+Change the stock width from 100 to 120 mm. The boss moves from X = 50 to
+60 mm. An ambiguous, deleted or changed support stops regeneration. Undo
+the upstream change or explicitly choose another support. A mesh-only
+operation may have no analytic boundary. Select a sketch datum instead.
+See [frame conventions and limits](project/TOPOLOGY_MODELING.md).
+
 ## Draw a profile solid
 
 Choose **Profile solid** on the start screen, or select a native scene
@@ -592,7 +619,7 @@ No Blender, simulation or manufacturing approval follows from these checks.
 | Native shape v1 | Editable scalar dimensions and one local placement | Exporting the recipe alone omits placement. The CLI's legacy shape alias is also read when it has a part name. |
 | Extrusion v1 or v2 | Height, outline, cutout if present and local translation | Save the design for both pose and recipe. Retain any original drawing separately. |
 | Reference layout v1 | Embedded sources, existing transforms and translation edits | Use **Export → Continue in design** from the layout. A derived OBJ may identify a recipe by digest only. Open the source recipe for shape edits. |
-| Editable design v1 through v14 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
+| Editable design v1 through v15 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
 
 **Continue in design** from the profile editor starts with the current
 extrusion recipe. Both bridges start independent local histories. Back returns

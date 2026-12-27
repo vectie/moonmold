@@ -232,6 +232,7 @@ fn construct(steps : Array[Instruction], serial : Int32) -> Construction raise {
     }
     parts.push({
       geometry: None,
+      seed: None,
       id,
       name: id,
       tree: Some(tree),

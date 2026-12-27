@@ -81,6 +81,9 @@ fn describe_mate(block : V, raw : V, state : V) -> Unit {
   el(block, "p", mate_summary(a), "ft-evidence") |> ignore
   if a.placement is Attach(m) {
     fn datum(id : String, key : String) -> String {
+      if key.has_prefix("topo:") {
+        return anchor_label(key)
+      }
       for c in parts {
         if c.id == id {
           let points = c.anchors() catch { _ => return key }
@@ -238,8 +241,7 @@ fn mate_editor(
       view,
       "small",
       l(
-        "Parts without stock use their origin only and are omitted from box checks.",
-        "无基体的零件仅可使用原点，不参与包围盒检查。",
+        "Parts without stock are omitted from box checks.", "无基体的零件不参与包围盒检查。",
       ),
       "",
     )
@@ -315,16 +317,36 @@ fn mate_editor(
         return undef()
       }
       let points = c.anchors() catch { _ => return undef() }
-      choice(
+      let options = points.map(a => (a.key, a.label))
+      if s.has_prefix("topo:") {
+        options.push((s, anchor_label(s)))
+      }
+      let list = choice(
         fields,
         label,
-        points.map(a => (a.key, a.label)),
-        if points.any(a => a.key == s) {
+        options,
+        if options.any(a => a.0 == s) {
           s
         } else {
           "origin"
         },
       )
+      let pick = button(fields, l("Pick geometry", "选择几何"), fn() {
+        pick_support(c.id, () => c.shape(), value(list), fn(key) {
+          if !options.any(a => a.0 == key) {
+            set(el(list, "option", anchor_label(key), ""), "value", v(key))
+            options.push((key, anchor_label(key)))
+          }
+          set(list, "value", v(key))
+          invoke(prop(fields, "oninput"), []) |> ignore
+        })
+      })
+      set(
+        pick,
+        "ariaLabel",
+        v(l("Pick geometry", "选择几何") + " · " + label),
+      )
+      list
     }
     let axis = if k == "coincident" || k == "distance" {
       "+Z"

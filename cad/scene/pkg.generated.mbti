@@ -3,12 +3,15 @@ package "vectie/moonmold/cad/scene"
 
 import {
   "moonbitlang/core/json",
+  "vectie/moonmold/cad/brep",
 }
 
 // Values
 pub const FACTORY_PROTOCOL : String = "vectie.moonmold.factory.v1"
 
 pub const PROTOCOL : String = "vectie.moonmold.native-scene.v1"
+
+pub fn boundary(@json.Json) -> @brep.Body raise
 
 pub fn export_exchange(String, String) -> Unit raise
 

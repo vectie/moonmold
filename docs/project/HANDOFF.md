@@ -1,5 +1,22 @@
 # Working notes
 
+## Topology-native modeling
+
+- [Plan and verification](TOPOLOGY_MODELING.md). Workplanes read the
+  exact prefix. Resolving against the final body introduces a cycle and
+  can bind the feature to its own cut. Mate ends read regenerated parts
+  in local coordinates before composing occurrence placement.
+- A cap triangle can have all three corners on the cylinder too. Test
+  the lifted centre against trim interiors and exclude borders. Treat a
+  matching viewport triangle as a suggestion requiring confirmation.
+- On duplicate, rewrite the occurrence inside each local support as well
+  as the geometry id. Keep external mate references and the original
+  part untouched. v15 detection must cover both mate ends and all layers.
+- The nested UI workspace now includes the repository root. Moon emits
+  module-qualified paths under its build directory. Keep the generator
+  and bootstrap manifest in sync. A stale unqualified build can mask a
+  bad path. Run the JS workspace checks from `ui/rabbita-moonmold`.
+
 ## Surface Booleans
 
 - [Plan, tests and independent checks](SURFACE_BOOLEAN.md). Use the

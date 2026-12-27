@@ -1,4 +1,7 @@
 import {
+  "vectie/moonmold/cad/brep",
+  "vectie/moonmold/cad/solid",
+  "vectie/moonmold/cad/scene",
   "vectie/moonmold-rabbita/browser/host",
   "moonbitlang/core/math",
   "moonbitlang/core/json",

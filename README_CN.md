@@ -28,6 +28,9 @@ MoonMold 是可独立安装的 MoonSuite 领域包，将受控的空间意图、
 [导出为 STEP 和正投影视图](docs/NATIVE_SCENE.md#analytic-exchange)。
 [曲面求交与布尔运算](docs/project/SURFACE_BOOLEAN.md) 记录了不等径交叉孔、球面、
 圆环面和三次曲线拉伸壁的连续编辑及独立回读结果。
+在零件上使用[选择几何](docs/EDITABLE_DESIGN.md#pick-geometry)，可以查看面、边和
+顶点的几何信息，并将其设为工作平面或配合基准。打开[顶面凸台示例](fixtures/geometry/topology.design.json)
+修改底板宽度，可以看到凸台随顶面中心移动。
 
 ## 定位与边界
 

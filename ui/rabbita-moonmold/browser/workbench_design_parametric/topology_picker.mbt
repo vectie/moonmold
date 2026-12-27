@@ -1,0 +1,291 @@
+///|
+fn hint_samples(hit : V) -> Array[@solid.Vec] raise {
+  if !exists(hit) {
+    return []
+  }
+  let pose : Pose = if exists(prop(hit, "frame")) {
+    @json.from_json(parsed(prop(hit, "frame")))
+  } else {
+    { ..identity(), origin: @json.from_json(parsed(prop(hit, "origin"))), }
+  }
+  let inv = pose.inverse()
+  let points = []
+  for t in @host.entries(prop(hit, "vertices")) {
+    let p = inv.point(vec(scalar(t, "0"), scalar(t, "1"), scalar(t, "2")))
+    points.push(@solid.v(p.x, p.y, p.z))
+  }
+  points
+}
+
+///|
+fn pick_support(
+  id : String,
+  shape : () -> Json raise,
+  current : String,
+  accept : (String) -> Unit,
+  hit~ : V = undef(),
+  edits~ : Array[(String, String, () -> Unit)] = [],
+  full~ : Bool = false,
+) -> Unit {
+  let dlg = el(
+    prop(global_value("document"), "body"),
+    "dialog",
+    "",
+    "design ft topo",
+  )
+  let title = l("Pick geometry", "选择几何")
+  set(dlg, "ariaLabel", v(title))
+  let head = el(dlg, "div", "", "geo-head")
+  el(head, "strong", title, "") |> ignore
+  el(head, "small", id + l(" · Part coordinates", " · 零件坐标"), "")
+  |> ignore
+  let bar = el(dlg, "div", "", "ft-bar")
+  let main = el(dlg, "div", "", "ft-main")
+  let stage = el(main, "div", "", "ft-stage")
+  let canvas = el(stage, "canvas", "", "")
+  set(canvas, "ariaLabel", v(title))
+  el(
+    stage,
+    "p",
+    l(
+      "Drag to rotate · Tap a face or pick through edges and vertices", "拖动旋转 · 点选可见面，边和顶点可穿透选择",
+    ),
+    "ft-hint",
+  )
+  |> ignore
+  let fields = el(main, "div", "", "ft-form")
+  let foot = el(dlg, "div", "", "ft-foot")
+  button(foot, l("Cancel", "取消"), fn() { call_void(dlg, "close", []) })
+  |> ignore
+  let status = el(foot, "span", "", "")
+  set(status, "role", v("status"))
+  let mut key = ""
+  let confirm = button(foot, l("Use datum", "使用基准"), fn() {
+    if key != "" {
+      call_void(dlg, "close", [])
+      accept(key)
+    }
+  })
+  set(confirm, "className", v("primary"))
+  set(confirm, "disabled", v(true))
+  set(dlg, "onclose", v(fn() { call_void(dlg, "remove", []) }))
+  call_void(dlg, "showModal", [])
+  let body = @scene.boundary(shape()) catch {
+    err => {
+      set(
+        status,
+        "textContent",
+        v(
+          l(
+            "No exact boundary. Choose a sketch datum.", "无可用的精确边界，请选择草图基准。",
+          ),
+        ),
+      )
+      el(fields, "p", message(err), "") |> ignore
+      return
+    }
+  }
+  let catalog = body.catalog(id)
+  let display = Some(body.display(density=36)) catch {
+    _ => {
+      // A failed derived display cannot invalidate an exact support.
+      set(
+        stage,
+        "textContent",
+        v(
+          l(
+            "Preview unavailable. Choose from the entity list.", "视图不可用，请通过几何元素列表选择。",
+          ),
+        ),
+      )
+      None
+    }
+  }
+  let (lo, hi) = body.bounds()
+  let view : PickView = {
+    canvas,
+    display,
+    body,
+    centre: local_vec(hi.add(lo).scale(0.5)),
+    span: hi.sub(lo).length(),
+    yaw: 0.58,
+    pitch: 0.65,
+    points: [],
+    kind: Face,
+    selected: -1,
+    frame: None,
+  }
+  let list = choice(fields, l("Entity", "几何元素"), [], "")
+  let info = el(fields, "div", "", "geo-stack")
+  set(info, "ariaLive", v("polite"))
+  let buttons = []
+  fn refs() -> Array[@brep.Reference] {
+    match view.kind {
+      Face => catalog.faces
+      Edge => catalog.edges
+      Vertex => catalog.vertices
+    }
+  }
+  fn select(i : Int32) {
+    key = ""
+    set(confirm, "disabled", v(true))
+    set(status, "textContent", v(""))
+    set(list, "value", v(i.to_string()))
+    call_void(info, "replaceChildren", [])
+    view.selected = i
+    view.frame = None
+    if i < 0 {
+      el(
+        info,
+        "p",
+        l(
+          "Choose an entity in the view or list.", "在视图或列表中选择几何元素。",
+        ),
+        "",
+      )
+      |> ignore
+    } else {
+      let reference = refs()[i]
+      // A corner or merged patch may name more than one feature.
+      // Offer each exact author, never an inferred nearest operation.
+      fn producers() {
+        for (tag, label, edit) in edits {
+          if reference.owners.any(row => {
+              row.any(owner => {
+                owner.has_prefix(tag + "/") || owner.has_prefix(tag + ".")
+              })
+            }) {
+            button(info, l("Edit ", "编辑 ") + label, fn() {
+              call_void(dlg, "close", [])
+              edit()
+            })
+            |> ignore
+          }
+        }
+      }
+      let d = body.datum(id, reference) catch {
+        err => {
+          producers()
+          set(status, "textContent", v(message(err)))
+          view.draw()
+          return
+        }
+      }
+      key = Support::{ reference, role: d.role, }.key()
+      view.frame = Some(d.frame)
+      el(info, "strong", role_label(d.role), "") |> ignore
+      el(info, "small", owner_label(reference), "") |> ignore
+      fn show(label : String, n : Double?, unit : String) {
+        if n is Some(x) {
+          el(info, "div", label + "  " + snap(x).to_string() + " " + unit, "")
+          |> ignore
+        }
+      }
+      show(l("Area", "面积"), d.area_mm2, "mm²")
+      show(l("Length", "长度"), d.length_mm, "mm")
+      show(l("Radius", "半径"), d.radius_mm, "mm")
+      fn triple(p : @solid.Vec) -> String {
+        [p.x, p.y, p.z].map(x => snap(x).to_string()).join(", ")
+      }
+      el(
+        info,
+        "div",
+        l("Origin  ", "原点  ") + triple(d.frame.origin) + " mm",
+        "",
+      )
+      |> ignore
+      el(
+        info,
+        "div",
+        l("Z direction  ", "Z 方向  ") + triple(d.frame.z),
+        "topo-z",
+      )
+      |> ignore
+      producers()
+      if full {
+        set(
+          status,
+          "textContent",
+          v(
+            l(
+              "24 operations. Remove one to add another.", "已达 24 个操作，请移除一个再添加。",
+            ),
+          ),
+        )
+      } else {
+        set(confirm, "disabled", v(false))
+      }
+    }
+    view.draw()
+  }
+  fn mode(kind : @brep.Kind, index : Int32) {
+    view.kind = kind
+    for (k, b) in buttons {
+      set(b, "ariaPressed", v((kind == k).to_string()))
+    }
+    call_void(list, "replaceChildren", [])
+    set(
+      el(list, "option", l("Select…", "请选择…"), ""),
+      "value",
+      v("-1"),
+    )
+    for i, r in refs() {
+      set(
+        el(list, "option", (i + 1).to_string() + " · " + owner_label(r), ""),
+        "value",
+        v(i.to_string()),
+      )
+    }
+    select(index)
+  }
+  let kinds : Array[(@brep.Kind, String)] = [
+    (Face, l("Face", "面")),
+    (Edge, l("Edge", "边")),
+    (Vertex, l("Vertex", "顶点")),
+  ]
+  for (k, label) in kinds {
+    let b = button(bar, label, fn() { mode(k, -1) })
+    buttons.push((k, b))
+  }
+  set(
+    list,
+    "onchange",
+    v(fn() { select(scalar(list, "selectedIndex").to_int() - 1) }),
+  )
+  view.bind(select)
+  let resize = create("ResizeObserver", [v(fn() { view.draw() })])
+  call_void(resize, "observe", [canvas])
+  set(
+    dlg,
+    "onclose",
+    v(fn() {
+      call_void(resize, "disconnect", [])
+      call_void(dlg, "remove", [])
+    }),
+  )
+  if current.has_prefix("topo:") {
+    let saved = support(current) catch {
+      _ => {
+        mode(Face, -1)
+        return
+      }
+    }
+    let i = catalog.resolve(saved.reference) catch { _ => -1 }
+    mode(saved.reference.kind, i)
+    if key != current {
+      select(-1)
+      set(
+        status,
+        "textContent",
+        v(
+          l(
+            "Support changed. Select a replacement.", "基准已改变，请重新选择。",
+          ),
+        ),
+      )
+    }
+  } else {
+    let samples = hint_samples(hit) catch { _ => [] }
+    mode(Face, body.face_hint(samples).unwrap_or(-1))
+  }
+}

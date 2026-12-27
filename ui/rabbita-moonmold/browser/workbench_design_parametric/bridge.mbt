@@ -64,6 +64,17 @@ fn message(e : Error) -> String {
     return rest.to_owned()
   }
   let zh = match s {
+    "Deleted or missing topology reference" =>
+      "引用的几何已删除或丢失。"
+    "Changed or merged topology reference. Rebind explicitly" =>
+      "几何已变化或合并，请重新选择。"
+    "Split or ambiguous topology reference. Rebind explicitly" =>
+      "几何已分裂或无法唯一识别，请重新选择。"
+    "Anonymous operand. Assign a producer before binding" =>
+      "该几何缺少稳定来源，请改选有名称的特征。"
+    "Support type changed" => "基准类型已改变。"
+    "A topology workplane needs an earlier solid" =>
+      "拓扑工作平面需要已有实体。"
     "Place mounts before wall slots and lid vents" =>
       "请按支柱、侧孔和盖板通风孔的顺序添加装配特征。"
     "Part width conflicts with its width link" =>

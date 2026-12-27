@@ -278,7 +278,12 @@ fn section_frame(s : Section, points : Array[MountPoint]) -> Pose raise {
   guard points.search_by(p => p.key == s.anchor) is Some(k) else {
     fail("Missing or forward workplane reference")
   }
-  let frame = points[k].frame.compose(placement_frame(s.shift, s.angles))
+  s.placed_on(points[k].frame)
+}
+
+///|
+fn Section::placed_on(s : Section, support : Pose) -> Pose raise {
+  let frame = support.compose(placement_frame(s.shift, s.angles))
   guard frame.origin.valid() else { fail("Check workplane and angles") }
   frame
 }
@@ -286,6 +291,7 @@ fn section_frame(s : Section, points : Array[MountPoint]) -> Pose raise {
 ///|
 fn seed_points(base : Tree?) -> Array[MountPoint] raise {
   let component : Component = {
+    seed: None,
     geometry: None,
     id: "",
     name: "",

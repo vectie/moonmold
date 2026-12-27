@@ -14,6 +14,7 @@ priv struct SectionValue {
 
 ///|
 priv struct SectionCompiler {
+  mut supports : Map[Int32, Resolved]
   mut values : Map[Int32, SectionValue]
   mut sampled : Int32
   mut lowered : Int32
@@ -22,7 +23,7 @@ priv struct SectionCompiler {
 
 ///|
 fn SectionCompiler::new() -> SectionCompiler {
-  { values: Map([]), sampled: 0, lowered: 0, placed: 0, }
+  { values: Map([]), supports: Map([]), sampled: 0, lowered: 0, placed: 0, }
 }
 
 ///|
@@ -124,6 +125,7 @@ fn compile_geometry(
   }
   let points = seed_points(base)
   let next : Map[Int32, SectionValue] = Map([])
+  let supports = Map([])
   let mut body = source
   session.sampled = 0
   session.lowered = 0
@@ -136,7 +138,16 @@ fn compile_geometry(
       !next.contains(s.id) else {
       fail("Duplicate section identity")
     }
-    let value = session.query(s, section_frame(s, points)) catch {
+    let value = try {
+      let frame = if s.anchor.has_prefix("topo:") {
+        let r = session.resolve(g.id, s, body)
+        supports[s.id] = r
+        s.placed_on(r.pose)
+      } else {
+        section_frame(s, points)
+      }
+      session.query(s, frame)
+    } catch {
       err => fail("Constraint · g" + s.id.to_string() + " · " + message(err))
     }
     let tool : Json = ["Transform", Json(value.frame), value.shape]
@@ -154,5 +165,6 @@ fn compile_geometry(
   }
   guard body is Some(solid) else { fail("Missing solid") }
   session.values = next
+  session.supports = supports
   (solid, points)
 }

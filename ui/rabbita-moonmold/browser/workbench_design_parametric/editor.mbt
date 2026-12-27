@@ -301,6 +301,7 @@ fn panel(
   context~ : Context? = None,
   fresh~ : Bool = false,
   brief~ : String = "",
+  focus? : Int32,
 ) -> Unit {
   let dlg = el(
     prop(global_value("document"), "body"),
@@ -338,7 +339,9 @@ fn panel(
     } else {
       Json(tree)
     },
-    active: if !tree.rules.is_empty() && picked == "" {
+    active: if focus is Some(index) {
+      index
+    } else if !tree.rules.is_empty() && picked == "" {
       -2
     } else if picked == "" {
       tree.steps.length() - 1

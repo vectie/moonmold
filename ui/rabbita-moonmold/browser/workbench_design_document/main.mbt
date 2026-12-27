@@ -119,6 +119,10 @@ fn feature_version(actions : V) -> Int32 {
       "geometry" => {
         let mut level = 13
         for layer in entries(opt(a, "layers")) {
+          if @host.text(layer, "anchor").has_prefix("topo:") {
+            level = 15
+            break
+          }
           if truthy(opt(layer, "system")) {
             level = 14
           }
@@ -126,7 +130,13 @@ fn feature_version(actions : V) -> Int32 {
         level
       }
       "designPlan" => 12
-      "mate" => 11
+      "mate" =>
+        if @host.text(a, "placement.1.source").has_prefix("topo:") ||
+          @host.text(a, "placement.1.target").has_prefix("topo:") {
+          15
+        } else {
+          11
+        }
       "memberFeatures" => 10
       "assembly" => 9
       "assistedFeatures" => 7

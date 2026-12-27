@@ -131,6 +131,7 @@ priv struct MateEdit {
 
 ///|
 priv struct Component {
+  seed : Json?
   geometry : Geometry?
   id : String
   name : String
@@ -165,9 +166,31 @@ priv struct MountPoint {
 }
 
 ///|
+fn Component::base_shape(c : Component) -> Json? raise {
+  if c.tree is Some(t) {
+    Some(build(t))
+  } else {
+    c.seed
+  }
+}
+
+///|
+fn Component::shape(c : Component) -> Json raise {
+  let seed = c.base_shape()
+  if c.geometry is Some(g) {
+    return compile_geometry(g, seed, c.tree).0
+  }
+  guard seed is Some(shape) else { fail("Missing support geometry") }
+  shape
+}
+
+///|
 fn Component::anchors(c : Component) -> Array[MountPoint] raise {
   let out = c.stock_anchors()
   if c.geometry is Some(g) {
+    if g.layers.any(s => s.anchor.has_prefix("topo:")) {
+      return compile_geometry(g, c.base_shape(), c.tree).1
+    }
     for s in g.layers {
       out.append(s.datums(section_frame(s, out)))
     }
@@ -243,6 +266,9 @@ fn Component::stock_anchors(c : Component) -> Array[MountPoint] raise {
 
 ///|
 fn Component::mount_point(c : Component, key : String) -> Pose raise {
+  if key.has_prefix("topo:") {
+    return resolved_pose(c.shape(), c.id, key)
+  }
   for a in c.anchors() {
     if a.key == key {
       return a.frame

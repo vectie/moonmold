@@ -2,7 +2,7 @@
   "asynchronous": false,
   "exports": [],
   "imports": [
-    "./_build/js/release/build/main/main.js"
+    "./_build/js/release/build/vectie/moonmold-rabbita/main/main.js"
   ],
   "dynamic": {}
 }

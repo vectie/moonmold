@@ -159,3 +159,14 @@ fn Program::boundaries(
     }
   })
 }
+
+///|
+/// Compile an editable shape in part coordinates through the same exact
+/// instructions as the scene writer. No display fallback is allowed here.
+pub fn boundary(shape : Json) -> @brep.Body raise {
+  let form : Form = @json.from_json(shape)
+  guard Json(form) == shape else { fail("Invalid shape fields") }
+  let program = Program::new()
+  let root = program.lower(form, "support", 0)
+  program.boundaries([root])[0]
+}

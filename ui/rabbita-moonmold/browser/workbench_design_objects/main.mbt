@@ -1,6 +1,6 @@
 ///|
 fn design_version(schema : V) -> Int32 {
-  for i in 1..<=14 {
+  for i in 1..<=15 {
     if same(schema, v("moonmold.editable-design.v" + i.to_string())) {
       return i
     }
@@ -280,6 +280,23 @@ fn mutate_objects(s : V, a : V, arg_2 : V) -> V {
         if truthy(prop(d, k)) {
           let value = invoke(global_value("structuredClone"), [prop(d, k)])
           if k == "geometry" {
+            // Copy the verified local bindings with their new occurrence.
+            // Producer names and references in the source remain unchanged.
+            for layer in entries(prop(value, "layers")) {
+              let key = @host.text(layer, "anchor")
+              if key.has_prefix("topo:") {
+                let json = global_value("JSON")
+                let binding = call(json, "parse", [v(key[5:].to_owned())])
+                put(prop(binding, "reference"), "occurrence", prop(a, "id"))
+                |> ignore
+                put(
+                  layer,
+                  "anchor",
+                  v("topo:" + string(call(json, "stringify", [binding]))),
+                )
+                |> ignore
+              }
+            }
             put(value, "id", prop(a, "id")) |> ignore
           }
           put(extra, k, value) |> ignore

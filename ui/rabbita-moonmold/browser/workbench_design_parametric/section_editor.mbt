@@ -78,7 +78,7 @@ fn SectionEditor::append(e : SectionEditor, mode : Combine) -> Unit {
 }
 
 ///|
-fn section_editor(g : Geometry, def : V, submit : V) -> Unit {
+fn section_editor(g : Geometry, def : V, submit : V, focus? : Int32) -> Unit {
   let tree = support_tree(def) catch { _ => return }
   let seed = geometry_seed(def, tree) catch { _ => return }
   let dlg = el(
@@ -140,7 +140,7 @@ fn section_editor(g : Geometry, def : V, submit : V) -> Unit {
     additions: [],
     status,
     submit: apply,
-    index: g.layers.length() - 1,
+    index: focus.unwrap_or(g.layers.length() - 1),
     active: 0,
     upper: false,
     tracing: false,
@@ -221,6 +221,86 @@ fn mount_geometry(
     },
   )
   call_void(b, "setAttribute", [v("data-geometry"), v("")])
+  if exists(def) && !exists(prop(def, "assemblyLink")) {
+    button(rail, l("Pick geometry", "选择几何"), fn() {
+      if !truthy(invoke(allowed, [])) {
+        return
+      }
+      let g : Geometry = if existing {
+        let prior = geometry_record(prop(def, "geometry")) catch { _ => return }
+        { ..prior, id: string(id), }
+      } else {
+        {
+          kind: "geometry",
+          id: string(id),
+          create: false,
+          next: 1,
+          layers: [],
+        }
+      }
+      let edits = []
+      for i, layer in g.layers {
+        edits.push(
+          (
+            "g" + layer.id.to_string(),
+            layer.title(),
+            fn() {
+              if truthy(invoke(allowed, [])) {
+                section_editor(g, def, submit, focus=i)
+              }
+            },
+          ),
+        )
+      }
+      let tree = support_tree(def) catch { _ => None }
+      if tree is Some(t) {
+        fn open_feature(i : Int32) -> Unit {
+          if !truthy(invoke(allowed, [])) {
+            return
+          }
+          panel(
+            t,
+            text(def, "part"),
+            "",
+            fn(updated) {
+              invoke(submit, [feature_actions(id, updated, None, false)])
+              |> ignore
+            },
+            focus=i,
+          )
+        }
+        edits.push(("~", l("Stock", "基体"), fn() { open_feature(-1) }))
+        for i, step in t.steps {
+          let tag = "f" + step.id.to_string()
+          edits.push(
+            (tag, tag + " · " + name(step.operation), fn() { open_feature(i) }),
+          )
+        }
+      }
+      pick_support(
+        g.id,
+        () => parsed(prop(def, "shape")),
+        "",
+        fn(key) {
+          if !truthy(invoke(allowed, [])) {
+            return
+          }
+          g.layers.push({
+            ..new_section(g.next, Add),
+            anchor: key,
+            nodes: rectangle_nodes(-5, -4, 10, 8),
+            shift: vec(0, 0, -0.01),
+          })
+          g.next += 1
+          section_editor(g, def, submit)
+        },
+        hit=invoke(hit, []),
+        edits~,
+        full=g.layers.length() >= 24,
+      )
+    })
+    |> ignore
+  }
 }
 
 ///|
@@ -241,7 +321,11 @@ fn describe_geometry(block : V, raw : V) -> Unit {
     el(
       block,
       "p",
-      s.title() + " · " + combine_name(s.combine) + " · " + s.anchor,
+      s.title() +
+      " · " +
+      combine_name(s.combine) +
+      " · " +
+      anchor_label(s.anchor),
       "",
     )
     |> ignore

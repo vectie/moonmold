@@ -4,6 +4,7 @@ fn fixture_part(id : String, base : Stock) -> Component {
     id,
     name: id,
     geometry: None,
+    seed: None,
     tree: Some({ base, steps: [], rules: [], next_id: 1, }),
     pose: identity(),
   }

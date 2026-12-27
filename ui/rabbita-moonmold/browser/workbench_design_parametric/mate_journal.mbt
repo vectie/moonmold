@@ -29,6 +29,11 @@ fn components(state : V) -> Array[Component] raise {
       }
     }
     parts.push(Component::{
+      seed: if tree is None {
+        geometry_seed(def, tree)
+      } else {
+        None
+      },
       geometry: if exists(prop(def, "geometry")) {
         Some(geometry_record(prop(def, "geometry")))
       } else {

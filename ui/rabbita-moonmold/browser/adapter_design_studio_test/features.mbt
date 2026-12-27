@@ -16,6 +16,81 @@ fn register_feature_test() -> Unit {
       ("value", v(x)),
     ])
   }
+
+  invoke(@host.get(api_bindings, "dependency_0.default"), [
+    v(
+      "topology references are scoped to the copy, survive resizing and require v15",
+    ),
+    v(fn() -> V {
+      promise(() => {
+        let source = wait(() => {
+          call(prop(api_bindings, "dependency_2"), "readFile", [
+            v("fixtures/geometry/topology.design.json"),
+            v("utf8"),
+          ])
+        })
+        let opened = wait(() => invoke(prop(doc, "openDesign"), [source]))
+        let log = prop(opened, "log")
+        let old = merge([
+          obj([]),
+          log,
+          obj([("schema", v("moonmold.editable-design.v14"))]),
+        ])
+        wait(() => call(check, "rejects", [open(old)])) |> ignore
+        let chapter = wait(() => invoke(prop(doc, "continueDesign"), [opened]))
+        let resized = wait(() => invoke(step.val, [chapter, width(120)]))
+        assert_true(
+          @host.text(resized, "state.request.parts.0.shape.1.1.1.origin.x") ==
+          "60",
+        )
+        let duplicate = obj([
+          ("kind", v("duplicate")),
+          ("source", v("i1")),
+          ("id", v("i2")),
+          ("origin", origin.val),
+        ])
+        let copied = wait(() => invoke(step.val, [resized, duplicate]))
+        let copy = @host.get(copied, "state.request.parts.1.geometry")
+        let key = @host.text(copy, "layers.0.anchor")
+        assert_true(key.contains("i2"))
+        let original = @host.text(
+          copied, "state.request.parts.0.geometry.layers.0.anchor",
+        )
+        assert_true(original.contains("i1"))
+        let update = invoke(global_value("structuredClone"), [copy])
+        put(@host.get(update, "layers.0.form"), "1", v(12)) |> ignore
+        let updated = wait(() => invoke(step.val, [copied, update]))
+        let result = wait(() => open(prop(updated, "log")))
+        assert_true(
+          @host.text(result, "state.request.parts.1.geometry.layers.0.anchor") ==
+          key,
+        )
+        put(@host.get(update, "layers.0"), "anchor", v(original)) |> ignore
+        wait(() => call(check, "rejects", [invoke(step.val, [copied, update])]))
+        |> ignore
+        let blank = wait(() => {
+          invoke(prop(doc, "openDesign"), [prop(objects, "EMPTY")])
+        })
+        let pair = wait(() => invoke(step.val, [blank, box.val, cylinder.val]))
+        let raw =
+          #|{"kind":"mate","id":"i2","placement":["Attach",{"parent":"i1","source":"origin","target":"origin","joint":"Fixed","offset":{"x":0,"y":0,"z":0},"clocking":0,"size":"Independent"}]}
+        let mate = call(global_value("JSON"), "parse", [v(raw)])
+        put(@host.get(mate, "placement.1"), "source", v(original)) |> ignore
+        let linked = wait(() => invoke(step.val, [pair, mate]))
+        assert_true(
+          @host.text(linked, "log.schema") == "moonmold.editable-design.v15",
+        )
+        let wider = wait(() => invoke(step.val, [linked, width(130)]))
+        let again = wait(() => open(prop(wider, "log")))
+        assert_true(
+          @host.text(again, "state.request.assembly.instances.1.frame.origin.x") ==
+          "65",
+        )
+        undef()
+      })
+    }),
+  ])
+  |> ignore
   fn assembly(mode : String, w : Int32) -> V {
     let raw =
       #|{"kind":"assembly","id":"i1","mode":"create","brief":"Manual","spec":{"family":"enclosure","width":100,"depth":60,"height":30,"base":2,"lid":3,"gap":0,"mounts":[8,3,8],"origin":[0,0,0]}}

@@ -89,20 +89,38 @@ fn section_choices(
 fn SectionEditor::plane_fields(e : SectionEditor) -> Unit {
   let form = el(e.fields, "details", "", "geo-datum")
   let s = e.current()
-  el(form, "summary", l("Workplane", "工作平面") + " · " + s.anchor, "")
-  |> ignore
-  let points = seed_points(e.tree) catch { _ => [] }
-  for i in 0..<e.index {
-    let layer = e.g.layers[i]
-    let frame = section_frame(layer, points) catch { _ => break }
-    points.append(layer.datums(frame) catch { _ => break })
-  }
-  let list = choice(
+  el(
     form,
-    l("Attach to", "附着基准"),
-    points.map(p => (p.key, p.label)),
-    s.anchor,
+    "summary",
+    l("Workplane", "工作平面") + " · " + anchor_label(s.anchor),
+    "",
   )
+  |> ignore
+  let points = e.prefix().1 catch { _ => seed_points(e.tree) catch { _ => [] } }
+  if e.index > 0 || e.seed is Some(_) {
+    button(form, l("Pick geometry", "选择几何"), fn() {
+      pick_support(
+        e.g.id,
+        () => {
+          guard e.prefix().0 is Some(shape) else {
+            fail("Missing support geometry")
+          }
+          shape
+        },
+        s.anchor,
+        fn(key) {
+          e.g.layers[e.index] = { ..e.current(), anchor: key, }
+          e.render()
+        },
+      )
+    })
+    |> ignore
+  }
+  let options = points.map(p => (p.key, p.label))
+  if s.anchor.has_prefix("topo:") {
+    options.push((s.anchor, anchor_label(s.anchor)))
+  }
+  let list = choice(form, l("Attach to", "附着基准"), options, s.anchor)
   set(
     list,
     "onchange",
@@ -111,7 +129,7 @@ fn SectionEditor::plane_fields(e : SectionEditor) -> Unit {
       set(
         prop(form, "firstChild"),
         "textContent",
-        v(l("Workplane", "工作平面") + " · " + value(list)),
+        v(l("Workplane", "工作平面") + " · " + anchor_label(value(list))),
       )
     }),
   )

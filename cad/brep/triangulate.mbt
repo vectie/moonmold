@@ -154,6 +154,20 @@ fn Curve::divisions(c : Curve, density : Int32) -> Int32 {
 ///|
 /// Sample each edge once. Both adjacent faces consume the same indices.
 pub fn Body::mesh(b : Body, density~ : Int32 = 48) -> @solid.Mesh raise {
+  b.display(density~).mesh
+}
+
+///|
+/// Ephemeral correspondence for one tessellation. An edge path indexes
+/// mesh vertices. Face i owns triangles in [starts[i], starts[i+1]).
+pub struct Display {
+  mesh : @solid.Mesh
+  paths : Array[Array[Int32]]
+  starts : Array[Int32]
+}
+
+///|
+pub fn Body::display(b : Body, density~ : Int32 = 48) -> Display raise {
   guard density >= 3 && density <= 512 else {
     fail("Invalid display resolution")
   }
@@ -176,7 +190,9 @@ pub fn Body::mesh(b : Body, density~ : Int32 = 48) -> @solid.Mesh raise {
     }
   }
   let faces = []
+  let starts = []
   for face in b.faces {
+    starts.push(faces.length())
     let loops = face.loops.map(wire => {
       let ring = []
       for u in wire {
@@ -277,5 +293,6 @@ pub fn Body::mesh(b : Body, density~ : Int32 = 48) -> @solid.Mesh raise {
     t.orientation_errors == 0 else {
     fail("Nonmanifold derived mesh " + Json(t).stringify())
   }
-  result
+  starts.push(faces.length())
+  { mesh: result, paths: samples, starts, }
 }
