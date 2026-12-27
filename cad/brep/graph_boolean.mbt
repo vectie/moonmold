@@ -161,9 +161,7 @@ fn roof_split(
   let (p, q) = b.split(t, vertical)
   let left = order_cell(l.net, p.net)
   let right = order_cell(r.net, q.net)
-  guard left * right == -1 else {
-    fail("Unresolved material order at spline crossing")
-  }
+  guard left * right == -1 else { return None }
   Some([(l, p, left), (r, q, right)])
 }
 
@@ -174,9 +172,20 @@ fn graph_boolean(left : Body, right : Body, op : Boolean) -> Part raise {
     candidates[i].surface is Spline(net) else {
     fail("Missing graph support")
   }
-  let a = left.roof(net)
-  let b = right.roof(net)
-  shared_grid(a.net, b.net)
+  let (a, b) = (left.roof(net), right.roof(net)) catch {
+    _ => return spatial_boolean(left, right, op)
+  }
+  shared_grid(a.net, b.net) catch {
+    _ => {
+      let x = spline_limits(a.net)
+      let y = spline_limits(b.net)
+      guard near({ ..x.low, z: 0, }, { ..y.low, z: 0, }) &&
+        near({ ..x.high, z: 0, }, { ..y.high, z: 0, }) else {
+        fail("Different graph footprints")
+      }
+      return trim_roofs(a, b, op, false)
+    }
+  }
   let order = order_cell(a.net, b.net)
   let (cells, vertical) = if order != 0 {
     ([(a, b, order)], true)
@@ -187,7 +196,7 @@ fn graph_boolean(left : Body, right : Body, op : Boolean) -> Part raise {
   } else if a.net == b.net && op != Cut {
     return { form: Boundary(left), }
   } else {
-    fail("Unresolved non-isoparametric spline crossing")
+    return trim_roofs(a, b, op, true)
   }
   let patches = []
   for k, cell in cells {

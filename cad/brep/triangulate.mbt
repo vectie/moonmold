@@ -197,8 +197,7 @@ pub fn Body::display(b : Body, density~ : Int32 = 48) -> Display raise {
   let starts = []
   for face in b.faces {
     starts.push(faces.length())
-    if face.surface is Spline(net) {
-      check_spline_wire(net, b.patch(face))
+    if face.surface is Spline(net) && complete_tensor(net, b.patch(face)) {
       let paths = face.loops[0].map(path)
       faces.append(spline_grid(net, paths, face.positive, vertices))
       continue

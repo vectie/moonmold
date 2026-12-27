@@ -63,6 +63,7 @@ pub fn Body::project_face(Self, String, Reference, @solid.Frame) -> Array[Array[
 pub fn Body::properties(Self) -> Properties raise
 pub fn Body::solids(Self) -> Array[Array[Int32]] raise
 pub fn Body::transform(Self, @solid.Frame) -> Self raise
+pub fn Body::trim_sample(Self, Int32, Double) -> TrimSample raise
 pub fn Body::validate(Self) -> Unit raise
 
 #derive(Eq)
@@ -252,6 +253,14 @@ pub(all) enum Surface {
   Torus(@solid.Frame, Double, Double)
   Extrusion(Curve, @solid.Vec)
   Spline(@nurbs.Surface)
+}
+
+#derive(@json.ToJson)
+pub struct TrimSample {
+  parameter : Double
+  point : @solid.Vec
+  uv : Array[@solid.Vec]
+  residual_mm : Double
 }
 
 #derive(@json.ToJson)

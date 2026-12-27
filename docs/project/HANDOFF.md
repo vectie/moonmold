@@ -2,6 +2,16 @@
 
 ## Exact geometry
 
+- [Freeform trims](FREEFORM_TRIMMING.md) use the same space curve on
+  both faces. Keep one owner when a section lies on a subdivision line.
+  Otherwise a two-branch section can appear to fork. Split the floor
+  when a pad wall splits, even if its bottom edge remains straight.
+- A clipped crown can lose its global maximum. For dimensions include
+  surviving trim extrema and stationary points inside the actual domain.
+  Check the 3 mm top of `fixtures/kernel/trimmed-crown.scene.json`.
+  The full support still reaches 3.6875 mm. Validate the weighted pair
+  through STEP too. Its two incident surfaces have different UV maps.
+
 - A control hull is a conservative rejection box. It is too loose
   for dimensioning. The weighted-pad fixture has a pole at Z = 11
   and a maximum at Z = 3.6875. Refine the hull against an on-surface

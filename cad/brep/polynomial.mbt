@@ -135,6 +135,9 @@ fn Surface::implicit(s : Surface, p : Path) -> Poly raise {
 
 ///|
 fn Curve::pierce(c : Curve, s : Surface) -> Array[Double] raise {
+  if s is Spline(net) && !(c is Trace(_)) {
+    return c.spline_hits(net)
+  }
   match c {
     Trace(poles) => {
       let ts = []

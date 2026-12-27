@@ -24,6 +24,11 @@ or a [bent bracket and frame](fixtures/kernel/workshop.scene.json).
 The [geometry guide](docs/project/EXACT_GEOMETRY.md) covers STEP,
 thickness edits, flat patterns, cut lists and supported surface operations.
 
+Change the box height in the [clipped crown](fixtures/kernel/trimmed-crown.scene.json)
+to move a closed trim. The [two-surface example](fixtures/kernel/trimmed-pair.scene.json)
+uses different UV coordinates for the same edge. See the
+[intersection and STEP checks](docs/project/FREEFORM_TRIMMING.md).
+
 Open the [shared sketch](fixtures/geometry/shared-link.design.json)
 and select **Changes → g1** to revise its two consumers. Pick edges
 to [round a corner](fixtures/geometry/corner.design.json). Open a

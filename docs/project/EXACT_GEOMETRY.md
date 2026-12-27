@@ -170,10 +170,10 @@ tool face in a difference.
 The regression covers curved shared edges and planar sections in both
 directions at two parameter settings. It checks the two complement
 identities, orientation, shared incidence, cold compilation and STEP.
-A diagonal crossing and a mismatched footprint are negative cases.
-This is the certified graph subset. Non-isoparametric intersections,
-multiple branches and tangent contacts still need a more general
-trim representation and classification solver.
+At v26 a diagonal crossing and a mismatched footprint were negative
+cases. The [freeform extension](FREEFORM_TRIMMING.md) adds regular
+non-isoparametric and multiple sections, including closed loops. Keep
+the ordered graph path for inputs where it proves the result.
 
 ## v27 topology-driven finishes
 

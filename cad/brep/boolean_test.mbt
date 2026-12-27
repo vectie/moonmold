@@ -24,3 +24,36 @@ test "client can reuse a fitted boundary after a rigid placement" {
     1.0e-6,
   )
 }
+
+///|
+test "a client can recover two chart coordinates along a shared spline trim" {
+  let b = @nurbs.bezier(1)
+  fn ramp(along_x : Bool) -> @nurbs.Surface raise {
+    @nurbs.surface(
+      b,
+      b,
+      [0.0, 1].map(x => {
+        [0.0, 1].map(y => {
+          let z = 1.0 + (if along_x { x } else { y })
+          { point: @solid.v(x, y, z), weight: 1, }
+        })
+      }),
+    )
+  }
+  let a = @brep.spline_pad("a", ramp(true))
+  let c = @brep.spline_pad("b", ramp(false))
+  let body = a.combine(c, Common).body()
+  let mut count = 0
+  for i, e in body.edges {
+    if e.faces.all(j => body.faces[j].surface is Spline(_)) {
+      let sample = body.trim_sample(i, 0.37)
+      assert_true(sample.residual_mm < 1.0e-10)
+      assert_eq(sample.uv.length(), 2)
+      for p in sample.uv {
+        assert_true((p.x - p.y).abs() < 1.0e-10)
+      }
+      count += 1
+    }
+  }
+  assert_eq(count, 1)
+}

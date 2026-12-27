@@ -397,8 +397,15 @@ pub fn Body::bounds(b : Body) -> (Vec, Vec) {
     // test its stationary points against the actual surviving domain.
     for face in b.faces {
       if face.surface is Spline(net) {
-        lo[i] = lo[i].min(-net.maximum(d.scale(-1)).1)
-        hi[i] = hi[i].max(net.maximum(d).1)
+        let patch = b.patch(face)
+        if complete_tensor(net, patch) {
+          lo[i] = lo[i].min(-net.maximum(d.scale(-1)).1)
+          hi[i] = hi[i].max(net.maximum(d).1)
+        } else {
+          let domain = patch.domain()
+          lo[i] = -domain.upper(net, d.scale(-1), -lo[i])
+          hi[i] = domain.upper(net, d, hi[i])
+        }
         continue
       }
       guard face.surface is (Sphere(_, _) | Torus(_, _, _)) else { continue }

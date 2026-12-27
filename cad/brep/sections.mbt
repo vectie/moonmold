@@ -107,7 +107,7 @@ fn Pair::sections(pair : Pair) -> Array[Curve] raise {
   let a = pair.a.patch.surface
   let b = pair.b.patch.surface
   match (a, b) {
-    (Spline(_), _) | (_, Spline(_)) => fail("Unresolved spline intersection")
+    (Spline(net), s) | (s, Spline(net)) => pair.freeform(net, s)
     (Plane(p, n), Plane(q, m)) => {
       let d = n.cross(m)
       if d.length() < 1.0e-11 {

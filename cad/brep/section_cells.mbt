@@ -1,0 +1,281 @@
+///|
+// For a plane or matching positive rational bases the numerator
+// is a scalar spline. Subdivision preserves its convex hull and
+// coefficient sign variations bound the number of edge roots.
+fn SectionField::numerator(g : SectionField) -> @nurbs.Surface? raise {
+  if !g.common && !(g.other is Plane(_, _)) {
+    return g.quadric_net()
+  }
+  let rows = g.net.net.mapi((i, row) => {
+    row.mapi((j, p) => {
+      let h = match g.other {
+        Plane(o, n) => p.point.sub(o).dot(n)
+        Spline(b) if g.common => p.point.z - b.net[i][j].point.z
+        _ => 0.0
+      }
+      @nurbs.Pole::{ point: v(0, 0, h * p.weight), weight: 1, }
+    })
+  })
+  Some(@nurbs.surface(g.net.u, g.net.v, rows))
+}
+
+///|
+// Multiply Bernstein basis functions in homogeneous coordinates.
+// This isolates small closed bores even when every corner misses.
+fn SectionField::quadric_net(g : SectionField) -> @nurbs.Surface? raise {
+  let s = g.net
+  let m = s.u.degree
+  let n = s.v.degree
+  guard s.net.length() == m + 1 && s.net[0].length() == n + 1 else {
+    return None
+  }
+  let (frame, r) = match g.other {
+    Sphere(f, r) | Cylinder(f, r) | Cone(f, r, _) => (f, r)
+    _ => return None
+  }
+  let data = s.net.map(row => {
+    row.map(p => {
+      let d = p.point.sub(frame.origin)
+      let z = d.dot(frame.z)
+      let radial = if g.other is Sphere(_, _) {
+        d
+      } else {
+        d.sub(frame.z.scale(z))
+      }
+      let radius = match g.other {
+        Cone(_, _, k) => r + k * z
+        _ => r
+      }
+      (radial.scale(p.weight), radius * p.weight)
+    })
+  })
+  guard data.all(row => row.all(p => p.1 > 0)) else { return None }
+  fn factor(n : Int32, i : Int32, j : Int32) -> Double {
+    choose(n, i) * choose(n, j) / choose(2 * n, i + j)
+  }
+  let grid = Array::makei(2 * m + 1, _ => Array::make(2 * n + 1, 0.0))
+  for i, row in data {
+    for j, (p, a) in row {
+      for k, col in data {
+        for l, (q, b) in col {
+          grid[i + k][j + l] += (p.dot(q) - a * b) *
+            factor(m, i, k) *
+            factor(n, j, l)
+        }
+      }
+    }
+  }
+  Some(
+    @nurbs.surface(
+      @nurbs.bezier(2 * m),
+      @nurbs.bezier(2 * n),
+      grid.map(row => row.map(z => { point: v(0, 0, z), weight: 1, })),
+    ),
+  )
+}
+
+///|
+fn simple_edges(s : @nurbs.Surface) -> Bool {
+  let mut regular = false
+  for axis in [s, s.transpose()] {
+    let mut lo = 1.0e50
+    let mut hi = -lo
+    for i, row in axis.net {
+      let mut flips = 0
+      let mut prev = 0.0
+      for j, p in row {
+        let z = p.point.z
+        if j > 0 {
+          let d = z - row[j - 1].point.z
+          lo = lo.min(d)
+          hi = hi.max(d)
+        }
+        if z.abs() > 1.0e-12 {
+          if prev * z < 0 {
+            flips += 1
+          }
+          prev = z
+        } else if j == 0 || j == row.length() - 1 {
+          flips += 1
+        }
+      }
+      if (i == 0 || i == axis.net.length() - 1) && flips > 1 && prev != 0 {
+        return false
+      }
+    }
+    if lo > 0 || hi < 0 {
+      regular = true
+    }
+  }
+  regular
+}
+
+///|
+fn SectionField::segments(g : SectionField) -> Array[(Vec, Vec)] raise {
+  let out : Array[(Vec, Vec)] = []
+  fn visit(
+    x : Double,
+    y : Double,
+    w : Double,
+    cell : @nurbs.Surface?,
+    depth : Int32,
+  ) -> Unit raise {
+    if cell is Some(net) {
+      let bounds = spline_limits(net)
+      if bounds.low.z > 1.0e-12 || bounds.high.z < -1.0e-12 {
+        return
+      }
+      guard bounds.high.z - bounds.low.z > 1.0e-13 else {
+        fail("Coincident or singular spline cell")
+      }
+    }
+    let corners = [
+      v(x, y, 0),
+      v(x + w, y, 0),
+      v(x + w, y + w, 0),
+      v(x, y + w, 0),
+    ]
+    let mid = v(x + w / 2, y + w / 2, 0)
+    let values = corners.map(p => g.value(p))
+    let (h, grad) = g.value(mid)
+    let roots = []
+    let mut ambiguous = false
+    for i, p in corners {
+      let j = (i + 1) % 4
+      let a = values[i].0
+      let b = values[j].0
+      if a.abs() < 1.0e-12 {
+        guard values[i].1.length() > 1.0e-9 else {
+          fail("Singular spline intersection")
+        }
+        roots.push(p)
+      } else if a * b < 0 && b.abs() >= 1.0e-12 {
+        roots.push(g.root(p, corners[j], a))
+      }
+      if cell is None {
+        let m = g.value(p.add(corners[j]).scale(0.5)).0
+        if a * b > 0 && m * a <= 0 {
+          ambiguous = true
+        }
+      }
+    }
+    let simple = match cell {
+      Some(net) =>
+        simple_edges(net) ||
+        (
+          (
+            spline_limits(net).low.z >= -1.0e-12 ||
+            spline_limits(net).high.z <= 1.0e-12
+          ) &&
+          roots.length() <= 1
+        )
+      None => {
+        let stable = values.all(r => r.1.dot(grad) > 0)
+        let distant = values.all(r => {
+          r.0 * h > 0 && h.abs() > w * r.1.length() * 2
+        })
+        depth >= 3 && !ambiguous && (stable || (distant && roots.is_empty()))
+      }
+    }
+    if simple &&
+      roots.length() < 2 &&
+      values.all(r => r.0 * h >= -1.0e-12 * h.abs()) {
+      return
+    }
+    if simple && roots is [a, b] && depth >= 2 {
+      // Assign a seam on a subdivision line to just one child.
+      if (a.x == x && b.x == x && x > 0) || (a.y == y && b.y == y && y > 0) {
+        return
+      }
+      if !out.any(pair => {
+          (near(pair.0, a) && near(pair.1, b)) ||
+          (near(pair.1, a) && near(pair.0, b))
+        }) {
+        out.push((a, b))
+      }
+      return
+    }
+    guard depth < 18 else { fail("Unresolved spline cell or tangency") }
+    let d = w / 2
+    if cell is Some(net) {
+      let (left, right) = net.split(0.5)
+      for i, side in [left, right] {
+        let (low, high) = side.transpose().split(0.5)
+        visit(x + i.to_double() * d, y, d, Some(low.transpose()), depth + 1)
+        visit(
+          x + i.to_double() * d,
+          y + d,
+          d,
+          Some(high.transpose()),
+          depth + 1,
+        )
+      }
+    } else {
+      for u in [x, x + d] {
+        for t in [y, y + d] {
+          visit(u, t, d, None, depth + 1)
+        }
+      }
+    }
+  }
+  visit(0, 0, 1, g.numerator(), 0)
+  out
+}
+
+///|
+// Join in chart space before fitting. A closed section gets two
+// vertices so each topological edge has distinct endpoints.
+fn SectionField::traces(g : SectionField) -> Array[Curve] raise {
+  let segments = g.segments()
+  let result = []
+  fn emit(path : Array[Vec]) -> Unit raise {
+    let a = path[0]
+    let p = g.net.at(a.x, a.y).point
+    let poles = [p]
+    for i in 1..<path.length() {
+      g.fit(path[i - 1], path[i], poles, 0)
+    }
+    let q = poles[poles.length() - 1]
+    guard !near(p, q) else { fail("Collapsed freeform trace") }
+    let axis = q.sub(p).unit()
+    if poles.all(r => r.sub(p).cross(axis).length() < 1.0e-10) {
+      result.push(Curve::Line(p, q))
+    } else {
+      result.push(Trace(poles))
+    }
+  }
+  while segments.pop() is Some((a, b)) {
+    let mut path = [a, b]
+    for _ in 0..<2 {
+      while true {
+        let p = path[path.length() - 1]
+        let mut next = -1
+        for i, (u, t) in segments {
+          if near(p, u) || near(p, t) {
+            guard next < 0 else { fail("Branched spline intersection") }
+            next = i
+          }
+        }
+        if next < 0 {
+          break
+        }
+        let (u, t) = segments.remove(next)
+        path.push(if near(p, u) { t } else { u })
+      }
+      path = path.rev()
+    }
+    if near(path[0], path[path.length() - 1]) {
+      let k = path.length() / 2
+      emit(path[:k + 1].to_owned())
+      emit(path[k:].to_owned())
+    } else {
+      for p in [path[0], path[path.length() - 1]] {
+        guard p.x == 0 || p.x == 1 || p.y == 0 || p.y == 1 else {
+          fail("Open interior spline section")
+        }
+      }
+      emit(path)
+    }
+  }
+  result
+}

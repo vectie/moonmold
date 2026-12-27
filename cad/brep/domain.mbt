@@ -80,7 +80,7 @@ fn Domain::uv(d : Domain, p : Vec) -> Vec {
   match d.patch.surface {
     Plane(_, _) => v(q.x, q.y, 0)
     Spline(net) => {
-      let (x, y) = net.project(p)
+      let (x, y) = pullback(net, p)
       v(x, y, 0)
     }
     Extrusion(c, z) => {
@@ -130,7 +130,7 @@ fn Surface::normal(s : Surface, p : Vec) -> Vec {
   match s {
     Plane(_, n) => n
     Spline(net) => {
-      let (x, y) = net.project(p)
+      let (x, y) = pullback(net, p)
       let j = net.at(x, y)
       j.du.cross(j.dv).unit()
     }

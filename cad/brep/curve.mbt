@@ -201,7 +201,7 @@ fn Surface::on(s : Surface, p : Vec) -> Bool {
   match s {
     Plane(o, n) => n.dot(p.sub(o)).abs() <= EPS
     Spline(net) => {
-      let (x, y) = net.project(p)
+      let (x, y) = pullback(net, p)
       near(net.at(x, y).point, p)
     }
     Cylinder(f, r) | Cone(f, r, _) | Sphere(f, r) | Torus(f, r, _) => {

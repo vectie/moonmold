@@ -71,6 +71,45 @@ fn topology_file(body : @brep.Body, id : String) -> Json {
 }
 
 ///|
+// Store measured witnesses separately from the editable model. The
+// complete p-curves are evaluated from the shared edge on demand.
+fn trim_report(body : @brep.Body, id : String) -> Json? raise {
+  let rows : Array[Json] = []
+  for i, e in body.edges {
+    if !e.faces.any(j => body.faces[j].surface is Spline(_)) {
+      continue
+    }
+    let n = match e.curve {
+      Trace(p) => p.length() / 3 * 4
+      _ => 8
+    }
+    let mut peak = body.trim_sample(i, 0)
+    for k in 1..<=n {
+      let sample = body.trim_sample(i, k.to_double() / n.to_double())
+      if sample.residual_mm > peak.residual_mm {
+        peak = sample
+      }
+    }
+    rows.push({
+      "edge": i,
+      "faces": Json(e.faces),
+      "samples": n + 1,
+      "midpoint": Json(body.trim_sample(i, 0.5)),
+      "worst_sample": Json(peak),
+    })
+  }
+  if rows.is_empty() {
+    return None
+  }
+  Some({
+    "schema": "vectie.moonmold.trim-evidence.v1",
+    "occurrence": id,
+    "units": "mm",
+    "edges": Json::array(rows),
+  })
+}
+
+///|
 /// Compile eligible engineering occurrences to analytic STEP and local views.
 ///
 /// ```mbt check
@@ -111,6 +150,12 @@ pub fn export_exchange(input : String, output : String) -> Unit raise {
       output + "/" + file,
       topology_file(body, part.id).stringify(),
     )
+    if trim_report(body, part.id) is Some(report) {
+      @fs.write_string_to_file(
+        output + "/part-" + i.to_string() + ".trims.json",
+        report.stringify(),
+      )
+    }
     objects.push({
       "id": part.id,
       "drawing": name,

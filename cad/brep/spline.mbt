@@ -159,7 +159,9 @@ fn Integral::spline(
   s : @nurbs.Surface,
   patch : Patch,
 ) -> Double raise {
-  check_spline_wire(s, patch)
+  if !complete_tensor(s, patch) {
+    return acc.trimmed(s, patch)
+  }
   let sign = if patch.positive { 1.0 } else { -1.0 }
   fn sample(
     x : Double,
