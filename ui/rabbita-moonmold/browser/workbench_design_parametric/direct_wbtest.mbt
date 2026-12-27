@@ -167,3 +167,28 @@ test "three radii require a single selected edge" {
     )
   }
 }
+
+///|
+test "drill proposal retains face coordinates and a typed seat" {
+  let spec : Instruction = { op: "counterbore", args: [1, 2, 4, 0, 8, 2], }
+  let edit = face_instruction(spec, Planar, Offset(1))
+  assert_true(
+    edit ==
+    Drill({ u: 1, v: 2, diameter: 4, depth: None, entry: Counterbore(8, 2), }),
+  )
+  for
+    bad in [
+      { ..spec, op: "drill", },
+      { ..spec, op: "round_thread", },
+      { ..spec, args: [1, 2, 4, 0, 8], },
+    ] {
+    assert_true(
+      try {
+        ignore(face_instruction(bad, Planar, Offset(1)))
+        false
+      } catch {
+        _ => true
+      },
+    )
+  }
+}

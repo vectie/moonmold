@@ -172,12 +172,52 @@ pub fn Body::display(b : Body, density~ : Int32 = 48) -> Display raise {
     fail("Invalid display resolution")
   }
   let vertices = b.vertices.copy()
-  let samples = b.edges.map(e => {
-    let n = if e.faces.any(i => b.faces[i].surface is Spline(_)) {
+  let counts = b.edges.map(e => {
+    if e.faces.any(i => b.faces[i].surface is Spline(_)) {
       density.max(12)
     } else {
       e.curve.divisions(density)
     }
+  })
+  // Long, multi-span rails need more samples than a short transverse
+  // rim. Propagate each direction independently over shared edges.
+  let pairs = []
+  let tensor = b.faces.map(face => {
+    guard face.surface is Spline(s) && complete_tensor(s, b.patch(face)) else {
+      return false
+    }
+    let loop_ = face.loops[0]
+    let wire = if face.positive {
+      loop_
+    } else {
+      loop_.rev().map(u => { ..u, forward: !u.forward, })
+    }
+    guard wire.search_by(u => near(b.trim(u).at(0), s.net[0][0].point))
+      is Some(k) else {
+      fail("Missing spline corner")
+    }
+    for i, basis in [s.u, s.v] {
+      let a = wire[(k + i) % 4].edge
+      let c = wire[(k + i + 2) % 4].edge
+      let n = (basis.breaks().length() - 1).min(512)
+      counts[a] = counts[a].max(n)
+      pairs.push((a, c))
+    }
+    true
+  })
+  let mut changed = true
+  while changed {
+    changed = false
+    for (a, c) in pairs {
+      if counts[a] != counts[c] {
+        counts[a] = counts[a].max(counts[c])
+        counts[c] = counts[a]
+        changed = true
+      }
+    }
+  }
+  let samples = b.edges.mapi((i, e) => {
+    let n = counts[i]
     let row = [e.start]
     for i in 1..<n {
       row.push(vertices.length())
@@ -195,9 +235,9 @@ pub fn Body::display(b : Body, density~ : Int32 = 48) -> Display raise {
   }
   let faces = []
   let starts = []
-  for face in b.faces {
+  for i, face in b.faces {
     starts.push(faces.length())
-    if face.surface is Spline(net) && complete_tensor(net, b.patch(face)) {
+    if face.surface is Spline(net) && tensor[i] {
       let paths = face.loops[0].map(path)
       faces.append(spline_grid(net, paths, face.positive, vertices))
       continue

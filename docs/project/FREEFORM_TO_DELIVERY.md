@@ -192,3 +192,31 @@ agree within 5e-10 mm³. This case requires perpendicular planes,
 straight stock and square end sections. Variable-radius junctions
 remain open. Constant-radius multi-edge treatments keep their own
 corner solver.
+
+### Face-based holes and helical geometry
+
+`Direct(tag, face, Drill(hole), stock)` uses the current planar
+datum. A missing depth recomputes the next parallel exit. An explicit
+blind depth must stop inside the solid. A single revolved meridian
+specifies a counterbore or conical countersink, including the shank.
+The construction verifies material removal against the nominal bore
+and seat volumes to reject accidental breakouts or overlapping holes.
+
+The [threaded sample](../../fixtures/kernel/thread.scene.json) has
+a 4 mm minor diameter, 2 mm pitch, 0.4 mm radial depth, three turns
+and a 6 mm through wall. The custom single-start profile varies as
+`r + g(z) (1 + cos(theta − 2πz/pitch))`. Turn the sign of the phase
+for a left-hand thread. Half-depth amplitude g ramps over one pitch
+at each end using a cubic smoothstep. Use exact rational quarter
+circles for the angular terms and cubic Hermite spans for the axial
+coefficients, at least 16 per turn. Keep 2–24 turns. Display sampling
+propagates independent counts for opposite edges of a tensor face.
+The smoother profile has no ISO designation or manufacturing approval.
+
+For this example the volume integral of the ideal bore uses
+`π (r² + 2rg + 1.5g²)` along its axis. The two handed variants
+match that integral within 0.001 mm³. Test quarter-turn phase
+independently. The fitted solid reads back at 1833.8916555528 mm³ in
+MoonMold and 1833.8916556217 mm³ in one valid Open CASCADE root.
+The trim check measures the shared curves on the fitted supports.
+It does not certify dimensional tolerances against a standard tap.

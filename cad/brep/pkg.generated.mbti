@@ -159,6 +159,7 @@ pub struct Edge {
 
 #derive(Eq, Hash, @json.FromJson, @json.ToJson)
 pub(all) enum Edit {
+  Drill(Hole)
   Hollow(Double, Reference?)
   Offset(Double)
   Move(@solid.Vec)
@@ -199,6 +200,23 @@ pub(all) enum Finish {
   ThroughShell(Reference, Double, Double)
   VariableRound(Double, Double)
   RadiusLaw(Array[(Double, Double)])
+}
+
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub(all) struct Hole {
+  u : Double
+  v : Double
+  diameter : Double
+  depth : Double?
+  entry : HoleEntry
+}
+
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub(all) enum HoleEntry {
+  Plain
+  Counterbore(Double, Double)
+  Countersink(Double, Double)
+  RoundThread(Double, Double, Bool)
 }
 
 #derive(Eq, Hash, @json.FromJson, @json.ToJson)

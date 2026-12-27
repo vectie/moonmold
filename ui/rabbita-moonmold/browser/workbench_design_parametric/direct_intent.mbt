@@ -37,6 +37,33 @@ fn face_instruction(
     ("offset", [d]) => Offset(d)
     ("shell", [d]) if plane && current is Hollow(_, other) => Hollow(d, other)
     ("shell", [d]) if plane => Hollow(d, None)
+    (
+      "drill"
+      | "counterbore"
+      | "countersink"
+      | "round_thread",
+      [u, w, diameter, depth, .. extras],
+    ) if plane && depth >= 0 && diameter > 0 => {
+      let entry : @brep.HoleEntry = match (step.op, extras.to_owned()) {
+        ("drill", []) => Plain
+        ("counterbore", [d, h]) => Counterbore(d, h)
+        ("countersink", [d, a]) => Countersink(d, a)
+        ("round_thread", [p, g, hand]) if hand == 1 || hand == -1 =>
+          RoundThread(p, g, hand < 0)
+        _ => fail("Invalid hole dimensions")
+      }
+      Drill({
+        u,
+        v: w,
+        diameter,
+        depth: if depth == 0 {
+          None
+        } else {
+          Some(depth)
+        },
+        entry,
+      })
+    }
     ("move", [x, y]) => Move(@solid.v(x, y, 0))
     ("diameter", [d]) if role is Cylindrical => Diameter(d)
     ("rotate_u" | "rotate_v", [a]) => Rotate(axis, a)

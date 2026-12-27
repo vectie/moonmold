@@ -1215,6 +1215,21 @@ before comparison at the same parent. A new relationship changes the
 parent. Regenerate earlier proposals from the new revision. Unscoped
 proposals retain their original behavior.
 
+## Place a hole
+
+Choose **Pick geometry → Edit face** on a plane and set **Face
+operation** to **Hole**. Enter U and V relative to the selected face
+and a diameter. **Through** follows the next parallel wall. **Blind**
+keeps its depth after stock changes. Select a plain entry, a counterbore
+with seat depth or a countersink with included angle. The larger entry
+diameter must fit on the face.
+
+**Round thread** uses the hole diameter as the minor diameter. Choose
+pitch, radial depth and hand. This is a custom sinusoidal profile
+with one pitch of runout at each end. For a standard fastener, verify
+the actual profile and fit separately. Review the volume change
+before applying. Reopen **Edit profile** to move or resize the hole.
+
 ## Hollow a part
 
 In **Model → Pick geometry**, select the planar face to remove.

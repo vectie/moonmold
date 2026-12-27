@@ -1,6 +1,7 @@
 ///|
 fn edit_name(op : @brep.Edit) -> String {
   match op {
+    Drill(_) => l("Hole", "孔")
     Hollow(_, None) => l("Shell", "抽壳")
     Hollow(_, Some(_)) => l("Open both ends", "两端开口")
     Fillet(_, _) => l("Fillet", "圆角")
@@ -28,6 +29,11 @@ fn edit_detail(op : @brep.Edit) -> String {
     "U " + snap(p.x).to_string() + " · V " + snap(p.y).to_string()
   }
   match op {
+    Drill(h) =>
+      "Ø " +
+      mm(h.diameter) +
+      " · " +
+      (if h.depth is Some(n) { mm(n) } else { l("Through", "贯穿") })
     Chamfer(d, keys) | Fillet(d, keys) =>
       mm(d) +
       " · " +
@@ -138,6 +144,9 @@ fn SectionEditor::face_fields(e : SectionEditor, op : @brep.Edit) -> Unit {
       options.push(Hollow(1, None))
     }
   }
+  if datum.role is Planar {
+    options.push(Drill({ u: 0, v: 0, diameter: 4, depth: None, entry: Plain, }))
+  }
   e.face_assistant(key, op)
   let names = options.map(edit_name)
   fn change(edit : @brep.Edit, refresh : Bool) {
@@ -184,6 +193,141 @@ fn SectionEditor::face_fields(e : SectionEditor, op : @brep.Edit) -> Unit {
   match op {
     Chamfer(_, _) | Fillet(_, _) | VaryRadius(_, _, _) => return
     Offset(h) => numeric(panel, gap, h, x => Offset(x))
+    Drill(spec) => {
+      let mut h = spec
+      fn update(next : @brep.Hole) -> @brep.Edit {
+        h = next
+        Drill(next)
+      }
+      numeric(pair, "U mm", h.u, n => update({ ..h, u: n, }))
+      numeric(pair, "V mm", h.v, n => update({ ..h, v: n, }))
+      numeric(panel, l("Hole diameter mm", "孔径 mm"), h.diameter, n => {
+        update({ ..h, diameter: n, })
+      })
+      section_choices(
+        panel,
+        l("Extent", "深度方式"),
+        [l("Through", "贯穿"), l("Blind", "盲孔")],
+        if h.depth is None {
+          0
+        } else {
+          1
+        },
+        i => {
+          change(
+            Drill({ ..h, depth: if i == 0 { None } else { Some(h.diameter) }, }),
+            true,
+          )
+        },
+      )
+      if h.depth is Some(d) {
+        numeric(panel, l("Depth mm", "孔深 mm"), d, n => {
+          update({ ..h, depth: Some(n), })
+        })
+      }
+      section_choices(
+        panel,
+        l("Entry", "孔口"),
+        [
+          l("Plain", "直孔"),
+          l("Counterbore", "柱形沉孔"),
+          l("Countersink", "锥形沉孔"),
+          l("Round thread", "圆牙螺纹"),
+        ],
+        match h.entry {
+          Plain => 0
+          Counterbore(_, _) => 1
+          Countersink(_, _) => 2
+          RoundThread(_, _, _) => 3
+        },
+        i => {
+          change(
+            Drill({
+              ..h,
+              entry: match i {
+                1 => Counterbore(h.diameter * 2, h.diameter / 2)
+                2 => Countersink(h.diameter * 2, 90)
+                3 => RoundThread(h.diameter / 2, h.diameter / 10, false)
+                _ => Plain
+              },
+            }),
+            true,
+          )
+        },
+      )
+      if h.entry is (Counterbore(d, x) | Countersink(d, x)) {
+        let seat = el(panel, "div", "", "ft-pair")
+        let flat = h.entry is Counterbore(_, _)
+        let mut width = d
+        let mut dim = x
+        fn resize() -> @brep.Edit {
+          update({
+            ..h,
+            entry: if flat {
+              Counterbore(width, dim)
+            } else {
+              Countersink(width, dim)
+            },
+          })
+        }
+        numeric(seat, l("Entry Ø mm", "孔口直径 mm"), d, fn(n) {
+          width = n
+          resize()
+        })
+        numeric(
+          seat,
+          if flat {
+            l("Seat depth mm", "沉孔深度 mm")
+          } else {
+            l("Angle °", "夹角 °")
+          },
+          x,
+          fn(n) {
+            dim = n
+            resize()
+          },
+        )
+      }
+      if h.entry is RoundThread(p, g, left) {
+        let controls = el(panel, "div", "", "ft-pair")
+        let mut pitch = p
+        let mut groove = g
+        numeric(controls, l("Pitch mm", "螺距 mm"), p, fn(n) {
+          pitch = n
+          update({ ..h, entry: RoundThread(pitch, groove, left), })
+        })
+        numeric(controls, l("Radial depth mm", "牙深 mm"), g, fn(n) {
+          groove = n
+          update({ ..h, entry: RoundThread(pitch, groove, left), })
+        })
+        section_choices(
+          panel,
+          l("Hand", "旋向"),
+          [l("Right", "右旋"), l("Left", "左旋")],
+          if left {
+            1
+          } else {
+            0
+          },
+          i => {
+            change(
+              Drill({ ..h, entry: RoundThread(pitch, groove, i == 1), }),
+              true,
+            )
+          },
+        )
+        el(
+          panel,
+          "small",
+          l(
+            "Custom sinusoidal profile · 2–24 turns. Hole diameter sets the minor diameter.",
+            "自定义正弦牙型 · 2–24 圈。孔径指定内螺纹小径。",
+          ),
+          "",
+        )
+        |> ignore
+      }
+    }
     Hollow(h, other) => {
       if other is Some(r) {
         el(

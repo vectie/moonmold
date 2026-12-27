@@ -302,7 +302,7 @@ async fn plan_face(input : V, signal : V) -> V {
   } else {
     names.append([
       "draft_u", "draft_v", "split_u", "split_v", "keep_positive", "keep_negative",
-      "shell",
+      "shell", "drill", "counterbore", "countersink", "round_thread",
     ])
     if same(surface, v("planes")) {
       names.append(["replace", "merge"])
@@ -312,8 +312,10 @@ async fn plan_face(input : V, signal : V) -> V {
     names,
     if same(surface, v("edge")) {
       3
-    } else {
+    } else if same(surface, v("cylinder")) {
       2
+    } else {
+      7
     },
   )
   put(@host.get(format, "properties.steps"), "maxItems", v(1)) |> ignore
@@ -323,6 +325,7 @@ async fn plan_face(input : V, signal : V) -> V {
     #|For selected edges use fillet[radius] or chamfer[equal setback]. Use only the edges already selected.
     #|For a single straight edge use vary_radius[start radius,midpoint radius,end radius] only when all three are explicit.
     #|shell[signed thickness] removes the selected face or selected ends to make an open shell. Positive thickness grows inward. Negative grows outward.
+    #|For a planar face use drill[U,V,diameter,depth], counterbore[U,V,diameter,depth,entry diameter,seat depth], countersink[U,V,diameter,depth,entry diameter,included angle] or custom sinusoidal round_thread[U,V,minor diameter,depth,pitch,radial depth,hand]. Use U=V=0 for centered. Use depth 0 for through. Hand is 1 right or -1 left. Require explicit dimensions. Never substitute a custom thread for a specified standard.
     #|Example: Push this face out by 5 mm => {"steps":[{"op":"offset","args":[5]}],"question":""}
     #|Example: 将孔沿 U 轴移动 3 mm => {"steps":[{"op":"move","args":[3,0]}],"question":""}
   infer_plan(

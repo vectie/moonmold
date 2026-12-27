@@ -4,6 +4,7 @@
 /// Divide splits a planar face. Slice retains the chosen side of the solid.
 #derive(Eq, Hash, FromJson, ToJson)
 pub(all) enum Edit {
+  Drill(Hole)
   Hollow(Double, Reference?)
   Offset(Double)
   Move(Vec)
@@ -223,6 +224,10 @@ pub fn Part::edit(
     d.frame
   }
   let out : Body = match op {
+    Drill(spec) => {
+      guard d.role is Planar else { fail("Choose a planar hole entry") }
+      return p.drill(tag, i, d.frame, spec)
+    }
     Hollow(amount, _) => {
       let (opening, action) = op.for_part(key)
       let h = edit_distance(amount)

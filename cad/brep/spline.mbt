@@ -231,10 +231,11 @@ fn spline_grid(
   guard rows.search_by(r => near(points[r[0]], s.net[0][0].point)) is Some(k) else {
     fail("Missing spline corner")
   }
-  let n = rows[0].length() - 1
+  let n = rows[k].length() - 1
   let out = []
   let mut previous = rows[k]
   let left = rows[(k + 3) % 4].rev()
+  let height = left.length() - 1
   let right = rows[(k + 1) % 4]
   let end = rows[(k + 2) % 4].rev()
   let transposed = s.transpose()
@@ -242,22 +243,30 @@ fn spline_grid(
   let hi = transposed.iso(1)
   let west = s.iso(0)
   let east = s.iso(1)
+  fn parameter(curve : @nurbs.Curve, p : Vec, i : Int32, n : Int32) -> Double {
+    let t = i.to_double() / n.to_double()
+    if curve.at(t).point.sub(p).length() < 1.0e-10 {
+      t
+    } else {
+      curve.project(p)
+    }
+  }
   let xs = previous.mapi((i, j) => {
-    (lo.project(points[j]), hi.project(points[end[i]]))
+    (parameter(lo, points[j], i, n), parameter(hi, points[end[i]], i, n))
   })
   fn emit(a : Int32, b : Int32, c : Int32) -> Unit {
     out.push(if positive { (a, b, c) } else { (b, a, c) })
   }
-  for j in 1..<=n {
-    let row = if j == n {
+  for j in 1..<=height {
+    let row = if j == height {
       end
     } else {
-      let w = west.project(points[left[j]])
-      let e = east.project(points[right[j]])
+      let w = parameter(west, points[left[j]], j, height)
+      let e = parameter(east, points[right[j]], j, height)
       let row = [left[j]]
       for i in 1..<n {
         let u = i.to_double() / n.to_double()
-        let t = j.to_double() / n.to_double()
+        let t = j.to_double() / height.to_double()
         row.push(points.length())
         points.push(
           s.at(xs[i].0 * (1 - t) + xs[i].1 * t, w * (1 - u) + e * u).point,

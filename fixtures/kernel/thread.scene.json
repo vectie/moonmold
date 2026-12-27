@@ -1,0 +1,69 @@
+{
+  "schema": "vectie.moonmold.native-scene.v3",
+  "units": "mm",
+  "coordinate_frame": "z-up-right-handed",
+  "objects": [
+    {
+      "id": "thread",
+      "shape": [
+        "Direct",
+        "tap",
+        {
+          "occurrence": "part",
+          "kind": "Face",
+          "owners": [
+            [
+              "stock/top"
+            ]
+          ],
+          "seams": []
+        },
+        [
+          "Drill",
+          {
+            "u": 0,
+            "v": 0,
+            "diameter": 4,
+            "entry": [
+              "RoundThread",
+              2,
+              0.4,
+              false
+            ]
+          }
+        ],
+        [
+          "Feature",
+          "stock",
+          [
+            "Box",
+            20,
+            16,
+            6
+          ]
+        ]
+      ],
+      "material": "resin",
+      "rgb": 3475392,
+      "presentation_only": false
+    }
+  ],
+  "views": [
+    {
+      "name": "render",
+      "width": 720,
+      "height": 720,
+      "eye": {
+        "x": 1.2,
+        "y": -1.6,
+        "z": 0.65
+      },
+      "up": {
+        "x": 0,
+        "y": 0,
+        "z": 1
+      },
+      "hide": []
+    }
+  ]
+}
