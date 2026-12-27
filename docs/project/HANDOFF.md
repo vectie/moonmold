@@ -2,6 +2,12 @@
 
 ## Exact geometry
 
+- Scaling each rational curve to agree at its first crossing does
+  not make its denominator agree at other stations. Interpolate the
+  Euclidean Gordon sum over common denominators in both directions.
+  Check the interior and tangents between crossings, including two
+  rails with different weights and an extra knot in only one rail.
+
 - When adjacent shell openings share an edge, shifted rim segments
   can overlap over only part of their length. Split at both sets of
   endpoints and cancel opposed intervals before tracing the rim.

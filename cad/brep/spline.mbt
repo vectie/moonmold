@@ -45,10 +45,10 @@ fn spline_edge(c : @nurbs.Curve) -> Curve raise {
       return Arc(o, x, y, @math.PI / 2)
     }
   }
-  guard c.poles.all(p => p.weight == c.poles[0].weight) &&
-    c.poles.length() == c.basis.degree + 1 else {
-    return spline_trace(c)
+  if c.basis.degree > 3 || c.poles.any(p => p.weight != c.poles[0].weight) {
+    return Rational(c, 0, 1)
   }
+  guard c.poles.length() == c.basis.degree + 1 else { return spline_trace(c) }
   match c.poles {
     [_, p, q, _] => Bezier(a, p.point, q.point, b)
     [_, p, _] =>

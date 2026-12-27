@@ -145,7 +145,7 @@ fn align_rows(nets : Array[Surface]) -> Array[Surface] raise {
 }
 
 ///|
-/// Gordon interpolation through crossing polynomial sections and guides.
+/// Gordon interpolation through crossing rational sections and guides.
 /// The parameters give the crossing on the opposite family of curves.
 ///
 /// ```mbt check
@@ -169,42 +169,48 @@ pub fn network(
   check_stations(vs, guides.length())
   for c in sections + guides {
     c.validate()
-    guard c.poles.all(p => p.weight == 1) else {
-      fail("Polynomial network curves required")
-    }
   }
   let grid = sections.mapi((i, c) => {
-    spline(
-      vs,
-      vs.mapi((j, t) => {
-        let p = c.at(t).point
-        guard p.sub(guides[j].at(us[i]).point).length() <= 1.0e-8 else {
-          fail(
-            "Guide misses section at crossing " +
-            i.to_string() +
-            "/" +
-            j.to_string(),
+    vs.mapi((j, t) => {
+      let p = c.at(t).point
+      guard p.sub(guides[j].at(us[i]).point).length() <= 1.0e-8 else {
+        fail(
+          "Guide misses section at crossing " +
+          i.to_string() +
+          "/" +
+          j.to_string(),
+        )
+      }
+      p
+    })
+  })
+  let x = gordon_basis(guides, us)
+  let y = gordon_basis(sections, vs)
+  // Subtract the crossing interpolant once, in the section basis.
+  let residual = grid.mapi((i, row) => {
+    y[i].poles.mapi((k, p) => {
+      let mut q = p.point
+      for j, point in row {
+        q = q.sub(point.scale(y[sections.length() + j].poles[k].point.x))
+      }
+      q
+    })
+  })
+  surface(
+    x[0].basis,
+    y[0].basis,
+    x[0].poles.mapi((h, a) => {
+      y[0].poles.mapi((k, b) => {
+        let mut q = v(0, 0, 0)
+        for j in 0..<guides.length() {
+          q = q.add(
+            x[j].poles[h].point.scale(y[sections.length() + j].poles[k].point.x),
           )
         }
-        p
-      }),
-    )
-  })
-  let nets = align_rows(
-    align_rows([
-      loft(us, sections),
-      loft(vs, guides).transpose(),
-      loft(us, grid),
-    ]),
-  )
-  let a = nets[0]
-  surface(
-    a.u,
-    a.v,
-    a.net.mapi((i, row) => {
-      row.mapi((j, p) => {
-        point: p.point.add(nets[1].net[i][j].point).sub(nets[2].net[i][j].point),
-        weight: 1,
+        for i, r in residual {
+          q = q.add(r[k].scale(x[guides.length() + i].poles[h].point.x))
+        }
+        { point: q, weight: a.weight * b.weight, }
       })
     }),
   )

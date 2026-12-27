@@ -35,7 +35,7 @@ module and browser checks for workbench paths.
 
 ### Typed inputs and compilation
 
-The native v3 form `["Freeform", construction]` accepts the three
+The native v3 form `["Freeform", construction]` accepts the
 [construction variants](../../cad/brep/freeform_build.mbt). Wrap it in
 `Feature` for stable ownership. A section is an ordered, closed array
 of rational curves. Its first vertex defines the seam. Align seam
@@ -62,14 +62,17 @@ by value. A failed solve reports the producer path.
 [Curve compatibility and construction](../../cad/nurbs/construction.mbt)
 use degree elevation, knot insertion and a tridiagonal solve for
 natural C2 interpolation. The Gordon sum adds the two interpolated
-families and subtracts the crossing grid once. Check both whole
-families between crossings. For a matched boundary, solve clamped
+families and subtracts the crossing grid once. For each direction,
+place the curves and cubic cardinal functions over a common denominator.
+Multiply numerator and denominator by the missing positive weight
+functions span by span using Bernstein products. Reuse identical
+weight functions. The two directions may have different bases.
+Check both whole families between crossings. For a matched boundary, solve clamped
 endpoint rows in homogeneous coordinates to match position and up to
 two derivatives. This supplies a parametric form of G0/G1/G2.
 Retain rational weights when lofting. Preserve lines, quarter arcs
-and cubic spans. For other boundary spans, bound the Bernstein
-coefficients of the homogeneous difference before admitting a cubic
-to the shared trace. A failed fit cannot fall back to a mesh.
+and polynomial cubic spans. Keep other weighted and higher degree
+boundaries as rational B-Rep edges, including through STEP.
 
 ### Independent example
 
@@ -83,13 +86,22 @@ one valid root and 43270.77790321104 mm³. The maximum sampled trim
 residual was 1.081e-11 mm. This tests edge incidence on the generated
 surface. It does not bound the entire sweep against an ideal pipe.
 
+The [arch](../../fixtures/kernel/arch.scene.json) uses rational
+quadratic sections with a middle weight of 0.6. Direct integration
+of the height field predicts 243.8678533753 mm³. MoonMold returned
+243.8678533754 mm³ before and after STEP. Open CASCADE returned one valid
+root at 243.8678533753 mm³. A separate asymmetric network test
+compares positions and tangents at 41 parameters per curve and
+checks the interior against the direct sum of the interpolants.
+
 ### Scope left open
 
-The Gordon blend requires polynomial inputs with compatible crossing
-parameters. Generated caps must be planar. A folded or self-intersecting
-spine needs a separate global check. Sampled sweep refinement does
-not certify such a check. The workbench exposes scaled sections and
-spline sweeps and rectangular 3 × 3 networks. Independently sketched
+Gordon curves need compatible crossing parameters. Distinct weight
+functions increase the resulting degree. Generated caps must be
+planar. A folded or self-intersecting spine needs a separate global
+check. Sampled sweep refinement does not certify such a check.
+The workbench exposes scaled sections, spline sweeps and rectangular
+3 × 3 networks. Independently sketched
 section families, explicit guides, seam continuity and larger networks
 remain native controls.
 
