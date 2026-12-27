@@ -2,6 +2,16 @@
 
 ## Exact geometry
 
+- When one loft guide gains a midpoint, give all guides the same
+  interval partition. Evaluate unchanged natural cubics at their own
+  midpoints. Otherwise neighbouring Gordon surfaces can represent
+  the same curve with different trim spans and fail stitching at
+  the next corner. Keep the [unequal-profile tests](../../ui/rabbita-moonmold/browser/workbench_design_parametric/guided_loft_wbtest.mbt).
+- A borrowed loft section depends on the solved source trims and
+  whether the sketch is still usable. Include both when checking
+  the local cache. The layer's own snapshot alone cannot detect a
+  moved source vertex. Copy the nested outlines before pointer edits.
+
 - A split from bisection can land one floating-point step away from
   a repeated spline knot. The tiny extra span can pass volume and
   STEP export checks while its repeated UV samples break preview.

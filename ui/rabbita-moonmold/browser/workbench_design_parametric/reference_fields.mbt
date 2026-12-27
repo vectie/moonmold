@@ -127,6 +127,11 @@ fn Geometry::consumers(
     if (g.id == id && uses_key(s.anchor, id, tag)) ||
       (g.id == id && s.reuse is Some(r) && tag == "g" + r.sketch.to_string()) ||
       (
+        g.id == id &&
+        s.form is GuidedLoft(rows, _) &&
+        rows.any(r => r.sketch is Some(k) && tag == "g" + k.to_string())
+      ) ||
+      (
         s.form is Direct(Chamfer(_, more) | Fillet(_, more)) &&
         more.any(k => Support::{ reference: k, role: Tangent, }.uses(id, tag))
       ) ||

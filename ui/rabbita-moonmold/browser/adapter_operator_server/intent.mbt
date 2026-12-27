@@ -355,6 +355,7 @@ async fn plan_freeform(input : V, signal : V) -> V {
     (
       same(surface, v("sweep")) ||
       same(surface, v("loft")) ||
+      same(surface, v("guided")) ||
       same(surface, v("network"))
     ) else {
     fail("Invalid freeform request")
@@ -365,6 +366,8 @@ async fn plan_freeform(input : V, signal : V) -> V {
       ["twist", "end_scale", "point"]
     } else if same(surface, v("network")) {
       ["height"]
+    } else if same(surface, v("guided")) {
+      ["station_height", "guide"]
     } else {
       ["section"]
     },
@@ -374,6 +377,8 @@ async fn plan_freeform(input : V, signal : V) -> V {
   let instructions =
     #|Translate one explicit numeric edit for the active CAD operation. Use one step. If a value is missing or the change is unsupported, give empty steps and ask a short question in the user's language. Never invent dimensions. Use one-based indices, millimetres, absolute degrees and absolute scale ratios.
     #|For sweep use twist[degrees], end_scale[ratio] or point[index,x,y,z]. For loft use section[index,x_scale,y_scale,height]. Supply all four values for a point or section.
+    #|For guided loft use station_height[section_number,height_mm] or guide[vertex_id,span_number,delta_x_mm,delta_y_mm]. Span 1 connects sections 1 and 2. Use the number after P as vertex_id. Both offsets must be explicit.
+    #|Guide P2, span 1, ΔX 3 mm, ΔY 0 mm => {"steps":[{"op":"guide","args":[2,1,3,0]}],"question":""}
     #|For network use height[x_index,y_index,height_mm]. X and Y are each 1, 2 or 3. Example X2 Y3 to 17 mm => {"steps":[{"op":"height","args":[2,3,17]}],"question":""}
     #|Example: Set twist to 20 degrees => {"steps":[{"op":"twist","args":[20]}],"question":""}
     #|Example: 第2层改为 X 比例 1.3，Y 比例 1.2，高度 25 mm => {"steps":[{"op":"section","args":[2,1.3,1.2,25]}],"question":""}

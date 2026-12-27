@@ -5,6 +5,7 @@ async fn check_geometry(
   url : String,
   small : Bool,
 ) -> Unit {
+  check_guided_loft(page, root, url, small)
   check_ridge(page, root, url, small)
   wait(() => call(page, "goto", [v(url)])) |> ignore
   let studio = locate(page, "dialog.design:not(.ft)")
@@ -450,6 +451,196 @@ async fn check_geometry(
     click(studio, "Back")
     wait(() => call(studio, "waitFor", [obj([("state", v("detached"))])]))
     |> ignore
+  }
+}
+
+///|
+async fn check_guided_loft(
+  page : V,
+  root : String,
+  url : String,
+  small : Bool,
+) -> Unit {
+  fn label(en : String, zh : String) -> String {
+    if small {
+      zh
+    } else {
+      en
+    }
+  }
+  wait(() => call(page, "goto", [v(url)])) |> ignore
+  let studio = locate(page, "dialog.design:not(.ft)")
+  let edit = locate(page, "dialog.geo")
+  let prefix = root + label("/guided", "/guided-touch")
+  wait(() => {
+    call(
+      locate(page, "#wb-new-geometry"),
+      if small {
+        "tap"
+      } else {
+        "click"
+      },
+      [],
+    )
+  })
+  |> ignore
+  choose(edit, label("Operation", "操作"), "8")
+  choose(edit, label("Edit section", "编辑截面"), "1")
+  choose(edit, label("Vertex", "顶点"), "1")
+  fill(edit, "U", "36")
+  fill(edit, label("Height mm", "高度 mm"), "49")
+  ready(locate(edit, "button.primary:disabled"))
+  fill(edit, label("Height mm", "高度 mm"), "24")
+  choose(edit, label("Guide from", "导线起点"), "1")
+  if !small {
+    let bounds = wait(() => call(locate(edit, "canvas"), "boundingBox", []))
+    let w = scalar(bounds, "width")
+    let h = scalar(bounds, "height")
+    let k = ((w - 84) / 48).min((h - 84) / 30)
+    let x = scalar(bounds, "x") + w / 2 + (39.75 - 24) * k
+    let y = scalar(bounds, "y") + h / 2 + 15 * k
+    let mouse = prop(page, "mouse")
+    wait(() => call(mouse, "move", [v(x), v(y)])) |> ignore
+    wait(() => call(mouse, "down", [])) |> ignore
+    wait(() => call(mouse, "move", [v(x + 2 * k), v(y)])) |> ignore
+    wait(() => call(mouse, "up", [])) |> ignore
+    let dx = call(edit, "getByLabel", [
+      v("Midpoint ΔX mm"),
+      obj([("exact", v(true))]),
+    ])
+    assert_true(
+      (@host.number(wait(() => call(dx, "inputValue", []))) - 2).abs() < 0.15,
+    )
+  }
+  fill(edit, label("Midpoint ΔX mm", "中点 ΔX mm"), "3")
+  ready(locate(edit, ".loft-reading:has-text('17')"))
+  shot(page, prefix + "-editing")
+  if !small && text(global_value("process"), "env.MOONMOLD_FACE_AI") == "1" {
+    choose(edit, "Guide from", "0")
+    let bounds = wait(() => call(locate(edit, "canvas"), "boundingBox", []))
+    let w = scalar(bounds, "width")
+    let h = scalar(bounds, "height")
+    let k = ((w - 84) / 48).min((h - 84) / 30)
+    wait(() => {
+      call(prop(page, "mouse"), "click", [
+        v(scalar(bounds, "x") + w / 2 - 24 * k),
+        v(scalar(bounds, "y") + h / 2 + 15 * k),
+      ])
+    })
+    |> ignore
+    let vertex = call(edit, "getByLabel", [
+      v("Vertex"),
+      obj([("exact", v(true))]),
+    ])
+    assert_true(string(wait(() => call(vertex, "inputValue", []))) == "0")
+    wait(() => call(locate(edit, "summary:has-text('Ask AI')"), "click", []))
+    |> ignore
+    fill(
+      edit, "Describe one change", "Set guide P2, span 1, ΔX 4 mm, ΔY 0 mm.",
+    )
+    click(edit, "Suggest edit")
+    wait(() => {
+      call(locate(edit, ".direct-note"), "waitFor", [
+        obj([("timeout", v(70000))]),
+      ])
+    })
+    |> ignore
+    let guide = call(edit, "getByLabel", [
+      v("Guide from"),
+      obj([("exact", v(true))]),
+    ])
+    assert_true(string(wait(() => call(guide, "inputValue", []))) == "1")
+    shot(page, prefix + "-suggested")
+  }
+  click(edit, label("Preview solid", "预览实体"))
+  ready(
+    locate(
+      studio,
+      "button:has-text('" + label("Apply revision", "应用修订") + "')",
+    ),
+  )
+  shot(page, prefix + "-solid")
+  click(studio, label("Apply revision", "应用修订"))
+  let file = prefix + ".design.json"
+  let saved = download(page, studio, label("Save design", "保存设计"), file)
+  let layer = "changes.0.actions.0.layers.0"
+  assert_true(text(saved, layer + ".form.0") == "GuidedLoft")
+  assert_true(text(saved, layer + ".form.1.0.nodes.1.u") == "36")
+  assert_true(text(saved, layer + ".form.1.1.nodes.1.u") == "48")
+  assert_true(text(saved, layer + ".form.2.0.vertex") == "2")
+  let dx = if !small &&
+    text(global_value("process"), "env.MOONMOLD_FACE_AI") == "1" {
+    "4"
+  } else {
+    "3"
+  }
+  assert_true(text(saved, layer + ".form.2.0.dx") == dx)
+  if !small {
+    choose(studio, "Review file", "model.scene.json")
+    ignore(download(page, studio, "Download file", prefix + ".scene.json"))
+    choose(studio, "Review file", "scene-manifest.json")
+    let report = download(
+      page,
+      studio,
+      "Download file",
+      prefix + ".report.json",
+    )
+    assert_true(text(report, "objects.0.geometry.kind") == "brep")
+    assert_true(scalar(get(report, "objects.0"), "volume_mm3") > 58320)
+  }
+  wait(() => call(page, "goto", [v(url)])) |> ignore
+  wait(() => call(locate(page, "#layout-file"), "setInputFiles", [v(file)]))
+  |> ignore
+  wait(() => call(locate(studio, "[data-instance=i1]"), "click", [])) |> ignore
+  click(studio, label("Edit profile", "编辑轮廓"))
+  choose(edit, label("Edit section", "编辑截面"), "1")
+  choose(edit, label("Guide from", "导线起点"), "1")
+  fill(edit, label("Height mm", "高度 mm"), "26")
+  click(edit, label("Preview solid", "预览实体"))
+  click(studio, label("Apply revision", "应用修订"))
+  let revised = download(
+    page,
+    studio,
+    label("Save design", "保存设计"),
+    prefix + "-revised.design.json",
+  )
+  assert_true(text(revised, "changes.1.actions.0.layers.0.form.1.0.z") == "26")
+  assert_true(text(revised, "changes.1.actions.0.layers.0.form.2.0.dx") == dx)
+  if !small {
+    click(studio, "Model")
+    choose(studio, "Review file", "model.scene.json")
+    ignore(
+      download(page, studio, "Download file", prefix + "-revised.scene.json"),
+    )
+    wait(() => call(page, "goto", [v(url)])) |> ignore
+    wait(() => call(locate(page, "#wb-new-geometry"), "click", [])) |> ignore
+    click(edit, "Cut")
+    choose(edit, "Operation", "8")
+    choose(edit, "Edit section", "1")
+    choose(edit, "Section profile", "1")
+    ready(locate(edit, ".loft-reading:has-text('17')"))
+    shot(page, prefix + "-linked")
+    click(edit, "Edit source sketch")
+    choose(edit, "Vertex", "1")
+    fill(edit, "U", "46")
+    click(edit, "g2 · Guided loft")
+    choose(edit, "Edit section", "1")
+    ready(locate(edit, ".loft-reading:has-text('17')"))
+    click(edit, "Preview solid")
+    click(studio, "Apply revision")
+    let linked = download(
+      page,
+      studio,
+      "Save design",
+      prefix + "-linked.design.json",
+    )
+    assert_true(
+      text(linked, "changes.0.actions.0.layers.1.form.1.0.sketch") == "1",
+    )
+    choose(studio, "Review file", "model.scene.json")
+    ignore(
+      download(page, studio, "Download file", prefix + "-linked.scene.json"),
+    )
   }
 }
 

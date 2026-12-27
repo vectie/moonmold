@@ -7,6 +7,7 @@ priv enum ShapeOp {
   Rail(Array[V3])
   SmoothSweep(Array[V3], Double, Double)
   SmoothLoft(Array[V3])
+  GuidedLoft(Array[LoftStation], Array[GuideBend])
   HeightGrid(Array[Double], Double, Double)
   Loft(Double, Array[Knot])
   Rib(Double, Double)
@@ -234,6 +235,7 @@ fn Section::solid(
       }
       feature(["Blend", Json(profile), raised(top, h)])
     }
+    GuidedLoft(_, _) => fail("Resolve the loft profiles first")
     Direct(_) => fail("Face edit needs an earlier solid")
   }
 }
@@ -333,10 +335,20 @@ fn geometry_record(raw : V) -> Geometry raise {
       is (Direct(_)
       | SmoothSweep(_, _, _)
       | SmoothLoft(_)
+      | GuidedLoft(_, _)
       | HeightGrid(_, _, _))
     }) &&
     g.kind == "geometry" &&
     g.layers.length() > 0 &&
+    g.layers.all(s => {
+      if s.form is GuidedLoft(rows, _) {
+        !s.nodes.is_empty() &&
+        !rows.is_empty() &&
+        rows.all(r => !r.nodes.is_empty() && r.sketch != Some(0))
+      } else {
+        true
+      }
+    }) &&
     (!g.create || g.layers[0].combine is New) else {
     fail("Invalid geometry action")
   }

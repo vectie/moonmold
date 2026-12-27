@@ -26,9 +26,10 @@ pub(all) enum Construction {
 }
 
 ///|
-// Preserve every authored corner. Add cuts at the union of normalized
-// edge indices so unequal contour counts do not force resampling.
-fn correspond(
+/// Preserve every authored corner when preparing guide crossings for
+/// Through. Split at the union of normalized edge indices so profiles
+/// with different edge counts use the same seams without resampling.
+pub fn correspond(
   profiles : Array[Array[@nurbs.Curve]],
 ) -> Array[Array[@nurbs.Curve]] raise {
   guard profiles.length() >= 2 else { fail("Provide at least two profiles") }

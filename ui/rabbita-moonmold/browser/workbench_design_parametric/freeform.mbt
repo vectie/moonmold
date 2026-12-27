@@ -132,6 +132,7 @@ fn ShapeOp::revise_freeform(op : ShapeOp, step : Instruction) -> ShapeOp raise {
     result
   }
   match (op, step.op, step.args) {
+    (GuidedLoft(rows, bends), _, _) => revise_loft(rows, bends, step)
     (HeightGrid(h, u, w), "height", [i, j, z]) if h.length() == 9 &&
       i >= 1 &&
       i <= 3 &&

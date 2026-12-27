@@ -218,6 +218,37 @@ offline without an AI service.
    corresponding walls. For a cap warning, move the intermediate
    sections away from that end. A smooth fit can overshoot between
    two otherwise valid sections.
+
+   **Guided loft** lets each section have a different outline. Open
+   [guided.design.json](../fixtures/geometry/guided.design.json) or
+   start a new **Profile solid**. Choose **Guided loft**.
+
+   1. Choose **Edit section → #2**. Edit the vertices on the canvas or
+      draw a new outline. The dashed outline shows the base. For a
+      48 × 30 mm base, select P2 and set U to 36 mm. The first and
+      last profiles still measure 48 mm across.
+   2. Set **Height mm** for each additional section in increasing order.
+      Use **Align start to** to match a corner to the first corner of
+      the base. After redrawing a profile, select a new start if its
+      previous vertex no longer exists.
+   3. For a later operation, **Section profile** can reference an
+      earlier closed sketch in this part. It uses local sketch
+      coordinates. Its placement and extruded height are independent.
+      **Edit source sketch** takes you to the original. Return to the
+      loft in the operation list. If a reference disappears, choose
+      another sketch or **Local outline** to restore that section's
+      private drawing.
+   4. Choose **Guide from → P2** and **Span → #1 → #2**. Drag the
+      square handle or enter both midpoint offsets in mm. If it
+      overlaps a vertex, drag edits the vertex. Use numeric offsets
+      to separate the handle. **Reset guide** clears all offsets on
+      that guide. The inspector samples the maximum gap and angle
+      between the two wall normals along the selected span. A sharp
+      corner can have zero gap and a large normal angle.
+   5. You can also ask for a numeric edit such as “Guide P2, span 1,
+      ΔX 4 mm, ΔY 0 mm” or “Set section 2 height to 26 mm.” Check
+      **Preview solid**, then **Apply revision** and **Save design**.
+
    For **Network pad**, draw an axis-aligned rectangle. Set the two
    middle ratios between 0 and 1 and enter nine positive heights.
    X increases to the right and Y increases upward. Drag the centre

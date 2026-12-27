@@ -218,6 +218,17 @@ fn message(e : Error) -> String {
     s
   }
   let zh = match s {
+    "Guide vertex removed. Reset the guide" =>
+      "导线起点已删除，请移除缺失的导线。"
+    "Choose a valid guide span and offsets" =>
+      "请选择有效的导线区间并检查偏移量。"
+    "Choose one bend per guide and span" =>
+      "每条导线在同一区间只能设置一处偏移。"
+    "Use 2–64 closed profiles without outline offsets or edge finishes" =>
+      "请使用 2–64 个闭合轮廓，并移除轮廓偏移和边缘处理。"
+    "Check loft profile vertices" => "请检查放样截面的顶点。"
+    "Orient each profile counterclockwise along the path" =>
+      "请沿放样路径逆时针绘制每个轮廓。"
     "Draw an axis-aligned rectangle with four straight edges" =>
       "请画一个与草图轴对齐的矩形，保留四条直边。"
     "Keep each crossing above the datum and both middle stations between 0 and 1" =>

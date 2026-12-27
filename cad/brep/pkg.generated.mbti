@@ -13,6 +13,8 @@ pub fn block(String, Double, Double, Double) -> Part raise
 
 pub fn construct(String, Construction) -> Part raise
 
+pub fn correspond(Array[Array[@nurbs.Curve]]) -> Array[Array[@nurbs.Curve]] raise
+
 pub fn frustum(String, Double, Double, Double) -> Part raise
 
 pub fn loft(String, Array[@solid.Vec], Array[@solid.Vec], blend~ : Bool) -> Part raise

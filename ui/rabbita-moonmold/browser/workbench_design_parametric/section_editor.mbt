@@ -6,7 +6,9 @@ fn SectionEditor::select_layer(e : SectionEditor, i : Int32) -> Unit {
   e.index = i
   e.board = Board::new()
   e.active = 0
-  e.upper = false
+  e.station = 0
+  e.guide = 0
+  e.span = 1
   set(e.fields, "scrollTop", v(0))
   e.render()
 }
@@ -59,7 +61,9 @@ fn SectionEditor::render(e : SectionEditor) -> Unit {
       |> ignore
     }
   }
-  if !e.current().derived() && !e.current().has_regions() {
+  if !e.current().derived() &&
+    !e.current().has_regions() &&
+    e.linked_section() is None {
     e.point_fields()
   }
   if !e.tracing && e.g.layers.length() > 1 && !(e.current().combine is New) {
@@ -185,7 +189,11 @@ fn section_editor(
     submit: apply,
     index: focus.unwrap_or(g.layers.length() - 1),
     active: 0,
-    upper: false,
+    station: 0,
+    guide: 0,
+    guide_path: [],
+    guide_delta: None,
+    span: 1,
     tracing: false,
     grid: 0,
     backup: [],
@@ -388,6 +396,15 @@ fn describe_geometry(block : V, raw : V) -> Unit {
         scale.to_string()
       SmoothLoft(stations) =>
         stations.length().to_string() + l(" sections", " 个截面")
+      GuidedLoft(rows, bends) =>
+        (rows.length() + 1).to_string() +
+        l(" sections · ", " 个截面 · ") +
+        bends.length().to_string() +
+        (if bends.length() == 1 {
+          l(" guide offset", " 处导线偏移")
+        } else {
+          l(" guide offsets", " 处导线偏移")
+        })
       HeightGrid(_, _, _) =>
         l("3 sections · 3 guides", "3 个截面 · 3 条导线")
       Loft(h, _) => h.to_string() + " mm"

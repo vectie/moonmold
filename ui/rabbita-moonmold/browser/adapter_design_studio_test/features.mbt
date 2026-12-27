@@ -629,7 +629,8 @@ fn register_feature_test() -> Unit {
         for
           name in [
             "arch", "hook", "turn", "rim", "rail", "rib", "draft", "intersection",
-            "boss", "blend", "solved", "spine", "stations", "network",
+            "boss", "blend", "solved", "spine", "stations", "network", "guided",
+            "guided-linked",
           ] {
           let source = wait(() => {
             call(prop(api_bindings, "dependency_2"), "readFile", [
@@ -638,6 +639,32 @@ fn register_feature_test() -> Unit {
             ])
           })
           let reopened = wait(() => invoke(prop(doc, "openDesign"), [source]))
+          if name == "guided-linked" {
+            let layer = @host.get(reopened, "log.changes.0.actions.0.layers.1")
+            assert_true(@host.text(layer, "form.1.0.sketch") == "1")
+            assert_true(@host.text(layer, "combine") == "Remove")
+          }
+          if name == "guided" {
+            let action = invoke(global_value("structuredClone"), [
+              @host.get(reopened, "log.changes.0.actions.0"),
+            ])
+            put(action, "create", v(false)) |> ignore
+            let layer = @host.get(action, "layers.0")
+            assert_true(@host.text(layer, "suggestion.step.op") == "guide")
+            put(@host.get(layer, "form.1.0"), "z", v(26)) |> ignore
+            let next = wait(() => invoke(step.val, [reopened, action]))
+            let back = wait(() => open(prop(next, "log")))
+            let shape = @host.get(back, "log.changes.1.actions.0.layers.0.form")
+            assert_true(
+              @host.text(shape, "2.0.dx") == "4" &&
+              @host.text(shape, "1.0.z") == "26",
+            )
+            put(@host.get(layer, "form.2.0"), "vertex", v(99)) |> ignore
+            wait(() => {
+              call(check, "rejects", [invoke(step.val, [reopened, action])])
+            })
+            |> ignore
+          }
           if name == "solved" {
             let saved = prop(reopened, "log")
             assert_true(

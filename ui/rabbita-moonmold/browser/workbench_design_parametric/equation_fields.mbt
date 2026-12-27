@@ -39,7 +39,7 @@ fn Equation::description(r : Equation) -> String {
 ///|
 fn SectionEditor::equation_fields(e : SectionEditor, group : V) -> Unit {
   let s = e.current()
-  if e.upper || s.nodes.length() < 2 {
+  if e.station > 0 || s.nodes.length() < 2 {
     return
   }
   let sys = match s.system {

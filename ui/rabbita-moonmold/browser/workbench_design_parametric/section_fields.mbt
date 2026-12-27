@@ -7,6 +7,7 @@ fn shape_op_name(op : ShapeOp) -> String {
     Rail(_) => l("Sweep", "扫掠")
     SmoothSweep(_, _, _) => l("Spline sweep", "样条扫掠")
     SmoothLoft(_) => l("Multi-section loft", "多截面放样")
+    GuidedLoft(_, _) => l("Guided loft", "导线放样")
     HeightGrid(_, _, _) => l("Network pad", "曲线网格凸台")
     Loft(_, _) => l("Loft", "放样")
     Rib(_, _) => l("Rib", "加强筋")
@@ -182,7 +183,7 @@ fn SectionEditor::point_fields(e : SectionEditor) -> Unit {
     },
     fn() {
       if e.tracing {
-        if !e.upper {
+        if e.station == 0 {
           e.g.layers[e.index] = { ..e.current(), system: None, }
         }
         if e.grid != 2 {
@@ -205,7 +206,7 @@ fn SectionEditor::point_fields(e : SectionEditor) -> Unit {
       "disabled",
       v(nodes.length() < (if e.current().form is Rib(_, _) { 2 } else { 3 })),
     )
-    if !e.upper && e.current().system is Some(_) {
+    if e.station == 0 && e.current().system is Some(_) {
       el(
         group,
         "small",
@@ -487,6 +488,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
     SmoothSweep([vec(0, 0, 0), vec(0, 0, 50), vec(8, 10, 100)], 0, 1),
     SmoothLoft([vec(1, 1, 0), vec(1.2, 1.1, 24), vec(0.8, 0.8, 48)]),
     HeightGrid([6, 9, 6, 9, 14, 9, 6, 9, 6], 0.5, 0.5),
+    GuidedLoft([], []),
   ]
   let k = match s.form {
     Direct(_) => return
@@ -498,6 +500,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
     SmoothSweep(_, _, _) => 5
     SmoothLoft(_) => 6
     HeightGrid(_, _, _) => 7
+    GuidedLoft(_, _) => 8
   }
   let top = el(e.fields, "div", "", "ft-pair")
   if !s.has_regions() {
@@ -510,10 +513,17 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
         let current = e.current()
         let form = if i == 3 {
           Loft(24, current.nodes.copy())
+        } else if i == 8 {
+          GuidedLoft(
+            [local_profile(current.nodes, 24), local_profile(current.nodes, 48)],
+            [],
+          )
         } else {
           kinds[i]
         }
-        e.upper = false
+        e.station = 0
+        e.guide = 0
+        e.span = 1
         e.active = 0
         if current.links is Some(_) && i != k {
           set(
@@ -564,6 +574,12 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
   }
   match s.form {
     Direct(_) => return
+    GuidedLoft(rows, bends) => {
+      e.loft_fields(rows, bends)
+      if s.offset == 0 {
+        return
+      }
+    }
     HeightGrid(h, u, w) => {
       section_num(pair, l("Middle X ratio", "中间 X 比例"), u, fn(n) {
         if e.current().form is HeightGrid(z, _, y) {
@@ -649,13 +665,13 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
         pair,
         l("Edit section", "编辑截面"),
         [l("Lower", "下截面"), l("Upper", "上截面")],
-        if e.upper {
+        if e.station > 0 {
           1
         } else {
           0
         },
         fn(i) {
-          e.upper = i == 1
+          e.station = i
           e.active = 0
           e.render()
         },

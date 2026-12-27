@@ -18,7 +18,11 @@ priv struct SectionEditor {
   submit : V
   mut index : Int32
   mut active : Int32
-  mut upper : Bool
+  mut station : Int32
+  mut guide : Int32
+  mut guide_path : Array[V3]
+  mut guide_delta : V3?
+  mut span : Int32
   mut backup : Array[Knot]
   mut tracing : Bool
   mut grid : Int32
@@ -33,8 +37,12 @@ fn SectionEditor::current(e : SectionEditor) -> Section {
 
 ///|
 fn SectionEditor::nodes(e : SectionEditor) -> Array[Knot] {
-  if e.upper && e.current().form is Loft(_, top) {
+  if e.station > 0 && e.current().form is Loft(_, top) {
     top
+  } else if e.station > 0 &&
+    e.current().form is GuidedLoft(rows, _) &&
+    rows.get(e.station - 1) is Some(row) {
+    row.nodes
   } else {
     e.current().nodes
   }
@@ -74,10 +82,43 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
   if s.reuse is Some(_) {
     return
   }
-  let (raw, outline, ghost) = if e.compiler.values.get(s.id) is Some(hit) &&
+  let (raw, outline, ghost) = if s.form is GuidedLoft(rows, _) {
+    let base = s.samples() catch { _ => [] }
+    let selected = if e.station == 0 { 0 } else { e.station - 1 }
+    let other = if rows.get(selected) is Some(row) {
+      if row.sketch is Some(id) {
+        if e.g.layers.search_by(p => p.id == id) is Some(j) &&
+          j < e.index &&
+          e.compiler.values.get(id) is Some(hit) &&
+          hit.source == e.g.layers[j] {
+          hit.ring
+        } else {
+          []
+        }
+      } else {
+        contour(row.nodes) catch {
+          _ => []
+        }
+      }
+    } else {
+      []
+    }
+    let active = if e.linked_section() is Some(_) {
+      []
+    } else {
+      e.edit_points() catch {
+        _ => e.nodes().map(p => vec(p.u, p.v, 0))
+      }
+    }
+    if e.station == 0 {
+      (active, base, other)
+    } else {
+      (active, other, base)
+    }
+  } else if e.compiler.values.get(s.id) is Some(hit) &&
     s == hit.source &&
     !e.tracing {
-    if e.upper {
+    if e.station > 0 {
       (e.edit_points() catch { _ => [] }, hit.upper, hit.ring)
     } else {
       (hit.solution.points, hit.ring, hit.upper)
@@ -90,9 +131,9 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
     let raw = e.edit_points() catch {
       _ => e.nodes().map(p => vec(p.u, p.v, 0))
     }
-    let ring = if e.tracing && !e.upper {
+    let ring = if e.tracing && e.station == 0 {
       []
-    } else if e.upper {
+    } else if e.station > 0 {
       s.samples() catch {
         _ => []
       }
@@ -108,7 +149,7 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
     } else {
       []
     }
-    if e.upper {
+    if e.station > 0 {
       (raw, upper, ring)
     } else {
       (raw, ring, upper)
@@ -125,7 +166,7 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
       x1 = 70
       y1 = 50
     }
-    for pt in raw + outline + ghost {
+    for pt in raw + outline + ghost + e.guide_path {
       if pt.valid() {
         x0 = x0.min(pt.x)
         x1 = x1.max(pt.x)
@@ -197,6 +238,18 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
   set(ctx, "lineWidth", v(2))
   if !e.tracing {
     trace(outline, "#9adcc9", true, true)
+    if !e.guide_path.is_empty() {
+      trace(e.guide_path, "#f9c578", false, false)
+      let p = e.position(
+        e.guide_path[8].plus(e.guide_delta.unwrap_or(vec(0, 0, 0))),
+      )
+      if e.guide_delta is Some(_) {
+        let from = e.position(e.guide_path[8])
+        line(from.x, from.y, p.x, p.y, "#f9c578")
+      }
+      set(ctx, "fillStyle", v("#f9c578"))
+      call_void(ctx, "fillRect", [v(p.x - 5), v(p.y - 5), v(10), v(10)])
+    }
     if e.compiler.values.get(s.id) is Some(value) && value.source == s {
       for ring in value.voids {
         trace(ring, "#9adcc9", false, true)
@@ -311,7 +364,7 @@ fn SectionEditor::refresh(e : SectionEditor) -> Unit {
     e.drawing_status(d, problem)
   } else if problem == "" &&
     e.current().system is Some(_) &&
-    !e.upper &&
+    e.station == 0 &&
     e.compiler.values.get(e.current().id) is Some(value) {
     let p = value.solution.points[e.active]
     let extra = if value.solution.redundant.is_empty() {
@@ -338,6 +391,10 @@ fn SectionEditor::refresh(e : SectionEditor) -> Unit {
     v(if e.draft.first is Some(pick) && !pick.recovered { "" } else { label }),
   )
   set(e.status, "className", v(if problem == "" { "geo-solved" } else { "" }))
+  e.guide_path = []
+  if e.current().form is GuidedLoft(_, _) {
+    e.show_guide(problem == "")
+  }
   if e.current().suggestion is None {
     let receipt = call(e.fields, "querySelector", [v(".direct-note")])
     if exists(receipt) {
@@ -356,6 +413,14 @@ fn SectionEditor::refresh(e : SectionEditor) -> Unit {
           "Drag to orbit. Change the edit in the inspector.", "拖动旋转视图，在属性栏修改操作。",
         )
     }
+  } else if e.linked_section() is Some(k) {
+    l("Edit the outline in g", "请在源草图中修改轮廓 g") +
+    k.to_string()
+  } else if !e.guide_path.is_empty() {
+    l(
+      "Drag a vertex or the square guide handle. Enter exact offsets in the inspector.",
+      "拖动顶点或方形导线手柄，也可在属性中输入精确偏移。",
+    )
   } else if e.current().has_regions() {
     e.board.hint()
   } else if e.current().derived() {
@@ -393,6 +458,17 @@ fn SectionEditor::refresh(e : SectionEditor) -> Unit {
 }
 
 ///|
+fn SectionEditor::selected_bend(
+  e : SectionEditor,
+  bends : Array[GuideBend],
+) -> GuideBend {
+  match bends.search_by(b => b.vertex == e.guide && b.span == e.span) {
+    Some(i) => bends[i]
+    None => { vertex: e.guide, span: e.span, dx: 0, dy: 0, }
+  }
+}
+
+///|
 fn SectionEditor::bind(e : SectionEditor) -> Unit {
   let c = e.canvas
   let mut down = vec(0, 0, 0)
@@ -412,6 +488,27 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
       let x = scalar(event, "offsetX")
       let y = scalar(event, "offsetY")
       let nodes = e.nodes()
+      if !e.guide_path.is_empty() {
+        let cursor = vec(x, y, 0)
+        let d = e.position(e.guide_path[8]).minus(cursor).norm()
+        // Prefer the sketch vertex when the projected handles overlap.
+        if d < 16 &&
+          (
+            e.linked_section() is Some(_) ||
+            !(e.edit_points() catch { _ => [] }).any(p => {
+              e.position(p).minus(cursor).norm() <= d + 1
+            })
+          ) {
+          down = cursor
+          e.guide_delta = Some(vec(0, 0, 0))
+          e.dragging = true
+          call_void(c, "setPointerCapture", [prop(event, "pointerId")])
+          return
+        }
+      }
+      if e.linked_section() is Some(_) {
+        return
+      }
       if e.current().has_regions() && e.board.tool != 1 {
         e.plot_click(x, y)
         return
@@ -504,6 +601,11 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
       }
       let dx = scalar(event, "offsetX") - down.x
       let dy = scalar(event, "offsetY") - down.y
+      if e.guide_delta is Some(_) {
+        e.guide_delta = Some(vec(snap(dx / e.view.z), snap(-dy / e.view.z), 0))
+        e.paint()
+        return
+      }
       if dx.abs() + dy.abs() < 1 {
         return
       }
@@ -528,6 +630,22 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
     }),
   )
   fn finish() {
+    if e.guide_delta is Some(delta) {
+      e.guide_delta = None
+      e.dragging = false
+      let s = e.current()
+      if delta.norm() > 0 && s.form is GuidedLoft(rows, bends) {
+        let b = e.selected_bend(bends)
+        let next = { ..b, dx: snap(b.dx + delta.x), dy: snap(b.dy + delta.y), }
+        e.g.layers[e.index] = {
+          ..s,
+          form: GuidedLoft(rows, replace_bend(bends, next)),
+          suggestion: None,
+        }
+      }
+      e.render()
+      return
+    }
     if height_drag is Some(_) {
       height_drag = None
       e.render()
@@ -547,6 +665,11 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
     c,
     "onpointercancel",
     v(fn() {
+      if e.guide_delta is Some(_) {
+        e.guide_delta = Some(vec(0, 0, 0))
+        finish()
+        return
+      }
       if height_drag is Some(start) {
         e.g.layers[e.index] = start
         finish()
@@ -568,7 +691,7 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
 
 ///|
 fn SectionEditor::edit_points(e : SectionEditor) -> Array[V3] raise {
-  if e.upper || e.tracing {
+  if e.station > 0 || e.tracing {
     return resolve_knots(e.nodes())
   }
   let s = e.current()

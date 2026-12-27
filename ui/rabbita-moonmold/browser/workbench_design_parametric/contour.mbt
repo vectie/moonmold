@@ -115,7 +115,7 @@ fn resolve_knots(nodes : Array[Knot]) -> Array[V3] raise {
 }
 
 ///|
-#derive(ToJson)
+#derive(Eq, ToJson)
 priv enum Trim {
   Line(V3, V3)
   Arc(V3, V3, V3, Double)

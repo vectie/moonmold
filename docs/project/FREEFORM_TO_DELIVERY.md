@@ -47,7 +47,7 @@ observations refer to the paths exercised in this repository.
 
 | Task | SolidCraft.mbt | MoonMold | Consequence |
 | --- | --- | --- | --- |
-| Change only the middle contour | Surface Loft can use lines from separate sketches. The page omits rails and centrelines. | The workbench scales one profile per station. Through accepts independent rational sections and guides in the kernel. | Let the user reference another sketch by identity and align the seam, keeping the old scale-only path. |
+| Change only the middle contour | Surface Loft can use lines from separate sketches. The page omits rails and centrelines. | Guided loft accepts independent outlines or previous sketch references, seam choices and draggable guide points. Scale-only loft remains available. | Extend the same edit to nonparallel workplanes and sections carried along a spatial path. |
 | Meet another surface smoothly | Match, blend, trim and stitch have page controls. | Weighted networks, derivative matching, bounded trims and whole-edge sewing have native paths. The editor exposes a 3 × 3 height network. | Show the selected edges, direction and measured mismatch while editing and after replay. |
 | Change a crossing height | Surface from Net is marked engine-only. | A rectangular pad supports dragging the centre crossing and revising any of nine heights numerically. | Preserve direct editing as the network grows. Verify both interpolated curves after an edit. |
 | Switch part sizes | The [configuration table](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L420-L429) is available in the browser. | Typed configuration rows run natively. A failed row identifies its producer. | Use the same row selection for the preview, assembly, bill of materials and drawings. |
@@ -76,7 +76,7 @@ Three other differences guide the ordering.
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
 | 1 | Preserve a valid solid on edit. Paired checks cover local folds, crossing walls, cap penetration, closed Booleans on two folded projections and retrimming intersecting offset roofs. | Resolve offset junctions with mixed convex and concave joins. Check a grazing contact and a small isolated loop through a dimension change. |
-| 2 | Keep design intent editable. Workbench users can move network heights, edit scaled sections and revise a curved path. The native kernel also accepts independent profiles, guides and matched seams. | Let a user select distinct sketch profiles, edit a guide, inspect the seam continuity and repair a removed reference through the same preview as an AI proposal. |
+| 2 | Keep design intent editable. Workbench users can change network heights, link profiles, move a guide, inspect sampled seam gaps and normal angles and revise a curved path. | Carry the independent profiles along a spatial path. Pick neighbouring faces to impose and check derivative conditions. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
 | 5 | Deliver a revision without manual transcription. Tables, travel reports, flat patterns and dimensioned drawing packages run natively. | Share selected configurations with the workbench and assembly. Add corner treatments, fit and thread tables, and editable drawing annotations with non-ASCII text. |
@@ -284,10 +284,69 @@ functions increase the resulting degree. Generated caps must be
 planar. Cell checks apply to fitted Through and Spine walls.
 The path fit still uses sampled residuals. General trimmed offset
 and sewn sheet supports require separate contact checks.
-The workbench exposes scaled sections, spline sweeps and rectangular
-3 × 3 networks. Independently sketched section families, explicit
-guides, seam continuity and larger networks
-remain native controls.
+The workbench exposes scaled and independently drawn sections,
+spline sweeps and rectangular 3 × 3 networks. Guided loft uses
+parallel planes and one editable midpoint per guide per span. The
+base uses its own sketch. A subsequent profile can reference a
+previous closed outline in the same part. Region sets, projected
+profiles and open rib paths cannot serve as those outlines.
+Free spatial rails, arbitrary networks and imposed derivative
+conditions across selected surfaces still need native controls.
+
+### Guided loft from independent profiles
+
+1. **Author.** Keep the [scale-only operation](../../fixtures/geometry/stations.design.json).
+   In [Guided loft](../../fixtures/geometry/guided.design.json), make
+   the middle profile 36 × 30 mm and keep both ends 48 × 30 mm.
+   Persist the start vertex for each added profile. Use the solved
+   trims of an earlier sketch by layer ID, without inheriting its
+   solid placement. Re-select or restore a local outline when its
+   source disappears. Snapshot nested arrays for pointer editing.
+2. **Compile.** Lift lines, circular arcs and cubics as rational
+   curves at their heights. Share the kernel's profile correspondence
+   with `Through`. A four-edge and five-edge pair gives eight wall
+   strips. Rebuild if a referenced outline changes. Validate the
+   fitted walls before publishing a new cache entry.
+3. **Shape and inspect.** Identify a guide by the base vertex and a
+   one-based span. Measure midpoint offsets from the natural cubic
+   through that seam's crossings. Insert the same break on all
+   guides, evaluating each unedited curve at its own midpoint.
+   Draw the selected wall boundary and sample maximum gap and angle
+   between neighbouring normals at 17 points on that span. This
+   detects a visible kink without certifying continuity between probes.
+4. **Revise and replay.** Manual numeric entry, a handle drag and a
+   local suggestion all update the same bend records. A
+   `moonmold.freeform-plan.v1` proposal for `guided` accepts one
+   `guide[vertex, span, dx, dy]` or `station_height[section, z]`
+   instruction. Reopen saved actions offline. In the
+   [linked cut](../../fixtures/geometry/guided-linked.design.json),
+   edit the source width from 48 to 46 mm. The second profile of
+   g2 continues to reference g1. The base and final outlines of
+   the cutter remain 10 × 8 mm.
+
+For the independent reference, the two sides of the section have
+widths A and B. Both start at 48, shrink to 36 and return to 48 mm.
+Add the offset to A halfway to the middle height. For each natural
+cubic span of length h, integrate endpoint widths a, b and second
+derivatives m, n as `h(a+b)/2 − h³(m+n)/24`. Sum the spans for both
+sides and multiply by 15 mm for the trapezoidal area integral.
+
+| Middle height (mm) | P2 offset X (mm) | Midpoint X (mm) | Reference volume (mm³) |
+| ---: | ---: | ---: | ---: |
+| 24 | 0 | 39.75 | 58320 |
+| 24 | 3 | 42.75 | 58695.652173913 |
+| 24 | 4 | 43.75 | 58820.869565217 |
+| 26 | 4 | 43.340909091 | 58930.003928656 |
+
+The [tests](../../ui/rabbita-moonmold/browser/workbench_design_parametric/guided_loft_wbtest.mbt)
+check the first two rows. Desktop Chrome exercised a local Qwen
+proposal changing 3 to 4 mm, then a save, reopen and height change.
+Chinese touch mode used manual offsets. The two desktop volumes and
+the linked cut (10401.906834215 mm³) each produced one valid STEP
+root in Open CASCADE 7.4, with independent volume differences below
+2e−11 mm³. All three originals and three AP214 rewrites reopened
+in MoonMold with closed oriented meshes. The linked cut tests exchange
+consistency separately from the analytic loft integral.
 
 ### Replay evidence
 

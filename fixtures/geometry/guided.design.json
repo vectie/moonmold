@@ -1,0 +1,202 @@
+{
+  "schema": "moonmold.editable-design.v13",
+  "observations": [],
+  "chapters": [],
+  "source": "{\"schema\":\"moonmold.blank.v1\",\"units\":\"mm\"}",
+  "source_sha256": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+  "changes": [
+    {
+      "parent": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+      "actions": [
+        {
+          "kind": "geometry",
+          "id": "i1",
+          "create": true,
+          "next": 2,
+          "layers": [
+            {
+              "id": 1,
+              "anchor": "origin",
+              "shift": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "angles": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "cursor": 5,
+              "nodes": [
+                {
+                  "id": 1,
+                  "u": 0,
+                  "v": 0,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 2,
+                  "u": 48,
+                  "v": 0,
+                  "from_u": 1,
+                  "from_v": 1,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 3,
+                  "u": 0,
+                  "v": 30,
+                  "from_u": 2,
+                  "from_v": 2,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 4,
+                  "u": 0,
+                  "v": 0,
+                  "from_u": 1,
+                  "from_v": 3,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                }
+              ],
+              "suggestion": {
+                "request": "Set guide P2, span 1, ΔX 4 mm, ΔY 0 mm.",
+                "model": "qwen3:4b-instruct",
+                "step": {
+                  "op": "guide",
+                  "args": [
+                    2,
+                    1,
+                    4,
+                    0
+                  ]
+                }
+              },
+              "offset": 0,
+              "form": [
+                "GuidedLoft",
+                [
+                  {
+                    "nodes": [
+                      {
+                        "id": 1,
+                        "u": 0,
+                        "v": 0,
+                        "from_u": 0,
+                        "from_v": 0,
+                        "edge": "Line",
+                        "corner": 0,
+                        "rim": "Sharp"
+                      },
+                      {
+                        "id": 2,
+                        "u": 36,
+                        "v": 0,
+                        "from_u": 1,
+                        "from_v": 1,
+                        "edge": "Line",
+                        "corner": 0,
+                        "rim": "Sharp"
+                      },
+                      {
+                        "id": 3,
+                        "u": 0,
+                        "v": 30,
+                        "from_u": 2,
+                        "from_v": 2,
+                        "edge": "Line",
+                        "corner": 0,
+                        "rim": "Sharp"
+                      },
+                      {
+                        "id": 4,
+                        "u": 0,
+                        "v": 0,
+                        "from_u": 1,
+                        "from_v": 3,
+                        "edge": "Line",
+                        "corner": 0,
+                        "rim": "Sharp"
+                      }
+                    ],
+                    "seam": 1,
+                    "z": 24
+                  },
+                  {
+                    "nodes": [
+                      {
+                        "id": 1,
+                        "u": 0,
+                        "v": 0,
+                        "from_u": 0,
+                        "from_v": 0,
+                        "edge": "Line",
+                        "corner": 0,
+                        "rim": "Sharp"
+                      },
+                      {
+                        "id": 2,
+                        "u": 48,
+                        "v": 0,
+                        "from_u": 1,
+                        "from_v": 1,
+                        "edge": "Line",
+                        "corner": 0,
+                        "rim": "Sharp"
+                      },
+                      {
+                        "id": 3,
+                        "u": 0,
+                        "v": 30,
+                        "from_u": 2,
+                        "from_v": 2,
+                        "edge": "Line",
+                        "corner": 0,
+                        "rim": "Sharp"
+                      },
+                      {
+                        "id": 4,
+                        "u": 0,
+                        "v": 0,
+                        "from_u": 1,
+                        "from_v": 3,
+                        "edge": "Line",
+                        "corner": 0,
+                        "rim": "Sharp"
+                      }
+                    ],
+                    "seam": 1,
+                    "z": 48
+                  }
+                ],
+                [
+                  {
+                    "vertex": 2,
+                    "span": 1,
+                    "dx": 4,
+                    "dy": 0
+                  }
+                ]
+              ],
+              "combine": "New"
+            }
+          ]
+        }
+      ],
+      "digest": "05e6c3fc92d8aa749f93191ad0125ed9a3475aba4bff97aa36dbf93e8d00d0a4"
+    }
+  ],
+  "head": "05e6c3fc92d8aa749f93191ad0125ed9a3475aba4bff97aa36dbf93e8d00d0a4",
+  "construction_release": false
+}

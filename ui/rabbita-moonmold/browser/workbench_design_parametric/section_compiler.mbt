@@ -53,6 +53,8 @@ fn Section::freeze(s : Section) -> Section {
     Rail(path) => Rail(path.copy())
     SmoothSweep(path, a, k) => SmoothSweep(path.copy(), a, k)
     SmoothLoft(stations) => SmoothLoft(stations.copy())
+    GuidedLoft(rows, bends) =>
+      GuidedLoft(rows.map(r => { ..r, nodes: r.nodes.copy(), }), bends.copy())
     HeightGrid(h, u, w) => HeightGrid(h.copy(), u, w)
     other => other
   }
@@ -80,13 +82,25 @@ fn SectionCompiler::query(
   self : SectionCompiler,
   s : Section,
   frame : Pose,
+  earlier : Map[Int32, SectionValue],
 ) -> SectionValue raise {
+  let changed = s.form is GuidedLoft(rows, _) &&
+    rows.any(r => {
+      if r.sketch is Some(id) {
+        guard earlier.get(id) is Some(a) && self.values.get(id) is Some(b) else {
+          return true
+        }
+        a.trims != b.trims || a.source.loft_source() != b.source.loft_source()
+      } else {
+        false
+      }
+    })
   let prior = match self.values.get(s.id) {
     Some(old) if old.source.links is None && old.source.drawing is None =>
       Some(old)
     _ => None
   }
-  if prior is Some(old) && s == old.source && frame == old.frame {
+  if !changed && prior is Some(old) && s == old.source && frame == old.frame {
     return old
   }
   let (solution, ring, trims) = match prior {
@@ -122,14 +136,20 @@ fn SectionCompiler::query(
   }
   // Frame changes never affect shape geometry. Reference changes with the
   // same resolved coordinates do not invalidate downstream placements.
-  let shape = match prior {
-    Some(old) if s.form == old.source.form &&
+  let (shape, edited) = match prior {
+    Some(old) if !changed &&
+      s.form == old.source.form &&
       s.offset == old.source.offset &&
       s.nodes == old.source.nodes &&
-      old.solution.points == raw => old.shape
+      old.solution.points == raw => (old.shape, old.edited)
     _ => {
       self.lowered += 1
-      s.solid(ring, upper, raw, trims)
+      if s.form is GuidedLoft(rows, bends) {
+        let (form, body) = s.guided_solid(rows, bends, trims, earlier)
+        (form, Some(body))
+      } else {
+        (s.solid(ring, upper, raw, trims), None)
+      }
     }
   }
   let datums = match prior {
@@ -145,7 +165,7 @@ fn SectionCompiler::query(
   {
     source: s.freeze(),
     sketch: None,
-    edited: None,
+    edited,
     solution,
     trims,
     ring,
@@ -239,7 +259,7 @@ fn compile_geometry(
           Some(links) => session.associate(g.id, s, links, frame, body)
           None if s.drawing is Some(_) =>
             session.associate(g.id, s, Links::new(), frame, body)
-          None => session.query(s, frame)
+          None => session.query(s, frame, next)
         }
       }
     } catch {
