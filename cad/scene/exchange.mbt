@@ -1,7 +1,11 @@
 ///|
 // Review projections show actual trim edges. All annotations refer to
 // world coordinates, including translated components.
-fn drawing(b : @brep.Body, id : String) -> String {
+fn drawing(
+  b : @brep.Body,
+  id : String,
+  annotations~ : Array[String] = [],
+) -> String {
   let (low, high) = b.bounds()
   let span = high.sub(low)
   let scale = (480.0 / span.x).min(440.0 / (span.y + span.z))
@@ -13,7 +17,7 @@ fn drawing(b : @brep.Body, id : String) -> String {
     "<text x='60' y='76'>X \{span.x} × Y \{span.y} × Z \{span.z}</text>",
     "<g fill='none' stroke='#182832' stroke-width='1.25'>",
   ]
-  let notes = []
+  let notes = annotations.copy()
   for edge in b.edges {
     let c = edge.curve
     let n = match c {
@@ -81,14 +85,27 @@ pub fn export_exchange(input : String, output : String) -> Unit raise {
   let (parts, bodies) = exchange_geometry(scene)
   let properties = bodies.map(b => b.properties())
   let step = encode_step(parts, bodies)
+  let details = workshop(parts, bodies)
   prepare_directory(output)
+  if details.report is Some(report) {
+    @fs.write_string_to_file(
+      output + "/workshop.json",
+      report.stringify(indent=2),
+    )
+    for (name, pattern) in details.patterns {
+      @fs.write_string_to_file(output + "/" + name, pattern)
+    }
+  }
   @fs.write_string_to_file(output + "/model.scene.json", text)
   @fs.write_string_to_file(output + "/model.step", step)
   let objects : Array[Json] = []
   for i, part in parts {
     let name = "part-\{i}.svg"
     let body = bodies[i]
-    @fs.write_string_to_file(output + "/" + name, drawing(body, part.id))
+    @fs.write_string_to_file(
+      output + "/" + name,
+      drawing(body, part.id, annotations=details.labels[i]),
+    )
     let file = "part-" + i.to_string() + ".brep.json"
     @fs.write_string_to_file(
       output + "/" + file,

@@ -5,6 +5,9 @@ pub const PROTOCOL : String = "vectie.moonmold.native-scene.v1"
 #derive(FromJson, ToJson)
 priv enum Form {
   Imported(Array[@brep.InputFace])
+  BentSheet(Bracket, Bool)
+  FrameMember(Member)
+  Dimensioned(Array[Dimension], Form)
   SplinePad(@nurbs.Surface)
   Sheets(Array[(@nurbs.Surface, @nurbs.Surface)])
   Thicken(@nurbs.Surface, Double)
@@ -98,6 +101,7 @@ fn Form::advanced(f : Form) -> Bool {
 ///|
 fn Form::analytic_form(f : Form) -> Bool {
   match f {
+    BentSheet(_, _) | FrameMember(_) | Dimensioned(_, _) => true
     Imported(_)
     | SplinePad(_)
     | Sheets(_)

@@ -8,6 +8,7 @@ priv enum Instruction {
   Skins(Array[(@nurbs.Surface, @nurbs.Surface)])
   Thickness(@nurbs.Surface, Double)
   Producer(String, Int32)
+  Inspect(Array[Dimension], Int32)
   EditFace(String, @brep.Reference, @brep.Edit, Int32)
   FinishPart(String, @brep.Reference, @brep.Finish, Int32)
   Lathe(Array[(String, @brep.Curve)], Double, Int32)
@@ -33,6 +34,7 @@ fn Instruction::map_inputs(
 ) -> Instruction {
   match op {
     Producer(k, a) => Producer(k, f(a))
+    Inspect(d, a) => Inspect(d, f(a))
     EditFace(k, face, op, a) => EditFace(k, face, op, f(a))
     FinishPart(k, ref_, op, a) => FinishPart(k, ref_, op, f(a))
     Place(frame, a) => Place(frame, f(a))
@@ -139,6 +141,15 @@ fn Program::lower(
   }
   match form {
     Imported(faces) => p.emit(Sew(faces), site)
+    Dimensioned(d, child) => {
+      guard depth == 0 && !d.is_empty() && d.length() <= 64 else {
+        fail("Dimensions belong to the occurrence root")
+      }
+      p.emit(Inspect(d, p.lower(child, site, depth + 1)), site)
+    }
+    BentSheet(sheet, flat) =>
+      p.lower(sheet.lower(flat), site + "/bend", depth + 1)
+    FrameMember(member_) => p.lower(member_.lower(), site + "/stock", depth + 1)
     SplinePad(s) => p.emit(Roof(s), site)
     Sheets(pairs) => p.emit(Skins(pairs), site)
     Thicken(s, h) => p.emit(Thickness(s, h), site)

@@ -215,3 +215,41 @@ finite-difference load comparison. The four-bar and driven-pair APIs
 are kernel studies. The mate editor still represents a tree. The
 torque calculation is a quasi-static input for analysis and has no
 manufacturing or device authority.
+
+## v29 workshop workflow
+
+Open the [editable native example](../../fixtures/kernel/workshop.scene.json)
+and run `moon run --target native --release cmd/native_cad -- exchange fixtures/kernel/workshop.scene.json .tmp/workshop`.
+A revision changes the typed source. Export it to a fresh directory.
+Keep the source with the exchange. A neutral STEP file alone cannot
+restore bend intent, dimensions or stock groups.
+
+- `BentSheet` carries a right-angle bracket, two straight lengths to
+  tangent, width, inside radius, thickness, K-factor, named holes and
+  a flat-state flag. Developed length adds π/2 × (R + K × thickness)
+  to the two lengths. Holes use straight-leg stations. Reject holes
+  crossing an edge, a bend or another hole. Folding retains the named
+  cutters. The independent flat STEP is a review candidate.
+- `FrameMember` uses start, end, an up vector, width, depth and wall.
+  Zero wall means solid stock. Square cuts group by length, section
+  and material, with occurrence ids retained.
+- Root `Dimensioned` binds lengths, diameters and projected distances
+  to local topology references. Recompute values from the evaluated
+  body. A stale reference fails before the exchange directory opens.
+  World XY and XZ SVG projections show trims and updated readings.
+  `workshop.json` retains references, cut groups, bend allowance and
+  flat hole coordinates. Existing scenes without these features
+  retain the ordinary exchange artifacts.
+
+For the example, two 60 mm steel members have 12 × 8 mm sections
+and 1 mm walls. The 2 mm bracket has R4, K = 0.5 and developed
+length 71.853981634 mm. Hole b is Ø6 at x = 59.853981634 mm.
+OpenCascade read both the complete exchange and the separate pattern
+as valid. Volumes agreed within 0.000000001 mm³. At K = 0.5 the
+developed blank and the idealized folded geometry have equal volumes.
+This equality is not expected for arbitrary neutral-axis assumptions.
+
+These operations currently enter via the native scene contract.
+Multiple bends, forming strain, corner relief, miter optimization
+and general drawing layout are outside the supported workflow.
+No analysis, cut list or drawing grants fabrication authority.
