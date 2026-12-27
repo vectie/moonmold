@@ -1065,6 +1065,21 @@ or unavailable geometry produces no partial answer. **Measure & remember**
 allows an explicit repeat on a selected pair. Choosing a new revision never
 transfers an earlier human review or construction release.
 
+## Model timeline
+
+Open **Changes** and select an occurrence. Under **Edit steps**, choose a
+producer to revise the current stock, a feature, sketch, direct edit, or
+mate. **Used by** lists dependent layers and mates that refer to that
+producer. Preview the regenerated design before applying a revision.
+If a dependent trim cannot resolve, repair the selection or cancel.
+
+The rows below the steps move the entire model to a revision. Try
+[the shared link](../fixtures/geometry/shared-link.design.json) and
+move from r3 to r1, then forward to r2 and r3. Later revisions remain
+available in this session until a new edit is applied. Saving at r2
+keeps the prefix ending at r2. Return to r3 before saving to retain
+all three revisions. Expand a closed chapter to inspect its actions.
+
 ## Continue without losing the design history
 
 At 128 revisions, open **Changes → Continue in a new chapter → Start chapter**.

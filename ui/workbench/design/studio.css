@@ -1222,3 +1222,44 @@
 .design .direct-panel textarea:focus-visible { outline: 2px solid #91d2c2; }
 .design .direct-panel textarea::placeholder { color: #a7b6c5; }
 .design .direct-start { background: #284740; color: #cbf3e8; }
+
+.design .d-timeline h4 {
+  font-size: var(--text-control);
+  margin: 0 0 6px;
+  color: var(--muted);
+}
+.design .d-steps,
+.design .d-revisions {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.design .d-timeline button {
+  height: auto;
+  min-height: 38px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding: 7px 10px;
+}
+.design .d-steps small {
+  padding: 0 10px 6px;
+  overflow-wrap: anywhere;
+}
+.design .d-revisions button {
+  border-color: transparent;
+  border-left: 2px solid var(--line);
+  background: transparent;
+}
+.design .d-revisions button:hover,
+.design .d-revisions [aria-current="step"] {
+  border-left-color: var(--accent);
+  color: var(--accent);
+  background: #273b40;
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .design .d-timeline button {
+    min-height: 44px;
+  }
+}

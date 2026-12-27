@@ -1176,7 +1176,6 @@ fn history_panel(
   panel : V,
   doc : V,
   original : V,
-  restore : V,
   continue_history : V,
   locate : V,
 ) -> V {
@@ -1304,59 +1303,7 @@ fn history_panel(
     ),
   ])
   |> ignore
-  if truthy(opt(prop(log, "chapters"), "length")) {
-    let past : V = invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
-      history,
-      v("details"),
-    ])
-    invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
-      past,
-      v("summary"),
-      combine(
-        combine(
-          invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
-            v("Previous chapters"),
-            v("历史章节"),
-          ]),
-          v(" · "),
-        ),
-        prop(prop(log, "chapters"), "length"),
-      ),
-    ])
-    |> ignore
-    for element_12634 in entries(call(prop(log, "chapters"), "entries", [])) {
-      let group_12634 : V = element_12634
-      let i : V = opt(group_12634, "0")
-      let part : V = opt(group_12634, "1")
-      invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
-        past,
-        v("p"),
-        combine(
-          combine(
-            combine(
-              combine(
-                combine(
-                  invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
-                    v("Chapter "),
-                    v("章节 "),
-                  ]),
-                  combine(i, v(1)),
-                ),
-                v(" · "),
-              ),
-              prop(prop(part, "changes"), "length"),
-            ),
-            invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
-              v(" edits · previous design SHA-256 "),
-              v(" 次修订 · 上一设计 SHA-256 "),
-            ]),
-          ),
-          prop(part, "previous"),
-        ),
-      ])
-      |> ignore
-    }
-  }
+
   if truthy(
       then_value(prop(prop(log, "changes"), "length"), () => {
         v(
@@ -1403,48 +1350,7 @@ fn history_panel(
     ])
     |> ignore
   }
-  for i = prop(prop(log, "changes"), "length")
-      truthy(v(number(i) >= 0.0))
-      i = v(number(i) - 1.0) {
-    let change : V = lookup(prop(log, "changes"), v(number(i) - 1.0))
-    let b : V = invoke(prop(prop(api_bindings, "dependency_8"), "button"), [
-      history,
-      if truthy(change) {
-        combine(
-          combine(combine(v("r"), i), v(" · ")),
-          call(
-            call(prop(change, "actions"), "map", [
-              v(fn(a : V) -> V {
-                return combine(
-                  combine(prop(a, "id"), v(" ")),
-                  invoke(
-                    prop(prop(api_bindings, "dependency_8"), "fieldName"),
-                    [prop(a, "kind")],
-                  ),
-                )
-              }),
-            ]),
-            "join",
-            [v(", ")],
-          ),
-        )
-      } else if truthy(opt(prop(log, "chapters"), "length")) {
-        invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
-          v("Chapter start"),
-          v("章节起点"),
-        ])
-      } else {
-        invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
-          v("Original"),
-          v("原版"),
-        ])
-      },
-      v(fn() -> V { return invoke(restore, [i]) }),
-    ])
-    put(b, "disabled", v(same(i, prop(prop(log, "changes"), "length"))))
-    |> ignore
-    put(b, "className", v("d-source")) |> ignore
-  }
+
   let refs : V = invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
     history,
     v("details"),

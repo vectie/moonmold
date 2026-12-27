@@ -2,6 +2,8 @@
   "asynchronous": false,
   "exports": [
     "reviseGeometry",
+    "mountSteps",
+    "actionLabel",
     "describeGeometry",
     "applyGeometry",
     "expandDesign",

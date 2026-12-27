@@ -1,5 +1,15 @@
 # Working notes
 
+## Timeline
+
+- [Changes](../EDITABLE_DESIGN.md#model-timeline) shows the selected
+  occurrence at the current head. Do not submit an old journal action
+  as the editable definition. A stock parameter may be driven. Its
+  editable input lives under Constraints. The journal does not store
+  redo state, and a single jump can skip several restorable prefixes.
+- The download controls belong to Model. After opening a mate or
+  feature from Changes, return to Model for the scene download.
+
 ## Edge treatments
 
 - [Scope](MODELING_ROADMAP.md#3-named-edge-treatments-in-v20). Remap

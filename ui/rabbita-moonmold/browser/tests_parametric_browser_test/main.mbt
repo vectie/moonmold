@@ -117,7 +117,12 @@ async fn check_constraints(page : V, root : String, url : String) -> Unit {
     ) {
     click(studio, "Cancel")
   }
-  click(studio, "Features")
+  click(studio, "Changes")
+  wait(() => call(locate(studio, "[data-step='~']"), "click", [])) |> ignore
+  ready(call(edit, "getByLabel", [v("Width"), obj([("exact", v(true))])]))
+  click(edit, "Cancel")
+  wait(() => call(locate(studio, "[data-step='constraints']"), "click", []))
+  |> ignore
   fill(edit, "Item width", "100")
   ready(locate(edit, "output:has-text('106 × 56 × 32')"))
   choose(edit, "New constraint", "range")
@@ -144,6 +149,7 @@ async fn check_constraints(page : V, root : String, url : String) -> Unit {
     root + "/fit-wide.design.json",
   )
   assert_true(text(wide, "changes.1.actions.0.tree.base.1") == "106")
+  click(studio, "Model")
   click(studio, "Duplicate")
   fill(studio, "X", "150")
   click(studio, "Finish")
@@ -552,6 +558,7 @@ pub fn initialize(bindings : V) -> V {
             v(fn(e : V) { call_void(errors, "push", [prop(e, "message")]) }),
           ])
           let attempt = wrap_async(() => {
+            check_timeline(page, root, url, small)
             if text(global_value("process"), "env.MOONMOLD_GEOMETRY_TRIAL") ==
               "1" {
               check_edges(page, root, url, small)

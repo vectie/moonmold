@@ -101,3 +101,19 @@ freeform blend repair.
 a bore, a shaft, concavity and subsequent edits. STEP export checks the
 sphere and cylinders after a stock resize. Chrome checks a rejected
 oversize radius, selection changes, replay, and a touch chamfer.
+
+## 4. Model timeline
+
+[Changes](../EDITABLE_DESIGN.md#model-timeline) joins the live producer
+list for the selected occurrence with the ordered design journal. The
+picker and timeline share the same editor callbacks. A historical action
+describes a change. Editing opens the current definition with its current
+downstream consumers. Selecting a revision instead restores the whole
+design through replay, projection and review. The furthest redo snapshot
+provides skipped intermediate revisions. Chapter boundaries remain intact.
+
+The browser trial compares the complete saved design after r3 → r1 →
+r2 → redo, changes a driving dimension after undo, checks the new parent
+digest, then inspects an archived chapter. Touch selects the source
+sketch. The stand and fit-box exercises edit a mate and stock from the
+same panel.

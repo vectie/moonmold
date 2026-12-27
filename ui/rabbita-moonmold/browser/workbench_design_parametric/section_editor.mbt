@@ -280,45 +280,7 @@ fn mount_geometry(
           layers: [],
         }
       }
-      let edits = []
-      for i, layer in g.layers {
-        edits.push(
-          (
-            "g" + layer.id.to_string(),
-            layer.title(),
-            fn() {
-              if truthy(invoke(allowed, [])) {
-                section_editor(g, def, submit, state, focus=i)
-              }
-            },
-          ),
-        )
-      }
-      let tree = support_tree(def) catch { _ => None }
-      if tree is Some(t) {
-        fn open_feature(i : Int32) -> Unit {
-          if !truthy(invoke(allowed, [])) {
-            return
-          }
-          panel(
-            t,
-            text(def, "part"),
-            "",
-            fn(updated) {
-              invoke(submit, [feature_actions(id, updated, None, false)])
-              |> ignore
-            },
-            focus=i,
-          )
-        }
-        edits.push(("~", l("Stock", "基体"), fn() { open_feature(-1) }))
-        for i, step in t.steps {
-          let tag = "f" + step.id.to_string()
-          edits.push(
-            (tag, tag + " · " + name(step.operation), fn() { open_feature(i) }),
-          )
-        }
-      }
+      let edits = model_steps(g, def, id, allowed, submit, state)
       pick_support(
         g.id,
         () => parsed(prop(def, "shape")),

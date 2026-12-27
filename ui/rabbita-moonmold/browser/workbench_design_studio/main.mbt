@@ -1895,9 +1895,12 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
       action(
         v(fn() -> V {
           promise(() => {
+            let ahead = number(count) >
+              scalar(@host.get(doc, "log.changes"), "length")
+            let source_doc = if ahead { opt(redo, "0") } else { doc }
             let next : V = wait(() => {
               invoke(prop(prop(api_bindings, "dependency_7"), "restore"), [
-                doc, count,
+                source_doc, count,
               ])
             })
             let p : V = wait(() => {
@@ -1911,7 +1914,18 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
                 next, p,
               ])
             })
-            @host.checked(() => call(redo, "push", [doc])) |> ignore
+            if ahead {
+              redo = @host.checked(() => {
+                call(redo, "filter", [
+                  v(fn(snapshot : V) {
+                    scalar(@host.get(snapshot, "log.changes"), "length") >
+                    number(count)
+                  }),
+                ])
+              })
+            } else {
+              @host.checked(() => call(redo, "push", [doc])) |> ignore
+            }
             @host.checked(() => {
               doc = prop(verified, "doc")
               doc
@@ -2453,13 +2467,24 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
           ]),
         ])
         |> ignore
-        if truthy(prop(prop(prop(doc, "log"), "changes"), "length")) {
+        if truthy(prop(prop(prop(doc, "log"), "changes"), "length")) ||
+          truthy(prop(redo, "length")) ||
+          truthy(opt(@host.get(doc, "log.chapters"), "length")) {
+          timeline(
+            panel,
+            doc,
+            redo,
+            v(jump),
+            selection,
+            feature_preview,
+            v(fn() { !truthy(busy) }),
+          )
           invoke(prop(prop(api_bindings, "dependency_10"), "historyPanel"), [
             panel,
             doc,
             source,
-            v(jump),
             v(continue_history),
+            v(locate),
           ])
           |> ignore
         }
@@ -2676,11 +2701,19 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
         })
         |> ignore
       } else if truthy(v(same(mode, v("history")))) {
+        timeline(
+          panel,
+          doc,
+          redo,
+          v(jump),
+          selection,
+          feature_preview,
+          v(fn() { !truthy(busy) && !truthy(prop(tools, "active")) }),
+        )
         invoke(prop(prop(api_bindings, "dependency_10"), "historyPanel"), [
           panel,
           doc,
           source,
-          v(jump),
           v(continue_history),
           v(locate),
         ])

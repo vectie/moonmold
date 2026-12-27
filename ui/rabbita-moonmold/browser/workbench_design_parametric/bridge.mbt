@@ -462,6 +462,8 @@ pub fn initialize(bindings : V) -> V {
   ignore(merge([api, bindings]))
   obj([
     ("reviseGeometry", v(revise_geometry)),
+    ("mountSteps", v(mount_steps)),
+    ("actionLabel", v(action_label)),
     ("describeGeometry", v(describe_geometry)),
     ("applyGeometry", v(apply_geometry)),
     ("expandDesign", v(expand_design)),

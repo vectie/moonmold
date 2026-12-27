@@ -110,9 +110,11 @@ async fn check_stand(
   )
   call_void(prop(api, "dependency_1"), "deepEqual", [scene, replay])
   wait(() => call(locate(studio, "[data-instance=i5]"), "click", [])) |> ignore
-  click(studio, "Mates")
+  click(studio, "Changes")
+  click(locate(studio, ".d-steps"), "Mates")
   click(panel, "Release mate")
   click(studio, "Apply revision")
+  click(studio, "Model")
   let released = download(
     page,
     studio,
