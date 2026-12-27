@@ -7,6 +7,7 @@ fn Body::structured(b : Body, face : Face) -> Bool {
   let edges = w.map(u => b.trim(u))
   match face.surface {
     Plane(_, _) => true
+    Spline(_) => false
     Extrusion(_, _) =>
       edges is [Bezier(_, _, _, _), Line(_, _), Bezier(_, _, _, _), Line(_, _)]
     Cylinder(_, _) | Cone(_, _, _) =>

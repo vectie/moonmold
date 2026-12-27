@@ -19,6 +19,7 @@ fn Instruction::exact(
 ) -> @brep.Part raise {
   match op {
     Sew(faces) => @brep.sew(faces)
+    Roof(s) => @brep.spline_pad("~", s)
     Producer(key, k) => get(k).scope(key)
     EditFace(key, face, op, k) => get(k).edit(key, face, op)
     Block(x, y, z) => @brep.block("~", x, y, z)

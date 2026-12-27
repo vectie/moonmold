@@ -180,6 +180,7 @@ pub(all) enum Surface {
   Sphere(Frame, Double)
   Torus(Frame, Double, Double)
   Extrusion(Curve, Vec)
+  Spline(@nurbs.Surface)
 }
 
 ///|
@@ -191,6 +192,7 @@ fn Surface::placed(s : Surface, f : Frame) -> Surface {
     Sphere(a, r) => Sphere(f.then(a), r)
     Torus(a, r, t) => Torus(f.then(a), r, t)
     Extrusion(c, d) => Extrusion(c.placed(f), f.direction(d))
+    Spline(net) => Spline(net.placed(f))
   }
 }
 
@@ -198,6 +200,10 @@ fn Surface::placed(s : Surface, f : Frame) -> Surface {
 fn Surface::on(s : Surface, p : Vec) -> Bool {
   match s {
     Plane(o, n) => n.dot(p.sub(o)).abs() <= EPS
+    Spline(net) => {
+      let (x, y) = net.project(p)
+      near(net.at(x, y).point, p)
+    }
     Cylinder(f, r) | Cone(f, r, _) | Sphere(f, r) | Torus(f, r, _) => {
       let local_point = f.inverse().point(p)
       let radius = (local_point.x * local_point.x +

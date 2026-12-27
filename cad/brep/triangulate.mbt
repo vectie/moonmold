@@ -173,7 +173,11 @@ pub fn Body::display(b : Body, density~ : Int32 = 48) -> Display raise {
   }
   let vertices = b.vertices.copy()
   let samples = b.edges.map(e => {
-    let n = e.curve.divisions(density)
+    let n = if e.faces.any(i => b.faces[i].surface is Spline(_)) {
+      density.max(12)
+    } else {
+      e.curve.divisions(density)
+    }
     let row = [e.start]
     for i in 1..<n {
       row.push(vertices.length())
@@ -193,6 +197,12 @@ pub fn Body::display(b : Body, density~ : Int32 = 48) -> Display raise {
   let starts = []
   for face in b.faces {
     starts.push(faces.length())
+    if face.surface is Spline(net) {
+      check_spline_wire(net, b.patch(face))
+      let paths = face.loops[0].map(path)
+      faces.append(spline_grid(net, paths, face.positive, vertices))
+      continue
+    }
     let loops = face.loops.map(wire => {
       let ring = []
       for u in wire {

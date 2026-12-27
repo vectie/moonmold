@@ -131,6 +131,7 @@ fn Step::support(s : Step, surface : @brep.Surface) -> String {
     s.axis(f.origin, f.z, f.x)
   }
   match surface {
+    Spline(net) => s.tensor(net)
     Plane(o, n) => {
       let tangent = if n.x.abs() < 0.8 {
         @solid.v(1, 0, 0)

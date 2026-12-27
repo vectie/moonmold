@@ -26,7 +26,8 @@ fn Pencil::new(f : Frame, r : Double, k : Double, s : Surface) -> Pencil raise {
   let b = s.implicit(path(1)).plus(s.implicit(path(-1)).scale(-1)).scale(0.5)
   let a = match s {
     Plane(_, _) => Poly([0])
-    Torus(_, _, _) | Extrusion(_, _) => fail("Non-quadratic ruling target")
+    Torus(_, _, _) | Extrusion(_, _) | Spline(_) =>
+      fail("Non-quadratic ruling target")
     _ =>
       s.implicit({
         coeff: [f.z.add(f.x.scale(k)), f.y.scale(2 * k), f.z.sub(f.x.scale(k))],

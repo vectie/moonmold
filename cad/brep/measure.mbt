@@ -99,7 +99,7 @@ fn Integral::strip(
         .scale(r / len)
       (f.origin.add(u.scale(r)), dp, u.sub(f.z.scale(m)).unit())
     }
-    Sphere(_, _) | Torus(_, _, _) => return 0.0
+    Sphere(_, _) | Torus(_, _, _) | Spline(_) => return 0.0
   }
   let step = q.sub(p)
   let mut area = 0.0
@@ -154,6 +154,10 @@ fn Body::integrate(
   let mut area = 0.0
   for i in indices {
     let face = body.faces[i]
+    if face.surface is Spline(net) {
+      area += acc.spline(net, body.patch(face))
+      continue
+    }
     if face.surface is (Sphere(_, _) | Torus(_, _, _)) {
       area += if body.structured(face) {
         acc.revolved(body, face)

@@ -110,6 +110,7 @@ fn Path::relative(p : Path, o : Vec, d : Vec) -> Poly {
 fn Surface::implicit(s : Surface, p : Path) -> Poly raise {
   match s {
     Plane(o, n) => p.relative(o, n)
+    Spline(_) => fail("Spline intersection needs a parametric solver")
     Extrusion(c, z) => p.wall_equation(c, z)
     Cylinder(f, r) | Cone(f, r, _) | Sphere(f, r) | Torus(f, r, _) => {
       let x = p.relative(f.origin, f.x)

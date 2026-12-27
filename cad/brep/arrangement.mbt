@@ -396,6 +396,12 @@ pub fn Body::bounds(b : Body) -> (Vec, Vec) {
     // Ruled faces reach extrema on their trims. For a round support
     // test its stationary points against the actual surviving domain.
     for face in b.faces {
+      if face.surface is Spline(net) {
+        let box = spline_limits(net)
+        lo[i] = lo[i].min(box.low.dot(d))
+        hi[i] = hi[i].max(box.high.dot(d))
+        continue
+      }
       guard face.surface is (Sphere(_, _) | Torus(_, _, _)) else { continue }
       let domain = b.patch(face).domain()
       fn extend_stationary(p : Vec) {

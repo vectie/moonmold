@@ -1,0 +1,84 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vectie/moonmold/cad/nurbs"
+
+import {
+  "moonbitlang/core/json",
+  "vectie/moonmold/cad/solid",
+}
+
+// Values
+pub fn basis(Int32, Array[Double]) -> Basis raise
+
+pub fn bezier(Int32) -> Basis raise
+
+pub fn curve(Basis, Array[Pole]) -> Curve raise
+
+pub fn interpolate(Array[@solid.Vec]) -> (Curve, Array[Double]) raise
+
+pub fn surface(Basis, Basis, Array[Array[Pole]]) -> Surface raise
+
+// Errors
+
+// Types and methods
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub struct Basis {
+  degree : Int32
+  knots : Array[Double]
+}
+pub fn Basis::breaks(Self) -> Array[Double]
+pub fn Basis::continuity(Self, Double) -> Int32
+pub fn Basis::validate(Self, Int32) -> Unit raise
+
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub struct Curve {
+  basis : Basis
+  poles : Array[Pole]
+}
+pub fn Curve::at(Self, Double) -> Jet
+pub fn Curve::elevate(Self) -> Self raise
+pub fn Curve::insert(Self, Double) -> Self raise
+pub fn Curve::project(Self, @solid.Vec) -> Double
+pub fn Curve::split(Self, Double) -> (Self, Self) raise
+pub fn Curve::validate(Self) -> Unit raise
+
+pub struct Frame {
+  point : @solid.Vec
+  du : @solid.Vec
+  dv : @solid.Vec
+  duu : @solid.Vec
+  duv : @solid.Vec
+  dvv : @solid.Vec
+}
+pub fn Frame::curvature(Self) -> (Double, Double) raise
+pub fn Frame::normal(Self) -> @solid.Vec raise
+
+pub struct Jet {
+  point : @solid.Vec
+  tangent : @solid.Vec
+  acceleration : @solid.Vec
+}
+pub fn Jet::curvature(Self) -> Double raise
+
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub(all) struct Pole {
+  point : @solid.Vec
+  weight : Double
+}
+
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub struct Surface {
+  u : Basis
+  v : Basis
+  net : Array[Array[Pole]]
+}
+pub fn Surface::at(Self, Double, Double) -> Frame
+pub fn Surface::iso(Self, Double) -> Curve
+pub fn Surface::placed(Self, @solid.Frame) -> Self
+pub fn Surface::project(Self, @solid.Vec) -> (Double, Double)
+pub fn Surface::split(Self, Double) -> (Self, Self) raise
+pub fn Surface::transpose(Self) -> Self
+pub fn Surface::validate(Self) -> Unit raise
+
+// Type aliases
+
+// Traits

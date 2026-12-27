@@ -318,6 +318,10 @@ fn planar_clearance(a : Body, b : Body) -> Clearance raise {
 fn Surface::projection(s : Surface, p : Vec) -> Vec? {
   match s {
     Plane(o, z) => Some(p.sub(z.scale(p.sub(o).dot(z))))
+    Spline(net) => {
+      let (x, y) = net.project(p)
+      Some(net.at(x, y).point)
+    }
     Sphere(f, r) => {
       let d = p.sub(f.origin)
       if d.length() <= EPS {

@@ -2,6 +2,12 @@
 
 ## Exact geometry
 
+- Weighted isocurves can trace a straight edge at nonuniform speed.
+  A midpoint in parameter space can lie far from the arithmetic
+  midpoint of the edge. Share one edge path and invert its samples
+  when laying out the spline grid. Never use a full knot rectangle
+  for a partially trimmed face.
+
 - [Milestones and evidence](EXACT_GEOMETRY.md). Validate revolution
   sector counts before removing density from the analytic cache key.
   The STEP and live builders share that key.

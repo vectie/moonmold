@@ -154,6 +154,10 @@ fn Exchange::spline(db : Exchange, link : Field) -> @brep.Curve raise {
 
 ///|
 fn Exchange::support(db : Exchange, link : Field) -> @brep.Surface raise {
+  if db.rows.get(link.id()) is Some(records) &&
+    records.any(r => r.0 == "B_SPLINE_SURFACE_WITH_KNOTS") {
+    return Spline(db.tensor(records))
+  }
   match db.record(link) {
     ("PLANE", [_, p]) => {
       let f = db.frame(p)

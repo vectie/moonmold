@@ -38,6 +38,13 @@ fn Surface::valid_input(s : Surface) -> Bool {
     Cone(f, r, m) => valid(f) && r >= 0 && m.abs() > EPS
     Torus(f, r, t) => valid(f) && r > t && t > EPS
     Extrusion(c, d) => c.valid_input() && unit(d)
+    Spline(net) =>
+      try {
+        net.validate()
+        true
+      } catch {
+        _ => false
+      }
   }
 }
 

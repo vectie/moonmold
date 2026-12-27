@@ -19,7 +19,7 @@ fn Patch::domain(p : Patch) -> Domain {
   let mut meridian = 0.0
   let basis = match p.surface {
     Plane(o, n) => axis(o, perpendicular(n), n)
-    Extrusion(_, _) => @solid.identity()
+    Extrusion(_, _) | Spline(_) => @solid.identity()
     Cylinder(f, _) | Cone(f, _, _) | Sphere(f, _) | Torus(f, _, _) => {
       let mut mean = v(0, 0, 0)
       let mut radial = v(0, 0, 0)
@@ -79,6 +79,10 @@ fn Domain::uv(d : Domain, p : Vec) -> Vec {
   let q = d.basis.inverse().point(p)
   match d.patch.surface {
     Plane(_, _) => v(q.x, q.y, 0)
+    Spline(net) => {
+      let (x, y) = net.project(p)
+      v(x, y, 0)
+    }
     Extrusion(c, z) => {
       let h = p.sub(c.at(0)).dot(z)
       v(c.foot(p.sub(z.scale(h))), h, 0)
@@ -97,6 +101,7 @@ fn Domain::uv(d : Domain, p : Vec) -> Vec {
 fn Domain::point(d : Domain, p : Vec) -> Vec {
   let q = match d.patch.surface {
     Plane(_, _) => p
+    Spline(net) => net.at(p.x, p.y).point
     Extrusion(c, z) => c.at(p.x).add(z.scale(p.y))
     Cylinder(_, r) | Cone(_, r, _) => {
       let a = p.x / r.max(EPS)
@@ -124,6 +129,11 @@ fn Domain::point(d : Domain, p : Vec) -> Vec {
 fn Surface::normal(s : Surface, p : Vec) -> Vec {
   match s {
     Plane(_, n) => n
+    Spline(net) => {
+      let (x, y) = net.project(p)
+      let j = net.at(x, y)
+      j.du.cross(j.dv).unit()
+    }
     Sphere(f, _) => p.sub(f.origin).unit()
     Cylinder(f, _) | Cone(f, _, _) | Torus(f, _, _) => {
       let d = p.sub(f.origin)

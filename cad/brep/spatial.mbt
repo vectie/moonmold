@@ -9,6 +9,7 @@ priv struct Limits {
 ///|
 fn Patch::limits(p : Patch) -> Limits {
   match p.surface {
+    Spline(net) => spline_limits(net)
     Sphere(f, r) | Torus(f, r, _) => {
       let n = match p.surface {
         Torus(_, _, t) => r + t

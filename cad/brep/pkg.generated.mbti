@@ -4,6 +4,7 @@ package "vectie/moonmold/cad/brep"
 import {
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
+  "vectie/moonmold/cad/nurbs",
   "vectie/moonmold/cad/solid",
 }
 
@@ -25,6 +26,8 @@ pub fn rounded(String, Double, Double, Double, Double) -> Part raise
 pub fn sew(Array[InputFace]) -> Part raise
 
 pub fn sketch_cells(Array[(String, Curve)]) -> Array[Cell] raise
+
+pub fn spline_pad(String, @nurbs.Surface) -> Part raise
 
 pub fn sweep(String, Array[@solid.Vec], Array[@solid.Vec]) -> Part raise
 
@@ -235,6 +238,7 @@ pub(all) enum Surface {
   Sphere(@solid.Frame, Double)
   Torus(@solid.Frame, Double, Double)
   Extrusion(Curve, @solid.Vec)
+  Spline(@nurbs.Surface)
 }
 
 #derive(@json.ToJson)

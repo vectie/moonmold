@@ -94,3 +94,39 @@ operation now uses analytic radial supports, so coarse rendering no
 longer changes exported volume. Workbench section producers own their
 cap and span faces. A polygon side index still depends on the declared
 vertex order.
+
+## v24 rational geometry
+
+[Weighted pad](../../fixtures/kernel/weighted-pad.scene.json) is an
+executable example. Change the centre control point height or the
+middle row weight, preserving that weight across the row. Compile with
+`moon run --target native --release cmd/native_cad -- exchange fixtures/kernel/weighted-pad.scene.json .tmp/pad`.
+The `SplinePad` form in native scene v3 uses a normalized, clamped
+tensor surface. A roof over an ordered XY grid closes against Z = 0.
+Positive separable weights and positive heights keep the roof above
+the datum. The editable net stays in the scene. Workbench display
+triangles carry no control-point identity.
+
+- `cad/nurbs` evaluates rational basis functions through second order.
+  It provides chord-length Hermite interpolation, projection,
+  isoparametric curves, splitting, knot insertion and span-wise degree
+  elevation. Repeated joins after elevation retain the geometry and
+  may have a lower nominal continuity bound. Projection returns a
+  candidate. Inversion requires checking the residual.
+- The boundary supports complete tensor patches whose four sides are
+  monotone lines or ordinary quadratic/cubic Beziers. Edge paths are
+  shared across both neighbors. Knot-cell integration computes area
+  and all ten signed moments independently of rendering. Bounds use
+  the conservative positive-weight control hull.
+- STEP reads and writes polynomial and complex rational surfaces
+  with explicit knots. The sample has volume 222.9008900314767 mm³,
+  unchanged after exchange. Integrating its height directly gives
+  160 + 240 × 0.6 × (atan(0.5) − 0.24) / 0.512 mm³. OpenCascade 7.4
+  reports a valid solid and 222.90090781097706 mm³, a difference of
+  0.00001778 mm³. Keep both measurements. Test data includes an
+  exact circular arc, a quarter cylinder, a saddle, nonuniform knots,
+  translations and invalid poles.
+- Partial trims, general rational edges and unrestricted intersections
+  are outside this first solid operation. Refuse unsupported input
+  before using a whole-patch integral. The native scene example is
+  the authoring entry point at this stage.

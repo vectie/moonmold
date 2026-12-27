@@ -31,6 +31,7 @@ fn Instruction::execute(
 ) -> @solid.Solid raise {
   match op {
     Sew(_) => fail("STEP import requires a resolved analytic boundary")
+    Roof(_) => fail("Spline pad requires a resolved boundary")
     Producer(_, a) => get(a)
     EditFace(_, _, _, _) =>
       fail("Face editing requires a resolved analytic boundary")

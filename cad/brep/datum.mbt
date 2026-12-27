@@ -170,6 +170,23 @@ fn Body::datum_at(
           (Planar, { ..f, origin: o, }, None)
         }
         Cylinder(f, r) => (Cylindrical, axial(f), Some(r))
+        Spline(net) => {
+          let j = net.at(0.5, 0.5)
+          let n = j.normal()
+          (
+            Swept,
+            axis(
+              j.point,
+              j.du.unit(),
+              if face.positive {
+                n
+              } else {
+                n.scale(-1)
+              },
+            ),
+            None,
+          )
+        }
         Cone(f, _, _) => (Conical, axial(f), None)
         Sphere(f, r) => (Spherical, f, Some(r))
         Torus(f, _, r) => (Toroidal, f, Some(r))
