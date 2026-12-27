@@ -158,6 +158,12 @@ material specifications and source CAD feature trees are not inferred.
 
 ## What to prioritize after v21
 
+[Implemented in v22](TOPOLOGY_REPAIR.md) for the first priority below.
+The repair path covers witnessed descendants, mixed-radius square
+corners and interrupted rounds at complete through bores. It reports
+unresolved geometry before acceptance. General freeform junctions and
+continuous motion remain open.
+
 The comparison is against the MoonBit port. Its [feature inventory](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/README.md#L292-L301)
 includes a broader range of surface operations and sheet-metal tools.
 Its [STEP reader](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/README.md#L111)

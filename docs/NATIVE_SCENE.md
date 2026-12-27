@@ -183,7 +183,14 @@ the revision log, editable fields and any accepted assistant suggestion.
 An edge target in the same instruction takes `["Fillet", radius, more]`
 or `["Chamfer", setback, more]`. The third field lists additional edge
 references on the same local occurrence. Use an empty array for one edge.
-The editable design requires v20 for these operations.
+The editable design requires at least v20 for these operations. A
+[witnessed pick](project/TOPOLOGY_REPAIR.md) requires v22. Its optional
+`reference.witness` holds `point`, `direction`, `role` and `restricted`.
+The first two are vectors in part coordinates. The point uses mm.
+The direction is a unit vector. The flag keeps a pick made among
+siblings dependent on trim membership. A missing witness keeps strict
+name resolution. The Direct operation and operands keep their existing
+order.
 
 ## Section operations in v2
 

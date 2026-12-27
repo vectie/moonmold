@@ -1,5 +1,24 @@
 # Working notes
 
+## Topology repair
+
+- [v22 rules and examples](TOPOLOGY_REPAIR.md). A catalog cannot
+  check a trim. Use the evaluated body at the consumer's own prefix
+  for a witnessed pick. A restricted pick still needs proof after
+  every other sibling has disappeared. Sort order can change when a
+  subdivision suffix is appended. Preserve the original edge sense.
+- Apply explicit replacements in a single revision. Two mates can
+  lose their supports together. Solving them one at a time can reject
+  the first because the second still has a stale locator.
+- A through opening crossing a rail changes wire count. Keep the two
+  original wall charts when reconstructing the tool. The scene
+  Cylinder takes diameters while the kernel frustum takes radii.
+  A Ø2 bore centred 4 mm from the edge just touches an R3 rail. Use
+  Ø4 for the transverse intersection regression.
+- In the independent STEP check use adaptive volume integration.
+  Default quadrature differed by 0.0024 mm³ on the bore. Adaptive
+  integration agreed within 0.000001 mm³ on all three cases.
+
 ## Editable STEP
 
 - [Supported files and readback](MODELING_ROADMAP.md#5-editable-step-in-v21).

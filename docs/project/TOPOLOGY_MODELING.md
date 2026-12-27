@@ -104,7 +104,8 @@ layer. It reuses a resolved frame only for the same occurrence, key and
 input shape. A failed rebuild leaves the last complete cache intact.
 Mates first apply size drivers, then resolve both local frames and compose
 placement once. A changed role, ambiguous split, missing producer, merge
-or wrong occurrence fails resolution. There is no nearest-face recovery.
+or wrong occurrence fails legacy resolution. [New picks in v22](TOPOLOGY_REPAIR.md)
+can identify a unique trimmed descendant. There is no nearest-face recovery.
 
 ### Phase 3 · Interaction
 

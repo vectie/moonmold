@@ -37,10 +37,33 @@ preview the resulting placement.
 
 Open the [plate with a boss](../fixtures/geometry/topology.design.json).
 Change the stock width from 100 to 120 mm. The boss moves from X = 50 to
-60 mm. An ambiguous, deleted or changed support stops regeneration. Undo
+60 mm. A deleted support or unresolved choice stops regeneration. Undo
 the upstream change or explicitly choose another support. A mesh-only
 operation may have no analytic boundary. Select a sketch datum instead.
 See [frame conventions and limits](project/TOPOLOGY_MODELING.md).
+
+### Repair a selection after a cut
+
+Open the [slotted plate](../fixtures/geometry/repair.design.json). Select
+**i1 → Edit profile → g1 · Extrude → Workplane**. The round on g2 and the
+mate on i2 both depend on material near X = 22 mm.
+
+1. Set **Move X** to **42**. The cut separates the plate into two solids.
+   **Recovered** identifies the first restored pick and lists consumers.
+   Choose **Inspect repair** to check the highlighted fragment and its
+   local frame. Cancel the picker to keep the original reference.
+2. Set **Move X** to **18**. The slot removes both repair points.
+   **Preview solid** stays disabled. Choose **Replace pick**, select a
+   surviving top front edge, inspect its position and choose **Use datum**.
+   Repeat for the mate on a surviving top face. The radius stays at 1 mm.
+3. **Preview solid** and inspect the assembly before applying the revision.
+   Undo restores the geometry and the mate together. Cancel the profile
+   editor to discard every replacement.
+
+New picks store a point in part coordinates and the geometric role in
+editable design v22. The picker shows the point chosen for a list entry.
+Legacy references keep their original resolution rules. See
+[repair rules and limits](project/TOPOLOGY_REPAIR.md).
 
 ## Link a feature to geometry
 
@@ -733,7 +756,7 @@ No Blender, simulation or manufacturing approval follows from these checks.
 | Native shape v1 | Editable scalar dimensions and one local placement | Exporting the recipe alone omits placement. The CLI's legacy shape alias is also read when it has a part name. |
 | Extrusion v1 or v2 | Height, outline, cutout if present and local translation | Save the design for both pose and recipe. Retain any original drawing separately. |
 | Reference layout v1 | Embedded sources, existing transforms and translation edits | Use **Export → Continue in design** from the layout. A derived OBJ may identify a recipe by digest only. Open the source recipe for shape edits. |
-| Editable design v1 through v21 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
+| Editable design v1 through v22 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
 
 **Continue in design** from the profile editor starts with the current
 extrusion recipe. Both bridges start independent local histories. Back returns

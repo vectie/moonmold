@@ -81,7 +81,9 @@ the radius decreases.
 faces one curve. Check loop winding, containment and crossings as well
 as shell incidence. A tilted floor can cross the back even when volume
 is positive. [Topology changes](../../cad/brep/edit_topology.mbt) preserve
-unaffected owners. A split invalidates the old single-face choice.
+unaffected owners. A split invalidates a legacy single-face choice.
+[Witnessed picks in v22](TOPOLOGY_REPAIR.md) can resolve the surviving
+fragment and rebuild supported edge treatments.
 These checks cover the supported constructions. Arbitrary freeform edits,
 automatic rolling fillet repair and general self-intersection certification
 remain outside this scope.
