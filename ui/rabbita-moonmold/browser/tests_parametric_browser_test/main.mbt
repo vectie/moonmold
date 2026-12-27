@@ -165,12 +165,31 @@ async fn check_constraints(page : V, root : String, url : String) -> Unit {
   wait(() => call(studio, "waitFor", [obj([("state", v("detached"))])]))
   |> ignore
   wait(() => call(locate(page, "#wb-new-box"), "click", [])) |> ignore
-  fill(studio, "Width", "100")
+  fill(studio, "Width", "90")
   fill(studio, "Depth", "60")
   click(studio, "Finish")
   click(studio, "Features")
   click(edit, "Hole")
   click(edit, "Constraints")
+  choose(edit, "New constraint", "range")
+  click(edit, "Add")
+  fill(edit, "Preferred", "100")
+  click(edit, "Compare sizes")
+  ready(locate(edit, "button:has-text('Try 100 mm')"))
+  shot(page, root + "/alternatives")
+  fill(edit, "Preferred", "110")
+  assert_true(
+    !@host.truthy(
+      wait(() => {
+        call(locate(edit, "button:has-text('Try 100 mm')"), "isVisible", [])
+      }),
+    ),
+  )
+  fill(edit, "Preferred", "100")
+  click(edit, "Compare sizes")
+  click(edit, "Try 100 mm")
+  ready(locate(edit, "output:has-text('100')"))
+  click(edit, "Remove Required range 1")
   click(edit, "Add")
   choose(edit, "Dimension", "1.diameter")
   fill(edit, "Ratio", "0.05")

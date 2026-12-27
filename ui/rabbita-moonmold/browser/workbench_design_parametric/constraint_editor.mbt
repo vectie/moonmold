@@ -458,6 +458,9 @@ fn constraint_fields(e : Editor) -> () -> Unit {
         let b = field(group, l("Minimum", "最小值"), lo)
         let c = field(group, l("Maximum", "最大值"), hi)
         let d = field(block, l("Preferred", "偏好值"), preferred)
+        if e.context is None && !driven(t, k) {
+          e.comparison(block, i)
+        }
         fn() { Range(value(a), num(b), num(c), num(d)) }
       }
       Fit(id, w, d, h, g) => {

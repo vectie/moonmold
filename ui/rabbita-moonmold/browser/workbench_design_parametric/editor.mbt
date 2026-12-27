@@ -64,6 +64,14 @@ fn Editor::selected(self : Editor) -> Sketch? {
 
 ///|
 fn Editor::refresh(self : Editor) -> Unit {
+  if self.active == -2 {
+    for
+      panel in @host.entries(
+        call(self.form, "querySelectorAll", [v(".ft-comparison:not(:empty)")]),
+      ) {
+      call_void(panel, "replaceChildren", [])
+    }
+  }
   let err = if exists(call(self.form, "querySelector", [v("input:invalid")])) {
     l("Enter the missing dimension.", "请补全尺寸。")
   } else {

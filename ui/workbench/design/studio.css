@@ -1071,6 +1071,9 @@
 
 .ft-rule label, .ft-new-rule label { margin: 0; }
 .ft-rule-top button { min-height: 32px; }
+.ft-comparison { display: grid; gap: 6px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.ft-comparison:empty { display: none; }
+.ft-comparison button { margin-top: 4px; }
 .ft-rule output { overflow-wrap: anywhere; }
 @media (max-width: 700px) {
   .ft-form:has(.ft-rule) { gap: 8px; }
