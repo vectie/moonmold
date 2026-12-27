@@ -98,7 +98,11 @@ fn Body::target(b : Body, key : Reference, target : Reference) -> Int32 raise {
     target != key else {
     fail("Choose another face on this part")
   }
-  b.catalog(key.occurrence).resolve(target)
+  let i = b.locate(key.occurrence, target)
+  guard i != b.locate(key.occurrence, key) else {
+    fail("Choose another face on this part")
+  }
+  i
 }
 
 ///|
@@ -128,20 +132,19 @@ pub fn Part::edit(
       fail("Check edge selection and size")
     }
     let b = p.body()
-    let names = b.catalog(key.occurrence)
     let indices = []
     for target in [key] + more {
       guard target.kind is Edge && target.occurrence == key.occurrence else {
         fail("Choose edges on the same part")
       }
-      let i = names.resolve(target)
+      let i = b.locate(key.occurrence, target)
       guard !indices.contains(i) else { fail("Edge already selected") }
       indices.push(i)
     }
     let round = op is Fillet(_, _)
     let step : EdgeSet = { tag, round, size, refs: [key] + more, }
     if p.form is Finished(_, base, jobs) &&
-      jobs.all(j => j.size == size && j.round == round) &&
+      jobs.all(j => (round || j.size == size) && j.round == round) &&
       indices.all(i => b.edges[i].curve is Line(_, _)) {
       let merged = jobs + [step]
       if base.group_blends(merged) is Some(result) {
@@ -157,10 +160,15 @@ pub fn Part::edit(
     fail("Choose a named face")
   }
   let b = p.body()
-  let i = b.catalog(key.occurrence).resolve(key)
+  let i = b.locate(key.occurrence, key)
   let d = b.datum(key.occurrence, key)
   if p.form is Finished(_, base, jobs) &&
-    base.body().catalog(key.occurrence).faces.contains(key) {
+    (try {
+      ignore(base.body().locate(key.occurrence, key))
+      true
+    } catch {
+      _ => false
+    }) {
     let change = match op {
       Offset(_) | Diameter(_) | Move(_) | Replace(_, _) => Some(op)
       Rotate(dir, a) | Draft(dir, a, _) if d.role is Planar => {

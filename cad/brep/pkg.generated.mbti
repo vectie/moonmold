@@ -34,6 +34,8 @@ pub struct Body {
   faces : Array[Face]
   shells : Array[Array[Int32]]
 }
+pub fn Body::bind(Self, String, Kind, Int32, hint? : @solid.Vec) -> Reference raise
+pub fn Body::binding(Self, String, Reference) -> (Int32, Bool) raise
 pub fn Body::bounds(Self) -> (@solid.Vec, @solid.Vec)
 pub fn Body::catalog(Self, String) -> Catalog
 pub fn Body::clearance(Self, Self) -> Clearance raise
@@ -41,6 +43,7 @@ pub fn Body::datum(Self, String, Reference) -> Datum raise
 pub fn Body::display(Self, density? : Int32) -> Display raise
 pub fn Body::face_hint(Self, Array[@solid.Vec]) -> Int32?
 pub fn Body::history(Self, Self, String) -> Array[Evolution]
+pub fn Body::locate(Self, String, Reference) -> Int32 raise
 pub fn Body::mesh(Self, density? : Int32) -> @solid.Mesh raise
 pub fn Body::next_boundary(Self, @solid.Vec, @solid.Vec) -> (Int32, Double) raise
 pub fn Body::project_face(Self, String, Reference, @solid.Frame) -> Array[Array[(Reference, Curve)]] raise
@@ -203,9 +206,11 @@ pub struct Reference {
   kind : Kind
   owners : Array[Array[String]]
   seams : Array[String]
+  witness : Witness?
 }
+pub fn Reference::plain(Self) -> Self
 
-#derive(Eq, @json.FromJson, @json.ToJson)
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
 pub(all) enum Role {
   Planar
   Cylindrical
@@ -232,6 +237,14 @@ pub(all) enum Surface {
 pub struct Use {
   edge : Int32
   forward : Bool
+}
+
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub struct Witness {
+  point : @solid.Vec
+  direction : @solid.Vec
+  role : Role
+  restricted : Bool
 }
 
 // Type aliases

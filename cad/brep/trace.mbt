@@ -104,6 +104,15 @@ fn Pair::fit(
 
 ///|
 fn Pair::approximate(pair : Pair, point : (Double) -> Vec) -> Curve raise {
+  fit_shared_curve(pair.a.patch.surface, pair.b.patch.surface, point)
+}
+
+///|
+fn fit_shared_curve(
+  first : Surface,
+  second : Surface,
+  point : (Double) -> Vec,
+) -> Curve raise {
   let poles = [point(0)]
   fn visit(
     a : Double,
@@ -121,8 +130,8 @@ fn Pair::approximate(pair : Pair, point : (Double) -> Vec) -> Curve raise {
     if [0.125, 0.25, 0.5, 0.75, 0.875].all(t => {
         let r = c.at(t)
         r.sub(point(a + (b - a) * t)).length() < EPS * 0.02 &&
-        pair.a.patch.surface.on(r) &&
-        pair.b.patch.surface.on(r)
+        first.on(r) &&
+        second.on(r)
       }) {
       poles.append([p, q, y])
       return

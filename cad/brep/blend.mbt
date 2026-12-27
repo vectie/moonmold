@@ -8,6 +8,7 @@ priv struct Blend {
   second : Vec
   inside : Double
   width : Double
+  size : Double
 }
 
 ///|
@@ -40,7 +41,7 @@ fn Body::rail(
   guard sine > EPS else { fail("Select a sharp edge") }
   let width = if round { radius * sine / (1 + dot) } else { radius }
   let inside = if first.cross(dir).dot(second) < 0 { 1.0 } else { -1.0 }
-  { name, dir, first, second, inside, width, }
+  { name, dir, first, second, inside, width, size: radius, }
 }
 
 ///|
@@ -61,6 +62,7 @@ fn Edge::away(e : Edge, vertex : Int32) -> Vec {
 fn Body::rail_points(
   b : Body,
   selected : Map[Int32, Blend],
+  mixed : Map[Int32, Junction],
 ) -> Map[(Int32, Int32, Int32), Vec] raise {
   let ends = Map([])
   for i, face in b.faces {
@@ -92,6 +94,10 @@ fn Body::rail_points(
         for e in [u.edge, w.edge] {
           let f = if selected.contains(e) { i } else { -1 }
           let k = (e, f, vtx)
+          if mixed.get(vtx) is Some(m) && (f == -1 || f != m.shared) {
+            ends[k] = if e == m.small { m.tip } else { m.end_point }
+            continue
+          }
           if ends.get(k) is Some(old) && !near(p, old) {
             fail("Incompatible edge setbacks")
           }
@@ -132,6 +138,7 @@ fn Body::blend_lines(
   size : Double,
   round : Bool,
   names? : Array[String],
+  sizes? : Array[Double],
 ) -> Body raise {
   let selected = Map([])
   let incident = Array::makei(b.vertices.length(), _ => [])
@@ -145,9 +152,35 @@ fn Body::blend_lines(
     } else {
       tag + "/edge/" + i.to_string()
     }
-    selected[k] = b.rail(b.edges[k], size, round, name)
+    selected[k] = b.rail(
+      b.edges[k],
+      if sizes is Some(values) {
+        values[i]
+      } else {
+        size
+      },
+      round,
+      name,
+    )
   }
-  let ends = b.rail_points(selected)
+  let mixed = Map([])
+  for vertex, row in incident {
+    let chosen = row.filter(k => selected.contains(k))
+    guard chosen is [a, ..] &&
+      chosen.any(k => selected[k].size != selected[a].size) else {
+      continue
+    }
+    guard round && row.length() == 3 && chosen is [x, y] else {
+      fail("Incompatible corner radii")
+    }
+    let (small, large) = if selected[x].size < selected[y].size {
+      (x, y)
+    } else {
+      (y, x)
+    }
+    mixed[vertex] = b.junction(vertex, small, large, selected)
+  }
+  let ends = b.rail_points(selected, mixed)
   fn line(k : Int32, face : Int32) -> Curve raise {
     let e = b.edges[k]
     let i = if selected.contains(k) { face } else { -1 }
@@ -169,6 +202,7 @@ fn Body::blend_lines(
   let caps = Map([])
   for k in indices {
     let r = selected[k]
+    let size = r.size
     let e = b.edges[k]
     let i = e.faces[0]
     let j = e.faces[1]
@@ -192,6 +226,19 @@ fn Body::blend_lines(
         _ => r.dir
       }
       let start = vertex == e.start
+      if mixed.get(vertex) is Some(m) {
+        let curves = if k == m.small { [m.trace] } else { [m.trace, m.arc] }
+        let path = if (i == m.shared) == start {
+          curves
+        } else {
+          curves.rev().map(c => c.reverse())
+        }
+        seams.push(path)
+        if k != m.small {
+          caps[vertex] = path.filter(c => c is Arc(_, _, _, _))[0].reverse()
+        }
+        continue
+      }
       let rim = r.cap(
         ends[(k, i, vertex)],
         ends[(k, j, vertex)],
@@ -200,7 +247,7 @@ fn Body::blend_lines(
         round,
       )
       let curve = if start { rim } else { rim.reverse() }
-      seams.push(curve)
+      seams.push([curve])
       if others.is_empty() {
         caps[vertex] = curve.reverse()
       } else if others.length() == 2 {
@@ -222,7 +269,7 @@ fn Body::blend_lines(
       sources: [r.name],
       surface,
       positive: !round || r.inside > 0,
-      loops: [[first.reverse(), seams[0], second, seams[1]]],
+      loops: [[first.reverse()] + seams[0] + [second] + seams[1]],
     })
   }
   for vertex, edges in corners {
@@ -243,7 +290,7 @@ fn Body::blend_lines(
         incident[vertex].all(k => selected[k].inside == sign) else {
         fail("Incompatible corner")
       }
-      Sphere(normal_frame(o, n), size)
+      Sphere(normal_frame(o, n), selected[incident[vertex][0]].size)
     } else {
       Plane(a, n)
     }
@@ -267,8 +314,12 @@ fn Body::blend_lines(
         let e = b.edges[u.edge]
         let vertex = if u.forward { e.end } else { e.start }
         if caps.get(vertex) is Some(cap) &&
-          !selected.contains(u.edge) &&
-          !selected.contains(wire[(j + 1) % wire.length()].edge) {
+          (if mixed.get(vertex) is Some(m) {
+            i == m.side
+          } else {
+            !selected.contains(u.edge) &&
+            !selected.contains(wire[(j + 1) % wire.length()].edge)
+          }) {
           curves.push(cap)
         }
       }
@@ -277,7 +328,51 @@ fn Body::blend_lines(
     out.push({ ..b.patch(face), loops, })
   }
   out.append(additions)
-  checked_patches(out)
+  let reason = try checked_patches(out) catch {
+    err => err
+  } noraise {
+    valid => return valid
+  }
+  // A rail entering an opening changes the cap's wire count.
+  // Re-intersect the through wall with the finished stock.
+  for k in indices {
+    let r = selected[k]
+    for i in b.edges[k].faces {
+      for w in b.faces[i].loops[1:] {
+        let rail = line(k, i)
+        let f = normal_frame(rail.at(0), b.plane_normal(i)).inverse()
+        let mut crosses = false
+        for u in w {
+          crossings(rail.placed(f), b.trim(u).placed(f), _ => crosses = true)
+        }
+        if crosses && r.inside > 0 {
+          let (filled, tool) = b.through_tool(i, w)
+          let mapped = indices.map(j => {
+            let c = b.edges[j].curve
+            guard filled.edges.search_by(e => {
+                c.same(e.curve) || c.same(e.curve.reverse())
+              })
+              is Some(index) else {
+              fail("Interrupted edge chain")
+            }
+            index
+          })
+          let stock = filled.blend_lines(
+            mapped,
+            tag,
+            size,
+            round,
+            names?,
+            sizes?,
+          )
+          let cut = spatial_boolean(stock, tool, Cut).body()
+          cut.validate()
+          return cut
+        }
+      }
+    }
+  }
+  raise reason
 }
 
 ///|
@@ -294,17 +389,27 @@ priv struct EdgeSet {
 fn Part::group_blends(base : Part, jobs : Array[EdgeSet]) -> Body? raise {
   let b = base.body()
   let names = []
+  let sizes = []
   let indices = []
-  let catalog = b.catalog(jobs[0].refs[0].occurrence)
   for job in jobs {
     for i, key in job.refs {
-      let idx = catalog.resolve(key) catch { _ => return None }
+      let idx = b.locate(key.occurrence, key) catch { _ => return None }
       guard b.edges[idx].curve is Line(_, _) && !indices.contains(idx) else {
         return None
       }
       indices.push(idx)
+      sizes.push(job.size)
       names.push(job.tag + "/edge/" + i.to_string())
     }
   }
-  Some(b.blend_lines(indices, jobs[0].tag, jobs[0].size, jobs[0].round, names~))
+  Some(
+    b.blend_lines(
+      indices,
+      jobs[0].tag,
+      jobs[0].size,
+      jobs[0].round,
+      names~,
+      sizes~,
+    ),
+  )
 }

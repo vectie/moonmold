@@ -1,7 +1,7 @@
 ///|
 /// Roles describe how the support frame is constructed. Retain the role
 /// with a reference to detect a producer that changed geometric type.
-#derive(Eq, FromJson, ToJson)
+#derive(Eq, Hash, FromJson, ToJson)
 pub(all) enum Role {
   Planar
   Cylindrical
@@ -78,8 +78,18 @@ pub fn Body::datum(
   occurrence : String,
   key : Reference,
 ) -> Datum raise {
-  let i = b.catalog(occurrence).resolve(key)
-  match key.kind {
+  let i = b.locate(occurrence, key)
+  b.datum_at(key.kind, i, source=key)
+}
+
+///|
+fn Body::datum_at(
+  b : Body,
+  kind : Kind,
+  i : Int32,
+  source? : Reference,
+) -> Datum raise {
+  match kind {
     Vertex =>
       {
         role: Point,
@@ -92,8 +102,24 @@ pub fn Body::datum(
       let edge = b.edges[i]
       // Orient tangent by use on the lexically first producer, never by
       // allocation order of the two half-edges.
-      let face = if b.faces[edge.faces[0]].sources.join("|") <
-        b.faces[edge.faces[1]].sources.join("|") {
+      // A subdivision suffix can change the ordering of two strings.
+      // Recover the original ordering when orienting a descendant.
+      fn label(j : Int32) {
+        let row = b.faces[j].sources
+        if source is Some(key) && key.witness is Some(_) {
+          for names in key.owners {
+            if names.any(k => {
+                row.any(s => {
+                  k == s || s.has_prefix(k + "#") || k.has_prefix(s + "#")
+                })
+              }) {
+              return names.join("|")
+            }
+          }
+        }
+        row.join("|")
+      }
+      let face = if label(edge.faces[0]) < label(edge.faces[1]) {
         edge.faces[0]
       } else {
         edge.faces[1]

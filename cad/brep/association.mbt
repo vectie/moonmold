@@ -66,7 +66,7 @@ pub fn Body::project_face(
 ) -> Array[Array[(Reference, Curve)]] raise {
   let catalog = b.catalog(occurrence)
   guard name.kind is Face else { fail("Choose a planar face") }
-  let f = b.faces[catalog.resolve(name)]
+  let f = b.faces[b.locate(occurrence, name)]
   guard f.surface is Plane(_, n) && n.dot(plane.z).abs() > EPS else {
     fail("Choose a face with a nonzero projected area")
   }
@@ -78,8 +78,13 @@ pub fn Body::project_face(
   for wire in f.loops {
     let row = []
     for u in wire {
-      let edge = catalog.edges[u.edge]
-      ignore(catalog.resolve(edge))
+      let edge = if name.witness is Some(_) {
+        b.bind(occurrence, Edge, u.edge)
+      } else {
+        let key = catalog.edges[u.edge]
+        ignore(catalog.resolve(key))
+        key
+      }
       let curve : Curve = match b.trim(u).placed(inverse) {
         Line(a, z) => Line(flat(a), flat(z))
         Arc(o, x, y, a) => {

@@ -74,3 +74,31 @@ test "edge corner exports analytic supports after a stock resize" {
     assert_eq(output, encode_step([part], [boundary_for(shape)]))
   }
 }
+
+///|
+test "repair mixed radius corner through compilation and STEP readback" {
+  let box = Form::Box(24, 15, 8)
+  let b = boundary_for(box)
+  fn edge(side : String) -> @brep.Reference raise {
+    let i = b.catalog("part").edges
+      .search_by(k => k.owners.contains(["~/top"]) && k.owners.contains([side]))
+      .unwrap()
+    b.bind("part", Edge, i)
+  }
+  let shape = Direct(
+    "narrow",
+    edge("~/right"),
+    Fillet(1, []),
+    Direct("wide", edge("~/front"), Fillet(3, []), box),
+  )
+  let step = exported([shape])
+  let after = decode_scene(import_step(step).stringify())
+  let body = boundary_for(after.objects[0].shape)
+  body.validate()
+  assert_true(
+    (body.properties().volume_mm3 - boundary_for(shape).properties().volume_mm3).abs() <
+    1.0e-6,
+  )
+  let old = compiled([shape], None)
+  same_outputs(compiled([shape], Some(old)), [shape])
+}

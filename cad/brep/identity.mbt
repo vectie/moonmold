@@ -16,6 +16,7 @@ pub struct Reference {
   kind : Kind
   owners : Array[Array[String]]
   seams : Array[String]
+  witness : Witness?
 }
 
 ///|
@@ -78,7 +79,7 @@ pub fn Body::catalog(b : Body, occurrence : String) -> Catalog {
   ) -> Reference {
     let owners = indices.map(i => b.faces[i].sources)
     owners.sort_by((a, b) => a.join("|").compare(b.join("|")))
-    { kind, occurrence, owners, seams, }
+    { kind, occurrence, owners, seams, witness: None, }
   }
   let faces = b.faces.mapi((i, _) => reference(Face, [i], []))
   let joined = Array::makei(b.vertices.length(), _ => [])
@@ -191,7 +192,7 @@ pub fn Catalog::resolve(c : Catalog, key : Reference) -> Int32 raise {
   }
   match c.matches(key) {
     [] => fail("Deleted or missing topology reference")
-    [i] if key == c.entries(key.kind)[i] => i
+    [i] if key.witness is None && key == c.entries(key.kind)[i] => i
     [_] => fail("Changed or merged topology reference. Rebind explicitly")
     _ => fail("Split or ambiguous topology reference. Rebind explicitly")
   }
