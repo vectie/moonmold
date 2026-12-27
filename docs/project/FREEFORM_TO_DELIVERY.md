@@ -89,9 +89,9 @@ The Gordon blend requires polynomial inputs with compatible crossing
 parameters. Generated caps must be planar. A folded or self-intersecting
 spine needs a separate global check. Sampled sweep refinement does
 not certify such a check. The workbench exposes scaled sections and
-spline sweeps. Independently sketched section families, explicit
-guides, seam continuity and networks remain native controls until
-they have dedicated editing and repair interactions.
+spline sweeps and rectangular 3 × 3 networks. Independently sketched
+section families, explicit guides, seam continuity and larger networks
+remain native controls.
 
 ### Replay evidence
 
@@ -101,6 +101,12 @@ The saved action retained 20° and the new scale. The manual
 case. [Stations](../../fixtures/geometry/stations.design.json) also
 ran on touch. The journal suite reopens both offline and exchanges
 their compiled bodies through STEP.
+
+The [network journal](../../fixtures/geometry/network.design.json)
+keeps a middle X ratio of 0.45. Desktop Chrome exercised centre
+dragging and a local Qwen suggestion changing X2 Y2 from 16 to 18 mm.
+The editor derives both crossing curves from the same height. The
+saved revision rebuilds offline without the language model.
 
 ## v32 thickness record
 
@@ -124,6 +130,11 @@ their compiled bodies through STEP.
    loft or sweep and closes the thickness along the end normals.
    The workbench's `Hollow` edit resolves the same finish from the
    selected occurrence. Its optional second pick follows repair.
+   For convex planar cells use `Openings(additional,d)` after the
+   first reference. Miter planar loft walls by their supporting
+   planes. Split and cancel shared rim intervals. For a single
+   transverse spline, continue the outermost spans by their blossoms
+   if the shifted planes would otherwise miss the chart.
 4. **Check.** The 10 × 8 mm ramp has volumes 160 and 200 mm³ under
    directional and normal thickness respectively. Test both signs,
    off-grid samples, curvature limits, tube volume after a radius edit,
@@ -140,15 +151,23 @@ in mm³. Trim errors measure the sampled distance to incident supports.
 | [Clipped crown, 0.5 mm](../../fixtures/kernel/crown-shell.scene.json) | 70.2093164274 | 70.2093164274 | 70.2093340620 | 3.73e-9 |
 | [Twisted grip, 1.5 mm](../../fixtures/kernel/sleeve.scene.json) | 11503.2709160835 | 11503.2709160835 | 11503.2709046870 | 2.80e-9 |
 
+Check all 62 nonempty proper face subsets of a box for both signs
+against independent box differences and mesh incidence. For the
+[three adjacent openings](../../fixtures/kernel/openings.scene.json)
+the remaining volume is 3200 − 19 × 15 × 9 = 635 mm³. Both readers
+return 635 mm³. For the [two-opening crown](../../fixtures/kernel/crown-open.scene.json)
+the original and reopened volumes are 63.9388527979 mm³. Open CASCADE
+returns 63.9388707034 mm³. Each STEP produced one valid root.
+
 ### Limits
 
 The clearance probes and fit residuals are sampled. They do not prove
-global separation. A single-opening curved shell requires a transverse
-chart covering the shifted boundary and planar limits. Outward offsets
-may need more surface beyond the original chart. Two-end sleeves
-require compatible, smooth wall joins. A sharp corner needs a miter
-or transition. Arbitrary opening sets, general support extensions and
-global self-intersection isolation remain open.
+global separation. The curved cell path requires a transverse chart
+and planar limits. Continuation can fail on a fold or a nonpositive
+weight. Two-end sleeves with curved walls require smooth wall joins.
+General intersections of several curved offset walls and global
+self-intersection isolation remain open. The workbench offers one
+opening or a pair of spline ends. Larger sets use the native contract.
 
 ## v33 composition record
 

@@ -53,6 +53,7 @@ fn Section::freeze(s : Section) -> Section {
     Rail(path) => Rail(path.copy())
     SmoothSweep(path, a, k) => SmoothSweep(path.copy(), a, k)
     SmoothLoft(stations) => SmoothLoft(stations.copy())
+    HeightGrid(h, u, w) => HeightGrid(h.copy(), u, w)
     other => other
   }
   {

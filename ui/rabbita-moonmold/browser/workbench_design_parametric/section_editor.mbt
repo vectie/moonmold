@@ -388,6 +388,8 @@ fn describe_geometry(block : V, raw : V) -> Unit {
         scale.to_string()
       SmoothLoft(stations) =>
         stations.length().to_string() + l(" sections", " 个截面")
+      HeightGrid(_, _, _) =>
+        l("3 sections · 3 guides", "3 个截面 · 3 条导线")
       Loft(h, _) => h.to_string() + " mm"
       Rib(h, w) => h.to_string() + " × " + w.to_string() + " mm"
     }

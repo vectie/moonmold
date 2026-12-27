@@ -14,6 +14,35 @@ fn Body::offset_cell(
   b : Body,
   open : Int32,
   distance : Double,
+  openings~ : Array[Int32] = [],
+) -> Array[Patch] raise {
+  let attempt = Ok(b.clip_offsets(open, distance, openings, 0)) catch {
+    err => Err(err)
+  }
+  match attempt {
+    Ok(rows) => rows
+    Err(original) => {
+      guard b.faces.any(f => f.surface is Spline(_)) else { raise original }
+      // Try local continuation only when the original chart did not
+      // close. Every attempt still checks normals, gaps and sewing.
+      for delta in [0.05, 0.15, 0.4] {
+        let result = b.clip_offsets(open, distance, openings, delta) catch {
+          _ => continue
+        }
+        return result
+      }
+      raise original
+    }
+  }
+}
+
+///|
+fn Body::clip_offsets(
+  b : Body,
+  open : Int32,
+  distance : Double,
+  openings : Array[Int32],
+  margin : Double,
 ) -> Array[Patch] raise {
   guard b.shells.length() == 1 && b.faces[open].loops is [_] else {
     fail("Select one simple opening on a single shell")
@@ -28,7 +57,11 @@ fn Body::offset_cell(
         guard b.vertices.all(x => x.sub(o).dot(n) <= EPS) else {
           fail("Expected bounding planes")
         }
-        let origin = if i == open { o } else { o.sub(n.scale(distance)) }
+        let origin = if i == open || openings.contains(i) {
+          o
+        } else {
+          o.sub(n.scale(distance))
+        }
         let patch = { ..p, surface: Plane(origin, n), positive: true, }
         let plane = LimitPlane::{ origin, n, patch, edges: [], }
         if i == open {
@@ -37,7 +70,8 @@ fn Body::offset_cell(
           planes.push(plane)
         }
       }
-      Spline(s) if curved is None && p.positive => {
+      Spline(source) if curved is None && p.positive => {
+        let s = if margin > 0 { source.extended(margin) } else { source }
         let net = s.normal_offset(-distance, distance.abs().min(1) * 0.001)
         check_gap([s], net, distance, distance.abs().min(1) * 0.001)
         for u in net.u.breaks() {

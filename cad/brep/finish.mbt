@@ -3,6 +3,7 @@
 pub(all) enum Finish {
   Shell(Double)
   ThroughShell(Reference, Double, Double)
+  Openings(Array[Reference], Double)
   VariableRound(Double, Double)
   RadiusLaw(Array[(Double, Double)])
 }
@@ -166,11 +167,26 @@ pub fn Part::finish(
   let body = p.body()
   let i = body.locate("part", key)
   let result : Part = match op {
+    Openings(others, d) => {
+      guard key.kind == Face && others.all(q => q.kind == Face) else {
+        fail("Select shell openings")
+      }
+      let ends = [i] + others.map(q => body.locate("part", q))
+      body.planar_shell(id, ends, d)
+    }
     ThroughShell(second, d, tol) => {
       guard key.kind == Face && second.kind == Face else {
         fail("Select two end faces")
       }
-      body.sleeve(id, i, body.locate("part", second), d, tol)
+      let last = body.locate("part", second)
+      if body.faces.filter(f => f.surface is Spline(_)).length() <= 1 &&
+        body.faces.all(f => f.surface is (Plane(_, _) | Spline(_))) {
+        body.planar_shell(id, [i, last], d)
+      } else if body.straight_supports() is Some(planar) {
+        planar.planar_shell(id, [i, last], d)
+      } else {
+        body.sleeve(id, i, last, d, tol)
+      }
     }
     Shell(d) => {
       guard key.kind == Face else { fail("Select a shell opening") }

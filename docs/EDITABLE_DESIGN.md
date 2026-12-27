@@ -209,6 +209,12 @@ offline without an AI service.
    X and Y are scale factors about the sketch origin. Z is the height
    in mm. Keep the first at zero and raise each successive section.
    Both operations preserve sketch curves and require zero outline offset.
+   For **Network pad**, draw an axis-aligned rectangle. Set the two
+   middle ratios between 0 and 1 and enter nine positive heights.
+   X increases to the right and Y increases upward. Drag the centre
+   vertically to reshape both crossing curves. Reopen the
+   [saved network](../fixtures/geometry/network.design.json) to try
+   a different height at X2 Y2.
    To propose one change using local Ollama, open the AI section,
    describe the change and choose **Suggest edit**. Check the numbers
    and the native preview before applying. Manual edits work offline.
@@ -1235,11 +1241,13 @@ before applying. Reopen **Edit profile** to move or resize the hole.
 In **Model → Pick geometry**, select the planar face to remove.
 Choose **Edit face → Shell** and enter **Wall thickness mm**.
 Positive values remove material inward. Negative values add material
-outward. For a smooth loft with two planar ends use **Open both ends**
+outward. For a spline loft with two planar ends use **Open both ends**
 and check the named second opening. Use **Preview solid → Apply revision**
 to keep the change. Reopen **Edit profile** to revise the wall.
 If an offset collapses, reduce the thickness or choose a different
 opening. See the [tested cases and limits](project/FREEFORM_TO_DELIVERY.md#v32-thickness-record).
+For additional named openings use the native
+[three-face example](../fixtures/kernel/openings.scene.json).
 
 ## Finish selected edges
 

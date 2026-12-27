@@ -54,6 +54,7 @@ fn ShapeOp::freeform(
   trims : Array[(String, Trim)],
 ) -> @brep.Construction raise {
   match op {
+    HeightGrid(h, u, w) => network_pad(trims, h, u, w)
     SmoothSweep(path, twist, scale) => {
       guard path.length() >= 2 &&
         path.length() <= 64 &&
@@ -131,6 +132,19 @@ fn ShapeOp::revise_freeform(op : ShapeOp, step : Instruction) -> ShapeOp raise {
     result
   }
   match (op, step.op, step.args) {
+    (HeightGrid(h, u, w), "height", [i, j, z]) if h.length() == 9 &&
+      i >= 1 &&
+      i <= 3 &&
+      i.floor() == i &&
+      j >= 1 &&
+      j <= 3 &&
+      j.floor() == j &&
+      z > 0 &&
+      z <= 10000 => {
+      let heights = h.copy()
+      heights[(j.to_int() - 1) * 3 + i.to_int() - 1] = z
+      HeightGrid(heights, u, w)
+    }
     (SmoothSweep(p, _, s), "twist", [a]) if a.abs() <= 360 =>
       SmoothSweep(p, a, s)
     (SmoothSweep(p, a, _), "end_scale", [k]) if k > 0 && k.is_finite() =>

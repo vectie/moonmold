@@ -1,6 +1,6 @@
 ///|
 /// Extract each directed Bezier span with the blossom of the original
-/// curve. Local endpoints may be trim points inside a knot interval.
+/// curve. Continue the terminal polynomial spans for outside limits.
 ///
 /// ```mbt check
 /// test {
@@ -19,8 +19,12 @@ pub fn Curve::spans(
   let start = a.min(b)
   let end = a.max(b)
   for k in p..<c.poles.length() {
-    let left = start.max(knots[k])
-    let right = end.min(knots[k + 1])
+    let left = if k == p { start } else { start.max(knots[k]) }
+    let right = if k + 1 == c.poles.length() {
+      end
+    } else {
+      end.min(knots[k + 1])
+    }
     if left >= right {
       continue
     }

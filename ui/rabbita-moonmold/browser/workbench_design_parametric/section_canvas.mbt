@@ -215,6 +215,38 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
     call_void(ctx, "setLineDash", [sequence([])])
   }
   set(ctx, "font", v("12px ui-monospace, monospace"))
+  if !e.tracing &&
+    s.form is HeightGrid(z, u, t) &&
+    z.length() == 9 &&
+    grid_marks(raw, u, t) is Some(points) {
+    let marks = points.map(q => e.position(q))
+    for (i, j) in [(1, 7), (3, 5)] {
+      line(marks[i].x, marks[i].y, marks[j].x, marks[j].y, "#68aeae")
+    }
+    for i, p in marks {
+      let middle = i == 4
+      if i % 2 == 1 || middle {
+        call_void(ctx, "beginPath", [])
+        call_void(ctx, "arc", [
+          v(p.x),
+          v(p.y),
+          v(if middle { 7 } else { 4 }),
+          v(0),
+          v(2.0 * @math.PI),
+        ])
+        set(ctx, "fillStyle", v(if middle { "#f9c578" } else { "#83d6c1" }))
+        call_void(ctx, "fill", [])
+      }
+      set(ctx, "fillStyle", v(if middle { "#f9c578" } else { "#c5e8e0" }))
+      let text = snap(z[i]).to_string()
+      let shift = if i % 3 == 2 {
+        -9.0 - text.length().to_double() * 7.3
+      } else {
+        10.0
+      }
+      call_void(ctx, "fillText", [v(text), v(p.x + shift), v(p.y + 19.0)])
+    }
+  }
   set(ctx, "fillStyle", v("#b4c7cd"))
   call_void(ctx, "fillText", [
     v(l("Grid ", "网格 ") + pitch.to_string() + " mm"),
@@ -365,6 +397,7 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
   let c = e.canvas
   let mut down = vec(0, 0, 0)
   let mut original = knot(1, 0, 0)
+  let mut height_drag : Section? = None
   set(
     c,
     "onpointerdown",
@@ -406,6 +439,15 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
         return
       }
       let raw = e.edit_points() catch { _ => return }
+      if e.current().form is HeightGrid(z, u, t) &&
+        z.length() == 9 &&
+        grid_marks(raw, u, t) is Some(points) &&
+        e.position(points[4]).minus(vec(x, y, 0)).norm() < 18 {
+        height_drag = Some(e.current())
+        down = vec(x, y, 0)
+        call_void(c, "setPointerCapture", [prop(event, "pointerId")])
+        return
+      }
       let mut best = 22.0
       let mut found = -1
       for i, pt in raw {
@@ -441,6 +483,22 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
         state.drag(e, event)
         return
       }
+      if height_drag is Some(start) && start.form is HeightGrid(z, u, t) {
+        let h = z.copy()
+        h[4] = snap(
+          (z[4] + (down.y - scalar(event, "offsetY")) / e.view.z).clamp(
+            min=0.01,
+            max=10000,
+          ),
+        )
+        e.g.layers[e.index] = {
+          ..start,
+          form: HeightGrid(h, u, t),
+          suggestion: None,
+        }
+        e.paint()
+        return
+      }
       if !e.dragging {
         return
       }
@@ -470,6 +528,11 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
     }),
   )
   fn finish() {
+    if height_drag is Some(_) {
+      height_drag = None
+      e.render()
+      return
+    }
     if e.surgery is Some(state) {
       state.dragging = None
       return
@@ -484,6 +547,11 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
     c,
     "onpointercancel",
     v(fn() {
+      if height_drag is Some(start) {
+        e.g.layers[e.index] = start
+        finish()
+        return
+      }
       if e.surgery is Some(state) && state.dragging is Some(start) {
         state.dragging = None
         e.g.layers[e.index] = start.layer

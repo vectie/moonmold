@@ -199,6 +199,7 @@ pub struct Face {
 pub(all) enum Finish {
   Shell(Double)
   ThroughShell(Reference, Double, Double)
+  Openings(Array[Reference], Double)
   VariableRound(Double, Double)
   RadiusLaw(Array[(Double, Double)])
 }

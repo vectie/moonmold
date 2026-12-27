@@ -7,6 +7,7 @@ priv enum ShapeOp {
   Rail(Array[V3])
   SmoothSweep(Array[V3], Double, Double)
   SmoothLoft(Array[V3])
+  HeightGrid(Array[Double], Double, Double)
   Loft(Double, Array[Knot])
   Rib(Double, Double)
 }
@@ -217,7 +218,7 @@ fn Section::solid(
       }
       feature(["Sweep", Json(profile), Json(path)])
     }
-    SmoothSweep(_, _, _) | SmoothLoft(_) => {
+    SmoothSweep(_, _, _) | SmoothLoft(_) | HeightGrid(_, _, _) => {
       guard s.offset == 0 else {
         fail("Set outline offset to zero for a spline feature")
       }
@@ -328,7 +329,11 @@ fn geometry_record(raw : V) -> Geometry raise {
   guard data == Json(g) &&
     g.layers.all(s => {
       s.suggestion is None ||
-      s.form is (Direct(_) | SmoothSweep(_, _, _) | SmoothLoft(_))
+      s.form
+      is (Direct(_)
+      | SmoothSweep(_, _, _)
+      | SmoothLoft(_)
+      | HeightGrid(_, _, _))
     }) &&
     g.kind == "geometry" &&
     g.layers.length() > 0 &&

@@ -1,0 +1,112 @@
+{
+  "schema": "moonmold.editable-design.v13",
+  "observations": [],
+  "chapters": [],
+  "source": "{\"schema\":\"moonmold.blank.v1\",\"units\":\"mm\"}",
+  "source_sha256": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+  "changes": [
+    {
+      "parent": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+      "actions": [
+        {
+          "kind": "geometry",
+          "id": "i1",
+          "create": true,
+          "next": 2,
+          "layers": [
+            {
+              "id": 1,
+              "anchor": "origin",
+              "shift": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "angles": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "cursor": 5,
+              "nodes": [
+                {
+                  "id": 1,
+                  "u": 0,
+                  "v": 0,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 2,
+                  "u": 48,
+                  "v": 0,
+                  "from_u": 1,
+                  "from_v": 1,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 3,
+                  "u": 0,
+                  "v": 30,
+                  "from_u": 2,
+                  "from_v": 2,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 4,
+                  "u": 0,
+                  "v": 0,
+                  "from_u": 1,
+                  "from_v": 3,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                }
+              ],
+              "suggestion": {
+                "request": "Set the height at X2 Y2 to 18 mm.",
+                "model": "qwen3:4b-instruct",
+                "step": {
+                  "op": "height",
+                  "args": [
+                    2,
+                    2,
+                    18
+                  ]
+                }
+              },
+              "offset": 0,
+              "form": [
+                "HeightGrid",
+                [
+                  6,
+                  9,
+                  6,
+                  9,
+                  18,
+                  9,
+                  6,
+                  9,
+                  6
+                ],
+                0.45,
+                0.5
+              ],
+              "combine": "New"
+            }
+          ]
+        }
+      ],
+      "digest": "bc26d922e8486f4a041741c032807f6fc02e4bb50163eed4890ca6f3f6c857fc"
+    }
+  ],
+  "head": "bc26d922e8486f4a041741c032807f6fc02e4bb50163eed4890ca6f3f6c857fc",
+  "construction_release": false
+}

@@ -187,7 +187,7 @@ async fn check_geometry(
   for
     name in [
       "solved", "rim", "hook", "rail", "blend", "rib", "boss", "intersection", "draft",
-      "spine", "stations",
+      "spine", "stations", "network",
     ] {
     wait(() => call(locate(page, "#wb-new-geometry"), "click", [])) |> ignore
     match name {
@@ -301,6 +301,47 @@ async fn check_geometry(
         fill(edit, "#3 Z", "64")
         shot(page, root + "/geometry-stations-edit")
       }
+      "network" => {
+        choose(edit, "Operation", "7")
+        let bounds = wait(() => call(locate(edit, "canvas"), "boundingBox", []))
+        let w = scalar(bounds, "width")
+        let h = scalar(bounds, "height")
+        let x = scalar(bounds, "x") + w / 2
+        let y = scalar(bounds, "y") + h / 2
+        let scale = ((w - 84) / 48).min((h - 84) / 30)
+        let mouse = prop(page, "mouse")
+        wait(() => call(mouse, "move", [v(x), v(y)])) |> ignore
+        wait(() => call(mouse, "down", [])) |> ignore
+        wait(() => call(mouse, "move", [v(x), v(y - 3 * scale)])) |> ignore
+        wait(() => call(mouse, "up", [])) |> ignore
+        let centre = call(edit, "getByLabel", [
+          v("X2 Y2"),
+          obj([("exact", v(true))]),
+        ])
+        let dragged = wait(() => call(centre, "inputValue", []))
+        assert_true((@host.number(dragged) - 17).abs() < 0.2)
+        fill(edit, "X2 Y2", "16")
+        fill(edit, "Middle X ratio", "0.45")
+        if text(global_value("process"), "env.MOONMOLD_FACE_AI") == "1" {
+          wait(() => {
+            call(
+              locate(edit, "summary:has-text('Ask AI to edit a crossing')"),
+              "click",
+              [],
+            )
+          })
+          |> ignore
+          fill(edit, "Describe one change", "Set the height at X2 Y2 to 18 mm.")
+          click(edit, "Suggest edit")
+          wait(() => {
+            call(locate(edit, ".direct-note"), "waitFor", [
+              obj([("timeout", v(70000))]),
+            ])
+          })
+          |> ignore
+        }
+        shot(page, root + "/geometry-network-edit")
+      }
       "blend" => {
         choose(edit, "Operation", "3")
         choose(edit, "Edit section", "1")
@@ -360,6 +401,18 @@ async fn check_geometry(
     )
     let vol = scalar(get(report, "objects.0"), "volume_mm3")
     assert_true(vol > 0)
+    if name == "network" {
+      let path = "changes.0.actions.0.layers.0.form"
+      assert_true(text(saved, path + ".0") == "HeightGrid")
+      let z = if text(global_value("process"), "env.MOONMOLD_FACE_AI") == "1" {
+        18.0
+      } else {
+        16.0
+      }
+      assert_true(scalar(get(saved, path + ".1"), "4") == z)
+      assert_true(scalar(get(saved, path), "2") == 0.45)
+      assert_true(text(report, "objects.0.geometry.kind") == "brep")
+    }
     if name == "stations" || name == "spine" {
       assert_true(
         text(saved, "changes.0.actions.0.layers.0.form.0") ==

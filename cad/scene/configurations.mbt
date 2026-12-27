@@ -82,6 +82,8 @@ fn Form::configured(form : Form, changes : Array[Override]) -> Form raise {
         }
         (Finish(k, r, Shell(_), stock), Thickness(d)) =>
           Finish(k, r, Shell(d), stock)
+        (Finish(k, r, Openings(picks, _), stock), Thickness(d)) =>
+          Finish(k, r, Openings(picks, d), stock)
         (Finish(k, r, ThroughShell(q, _, tol), stock), Thickness(d)) =>
           Finish(k, r, ThroughShell(q, d, tol), stock)
         (

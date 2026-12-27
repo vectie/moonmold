@@ -113,6 +113,12 @@ fn message(e : Error) -> String {
     s
   }
   let zh = match s {
+    "Draw an axis-aligned rectangle with four straight edges" =>
+      "请画一个与草图轴对齐的矩形，保留四条直边。"
+    "Keep each crossing above the datum and both middle stations between 0 and 1" =>
+      "请将每个交点设在基准面上方，两个中间站位均须在 0 与 1 之间。"
+    "Roof crosses datum" =>
+      "曲面穿过基准面，请减小相邻高度差。"
     "Invalid freeform suggestion" =>
       "建议与当前曲面操作不符，请检查序号和尺寸。"
     "Set outline offset to zero for a spline feature" =>

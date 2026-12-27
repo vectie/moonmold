@@ -7,6 +7,7 @@ fn shape_op_name(op : ShapeOp) -> String {
     Rail(_) => l("Sweep", "扫掠")
     SmoothSweep(_, _, _) => l("Spline sweep", "样条扫掠")
     SmoothLoft(_) => l("Multi-section loft", "多截面放样")
+    HeightGrid(_, _, _) => l("Network pad", "曲线网格凸台")
     Loft(_, _) => l("Loft", "放样")
     Rib(_, _) => l("Rib", "加强筋")
   }
@@ -485,6 +486,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
     Rib(10, 2),
     SmoothSweep([vec(0, 0, 0), vec(0, 0, 50), vec(8, 10, 100)], 0, 1),
     SmoothLoft([vec(1, 1, 0), vec(1.2, 1.1, 24), vec(0.8, 0.8, 48)]),
+    HeightGrid([6, 9, 6, 9, 14, 9, 6, 9, 6], 0.5, 0.5),
   ]
   let k = match s.form {
     Direct(_) => return
@@ -495,6 +497,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
     Rib(_, _) => 4
     SmoothSweep(_, _, _) => 5
     SmoothLoft(_) => 6
+    HeightGrid(_, _, _) => 7
   }
   let top = el(e.fields, "div", "", "ft-pair")
   if !s.has_regions() {
@@ -561,6 +564,54 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
   }
   match s.form {
     Direct(_) => return
+    HeightGrid(h, u, w) => {
+      section_num(pair, l("Middle X ratio", "中间 X 比例"), u, fn(n) {
+        if e.current().form is HeightGrid(z, _, y) {
+          change(HeightGrid(z, n, y))
+        }
+      })
+      section_num(pair, l("Middle Y ratio", "中间 Y 比例"), w, fn(n) {
+        if e.current().form is HeightGrid(z, x, _) {
+          change(HeightGrid(z, x, n))
+        }
+      })
+      el(
+        e.fields,
+        "small",
+        l(
+          "Drag the centre up or down, or enter heights in mm. X increases right, Y increases up.",
+          "上下拖动中心点，或输入高度（mm）。X 向右递增，Y 向上递增。",
+        ),
+        "",
+      )
+      |> ignore
+      for r in 0..<3 {
+        let row = el(e.fields, "div", "", "geo-three")
+        for col in 0..<3 {
+          let j = 2 - r
+          let index = j * 3 + col
+          let name = "X" + (col + 1).to_string() + " Y" + (j + 1).to_string()
+          section_num(row, name, h.get(index).unwrap_or(0), fn(n) {
+            if e.current().form is HeightGrid(z, x, y) && z.length() == 9 {
+              let updated = z.copy()
+              updated[index] = n
+              change(HeightGrid(updated, x, y))
+            }
+          })
+        }
+      }
+      e.edit_assistant(
+        "network",
+        l("Ask AI to edit a crossing", "让 AI 修改交点"),
+        l("Set X2 Y2 to 18 mm", "将 X2 Y2 的高度改为 18 mm"),
+        "/api/design/freeform",
+        "moonmold.freeform-plan.v1",
+        freeform_suggestion,
+      )
+      if s.offset == 0 {
+        return
+      }
+    }
     Prism(h, a) | Rib(h, a) => {
       if e.links().end is Blind && !s.driven(Depth) {
         section_num(pair, l("Height", "高度"), h, fn(n) {

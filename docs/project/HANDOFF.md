@@ -2,6 +2,12 @@
 
 ## Exact geometry
 
+- When adjacent shell openings share an edge, shifted rim segments
+  can overlap over only part of their length. Split at both sets of
+  endpoints and cancel opposed intervals before tracing the rim.
+  Opening five box faces leaves a plate. Its opposite opening has
+  no rim and must not generate a zero-area face.
+
 - On a nonuniform rational edge, split support checks and integration
   at the actual knots. Equal subdivisions can miss a short span. When
   projecting a detail, a bounding-box centre can lie in empty space on
