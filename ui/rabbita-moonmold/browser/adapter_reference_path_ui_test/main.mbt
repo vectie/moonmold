@@ -52,6 +52,10 @@ fn harness(t : V) -> V {
         obj([("workspaceRoot", dir)]),
       ])
     })
+    // The client and server share one event loop. A large layout can
+    // keep it busy past the idle lifetime of the previous connection.
+    // Use a fresh socket for each real request in this fixture.
+    put(server, "maxRequestsPerSocket", v(1)) |> ignore
     wait(() => {
       make(global_value("Promise"), [
         v(fn(resolve : V) -> V {
