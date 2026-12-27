@@ -1258,6 +1258,16 @@ opening. See the [tested cases and limits](project/FREEFORM_TO_DELIVERY.md#v32-t
 For additional named openings use the native
 [three-face example](../fixtures/kernel/openings.scene.json).
 
+To try a wall that crosses a curved seam, open
+[ridge.design.json](../fixtures/geometry/ridge.design.json).
+Select the part and open **Edit profile**. The last operation opens
+the shared bottom of two intersecting height grids. Change the wall
+from 0.5 to 0.75 mm, preview, apply and save the design. The two
+inner faces meet along a new curve. The bottom stays selected when
+you reopen the file. At 15 mm the opening closes. Reduce the value
+to restore the preview. See the
+[measurements and supported joins](project/FREEFORM_TO_DELIVERY.md#overlapping-offsets).
+
 ## Finish selected edges
 
 In **Model → Pick geometry → Edge**, choose an edge and **Finish edge**.

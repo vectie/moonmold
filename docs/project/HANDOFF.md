@@ -2,6 +2,16 @@
 
 ## Exact geometry
 
+- A split from bisection can land one floating-point step away from
+  a repeated spline knot. The tiny extra span can pass volume and
+  STEP export checks while its repeated UV samples break preview.
+  In `roof_split` use the shared knot when the two evaluated supports
+  agree with the root within tolerance. Keep the parent surfaces
+  under the trims so a later shell can move the ridge. Check both
+  mesh densities and the editable [ridge](../../fixtures/geometry/ridge.design.json)
+  before changing this path. Dropping samples on only one side of
+  the seam can open the mesh.
+
 - Changes in `cad/brep` alone can stale the editor and its generated
   test bundle. The folded-chart change affected both
   `ui/workbench/design/parametric.mjs` and

@@ -3,6 +3,40 @@ fn register_feature_test() -> Unit {
   let doc = prop(api_bindings, "dependency_3")
   let objects = prop(api_bindings, "dependency_4")
   let check = @host.get(api_bindings, "dependency_1.default")
+  invoke(@host.get(api_bindings, "dependency_0.default"), [
+    v(
+      "an intersected roof shell keeps its opening through an offline thickness revision",
+    ),
+    v(fn() -> V {
+      promise(() => {
+        let file = wait(() => {
+          call(prop(api_bindings, "dependency_2"), "readFile", [
+            v("fixtures/geometry/ridge.design.json"),
+            v("utf8"),
+          ])
+        })
+        let initial = wait(() => invoke(prop(doc, "openDesign"), [file]))
+        let action = invoke(global_value("structuredClone"), [
+          @host.get(initial, "log.changes.0.actions.0"),
+        ])
+        let before = @host.text(action, "layers.2.anchor")
+        put(action, "create", v(false)) |> ignore
+        put(@host.get(action, "layers.2.form.1"), "1", v(0.75)) |> ignore
+        let next = wait(() => invoke(step.val, [initial, action]))
+        let raw = call(global_value("JSON"), "stringify", [prop(next, "log")])
+        let replay = wait(() => invoke(prop(doc, "openDesign"), [raw]))
+        let last = @host.get(replay, "log.changes.1.actions.0.layers.2")
+        assert_true(
+          @host.text(last, "anchor") == before &&
+          before.contains("g1/bottom") &&
+          before.contains("g2/bottom"),
+        )
+        assert_true(@host.scalar(@host.get(last, "form.1"), "1") == 0.75)
+        undef()
+      })
+    }),
+  ])
+  |> ignore
   fn open(log : V) -> V {
     invoke(prop(doc, "openDesign"), [
       call(global_value("JSON"), "stringify", [log]),

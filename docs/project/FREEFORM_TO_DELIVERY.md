@@ -58,7 +58,7 @@ Three other differences guide the ordering.
   reports 20,561 edits across 8,325 designs against a separate
   application. The authors report 19,888 matches and 57 differences
   without a warning. These are their results across two builds.
-  Our sixteen-scene exchange set, three external AP203 inputs and
+  Our eighteen-scene exchange set, three external AP203 inputs and
   84 controlled section edits address narrower questions. Add
   independent multi-step revisions, including failures, before
   drawing a general conclusion from successful transfers.
@@ -75,7 +75,7 @@ Three other differences guide the ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. Paired checks cover local folds, crossing walls, cap penetration and two folded projections with a near miss. | Retrim overlapping curved offsets. Carry the two-chart sections through a closed Boolean, a dimension change and independent readback. |
+| 1 | Preserve a valid solid on edit. Paired checks cover local folds, crossing walls, cap penetration, closed Booleans on two folded projections and retrimming intersecting offset roofs. | Resolve offset junctions with mixed convex and concave joins. Check a grazing contact and a small isolated loop through a dimension change. |
 | 2 | Keep design intent editable. Workbench users can move network heights, edit scaled sections and revise a curved path. The native kernel also accepts independent profiles, guides and matched seams. | Let a user select distinct sketch profiles, edit a guide, inspect the seam continuity and repair a removed reference through the same preview as an AI proposal. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
@@ -361,18 +361,21 @@ The clearance probes and fit residuals are sampled. They do not prove
 global separation. The curved cell path requires a transverse chart
 and planar limits. Continuation can fail on a fold or a nonpositive
 weight. Two-end sleeves with curved walls require smooth wall joins.
-General intersections of several curved offset walls and global
-self-intersection isolation remain open. The workbench offers one
+The multi-roof solver needs a common transverse direction and a
+consistent choice of upper or lower envelope. Mixed convex and concave
+ridges, tangent joins, overhangs and global self-intersection
+isolation remain open. The workbench offers one
 opening or a pair of spline ends. Larger sets use the native contract.
 
-### Next gate for overlapping offsets
+### Overlapping offsets
 
 Use two curved roofs over a 2 × 8 mm base centred on x = 0,
 open at z = 0. Each roof is the upper half of a radius 5 cylinder
 parallel to Y, with its centre at x = ±3 and z = 4. Retain the
-lower of the two roofs. Represent both with rational patches
-extending past the ridge. This example is proposed, pending kernel
-support. It has a known answer independent of a tessellator.
+lower of the two roofs in the [native example](../../fixtures/kernel/ridge.scene.json).
+The rational supports extend past the ridge. The
+[regression tests](../../cad/scene/ridge_wbtest.mbt) also exercise the
+upper envelope, a closed intersection and three incident supports.
 
 1. Intersect the unshifted patches and clip to the four vertical
    planes. The shared ridge runs at x = 0, z = 8. Verify one shell
@@ -385,10 +388,60 @@ support. It has a known answer independent of a tessellator.
    `(8−2d) [8(1−d) + 2 ∫₃^(4−d) √((5−d)²−t²) dt]`.
    It gives 120.758821842 mm³ for the original, 49.738043488 mm³
    at +0.5 mm and 215.420108780 mm³ at −0.5 mm. The shell volumes
-   should be the absolute differences, within the measured offset
-   fitting error. At +1 mm the opening collapses and must be refused.
+   are the absolute differences. For the upper envelope replace the
+   integral limits by 2+d and 3. At +0.99 mm the remaining opening
+   measures 0.02 × 6.02 mm. At +1 mm the operation reports collapse.
 4. Restore +0.5 mm after the failure, then reopen the STEP and
    independently verify volume, the opening loop and ridge incidence.
+
+The [graph Boolean](../../cad/brep/graph_boolean.mbt) preserves
+the parent supports and a single planar opening when a common knot
+line splits the roofs. The [offset solver](../../cad/brep/offset_cell.mbt)
+uses the first incident face's edge orientation and the two outward
+normals to recover which envelope was retained. Normalize reversed
+supports before computing the offsets. Split their intersections
+against all other limits. Use each retained ridge twice with opposite
+orientations, and its endpoints as trim events for the planar walls.
+Recheck the trimmed source faces and edges at quarter points on
+the new trims and at retained points of a 7 × 7 grid. The fit target
+for multiple supports is 0.0001 × min(1, |d|) mm.
+
+| Envelope | Wall d (mm) | Integral (mm³) | MoonMold (mm³) | Open CASCADE (mm³) |
+| --- | ---: | ---: | ---: | ---: |
+| Lower | +0.5 | 71.020778354 | 71.020836928 | 71.020836928 |
+| Lower | −0.5 | 94.661286938 | 94.660569344 | 94.660569344 |
+| Upper | +0.5 | 80.174749161 | 80.174798508 | 80.174798508 |
+| Upper | −0.5 | 109.819781864 | 109.819679476 | 109.819679476 |
+
+The largest observed difference from the ideal shell is 0.000718 mm³.
+Readback tests measure transfer of the fitted geometry separately.
+Each of thirteen STEP files gave one valid Open CASCADE 7.4 root.
+Eight vary operand order, sign and envelope. Three combine a dome
+and a spline cap on an interior loop. Two start from three planar
+spline faces meeting above a triangular opening. The independent
+volume differences were below 1.3e−8 mm³. Reopening all thirteen
+AP214 rewrites in MoonMold gave differences below 4e−11 mm³ and
+zero open, nonmanifold or misoriented mesh edges.
+
+The [editable example](../../fixtures/geometry/ridge.design.json)
+uses two 48 × 30 mm height grids. Change the wall from 0.5 to
+0.75 mm, then save and reopen. The workbench test compares a manual
+operation with a typed proposal and checks recovery without losing
+the last accepted shape. The intersection runs exactly along a
+repeated knot. A split just beside that knot produced a sliver that
+passed integration but failed tessellation. Check the positions on
+both supports before using the knot as the split parameter.
+
+| Wall (mm) | Boundary volume (mm³) | Open CASCADE (mm³) | Preview triangles |
+| ---: | ---: | ---: | ---: |
+| 0.50 | 1243.391497988 | 1243.391497828 | 7140 |
+| 0.75 | 1833.440031951 | 1833.440031795 | 7128 |
+
+Both previews used zero numerical loop closures. Each STEP produced
+one valid independent root. Reopening each original and each external
+rewrite gave a closed mesh and a boundary volume within 3e−10 mm³
+of its source. These measurements cover the two height grids
+separately from the circular reference case above.
 
 ## v33 composition record
 
@@ -433,6 +486,31 @@ remain open.
   cubic extrusions and spline patches. Apply the same test when
   measuring irreducible boundary sagitta. Integrate area and volume
   using first derivatives only.
+
+### Closed solids with folded projections
+
+The [lens scene](../../fixtures/kernel/lens.scene.json) closes each
+270° unit arc with a chord, then lofts the profiles over 4 mm. The
+two axes overlap for 3 mm. The chords point away from the overlap.
+The [revision test](../../cad/scene/folded_wbtest.mbt) increases
+centre distance d from 1.2 to 1.6 mm. Check the following for common
+volume, cut and union at both distances.
+
+1. Each result has a single closed shell. Both trim branches retain
+   the two named walls. Their midpoints lie at
+   `(−d/2, 2.5, ±√(1−d²/4))`. No temporary chart seam survives.
+2. Reuse the unplaced producers. Compare every rebuilt boundary
+   with a cold compile of the three revised forms.
+3. Each blank has volume `V = 3π + 2`. The lens has volume
+   `L = 3 (2 acos(d/2) − d √(1−d²/4))`. Compare the results with
+   L, V−L and 2V−L. The lens shrinks from 2.683771308 to
+   0.981006653 mm³. The largest observed error across all six
+   volumes was below 2.7e−8 mm³.
+4. Export each result separately. All six STEP files gave one valid
+   Open CASCADE root apiece. Independent volumes agreed within
+   2.7e−8 mm³. MoonMold reopened the originals and the six external
+   AP214 rewrites with closed, consistently oriented meshes and
+   volume differences below 1.3e−10 mm³.
 
 ### Radius profiles
 
@@ -598,7 +676,7 @@ volume with BRepGProp and write it again with STEPControl in AsIs
 mode. Use `import-step` on the resulting AP214 files. Compare object
 counts and volumes summed per scene.
 
-All 16 scenes (21 objects) produced a valid root and reopened with
+All 18 scenes (23 objects) produced a valid root and reopened with
 the original object count. Maximum absolute volume differences
 against the source, in mm³, were as follows.
 

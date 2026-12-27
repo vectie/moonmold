@@ -35,3 +35,59 @@ test "network pad edits a shared crossing and keeps an exact rectangular datum" 
     )
   }
 }
+
+///|
+test "intersected network pads share a shell opening across manual and proposed edits" {
+  let a = {
+    ..new_section(1, New),
+    form: HeightGrid([6, 9, 12, 7, 10, 13, 6, 9, 12], 0.5, 0.5),
+  }
+  let b = {
+    ..new_section(2, Common),
+    form: HeightGrid([12, 9, 6, 13, 10, 7, 12, 9, 6], 0.5, 0.5),
+  }
+  let stock = compile_geometry(geom_fixture([a, b]), None, None).0
+  let body = @scene.boundary(stock)
+  let i = body.faces.search_by(f => f.sources.contains("g1/bottom")).unwrap()
+  let key = Support::{ reference: body.bind("i1", Face, i), role: Planar, }.key()
+  let section = direct_layer(3, key, Hollow(1, None))
+  let edit = face_suggestion(section, "Use 0.5 mm walls", {
+    "schema": "moonmold.face-plan.v1",
+    "model": "qwen3:4b-instruct",
+    "plan": { "steps": [{ "op": "shell", "args": [0.5] }] },
+  })
+  let g = geom_fixture([a, b, edit])
+  let session = SectionCompiler::new()
+  let cold = compile_geometry(
+      geometry_record(native(Json(g))),
+      None,
+      None,
+      session~,
+    ).0
+  let shell = @scene.boundary(cold)
+  let volume = shell.properties().volume_mm3
+  // The ridge coincides with a repeated knot in both networks.
+  for density in [12, 48] {
+    let mesh = shell.mesh(density~).topology()
+    assert_eq(
+      mesh.boundary_edges + mesh.nonmanifold_edges + mesh.orientation_errors,
+      0,
+    )
+  }
+  assert_true(volume > 0 && volume < body.properties().volume_mm3)
+  g.layers[2] = direct_layer(3, key, Hollow(0.5, None))
+  assert_eq(cold, compile_geometry(g, None, None, session~).0)
+  let before = session.values[3].shape
+  g.layers[2] = direct_layer(3, key, Hollow(15, None))
+  assert_true(
+    try {
+      ignore(compile_geometry(g, None, None, session~))
+      false
+    } catch {
+      _ => true
+    },
+  )
+  assert_eq(before, session.values[3].shape)
+  g.layers[2] = edit
+  assert_eq(cold, compile_geometry(g, None, None, session~).0)
+}

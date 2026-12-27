@@ -27,6 +27,13 @@ test "sweep recovery preserves the failing station or pair of spans" {
 ///|
 test "wall recovery names the section edge, pair or cap after a producer path" {
   let cases = [
+    ("Offset collapses the opening. Reduce wall thickness", "减小壁厚"),
+    ("Offset meets another roof. Reduce wall thickness", "相邻曲面"),
+    ("Mixed inside and outside roof seams", "分开抽壳"),
+    ("Choose an opening opposite the freeform face", "开口"),
+    ("Extend the offset surfaces to their common ridge", "交线"),
+    ("Tangent offset surfaces", "相切"),
+    ("Expected adjacent freeform roofs", "相邻曲面"),
     (
       "Wall clearance unresolved on profile edge 4. Check section alignment and curve handles",
       "第 4 条边",

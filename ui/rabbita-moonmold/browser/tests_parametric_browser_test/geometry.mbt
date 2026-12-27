@@ -5,6 +5,7 @@ async fn check_geometry(
   url : String,
   small : Bool,
 ) -> Unit {
+  check_ridge(page, root, url, small)
   wait(() => call(page, "goto", [v(url)])) |> ignore
   let studio = locate(page, "dialog.design:not(.ft)")
   let edit = locate(page, "dialog.geo")
@@ -450,4 +451,54 @@ async fn check_geometry(
     wait(() => call(studio, "waitFor", [obj([("state", v("detached"))])]))
     |> ignore
   }
+}
+
+///|
+async fn check_ridge(
+  page : V,
+  root : String,
+  url : String,
+  small : Bool,
+) -> Unit {
+  wait(() => call(page, "goto", [v(url)])) |> ignore
+  let studio = locate(page, "dialog.design:not(.ft)")
+  let edit = locate(page, "dialog.geo")
+  let input = locate(page, "#layout-file")
+  wait(() => {
+    call(input, "setInputFiles", [v("fixtures/geometry/ridge.design.json")])
+  })
+  |> ignore
+  wait(() => call(locate(studio, "[data-instance=i1]"), "click", [])) |> ignore
+  click(studio, if small { "编辑轮廓" } else { "Edit profile" })
+  let label = if small { "壁厚 mm" } else { "Wall thickness mm" }
+  let prefix = root + (if small { "/ridge-touch" } else { "/ridge" })
+  fill(edit, label, "15")
+  ready(locate(edit, "button.primary:disabled"))
+  ready(
+    locate(
+      edit,
+      if small {
+        "[role=status]:has-text('减小壁厚')"
+      } else {
+        "[role=status]:has-text('Reduce wall thickness')"
+      },
+    ),
+  )
+  shot(page, prefix + "-collapsed")
+  fill(edit, label, "0.75")
+  ready(locate(edit, "button.primary:enabled"))
+  shot(page, prefix + "-edit")
+  click(edit, if small { "预览实体" } else { "Preview solid" })
+  click(studio, if small { "应用修订" } else { "Apply revision" })
+  let revised = download(
+    page,
+    studio,
+    if small {
+      "保存设计"
+    } else {
+      "Save design"
+    },
+    prefix + ".design.json",
+  )
+  assert_true(text(revised, "changes.1.actions.0.layers.2.form.1.1") == "0.75")
 }

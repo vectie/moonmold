@@ -149,7 +149,20 @@ fn roof_split(
       hi = mid
     }
   }
-  let t = (lo + hi) / 2
+  // Bisection can land one ulp beside a repeated knot. Splitting
+  // there creates an extra span with coincident display samples.
+  let root = (lo + hi) / 2
+  let mut t = root
+  for knot in x.u.breaks() {
+    if knot > 0 &&
+      knot < 1 &&
+      (knot - root).abs() < 1.0e-13 &&
+      near(x.at(knot, 0.5).point, x.at(root, 0.5).point) &&
+      near(y.at(knot, 0.5).point, y.at(root, 0.5).point) {
+      t = knot
+      break
+    }
+  }
   let seam = x.iso(t)
   let other = y.iso(t)
   for i, p in seam.poles {
@@ -199,14 +212,19 @@ fn graph_boolean(left : Body, right : Body, op : Boolean) -> Part raise {
     return trim_roofs(a, b, op, true)
   }
   let patches = []
+  let rim = []
   for k, cell in cells {
     let (x, y, sign) = cell
     if op == Cut && sign < 0 {
       continue
     }
-    let high = if (op == Common) == (sign < 0) { x } else { y }
+    let left_high = (op == Common) == (sign < 0)
+    let high = if left_high { x } else { y }
     let upper = spline_wire(high.net)
-    patches.push(high.cap(upper, true))
+    // Keep the parent support under each trim so subsequent offsets
+    // can reach the revised ridge on either side of this split.
+    let support = if op == Cut { high } else if left_high { a } else { b }
+    patches.push(support.cap(upper, true))
     let lower = if op == Cut {
       let wire = spline_wire(y.net)
       patches.push(y.cap(wire, false))
@@ -218,11 +236,13 @@ fn graph_boolean(left : Body, right : Body, op : Boolean) -> Part raise {
       })
       let base = station_face(x.base[0], floor, v(0, 0, -1))
       let wire = base.loops[0]
-      patches.push({
-        ..base,
-        loops: [wire.rev().map(c => c.reverse())],
-        sources: x.base + y.base,
-      })
+      if cells.length() == 1 {
+        patches.push({
+          ..base,
+          loops: [wire.rev().map(c => c.reverse())],
+          sources: x.base + y.base,
+        })
+      }
       wire
     }
     for j in 0..<4 {
@@ -242,8 +262,21 @@ fn graph_boolean(left : Body, right : Body, op : Boolean) -> Part raise {
         continue
       }
       let owners = if op == Cut { x.sides[j] } else { x.sides[j] + y.sides[j] }
+      if cells.length() > 1 && op != Cut {
+        rim.push(lower[j].reverse())
+      }
       patches.push(curtain(lower[j], upper[j], owners))
     }
+  }
+  // The split belongs to the roofs. The datum remains one pick.
+  if !rim.is_empty() {
+    let base : Patch = {
+      surface: Plane(rim[0].at(0), v(0, 0, -1)),
+      positive: true,
+      sources: a.base + b.base,
+      loops: [rim],
+    }
+    patches.append(base.domain().islands(rim, true))
   }
   let body = stitch(patches)
   body.validate()

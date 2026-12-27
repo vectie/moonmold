@@ -110,6 +110,37 @@ fn sweep_recovery(s : String) -> String? {
 
 ///|
 fn wall_recovery(s : String) -> String? {
+  if s.contains("Offset collapses the opening") {
+    return Some("当前壁厚会封住开口。请减小壁厚。")
+  }
+  if s.contains("Offset meets another roof.") ||
+    s.contains("Offset meets a roof edge.") {
+    return Some("偏移面与相邻曲面或边相碰。请减小壁厚。")
+  }
+  if s.contains("Mixed inside and outside roof seams") {
+    return Some(
+      "相邻曲面同时有内凹和外凸接缝。请分开抽壳。",
+    )
+  }
+  if s.contains("Choose an opening opposite the freeform face") {
+    return Some("请选择与曲面相对的平面作为开口。")
+  }
+  if s.contains("Extend the offset surfaces to their common ridge") ||
+    s.contains("Offset surface misses the retained walls") {
+    return Some(
+      "偏移面没有覆盖所需的交线。请减小壁厚或扩大曲面范围。",
+    )
+  }
+  if s.contains("Expected a transverse roof seam") ||
+    s.contains("Tangent offset surfaces") {
+    return Some(
+      "两张曲面在接缝处相切。请调整曲面或壁厚，使两面相交。",
+    )
+  }
+  if s.contains("Expected adjacent freeform roofs") ||
+    s.contains("Expected transverse freeform supports and bounding planes") {
+    return Some("请选择由相邻曲面和平面侧壁围成的实体。")
+  }
   if s.contains("Wall rails disagree.") {
     return Some(
       "相邻侧壁的接缝参数不一致。请统一截面权重或指定共用导线。",
