@@ -225,6 +225,8 @@ fn message(e : Error) -> String {
     s
   }
   let zh = match s {
+    "Select two opposite edges of the same face" =>
+      "请选择同一曲面的两条对边"
     "Matching would detach a neighbouring spline face" =>
       "匹配会使相邻样条面分离，请更换参考面"
     "Choose G0, G1 or G2 and a positive tangent scale" =>

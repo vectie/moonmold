@@ -18,18 +18,24 @@ fn face_instruction(
   current : @brep.Edit,
 ) -> @brep.Edit raise {
   let plane = role is Planar
+  fn valid(k : Double, r : Double) -> Bool {
+    ((k == 0 && r == 1) || k == 1 || k == 2) && r > 0 && r.is_finite()
+  }
   let axis = if step.op.has_suffix("_v") {
     @solid.v(0, 1, 0)
   } else {
     @solid.v(1, 0, 0)
   }
   match (step.op, step.args) {
+    ("match_band", [k, r, h, t]) if role is Swept &&
+      current is MatchBand(a, _, _, b, _, _) &&
+      valid(k, r) &&
+      valid(h, t) => MatchBand(a, k.to_int(), r, b, h.to_int(), t)
     ("match_surface", [k, r]) if role is Swept &&
       current is MatchFace(other, _, _) &&
-      ((k == 0 && r == 1) || k == 1 || k == 2) &&
-      r > 0 &&
-      r.is_finite() => MatchFace(other, k.to_int(), r)
-    (_, _) if current is MatchFace(_, _, _) => fail("Invalid face suggestion")
+      valid(k, r) => MatchFace(other, k.to_int(), r)
+    (_, _) if current is (MatchFace(_, _, _) | MatchBand(_, _, _, _, _, _)) =>
+      fail("Invalid face suggestion")
     ("vary_radius", [a, m, b]) if current
       is (VaryRadius(_, _, _) | Fillet(_, []) | Chamfer(_, [])) =>
       VaryRadius(a, m, b)
@@ -129,6 +135,8 @@ fn SectionEditor::face_assistant(
   let edge = key.reference.kind is Edge
   let surface = if edge {
     "edge"
+  } else if edit is MatchBand(_, _, _, _, _, _) {
+    "band"
   } else if edit is MatchFace(_, _, _) {
     "seam"
   } else if key.role is Cylindrical {
@@ -147,6 +155,10 @@ fn SectionEditor::face_assistant(
     },
     if edge {
       l("Fillet with a 2 mm radius", "添加半径 2 mm 的圆角")
+    } else if edit is MatchBand(_, _, _, _, _, _) {
+      l(
+        "Blend G2 to G2 with scales 0.8 and 1", "两端 G2 过渡，切向比例分别为 0.8 和 1",
+      )
     } else if edit is MatchFace(_, _, _) {
       l(
         "Match G2 with tangent scale 0.8", "匹配 G2 曲率，切向比例 0.8",

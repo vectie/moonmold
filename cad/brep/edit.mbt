@@ -13,6 +13,7 @@ pub(all) enum Edit {
   Draft(Vec, Double, Double)
   Replace(Reference, Double)
   MatchFace(Reference, Int32, Double)
+  MatchBand(Reference, Int32, Double, Reference, Int32, Double)
   Heal
   Divide(Vec, Double)
   Merge(Reference)
@@ -67,6 +68,8 @@ pub fn Edit::for_part(op : Edit, key : Reference) -> (Reference, Edit) raise {
       Merge(other) => Merge(local_face(other))
       MatchFace(other, order, ratio) =>
         MatchFace(local_face(other), order, ratio)
+      MatchBand(a, k, r, b, l, t) =>
+        MatchBand(local_face(a), k, r, local_face(b), l, t)
       Replace(other, h) => Replace(local_face(other), h)
       _ => op
     },
@@ -193,8 +196,12 @@ pub fn Part::edit(
       _ => false
     }) {
     let change = match op {
-      Offset(_) | Diameter(_) | Move(_) | Replace(_, _) | MatchFace(_, _, _) =>
-        Some(op)
+      Offset(_)
+      | Diameter(_)
+      | Move(_)
+      | Replace(_, _)
+      | MatchFace(_, _, _)
+      | MatchBand(_, _, _, _, _, _) => Some(op)
       Rotate(dir, a) | Draft(dir, a, _) if d.role is Planar => {
         let origin = base.body().datum(key.occurrence, key).frame.origin
         let axis = in_plane(d.frame, dir)
@@ -249,6 +256,8 @@ pub fn Part::edit(
     Heal => b.remove_island(i, None)
     MatchFace(other, order, ratio) =>
       b.match_face(i, b.target(key, other), order, ratio)
+    MatchBand(a, k, r, c, l, t) =>
+      b.match_face(i, b.target(key, a), k, r, opposite=(b.target(key, c), l, t))
     Move(v) => {
       guard v.length() > EPS && v.length() <= 10000 else {
         fail("Check face displacement")

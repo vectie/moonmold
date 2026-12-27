@@ -161,10 +161,26 @@ fn Body::match_face(
   j : Int32,
   order : Int32,
   ratio : Double,
+  opposite? : (Int32, Int32, Double),
 ) -> Body raise {
   let pair = b.shared_boundary(i, j)
   let (a, r, flip) = pair
-  let net = a.net.match_boundary(a.side, r.net, r.side, flip, order, ratio)
+  let net = if opposite is Some((h, k, t)) {
+    let (f, q, rev) = b.shared_boundary(i, h)
+    guard (a.side, f.side) is ((U0, U1) | (U1, U0) | (V0, V1) | (V1, V0)) else {
+      fail("Select two opposite edges of the same face")
+    }
+    r.net
+    .bridge({ side: r.side, reversed: flip, order, scale: ratio, }, q.net, {
+      side: q.side,
+      reversed: rev,
+      order: k,
+      scale: t,
+    })
+    .from_start(a.side)
+  } else {
+    a.net.match_boundary(a.side, r.net, r.side, flip, order, ratio)
+  }
   check_seam_pair(net, pair)
   let patches = b.patches()
   let wire = spline_wire(net)

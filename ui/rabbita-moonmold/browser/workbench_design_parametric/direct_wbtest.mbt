@@ -225,3 +225,31 @@ test "seam proposals can only change the continuity and scale of the chosen pair
     },
   )
 }
+
+///|
+test "bridge proposals preserve opposite references and require both conditions" {
+  let faces = @brep.block("stock", 10, 8, 4).body().catalog("i1").faces
+  let old : @brep.Edit = MatchBand(faces[0], 1, 1, faces[1], 1, 1)
+  let step : Instruction = { op: "match_band", args: [2, 0.8, 1, 0.95], }
+  let edited = face_instruction(step, Swept, old)
+  assert_true(edited == MatchBand(faces[0], 2, 0.8, faces[1], 1, 0.95))
+  let instruction = edited.for_part(faces[2]).1
+  guard instruction is MatchBand(a, _, _, b, _, _) else { fail("Missing band") }
+  assert_true(a.occurrence == "part" && b.occurrence == "part")
+  for
+    invalid in [
+      { ..step, args: [2, 0.8], },
+      { ..step, args: [2, 0.8, 1, 0], },
+      { ..step, args: [1, 1, 3, 1], },
+      { op: "match_surface", args: [2, 1], },
+    ] {
+    assert_true(
+      try {
+        ignore(face_instruction(invalid, Swept, old))
+        false
+      } catch {
+        _ => true
+      },
+    )
+  }
+}

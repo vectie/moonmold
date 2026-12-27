@@ -1,10 +1,14 @@
 ///|
 // Two 4 by 4 roof patches. The right one rises 4 mm from the seam.
 // Its V0 edge runs against U1 on the fixed patch.
-fn creased_roof(count~ : Int32 = 2) -> Form raise {
+fn creased_roof(
+  count~ : Int32 = 2,
+  rise~ : Double = 4,
+  base~ : Double = 5,
+) -> Form raise {
   let xs = Array::makei(count + 1, i => (4 * i - 4).to_double())
   let floor = xs.map(x => v(x, 0, 0)) + xs.rev().map(x => v(x, 4, 0))
-  let top = floor.map(p => v(p.x, p.y, 5 + p.x.max(0).min(4)))
+  let top = floor.map(p => v(p.x, p.y, base + p.x.max(0).min(4) * rise / 4))
   let faces : Array[@brep.InputFace] = []
   fn add(surface : @brep.Surface, ps : Array[Vec]) {
     faces.push({
@@ -116,5 +120,101 @@ test "surface match on reversed adjacent faces keeps the closed shell and STEP g
       _ => true
     }
     assert_true(failed)
+  }
+}
+
+///|
+test "surface match fits a two-ended bridge after resizing both fixed roofs" {
+  let stock = creased_roof(count=3)
+  let faces = boundary_for(stock).catalog("part").faces
+  let a = faces[9]
+  let key = faces[10]
+  let b = faces[11]
+  let both = @brep.Edit::MatchBand(b, 2, 1, a, 2, 1)
+  for (base, rise) in [(4.0, 2.5), (8.0, -2.0)] {
+    let resized = creased_roof(count=3, base~, rise~)
+    let body = boundary_for(Direct("bridge", key, both, resized))
+    assert_true(
+      (body.properties().volume_mm3 - 48 * (base + rise / 2)).abs() < 1.0e-6,
+    )
+    for h in [a, b] {
+      let m = body.seam_report(key, h).residual
+      assert_true(m.angle_deg < 1.0e-7 && m.curvature_per_mm < 1.0e-7)
+    }
+  }
+  let bad = try {
+    ignore(boundary_for(Direct("bad", key, MatchBand(a, 1, 1, a, 2, 1), stock)))
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(bad)
+  for k in 1..<=2 {
+    let op = @brep.Edit::MatchBand(a, k, 1, b, k, 1)
+    let form = Form::Direct("bridge", key, op, stock)
+    let body = boundary_for(form)
+    body.validate()
+    guard body.faces[10].surface is Spline(s) else { fail("No bridge") }
+    assert_eq(s.v.degree, 2 * k + 1)
+    for h in [a, b] {
+      let m = body.seam_report(key, h).residual
+      assert_true(m.gap_mm < 1.0e-8 && m.angle_deg < 1.0e-7)
+      if k == 2 {
+        assert_true(m.curvature_per_mm < 1.0e-7)
+      }
+    }
+    let t = 0.25
+    let f = if k == 1 {
+      t * t * (3.0 - 2.0 * t)
+    } else {
+      t * t * t * (10.0 - 15.0 * t + 6.0 * t * t)
+    }
+    assert_true((s.at(0.4, t).point.z - (5.0 + 4.0 * f)).abs() < 1.0e-8)
+    let back = decode_scene(import_step(exported([form])).stringify())
+    for solid in [body, boundary_for(back.objects[0].shape)] {
+      assert_true((solid.properties().volume_mm3 - 336).abs() < 1.0e-6)
+    }
+  }
+}
+
+///|
+test "surface match open sheet blend holds independent orders and scales" {
+  guard creased_roof(count=3) is Imported(faces) &&
+    faces[9].surface is Spline(a) &&
+    faces[11].surface is Spline(b) else {
+    fail("Missing boundary")
+  }
+  for k in 0..<=2 {
+    for l in 0..<=2 {
+      let first : @nurbs.Join = {
+        side: U1,
+        reversed: false,
+        scale: 0.7,
+        order: k,
+      }
+      let last : @nurbs.Join = {
+        side: U0,
+        reversed: false,
+        scale: 0.9,
+        order: l,
+      }
+      let recipe : @brep.Sheet = Blend(Net(a), first, Net(b), last)
+      let bridge = recipe.build()
+      assert_eq(bridge.u.degree, k + l + 1)
+      for
+        (t, order, x, z, scale) in [
+          (0.0, k, 0.0, 5.0, 0.7),
+          (1.0, l, 4.0, 9.0, 0.9),
+        ] {
+        let p = bridge.at(t, 0.3)
+        assert_true(p.point.sub(v(x, 1.2, z)).length() < 1.0e-7)
+        if order >= 1 {
+          assert_true(p.du.sub(v(4 * scale, 0, 0)).length() < 1.0e-7)
+        }
+        if order == 2 {
+          assert_true(p.duu.length() < 1.0e-7)
+        }
+      }
+    }
   }
 }

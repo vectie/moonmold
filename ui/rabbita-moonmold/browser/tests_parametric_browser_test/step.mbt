@@ -86,6 +86,8 @@ async fn check_step(
     fill(edit, scale, "0.8")
   }
   ready(locate(edit, ".direct-volume:has-text('-12.8')"))
+  wait(() => call(locate(edit, ".seam-after"), "scrollIntoViewIfNeeded", []))
+  |> ignore
   shot(page, name + "-scale")
   click(edit, if small { "预览实体" } else { "Preview solid" })
   click(studio, if small { "应用修订" } else { "Apply revision" })
@@ -115,6 +117,91 @@ async fn check_step(
     let result = download(page, studio, "Download file", name + ".report.json")
     assert_true(
       (scalar(get(result, "objects.0"), "volume_mm3") - 179.2).abs() < 1.0e-6,
+    )
+  }
+  click(studio, if small { "返回" } else { "Back" })
+  wait(() => call(studio, "waitFor", [obj([("state", v("detached"))])]))
+  |> ignore
+  wait(() => call(input, "setInputFiles", [v("fixtures/geometry/band.step")]))
+  |> ignore
+  click(studio, if small { "选择几何" } else { "Pick geometry" })
+  let middle = locate(picker, "option:has-text('step/316')")
+  choose(
+    picker,
+    if small {
+      "几何元素"
+    } else {
+      "Entity"
+    },
+    string(wait(() => call(middle, "getAttribute", [v("value")]))),
+  )
+  click(picker, if small { "编辑面" } else { "Edit face" })
+  click(
+    edit,
+    if small {
+      "双边过渡 · step/323"
+    } else {
+      "Blend both edges · step/323"
+    },
+  )
+  if !small && text(global_value("process"), "env.MOONMOLD_FACE_AI") == "1" {
+    wait(() => call(locate(edit, "summary:has-text('Ask AI')"), "click", []))
+    |> ignore
+    fill(edit, "Describe one change", "Blend G2 to G2 with scales 0.8 and 1")
+    click(edit, "Suggest edit")
+    wait(() => {
+      call(locate(edit, ".direct-note"), "waitFor", [
+        obj([("timeout", v(70000))]),
+      ])
+    })
+    |> ignore
+  } else {
+    choose(edit, continuity, "2")
+    choose(edit, if small { "末端连续性" } else { "End continuity" }, "2")
+    fill(edit, scale, "0.8")
+  }
+  ready(locate(edit, ".direct-volume:has-text('1.676')"))
+  assert_true(
+    @host.number(
+      wait(() => {
+        call(locate(edit, ".seam-after:has-text('0 mm⁻¹')"), "count", [])
+      }),
+    ) ==
+    2,
+  )
+  let band = root + (if small { "/band-touch" } else { "/band" })
+  wait(() => call(locate(edit, ".direct-volume"), "scrollIntoViewIfNeeded", []))
+  |> ignore
+  shot(page, band + "-matched")
+  click(edit, if small { "预览实体" } else { "Preview solid" })
+  click(studio, if small { "应用修订" } else { "Apply revision" })
+  ignore(
+    download(
+      page,
+      studio,
+      if small {
+        "保存设计"
+      } else {
+        "Save design"
+      },
+      band + ".design.json",
+    ),
+  )
+  if !small {
+    ignore(download(page, studio, "Download file", band + ".scene.json"))
+  }
+  click(studio, if small { "返回" } else { "Back" })
+  wait(() => call(studio, "waitFor", [obj([("state", v("detached"))])]))
+  |> ignore
+  wait(() => call(input, "setInputFiles", [v(band + ".design.json")])) |> ignore
+  ready(locate(studio, "[data-instance=i1]"))
+  if !small {
+    click(studio, "Model")
+    choose(studio, "Review file", "scene-manifest.json")
+    let result = download(page, studio, "Download file", band + ".report.json")
+    assert_true(
+      (scalar(get(result, "objects.0"), "volume_mm3") - 337.67619047619).abs() <
+      1.0e-6,
     )
   }
   click(studio, if small { "返回" } else { "Back" })

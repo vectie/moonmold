@@ -175,6 +175,7 @@ pub(all) enum Edit {
   Draft(@solid.Vec, Double, Double)
   Replace(Reference, Double)
   MatchFace(Reference, Int32, Double)
+  MatchBand(Reference, Int32, Double, Reference, Int32, Double)
   Heal
   Divide(@solid.Vec, Double)
   Merge(Reference)
@@ -306,6 +307,7 @@ pub(all) enum Sheet {
   Untrim(Sheet)
   Extend(Sheet, Double)
   Match(Sheet, Sheet, Int32)
+  Blend(Sheet, @nurbs.Join, Sheet, @nurbs.Join)
   MatchBoundary(Sheet, @nurbs.Side, Sheet, @nurbs.Side, Bool, Int32, Double)
   Offset(Sheet, Double, Double)
   Swap(Sheet)

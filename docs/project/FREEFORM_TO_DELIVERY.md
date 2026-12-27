@@ -48,7 +48,7 @@ observations refer to the paths exercised in this repository.
 | Task | SolidCraft.mbt | MoonMold | Consequence |
 | --- | --- | --- | --- |
 | Change only the middle contour | Surface Loft can use lines from separate sketches. The page omits rails and centrelines. | Guided loft accepts independent outlines or previous sketch references, seam choices and draggable guide points. Path loft carries these sections around a spline with twist. | Allow independently oriented planes and references to neighbouring edges. |
-| Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#L474) is available on the page. | Workbench and AI can match neighbouring tensor faces across a shared boundary. Inspect gap, angle and curvature before and after. | Bridge separated boundaries, then handle non-isoparametric trims and simultaneous constraints on several edges. |
+| Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#L474) is available on the page. | Workbench and AI can match a shared boundary or blend a panel into both neighbours. Inspect gap, angle and curvature before and after. | Select separate open sheets in the workbench. Preserve non-isoparametric trims and solve at shared corners. |
 | Change a crossing height | Surface from Net is marked engine-only. | A rectangular pad supports dragging the centre crossing and revising any of nine heights numerically. | Preserve direct editing as the network grows. Verify both interpolated curves after an edit. |
 | Switch part sizes | The [configuration table](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L420-L429) is available in the browser. | Typed configuration rows run natively. A failed row identifies its producer. | Use the same row selection for the preview, assembly, bill of materials and drawings. |
 
@@ -76,7 +76,7 @@ Three other differences guide the ordering.
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
 | 1 | Preserve a valid solid on edit. Paired checks cover local folds, crossing walls, cap penetration, folded projections, an isolated near-tangent loop and two curved wings meeting a third face. | Distinguish isolated tangency from a crossing between two curved sheets. Check a disappearing branch under a parameter edit and reject unresolved topology. |
-| 2 | Keep design intent editable. Users can change network heights, move linked profiles along a path and impose derivative conditions on a selected seam. | Keep both joins smooth when changing the middle face of a three-patch band. Verify both after resizing the outer faces. |
+| 2 | Keep design intent editable. Linked profiles follow a path. Both ends of a transition can retain G2 through a change of slope. | Attach the transition to a trimmed edge on a housing. Revise the parent cut, then verify the new trim and both joins. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
 | 5 | Deliver a revision without manual transcription. Tables, travel reports, flat patterns and dimensioned drawing packages run natively. | Share selected configurations with the workbench and assembly. Add corner treatments, fit and thread tables, and editable drawing annotations with non-ASCII text. |
@@ -297,8 +297,8 @@ per guide per span. The
 base uses its own sketch. A subsequent profile can reference a
 previous closed outline in the same part. Region sets, projected
 profiles and open rib paths cannot serve as those outlines.
-Free spatial rails, arbitrary networks and simultaneous constraints
-on multiple edges still need workbench controls.
+Free spatial rails, arbitrary networks and constraints meeting at
+patch corners still need workbench controls.
 
 ### Match a shared boundary
 
@@ -358,8 +358,88 @@ The direct edit needs matching edge parameters up to reversal. Its
 clearance checks are conservative. A moved lateral trim needs a planar
 neighbour. Additional curved neighbours must be unchanged spline
 patches with a proved joint projection or separated hulls. Holding
-the far edge fixes its position only. An independent second constraint
-there would require a coupled solve.
+the far edge fixes its position only. To constrain its derivatives too,
+use the two-ended operation below.
+
+### Blend opposite boundaries
+
+1. **Specify both joins.** The open-sheet recipe
+   `Blend(left, start, right, finish)` accepts separate sheets.
+   Each join carries side, reversal, order and positive scale. The
+   result goes from U0 to U1. For orders k and h use a transverse
+   Bézier polynomial of degree k + h + 1. The first k + 1 rows
+   satisfy the start equations. Solve from the reversed end for
+   the remaining h + 1 rows. This keeps the endpoint conditions
+   independent even for two G2 joins.
+2. **Keep the face identity.** The closed-solid edit `MatchBand`
+   takes a reference, order and scale for each end. Both references
+   must border opposite edges of the moving panel. Orient the bridge
+   back into the panel's original UV chart, check both seams and
+   rebuild the side trims. The bridge replaces the interior of the
+   selected panel. It does not interpolate earlier interior points.
+3. **Rebuild a change.** In [band.step](../../fixtures/geometry/band.step)
+   select step/316 → Edit face → Blend both edges. Keep step/309
+   and step/323 as references. Set both orders to G2 and the scales
+   to 0.8 and 1. The desktop trial used the local model to propose
+   `match_band[2,0.8,2,1]`. The Chinese touch trial used the fields.
+   The operation removed two 45° creases. The saved design reopened
+   at 337.67619047619 mm³. Native tests also change the base and
+   rise from (5, 4) to (4, 2.5) and (8, −2) mm with both ends G2.
+4. **Measure the result independently.** On the centre panel let
+   X and Z denote running distance and height normalized from 0 to 1.
+   The Bernstein ordinates of Z are k + 1 zeros and h + 1 ones.
+   For degree n, X has ordinates ri/n through index k and
+   1 − s(n − i)/n thereafter, where r and s are the two scales.
+   Integrate the product Z X′ by Bernstein multiplication to give
+   total volume 304 + 64 ∫ Z dX mm³. G1/G1 and G2/G2 at unit scale
+   give the same volume as the original. Check the interior at t = ¼
+   as well. Z is 0.15625 for the cubic and 0.103515625 for the quintic.
+
+All nine combinations below used scale 0.8 at the start and 0.95 at
+the end, with scale 1 for a G0 endpoint. Rows give start order and
+columns give end order. Values are volumes in mm³.
+
+| Start | G0 | G1 | G2 |
+| --- | ---: | ---: | ---: |
+| G0 | 336 | 346.1333333333 | 351.2 |
+| G1 | 327.4666666667 | 336.96 | 342.7657142857 |
+| G2 | 323.2 | 331.5657142857 | 337.2571428571 |
+
+Across the nine combinations, original and browser revision, Open
+CASCADE 7.4 found one valid solid each. The largest difference from
+MoonMold was below 7 × 10⁻¹³ mm³. All eleven AP214 rewrites reopened
+with zero boundary, nonmanifold and misoriented edges. This measures
+a rectangular family with planar neighbours. It leaves partial trims,
+separate open-sheet picks in the editor, attachment to curved side
+walls and coupled corner conditions open.
+
+### Blend two separated rational sheets and add thickness
+
+The [collar](../../fixtures/kernel/collar-bridge.scene.json) uses
+two extruded rational quarter circles. The second runs backwards.
+The supports end at z = 2 and begin at z = 6 mm. Their transverse
+derivatives have lengths 2 and 4 mm. G2 scales of 2 and 1 give the
+bridge constant axial speed 4. Its radius is
+R(t) = 2 + (b − 2)(10t³ − 15t⁴ + 6t⁵), with b = 3 mm in the fixture.
+Build a second control case with b = 2 mm, keeping the same weights.
+Apply 0.25 mm inward normal thickness to the bridge alone.
+
+To check the fit independently, write L = √(16 + R′²). At inward
+distance s the meridian is (R − 4s/L, 2 + 4t + sR′/L). Integrate
+(R − 4s/L)(L + 4sR″/L²) over t from 0 to 1 and s from 0 to 0.25,
+then multiply by π/2. The table uses exact integration in s and
+20,000 Simpson intervals in t. The constant-radius result also
+equals π(2² − 1.75²).
+
+| End radius mm | Reference mm³ | Fit at 0.0005 mm | Fit at 0.00005 mm | Open CASCADE, finer fit |
+| --- | ---: | ---: | ---: | ---: |
+| 2 | 2.94524311274 | 2.94691441586 | 2.94534794899 | 2.94534794855 |
+| 3 | 3.88275677016 | 3.88298396927 | 3.88276246036 | 3.88276245880 |
+
+All four solids passed independent validity checks and AP214
+readback. STEP preserves the fitted model. Agreement between readers
+does not measure distance to the ideal offset. For b = 3 the tighter
+fit reduced volume error from 0.0002272 to 0.00000569 mm³.
 
 ### Carry the profiles around a spline
 

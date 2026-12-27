@@ -9,6 +9,10 @@
   [The roof case](../../cad/scene/match_face_wbtest.mbt) also catches
   confusing zero curvature difference with tangency and forgetting
   the change of integration variable when rescaling a tangent.
+- At unit scale the cubic and quintic in the [three-panel blend](../../fixtures/geometry/band.step)
+  have identical integrated volume. Also check height away from the
+  midpoint and both end curvatures. Use unequal scales to catch
+  swapped references, including when the first edge is V1.
 
 - A double root on a subdivision edge need not be a singular
   surface intersection. The [grazing cases](../../cad/scene/grazing_wbtest.mbt)

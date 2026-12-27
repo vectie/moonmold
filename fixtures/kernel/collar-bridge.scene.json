@@ -1,0 +1,152 @@
+{
+  "schema": "vectie.moonmold.native-scene.v3",
+  "units": "mm",
+  "coordinate_frame": "z-up-right-handed",
+  "objects": [
+    {
+      "id": "collar",
+      "material": "porcelain",
+      "rgb": 9157061,
+      "presentation_only": false,
+      "shape": [
+        "Feature",
+        "collar",
+        [
+          "Freeform",
+          [
+            "SheetSkin",
+            [
+              "Blend",
+              [
+                "Extrude",
+                {
+                  "basis": {
+                    "degree": 2,
+                    "knots": [
+                      0,
+                      0,
+                      0,
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "poles": [
+                    {
+                      "point": {
+                        "x": 2,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "weight": 1
+                    },
+                    {
+                      "point": {
+                        "x": 2,
+                        "y": 2,
+                        "z": 0
+                      },
+                      "weight": 0.7071067811865476
+                    },
+                    {
+                      "point": {
+                        "x": 0,
+                        "y": 2,
+                        "z": 0
+                      },
+                      "weight": 1
+                    }
+                  ]
+                },
+                {
+                  "x": 0,
+                  "y": 0,
+                  "z": 2
+                }
+              ],
+              {
+                "side": "U1",
+                "reversed": false,
+                "order": 2,
+                "scale": 2
+              },
+              [
+                "Extrude",
+                {
+                  "basis": {
+                    "degree": 2,
+                    "knots": [
+                      0,
+                      0,
+                      0,
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "poles": [
+                    {
+                      "point": {
+                        "x": 0,
+                        "y": 3,
+                        "z": 6
+                      },
+                      "weight": 1
+                    },
+                    {
+                      "point": {
+                        "x": 3,
+                        "y": 3,
+                        "z": 6
+                      },
+                      "weight": 0.7071067811865476
+                    },
+                    {
+                      "point": {
+                        "x": 3,
+                        "y": 0,
+                        "z": 6
+                      },
+                      "weight": 1
+                    }
+                  ]
+                },
+                {
+                  "x": 0,
+                  "y": 0,
+                  "z": 4
+                }
+              ],
+              {
+                "side": "U0",
+                "reversed": true,
+                "order": 2,
+                "scale": 1
+              }
+            ],
+            0.25,
+            0.00005
+          ]
+        ]
+      ]
+    }
+  ],
+  "views": [
+    {
+      "name": "render",
+      "width": 640,
+      "height": 480,
+      "eye": {
+        "x": 1.2,
+        "y": -1.5,
+        "z": 0.9
+      },
+      "up": {
+        "x": 0,
+        "y": 0,
+        "z": 1
+      },
+      "hide": []
+    }
+  ]
+}

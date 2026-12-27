@@ -76,13 +76,72 @@ pub fn Surface::match_boundary(
     let cols = t.transpose().net.map(row => curve(t.u, row).elevate())
     t = surface(t.v, cols[0].basis, cols.map(c => c.poles)).transpose()
   }
-  let matched = t.match_rows(prev, order, ratio)
-  let q = if edge is (U1 | V1) { matched.reverse_u() } else { matched }
+  t.match_rows(prev, order, ratio).from_start(edge)
+}
+
+///|
+/// Undo the transverse reorientation after a match or a blend.
+/// ```mbt check
+/// test {
+///   let f : (@nurbs.Surface, @nurbs.Side) -> @nurbs.Surface raise = @nurbs.Surface::from_start
+///   ignore(f)
+/// }
+/// ```
+pub fn Surface::from_start(s : Surface, edge : Side) -> Surface raise {
+  let q = if edge is (U1 | V1) { s.reverse_u() } else { s }
   if edge is (V0 | V1) {
     q.transpose()
   } else {
     q
   }
+}
+
+///|
+/// One endpoint of a bridge. The side and reversal apply to the
+/// neighbouring sheet. Scale relates its transverse derivative to
+/// the bridge parameter, which runs from zero to one.
+#derive(Eq, Hash, FromJson, ToJson)
+pub(all) struct Join {
+  side : Side
+  reversed : Bool
+  order : Int32
+  scale : Double
+}
+
+///|
+/// Construct the minimal-degree transverse Hermite bridge. The first
+/// and last rows of constraints have disjoint support. A knot change
+/// along the second boundary preserves the first endpoint derivatives.
+/// ```mbt check
+/// test {
+///   let f : (@nurbs.Surface, @nurbs.Join, @nurbs.Surface, @nurbs.Join) -> @nurbs.Surface raise = @nurbs.Surface::bridge
+///   ignore(f)
+/// }
+/// ```
+pub fn Surface::bridge(
+  left : Surface,
+  start : Join,
+  right : Surface,
+  finish : Join,
+) -> Surface raise {
+  for j in [start, finish] {
+    guard j.order >= 0 && j.order <= 2 && j.scale > 0 && j.scale.is_finite() else {
+      fail("Choose G0, G1 or G2 and a positive tangent scale")
+    }
+  }
+  let a = left.oriented(start.side, false, start.reversed)
+  let b = right.oriented(finish.side, false, finish.reversed)
+  let degree = 1 + start.order + finish.order
+  let seed = surface(
+    bezier(degree),
+    a.v,
+    Array::make(degree + 1, a.iso(1).poles),
+  )
+  seed
+  .match_rows(a, start.order, start.scale)
+  .reverse_u()
+  .match_rows(b, finish.order, finish.scale)
+  .reverse_u()
 }
 
 ///|
