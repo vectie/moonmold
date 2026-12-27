@@ -34,6 +34,7 @@ pub struct Body {
 }
 pub fn Body::bounds(Self) -> (@solid.Vec, @solid.Vec)
 pub fn Body::catalog(Self, String) -> Catalog
+pub fn Body::clearance(Self, Self) -> Clearance raise
 pub fn Body::datum(Self, String, Reference) -> Datum raise
 pub fn Body::display(Self, density? : Int32) -> Display raise
 pub fn Body::face_hint(Self, Array[@solid.Vec]) -> Int32?
@@ -77,6 +78,22 @@ pub(all) enum Change {
   Split
   Merged
   Ambiguous
+}
+
+#derive(@json.ToJson)
+pub struct Clearance {
+  contact : Contact
+  gap_mm : Double
+  common_mm3 : Double
+  first : @solid.Vec
+  second : @solid.Vec
+}
+
+#derive(Eq, @json.ToJson)
+pub(all) enum Contact {
+  Separated
+  Touching
+  Interference
 }
 
 #derive(Eq, Hash, @json.FromJson, @json.ToJson)

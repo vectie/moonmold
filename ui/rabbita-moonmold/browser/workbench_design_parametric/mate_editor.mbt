@@ -241,7 +241,8 @@ fn mate_editor(
       view,
       "small",
       l(
-        "Parts without stock are omitted from box checks.", "无基体的零件不参与包围盒检查。",
+        "The box view omits parts without stock. The solid check includes them.",
+        "无基体的零件未绘制在包围盒视图中，仍参与实体检查。",
       ),
       "",
     )
@@ -289,6 +290,8 @@ fn mate_editor(
   set(check, "className", v("range-check"))
   let apply = button(footer, l("Preview mate", "预览配合"), fn() {  })
   set(apply, "className", v("primary"))
+  let measure = button(view, l("Check solids", "实体检查"), fn() {  })
+  set(measure, "hidden", v(parts.length() < 2))
   let result = el(view, "output", "", "mate-check")
   set(result, "role", v("status"))
   fn render() {
@@ -508,6 +511,7 @@ fn mate_editor(
       set(result, "textContent", v(""))
       set(apply, "disabled", v(true))
       set(check, "disabled", v(true))
+      set(measure, "disabled", v(true))
       let a = read()
       try {
         let solved = resolve_mates(parts, change_mate(mates, a))
@@ -527,6 +531,7 @@ fn mate_editor(
         set(status, "textContent", v(mate_summary(a) + size))
         set(apply, "disabled", v(false))
         set(check, "disabled", v(false))
+        set(measure, "disabled", v(false))
       } catch {
         e => set(status, "textContent", v(message(e)))
       }
@@ -588,6 +593,19 @@ fn mate_editor(
       }),
     )
     set(fields, "oninput", v(refresh))
+    set(
+      measure,
+      "onclick",
+      v(fn() {
+        let answer = solid_report(
+          resolve_mates(parts, change_mate(mates, read())),
+        ) catch {
+          e => message(e)
+        }
+        set(result, "textContent", v(answer))
+        set(dlg, "scrollTop", v(0))
+      }),
+    )
     set(apply, "onclick", v(fn() { finish(read()) }))
     refresh()
   }

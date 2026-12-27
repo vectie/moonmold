@@ -117,7 +117,8 @@ test "slider separates, touches and overlaps at three positions" {
       target: "Z",
     }),
   )
-  assert_true(sweep.contains(" 10 "))
+  assert_true(sweep.contains("interference 10 · touch 1 · unresolved 0"))
+  assert_true(sweep.contains("Gap 1 mm"))
 }
 
 ///|
@@ -132,6 +133,15 @@ test "only a centred narrow shaft has nominal bore clearance" {
   assert_false(nominal_bore({ ..fitted, pose: identity(), }, body))
   let wide = fixture_part("wide", Cylinder(3, 3, 8, 48))
   assert_false(nominal_bore({ ..wide, pose: fitted.pose, }, body))
+  let query = SolidQuery::new()
+  let fitted_report = query.pairs([body, fitted], None)[0]
+  assert_true(fitted_report.summary().contains("Gap 0.5 mm"))
+  let oversized = { ..fitted, tree: wide.tree, }
+  let interference = query.pairs([body, oversized], None)[0].result.unwrap()
+  assert_true(interference.contact is Interference)
+  assert_true((interference.common_mm3 - 6.25 * @math.PI).abs() < 0.00001)
+  let missing = { ..body, tree: None, }
+  assert_true(query.pairs([missing, fitted], None)[0].result is None)
 }
 
 ///|

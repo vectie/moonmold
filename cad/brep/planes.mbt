@@ -125,6 +125,15 @@ fn materials(faces : Array[Flat], p : Vec, f : Frame) -> (Bool, Bool) raise {
 
 ///|
 fn planar_boolean(left : Body, right : Body, op : Boolean) -> Part raise {
+  { form: Boundary(stitch(planar_patches(left, right, op))), }
+}
+
+///|
+fn planar_patches(
+  left : Body,
+  right : Body,
+  op : Boolean,
+) -> Array[Patch] raise {
   let a = left.flats()
   let b = right.flats()
   let all = a + b
@@ -227,7 +236,7 @@ fn planar_boolean(left : Body, right : Body, op : Boolean) -> Part raise {
       }
     }
   }
-  { form: Boundary(stitch(patches)), }
+  patches
 }
 
 ///|

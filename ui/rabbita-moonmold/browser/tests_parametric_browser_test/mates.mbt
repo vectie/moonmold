@@ -16,6 +16,9 @@ async fn check_stand(
   click(studio, if small { "配合" } else { "Mates" })
   if small {
     fill(panel, "位置 · °", "48")
+    click(panel, "实体检查")
+    ready(locate(panel, "output:has-text('世界坐标')"))
+    shot(page, root + "/solid-touch")
     click(panel, "检查行程")
     ready(locate(panel, "output:has-text('13 个姿态')"))
     shot(page, root + "/stand-touch")
@@ -36,10 +39,13 @@ async fn check_stand(
   |> ignore
   wait(() => call(mouse, "up", [])) |> ignore
   ready(locate(panel, "output:has-text('75°')"))
+  click(panel, "Check solids")
+  ready(locate(panel, "output:has-text('world coordinates')"))
+  shot(page, root + "/solid-stand")
   click(panel, "Check range")
   ready(
     locate(
-      panel, "output:has-text('13 poses · flagged overlaps 0 · nominal bore matches 13')",
+      panel, "output:has-text('13 poses · interference 0 · touch 0 · unresolved 0'):has-text('104 pair checks'):has-text('Gap 0.5 mm')",
     ),
   )
   shot(page, root + "/stand-mate")
@@ -149,7 +155,23 @@ async fn check_stand(
   choose(panel, "Part datum", "-Z")
   choose(panel, "Driven size", "width")
   fill(panel, "Ratio", "0.5")
+  fill(panel, "Distance · mm", "-1")
+  click(panel, "Check solids")
+  ready(locate(panel, ".mate-check:has-text('Interference')"))
+  shot(page, root + "/solid-interference")
+  fill(panel, "Distance · mm", "0")
+  assert_true(
+    @host.number(
+      wait(() => call(locate(panel, ".mate-check:empty"), "count", [])),
+    ) ==
+    1,
+  )
+  click(panel, "Check solids")
+  ready(locate(panel, ".mate-check:has-text('Touching')"))
   fill(panel, "Distance · mm", "8")
+  click(panel, "Check solids")
+  ready(locate(panel, ".mate-check:has-text('Gap 8 mm')"))
+  shot(page, root + "/solid-gap")
   click(panel, "Preview mate")
   click(studio, "Apply revision")
   let stacked = download(

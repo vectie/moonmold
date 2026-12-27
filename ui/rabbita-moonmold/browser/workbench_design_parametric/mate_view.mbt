@@ -88,9 +88,14 @@ fn range_check(
       break
     }
   }
+  let query = SolidQuery::new()
   let mut hits = 0
-  let mut fits = 0
-  let mut examples = ""
+  let mut touches = 0
+  let mut unknown = 0
+  let mut checks = 0
+  let mut best = 1.0e80
+  let mut closest = ""
+  let examples = []
   for i in 0..<13 {
     let x = lo + (hi - lo) * i.to_double() / 12
     let joint : Joint = if m.joint is Revolute(_, _, _) {
@@ -100,39 +105,51 @@ fn range_check(
     }
     let sample = { ..edit, placement: Attach({ ..m, joint, }), }
     let solved = resolve_mates(parts, change_mate(mates, sample))
-    for a in solved {
-      if !moving.contains(a.id) {
-        continue
+    for pair in query.pairs(solved, Some(moving)) {
+      checks += 1
+      let label = snap(x).to_string() +
+        (if joint is Revolute(_, _, _) { "°" } else { " mm" }) +
+        " · " +
+        pair.label() +
+        " · " +
+        pair.summary()
+      match pair.result {
+        None => unknown += 1
+        Some(r) =>
+          match r.contact {
+            Interference => hits += 1
+            Touching => touches += 1
+            Separated => {
+              if r.gap_mm < best {
+                closest = label
+                best = r.gap_mm
+              }
+              continue
+            }
+          }
       }
-      for b in solved {
-        if !moving.contains(b.id) && stock_overlap(a, b) {
-          if nominal_bore(a, b) || nominal_bore(b, a) {
-            fits += 1
-            continue
-          }
-          if hits < 3 {
-            examples = examples +
-              "\n" +
-              snap(x).to_string() +
-              (if joint is Revolute(_, _, _) { "°" } else { " mm" }) +
-              " · " +
-              a.name +
-              " ↔ " +
-              b.name
-          }
-          hits += 1
-        }
+      if examples.length() < 3 {
+        examples.push(label)
       }
     }
   }
-  l("13 poses · flagged overlaps ", "13 个姿态 · 待查重叠次数 ") +
-  hits.to_string() +
-  l(" · nominal bore matches ", " · 名义轴孔匹配次数 ") +
-  fits.to_string() +
-  examples +
-  l(
-    "\nStock boxes and nominal bores only. Solid clearance unverified.", "\n仅检查基体包围盒与名义轴孔，未验证实体间隙。",
-  )
+  let lines = [
+    l("13 poses · interference ", "13 个姿态 · 干涉 ") +
+    hits.to_string() +
+    l(" · touch ", " · 接触 ") +
+    touches.to_string() +
+    l(" · unresolved ", " · 未能判定 ") +
+    unknown.to_string(),
+    checks.to_string() +
+    l(
+      " pair checks · sampled motion only", " 次配对检查 · 仅采样姿态",
+    ),
+  ]
+  lines.append(examples)
+  if closest != "" {
+    lines.push(l("Smallest positive gap · ", "最小正间隙 · ") + closest)
+  }
+  lines.join("\n")
 }
 
 ///|

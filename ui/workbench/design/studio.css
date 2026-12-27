@@ -1122,7 +1122,8 @@
 .mate-view canvas { width: 100%; height: 100%; min-height: 0; background: #0c1822; border: 1px solid var(--line); border-radius: 5px; touch-action: none; }
 .mate-editor:has(button:not([hidden]).range-check) canvas { cursor: ew-resize; }
 .mate-view .ft-evidence { color: var(--accent); font-variant-numeric: tabular-nums; }
-.mate-check { white-space: pre-line; font-size: var(--text-control); }
+.mate-check { white-space: pre-line; font-size: var(--text-control); max-height: 164px; overflow: auto; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.mate-check:empty { display: none; }
 @media (max-width: 700px) {
   .mate-body { grid-template-columns: minmax(0,1fr); gap: 10px; }
   .mate-editor .mate-pair { gap: 6px 10px; }

@@ -47,3 +47,33 @@ changing the original. A Chinese touch run deselected a circle and
 restored it with sketch undo. Kernel-backed workbench tests compare
 volumes across three spans and check stale cells, missing producers,
 mixed records, rollback and intersection.
+
+## 2. Solid clearance
+
+**Mates → Check solids** compares every pair of regenerated occurrences
+at the pose under review. The report orders overlaps by common volume,
+then lists unresolved pairs, contacts and gaps. **Check range** repeats
+the solve at 13 joint positions and compares the moving subtree to the
+stationary parts. This on-demand analysis leaves the journal unchanged.
+The drag diagram and the initial AI plan warning still use stock boxes.
+
+[Body::clearance](../../cad/brep/clearance.mbt) consumes two placed
+boundaries. For parallel prismatic solids it reconstructs material between
+cap events. A two-dimensional Boolean gives the common section and
+integration over shared depth gives its volume. Minima combine the axial
+distance and actual line or arc trim distances. This covers holes,
+counterbores, blind floors and added bosses. For skew polyhedra the
+kernel evaluates planar intersections and vertex-face and edge-edge
+minima. Full spheres use a closed-form lens volume. For other curved
+pairs, a gap needs matching global separating bounds and witnesses, or
+a positive common body must be constructed. Failure stays unresolved.
+This does not prove clearance between samples or assess manufacturing
+tolerances.
+
+[Kernel tests](../../cad/brep/clearance_wbtest.mbt) switch the order
+of both solids and check witness separation, contact and volume. The
+[stand](../../fixtures/adjustable-stand.design.json) uses 104 moving
+versus stationary comparisons. The tested travel has no interference,
+no unresolved pairs and a minimum positive gap of 0.5 mm. Desktop Chrome
+also tested two plates in overlap, at contact and 8 mm apart. The Chinese
+touch flow exercised both checks and applied a revised pose.

@@ -1,5 +1,15 @@
 # Working notes
 
+## Solid clearance
+
+- [Implementation and evidence](MODELING_ROADMAP.md#2-solid-clearance).
+  Use the regenerated local shape for each occurrence before placement.
+  A motion sample can change a driven dimension. Caching by id alone
+  can report yesterday's bore diameter with today's shaft location.
+- A shared edge or tangent point has no stitchable volume. Keep a
+  separate contact result. A failed Boolean alone proves nothing about
+  separation. Check the stand for 104 resolved comparisons and 0.5 mm.
+
 ## Shared regions
 
 - [Roadmap](MODELING_ROADMAP.md). Resolve the producer from the current

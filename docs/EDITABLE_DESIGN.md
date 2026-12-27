@@ -285,11 +285,15 @@ amber point marks its selected datum.
 1. Drag horizontally in the diagram or enter **Position**. The tray
    turns about the shaft from 20° to 75°. Its lower lip follows.
    A numeric entry outside that interval stops preview.
-2. Select **Check range** to screen 13 positions including both limits.
-   The report counts moving versus stationary stock box overlaps across
-   samples. It lists nominal shaft and bore matches separately. Check
-   the detailed native geometry before accepting a change. Sampling
-   can miss crossings. Boxes fill cutouts and exclude protrusions.
+2. Choose **Check solids** to compare every pair at the current pose.
+   For a gap, the two points are nearest witnesses in world mm. A
+   contact has a common point. For interference, inspect the shared
+   volume in mm³ and a point in the overlap. **Unresolved** means the
+   calculation could not establish a result. Adjusting a field clears
+   the report. **Check range** compares moving parts to stationary parts
+   at 13 positions, including both limits. The stand has 104 pair checks
+   with a minimum positive gap of 0.5 mm. Motion between samples can
+   still cause interference. The diagram continues to show stock boxes.
 3. **Preview mate** rebuilds the native parts. Compare **Before** and
    **Candidate**, then **Apply revision** or **Cancel**.
 4. Select the base `box-1`, resize +X from 89 to 114 mm and review the
