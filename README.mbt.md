@@ -19,6 +19,11 @@ face, edge or vertex and attach a profile or mate. Resize the plate in
 the centre of its top face.
 
 Try the [five modeling workflows](docs/project/MODELING_ROADMAP.md).
+For a native example, edit a [weighted spline pad](fixtures/kernel/weighted-pad.scene.json)
+or a [bent bracket and frame](fixtures/kernel/workshop.scene.json).
+The [geometry guide](docs/project/EXACT_GEOMETRY.md) covers STEP,
+thickness edits, flat patterns, cut lists and supported surface operations.
+
 Open the [shared sketch](fixtures/geometry/shared-link.design.json)
 and select **Changes → g1** to revise its two consumers. Pick edges
 to [round a corner](fixtures/geometry/corner.design.json). Open a

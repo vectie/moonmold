@@ -178,3 +178,23 @@ fn decode_scene(text : String) -> Scene raise {
   }
   scene
 }
+
+///|
+// A ring-based native construction is authoritative for its declared
+// polygon. Its trims do not recover an upstream smooth sketch.
+fn Form::polygon_sections(f : Form) -> Bool {
+  match f {
+    Loft(_, _) | Sweep(_, _) | Revolve(_, _, _) | Blend(_, _) => true
+    Feature(_, c)
+    | Transform(_, c)
+    | Move(_, c)
+    | Direct(_, _, _, c)
+    | Finish(_, _, _, c)
+    | Dimensioned(_, c) => c.polygon_sections()
+    Cut(b, tools) =>
+      b.polygon_sections() || tools.any(t => t.polygon_sections())
+    Join(children) => children.any(c => c.polygon_sections())
+    Common(a, b) => a.polygon_sections() || b.polygon_sections()
+    _ => false
+  }
+}

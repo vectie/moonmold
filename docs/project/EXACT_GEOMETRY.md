@@ -89,7 +89,8 @@ They also exercise a returning rail and a cached turn with invalid density.
 
 The legacy polygon offset of the cubic in draft is part of the existing
 construction. Its chord error relative to a smooth offset is outside
-the STEP comparison. Keep the journal to edit that cubic. The turn
+the STEP comparison. STEP headers and drawing notes identify polygon
+sections. Keep the journal to edit that cubic. The turn
 operation now uses analytic radial supports, so coarse rendering no
 longer changes exported volume. Workbench section producers own their
 cap and span faces. A polygon side index still depends on the declared
@@ -116,8 +117,10 @@ triangles carry no control-point identity.
 - The boundary supports complete tensor patches whose four sides are
   monotone lines or ordinary quadratic/cubic Beziers. Edge paths are
   shared across both neighbors. Knot-cell integration computes area
-  and all ten signed moments independently of rendering. Bounds use
-  the conservative positive-weight control hull.
+  and all ten signed moments independently of rendering. Directional
+  bounds subdivide the positive-weight control hull against evaluated
+  witnesses. The weighted pad's 11 mm pole produces a 3.6875 mm crown.
+  If refinement runs out the remaining bound stays conservative.
 - STEP reads and writes polynomial and complex rational surfaces
   with explicit knots. The sample has volume 222.9008900314767 mm³,
   unchanged after exchange. Integrating its height directly gives
@@ -253,3 +256,42 @@ These operations currently enter via the native scene contract.
 Multiple bends, forming strain, corner relief, miter optimization
 and general drawing layout are outside the supported workflow.
 No analysis, cut list or drawing grants fabrication authority.
+
+## Comparison after v29
+
+All 19 v22 native inputs now pass STEP export and reimport. OpenCascade
+7.4 accepted all 19 solids or assemblies. The largest absolute difference
+in total volume was 0.000034083 mm³ on the 29859.702 mm³ corner fixture.
+The editable-journal test regenerates native inputs from the current
+workbench too. This evidence covers the fixture set. It is independent
+of the scope reported by the reference project.
+
+The [SolidCraft module inventory](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/README.md#L99-L116)
+reports guide curves, curve networks, additional freeform Boolean
+supports, multiple STEP protocols and broader sheet and frame features.
+Its [feature list and exclusions](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/README.md#L292-L301)
+also bound the comparison. These are upstream claims. The priorities
+below follow from the number of downstream decisions each gap affects.
+
+1. **Arbitrary trims.** A diagonal intersection should travel as one
+   edge in space and as a trim on both support charts. Its incidence
+   and error bound must survive an edit, volume integration and STEP.
+   This enables oblique cuts, guided sweeps and more shell junctions.
+2. **Editable operations in the workbench.** Give the native surface,
+   linkage and workshop studies the same preview, replay and repair
+   path as existing sketch operations. Include source curve deviation
+   when a legacy offset uses polygon construction.
+3. **Independent exchange and production examples.** Expand the
+   external STEP corpus, then add connected bends, corner relief and
+   frame joints. Reopen a changed bracket and compare hole locations,
+   dimensions and cut groups before adding another operation.
+
+## Verification record
+
+The final run covered 156 tests each on JS, Wasm and Wasm GC, 161 on
+native, 296 in the separate JS workbench module, 230 generated modules
+and 627 adapter tests. All six serial Chrome scenarios and the separate
+desktop and touch geometry replay passed with the native release binary
+built first. Both demos and fresh habitat and tower builds completed.
+The retained, material, HTTP reader and brief host bridges lacked live
+fixtures. They are excluded from the integration claims above.

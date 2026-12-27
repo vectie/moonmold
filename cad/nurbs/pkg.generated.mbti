@@ -78,6 +78,7 @@ pub struct Surface {
 pub fn Surface::at(Self, Double, Double) -> Frame
 pub fn Surface::iso(Self, Double) -> Curve
 pub fn Surface::match_start(Self, Self) -> Self raise
+pub fn Surface::maximum(Self, @solid.Vec, tolerance? : Double) -> (Double, Double)
 pub fn Surface::placed(Self, @solid.Frame) -> Self
 pub fn Surface::plane_offset(Self, Double) -> Self raise
 pub fn Surface::project(Self, @solid.Vec) -> (Double, Double)

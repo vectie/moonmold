@@ -2,6 +2,15 @@
 
 ## Exact geometry
 
+- A control hull is a conservative rejection box. It is too loose
+  for dimensioning. The weighted-pad fixture has a pole at Z = 11
+  and a maximum at Z = 3.6875. Refine the hull against an on-surface
+  witness for directional extents. Keep the remaining upper bound
+  when refinement is exhausted.
+- Finish the native release build and wait for root tests to release
+  the Moon lock before the browser suite. Editing shared kernel files
+  during a run can force compilation during a timed preview.
+
 - Weighted isocurves can trace a straight edge at nonuniform speed.
   A midpoint in parameter space can lie far from the arithmetic
   midpoint of the edge. Share one edge path and invert its samples

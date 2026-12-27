@@ -318,10 +318,12 @@ amber point marks its selected datum.
    contact has a common point. For interference, inspect the shared
    volume in mm³ and a point in the overlap. **Unresolved** means the
    calculation could not establish a result. Adjusting a field clears
-   the report. **Check range** compares moving parts to stationary parts
-   at 13 positions, including both limits. The stand has 104 pair checks
-   with a minimum positive gap of 0.5 mm. Motion between samples can
-   still cause interference. The diagram shows stock boxes or, for
+   the report. **Check range** bounds the minimum gap across rigid
+   travel. A detected contact gives a witnessed position. An unresolved
+   interval may contain an earlier contact. Check that interval before
+   relying on a sampled result. The report also compares 13 poses,
+   including both limits. The stand has 104 sampled pair checks and
+   a 0.5 mm gap throughout its range. The diagram shows stock boxes or, for
    imported parts without stock, available boundary edges.
 3. **Preview mate** rebuilds the native parts. Compare **Before** and
    **Candidate**, then **Apply revision** or **Cancel**.

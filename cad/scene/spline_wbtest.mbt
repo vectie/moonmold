@@ -36,6 +36,11 @@ test "spline pad weighted and polynomial STEP replay, integral and live rebuild"
       assert_eq(Json(b), Json(cold.exact.boundary(0)))
       b.validate()
       let m = b.properties()
+      let height = 2.0 + h * w / (2 * (1 + w))
+      assert_true((b.bounds().1.z - height).abs() < 1.0e-8)
+      if h == 9 && w == 0.6 {
+        assert_true(drawing(b, "crown").contains("Z 3.6875"))
+      }
       assert_true(
         (m.centroid_mm.x - 5).abs() < 1.0e-9 &&
         (m.centroid_mm.y - 4).abs() < 1.0e-9,

@@ -263,6 +263,11 @@ fn workshop(
   let patterns = []
   let labels = parts.mapi((i, p) => {
     let notes = []
+    if p.shape.polygon_sections() {
+      notes.push(
+        "Polygon sections · retain the editable source for original curves.",
+      )
+    }
     if p.shape is Dimensioned(annotations, _) {
       let readings = measure_dimensions(bodies[i], annotations)
       for r in readings {

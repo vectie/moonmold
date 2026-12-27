@@ -4,6 +4,8 @@
 
 [English](README.md)
 
+原生内核示例包括[加权曲面实体](fixtures/kernel/weighted-pad.scene.json)和[折弯支架与框架](fixtures/kernel/workshop.scene.json)。按[精确几何编译指南](docs/project/EXACT_GEOMETRY.md)修改板厚、展开并核对孔位、下料表和关联尺寸。装配中的 **检查行程** 同时给出连续行程的间隙范围和采样结果，无法判定的区间会单独显示。
+
 打开[共享草图连杆](fixtures/geometry/shared-link.design.json)，在 **变更 → g1** 修改孔距，观察两个下游特征一起重建。打开[三边圆角](fixtures/geometry/corner.design.json)，在 **编辑轮廓** 修改半径或改为倒角。
 
 **打开设计** 支持 [STEP 带孔板](fixtures/geometry/plate.step)。选择孔壁，将孔径从 8 mm 改为 10 mm，保存设计即可保留原始 STEP 和修改记录。打开[双板装配](fixtures/geometry/plate-pair.stp)，通过 **配合 → 实体检查** 测量两板之间的 8 mm 间隙。详见[建模路线与验证记录](docs/project/MODELING_ROADMAP.md)。

@@ -235,7 +235,11 @@ fn encode_step(
   [
     "ISO-10303-21;",
     "HEADER;",
-    "FILE_DESCRIPTION(('MoonMold analytic solids'),'2;1');",
+    if parts.any(p => p.shape.polygon_sections()) {
+      "FILE_DESCRIPTION(('MoonMold BREP includes polygon sections. Smooth source curves are not reconstructed.'),'2;1');"
+    } else {
+      "FILE_DESCRIPTION(('MoonMold boundary solids'),'2;1');"
+    },
     "FILE_NAME('model.step','1970-01-01T00:00:00',('MoonMold'),('MoonMold'),'MoonMold','MoonMold','');",
     "FILE_SCHEMA(('AUTOMOTIVE_DESIGN'));",
     "ENDSEC;",

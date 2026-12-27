@@ -33,7 +33,9 @@ test "exact station edits retain producers and agree with cold and STEP" {
       @solid.blend(profile, twist).volume(),
       9 * @math.PI,
     ]
-    let imported = decode_scene(import_step(exported(forms)).stringify())
+    let file = exported(forms)
+    assert_true(file.contains("polygon sections"))
+    let imported = decode_scene(import_step(file).stringify())
     for i, part in imported.objects {
       let a = warm.exact.boundary(i)
       let b = cold.exact.boundary(i)
