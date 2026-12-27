@@ -24,7 +24,7 @@ fn components(state : V) -> Array[Component] raise {
             true
           } catch {
             _ => false
-          }) => Some(Tree::{ base: b, steps: [], next_id: 1, rules: [], })
+          }) => Some({ base: b, steps: [], next_id: 1, rules: [], })
         _ => None
       }
     }

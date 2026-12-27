@@ -166,6 +166,17 @@ fn SectionEditor::point_fields(e : SectionEditor) -> Unit {
       "disabled",
       v(nodes.length() < (if e.current().form is Rib(_, _) { 2 } else { 3 })),
     )
+    if !e.upper && e.current().system is Some(_) {
+      el(
+        group,
+        "small",
+        l(
+          "Finishing replaces the previous points and constraints.", "结束绘制将替换原有顶点和约束。",
+        ),
+        "",
+      )
+      |> ignore
+    }
     let undo = button(heading, l("Undo point", "撤销上一点"), fn() {
       ignore(nodes.pop())
       e.active = (nodes.length() - 1).max(0)

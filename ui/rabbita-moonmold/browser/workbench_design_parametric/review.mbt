@@ -169,7 +169,7 @@ fn describe_features(
     let base : Stock = @json.from_json(parsed(prop(def, "shape"))) catch {
       _ => return
     }
-    Tree::{ base, steps: [], next_id: 1, rules: [], }
+    { base, steps: [], next_id: 1, rules: [], }
   }
   let context = context_for(prop(def, "assemblyLink"), prop(action, "id"))
   if context is Some(c) {

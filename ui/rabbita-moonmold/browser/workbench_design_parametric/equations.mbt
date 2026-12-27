@@ -43,12 +43,14 @@ fn System::copy(s : System) -> System {
 }
 
 ///|
-// Dot and cross residuals use unit directions. Scale angular constraints to a
-// length at the current sketch size to balance them with distance residuals.
+// Compute the residual and its directional derivatives together. During
+// line search only the residual is requested, without a Jacobian allocation.
 fn Equation::residual(
   rule : Equation,
   index : Map[Int32, Int32],
   points : Array[V3],
+  directions : Array[Array[V3]],
+  rows : Array[Array[Double]]?,
 ) -> Double raise {
   fn chord(i : Int32, j : Int32) -> V3 raise {
     guard i != j && index.get(i) is Some(a) && index.get(j) is Some(b) else {
@@ -56,26 +58,53 @@ fn Equation::residual(
     }
     points[b].minus(points[a])
   }
+  fn delta(d : Array[V3], i : Int32, j : Int32) -> V3 {
+    d[index[j]].minus(d[index[i]])
+  }
+  fn emit(value : Double, gradient : (Array[V3]) -> Double) -> Double {
+    if rows is Some(matrix) {
+      matrix.push(directions.map(gradient))
+    }
+    value
+  }
   match rule {
     Spacing(i, j, d) => {
       guard size_ok(d) else { fail("Check distance") }
-      chord(i, j).norm() - d
+      let a = chord(i, j)
+      let u = a.unit()
+      emit(a.norm() - d, dir => u.dot(delta(dir, i, j)))
     }
-    Horizontal(i, j) => chord(i, j).y
-    Vertical(i, j) => chord(i, j).x
-    Equal(i, j, k, m) => chord(i, j).norm() - chord(k, m).norm()
+    Horizontal(i, j) => emit(chord(i, j).y, d => delta(d, i, j).y)
+    Vertical(i, j) => emit(chord(i, j).x, d => delta(d, i, j).x)
+    Equal(i, j, k, m) => {
+      let a = chord(i, j)
+      let b = chord(k, m)
+      let u = a.unit()
+      let v = b.unit()
+      emit(a.norm() - b.norm(), d => {
+        u.dot(delta(d, i, j)) - v.dot(delta(d, k, m))
+      })
+    }
     ParallelChords(i, j, k, m) | NormalChords(i, j, k, m) => {
       let a = chord(i, j)
       let b = chord(k, m)
+      let u = a.unit()
+      let v = b.unit()
       let scale = a.norm().max(b.norm())
-      guard a.norm() > 0.00001 && b.norm() > 0.00001 else {
-        fail("Coincident sketch points")
+      fn product(x : V3, y : V3) -> Double {
+        if rule is ParallelChords(_, _, _, _) {
+          x.cross(y).z
+        } else {
+          x.dot(y)
+        }
       }
-      if rule is ParallelChords(_, _, _, _) {
-        a.cross(b).z / scale
-      } else {
-        a.dot(b) / scale
-      }
+      let residual = product(a, b) / scale
+      emit(residual, d => {
+        let da = delta(d, i, j)
+        let db = delta(d, k, m)
+        let ds = if a.norm() >= b.norm() { u.dot(da) } else { v.dot(db) }
+        (product(da, b) + product(a, db) - residual * ds) / scale
+      })
     }
   }
 }
@@ -163,9 +192,12 @@ fn Section::solve_profile(s : Section) -> Solution raise {
       }
     })
   })
-  fn residual(q : Array[V3]) -> Array[Double] raise {
+  fn residual(
+    q : Array[V3],
+    rows : Array[Array[Double]]?,
+  ) -> Array[Double] raise {
     sys.rules.mapi((i, r) => {
-      r.residual(index, q) catch {
+      r.residual(index, q, directions, rows) catch {
         err =>
           fail("Constraint · #" + (i + 1).to_string() + " · " + message(err))
       }
@@ -174,18 +206,8 @@ fn Section::solve_profile(s : Section) -> Solution raise {
   let mut current = points
   let mut worst = 0
   for _ in 0..<32 {
-    let errors = residual(current)
-    let rows = Array::makei(errors.length(), _ => {
-      Array::make(directions.length(), 0.0)
-    })
-    for j, d in directions {
-      let step = 0.000001
-      let hi = residual(current.mapi((k, p) => p.plus(d[k].times(step))))
-      let lo = residual(current.mapi((k, p) => p.minus(d[k].times(step))))
-      for i in 0..<errors.length() {
-        rows[i][j] = (hi[i] - lo[i]) / (2.0 * step)
-      }
-    }
+    let rows = []
+    let errors = residual(current, Some(rows))
     let (delta, redundant, freedom) = project_rows(
       rows,
       errors,
@@ -210,7 +232,7 @@ fn Section::solve_profile(s : Section) -> Solution raise {
         }
         pt
       })
-      let next = residual(trial) catch {
+      let next = residual(trial, None) catch {
         _ => {
           scale *= 0.5
           continue

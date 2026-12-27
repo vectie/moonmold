@@ -209,7 +209,7 @@ fn mount_geometry(
             }
           }
         }
-        Geometry::{
+        {
           kind: "geometry",
           id: string(id),
           create: !exists(def),

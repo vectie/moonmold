@@ -257,7 +257,7 @@ fn mount(rail : V, def : V, id : V, allowed : V, submit : V, hit : V) -> Unit {
     ignore(plane(base, "+Z")) catch {
       _ => return
     }
-    Tree::{ base, steps: [], next_id: 1, rules: [], }
+    { base, steps: [], next_id: 1, rules: [], }
   }
   mount_intent(
     rail,

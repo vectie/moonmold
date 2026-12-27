@@ -78,7 +78,7 @@ test "reversed order, movement, shared lengths and release preserve world coordi
   let edits = [
     mate("tray", hinge),
     mate("pin", shaft),
-    MateEdit::{ kind: "mate", id: "base", placement: Ground, },
+    { kind: "mate", id: "base", placement: Ground, },
   ]
   let out = resolve_mates([tray, pin, base], edits)
   assert_eq(out[0].extent().x, 90.0)

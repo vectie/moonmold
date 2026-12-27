@@ -83,6 +83,9 @@ async fn check_geometry(
   click(studio, "Revise solid")
   click(edit, "g1 · Extrude")
   fill(edit, "Height", "12")
+  assert_true(
+    string(wait(() => call(c, "getAttribute", [v("data-sampled")]))) == "0",
+  )
   click(edit, "Preview solid")
   ready(locate(studio, "small:has-text('12 mm')"))
   click(studio, "Apply revision")
@@ -200,6 +203,15 @@ async fn check_geometry(
         fill(edit, "Distance #1", "60")
         ready(locate(edit, "span:has-text('DOF 0')"))
         shot(page, root + "/geometry-solver")
+        choose(edit, "Reference point", "0")
+        click(edit, "Add relation")
+        ready(locate(edit, "span:has-text('Redundant #2')"))
+        fill(edit, "Distance #2", "65")
+        ready(locate(edit, "span:has-text('Cannot solve')"))
+        ready(locate(edit, "button.primary:disabled"))
+        shot(page, root + "/geometry-conflict")
+        click(edit, "Remove #2")
+        ready(locate(edit, "span:has-text('DOF 0')"))
       }
       "rim" => {
         choose(edit, "Extrusion edge", "1")
@@ -318,6 +330,8 @@ async fn check_geometry(
     assert_true(vol > 0)
     if name == "solved" {
       assert_true((vol - 14400).abs() < 0.01)
+      choose(studio, "Review file", "model.scene.json")
+      ignore(download(page, studio, "Download file", prefix + ".scene.json"))
     }
     if name == "hook" {
       assert_true(

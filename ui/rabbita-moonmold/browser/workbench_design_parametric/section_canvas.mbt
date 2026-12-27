@@ -65,7 +65,17 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
     let raw = e.edit_points() catch {
       _ => e.nodes().map(p => vec(p.u, p.v, 0))
     }
-    let ring = s.samples() catch { _ => [] }
+    let ring = if e.tracing && !e.upper {
+      []
+    } else if e.upper {
+      s.samples() catch {
+        _ => []
+      }
+    } else {
+      s.samples(resolved=raw) catch {
+        _ => []
+      }
+    }
     let upper = if s.form is Loft(_, top) {
       parallel_curve(contour(top), s.offset) catch {
         _ => []
