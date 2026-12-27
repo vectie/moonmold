@@ -1,7 +1,7 @@
 ///|
 fn SectionEditor::drawing_entry(e : SectionEditor) -> Unit {
   let s = e.current()
-  guard s.drawing is None &&
+  guard !s.has_regions() &&
     s.form is Prism(_, 0) &&
     s.links is None &&
     s.system is None &&
@@ -57,6 +57,10 @@ fn SectionEditor::board_fields(e : SectionEditor, d : Drawing) -> Unit {
   )
   set(b, "disabled", v(e.board.undo.is_empty() && e.board.pending.is_empty()))
   set(b, "className", v("sketch-undo"))
+  if e.current().reuse is Some(_) {
+    el(bar, "div", "", "sketch-cells geo-stack") |> ignore
+    return
+  }
   let tools = [
     l("Select regions", "选取区域"),
     l("Edit points", "编辑点"),
@@ -137,13 +141,7 @@ fn SectionEditor::cell_fields(
       (l("Select all", "全选"), hit.cells.map(c => c.key)),
       (l("Clear selection", "清空选择"), []),
     ] {
-    button(actions, label, fn() {
-      e.change_drawing({
-        ..e.current(),
-        drawing: Some({ ..d, selected: keys, }),
-      })
-    })
-    |> ignore
+    button(actions, label, fn() { e.select_regions(keys) }) |> ignore
   }
 }
 

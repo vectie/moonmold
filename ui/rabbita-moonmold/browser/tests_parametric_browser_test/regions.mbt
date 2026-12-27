@@ -57,6 +57,28 @@ async fn check_regions(
       root + "/circle.design.json",
     )
     assert_true(text(doc, "schema") == "moonmold.editable-design.v17")
+    click(studio, "编辑轮廓")
+    wait(() => {
+      call(locate(edit, "summary:has-text('复用草图')"), "click", [])
+    })
+    |> ignore
+    click(
+      locate(edit, "details:has(summary:has-text('复用草图'))"),
+      "并集",
+    )
+    ready(locate(edit, ".sketch-report:has-text('452.389')"))
+    wait(() => {
+      call(canvas, "tap", [
+        obj([("position", obj([("x", v(x + 50)), ("y", v(y - 20))]))]),
+      ])
+    })
+    |> ignore
+    ready(locate(edit, "button.primary:disabled"))
+    click(edit, "撤回草图")
+    ready(locate(edit, ".sketch-report:has-text('452.389')"))
+    shot(page, root + "/shared-touch")
+    click(edit, "预览实体")
+    click(studio, "应用修订")
     return
   }
   click(edit, "Two-hole link")
@@ -116,4 +138,51 @@ async fn check_regions(
   fill(edit, "#1 · Distance · P5 / P6 mm", "80")
   click(edit, "Preview solid")
   click(studio, "Apply revision")
+  click(studio, "Edit profile")
+  for (name, area) in [("Union", "628.319"), ("Cut", "263.894")] {
+    wait(() => {
+      call(locate(edit, "summary:has-text('Reuse sketch')"), "click", [])
+    })
+    |> ignore
+    click(locate(edit, "details:has(summary:has-text('Reuse sketch'))"), name)
+    click(edit, "Clear selection")
+    ready(locate(edit, "button.primary:disabled"))
+    wait(() => {
+      call(
+        locate(edit, ".sketch-cells button:has-text('" + area + "')"),
+        "click",
+        [],
+      )
+    })
+    |> ignore
+    ready(locate(edit, ".sketch-report:has-text('1 / 5')"))
+    shot(page, root + "/shared-" + name)
+    click(edit, "Edit source sketch g1")
+  }
+  click(edit, "Constraints")
+  fill(edit, "#1 · Distance · P5 / P6 mm", "90")
+  click(edit, "Preview solid")
+  click(studio, "Apply revision")
+  let path = root + "/shared-link.design.json"
+  let saved = download(page, studio, "Save design", path)
+  assert_true(text(saved, "schema") == "moonmold.editable-design.v19")
+  let solid = download(
+    page,
+    studio,
+    "Download file",
+    root + "/shared.scene.json",
+  )
+  click(studio, "Back")
+  wait(() => call(studio, "waitFor", [obj([("state", v("detached"))])]))
+  |> ignore
+  wait(() => call(locate(page, "#layout-file"), "setInputFiles", [v(path)]))
+  |> ignore
+  click(studio, "Model")
+  let again = download(
+    page,
+    studio,
+    "Download file",
+    root + "/shared-replay.scene.json",
+  )
+  call_void(prop(api, "dependency_1"), "deepEqual", [solid, again])
 }

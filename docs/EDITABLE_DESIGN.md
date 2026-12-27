@@ -109,6 +109,22 @@ profile → Constraints**. Set the first distance to 80 mm. Check 3 of 5
 regions, 2385.611 mm² and zero degrees of freedom. See the
 [supported constraints and limits](project/SKETCH_REGIONS.md).
 
+## Reuse sketch regions
+
+Open the [shared link](../fixtures/geometry/shared-link.design.json).
+Under **Edit profile**, g1 owns the sketch, g2 adds 2 mm on the left
+ring and g3 cuts 2 mm from the right ring. Select either consumer and use
+**Edit source sketch g1 → Constraints** to change the centre distance.
+Both operations follow the new geometry.
+
+On a region sketch expand **Reuse sketch** and choose **Union**, **Cut**
+or **Intersect**. Select the material to use by tapping regions or using
+the area list. Set the height, workplane and end condition independently.
+The choices start from the source selection. Changing them leaves the
+source intact. A shared profile can use a different earlier region
+sketch on the same part. If a cell disappears, clear the selection and
+choose the replacement regions before applying.
+
 ## Edit a face
 
 1. Open the [link](../fixtures/geometry/link.design.json). In **Model**,
@@ -707,7 +723,7 @@ No Blender, simulation or manufacturing approval follows from these checks.
 | Native shape v1 | Editable scalar dimensions and one local placement | Exporting the recipe alone omits placement. The CLI's legacy shape alias is also read when it has a part name. |
 | Extrusion v1 or v2 | Height, outline, cutout if present and local translation | Save the design for both pose and recipe. Retain any original drawing separately. |
 | Reference layout v1 | Embedded sources, existing transforms and translation edits | Use **Export → Continue in design** from the layout. A derived OBJ may identify a recipe by digest only. Open the source recipe for shape edits. |
-| Editable design v1 through v18 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
+| Editable design v1 through v19 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
 
 **Continue in design** from the profile editor starts with the current
 extrusion recipe. Both bridges start independent local histories. Back returns

@@ -1,5 +1,14 @@
 # Working notes
 
+## Shared regions
+
+- [Roadmap](MODELING_ROADMAP.md). Resolve the producer from the current
+  prefix. A changed internal curve can leave the outer extrusion identical.
+  Cache by solved sketch inputs as well as solid and placement. A consumer
+  must never serialize a second copy of the defining points and rules.
+- The canvas fits a new sketch after switching layers. Tap the actual
+  circle in the touch trial. Its centre need not be the viewport centre.
+
 ## Direct modeling
 
 - [Plan, limits and tests](DIRECT_MODELING.md). A face edit consumes the

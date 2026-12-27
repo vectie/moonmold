@@ -91,8 +91,17 @@ fn SectionCompiler::region_profile(
       view
     }
   }
-  let pieces = @brep.material(view.cells, d.selected)
-  let tag = "g" + s.id.to_string()
+  view.profile(s.id, d.selected)
+}
+
+///|
+fn SketchView::profile(
+  view : SketchView,
+  id : Int32,
+  selected : Array[String],
+) -> LinkedSection raise {
+  let pieces = @brep.material(view.cells, selected)
+  let tag = "g" + id.to_string()
   let layout = view.layout
   {
     ring: plot_wire(pieces[0].loops[0]),

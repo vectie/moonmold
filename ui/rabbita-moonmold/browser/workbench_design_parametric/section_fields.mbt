@@ -491,7 +491,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
     Rib(_, _) => 4
   }
   let top = el(e.fields, "div", "", "ft-pair")
-  if s.drawing is None {
+  if !s.has_regions() {
     section_choices(
       top,
       l("Operation", "操作"),
@@ -568,7 +568,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
         set(pair, "hidden", v(true))
       }
       if s.form is Prism(_, _) {
-        if s.links is None && s.drawing is None {
+        if s.links is None && !s.has_regions() {
           section_num(pair, l("Draft °", "拔模 °"), a, fn(n) {
             if e.current().form is Prism(q, _) {
               change(Prism(q, n))
@@ -664,7 +664,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
       }
     }
   }
-  if s.drawing is Some(_) || (s.derived() && s.offset == 0) {
+  if s.has_regions() || (s.derived() && s.offset == 0) {
     return
   }
   section_num(e.fields, l("Outline offset", "轮廓偏移"), s.offset, fn(

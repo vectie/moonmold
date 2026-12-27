@@ -13,7 +13,14 @@ fn SectionEditor::select_layer(e : SectionEditor, i : Int32) -> Unit {
 
 ///|
 fn Section::title(s : Section) -> String {
-  "g" + s.id.to_string() + " · " + shape_op_name(s.form)
+  "g" +
+  s.id.to_string() +
+  " · " +
+  (if s.reuse is Some(r) {
+    combine_name(s.combine) + " · g" + r.sketch.to_string()
+  } else {
+    shape_op_name(s.form)
+  })
 }
 
 ///|
@@ -33,7 +40,8 @@ fn SectionEditor::render(e : SectionEditor) -> Unit {
   if e.current().form is Direct(edit) {
     e.face_fields(edit)
   } else if !e.tracing {
-    if e.current().drawing is Some(d) {
+    e.shared_fields()
+    if e.display_drawing() is Some(d) {
       e.board_fields(d)
     }
     e.form_fields()
@@ -51,7 +59,7 @@ fn SectionEditor::render(e : SectionEditor) -> Unit {
       |> ignore
     }
   }
-  if !e.current().derived() && e.current().drawing is None {
+  if !e.current().derived() && !e.current().has_regions() {
     e.point_fields()
   }
   if !e.tracing && e.g.layers.length() > 1 && !(e.current().combine is New) {
@@ -380,6 +388,16 @@ fn describe_geometry(block : V, raw : V) -> Unit {
     }
     let detail = match s.form {
       Direct(_) => continue
+      Prism(h, _) if s.reuse is Some(r) =>
+        r.selected.length().to_string() +
+        l(" regions from g", " 个区域，源草图 g") +
+        r.sketch.to_string() +
+        " · " +
+        (if s.links is Some(links) {
+          links.description()
+        } else {
+          h.to_string() + " mm"
+        })
       Prism(h, _) if s.drawing is Some(d) =>
         d.plan.entities.length().to_string() +
         l(" curves · ", " 条曲线 · ") +
@@ -404,7 +422,7 @@ fn describe_geometry(block : V, raw : V) -> Unit {
     el(
       block,
       "small",
-      (if s.derived() {
+      (if s.derived() || s.reuse is Some(_) {
         ""
       } else {
         s.nodes.length().to_string() + l(" vertices · ", " 个顶点 · ")

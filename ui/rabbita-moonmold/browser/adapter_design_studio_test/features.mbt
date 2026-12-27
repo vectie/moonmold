@@ -18,6 +18,63 @@ fn register_feature_test() -> Unit {
   }
 
   invoke(@host.get(api_bindings, "dependency_0.default"), [
+    v("shared sketch references stay local across copies and require v19"),
+    v(fn() -> V {
+      promise(() => {
+        let source = wait(() => {
+          call(prop(api_bindings, "dependency_2"), "readFile", [
+            v("fixtures/geometry/shared-link.design.json"),
+            v("utf8"),
+          ])
+        })
+        let opened = wait(() => invoke(prop(doc, "openDesign"), [source]))
+        let old = merge([
+          obj([]),
+          prop(opened, "log"),
+          obj([("schema", v("moonmold.editable-design.v18"))]),
+        ])
+        wait(() => call(check, "rejects", [open(old)])) |> ignore
+        let chapter = wait(() => invoke(prop(doc, "continueDesign"), [opened]))
+        let copied = wait(() => {
+          invoke(step.val, [
+            chapter,
+            obj([
+              ("kind", v("duplicate")),
+              ("source", v("i1")),
+              ("id", v("i2")),
+              ("origin", origin.val),
+            ]),
+          ])
+        })
+        let base = "state.request.parts."
+        let action = invoke(global_value("structuredClone"), [
+          @host.get(copied, base + "1.geometry"),
+        ])
+        put(@host.get(action, "layers.0.drawing.plan.rules.0"), "value", v(76))
+        |> ignore
+        let edited = wait(() => invoke(step.val, [copied, action]))
+        let replay = wait(() => open(prop(edited, "log")))
+        for (id, span) in [("0", "90"), ("1", "76")] {
+          let layers = base + id + ".geometry.layers."
+          assert_true(
+            @host.text(replay, layers + "0.drawing.plan.rules.0.value") == span,
+          )
+          for n in ["1", "2"] {
+            assert_true(@host.text(replay, layers + n + ".reuse.sketch") == "1")
+            assert_true(
+              @host.same(@host.get(replay, layers + n + ".nodes.length"), v(0)),
+            )
+          }
+        }
+        put(@host.get(action, "layers.1.reuse"), "sketch", v(3)) |> ignore
+        wait(() => call(check, "rejects", [invoke(step.val, [copied, action])]))
+        |> ignore
+        undef()
+      })
+    }),
+  ])
+  |> ignore
+  invoke(@host.get(api_bindings, "dependency_0.default"), [
     v("direct edits require v18, survive a copy and follow the link sketch"),
     v(fn() -> V {
       promise(() => {

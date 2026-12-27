@@ -30,6 +30,7 @@ priv struct Section {
   nodes : Array[Knot]
   system : System?
   drawing : Drawing?
+  reuse : RegionUse?
   suggestion : FaceNote?
   links : Links?
   offset : Double
@@ -72,6 +73,7 @@ fn new_section(id : Int32, combine : Combine) -> Section {
     cursor: 5,
     system: None,
     drawing: None,
+    reuse: None,
     suggestion: None,
     links: None,
     nodes: rectangle_nodes(0, 0, 48, 30),
@@ -263,7 +265,7 @@ fn Section::datums(
       label: id,
       frame: { ..frame, origin: frame.point(pt), },
     })
-    if s.drawing is Some(_) || (i + 1 == raw.length() && s.form is Rib(_, _)) {
+    if s.has_regions() || (i + 1 == raw.length() && s.form is Rib(_, _)) {
       continue
     }
     let j = (i + 1) % raw.length()

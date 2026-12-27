@@ -126,6 +126,9 @@ fn message(e : Error) -> String {
     "Overlapping sketch curves" => "曲线重叠，请删除重复元素。"
     "Degenerate sketch tangent" =>
       "曲线端点方向不明确，请调整控制点。"
+    "Choose an earlier region sketch" => "请选择前面的区域草图。"
+    "A shared profile can only select regions" =>
+      "复用草图时只能选择区域，请在源草图中编辑几何。"
     "Missing sketch point" => "草图点已丢失，请检查引用。"
     "Zero length line" => "直线长度为零，请移开端点。"
     "Check sketch radius" => "请检查圆的半径。"

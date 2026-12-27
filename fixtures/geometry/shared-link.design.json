@@ -1,0 +1,771 @@
+{
+  "schema": "moonmold.editable-design.v19",
+  "observations": [],
+  "chapters": [],
+  "source": "{\"schema\":\"moonmold.blank.v1\",\"units\":\"mm\"}",
+  "source_sha256": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+  "changes": [
+    {
+      "parent": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+      "actions": [
+        {
+          "kind": "geometry",
+          "id": "i1",
+          "create": true,
+          "next": 2,
+          "layers": [
+            {
+              "id": 1,
+              "anchor": "origin",
+              "shift": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "angles": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "cursor": 11,
+              "nodes": [
+                {
+                  "id": 5,
+                  "u": 0,
+                  "v": 0,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 6,
+                  "u": 80,
+                  "v": 0,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 7,
+                  "u": -20,
+                  "v": 15,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 8,
+                  "u": 140,
+                  "v": 10,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 9,
+                  "u": -20,
+                  "v": -15,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 10,
+                  "u": 140,
+                  "v": -10,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                }
+              ],
+              "drawing": {
+                "plan": {
+                  "next": 8,
+                  "entities": [
+                    {
+                      "id": 1,
+                      "shape": [
+                        "Circle",
+                        5,
+                        15
+                      ],
+                      "construction": false
+                    },
+                    {
+                      "id": 2,
+                      "shape": [
+                        "Circle",
+                        6,
+                        10
+                      ],
+                      "construction": false
+                    },
+                    {
+                      "id": 3,
+                      "shape": [
+                        "Line",
+                        7,
+                        8
+                      ],
+                      "construction": false
+                    },
+                    {
+                      "id": 4,
+                      "shape": [
+                        "Line",
+                        9,
+                        10
+                      ],
+                      "construction": false
+                    },
+                    {
+                      "id": 5,
+                      "shape": [
+                        "Circle",
+                        5,
+                        5
+                      ],
+                      "construction": false
+                    },
+                    {
+                      "id": 6,
+                      "shape": [
+                        "Circle",
+                        6,
+                        4
+                      ],
+                      "construction": false
+                    },
+                    {
+                      "id": 7,
+                      "shape": [
+                        "Line",
+                        5,
+                        6
+                      ],
+                      "construction": true
+                    }
+                  ],
+                  "free": [
+                    [
+                      "X",
+                      6
+                    ],
+                    [
+                      "Y",
+                      7
+                    ],
+                    [
+                      "Y",
+                      8
+                    ],
+                    [
+                      "Y",
+                      9
+                    ],
+                    [
+                      "Y",
+                      10
+                    ]
+                  ],
+                  "rules": [
+                    {
+                      "kind": "Distance",
+                      "a": 5,
+                      "b": 6,
+                      "axis": 0,
+                      "value": 100
+                    },
+                    {
+                      "kind": "TangentRight",
+                      "a": 3,
+                      "b": 1,
+                      "axis": 0,
+                      "value": 0
+                    },
+                    {
+                      "kind": "TangentRight",
+                      "a": 3,
+                      "b": 2,
+                      "axis": 0,
+                      "value": 0
+                    },
+                    {
+                      "kind": "TangentLeft",
+                      "a": 4,
+                      "b": 1,
+                      "axis": 0,
+                      "value": 0
+                    },
+                    {
+                      "kind": "TangentLeft",
+                      "a": 4,
+                      "b": 2,
+                      "axis": 0,
+                      "value": 0
+                    }
+                  ]
+                },
+                "selected": [
+                  "e1p0s0n2,e1p0s1n2,e1p1s0n2,e1p1s1n2,e5p0s0n1,e5p1s0n1",
+                  "e1p0s0n2,e1p1s1n2,e2p0s1n2,e2p1s0n2,e3p0s1n3,e4p0s1n3",
+                  "e2p0s0n2,e2p0s1n2,e2p1s0n2,e2p1s1n2,e6p0s0n1,e6p1s0n1"
+                ]
+              },
+              "offset": 0,
+              "form": [
+                "Prism",
+                6,
+                0
+              ],
+              "combine": "New"
+            }
+          ]
+        }
+      ],
+      "digest": "f3dc8df7a9465813649fb247512eba3ca3ff5590349f3d0b993ecc97c0b2676d"
+    },
+    {
+      "parent": "f3dc8df7a9465813649fb247512eba3ca3ff5590349f3d0b993ecc97c0b2676d",
+      "actions": [
+        {
+          "kind": "geometry",
+          "id": "i1",
+          "create": false,
+          "next": 2,
+          "layers": [
+            {
+              "id": 1,
+              "anchor": "origin",
+              "shift": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "angles": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "cursor": 11,
+              "nodes": [
+                {
+                  "id": 5,
+                  "u": 0,
+                  "v": 0,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 6,
+                  "u": 80,
+                  "v": 0,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 7,
+                  "u": -20,
+                  "v": 15,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 8,
+                  "u": 140,
+                  "v": 10,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 9,
+                  "u": -20,
+                  "v": -15,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 10,
+                  "u": 140,
+                  "v": -10,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                }
+              ],
+              "drawing": {
+                "plan": {
+                  "next": 8,
+                  "entities": [
+                    {
+                      "id": 1,
+                      "shape": [
+                        "Circle",
+                        5,
+                        15
+                      ],
+                      "construction": false
+                    },
+                    {
+                      "id": 2,
+                      "shape": [
+                        "Circle",
+                        6,
+                        10
+                      ],
+                      "construction": false
+                    },
+                    {
+                      "id": 3,
+                      "shape": [
+                        "Line",
+                        7,
+                        8
+                      ],
+                      "construction": false
+                    },
+                    {
+                      "id": 4,
+                      "shape": [
+                        "Line",
+                        9,
+                        10
+                      ],
+                      "construction": false
+                    },
+                    {
+                      "id": 5,
+                      "shape": [
+                        "Circle",
+                        5,
+                        5
+                      ],
+                      "construction": false
+                    },
+                    {
+                      "id": 6,
+                      "shape": [
+                        "Circle",
+                        6,
+                        4
+                      ],
+                      "construction": false
+                    },
+                    {
+                      "id": 7,
+                      "shape": [
+                        "Line",
+                        5,
+                        6
+                      ],
+                      "construction": true
+                    }
+                  ],
+                  "free": [
+                    [
+                      "X",
+                      6
+                    ],
+                    [
+                      "Y",
+                      7
+                    ],
+                    [
+                      "Y",
+                      8
+                    ],
+                    [
+                      "Y",
+                      9
+                    ],
+                    [
+                      "Y",
+                      10
+                    ]
+                  ],
+                  "rules": [
+                    {
+                      "kind": "Distance",
+                      "a": 5,
+                      "b": 6,
+                      "axis": 0,
+                      "value": 80
+                    },
+                    {
+                      "kind": "TangentRight",
+                      "a": 3,
+                      "b": 1,
+                      "axis": 0,
+                      "value": 0
+                    },
+                    {
+                      "kind": "TangentRight",
+                      "a": 3,
+                      "b": 2,
+                      "axis": 0,
+                      "value": 0
+                    },
+                    {
+                      "kind": "TangentLeft",
+                      "a": 4,
+                      "b": 1,
+                      "axis": 0,
+                      "value": 0
+                    },
+                    {
+                      "kind": "TangentLeft",
+                      "a": 4,
+                      "b": 2,
+                      "axis": 0,
+                      "value": 0
+                    }
+                  ]
+                },
+                "selected": [
+                  "e1p0s0n2,e1p0s1n2,e1p1s0n2,e1p1s1n2,e5p0s0n1,e5p1s0n1",
+                  "e1p0s0n2,e1p1s1n2,e2p0s1n2,e2p1s0n2,e3p0s1n3,e4p0s1n3",
+                  "e2p0s0n2,e2p0s1n2,e2p1s0n2,e2p1s1n2,e6p0s0n1,e6p1s0n1"
+                ]
+              },
+              "offset": 0,
+              "form": [
+                "Prism",
+                6,
+                0
+              ],
+              "combine": "New"
+            }
+          ]
+        }
+      ],
+      "digest": "f2c1f7ad4ba38b0c138f24c890f83e664fc4fca28651beb948a0fc3cc28fa86d"
+    },
+    {
+      "parent": "f2c1f7ad4ba38b0c138f24c890f83e664fc4fca28651beb948a0fc3cc28fa86d",
+      "actions": [
+        {
+          "kind": "geometry",
+          "id": "i1",
+          "create": false,
+          "next": 4,
+          "layers": [
+            {
+              "id": 1,
+              "anchor": "origin",
+              "shift": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "angles": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "cursor": 11,
+              "nodes": [
+                {
+                  "id": 5,
+                  "u": 0,
+                  "v": 0,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 6,
+                  "u": 80,
+                  "v": 0,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 7,
+                  "u": -20,
+                  "v": 15,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 8,
+                  "u": 140,
+                  "v": 10,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 9,
+                  "u": -20,
+                  "v": -15,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 10,
+                  "u": 140,
+                  "v": -10,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                }
+              ],
+              "drawing": {
+                "plan": {
+                  "next": 8,
+                  "entities": [
+                    {
+                      "id": 1,
+                      "shape": [
+                        "Circle",
+                        5,
+                        15
+                      ],
+                      "construction": false
+                    },
+                    {
+                      "id": 2,
+                      "shape": [
+                        "Circle",
+                        6,
+                        10
+                      ],
+                      "construction": false
+                    },
+                    {
+                      "id": 3,
+                      "shape": [
+                        "Line",
+                        7,
+                        8
+                      ],
+                      "construction": false
+                    },
+                    {
+                      "id": 4,
+                      "shape": [
+                        "Line",
+                        9,
+                        10
+                      ],
+                      "construction": false
+                    },
+                    {
+                      "id": 5,
+                      "shape": [
+                        "Circle",
+                        5,
+                        5
+                      ],
+                      "construction": false
+                    },
+                    {
+                      "id": 6,
+                      "shape": [
+                        "Circle",
+                        6,
+                        4
+                      ],
+                      "construction": false
+                    },
+                    {
+                      "id": 7,
+                      "shape": [
+                        "Line",
+                        5,
+                        6
+                      ],
+                      "construction": true
+                    }
+                  ],
+                  "free": [
+                    [
+                      "X",
+                      6
+                    ],
+                    [
+                      "Y",
+                      7
+                    ],
+                    [
+                      "Y",
+                      8
+                    ],
+                    [
+                      "Y",
+                      9
+                    ],
+                    [
+                      "Y",
+                      10
+                    ]
+                  ],
+                  "rules": [
+                    {
+                      "kind": "Distance",
+                      "a": 5,
+                      "b": 6,
+                      "axis": 0,
+                      "value": 90
+                    },
+                    {
+                      "kind": "TangentRight",
+                      "a": 3,
+                      "b": 1,
+                      "axis": 0,
+                      "value": 0
+                    },
+                    {
+                      "kind": "TangentRight",
+                      "a": 3,
+                      "b": 2,
+                      "axis": 0,
+                      "value": 0
+                    },
+                    {
+                      "kind": "TangentLeft",
+                      "a": 4,
+                      "b": 1,
+                      "axis": 0,
+                      "value": 0
+                    },
+                    {
+                      "kind": "TangentLeft",
+                      "a": 4,
+                      "b": 2,
+                      "axis": 0,
+                      "value": 0
+                    }
+                  ]
+                },
+                "selected": [
+                  "e1p0s0n2,e1p0s1n2,e1p1s0n2,e1p1s1n2,e5p0s0n1,e5p1s0n1",
+                  "e1p0s0n2,e1p1s1n2,e2p0s1n2,e2p1s0n2,e3p0s1n3,e4p0s1n3",
+                  "e2p0s0n2,e2p0s1n2,e2p1s0n2,e2p1s1n2,e6p0s0n1,e6p1s0n1"
+                ]
+              },
+              "offset": 0,
+              "form": [
+                "Prism",
+                6,
+                0
+              ],
+              "combine": "New"
+            },
+            {
+              "id": 2,
+              "anchor": "g1.end",
+              "shift": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "angles": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "cursor": 1,
+              "nodes": [],
+              "reuse": {
+                "sketch": 1,
+                "selected": [
+                  "e1p0s0n2,e1p0s1n2,e1p1s0n2,e1p1s1n2,e5p0s0n1,e5p1s0n1"
+                ]
+              },
+              "offset": 0,
+              "form": [
+                "Prism",
+                2,
+                0
+              ],
+              "combine": "Add"
+            },
+            {
+              "id": 3,
+              "anchor": "g1.end",
+              "shift": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "angles": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "cursor": 1,
+              "nodes": [],
+              "reuse": {
+                "sketch": 1,
+                "selected": [
+                  "e2p0s0n2,e2p0s1n2,e2p1s0n2,e2p1s1n2,e6p0s0n1,e6p1s0n1"
+                ]
+              },
+              "links": {
+                "profile": "Sketch",
+                "end": "Blind",
+                "reverse": true,
+                "drives": []
+              },
+              "offset": 0,
+              "form": [
+                "Prism",
+                2,
+                0
+              ],
+              "combine": "Remove"
+            }
+          ]
+        }
+      ],
+      "digest": "d1276b0dfd828f2c2e398c9a775ebeda991eca760e30e6bd014b09b939aa8703"
+    }
+  ],
+  "head": "d1276b0dfd828f2c2e398c9a775ebeda991eca760e30e6bd014b09b939aa8703",
+  "construction_release": false
+}

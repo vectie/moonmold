@@ -56,6 +56,7 @@ fn Section::freeze(s : Section) -> Section {
     nodes: s.nodes.copy(),
     system: s.system.map(sys => sys.copy()),
     drawing: s.drawing.map(d => d.copy()),
+    reuse: s.reuse.map(r => { ..r, selected: r.selected.copy(), }),
     links: s.links.map(r => { ..r, drives: r.drives.copy(), }),
     form,
   }
@@ -190,7 +191,30 @@ fn compile_geometry(
       } else {
         section_frame(s, points)
       }
-      if s.form is Direct(op) {
+      if s.reuse is Some(refs) {
+        guard next.get(refs.sketch) is Some(owner) &&
+          owner.source.drawing is Some(_) &&
+          owner.sketch is Some(view) else {
+          fail("Choose an earlier region sketch")
+        }
+        guard s.drawing is None &&
+          s.nodes.is_empty() &&
+          s.system is None &&
+          s.form is Prism(_, 0) &&
+          s.offset == 0 &&
+          s.suggestion is None &&
+          (s.links is None || (s.links is Some(r) && r.profile is Sketch)) else {
+          fail("A shared profile can only select regions")
+        }
+        session.associate(
+          g.id,
+          s,
+          s.links.unwrap_or(Links::new()),
+          frame,
+          body,
+          shared=view,
+        )
+      } else if s.form is Direct(op) {
         guard supports.get(s.id) is Some(r) else { fail("Choose a local face") }
         session.edit_face(g.id, s, op, body, r)
       } else {

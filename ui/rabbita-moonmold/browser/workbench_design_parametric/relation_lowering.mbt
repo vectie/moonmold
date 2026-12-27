@@ -283,6 +283,7 @@ fn SectionCompiler::associate(
   r : Links,
   frame : Pose,
   prefix : Json?,
+  shared? : SketchView,
 ) -> SectionValue raise {
   let q : Inputs = { owner: id, prefix, peers: self.peers, bodies: Map([]), }
   let inputs : Array[Peer] = [
@@ -295,6 +296,15 @@ fn SectionCompiler::associate(
   }
   if self.values.get(s.id) is Some(old) &&
     old.source == s &&
+    (
+      shared is None ||
+      (
+        shared is Some(src) &&
+        old.sketch is Some(prior) &&
+        src.input == prior.input &&
+        src.plan == prior.plan
+      )
+    ) &&
     inputs == old.inputs {
     // A failed draft may have evicted the live solve. Restore the view
     // paired with the accepted shape when undo returns to that draft.
@@ -305,7 +315,10 @@ fn SectionCompiler::associate(
   }
   let dimensions = []
   let (section, profile, pose) = r.dimensions(q, s, frame, dimensions)
-  let data = if section.drawing is Some(d) {
+  let data = if section.reuse is Some(refs) && shared is Some(view) {
+    self.sketches[s.id] = view
+    view.profile(s.id, refs.selected)
+  } else if section.drawing is Some(d) {
     guard profile is Sketch else { fail("Choose the sketch profile") }
     self.region_profile(section, d)
   } else {
@@ -350,7 +363,9 @@ fn SectionCompiler::associate(
   let effective = {
     ..section,
     form: section.form.at_height(h),
-    nodes: if profile is Sketch {
+    nodes: if shared is Some(view) {
+      view.input
+    } else if profile is Sketch {
       section.nodes
     } else {
       []
@@ -364,7 +379,7 @@ fn SectionCompiler::associate(
   {
     source: s.freeze(),
     edited: None,
-    sketch: if s.drawing is Some(_) {
+    sketch: if s.has_regions() {
       self.sketches.get(s.id)
     } else {
       None

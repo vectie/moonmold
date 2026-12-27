@@ -166,7 +166,7 @@ fn SectionEditor::start_sketch(e : SectionEditor, mode : Int32) -> Unit {
 ///|
 fn SectionEditor::view_sketch(e : SectionEditor) -> SketchView? {
   let s = e.current()
-  if s.drawing is Some(d) &&
+  if e.display_drawing() is Some(d) &&
     e.compiler.sketches.get(s.id) is Some(view) &&
     view.plan == d.plan {
     Some(view)
@@ -177,20 +177,18 @@ fn SectionEditor::view_sketch(e : SectionEditor) -> SketchView? {
 
 ///|
 fn SectionEditor::select_cell(e : SectionEditor, cell : @brep.Cell) -> Unit {
-  let s = e.current()
-  guard s.drawing is Some(d) else { return }
+  guard e.display_drawing() is Some(d) else { return }
   let selected = if d.selected.contains(cell.key) {
     d.selected.filter(k => k != cell.key)
   } else {
     d.selected + [cell.key]
   }
-  e.change_drawing({ ..s, drawing: Some({ ..d, selected, }), })
+  e.select_regions(selected)
 }
 
 ///|
 fn SectionEditor::plot_click(e : SectionEditor, x : Double, y : Double) -> Unit {
   let s = e.current()
-  guard s.drawing is Some(d) else { return }
   let q = vec((x - e.view.x) / e.view.z, (e.view.y - y) / e.view.z, 0)
   let tool = e.board.tool
   if tool == 0 {
@@ -204,6 +202,7 @@ fn SectionEditor::plot_click(e : SectionEditor, x : Double, y : Double) -> Unit 
     }
     return
   }
+  guard s.drawing is Some(d) else { return }
   let pending = e.board.pending
   let mut at = vec(
     (q.x * 10 + 0.5).floor() / 10,

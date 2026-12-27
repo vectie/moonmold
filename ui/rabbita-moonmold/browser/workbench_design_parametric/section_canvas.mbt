@@ -66,8 +66,11 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
   set(c, "height", v((h * ratio).floor()))
   call_void(ctx, "setTransform", [v(ratio), v(0), v(0), v(ratio), v(0), v(0)])
   let s = e.current()
-  if s.drawing is Some(d) {
+  if e.display_drawing() is Some(d) {
     e.paint_drawing(ctx, w, h, d)
+    return
+  }
+  if s.reuse is Some(_) {
     return
   }
   let (raw, outline, ghost) = if e.compiler.values.get(s.id) is Some(hit) &&
@@ -269,7 +272,7 @@ fn SectionEditor::refresh(e : SectionEditor) -> Unit {
     set(b, "disabled", v(e.tracing || e.g.layers.length() >= 24))
   }
   set(e.submit, "disabled", v(problem != ""))
-  let label = if e.current().drawing is Some(d) {
+  let label = if e.display_drawing() is Some(d) {
     e.drawing_status(d, problem)
   } else if problem == "" &&
     e.current().system is Some(_) &&
@@ -314,7 +317,7 @@ fn SectionEditor::refresh(e : SectionEditor) -> Unit {
           "Drag to orbit. Change the edit in the inspector.", "拖动旋转视图，在属性栏修改操作。",
         )
     }
-  } else if e.current().drawing is Some(_) {
+  } else if e.current().has_regions() {
     e.board.hint()
   } else if e.current().derived() {
     l("Edit the profile in Relations.", "在「关联」中编辑轮廓。")
@@ -369,7 +372,7 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
       let x = scalar(event, "offsetX")
       let y = scalar(event, "offsetY")
       let nodes = e.nodes()
-      if e.current().drawing is Some(_) && e.board.tool != 1 {
+      if e.current().has_regions() && e.board.tool != 1 {
         e.plot_click(x, y)
         return
       }
