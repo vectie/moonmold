@@ -1,106 +1,132 @@
 ///|
-// Oriented planar caps share these trimmed boundaries with their walls.
-// Geometry is in the part frame. A circle is never inferred from mesh vertices.
-priv struct Circle {
-  x : Double
-  y : Double
-  r : Double
-}
-
-///|
-priv enum Rim {
-  Rectangle(Double, Double)
-  Disk(Circle)
-}
-
-///|
-priv struct Boundary {
-  rim : Rim
-  bores : Array[Circle]
-  height : Double
-  frame : @solid.Frame
-}
-
-///|
-fn Circle::area(c : Circle) -> Double {
-  @math.PI * c.r * c.r
-}
-
-///|
-fn Boundary::volume(b : Boundary) -> Double {
-  let area = match b.rim {
-    Rectangle(w, d) => w * d
-    Disk(c) => c.area()
-  }
-  (area - b.bores.fold(init=0.0, fn(a, c) { a + c.area() })) * b.height
-}
-
-///|
-fn Boundary::drill(base : Boundary, tool : Boundary) -> Boundary raise {
-  guard tool.rim is Disk(c) && tool.bores.is_empty() else {
-    fail("expected a straight cylindrical cutter")
-  }
-  let relative = base.frame.inverse().then(tool.frame)
-  let p = relative.origin
-  guard relative.z == @solid.v(0, 0, 1) &&
-    p.z <= 0 &&
-    p.z + tool.height >= base.height else {
-    fail("expected an axial through hole")
-  }
-  let gap = c.r + @solid.WELD_TOLERANCE_MM
-  let inside = match base.rim {
-    Rectangle(w, d) => p.x > gap && p.y > gap && w - p.x > gap && d - p.y > gap
-    Disk(r) => (p.x * p.x + p.y * p.y).sqrt() + gap < r.r
-  }
-  guard inside &&
-    base.bores.all(b => {
-      let dx = p.x - b.x
-      let dy = p.y - b.y
-      (dx * dx + dy * dy).sqrt() > gap + b.r
-    }) else {
-    fail("through hole touches an edge or another hole")
-  }
-  { ..base, bores: [..base.bores, { x: p.x, y: p.y, r: c.r, }], }
-}
-
-///|
-fn Instruction::boundary(
-  op : Instruction,
-  get : (Int32) -> Boundary,
-) -> Boundary raise {
-  fn part(rim : Rim, height : Double, frame : @solid.Frame) -> Boundary {
-    { rim, bores: [], height, frame, }
-  }
+// The analytical cache has its own value numbering. Segment counts affect
+// display only. Distinct producer wrappers retain their identity even if
+// the nested geometry is one shared instruction.
+fn Instruction::geometry_key(op : Instruction) -> Instruction {
   match op {
-    Block(x, y, h) => part(Rectangle(x, y), h, @solid.identity())
-    Frustum(d, e, h, _) if d == e =>
-      part(Disk({ x: 0, y: 0, r: d / 2, }), h, @solid.identity())
-    Ruled([p, q, r, t], top) if top.length() == 4 => {
-      let w = q.x - p.x
-      let d = t.y - p.y
-      let h = top[0].z - p.z
-      guard size(w) &&
-        size(d) &&
-        size(h) &&
-        bounded(p) &&
-        bounded(top[2]) &&
-        q == @solid.v(q.x, p.y, p.z) &&
-        t == @solid.v(p.x, t.y, p.z) &&
-        r == @solid.v(q.x, t.y, p.z) &&
-        top == [p, q, r, t].map(v => @solid.v(v.x, v.y, top[0].z)) else {
-        fail("expected an axis-aligned rectangular extrusion")
+    Frustum(a, b, h, _) => Frustum(a, b, h, 0)
+    RoundBox(a, b, h, r, _) => RoundBox(a, b, h, r, 0)
+    Turn(p, a, _) => Turn(p, a, 0)
+    _ => op
+  }
+}
+
+///|
+fn Instruction::exact(
+  op : Instruction,
+  get : (Int32) -> @brep.Part raise,
+) -> @brep.Part raise {
+  match op {
+    Producer(key, k) => get(k).scope(key)
+    Block(x, y, z) => @brep.block("~", x, y, z)
+    Frustum(a, b, h, _) => @brep.frustum("~", a / 2, b / 2, h)
+    RoundBox(x, y, z, r, _) => @brep.rounded("~", x, y, z, r)
+    Profile(profile, h) => @brep.prism("~", profile, h)
+    Ruled(a, b) => {
+      // A polygon supplied as a polygon stays polygonal. A sampled source
+      // cannot safely recover a curve merely by matching its vertices.
+      guard a.length() >= 3 && a.length() == b.length() else {
+        fail("Invalid loft")
       }
-      part(Rectangle(w, d), h, @solid.translation(p))
-    }
-    Place(f, k) => {
-      let b = get(k)
-      guard f.x.cross(f.y).dot(f.z) > 0 else {
-        fail("expected a right-handed frame")
+      let base = a[0].z
+      let h = b[0].z - base
+      guard a.length() == 4 &&
+        a.all(p => p.z == base) &&
+        b == a.map(p => @solid.v(p.x, p.y, b[0].z)) else {
+        fail("Profile requires analytic trims")
       }
-      { ..b, frame: f.then(b.frame), }
+      let points = a.map(p => @solid.v(p.x, p.y, 0))
+      let sides = points.mapi((i, p) => {
+        (i.to_string(), @brep.Curve::Line(p, points[(i + 1) % points.length()]))
+      })
+      @brep.prism("~", sides, h).transform(
+        @solid.translation(@solid.v(0, 0, base)),
+      )
     }
-    Difference(a, b) => get(a).drill(get(b))
-    _ => fail("unsupported analytic operation")
+    Place(f, a) => get(a).transform(f)
+    Difference(a, b) => get(a).combine(get(b).scope("~tool"), Cut)
+    Intersection(a, b) => get(a).combine(get(b).scope("~tool"), Common)
+    Union(ids) => {
+      let mut part = get(ids[0])
+      for i in 1..<ids.length() {
+        part = part.combine(get(ids[i]).scope("~member"), Join)
+      }
+      part
+    }
+    _ => fail("No analytic support for this operation")
+  }
+}
+
+///|
+priv struct Exact {
+  index : Map[Instruction, Int32]
+  values : Array[Result[@brep.Part, String]]
+  roots : Array[Int32]
+  executed : Int32
+  reused : Int32
+}
+
+///|
+fn Program::evaluate(
+  p : Program,
+  roots : Array[Int32],
+  previous : Exact?,
+) -> Exact {
+  let index : Map[Instruction, Int32] = Map([])
+  let values : Array[Result[@brep.Part, String]] = []
+  let prior = []
+  let mut executed = 0
+  let mut reused = 0
+  let live = p.use_counts(roots)
+  let slots = Array::make(p.ops.length(), -1)
+  fn get(k : Int32) -> @brep.Part raise {
+    match values[k] {
+      Ok(part) => part
+      Err(why) => fail(why)
+    }
+  }
+  for i, op in p.ops {
+    if live[i] == 0 {
+      continue
+    }
+    let key = op.geometry_key().map_inputs(k => slots[k])
+    if index.get(key) is Some(k) {
+      slots[i] = k
+      continue
+    }
+    slots[i] = values.length()
+    index[key] = slots[i]
+    if previous is Some(old) &&
+      old.index.get(key.map_inputs(k => prior[k])) is Some(slot) &&
+      old.values[slot] is Ok(part) {
+      prior.push(slot)
+      values.push(Ok(part))
+      reused += 1
+      continue
+    }
+    prior.push(-1)
+    let result = Ok(key.exact(get)) catch {
+      err => Err(p.sites[i] + ": " + detail(err))
+    }
+    values.push(result)
+    executed += 1
+  }
+  { index, values, executed, reused, roots: roots.map(i => slots[i]), }
+}
+
+///|
+fn detail(err : Error) -> String {
+  match err.to_string().split_once(" FAILED: ") {
+    Some((_, s)) => s.to_owned()
+    None => err.to_string()
+  }
+}
+
+///|
+fn Exact::boundary(self : Exact, i : Int32) -> @brep.Body raise {
+  match self.values[self.roots[i]] {
+    Ok(part) => part.body()
+    Err(why) => fail(why)
   }
 }
 
@@ -108,26 +134,11 @@ fn Instruction::boundary(
 fn Program::boundaries(
   p : Program,
   roots : Array[Int32],
-) -> Array[Boundary] raise {
-  let values : Array[Boundary?] = Array::make(p.ops.length(), None)
-  let uses = p.use_counts(roots)
-  for i, op in p.ops {
-    if uses[i] == 0 {
-      continue
+) -> Array[@brep.Body] raise {
+  let exact = p.evaluate(roots, None)
+  roots.mapi((i, k) => {
+    exact.boundary(i) catch {
+      err => fail(p.sites[k] + ": " + detail(err))
     }
-    let result = op.boundary(k => values[k].unwrap()) catch {
-      err => fail(p.sites[i] + ": " + err.to_string())
-    }
-    values[i] = Some(result)
-    ignore(
-      op.map_inputs(k => {
-        uses[k] -= 1
-        if uses[k] == 0 {
-          values[k] = None
-        }
-        k
-      }),
-    )
-  }
-  roots.map(k => values[k].unwrap())
+  })
 }

@@ -263,4 +263,5 @@ pub fn Body::validate(body : Body) -> Unit raise {
     }
   }
   ignore(body.properties())
+  ignore(body.solids())
 }

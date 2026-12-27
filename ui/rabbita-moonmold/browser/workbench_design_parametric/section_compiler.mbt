@@ -4,6 +4,7 @@
 priv struct SectionValue {
   source : Section
   solution : Solution
+  trims : Array[(String, Trim)]
   ring : Array[V3]
   upper : Array[V3]
   shape : Json
@@ -52,15 +53,17 @@ fn SectionCompiler::query(
   if prior is Some(old) && s == old.source && frame == old.frame {
     return old
   }
-  let (solution, ring) = match prior {
+  let (solution, ring, trims) = match prior {
     Some(old) if s.system == old.source.system &&
       s.nodes == old.source.nodes &&
       s.offset == old.source.offset &&
-      s.rib_width() == old.source.rib_width() => (old.solution, old.ring)
+      s.rib_width() == old.source.rib_width() =>
+      (old.solution, old.ring, old.trims)
     _ => {
       let sol = s.solve_profile()
       self.sampled += 1
-      (sol, s.samples(resolved=sol.points))
+      let trims = []
+      (sol, s.samples(resolved=sol.points, trims~), trims)
     }
   }
   let raw = solution.points
@@ -90,7 +93,7 @@ fn SectionCompiler::query(
       old.solution.points == raw => old.shape
     _ => {
       self.lowered += 1
-      s.solid(ring, upper, raw)
+      s.solid(ring, upper, raw, trims)
     }
   }
   let datums = match prior {
@@ -103,7 +106,7 @@ fn SectionCompiler::query(
       s.datums(frame, resolved=raw)
     }
   }
-  { source: s.freeze(), solution, ring, upper, shape, frame, datums, }
+  { source: s.freeze(), solution, trims, ring, upper, shape, frame, datums, }
 }
 
 ///|

@@ -309,7 +309,7 @@ fn SectionEditor::point_fields(e : SectionEditor) -> Unit {
       kind,
       fn(i) {
         let edge = match i {
-          1 => Arc(3)
+          1 => Segment::Arc(3)
           2 => {
             let raw = e.edit_points() catch { _ => return }
             let delta = raw[(current + 1) % nodes.length()].minus(raw[current])

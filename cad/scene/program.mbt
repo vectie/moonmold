@@ -3,6 +3,8 @@
 // single-assignment values. Ids never escape a compilation.
 #derive(Eq, Hash)
 priv enum Instruction {
+  Producer(String, Int32)
+  Profile(Array[(String, @brep.Curve)], Double)
   Block(Double, Double, Double)
   Frustum(Double, Double, Double, Int32)
   RoundBox(Double, Double, Double, Double, Int32)
@@ -23,6 +25,7 @@ fn Instruction::map_inputs(
   f : (Int32) -> Int32,
 ) -> Instruction {
   match op {
+    Producer(k, a) => Producer(k, f(a))
     Place(frame, a) => Place(frame, f(a))
     Difference(a, b) => Difference(f(a), f(b))
     Intersection(a, b) => Intersection(f(a), f(b))
@@ -36,6 +39,7 @@ priv struct Program {
   index : Map[Instruction, Int32]
   ops : Array[Instruction]
   sites : Array[String]
+  names : Map[String, Bool]
   mut visits : Int32
   mut folded : Int32
   mut shared : Int32
@@ -43,7 +47,15 @@ priv struct Program {
 
 ///|
 fn Program::new() -> Program {
-  { index: Map([]), ops: [], sites: [], visits: 0, folded: 0, shared: 0, }
+  {
+    index: Map([]),
+    names: Map([]),
+    ops: [],
+    sites: [],
+    visits: 0,
+    folded: 0,
+    shared: 0,
+  }
 }
 
 ///|
@@ -109,11 +121,30 @@ fn Program::lower(
   site : String,
   depth : Int32,
 ) -> Int32 raise {
+  if depth == 0 {
+    p.names.clear()
+  }
   p.visits += 1
   guard p.visits <= 6000 && depth <= 48 else {
     fail(site + ": excessive scene complexity")
   }
   match form {
+    Feature(key, child) => {
+      guard valid_id(key) && !p.names.contains(key) else {
+        fail(site + ": duplicate or invalid producer")
+      }
+      p.names[key] = true
+      let k = p.lower(child, site + "/" + key, depth + 1)
+      p.emit(Producer(key, k), site)
+    }
+    Extrude(profile, h) => {
+      guard size(h) &&
+        profile.length() <= 512 &&
+        profile.all(e => valid_id(e.0)) else {
+        fail(site + ": invalid profile")
+      }
+      p.emit(Profile(profile, h), site)
+    }
     Box(w, d, h) => {
       guard size(w) && size(d) && size(h) else { fail(site + ": invalid box") }
       p.emit(Block(w, d, h), site)

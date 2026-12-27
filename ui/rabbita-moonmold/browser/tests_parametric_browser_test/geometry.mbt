@@ -99,7 +99,7 @@ async fn check_geometry(
     "Download file",
     root + "/geometry.scene.json",
   )
-  assert_true(text(scene, "schema") == "vectie.moonmold.native-scene.v2")
+  assert_true(text(scene, "schema") == "vectie.moonmold.native-scene.v3")
   assert_true(text(scene, "objects.0.shape.2.0") == "Cut")
   assert_true(text(scene, "objects.0.shape.2.2.0.1.origin.z") == "8")
   click(studio, "Undo")

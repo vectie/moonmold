@@ -23,7 +23,14 @@ test "directed sketch dimensions, arcs, cubic segments and selected rounds survi
   let g = geom_fixture([s])
   let decoded = geometry_record(native(Json(g)))
   let (solid, _) = compile_geometry(decoded, None, None)
-  assert_true(solid is [String("Transform"), _, [String("Loft"), _, _]])
+  assert_true(
+    solid
+    is [
+      String("Transform"),
+      _,
+      [String("Feature"), String("g1"), [String("Extrude"), _, _]],
+    ],
+  )
   nodes[0] = { ..nodes[0], from_u: 2, }
   assert_true(
     try {

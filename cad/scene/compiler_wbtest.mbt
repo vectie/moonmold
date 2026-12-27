@@ -73,7 +73,7 @@ test "validated dead cutter, unchanged outputs and rejection of invalid dead bra
   assert_eq(g.built, 1)
   assert_eq(g.dead, 2)
   assert_eq(g.program.folded, 2)
-  assert_eq(g.surface(0, "result").volume, 24.0)
+  assert_true((g.surface(0, "result").volume - 24).abs() < 1.0e-10)
   assert_eq(compiled([base], Some(g)).built, 0)
   let real = compiled([Cut(base, [Box(1, 1, 1)])], Some(g))
   assert_true((real.surface(0, "real").volume - 23).abs() < 1.0e-9)
@@ -123,4 +123,35 @@ test "every instruction invalidates on its value and preserves ordered operands"
     Some(b),
   )
   assert_eq(changed.built, 2)
+}
+
+///|
+test "analytic generation ignores quality, resolves scoped repeats, and matches cold evaluation" {
+  fn part(id : String, n : Int32, h : Double) -> Form {
+    Feature(id, Cylinder(6, 6, h, n))
+  }
+  let a = compiled([part("A", 12, 5), part("B", 12, 5)], None)
+  let b = compiled([part("B", 128, 5), part("A", 128, 5)], Some(a))
+  assert_eq(b.exact.executed, 0)
+  assert_eq(b.exact.reused, 3)
+  let x = a.surface(0, "first")
+  let y = b.surface(1, "second")
+  assert_true(x.mesh.triangles.length() != y.mesh.triangles.length())
+  assert_eq(x.volume, y.volume)
+  assert_true((x.volume - 45 * @math.PI).abs() < 1.0e-9)
+  let ca = a.exact.boundary(0).catalog("object")
+  let cb = b.exact.boundary(1).catalog("object")
+  let other = b.exact.boundary(0).catalog("object")
+  for key in ca.faces {
+    ignore(cb.resolve(key))
+    assert_true(
+      try {
+        ignore(other.resolve(key))
+        false
+      } catch {
+        _ => true
+      },
+    )
+  }
+  same_outputs(b, [part("B", 128, 5), part("A", 128, 5)])
 }

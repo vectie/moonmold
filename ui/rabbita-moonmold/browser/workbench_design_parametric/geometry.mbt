@@ -102,7 +102,11 @@ fn placement_frame(shift : V3, a : V3) -> Pose raise {
 }
 
 ///|
-fn Section::samples(s : Section, resolved? : Array[V3]) -> Array[V3] raise {
+fn Section::samples(
+  s : Section,
+  resolved? : Array[V3],
+  trims? : Array[(String, Trim)],
+) -> Array[V3] raise {
   let solved = match resolved {
     Some(q) => q
     None => s.solve_profile().points
@@ -120,7 +124,7 @@ fn Section::samples(s : Section, resolved? : Array[V3]) -> Array[V3] raise {
       parallel_curve(path, s.offset - width / 2, open=true).rev(),
     )
   }
-  parallel_curve(contour(s.nodes, resolved=solved), s.offset)
+  parallel_curve(contour(s.nodes, resolved=solved, trims?), s.offset)
 }
 
 ///|
@@ -129,6 +133,7 @@ fn Section::solid(
   profile : Array[V3],
   upper : Array[V3],
   raw : Array[V3],
+  trims : Array[(String, Trim)],
 ) -> Json raise {
   let finish = s.nodes.any(p => !(p.rim is Sharp))
   if finish && (!(s.form is Prism(_, 0)) || s.offset != 0) {
@@ -145,6 +150,9 @@ fn Section::solid(
       }
       guard size_ok(h) && h <= 10000 && draft.abs() < 89 else {
         fail("Check height and draft angle")
+      }
+      if s.form is Prism(_, 0) && s.offset == 0 && !finish {
+        return ["Feature", "g" + s.id.to_string(), ["Extrude", Json(trims), h]]
       }
       let top = parallel_curve(profile, -h * @math.tan(draft * @math.PI / 180))
       let body : Json = ["Loft", Json(profile), raised(top, h)]

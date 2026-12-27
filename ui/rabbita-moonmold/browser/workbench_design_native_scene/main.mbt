@@ -103,7 +103,7 @@ fn current_native(state : V) -> V {
         v(fn(d : V) -> Bool { truthy(prop(d, "geometry")) }),
       ]),
     ) {
-    v("vectie.moonmold.native-scene.v2")
+    v("vectie.moonmold.native-scene.v3")
   } else {
     prop(native_source, "schema")
   }

@@ -4,7 +4,10 @@
 priv struct Generation {
   program : Program
   roots : Array[Int32]
-  bodies : Array[@solid.Solid?]
+  exact : Exact
+  density : Array[Int32]
+  polygons : Map[Int32, @solid.Solid]
+  mut retained : Int32
   surfaces : Map[Int32, Surface]
   built : Int32
   reused : Int32
@@ -18,14 +21,18 @@ priv struct Surface {
   span : Double
   volume : Double
   topology : @solid.Topology
+  engineering : Result[(@brep.Body, @brep.Properties), String]
 }
 
 ///|
 fn Instruction::execute(
   op : Instruction,
-  get : (Int32) -> @solid.Solid,
+  get : (Int32) -> @solid.Solid raise,
 ) -> @solid.Solid raise {
   match op {
+    Producer(_, a) => get(a)
+    Profile(profile, h) =>
+      @solid.from_boundary(@brep.prism("~", profile, h).body().mesh())
     Block(w, d, h) => @solid.box(w, d, h)
     Frustum(a, b, h, n) => @solid.frustum(a, b, h, segments=n)
     RoundBox(w, d, h, r, n) => @solid.rounded_box(w, d, h, r, segments=n)
@@ -48,10 +55,11 @@ fn Program::run(
   p : Program,
   roots : Array[Int32],
   previous : Generation?,
-) -> Generation raise {
+) -> Generation {
   let count = p.ops.length()
   let prior = Array::make(count, -1)
-  let bodies : Array[@solid.Solid?] = Array::make(count, None)
+  let exact = p.evaluate(roots, previous.map(g => g.exact))
+  let density = Array::make(count, 0)
   let surfaces : Map[Int32, Surface] = Map([])
   let root_set : Map[Int32, Bool] = Map([])
   for r in roots {
@@ -61,50 +69,43 @@ fn Program::run(
   let mut built = 0
   let mut reused = 0
   let mut dead = 0
-  let mut retained = 0
-  // Keep only one revision. Long histories can otherwise hold the full
-  // intermediate geometry of every cut alive.
-  let keep = Array::make(count, false)
   for id, op in p.ops {
     if uses[id] == 0 {
       dead += 1
       continue
     }
-    if previous is Some(old) {
-      let key = op.map_inputs(k => prior[k])
-      if old.program.index.get(key) is Some(slot) {
-        prior[id] = slot
-        bodies[id] = old.bodies[slot]
-        if root_set.contains(id) && old.surfaces.get(slot) is Some(surface) {
-          surfaces[id] = surface
-        }
-      }
+    let key = op.map_inputs(k => {
+      density[id] = density[id].max(density[k])
+      prior[k]
+    })
+    match op {
+      Frustum(_, _, _, n) | RoundBox(_, _, _, _, n) | Turn(_, _, n) =>
+        density[id] = n
+      Profile(_, _) => density[id] = 48
+      _ => ()
     }
-    if bodies[id] is Some(_) {
+    if previous is Some(old) && old.program.index.get(key) is Some(slot) {
+      prior[id] = slot
       reused += 1
-    } else {
-      let value = op.execute(k => bodies[k].unwrap()) catch {
-        err => fail(p.sites[id] + ": " + err.to_string())
+      if root_set.contains(id) && old.surfaces.get(slot) is Some(surface) {
+        surfaces[id] = surface
       }
-      bodies[id] = Some(value)
+    } else {
       built += 1
     }
-    let cost = bodies[id].unwrap().faces.length()
-    if retained + cost <= 100000 {
-      keep[id] = true
-      retained += cost
-    }
-    ignore(
-      op.map_inputs(k => {
-        uses[k] -= 1
-        if uses[k] == 0 && !keep[k] {
-          bodies[k] = None
-        }
-        k
-      }),
-    )
   }
-  { program: p, roots, bodies, surfaces, built, reused, dead, }
+  {
+    program: p,
+    roots,
+    exact,
+    density,
+    polygons: Map([]),
+    retained: 0,
+    surfaces,
+    built,
+    reused,
+    dead,
+  }
 }
 
 ///|
@@ -136,6 +137,24 @@ fn Scene::compile(scene : Scene, previous : Generation?) -> Generation raise {
 }
 
 ///|
+// Only unsupported roots request a polygon evaluation. Never read back
+// polygon faces as analytic supports. Limit retention within one review.
+fn Generation::polygon(g : Generation, id : Int32) -> @solid.Solid raise {
+  if g.polygons.get(id) is Some(s) {
+    return s
+  }
+  let value = g.program.ops[id].execute(k => g.polygon(k)) catch {
+    err => fail(g.program.sites[id] + ": " + detail(err))
+  }
+  let cost = value.faces.length()
+  if g.retained + cost <= 100000 {
+    g.polygons[id] = value
+    g.retained += cost
+  }
+  value
+}
+
+///|
 fn Generation::surface(
   g : Generation,
   i : Int32,
@@ -145,19 +164,37 @@ fn Generation::surface(
   if g.surfaces.get(id) is Some(hit) {
     return hit
   }
-  let body = g.bodies[id].unwrap()
-  guard !body.faces.is_empty() else { fail("empty object: " + name) }
-  let (mesh, repairs, span) = body.compact_mesh().seal_numerical_gaps()
-  let topology = mesh.topology()
-  let volume = body.volume()
-  guard volume > 0 &&
-    (volume - mesh.volume()).abs() < volume * 0.0001 &&
-    topology.boundary_edges == 0 &&
-    topology.orientation_errors == 0 &&
-    topology.nonmanifold_edges == 0 else {
-    fail("invalid solid " + name + " " + Json(topology).stringify())
+  let surface = try {
+    let boundary = g.exact.boundary(i)
+    let metrics = boundary.properties()
+    let mesh = boundary.mesh(
+      density=if g.density[id] == 0 { 48 } else { g.density[id] },
+    )
+    Surface::{
+      mesh,
+      repairs: 0,
+      span: 0,
+      volume: metrics.volume_mm3,
+      topology: mesh.topology(),
+      engineering: Ok((boundary, metrics)),
+    }
+  } catch {
+    err => {
+      let body = g.polygon(id)
+      guard !body.faces.is_empty() else { fail("empty object: " + name) }
+      let (mesh, repairs, span) = body.compact_mesh().seal_numerical_gaps()
+      let topology = mesh.topology()
+      let volume = body.volume()
+      guard volume > 0 &&
+        (volume - mesh.volume()).abs() < volume * 0.0001 &&
+        topology.boundary_edges == 0 &&
+        topology.orientation_errors == 0 &&
+        topology.nonmanifold_edges == 0 else {
+        fail("invalid solid " + name + " " + Json(topology).stringify())
+      }
+      { mesh, repairs, span, topology, volume, engineering: Err(detail(err)), }
+    }
   }
-  let surface = { mesh, repairs, span, topology, volume, }
   g.surfaces[id] = surface
   surface
 }
@@ -171,6 +208,8 @@ fn Generation::stats(g : Generation) -> Json {
     "shared": p.shared,
     "folded": p.folded,
     "executed": g.built,
+    "analytic_executed": g.exact.executed,
+    "analytic_reused": g.exact.reused,
     "reused": g.reused,
     "dead": g.dead,
     "roots": g.roots.length(),

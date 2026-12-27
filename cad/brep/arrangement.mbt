@@ -347,3 +347,20 @@ fn overlay(a : Array[Side], b : Array[Side], op : Boolean) -> Array[Side] {
   collect(b, a, true)
   result
 }
+
+///|
+/// Axis-aligned bounds include all coordinate extrema of the trim curves.
+pub fn Body::trim_bounds(b : Body) -> (Vec, Vec) {
+  let lo = [1.0e40, 1.0e40, 1.0e40]
+  let hi = [-1.0e40, -1.0e40, -1.0e40]
+  for edge in b.edges {
+    for i, d in [v(1, 0, 0), v(0, 1, 0), v(0, 0, 1)] {
+      for t in edge.curve.extrema(d) {
+        let x = edge.curve.at(t).dot(d)
+        lo[i] = lo[i].min(x)
+        hi[i] = hi[i].max(x)
+      }
+    }
+  }
+  (v(lo[0], lo[1], lo[2]), v(hi[0], hi[1], hi[2]))
+}

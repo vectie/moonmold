@@ -61,6 +61,8 @@ test "analytic cut, buried void, coincident stock and through cut" {
     )
     let (keep, plug) = base.split(drill)
     let body = keep.body()
+    body.validate()
+    assert_eq(body.solids().length(), 1)
     let m = body.properties()
     close(m.volume_mm3, 36000 - 9 * pi * depth)
     close(

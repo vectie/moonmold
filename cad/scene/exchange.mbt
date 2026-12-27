@@ -1,58 +1,67 @@
 ///|
-// Orthographic part views, dimensioned in local coordinates. Only validated
-// component ids and numeric values are interpolated into the drawing.
-fn Boundary::drawing(b : Boundary, id : String) -> String {
-  let (w, d, x, y, label) = match b.rim {
-    Rectangle(w, d) => (w, d, 0.0, 0.0, "\{w} × \{d}")
-    Disk(c) => (2 * c.r, 2 * c.r, c.r, c.r, "Ø\{2.0*c.r}")
-  }
-  let h = b.height
-  let scale = (480.0 / w).min(440.0 / (d + h))
-  let left = 60.0 + (480.0 - w * scale) / 2
-  let base = 90.0 + d * scale
-  let front = base + 76
-  let width = w * scale
+// Review projections show actual trim edges. All annotations refer to
+// world coordinates, including translated components.
+fn drawing(b : @brep.Body, id : String) -> String {
+  let (low, high) = b.trim_bounds()
+  let span = high.sub(low)
+  let scale = (480.0 / span.x).min(440.0 / (span.y + span.z))
   let rows = [
-    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 \{640+b.bores.length()*26}'>",
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 920 680'>",
     "<rect width='100%' height='100%' fill='white'/>",
     "<g font-family='monospace' font-size='15' fill='#182832'>",
-    "<text x='36' y='36'>\{id} · mm · LOCAL XY / XZ</text>",
-    "<text x='60' y='72'>\{label}</text>",
-    "<text x='60' y='\{front-16}'>HEIGHT \{h}</text>",
-    "<g fill='none' stroke='#182832' stroke-width='1.6'>",
-    "<rect x='\{left}' y='\{front}' width='\{width}' height='\{h*scale}'/>",
+    "<text x='32' y='38'>\{id} · mm · WORLD XY / XZ · ALL TRIMS</text>",
+    "<text x='60' y='76'>X \{span.x} × Y \{span.y} × Z \{span.z}</text>",
+    "<g fill='none' stroke='#182832' stroke-width='1.25'>",
   ]
-  fn circle(c : Circle) {
-    rows.push(
-      "<circle cx='\{left+(x+c.x)*scale}' cy='\{base-(y+c.y)*scale}' r='\{c.r*scale}'/>",
-    )
-  }
-  match b.rim {
-    Disk(c) => circle(c)
-    Rectangle(_, _) =>
-      rows.push(
-        "<rect x='\{left}' y='90' width='\{width}' height='\{d*scale}'/>",
-      )
-  }
-  for c in b.bores {
-    circle(c)
-    for pos in [c.x - c.r, c.x + c.r] {
-      rows.push(
-        "<path d='M\{left+(x+pos)*scale} \{front}v\{h*scale}' stroke-dasharray='5 4'/>",
-      )
+  let notes = []
+  for edge in b.edges {
+    let c = edge.curve
+    let n = match c {
+      Line(_, _) => 1
+      _ => 64
+    }
+    for top in [true, false] {
+      let points = []
+      for i in 0..<=n {
+        let p = c.at(i.to_double() / n.to_double())
+        let x = 60.0 + (p.x - low.x) * scale
+        let y = if top {
+          104.0 + (high.y - p.y) * scale
+        } else {
+          170.0 + (span.y + high.z - p.z) * scale
+        }
+        points.push("\{x},\{y}")
+      }
+      rows.push("<polyline points='\{points.join(" ")}'/>")
+    }
+    if c is Arc(o, x, y, a) &&
+      (a - @math.PI).abs() < 1.0e-8 &&
+      x.z.abs() < 1.0e-8 &&
+      y.z.abs() < 1.0e-8 {
+      let text = "Ø\{2.0*x.length()}   X \{o.x}   Y \{o.y}"
+      if !notes.contains(text) {
+        notes.push(text)
+      }
     }
   }
   rows.push("</g>")
-  if !b.bores.is_empty() {
-    rows.push("<text x='36' y='628'>THRU · X / Y FROM LOCAL ORIGIN</text>")
-    for i, c in b.bores {
-      rows.push(
-        "<text x='36' y='\{654+i*26}'>\{i+1}   Ø\{2.0*c.r}   X \{c.x}   Y \{c.y}</text>",
-      )
-    }
+  for i, note in notes {
+    rows.push("<text x='36' y='\{650+i*24}'>\{note}</text>")
   }
+  rows[0] = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 920 \{680+notes.length()*24}'>"
   rows.push("</g></svg>")
   rows.join("\n")
+}
+
+///|
+fn topology_file(body : @brep.Body, id : String) -> Json {
+  {
+    "schema": "vectie.moonmold.brep.v1",
+    "occurrence": id,
+    "units": "mm",
+    "boundary": Json(body),
+    "references": Json(body.catalog(id)),
+  }
 }
 
 ///|
@@ -71,6 +80,7 @@ pub fn export_exchange(input : String, output : String) -> Unit raise {
   let p = Program::new()
   let roots = parts.map(o => p.lower(o.shape, o.id, 0))
   let bodies = p.boundaries(roots)
+  let properties = bodies.map(b => b.properties())
   let step = encode_step(parts, bodies)
   prepare_directory(output)
   @fs.write_string_to_file(output + "/model.scene.json", text)
@@ -79,18 +89,23 @@ pub fn export_exchange(input : String, output : String) -> Unit raise {
   for i, part in parts {
     let name = "part-\{i}.svg"
     let body = bodies[i]
-    @fs.write_string_to_file(output + "/" + name, body.drawing(part.id))
+    @fs.write_string_to_file(output + "/" + name, drawing(body, part.id))
+    let file = "part-" + i.to_string() + ".brep.json"
+    @fs.write_string_to_file(
+      output + "/" + file,
+      topology_file(body, part.id).stringify(),
+    )
     objects.push({
       "id": part.id,
       "drawing": name,
       "material": part.material,
-      "part_frame": Json(body.frame),
-      "volume_mm3": body.volume(),
-      "through_holes": body.bores.length(),
+      "boundary": file,
+      "volume_mm3": properties[i].volume_mm3,
+      "properties": Json(properties[i]),
     })
   }
   let report : Json = {
-    "schema": "vectie.moonmold.exchange.v1",
+    "schema": "vectie.moonmold.exchange.v2",
     "source": "model.scene.json",
     "step": "model.step",
     "units": "mm",

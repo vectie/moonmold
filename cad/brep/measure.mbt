@@ -149,6 +149,38 @@ fn Integral::strip(
 }
 
 ///|
+// Closed form for an oriented planar triangle and its signed tetrahedron
+// relative to the integration origin. This preserves integral stock volumes.
+fn Integral::triangle(
+  acc : Integral,
+  p : Vec,
+  q : Vec,
+  r : Vec,
+  n : Vec,
+) -> Double {
+  let a = p.sub(acc.origin)
+  let b = q.sub(acc.origin)
+  let c = r.sub(acc.origin)
+  let cross = q.sub(p).cross(r.sub(p))
+  let vol = a.dot(cross) / 6
+  let m = acc.moments
+  let sum = a.add(b).add(c)
+  m[0] += vol
+  m[1] += vol * sum.x / 4
+  m[2] += vol * sum.y / 4
+  m[3] += vol * sum.z / 4
+  for x in [a, b, c, sum] {
+    m[4] += vol * x.x * x.x / 20
+    m[5] += vol * x.y * x.y / 20
+    m[6] += vol * x.z * x.z / 20
+    m[7] += vol * x.x * x.y / 20
+    m[8] += vol * x.x * x.z / 20
+    m[9] += vol * x.y * x.z / 20
+  }
+  n.dot(cross) / 2
+}
+
+///|
 fn Body::integrate(
   body : Body,
   indices : Array[Int32],
@@ -162,6 +194,10 @@ fn Body::integrate(
     for wire in face.loops {
       for u in wire {
         let c = body.trim(u)
+        if face.surface is Plane(p, n) && c is Line(q, r) {
+          a += acc.triangle(p, q, r, n)
+          continue
+        }
         let count = match c {
           Line(_, _) => 1
           Arc(_, _, _, angle) => (angle.abs() * 2).ceil().to_int().max(1)
@@ -223,4 +259,64 @@ pub fn Body::properties(body : Body) -> Properties raise {
       vol * c.y * c.z - m[9],
     ],
   }
+}
+
+///|
+// Cavities carry negative oriented volume. For a nested set of parallel
+// extrusions, an axial ray meets only planar caps. Use exact trim parity
+// to associate a void with the smallest containing shell.
+pub fn Body::solids(b : Body) -> Array[Array[Int32]] raise {
+  let groups = []
+  let volumes = []
+  let voids = []
+  for k, indices in b.shells {
+    let (_, m) = b.integrate(indices, b.vertices[0])
+    if m[0] > 0 {
+      groups.push([k])
+      volumes.push(m[0])
+    } else {
+      voids.push(k)
+    }
+  }
+  for k in voids {
+    let probe = b.faces[b.shells[k][0]]
+    let point = b.trim(probe.loops[0][0]).at(0.5)
+    let mut owner = -1
+    for i, g in groups {
+      let mut odd = false
+      for j in b.shells[g[0]] {
+        let face = b.faces[j]
+        guard face.surface is Plane(o, n) else { continue }
+        let direction = match probe.surface {
+          Plane(_, z) => z
+          _ => fail("Unsupported cavity classification")
+        }
+        if n.dot(direction).abs() < 1.0e-10 {
+          continue
+        }
+        let t = o.sub(point).dot(n) / direction.dot(n)
+        if t <= EPS {
+          continue
+        }
+        let e = b.trim(face.loops[0][0])
+        let f = axis(o, e.derivative(0).unit(), n).inverse()
+        let local_point = f.point(point.add(direction.scale(t)))
+        for wire in face.loops {
+          let sides = wire.map(u => Side::{
+            curve: b.trim(u).placed(f),
+            sources: face.sources,
+          })
+          if inside(sides, local_point) {
+            odd = !odd
+          }
+        }
+      }
+      if odd && (owner < 0 || volumes[i] < volumes[owner]) {
+        owner = i
+      }
+    }
+    guard owner >= 0 else { fail("Uncontained or inverted shell") }
+    groups[owner].push(k)
+  }
+  groups
 }

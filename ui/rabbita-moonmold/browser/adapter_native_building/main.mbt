@@ -977,7 +977,8 @@ fn native_design_review(workspace : V, source : V, signal : V) -> V {
         then_value(v(!truthy(building)), () => {
           v(
             !same(opt(source, "schema"), v("vectie.moonmold.native-scene.v1")) &&
-            !same(opt(source, "schema"), v("vectie.moonmold.native-scene.v2")),
+            !same(opt(source, "schema"), v("vectie.moonmold.native-scene.v2")) &&
+            !same(opt(source, "schema"), v("vectie.moonmold.native-scene.v3")),
           )
         }),
       ) {

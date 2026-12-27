@@ -23,6 +23,8 @@ pub fn cylinder(Double, Double, segments? : Int32) -> Solid
 
 pub fn empty() -> Solid
 
+pub fn from_boundary(Mesh) -> Solid raise
+
 pub fn frustum(Double, Double, Double, segments? : Int32) -> Solid
 
 pub fn identity() -> Frame

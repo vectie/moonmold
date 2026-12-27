@@ -49,5 +49,5 @@ test "section solids require v2 even inside a transform or boolean" {
 fn test_body(shape : Form) -> @solid.Solid raise {
   let p = Program::new()
   let root = p.lower(shape, "sample", 0)
-  p.run([root], None).bodies[root].unwrap()
+  p.run([root], None).polygon(root)
 }

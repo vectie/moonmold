@@ -410,3 +410,17 @@ pub fn Mesh::svg(m : Mesh) -> String {
   )
   out.to_string()
 }
+
+///|
+/// Explicitly lower an oriented derived mesh into the polygon backend.
+pub fn from_boundary(mesh : Mesh) -> Solid raise {
+  let faces = mesh.triangles.map(t => {
+    let (i, j, k) = t
+    guard polygon([mesh.vertices[i], mesh.vertices[j], mesh.vertices[k]])
+      is Some(face) else {
+      fail("Invalid triangle in derived boundary")
+    }
+    face
+  })
+  { faces, }
+}

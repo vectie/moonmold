@@ -3,6 +3,7 @@ import {
   "moonbitlang/core/math",
   "moonbitlang/x/fs",
   "vectie/moonmold/cad/solid",
+  "vectie/moonmold/cad/brep",
   "vectie/moonmold/cad/recipe",
   "vectie/moonmold/cad/format",
   "vectie/moonmold/cad/batch",

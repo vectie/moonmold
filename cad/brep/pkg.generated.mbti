@@ -30,7 +30,9 @@ pub fn Body::catalog(Self, String) -> Catalog
 pub fn Body::history(Self, Self, String) -> Array[Evolution]
 pub fn Body::mesh(Self, density? : Int32) -> @solid.Mesh raise
 pub fn Body::properties(Self) -> Properties raise
+pub fn Body::solids(Self) -> Array[Array[Int32]] raise
 pub fn Body::transform(Self, @solid.Frame) -> Self raise
+pub fn Body::trim_bounds(Self) -> (@solid.Vec, @solid.Vec)
 pub fn Body::validate(Self) -> Unit raise
 
 pub(all) enum Boolean {

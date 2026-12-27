@@ -75,103 +75,110 @@ fn Step::loop_bound(
 }
 
 ///|
-fn Step::solid(s : Step, id : String, b : Boundary) -> String {
-  let faces = []
-  let f = b.frame
-  let z = f.z.scale(b.height)
-  let bottom = []
-  let top = []
-  fn wall(rim : Rim, outer : Bool) {
-    let path = match rim {
-      Rectangle(w, d) =>
-        [
-          @solid.v(0, 0, 0),
-          @solid.v(w, 0, 0),
-          @solid.v(w, d, 0),
-          @solid.v(0, d, 0),
-        ]
-      Disk(c) => [@solid.v(c.x + c.r, c.y, 0), @solid.v(c.x - c.r, c.y, 0)]
-    }
-    let n = path.length()
-    let low = path.map(p => f.point(p))
-    let high = low.map(p => p.add(z))
-    fn vertex(p : @solid.Vec) -> String {
-      s.add("VERTEX_POINT('',\{s.point(p)})")
-    }
-    let a = low.map(vertex)
-    let d = high.map(vertex)
-    let side = a.mapi((i, key) => s.edge(key, d[i], s.line(low[i], high[i])))
-    let lower = []
-    let upper = []
-    for i in 0..<n {
-      let j = (i + 1) % n
-      let (lo, hi, support) = match rim {
-        Rectangle(_, _) => {
-          let u = low[j].sub(low[i]).unit()
-          let at = s.axis(low[i], u.cross(f.z), u)
-          (
-            s.line(low[i], low[j]),
-            s.line(high[i], high[j]),
-            s.add("PLANE('',\{at})"),
-          )
-        }
-        Disk(c) => {
-          let o = f.point(@solid.v(c.x, c.y, 0))
-          let r = step_real(c.r)
-          let at = s.axis(o, f.z, f.x)
-          let end = s.axis(o.add(z), f.z, f.x)
-          (
-            s.add("CIRCLE('',\{at},\{r})"),
-            s.add("CIRCLE('',\{end},\{r})"),
-            s.add("CYLINDRICAL_SURFACE('',\{at},\{r})"),
-          )
-        }
-      }
-      let x = s.edge(a[i], a[j], lo)
-      let y = s.edge(d[i], d[j], hi)
-      lower.push(x)
-      upper.push(y)
-      let edges = [(x, true), (side[j], true), (y, false), (side[i], false)]
-      let bound = s.loop_bound(
-        if outer {
-          edges
+fn Step::curve(s : Step, c : @brep.Curve) -> String {
+  match c {
+    Line(a, b) => s.line(a, b)
+    Arc(o, x, y, _) => {
+      let pos = s.axis(o, x.cross(y).unit(), x.unit())
+      if (x.length() - y.length()).abs() < 1.0e-9 {
+        s.add("CIRCLE('',\{pos},\{step_real(x.length())})")
+      } else {
+        let major = if x.length() >= y.length() {
+          pos
         } else {
-          edges.rev().map(e => (e.0, !e.1))
-        },
-        true,
-      )
-      let sense = if outer { ".T." } else { ".F." }
-      faces.push(s.add("ADVANCED_FACE('',(\{bound}),\{support},\{sense})"))
+          s.axis(o, x.cross(y).unit(), y.unit())
+        }
+        s.add(
+          "ELLIPSE('',\{major},\{step_real(x.length().max(y.length()))},\{step_real(x.length().min(y.length()))})",
+        )
+      }
     }
-    bottom.push(
-      s.loop_bound(
-        (if outer { lower.rev() } else { lower }).map(e => (e, !outer)),
-        outer,
-      ),
-    )
-    top.push(
-      s.loop_bound(
-        (if outer { upper } else { upper.rev() }).map(e => (e, outer)),
-        outer,
-      ),
-    )
+    Bezier(a, b, p, q) => {
+      let controls = [a, b, p, q].map(k => s.point(k)).join(",")
+      s.add(
+        "B_SPLINE_CURVE_WITH_KNOTS('',3,(\{controls}),.UNSPECIFIED.,.F.,.F.,(4,4),(0.,1.),.UNSPECIFIED.)",
+      )
+    }
   }
-  wall(b.rim, true)
-  for c in b.bores {
-    wall(Disk(c), false)
-  }
-  fn cap(p : @solid.Vec, n : @solid.Vec, loops : Array[String]) {
-    let plane = s.add("PLANE('',\{s.axis(p,n,f.x)})")
-    faces.push(s.add("ADVANCED_FACE('',(\{loops.join(",")} ),\{plane},.T.)"))
-  }
-  cap(f.origin, f.z.scale(-1), bottom)
-  cap(f.origin.add(z), f.z, top)
-  let shell = s.add("CLOSED_SHELL('',(\{faces.join(",")}))")
-  s.add("MANIFOLD_SOLID_BREP('\{id}',\{shell})")
 }
 
 ///|
-fn encode_step(parts : Array[Component], bodies : Array[Boundary]) -> String {
+fn Step::support(s : Step, surface : @brep.Surface) -> String {
+  fn axis(f : @solid.Frame) -> String {
+    s.axis(f.origin, f.z, f.x)
+  }
+  match surface {
+    Plane(o, n) => {
+      let tangent = if n.x.abs() < 0.8 {
+        @solid.v(1, 0, 0)
+      } else {
+        @solid.v(0, 1, 0)
+      }
+      s.add("PLANE('',\{s.axis(o,n,n.cross(tangent).unit())})")
+    }
+    Cylinder(f, r) =>
+      s.add("CYLINDRICAL_SURFACE('',\{axis(f)},\{step_real(r)})")
+    Cone(f, r, m) =>
+      s.add(
+        "CONICAL_SURFACE('',\{axis(f)},\{step_real(r)},\{step_real(@math.atan(m))})",
+      )
+    Sphere(f, r) => s.add("SPHERICAL_SURFACE('',\{axis(f)},\{step_real(r)})")
+    Torus(f, r, t) =>
+      s.add("TOROIDAL_SURFACE('',\{axis(f)},\{step_real(r)},\{step_real(t)})")
+    Extrusion(c, d) => {
+      let vector = s.add("VECTOR('',\{s.dir(d)},1.)")
+      s.add("SURFACE_OF_LINEAR_EXTRUSION('',\{s.curve(c)},\{vector})")
+    }
+  }
+}
+
+///|
+fn Step::solids(s : Step, id : String, b : @brep.Body) -> Array[String] raise {
+  let vertices = b.vertices.map(p => s.add("VERTEX_POINT('',\{s.point(p)})"))
+  let edges = b.edges.map(e => {
+    s.edge(vertices[e.start], vertices[e.end], s.curve(e.curve))
+  })
+  fn shell(k : Int32, flip : Bool) -> String {
+    let refs = b.shells[k].map(j => {
+      let face = b.faces[j]
+      let bounds = face.loops.mapi((i, wire) => {
+        let ordered = if flip { wire.rev() } else { wire }
+        s.loop_bound(
+          ordered.map(u => (edges[u.edge], u.forward != flip)),
+          i == 0,
+        )
+      })
+      let sense = if face.positive != flip { ".T." } else { ".F." }
+      s.add(
+        "ADVANCED_FACE('',(\{bounds.join(",")}),\{s.support(face.surface)},\{sense})",
+      )
+    })
+    s.add("CLOSED_SHELL('',(\{refs.join(",")}))")
+  }
+  b
+  .solids()
+  .mapi((i, group) => {
+    let exterior = shell(group[0], false)
+    let name = if i == 0 { id } else { id + "." + i.to_string() }
+    if group.length() == 1 {
+      s.add("MANIFOLD_SOLID_BREP('\{name}',\{exterior})")
+    } else {
+      let voids = []
+      for j in 1..<group.length() {
+        voids.push(
+          s.add("ORIENTED_CLOSED_SHELL('',*,\{shell(group[j],true)},.F.)"),
+        )
+      }
+      s.add("BREP_WITH_VOIDS('\{name}',\{exterior},(\{voids.join(",")}))")
+    }
+  })
+}
+
+///|
+fn encode_step(
+  parts : Array[Component],
+  bodies : Array[@brep.Body],
+) -> String raise {
   let s : Step = { rows: [], }
   let app = s.add("APPLICATION_CONTEXT('automotive design')")
   ignore(
@@ -196,7 +203,7 @@ fn encode_step(parts : Array[Component], bodies : Array[Boundary]) -> String {
   let geo = s.add(
     "(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((\{tol})) GLOBAL_UNIT_ASSIGNED_CONTEXT((\{mm},\{rad},\{sr})) REPRESENTATION_CONTEXT('','3D'))",
   )
-  let models = parts.mapi((i, p) => s.solid(p.id, bodies[i]))
+  let models = parts.mapi((i, p) => s.solids(p.id, bodies[i])).flatten()
   let rep = s.add(
     "ADVANCED_BREP_SHAPE_REPRESENTATION('',(\{models.join(",")}),\{geo})",
   )

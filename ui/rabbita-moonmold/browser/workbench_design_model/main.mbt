@@ -157,7 +157,8 @@ fn kind(doc : V) -> V {
   if truthy(
       v(
         same(opt(doc, "schema"), k_scene.val) ||
-        same(opt(doc, "schema"), v("vectie.moonmold.native-scene.v2")),
+        same(opt(doc, "schema"), v("vectie.moonmold.native-scene.v2")) ||
+        same(opt(doc, "schema"), v("vectie.moonmold.native-scene.v3")),
       ),
     ) {
     return v("scene")

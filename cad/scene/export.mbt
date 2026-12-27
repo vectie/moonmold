@@ -76,7 +76,7 @@ pub fn Compiler::build(
     })
   }
   for i, obj in scene.objects {
-    let { mesh, repairs, span, volume, topology: topo, } = surfaces[i]
+    let { mesh, repairs, span, volume, topology: topo, engineering, } = surfaces[i]
     meshes.push((mesh, obj.rgb))
     if !obj.presentation_only {
       parts.push((obj.id, obj.material, obj.rgb, mesh))
@@ -93,6 +93,20 @@ pub fn Compiler::build(
       "material": obj.material,
       "presentation_only": obj.presentation_only,
       "volume_mm3": volume,
+      "mesh_volume_mm3": mesh.volume(),
+      "geometry": match engineering {
+        Ok((b, m)) =>
+          (
+            {
+              "kind": "brep",
+              "properties": Json(m),
+              "vertices": b.vertices.length(),
+              "edges": b.edges.length(),
+              "faces": b.faces.length(),
+              "shells": b.shells.length(),
+            } : Json)
+        Err(why) => ({ "kind": "polygon", "reason": why } : Json)
+      },
       "triangles": mesh.triangles.length(),
       "topology": @json.ToJson::to_json(topo),
       "sealed_numerical_loops": repairs,
@@ -140,6 +154,7 @@ pub fn Compiler::build(
     output + "/scene-manifest.json",
     report.stringify(indent=2),
   )
+  generation.polygons.clear()
   self.previous = Some(generation)
   generation.stats()
 }

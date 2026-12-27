@@ -115,7 +115,31 @@ fn resolve_knots(nodes : Array[Knot]) -> Array[V3] raise {
 }
 
 ///|
-fn corner_points(a : V3, p : V3, b : V3, r : Double) -> Array[V3] raise {
+#derive(ToJson)
+priv enum Trim {
+  Line(V3, V3)
+  Arc(V3, V3, V3, Double)
+  Bezier(V3, V3, V3, V3)
+}
+
+///|
+fn circular(centre : V3, start : V3, angle : Double) -> Trim {
+  Arc(
+    centre,
+    start,
+    start.left().times(if angle < 0 { -1 } else { 1 }),
+    angle.abs(),
+  )
+}
+
+///|
+fn corner_points(
+  a : V3,
+  p : V3,
+  b : V3,
+  r : Double,
+  emit : (Trim) -> Unit,
+) -> Array[V3] raise {
   if r == 0 {
     return [p]
   }
@@ -134,12 +158,14 @@ fn corner_points(a : V3, p : V3, b : V3, r : Double) -> Array[V3] raise {
   let first = p.plus(u.times(trim))
   let last = p.plus(v.times(trim))
   if r < 0 {
+    emit(Line(first, last))
     return [first, last]
   }
   let centre = p.plus(u.plus(v).unit().times((trim * trim + r * r).sqrt()))
   let start = first.minus(centre)
   let end = last.minus(centre)
   let turn = @math.atan2(start.cross(end).z, start.dot(end))
+  emit(circular(centre, start, turn))
   Array::makei(9, i => centre.plus(start.spin(turn * i.to_double() / 8)))
 }
 
@@ -149,18 +175,20 @@ fn interpolate_edge(
   a : V3,
   b : V3,
   edge : Segment,
+  emit : (Trim) -> Unit,
 ) -> Unit raise {
   let d = b.minus(a)
   let len = d.norm()
   guard len > 0.00001 else { fail("Coincident sketch points") }
   match edge {
-    Line => ()
+    Line => emit(Line(a, b))
     Arc(h) => {
       guard h.abs() >= 0.001 && h.abs() <= 10000 else { fail("Check arc rise") }
       let centre = a
         .plus(d.times(0.5))
         .plus(d.left().times((h / 2 - len * len / (8 * h)) / len))
       let delta = -4.0 * @math.atan2(2 * h, len)
+      emit(circular(centre, a.minus(centre), delta))
       let steps = (delta.abs() * 8).to_int() + 3
       for i in 1..<steps {
         points.push(
@@ -176,6 +204,7 @@ fn interpolate_edge(
       }
       let c = a.plus(vec(x, y, 0))
       let e = b.plus(vec(s, t, 0))
+      emit(Bezier(a, c, e, b))
       for i in 1..<24 {
         let f = i.to_double() / 24
         let g = 1.0 - f
@@ -249,6 +278,7 @@ fn contour(
   nodes : Array[Knot],
   open~ : Bool = false,
   resolved? : Array[V3],
+  trims? : Array[(String, Trim)],
 ) -> Array[V3] raise {
   let raw = match resolved {
     Some(q) => q
@@ -256,6 +286,7 @@ fn contour(
   }
   let n = raw.length()
   let spans : Array[Array[V3]] = []
+  let corners = Array::make(n, None)
   for i, p in raw {
     let prev = (i + n - 1) % n
     if nodes[i].corner != 0 {
@@ -265,10 +296,18 @@ fn contour(
         fail("Corner needs two straight edges")
       }
     }
-    spans.push(corner_points(raw[prev], p, raw[(i + 1) % n], nodes[i].corner))
+    spans.push(
+      corner_points(raw[prev], p, raw[(i + 1) % n], nodes[i].corner, c => {
+        corners[i] = Some(c)
+      }),
+    )
   }
   let out = []
   for i, span in spans {
+    let key = nodes[i].id.to_string()
+    if trims is Some(edges) && corners[i] is Some(c) {
+      edges.push(("corner" + key, c))
+    }
     out.append(span)
     if open && i == n - 1 {
       break
@@ -279,7 +318,11 @@ fn contour(
     guard b.minus(a).dot(raw[j].minus(raw[i])) > 0 else {
       fail("Adjacent corners overlap")
     }
-    interpolate_edge(out, a, b, nodes[i].edge)
+    interpolate_edge(out, a, b, nodes[i].edge, c => {
+      if trims is Some(edges) {
+        edges.push(("p" + key + "-p" + nodes[j].id.to_string(), c))
+      }
+    })
   }
   if open {
     out

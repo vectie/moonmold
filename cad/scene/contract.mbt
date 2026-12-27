@@ -5,6 +5,8 @@ pub const PROTOCOL : String = "vectie.moonmold.native-scene.v1"
 #derive(FromJson, ToJson)
 priv enum Form {
   Box(Double, Double, Double)
+  Feature(String, Form)
+  Extrude(Array[(String, @brep.Curve)], Double)
   Cylinder(Double, Double, Double, Int32)
   Rounded(Double, Double, Double, Double, Int32)
   Loft(Array[@solid.Vec], Array[@solid.Vec])
@@ -87,14 +89,36 @@ fn Form::advanced(f : Form) -> Bool {
 }
 
 ///|
+fn Form::analytic_form(f : Form) -> Bool {
+  match f {
+    Feature(_, _) | Extrude(_, _) => true
+    Transform(_, child) | Move(_, child) => child.analytic_form()
+    Join(parts) => parts.any(p => p.analytic_form())
+    Cut(base, tools) =>
+      base.analytic_form() || tools.any(t => t.analytic_form())
+    Common(a, b) => a.analytic_form() || b.analytic_form()
+    _ => false
+  }
+}
+
+///|
 fn decode_scene(text : String) -> Scene raise {
   guard text.length() <= 4000000 else { fail("oversize scene") }
   let value = @json.parse(text, reject_duplicate_keys=true)
   let scene : Scene = @json.from_json(value)
   guard value == @json.ToJson::to_json(scene) &&
     (
-      scene.schema == "vectie.moonmold.native-scene.v2" ||
-      (scene.schema == PROTOCOL && !scene.objects.any(o => o.shape.advanced()))
+      scene.schema == "vectie.moonmold.native-scene.v3" ||
+      (
+        (
+          scene.schema == "vectie.moonmold.native-scene.v2" ||
+          (
+            scene.schema == PROTOCOL &&
+            !scene.objects.any(o => o.shape.advanced())
+          )
+        ) &&
+        !scene.objects.any(o => o.shape.analytic_form())
+      )
     ) &&
     scene.units == "mm" &&
     scene.coordinate_frame == "z-up-right-handed" &&
