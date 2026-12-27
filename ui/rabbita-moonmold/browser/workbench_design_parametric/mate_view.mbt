@@ -96,6 +96,7 @@ fn range_check(
   let mut best = 1.0e80
   let mut closest = ""
   let examples = []
+  let mut first_pose = []
   for i in 0..<13 {
     let x = lo + (hi - lo) * i.to_double() / 12
     let joint : Joint = if m.joint is Revolute(_, _, _) {
@@ -105,6 +106,9 @@ fn range_check(
     }
     let sample = { ..edit, placement: Attach({ ..m, joint, }), }
     let solved = resolve_mates(parts, change_mate(mates, sample))
+    if i == 0 {
+      first_pose = solved
+    }
     for pair in query.pairs(solved, Some(moving)) {
       checks += 1
       let label = snap(x).to_string() +
@@ -133,7 +137,11 @@ fn range_check(
       }
     }
   }
+  let interval = travel_report(first_pose, moving, m, query, lo, hi) catch {
+    _ => l("Continuous range unresolved", "连续行程未能判定")
+  }
   let lines = [
+    interval,
     l("13 poses · interference ", "13 个姿态 · 干涉 ") +
     hits.to_string() +
     l(" · touch ", " · 接触 ") +
@@ -141,13 +149,13 @@ fn range_check(
     l(" · unresolved ", " · 未能判定 ") +
     unknown.to_string(),
     checks.to_string() +
-    l(
-      " pair checks · sampled motion only", " 次配对检查 · 仅采样姿态",
-    ),
+    l(" pair checks · sample details", " 次配对检查 · 采样详情"),
   ]
   lines.append(examples)
   if closest != "" {
-    lines.push(l("Smallest positive gap · ", "最小正间隙 · ") + closest)
+    lines.push(
+      l("Smallest sampled gap · ", "采样最小正间隙 · ") + closest,
+    )
   }
   lines.join("\n")
 }

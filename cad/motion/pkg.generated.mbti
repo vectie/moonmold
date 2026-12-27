@@ -1,0 +1,71 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vectie/moonmold/cad/motion"
+
+import {
+  "moonbitlang/core/json",
+  "vectie/moonmold/cad/brep",
+  "vectie/moonmold/cad/solid",
+}
+
+// Values
+pub fn inspect_range(Double, Double, Double, (Double) -> Witness?, invariant? : Witness, tolerance? : Double, limit? : Int32) -> Sweep raise
+
+pub fn sweep_pair(@brep.Body, Drive, @brep.Body, Drive, Double, Double) -> Sweep raise
+
+// Errors
+
+// Types and methods
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) enum Drive {
+  Slide(@solid.Vec, Double)
+  Spin(@solid.Frame, Double)
+}
+pub fn Drive::pose(Self, Double) -> @solid.Frame
+pub fn Drive::speed(Self, @brep.Body) -> Double
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct FourBar {
+  ground : Double
+  crank : Double
+  coupler : Double
+  rocker : Double
+  positive : Bool
+}
+pub fn FourBar::solve(Self, Double, @solid.Vec, @solid.Vec) -> Pose raise
+pub fn FourBar::trace(Self, Array[Double], @solid.Vec, @solid.Vec) -> Array[Pose?]
+
+#derive(@json.ToJson)
+pub struct Pose {
+  degrees : Double
+  joint : @solid.Vec
+  follower : @solid.Vec
+  marker : @solid.Vec
+  velocity_per_radian : @solid.Vec
+  holding_nmm : Double
+}
+
+#derive(@json.ToJson)
+pub struct Sample {
+  at : Double
+  witness : Witness
+}
+
+#derive(@json.ToJson)
+pub struct Sweep {
+  nearest : Sample?
+  lower_mm : Double
+  contact : Sample?
+  unresolved : Array[(Double, Double)]
+  evaluations : Int32
+}
+
+#derive(@json.ToJson)
+pub(all) struct Witness {
+  first : String
+  second : String
+  clearance : @brep.Clearance
+}
+
+// Type aliases
+
+// Traits

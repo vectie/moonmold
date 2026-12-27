@@ -171,3 +171,16 @@ test "reject loops, missing datums, duplicated owners and invalid joint travel" 
     }
   }
 }
+
+///|
+test "slider travel detects a thin stop between the thirteen sampled poses" {
+  let base = fixture_part("base", Box(2, 2, 0.2))
+  let block = fixture_part("block", Box(2, 2, 0.2))
+  let link = { ..fixture_link(Slider(-5, 115, 0)), source: "Z", target: "Z", }
+  let text = range_check([base, block], [], mate("block", link))
+  assert_true(text.contains("interference 0 · touch 0"))
+  assert_true(
+    text.contains("Contact at") && text.contains("block ↔ base"),
+    msg=text,
+  )
+}

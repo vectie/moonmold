@@ -21,6 +21,7 @@ async fn check_stand(
     shot(page, root + "/solid-touch")
     click(panel, "检查行程")
     ready(locate(panel, "output:has-text('13 个姿态')"))
+    ready(locate(panel, "output:has-text('最小间隙范围')"))
     shot(page, root + "/stand-touch")
     click(panel, "预览配合")
     click(studio, "应用修订")
@@ -43,6 +44,7 @@ async fn check_stand(
   ready(locate(panel, "output:has-text('world coordinates')"))
   shot(page, root + "/solid-stand")
   click(panel, "Check range")
+  ready(locate(panel, "output:has-text('Minimum gap bounds')"))
   ready(
     locate(
       panel, "output:has-text('13 poses · interference 0 · touch 0 · unresolved 0'):has-text('104 pair checks'):has-text('Gap 0.5 mm')",

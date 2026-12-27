@@ -190,3 +190,28 @@ finish. The height sweep checks shell volume and the integral of the
 squared linear radius, tangent normals, STEP and a downstream resize.
 The solver does not claim arbitrary variable-radius junctions or
 shells whose inward offset changes topology.
+
+## v28 motion evidence
+
+The workbench range check retains the 13 static pose measurements
+and adds a continuous interval report for one rigid joint and its
+descendants. A slider bounds speed by its translation rate. A hinge
+bounds it by the maximum radius of the moving bodies' world boxes
+times radians per input unit. For a pair of moving drives add their
+bounds. Intersect the endpoint distance cones before bisecting.
+Never infer separation from the pose count. Preserve the unresolved
+intervals and report a witnessed contact separately. A bracket before
+that contact can contain an earlier hit. An exact first-contact time
+is not claimed. The interactive search uses 0.001 mm and up to 96
+evaluations. Context-dependent geometry without a rigid bound stays
+unresolved.
+
+The `cad/motion` API exposes witnesses, coupled slider and rotary
+ratios, a planar four-bar closure with a fixed assembly branch, marker
+traces and static holding torque from the point-load virtual work.
+Tests cover a 0.2 mm stop missed by every legacy pose, a rotary hit,
+opposite slider speeds, budget exhaustion, failed closures and a
+finite-difference load comparison. The four-bar and driven-pair APIs
+are kernel studies. The mate editor still represents a tree. The
+torque calculation is a quasi-static input for analysis and has no
+manufacturing or device authority.

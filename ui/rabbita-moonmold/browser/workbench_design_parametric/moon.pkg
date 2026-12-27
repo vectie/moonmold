@@ -1,4 +1,5 @@
 import {
+  "vectie/moonmold/cad/motion",
   "vectie/moonmold/cad/sketch",
   "vectie/moonmold/cad/brep",
   "vectie/moonmold/cad/solid",
