@@ -15,6 +15,7 @@ pub struct Reference {
   occurrence : String
   kind : Kind
   owners : Array[Array[String]]
+  seams : Array[String]
 }
 
 ///|
@@ -26,25 +27,87 @@ pub struct Catalog {
 }
 
 ///|
+// Opposite periodic trims share a face pair. Use the generating axis
+// and the positive use of the first named face. Rotation, edge storage
+// order and sampling density cannot change the resulting signature.
+fn Body::seam(b : Body, edge : Edge) -> String? {
+  guard edge.faces is [i, j] else { return None }
+  let a = b.faces[i]
+  let c = b.faces[j]
+  let left = a.sources.join("|")
+  let right = c.sources.join("|")
+  guard left != right else { return None }
+  let first = left.compare(right) < 0
+  let key = if first { left } else { right }
+  let (f, g) = match (a.surface, c.surface) {
+    (Cylinder(f, r), Cylinder(g, s)) if (r - s).abs() <= EPS => (f, g)
+    (Cone(f, r, k), Cone(g, s, l)) if (r - s).abs() <= EPS && k == l => (f, g)
+    (Sphere(f, _), Sphere(g, _)) | (Torus(f, _, _), Torus(g, _, _)) => (f, g)
+    _ => return None
+  }
+  guard near(f.z, g.z) && f.origin.sub(g.origin).cross(f.z).length() <= EPS else {
+    return None
+  }
+  let (role, positive) = match edge.curve {
+    Line(p, q) => {
+      let dz = q.sub(p).dot(f.z)
+      guard dz.abs() > EPS else { return None }
+      ("axial", first == (dz > 0))
+    }
+    Arc(_, x, y, _) if a.surface is (Sphere(_, _) | Torus(_, _, _)) => {
+      let n = x.cross(y).unit()
+      if n.dot(f.z).abs() > 0.5 {
+        ("parallel", first == (n.dot(f.z) > 0))
+      } else {
+        // Adjacent half turns meet at the zero and pi meridians.
+        let frame = if first { f } else { g }
+        ("meridian", edge.curve.at(0.5).sub(frame.origin).dot(frame.x) > 0)
+      }
+    }
+    _ => return None
+  }
+  Some(key + ":" + role + (if positive { "+" } else { "-" }))
+}
+
+///|
 pub fn Body::catalog(b : Body, occurrence : String) -> Catalog {
-  fn reference(kind : Kind, indices : Array[Int32]) -> Reference {
+  fn reference(
+    kind : Kind,
+    indices : Array[Int32],
+    seams : Array[String],
+  ) -> Reference {
     let owners = indices.map(i => b.faces[i].sources)
     owners.sort_by((a, b) => a.join("|").compare(b.join("|")))
-    { kind, occurrence, owners, }
+    { kind, occurrence, owners, seams, }
   }
-  let faces = b.faces.mapi((i, _) => reference(Face, [i]))
+  let faces = b.faces.mapi((i, _) => reference(Face, [i], []))
   let joined = Array::makei(b.vertices.length(), _ => [])
+  let seams = Array::makei(b.vertices.length(), _ => [])
   let edges = b.edges.map(e => {
+    let forward = b.seam(e)
     for v in [e.start, e.end] {
+      if forward is Some(direction) {
+        seams[v].push(direction)
+      }
       for f in e.faces {
         if !joined[v].contains(f) {
           joined[v].push(f)
         }
       }
     }
-    reference(Edge, e.faces)
+    reference(
+      Edge,
+      e.faces,
+      match forward {
+        Some(k) => [k]
+        None => []
+      },
+    )
   })
-  let vertices = joined.map(ids => reference(Vertex, ids))
+  let vertices = joined.mapi((i, ids) => {
+    seams[i].sort()
+    reference(Vertex, ids, seams[i])
+  })
   { faces, edges, vertices, }
 }
 
@@ -52,12 +115,21 @@ pub fn Body::catalog(b : Body, occurrence : String) -> Catalog {
 fn Reference::related(a : Reference, b : Reference) -> Bool {
   if a.kind != b.kind ||
     a.occurrence != b.occurrence ||
+    a.seams != b.seams ||
     a.owners.is_empty() ||
     a.owners.length() != b.owners.length() {
     return false
   }
   fn covered(x : Reference, y : Reference) -> Bool {
-    x.owners.all(row => y.owners.any(other => row.any(k => other.contains(k))))
+    x.owners.all(row => {
+      y.owners.any(other => {
+        row.any(k => {
+          other.any(t => {
+            k == t || k.has_prefix(t + "#") || t.has_prefix(k + "#")
+          })
+        })
+      })
+    })
   }
   covered(a, b) && covered(b, a)
 }

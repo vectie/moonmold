@@ -84,6 +84,42 @@ pub fn revolve(
       continue
     }
     let (surface, positive) = turned_surface(c)
+    // A horizontal meridian sweeps a single disk, annulus or sector.
+    // Only its circular trims need splitting. There is no radial seam
+    // and the turn axis is not a vertex on a full disk.
+    if surface is Plane(_, _) {
+      fn parallels(p : Vec) -> Array[Curve] {
+        let rails = []
+        if p.x >= EPS {
+          for start in [0.0, 180.0] {
+            if start >= degrees {
+              break
+            }
+            let f = frame(start)
+            rails.push(
+              Curve::Arc(
+                v(0, 0, p.y),
+                f.x.scale(p.x),
+                f.z.scale(p.x),
+                (degrees - start).min(180) * @math.PI / 180,
+              ),
+            )
+          }
+        }
+        rails
+      }
+      let p = c.at(0)
+      let q = c.at(1)
+      let a = parallels(p).rev().map(t => t.reverse())
+      let b = parallels(q)
+      let loops = if degrees == 360 {
+        (if p.x > q.x { [a, b] } else { [b, a] }).filter(w => !w.is_empty())
+      } else {
+        [[c.placed(frame(0))] + b + [c.placed(frame(degrees)).reverse()] + a]
+      }
+      patches.push({ surface, positive, loops, sources: side.sources, })
+      continue
+    }
     let pieces = if split { c.pieces([0.5]) } else { [c] }
     for j, segment in pieces {
       let p = segment.at(0)

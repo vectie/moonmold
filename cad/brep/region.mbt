@@ -156,17 +156,41 @@ pub fn Part::body(self : Part) -> Body raise {
     Boundary(b) => return b
   }
   let patches = []
+  // Carry entire unchanged loops across unrelated depth events. A blind
+  // pocket changes the inside of a case without splitting its outer walls.
+  // Only extend a complete ring so all generator endpoints stay paired.
+  let mut active : Array[(Double, Array[Side])] = []
   for i, event in stack.levels {
     let at = @solid.translation(v(0, 0, event.height))
     let above = event.above
     for cap in event.caps {
       patches.append(plane_patches(cap.sides, at, cap.top, cap.sources))
     }
-    if !above.is_empty() {
+    if stack.levels.length() == 2 {
       for side in above {
         patches.push(vertical(side, event.height, stack.levels[i + 1].height))
       }
+      continue
     }
+    let next = rings(above).map(w => {
+      for j, entry in active {
+        let (start, old) = entry
+        if old.length() == w.length() &&
+          old.all(s => {
+            w.any(t => s.sources == t.sources && s.curve.same(t.curve))
+          }) {
+          ignore(active.remove(j))
+          return (start, old)
+        }
+      }
+      (event.height, w)
+    })
+    for (start, wire) in active {
+      for side in wire {
+        patches.push(vertical(side, start, event.height))
+      }
+    }
+    active = next
   }
   let body = stitch(patches)
   if stack.frame == @solid.identity() {

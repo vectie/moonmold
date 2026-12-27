@@ -124,6 +124,7 @@ pub struct Reference {
   occurrence : String
   kind : Kind
   owners : Array[Array[String]]
+  seams : Array[String]
 }
 
 #derive(Eq, @json.ToJson)

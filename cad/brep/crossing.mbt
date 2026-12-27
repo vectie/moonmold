@@ -67,10 +67,19 @@ fn crossing(a : Body, b : Body, op : Boolean, holes : Bool) -> Part raise {
   guard sin > 1.0e-8 && (u.radius - v.radius).abs() <= EPS else {
     fail("Expected crossing cylinders of equal radius")
   }
-  let x = cross.unit()
+  // Both cylinder walls inherit the same two meridians in either
+  // operand order. Assign each half of each axial interval a descendant
+  // name, retaining both producer paths for the split history.
+  let x = if u.names.join("|").compare(v.names.join("|")) < 0 {
+    cross.unit()
+  } else {
+    cross.unit().scale(-1)
+  }
   let offset = v.start.sub(u.start)
   guard offset.dot(x).abs() <= EPS else { fail("Skew cylinders") }
-  let o = u.start.add(u.axis.scale(offset.cross(v.axis).dot(x) / sin))
+  let o = u.start.add(
+    u.axis.scale(offset.cross(v.axis).dot(cross) / (sin * sin)),
+  )
   let cos = u.axis.dot(v.axis)
   let r = u.radius
   let patches = []
@@ -78,10 +87,10 @@ fn crossing(a : Body, b : Body, op : Boolean, holes : Bool) -> Part raise {
     let first = t.rim(t.start, x)
     let last = t.rim(t.end, x)
     let support = Surface::Cylinder(axis(o, x, t.axis), r)
-    fn face(low : Curve, high : Curve, short : Bool) {
+    fn face(low : Curve, high : Curve, interval : String, half : Int32) {
       let c = if flip { low.reverse() } else { low }
       let d = if flip { high.reverse() } else { high }
-      let wire = if short {
+      let wire = if inside {
         [c, d.reverse()]
       } else {
         [c, Line(c.at(1), d.at(1)), d.reverse(), Line(d.at(0), c.at(0))]
@@ -90,7 +99,15 @@ fn crossing(a : Body, b : Body, op : Boolean, holes : Bool) -> Part raise {
         surface: support,
         loops: [wire],
         positive: !flip,
-        sources: t.names,
+        sources: t.names.map(name => {
+          name +
+          "#" +
+          other.names.join("+") +
+          "/" +
+          interval +
+          "/" +
+          half.to_string()
+        }),
       })
     }
     for i, scale in [r, -r] {
@@ -106,10 +123,10 @@ fn crossing(a : Body, b : Body, op : Boolean, holes : Bool) -> Part raise {
       let lower = Curve::Arc(o, radial, y.add(t.axis.scale(lo)), @math.PI)
       let upper = Curve::Arc(o, radial, y.add(t.axis.scale(hi)), @math.PI)
       if inside {
-        face(lower, upper, true)
+        face(lower, upper, "middle", i)
       } else {
-        face(first[i], lower, false)
-        face(upper, last[i], false)
+        face(first[i], lower, "start", i)
+        face(upper, last[i], "end", i)
       }
     }
   }

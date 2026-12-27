@@ -81,3 +81,40 @@ test "distinct disconnected caps never borrow an unrelated producer" {
     .any(e => e.change == Merged && e.before.length() == 2),
   )
 }
+
+///|
+test "a blind pocket preserves the entire exterior and both cylinder seams have a name" {
+  let block = block("base", 40, 30, 8)
+  let bore = frustum("drill", 3, 3, 10).transform(
+    @solid.translation(v(10, 10, 4)),
+  )
+  let stock = block.body()
+  let result = block.combine(bore, Cut).body()
+  result.validate()
+  assert_eq(result.faces.length(), 9)
+  let old = stock.catalog("case")
+  let now = result.catalog("case")
+  for kind in [Face, Edge, Vertex] {
+    for key in old.entries(kind) {
+      ignore(now.resolve(key))
+    }
+    for key in now.entries(kind) {
+      ignore(now.resolve(key))
+    }
+  }
+  let f = @solid.translation(v(5, 6, 7)).then(@solid.ry(137))
+  let turned = result.transform(f).catalog("case")
+  let wider = frustum("drill", 4, 4, 10).transform(
+    @solid.translation(v(10, 10, 3)),
+  )
+  let next = block.combine(wider, Cut).body().catalog("case")
+  for kind in [Edge, Vertex] {
+    let keys = now.entries(kind)
+    for i, key in keys {
+      assert_eq(turned.resolve(key), i)
+      ignore(next.resolve(key))
+    }
+  }
+  assert_eq(now.edges.filter(k => !k.seams.is_empty()).length(), 2)
+  assert_true(result.history(result, "case").all(e => e.change == Preserved))
+}

@@ -165,6 +165,19 @@ test "full and partial turns, poles, cone apex and periodic torus" {
     ("upper", Arc(o, x, y, pi)),
     ("lower", Arc(o, x.scale(-1), y.scale(-1), pi)),
   ]
+  let sleeve = [v(1, 0, 0), v(3, 0, 0), v(3, 4, 0), v(1, 4, 0)]
+  let bore = sleeve.mapi((i, p) => {
+    (i.to_string(), Curve::Line(p, sleeve[(i + 1) % 4]))
+  })
+  for deg in [360.0, 225, 90] {
+    let b = revolve("tube", bore, deg).body()
+    b.validate()
+    close(b.properties().volume_mm3, 32 * @math.PI * deg / 360)
+    ignore(b.mesh())
+    if deg == 360 {
+      assert_eq(b.faces.length(), 6)
+    }
+  }
   let cone : Array[(String, Curve)] = [
     ("base", Line(center, x)),
     ("slope", Line(x, y)),
@@ -178,6 +191,9 @@ test "full and partial turns, poles, cone apex and periodic torus" {
     ] {
     for deg in [360.0, 225, 90] {
       let b = revolve("turn", profile, deg).body()
+      let rotated = b.transform(@solid.rx(62))
+      assert_true(b.history(rotated, "part").all(e => e.change != Ambiguous))
+      assert_true(b.history(b, "part").all(e => e.change == Preserved))
       b.validate()
       let props = b.properties()
       close(props.volume_mm3, vol * deg / 360)
@@ -248,6 +264,23 @@ test "intersecting cylinder pairs and two through bores share elliptic arcs" {
     if deg == 90 {
       let body = stock.combine(a, Cut).combine(b, Cut).body()
       body.validate()
+      let reversed = stock.combine(b, Cut).combine(a, Cut).body()
+      let refs = body.catalog("cross")
+      let other = reversed.catalog("cross")
+      for kind in [Face, Edge, Vertex] {
+        for i, k in refs.entries(kind) {
+          let j = other.resolve(k)
+          if kind == Vertex {
+            assert_true(near(body.vertices[i], reversed.vertices[j]))
+          }
+          if kind == Edge {
+            assert_true(
+              near(body.edges[i].curve.at(0.5), reversed.edges[j].curve.at(0.5)),
+            )
+          }
+        }
+      }
+      assert_true(body.history(body, "cross").all(e => e.change == Preserved))
       close(body.properties().volume_mm3, 8000 - 160 * @math.PI + common)
       ignore(body.mesh())
     }
