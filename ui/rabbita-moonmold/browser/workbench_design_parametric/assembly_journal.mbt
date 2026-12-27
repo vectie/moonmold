@@ -156,7 +156,7 @@ fn install_group(
     set(prop(target, "frame"), "origin", native(c.members[i].origin))
     if !exists(prop(def, "featureTree")) ||
       parsed(prop(def, "featureTree")) != Json(t) {
-      let shape = build(t)
+      let shape = finish_stock(def, t)
       if parsed(prop(def, "shape")) != shape {
         call_void(global_value("Reflect"), "deleteProperty", [
           prop(state, "datums"),

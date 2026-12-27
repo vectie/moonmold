@@ -131,6 +131,7 @@ fn section_editor(g : Geometry, def : V, submit : V) -> Unit {
   set(apply, "className", v("primary"))
   let e : SectionEditor = {
     g,
+    compiler: SectionCompiler::new(),
     tree,
     seed,
     canvas,

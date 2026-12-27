@@ -1,7 +1,7 @@
 ///|
 // A signed sagitta locates the midpoint relative to the left of a chord.
 // Cubic handles are relative to the two endpoints.
-#derive(FromJson, ToJson)
+#derive(Eq, FromJson, ToJson)
 priv enum Segment {
   Line
   Arc(Double)
@@ -9,7 +9,7 @@ priv enum Segment {
 }
 
 ///|
-#derive(FromJson, ToJson)
+#derive(Eq, FromJson, ToJson)
 priv enum Rim {
   Sharp
   Upper(Double)
@@ -17,7 +17,7 @@ priv enum Rim {
 }
 
 ///|
-#derive(FromJson, ToJson)
+#derive(Eq, FromJson, ToJson)
 priv struct Knot {
   id : Int32
   u : Double
@@ -78,18 +78,40 @@ fn resolve_knots(nodes : Array[Knot]) -> Array[V3] raise {
     }
     index[p.id] = p
   }
-  fn coordinate(p : Knot, u : Bool, depth : Int32) -> Double raise {
+  let values : Map[(Int32, Bool), Double] = Map([])
+  let pending : Map[(Int32, Bool), Bool] = Map([])
+  fn coordinate(p : Knot, u : Bool) -> Double raise {
+    let key = (p.id, u)
+    if values.get(key) is Some(x) {
+      return x
+    }
     let parent = if u { p.from_u } else { p.from_v }
     let d = if u { p.u } else { p.v }
-    if parent == 0 {
-      return d
+    let x = if parent == 0 {
+      d
+    } else {
+      guard !pending.contains(key) && index.get(parent) is Some(refpoint) else {
+        let axis = if u { "U" } else { "V" }
+        fail(
+          "Constraint · P" +
+          p.id.to_string() +
+          "." +
+          axis +
+          " → P" +
+          parent.to_string() +
+          " · " +
+          l(
+            "Missing or cyclic sketch reference", "顶点引用缺失或循环，请重新选择相对基准。",
+          ),
+        )
+      }
+      pending[key] = true
+      d + coordinate(refpoint, u)
     }
-    guard depth < nodes.length() && index.get(parent) is Some(refpoint) else {
-      fail("Missing or cyclic sketch reference")
-    }
-    d + coordinate(refpoint, u, depth + 1)
+    values[key] = x
+    x
   }
-  nodes.map(p => vec(coordinate(p, true, 0), coordinate(p, false, 0), 0))
+  nodes.map(p => vec(coordinate(p, true), coordinate(p, false), 0))
 }
 
 ///|
@@ -223,8 +245,15 @@ fn clean_ring(points : Array[V3]) -> Array[V3] raise {
 }
 
 ///|
-fn contour(nodes : Array[Knot], open~ : Bool = false) -> Array[V3] raise {
-  let raw = resolve_knots(nodes)
+fn contour(
+  nodes : Array[Knot],
+  open~ : Bool = false,
+  resolved? : Array[V3],
+) -> Array[V3] raise {
+  let raw = match resolved {
+    Some(q) => q
+    None => resolve_knots(nodes)
+  }
   let n = raw.length()
   let spans : Array[Array[V3]] = []
   for i, p in raw {

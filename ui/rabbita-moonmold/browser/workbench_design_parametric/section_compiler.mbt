@@ -1,0 +1,151 @@
+///|
+// Query inputs are snapshots. Pointer edits mutate arrays in place, so
+// retaining the editor's arrays would make an edit compare equal to itself.
+priv struct SectionValue {
+  source : Section
+  raw : Array[V3]
+  ring : Array[V3]
+  upper : Array[V3]
+  shape : Json
+  frame : Pose
+  datums : Array[MountPoint]
+}
+
+///|
+priv struct SectionCompiler {
+  mut values : Map[Int32, SectionValue]
+  mut sampled : Int32
+  mut lowered : Int32
+  mut placed : Int32
+}
+
+///|
+fn SectionCompiler::new() -> SectionCompiler {
+  { values: Map([]), sampled: 0, lowered: 0, placed: 0, }
+}
+
+///|
+fn Section::freeze(s : Section) -> Section {
+  let form = match s.form {
+    Loft(h, top) => Loft(h, top.copy())
+    Rail(path) => Rail(path.copy())
+    other => other
+  }
+  { ..s, nodes: s.nodes.copy(), form, }
+}
+
+///|
+fn Section::rib_width(s : Section) -> Double? {
+  match s.form {
+    Rib(_, w) => Some(w)
+    _ => None
+  }
+}
+
+///|
+fn SectionCompiler::query(
+  self : SectionCompiler,
+  s : Section,
+  frame : Pose,
+) -> SectionValue raise {
+  let prior = self.values.get(s.id)
+  if prior is Some(old) && s == old.source && frame == old.frame {
+    return old
+  }
+  let (raw, ring) = match prior {
+    Some(old) if s.nodes == old.source.nodes &&
+      s.offset == old.source.offset &&
+      s.rib_width() == old.source.rib_width() => (old.raw, old.ring)
+    _ => {
+      let raw = resolve_knots(s.nodes)
+      self.sampled += 1
+      (raw, s.samples(resolved=raw))
+    }
+  }
+  let upper = match s.form {
+    Loft(_, nodes) => {
+      guard nodes.iter().all(p => p.id < s.cursor) else {
+        fail("Check upper section points")
+      }
+      if prior is Some(old) &&
+        old.source.form is Loft(_, top) &&
+        top == nodes &&
+        s.offset == old.source.offset {
+        old.upper
+      } else {
+        self.sampled += 1
+        parallel_curve(contour(nodes), s.offset)
+      }
+    }
+    _ => []
+  }
+  // Frame changes never affect shape geometry. Reference changes with the
+  // same resolved coordinates do not invalidate downstream placements.
+  let shape = match prior {
+    Some(old) if s.form == old.source.form &&
+      s.offset == old.source.offset &&
+      s.nodes == old.source.nodes => old.shape
+    _ => {
+      self.lowered += 1
+      s.solid(ring, upper, raw)
+    }
+  }
+  let datums = match prior {
+    Some(old) if old.frame == frame &&
+      s.form == old.source.form &&
+      s.nodes == old.source.nodes => old.datums
+    _ => {
+      self.placed += 1
+      s.datums(frame, resolved=raw)
+    }
+  }
+  { source: s.freeze(), raw, ring, upper, shape, frame, datums, }
+}
+
+///|
+fn compile_geometry(
+  g : Geometry,
+  source : Json?,
+  base : Tree?,
+  session~ : SectionCompiler = SectionCompiler::new(),
+) -> (Json, Array[MountPoint]) raise {
+  guard g.kind == "geometry" &&
+    g.layers.length() > 0 &&
+    g.layers.length() <= 24 &&
+    g.next > 0 else {
+    fail("Check section history")
+  }
+  let points = seed_points(base)
+  let next : Map[Int32, SectionValue] = Map([])
+  let mut body = source
+  session.sampled = 0
+  session.lowered = 0
+  session.placed = 0
+  for s in g.layers {
+    guard s.id > 0 &&
+      s.id < g.next &&
+      s.cursor > 0 &&
+      s.nodes.iter().all(p => p.id < s.cursor) &&
+      !next.contains(s.id) else {
+      fail("Duplicate section identity")
+    }
+    let value = session.query(s, section_frame(s, points)) catch {
+      err => fail("Constraint · g" + s.id.to_string() + " · " + message(err))
+    }
+    let tool : Json = ["Transform", Json(value.frame), value.shape]
+    body = Some(
+      match (body, s.combine) {
+        (None, New) => tool
+        (Some(a), Add) => ["Join", [a, tool]]
+        (Some(a), Remove) => ["Cut", a, [tool]]
+        (Some(a), Common) => ["Common", a, tool]
+        _ => fail("Create one body before combining sections")
+      },
+    )
+    points.append(value.datums)
+    next[s.id] = value
+  }
+  guard body is Some(solid) else { fail("Missing solid") }
+  session.values = next
+  (solid, points)
+}

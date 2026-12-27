@@ -107,7 +107,7 @@ fn install_poses(
       if exists(prop(d, "featureTree")) {
         set(d, "featureTree", native(Json(t)))
       }
-      let shape = build(t)
+      let shape = finish_stock(d, t)
       set(d, "shape", native(shape))
       call_void(global_value("Reflect"), "deleteProperty", [
         prop(state, "datums"),

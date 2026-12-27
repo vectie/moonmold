@@ -36,15 +36,15 @@ fn geometry_seed(def : V, tree : Tree?) -> Json? raise {
 }
 
 ///|
-fn regenerate_geometry(def : V) -> Unit {
-  try {
+// All stock producers use this boundary. A stock result is a seed when the
+// part also owns a section history. Unchanged parts need no second sweep.
+fn finish_stock(def : V, t : Tree) -> Json raise {
+  let seed = build(t)
+  if exists(prop(def, "geometry")) {
     let g = geometry_record(prop(def, "geometry"))
-    let tree = support_tree(def)
-    let (solid, _) = compile_geometry(g, geometry_seed(def, tree), tree)
-    set(def, "shape", native(solid))
-  } catch {
-    e => @host.throw_value(create("Error", [v(message(e))])) |> ignore
+    return compile_geometry(g, Some(seed), Some(t)).0
   }
+  seed
 }
 
 ///|

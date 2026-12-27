@@ -1,5 +1,5 @@
 ///|
-#derive(FromJson, ToJson)
+#derive(Eq, FromJson, ToJson)
 priv enum ShapeOp {
   Prism(Double, Double)
   Turn(Double, Int32)
@@ -9,7 +9,7 @@ priv enum ShapeOp {
 }
 
 ///|
-#derive(FromJson, ToJson)
+#derive(Eq, FromJson, ToJson)
 priv enum Combine {
   New
   Add
@@ -18,7 +18,7 @@ priv enum Combine {
 }
 
 ///|
-#derive(FromJson, ToJson)
+#derive(Eq, FromJson, ToJson)
 priv struct Section {
   id : Int32
   anchor : String
@@ -100,7 +100,7 @@ fn placement_frame(shift : V3, a : V3) -> Pose raise {
 }
 
 ///|
-fn Section::samples(s : Section) -> Array[V3] raise {
+fn Section::samples(s : Section, resolved? : Array[V3]) -> Array[V3] raise {
   guard s.offset.abs() <= 10000 else { fail("Check section offset") }
   if s.form is Rib(_, width) {
     guard size_ok(width) &&
@@ -108,18 +108,22 @@ fn Section::samples(s : Section) -> Array[V3] raise {
       s.nodes[s.nodes.length() - 1].edge is Line else {
       fail("Check rib width and open path")
     }
-    let path = contour(s.nodes, open=true)
+    let path = contour(s.nodes, open=true, resolved?)
     return clean_ring(
       parallel_curve(path, s.offset + width / 2, open=true) +
       parallel_curve(path, s.offset - width / 2, open=true).rev(),
     )
   }
-  parallel_curve(contour(s.nodes), s.offset)
+  parallel_curve(contour(s.nodes, resolved?), s.offset)
 }
 
 ///|
-fn Section::solid(s : Section) -> Json raise {
-  let profile = s.samples()
+fn Section::solid(
+  s : Section,
+  profile : Array[V3],
+  upper : Array[V3],
+  raw : Array[V3],
+) -> Json raise {
   let finish = s.nodes.any(p => !(p.rim is Sharp))
   if finish && (!(s.form is Prism(_, 0)) || s.offset != 0) {
     fail("Edge finishes need an extrusion without draft or offset")
@@ -139,7 +143,7 @@ fn Section::solid(s : Section) -> Json raise {
       let top = parallel_curve(profile, -h * @math.tan(draft * @math.PI / 180))
       let body : Json = ["Loft", Json(profile), raised(top, h)]
       if finish {
-        ["Cut", body, Json(rim_tools(s.nodes, profile, h))]
+        ["Cut", body, Json(rim_tools(s.nodes, profile, h, raw))]
       } else {
         body
       }
@@ -176,7 +180,7 @@ fn Section::solid(s : Section) -> Json raise {
       guard other.iter().all(p => p.rim is Sharp && p.id < s.cursor) else {
         fail("Check upper section points")
       }
-      let top = parallel_curve(contour(other), s.offset)
+      let top = upper
       guard size_ok(h) && h <= 10000 && top.length() == profile.length() else {
         fail("Match the two section counts and set height")
       }
@@ -188,8 +192,15 @@ fn Section::solid(s : Section) -> Json raise {
 ///|
 // Datums belong to the authored sketch. They stay addressable when
 // sampling density or a downstream boolean changes the face count.
-fn Section::datums(s : Section, frame : Pose) -> Array[MountPoint] raise {
-  let raw = resolve_knots(s.nodes)
+fn Section::datums(
+  s : Section,
+  frame : Pose,
+  resolved? : Array[V3],
+) -> Array[MountPoint] raise {
+  let raw = match resolved {
+    Some(q) => q
+    None => resolve_knots(s.nodes)
+  }
   let key = "g" + s.id.to_string()
   let out : Array[MountPoint] = [
     { key, label: key + l(" · sketch", " · 草图"), frame, },
@@ -255,46 +266,6 @@ fn seed_points(base : Tree?) -> Array[MountPoint] raise {
 }
 
 ///|
-fn compile_geometry(
-  g : Geometry,
-  source : Json?,
-  base : Tree?,
-) -> (Json, Array[MountPoint]) raise {
-  guard g.kind == "geometry" &&
-    g.layers.length() > 0 &&
-    g.layers.length() <= 24 &&
-    g.next > 0 else {
-    fail("Check section history")
-  }
-  let points = seed_points(base)
-  let mut body = source
-  for s in g.layers {
-    guard s.id > 0 &&
-      s.id < g.next &&
-      s.cursor > 0 &&
-      s.nodes.iter().all(p => p.id < s.cursor) &&
-      !points.any(p => p.key == "g" + s.id.to_string()) else {
-      fail("Duplicate section identity")
-    }
-    let plane = section_frame(s, points)
-    let shape = s.solid()
-    let tool : Json = ["Transform", Json(plane), shape]
-    body = Some(
-      match (body, s.combine) {
-        (None, New) => tool
-        (Some(a), Add) => ["Join", [a, tool]]
-        (Some(a), Remove) => ["Cut", a, [tool]]
-        (Some(a), Common) => ["Common", a, tool]
-        _ => fail("Create one body before combining sections")
-      },
-    )
-    points.append(s.datums(plane))
-  }
-  guard body is Some(solid) else { fail("Missing solid") }
-  (solid, points)
-}
-
-///|
 fn geometry_record(raw : V) -> Geometry raise {
   let data = parsed(raw)
   let g : Geometry = @json.from_json(data)
@@ -314,8 +285,8 @@ fn rim_tools(
   nodes : Array[Knot],
   profile : Array[V3],
   height : Double,
+  raw : Array[V3],
 ) -> Array[Json] raise {
-  let raw = resolve_knots(nodes)
   let tools : Array[Json] = []
   for i, node in nodes {
     let (upper, d) = match node.rim {

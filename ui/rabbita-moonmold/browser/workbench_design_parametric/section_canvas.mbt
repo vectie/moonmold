@@ -1,6 +1,7 @@
 ///|
 priv struct SectionEditor {
   g : Geometry
+  compiler : SectionCompiler
   tree : Tree?
   seed : Json?
   canvas : V
@@ -51,31 +52,32 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
   set(c, "width", v((w * ratio).floor()))
   set(c, "height", v((h * ratio).floor()))
   call_void(ctx, "setTransform", [v(ratio), v(0), v(0), v(ratio), v(0), v(0)])
-  let raw = resolve_knots(e.nodes()) catch {
-    _ => e.nodes().map(p => vec(p.u, p.v, 0))
-  }
   let s = e.current()
-  let outline = if e.upper {
-    parallel_curve(contour(e.nodes()), s.offset) catch {
-      _ => []
+  let (raw, outline, ghost) = if e.compiler.values.get(s.id) is Some(hit) &&
+    s == hit.source &&
+    !e.tracing {
+    if e.upper {
+      (resolve_knots(e.nodes()) catch { _ => [] }, hit.upper, hit.ring)
+    } else {
+      (hit.raw, hit.ring, hit.upper)
     }
   } else {
-    s.samples() catch {
-      _ => []
+    let raw = resolve_knots(e.nodes()) catch {
+      _ => e.nodes().map(p => vec(p.u, p.v, 0))
     }
-  }
-  let ghost = if s.form is Loft(_, upper) {
-    if e.upper {
-      s.samples() catch {
+    let ring = s.samples() catch { _ => [] }
+    let upper = if s.form is Loft(_, top) {
+      parallel_curve(contour(top), s.offset) catch {
         _ => []
       }
     } else {
-      parallel_curve(contour(upper), s.offset) catch {
-        _ => []
-      }
+      []
     }
-  } else {
-    []
+    if e.upper {
+      (raw, upper, ring)
+    } else {
+      (raw, ring, upper)
+    }
   }
   if !e.dragging && (!e.tracing || e.view.z == 0) {
     let mut x0 = 0.0
@@ -215,10 +217,16 @@ fn SectionEditor::refresh(e : SectionEditor) -> Unit {
       )
     }
   } else {
-    try compile_geometry(e.g, e.seed, e.tree) catch {
+    try compile_geometry(e.g, e.seed, e.tree, session=e.compiler) catch {
       err => message(err)
     } noraise {
-      _ => ""
+      _ => {
+        let trace = prop(e.canvas, "dataset")
+        set(trace, "sampled", v(e.compiler.sampled))
+        set(trace, "lowered", v(e.compiler.lowered))
+        set(trace, "placed", v(e.compiler.placed))
+        ""
+      }
     }
   }
   for b in e.additions {

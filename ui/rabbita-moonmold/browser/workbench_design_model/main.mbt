@@ -974,7 +974,7 @@ fn apply_value(state : V, action : V) -> V {
     )
     |> ignore
     let solid = invoke(prop(prop(api_bindings, "dependency_2"), "rebuild"), [
-      tree,
+      def, tree,
     ])
     if truthy(prop(def, "needsRebuild")) {
       put(def, "needsRebuild", v(false)) |> ignore
@@ -2080,7 +2080,7 @@ pub fn initialize(bindings : V) -> V {
               }
               let solid = invoke(
                 prop(prop(api_bindings, "dependency_2"), "rebuild"),
-                [prop(def, "featureTree")],
+                [def, prop(def, "featureTree")],
               )
               put(def, "shape", solid) |> ignore
               put(def, "needsRebuild", v(false)) |> ignore
@@ -2092,15 +2092,6 @@ pub fn initialize(bindings : V) -> V {
               [state],
             )
             |> ignore
-          }
-          for def in entries(@host.get(state, "request.parts")) {
-            if truthy(prop(def, "geometry")) {
-              invoke(
-                prop(prop(api_bindings, "dependency_2"), "regenerateGeometry"),
-                [def],
-              )
-              |> ignore
-            }
           }
         }
       }),

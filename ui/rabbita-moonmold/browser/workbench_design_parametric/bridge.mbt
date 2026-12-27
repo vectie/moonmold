@@ -44,8 +44,8 @@ fn parsed(item : V) -> Json raise {
 }
 
 ///|
-fn rebuild(tree : V) -> V {
-  native(build(verified(decode(parsed(tree))))) catch {
+fn rebuild(def : V, tree : V) -> V {
+  native(finish_stock(def, verified(decode(parsed(tree))))) catch {
     e => @host.throw_value(create("Error", [v(message(e))]))
   }
 }
@@ -296,7 +296,6 @@ pub fn initialize(bindings : V) -> V {
     ("reviseGeometry", v(revise_geometry)),
     ("describeGeometry", v(describe_geometry)),
     ("applyGeometry", v(apply_geometry)),
-    ("regenerateGeometry", v(regenerate_geometry)),
     ("expandDesign", v(expand_design)),
     ("describeDesign", v(describe_design)),
     ("reviseDesign", v(revise_design)),

@@ -110,11 +110,58 @@ test "profile offset, open ribs, sweeps, turns and two-section lofts" {
     ] {
     assert_true(
       try {
-        ignore(bad.solid())
+        ignore(compile_geometry(geom_fixture([bad]), None, None))
         false
       } catch {
         _ => true
       },
     )
   }
+}
+
+///|
+test "incremental section queries follow only changed local inputs and resolved datums" {
+  let first = new_section(1, New)
+  let cut = {
+    ..new_section(2, Remove),
+    anchor: "g1.end",
+    shift: vec(0, 0, -4),
+    nodes: rectangle_nodes(5, 5, 2, 2),
+  }
+  let g = geom_fixture([first, cut, new_section(3, Add)])
+  let session = SectionCompiler::new()
+  fn check(work : (Int32, Int32, Int32)) -> Unit raise {
+    let (body, anchors) = compile_geometry(g, None, None, session~)
+    let (cold, other) = compile_geometry(g, None, None)
+    assert_eq(body, cold)
+    assert_eq(Json(anchors.map(p => p.frame)), Json(other.map(p => p.frame)))
+    assert_eq((session.sampled, session.lowered, session.placed), work)
+  }
+  check((3, 3, 3))
+  check((0, 0, 0))
+  g.layers[0] = { ..first, form: Prism(12, 0), }
+  check((0, 1, 2))
+  cut.nodes[1] = { ..cut.nodes[1], u: 4, }
+  check((1, 1, 1))
+  g.layers[1] = { ..cut, shift: vec(2, 1, -4), }
+  check((0, 0, 1))
+  let rail = [vec(0, 0, 0), vec(0, 0, 8)]
+  g.layers[2] = { ..g.layers[2], form: Rail(rail), }
+  check((0, 1, 1))
+  rail[1] = vec(0, 0, 12)
+  check((0, 1, 1))
+  let before = first.nodes[0]
+  first.nodes[0] = { ..before, from_u: 2, }
+  let problem = try {
+    ignore(compile_geometry(g, None, None, session~))
+    ""
+  } catch {
+    e => message(e)
+  }
+  assert_true(problem.contains("g1") && problem.contains("P1.U"), msg=problem)
+  first.nodes[0] = before
+  check((0, 0, 0))
+  ignore(g.layers.pop())
+  check((0, 0, 0))
+  assert_eq(session.values.length(), 2)
 }

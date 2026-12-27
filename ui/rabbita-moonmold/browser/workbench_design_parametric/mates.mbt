@@ -1,6 +1,6 @@
 ///|
 // Column vectors in a right-handed frame. Composition is parent after child.
-#derive(FromJson, ToJson)
+#derive(Eq, FromJson, ToJson)
 priv struct V3 {
   x : Double
   y : Double
@@ -38,7 +38,7 @@ fn V3::valid(a : V3) -> Bool {
 }
 
 ///|
-#derive(FromJson, ToJson)
+#derive(Eq, FromJson, ToJson)
 priv struct Pose {
   origin : V3
   x : V3
