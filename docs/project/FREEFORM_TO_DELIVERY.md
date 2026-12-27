@@ -101,3 +101,51 @@ The saved action retained 20° and the new scale. The manual
 case. [Stations](../../fixtures/geometry/stations.design.json) also
 ran on touch. The journal suite reopens both offline and exchanges
 their compiled bodies through STEP.
+
+## v32 thickness record
+
+1. **Offset.** `Freeform(NormalSkin(surface,d,tolerance))` measures
+   along the normalized cross product of the two surface derivatives.
+   Planes translate exactly. For curved surfaces use the derivative of
+   the unit normal, fit bicubic Hermite patches and check position and
+   orientation at quarter intervals in each knot cell. Reject sampled
+   focal crossings even when both principal directions have inverted.
+   The original `Thicken(surface,h)` retains its Z direction.
+2. **Sew.** Align both bases exactly and use ruled surfaces for each
+   exposed rim. For several smooth walls, synchronize longitudinal
+   knots and recheck the fit. Shared trims stay independent of display
+   density. Split integration rays at the knots of the trimmed face.
+3. **Open.** `Finish(id,opening,Shell(d),stock)` retains the original
+   opening plane. Positive d removes material. Negative d adds material.
+   For one transverse spline bounded by planes, intersect the parallel
+   surface with the shifted planes. Split every seam at the other
+   limits, collect plane triples and sew the retained rings.
+   `ThroughShell(second,d,tolerance)` opens both planar ends of a smooth
+   loft or sweep and closes the thickness along the end normals.
+   The workbench's `Hollow` edit resolves the same finish from the
+   selected occurrence. Its optional second pick follows repair.
+4. **Check.** The 10 × 8 mm ramp has volumes 160 and 200 mm³ under
+   directional and normal thickness respectively. Test both signs,
+   off-grid samples, curvature limits, tube volume after a radius edit,
+   manifold incidence, STEP and the original one-opening box. Probe
+   shorter distances to other patches at a 7 × 7 grid.
+
+### Independent readback
+
+Each scene below produced one valid root in Open CASCADE. Volumes are
+in mm³. Trim errors measure the sampled distance to incident supports.
+
+| Native scene | MoonMold | Reopened | Open CASCADE | Peak trim error mm |
+| --- | ---: | ---: | ---: | ---: |
+| [Clipped crown, 0.5 mm](../../fixtures/kernel/crown-shell.scene.json) | 70.2093164274 | 70.2093164274 | 70.2093340620 | 3.73e-9 |
+| [Twisted grip, 1.5 mm](../../fixtures/kernel/sleeve.scene.json) | 11503.2709160835 | 11503.2709160835 | 11503.2709046870 | 2.80e-9 |
+
+### Limits
+
+The clearance probes and fit residuals are sampled. They do not prove
+global separation. A single-opening curved shell requires a transverse
+chart covering the shifted boundary and planar limits. Outward offsets
+may need more surface beyond the original chart. Two-end sleeves
+require compatible, smooth wall joins. A sharp corner needs a miter
+or transition. Arbitrary opening sets, general support extensions and
+global self-intersection isolation remain open.

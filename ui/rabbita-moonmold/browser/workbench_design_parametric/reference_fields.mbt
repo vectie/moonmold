@@ -131,7 +131,8 @@ fn Geometry::consumers(
         more.any(k => Support::{ reference: k, role: Tangent, }.uses(id, tag))
       ) ||
       (
-        s.form is Direct(Replace(second, _) | Merge(second)) &&
+        s.form
+        is Direct(Replace(second, _) | Merge(second) | Hollow(_, Some(second))) &&
         Support::{ reference: second, role: Planar, }.uses(id, tag)
       ) ||
       (s.links is Some(r) && r.references().any(a => a.uses(id, tag))) {

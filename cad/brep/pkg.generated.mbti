@@ -112,6 +112,7 @@ pub struct Clearance {
 
 #derive(Eq, Hash, @json.FromJson, @json.ToJson)
 pub(all) enum Construction {
+  NormalSkin(@nurbs.Surface, Double, Double)
   Through(Array[Double], Array[Array[@nurbs.Curve]], Array[@nurbs.Curve])
   Spine(Array[Double], Array[Array[@nurbs.Curve]], @nurbs.Curve, @solid.Vec, Double, Double)
   NetworkPad(Array[Double], Array[@nurbs.Curve], Array[Double], Array[@nurbs.Curve])
@@ -158,6 +159,7 @@ pub struct Edge {
 
 #derive(Eq, Hash, @json.FromJson, @json.ToJson)
 pub(all) enum Edit {
+  Hollow(Double, Reference?)
   Offset(Double)
   Move(@solid.Vec)
   Diameter(Double)
@@ -193,6 +195,7 @@ pub struct Face {
 #derive(Eq, Hash, @json.FromJson, @json.ToJson)
 pub(all) enum Finish {
   Shell(Double)
+  ThroughShell(Reference, Double, Double)
   VariableRound(Double, Double)
 }
 

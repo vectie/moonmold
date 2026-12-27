@@ -91,6 +91,10 @@ async fn check_direct(
   choose(edit, "Face operation", "4")
   ready(locate(edit, ".direct-volume:has-text('0 mm')"))
   shot(page, root + "/direct-split")
+  choose(edit, "Face operation", "9")
+  fill(edit, "Wall thickness mm", "2")
+  ready(locate(edit, "button.primary:enabled"))
+  shot(page, root + "/direct-shell")
   click(edit, "Cancel")
   if text(global_value("process"), "env.MOONMOLD_FACE_AI") == "1" {
     click(studio, "Pick geometry")

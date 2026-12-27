@@ -5,6 +5,7 @@
 /// requested fitting tolerance is measured in millimetres.
 #derive(Eq, Hash, ToJson, FromJson)
 pub(all) enum Construction {
+  NormalSkin(@nurbs.Surface, Double, Double)
   Through(Array[Double], Array[Array[@nurbs.Curve]], Array[@nurbs.Curve])
   Spine(
     Array[Double],
@@ -130,6 +131,7 @@ fn close_loft(id : String, walls : Array[@nurbs.Surface]) -> Part raise {
 /// ```
 pub fn construct(id : String, input : Construction) -> Part raise {
   match input {
+    NormalSkin(s, distance, tol) => normal_skin(id, s, distance, tol)
     NetworkPad(us, sections, vs, guides) =>
       spline_pad(id, @nurbs.network(us, sections, vs, guides))
     Through(ts, profiles, rails) => {

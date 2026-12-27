@@ -120,7 +120,8 @@ fn Domain::tessellate(
   let seams : Map[(Int32, Int32), Int32] = Map([])
   let out = []
   fn divide(i : Int32, j : Int32, k : Int32, depth : Int32) -> Unit raise {
-    let mut best = tolerance
+    let spline = d.patch.surface is Spline(_)
+    let mut best = if spline { -1.0 } else { tolerance }
     let mut target = None
     for (a, b, c) in [(i, j, k), (j, k, i), (k, i, j)] {
       let key = (a.min(b), a.max(b))
@@ -132,9 +133,18 @@ fn Domain::tessellate(
       let error = p
         .sub(points[index[a]].add(points[index[b]]).scale(0.5))
         .length()
-      if error > best || (a < original && b < original && target is None) {
+      // The highest sagitta can alternate between two sides of a
+      // sliver near a spline inflection. Split the longest eligible
+      // chord so adjacent triangles keep the same edge test.
+      let span = if spline { uv[a].sub(uv[b]).length() } else { error }
+      let chord = a < original && b < original
+      if (if spline {
+          span > best && (error > tolerance || chord)
+        } else {
+          error > best || (chord && target is None)
+        }) {
         target = Some((a, b, c, key, m, p))
-        best = best.max(error)
+        best = best.max(span)
       }
     }
     if target is Some((a, b, c, key, m, p)) {

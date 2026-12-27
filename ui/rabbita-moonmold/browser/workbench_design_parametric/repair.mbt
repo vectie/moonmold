@@ -16,6 +16,8 @@ fn Section::operands(
   let form = match s.form {
     Direct(Replace(r, h)) => Direct(Replace(visit(r, Some(Planar)), h))
     Direct(Merge(r)) => Direct(Merge(visit(r, Some(Planar))))
+    Direct(Hollow(d, Some(r))) =>
+      Direct(Hollow(d, Some(visit(r, Some(Planar)))))
     Direct(Chamfer(h, more)) =>
       Direct(Chamfer(h, more.map(r => visit(r, None))))
     Direct(Fillet(h, more)) => Direct(Fillet(h, more.map(r => visit(r, None))))

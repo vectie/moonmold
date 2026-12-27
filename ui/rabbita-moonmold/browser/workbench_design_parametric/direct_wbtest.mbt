@@ -130,3 +130,20 @@ test "edge assistant keeps the named set and cannot apply a face operation" {
     },
   )
 }
+
+///|
+test "direct shell proposal replays with its original planar opening" {
+  let base : Json = ["Box", 40, 30, 10]
+  let key = plane_support(base, "i1", "~/top").key()
+  let s = face_suggestion(
+    direct_layer(1, key, Offset(1)),
+    "Shell inward 2 mm",
+    {
+      "schema": "moonmold.face-plan.v1",
+      "model": "qwen3:4b-instruct",
+      "plan": { "steps": [{ "op": "shell", "args": [2] }] },
+    },
+  )
+  let g = { ..geom_fixture([s]), create: false, }
+  assert_volume(compile_geometry(g, Some(base), None).0, 12000 - 36 * 26 * 8)
+}

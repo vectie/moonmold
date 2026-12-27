@@ -1215,6 +1215,17 @@ before comparison at the same parent. A new relationship changes the
 parent. Regenerate earlier proposals from the new revision. Unscoped
 proposals retain their original behavior.
 
+## Hollow a part
+
+In **Model → Pick geometry**, select the planar face to remove.
+Choose **Edit face → Shell** and enter **Wall thickness mm**.
+Positive values remove material inward. Negative values add material
+outward. For a smooth loft with two planar ends use **Open both ends**
+and check the named second opening. Use **Preview solid → Apply revision**
+to keep the change. Reopen **Edit profile** to revise the wall.
+If an offset collapses, reduce the thickness or choose a different
+opening. See the [tested cases and limits](project/FREEFORM_TO_DELIVERY.md#v32-thickness-record).
+
 ## Finish selected edges
 
 In **Model → Pick geometry → Edge**, choose an edge and **Finish edge**.

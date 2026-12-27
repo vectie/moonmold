@@ -2,6 +2,20 @@
 
 ## Exact geometry
 
+- Run live browser tests after `moon test --target all` releases the
+  build directory. Native preview starts a release build and can
+  queue behind the test runner while Chrome waits at "Opening editable
+  source". Check for a pending build before changing UI timeouts.
+
+- The clipped crown needs a named clipping tool. Its merged bottom
+  inherits both producers in order. Rebind that opening from the
+  evaluated catalog before shelling. Keep anonymous picks rejected.
+- Split trimmed integration rays at interior knots. Otherwise the
+  quadrature can keep bisecting the transverse direction at each
+  derivative break. For the display mesh, refine the longest eligible
+  chord first. Selecting the highest sagitta alone can alternate between
+  two sides of a thin triangle until STEP reopening hits the depth limit.
+
 - [Construction through delivery](FREEFORM_TO_DELIVERY.md). After
   splitting a NURBS curve, read the next break from the normalized
   remainder. Recomputing it from the original stations can insert

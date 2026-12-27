@@ -2,6 +2,7 @@
 #derive(Eq, Hash, FromJson, ToJson)
 pub(all) enum Finish {
   Shell(Double)
+  ThroughShell(Reference, Double, Double)
   VariableRound(Double, Double)
 }
 
@@ -24,7 +25,43 @@ fn Body::convex_stock(b : Body) -> Unit raise {
 // Offset the retained supports simultaneously. A three-plane vertex
 // moves by the reciprocal basis of its outward support normals.
 fn Body::hollow(b : Body, id : String, open : Int32, d : Double) -> Part raise {
-  guard d > EPS else { fail("Positive shell thickness required") }
+  guard d.is_finite() && d.abs() > EPS else {
+    fail("Nonzero shell thickness required")
+  }
+  if b.faces.any(f => f.surface is Spline(_)) || d < 0 {
+    let inner = b.offset_cell(open, d)
+    let original = b.patches()
+    let rim = original.remove(open)
+    original.insert(0, rim)
+    let shifted = inner.mapi((i, p) => {
+      if i == 0 {
+        p
+      } else {
+        {
+          ..p,
+          sources: p.sources.map(k => {
+            id + (if d < 0 { "/outer/" } else { "/inner/" }) + k
+          }),
+        }
+      }
+    })
+    let (out, inside) = if d > 0 {
+      (original, shifted)
+    } else {
+      (shifted, original)
+    }
+    for i, p in inside {
+      let loops = p.loops.map(w => w.rev().map(c => c.reverse()))
+      if i == 0 {
+        out[0].loops.append(loops)
+      } else {
+        out.push({ ..p, loops, positive: !p.positive, })
+      }
+    }
+    let result = stitch(out)
+    return { form: Boundary(result), }
+  }
+  b.convex_stock()
   let normals = b.faces.mapi((i, _) => b.plane_normal(i))
   let delta = normals.mapi((i, _) => if i == open { 0.0 } else { -d })
   let links : Array[Array[Int32]] = Array::makei(b.vertices.length(), _ => [])
@@ -110,14 +147,20 @@ pub fn Part::finish(
   op : Finish,
 ) -> Part raise {
   let body = p.body()
-  body.convex_stock()
   let i = body.locate("part", key)
   let result : Part = match op {
+    ThroughShell(second, d, tol) => {
+      guard key.kind == Face && second.kind == Face else {
+        fail("Select two end faces")
+      }
+      body.sleeve(id, i, body.locate("part", second), d, tol)
+    }
     Shell(d) => {
       guard key.kind == Face else { fail("Select a shell opening") }
       body.hollow(id, i, d)
     }
     VariableRound(r, s) => {
+      body.convex_stock()
       guard key.kind == Edge && r > EPS && s > EPS else {
         fail("Select an edge and positive radii")
       }

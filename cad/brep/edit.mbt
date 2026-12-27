@@ -4,6 +4,7 @@
 /// Divide splits a planar face. Slice retains the chosen side of the solid.
 #derive(Eq, Hash, FromJson, ToJson)
 pub(all) enum Edit {
+  Hollow(Double, Reference?)
   Offset(Double)
   Move(Vec)
   Diameter(Double)
@@ -55,6 +56,7 @@ pub fn Edit::for_part(op : Edit, key : Reference) -> (Reference, Edit) raise {
   (
     local_face(key),
     match op {
+      Hollow(d, Some(other)) => Hollow(d, Some(local_face(other)))
       Merge(other) => Merge(local_face(other))
       Replace(other, h) => Replace(local_face(other), h)
       _ => op
@@ -209,6 +211,19 @@ pub fn Part::edit(
     d.frame
   }
   let out : Body = match op {
+    Hollow(amount, _) => {
+      let (opening, action) = op.for_part(key)
+      let h = edit_distance(amount)
+      guard d.role is Planar else { fail("Choose a planar shell opening") }
+      if action is Hollow(_, Some(other)) {
+        return p.finish(
+          tag,
+          opening,
+          ThroughShell(other, h, h.abs().min(1) * 0.005),
+        )
+      }
+      return p.finish(tag, opening, Shell(h))
+    }
     Chamfer(_, _) | Fillet(_, _) => fail("Choose an edge")
     Heal => b.remove_island(i, None)
     Move(v) => {

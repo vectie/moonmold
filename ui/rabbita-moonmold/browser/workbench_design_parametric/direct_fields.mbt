@@ -1,6 +1,8 @@
 ///|
 fn edit_name(op : @brep.Edit) -> String {
   match op {
+    Hollow(_, None) => l("Shell", "抽壳")
+    Hollow(_, Some(_)) => l("Open both ends", "两端开口")
     Fillet(_, _) => l("Fillet", "圆角")
     Chamfer(_, _) => l("Chamfer", "倒角")
     Offset(_) => l("Offset face", "偏移面")
@@ -30,7 +32,8 @@ fn edit_detail(op : @brep.Edit) -> String {
       " · " +
       (keys.length() + 1).to_string() +
       l(" selected", " 条已选边")
-    Offset(h) => mm(h)
+    Offset(h) | Hollow(h, None) => mm(h)
+    Hollow(h, Some(other)) => owner_label(other) + " · " + mm(h)
     Diameter(d) => "Ø " + mm(d)
     Move(p) => uv(p) + " mm"
     Rotate(u, a) => uv(u) + " · " + a.to_string() + "°"
@@ -120,6 +123,15 @@ fn SectionEditor::face_fields(e : SectionEditor, op : @brep.Edit) -> Unit {
     options.push(Diameter(2 * r + 1))
   }
   options.push(Heal)
+  if datum.role is Planar {
+    if targets is [idx] && body.faces.any(f => f.surface is Spline(_)) {
+      if (Some(body.bind(e.g.id, Face, idx)) catch { _ => None }) is Some(other) {
+        options.push(Hollow(1, Some(other)))
+      }
+    } else {
+      options.push(Hollow(1, None))
+    }
+  }
   e.face_assistant(key, op)
   let names = options.map(edit_name)
   fn change(edit : @brep.Edit, refresh : Bool) {
@@ -166,6 +178,29 @@ fn SectionEditor::face_fields(e : SectionEditor, op : @brep.Edit) -> Unit {
   match op {
     Chamfer(_, _) | Fillet(_, _) => return
     Offset(h) => numeric(panel, gap, h, x => Offset(x))
+    Hollow(h, other) => {
+      if other is Some(r) {
+        el(
+          panel,
+          "small",
+          l("Second opening · ", "第二个开口 · ") + owner_label(r),
+          "",
+        )
+        |> ignore
+      }
+      numeric(panel, l("Wall thickness mm", "壁厚 mm"), h, x => {
+        Hollow(x, other)
+      })
+      el(
+        panel,
+        "small",
+        l(
+          "Positive grows inward. Negative grows outward.", "正值向内，负值向外。",
+        ),
+        "",
+      )
+      |> ignore
+    }
     Diameter(d) =>
       numeric(panel, l("Diameter mm", "直径 mm"), d, x => Diameter(x))
     Move(p) =>

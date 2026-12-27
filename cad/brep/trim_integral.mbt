@@ -51,6 +51,8 @@ fn Integral::trimmed(
 ) -> Double raise {
   let o = v(0.5, 0.5, 0)
   let sign = if patch.positive { 1.0 } else { -1.0 }
+  let us = s.u.breaks()
+  let vs = s.v.breaks()
   fn sample(
     c : Curve,
     a : Double,
@@ -70,15 +72,39 @@ fn Integral::trimmed(
       }
       let ray = v(u, y, 0).sub(o)
       let jac = ray.cross(chart_delta(edge, c.derivative(k))).z
-      for (x, wx) in rule {
-        let r = b + h * x
-        let q = o.add(ray.scale(r))
-        let f = s.at(q.x, q.y)
-        let n = f.du.cross(f.dv)
-        guard n.length() > 1.0e-14 else { fail("Singular spline support") }
-        let weight = wt * wx * w * h * r * jac
-        cell.add(f.point, n, weight)
-        cell.moments[10] += n.length() * weight * sign
+      // A ray can traverse many bicubic cells. Integrate each smooth
+      // span directly instead of subdividing both quadrature axes at
+      // every derivative break.
+      let stops = [b, b + h]
+      fn split(knots : Array[Double], d : Double) -> Unit {
+        if d.abs() < 1.0e-14 {
+          return
+        }
+        for i in 1..<(knots.length() - 1) {
+          let r = (knots[i] - 0.5) / d
+          if r > b && r < b + h {
+            stops.push(r)
+          }
+        }
+      }
+      split(us, ray.x)
+      split(vs, ray.y)
+      stops.sort()
+      for i in 1..<stops.length() {
+        let span = stops[i] - stops[i - 1]
+        if span <= 0 {
+          continue
+        }
+        for (x, wx) in rule {
+          let r = stops[i - 1] + span * x
+          let q = o.add(ray.scale(r))
+          let f = s.at(q.x, q.y)
+          let n = f.du.cross(f.dv)
+          guard n.length() > 1.0e-14 else { fail("Singular spline support") }
+          let weight = wt * wx * w * span * r * jac
+          cell.add(f.point, n, weight)
+          cell.moments[10] += n.length() * weight * sign
+        }
       }
     }
     cell.moments

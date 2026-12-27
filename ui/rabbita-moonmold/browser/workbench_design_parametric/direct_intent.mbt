@@ -30,6 +30,8 @@ fn face_instruction(
       Chamfer(d, keys)
     (_, _) if current.target_kind() is Edge => fail("Invalid face suggestion")
     ("offset", [d]) => Offset(d)
+    ("shell", [d]) if plane && current is Hollow(_, other) => Hollow(d, other)
+    ("shell", [d]) if plane => Hollow(d, None)
     ("move", [x, y]) => Move(@solid.v(x, y, 0))
     ("diameter", [d]) if role is Cylindrical => Diameter(d)
     ("rotate_u" | "rotate_v", [a]) => Rotate(axis, a)

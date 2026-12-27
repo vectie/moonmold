@@ -1,0 +1,39 @@
+///|
+test "normal offset detects focal crossing even after both principal directions invert" {
+  let b = @nurbs.bezier(2)
+  let s = @nurbs.surface(
+    b,
+    b,
+    [-1.0, 0, 1].map(x => {
+      [-1.0, 0, 1].map(y => {
+        point: @solid.v(x, y, x * x + y * y - 1),
+        weight: 1,
+      })
+    }),
+  )
+  let mid = s.at(0.5, 0.5)
+  assert_true((mid.curvature().1 - 1).abs() < 1.0e-10)
+  for (d, tol) in [(1.0, 0.001), (2, 0.001), (-1, 0)] {
+    assert_true(
+      try {
+        ignore(s.normal_offset(d, tol))
+        false
+      } catch {
+        _ => true
+      },
+    )
+  }
+  let q = s.normal_offset(-0.1, 0.0001)
+  let (x, y) = s.aligned(q)
+  assert_true(x.u == y.u && x.v == y.v)
+  for u in [0.075, 0.274, 0.701, 0.89] {
+    for t in [0.033, 0.37, 0.59, 0.803] {
+      let f = s.at(u, t)
+      assert_true(x.at(u, t).point.sub(f.point).length() < 1.0e-10)
+      assert_true(
+        y.at(u, t).point.sub(f.point).add(f.normal().scale(0.1)).length() <
+        0.0001,
+      )
+    }
+  }
+}
