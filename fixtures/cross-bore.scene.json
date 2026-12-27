@@ -1,0 +1,109 @@
+{
+  "schema": "vectie.moonmold.native-scene.v3",
+  "coordinate_frame": "z-up-right-handed",
+  "units": "mm",
+  "objects": [
+    {
+      "id": "cross",
+      "material": "steel",
+      "rgb": 8299944,
+      "presentation_only": false,
+      "shape": [
+        "Move",
+        {
+          "x": 145,
+          "y": 0,
+          "z": 0
+        },
+        [
+          "Cut",
+          [
+            "Feature",
+            "base",
+            [
+              "Box",
+              20,
+              20,
+              20
+            ]
+          ],
+          [
+            [
+              "Move",
+              {
+                "x": 10,
+                "y": 10,
+                "z": -10
+              },
+              [
+                "Feature",
+                "axial",
+                [
+                  "Cylinder",
+                  4,
+                  4,
+                  40,
+                  48
+                ]
+              ]
+            ],
+            [
+              "Transform",
+              {
+                "origin": {
+                  "x": -10,
+                  "y": 10,
+                  "z": 10
+                },
+                "x": {
+                  "x": 0,
+                  "y": 0,
+                  "z": -1
+                },
+                "y": {
+                  "x": 0,
+                  "y": 1,
+                  "z": 0
+                },
+                "z": {
+                  "x": 1,
+                  "y": 0,
+                  "z": 0
+                }
+              },
+              [
+                "Feature",
+                "side",
+                [
+                  "Cylinder",
+                  5,
+                  5,
+                  40,
+                  48
+                ]
+              ]
+            ]
+          ]
+        ]
+      ]
+    }
+  ],
+  "views": [
+    {
+      "name": "hero",
+      "width": 720,
+      "height": 360,
+      "eye": {
+        "x": 1,
+        "y": -1,
+        "z": 1
+      },
+      "up": {
+        "x": 0,
+        "y": 0,
+        "z": 1
+      },
+      "hide": []
+    }
+  ]
+}
