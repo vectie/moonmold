@@ -155,7 +155,11 @@ fn Body::integrate(
   for i in indices {
     let face = body.faces[i]
     if face.surface is (Sphere(_, _) | Torus(_, _, _)) {
-      area += acc.revolved(body, face)
+      area += if body.structured(face) {
+        acc.revolved(body, face)
+      } else {
+        acc.angular(body.patch(face).domain())
+      }
       continue
     }
     let mut a = 0.0
@@ -231,9 +235,8 @@ pub fn Body::properties(body : Body) -> Properties raise {
 }
 
 ///|
-// Cavities carry negative oriented volume. For a nested set of parallel
-// extrusions, an axial ray meets only planar caps. Use exact trim parity
-// to associate a void with the smallest containing shell.
+// Cavities carry negative oriented volume. Associate each void with
+// the smallest containing outer shell by trimmed boundary parity.
 pub fn Body::solids(b : Body) -> Array[Array[Int32]] raise {
   let groups = []
   let volumes = []
@@ -252,6 +255,15 @@ pub fn Body::solids(b : Body) -> Array[Array[Int32]] raise {
     let point = b.trim(probe.loops[0][0]).at(0.5)
     let mut owner = -1
     for i, g in groups {
+      if !b.shells[g[0]].any(j => b.faces[j].surface is Extrusion(_, _)) {
+        let shell = b.shells[g[0]].map(j => b.patch(b.faces[j]).domain())
+        let (lo, hi) = b.bounds()
+        if occupied(shell, point, hi.sub(lo).length() + 1) &&
+          (owner < 0 || volumes[i] < volumes[owner]) {
+          owner = i
+        }
+        continue
+      }
       let mut odd = false
       for j in b.shells[g[0]] {
         let face = b.faces[j]
@@ -313,4 +325,57 @@ fn Integral::revolved(acc : Integral, b : Body, face : Face) -> Double raise {
     }
   }
   area
+}
+
+///|
+// Sweep from a common chart pole to each trim on a sphere, or from
+// the reference parallel on a torus. Internal meridians cancel by
+// orientation. The area element multiplies the same flux moments as for
+// the ruled faces, including holes and reversed cavity walls.
+fn Integral::angular(acc : Integral, d : Domain) -> Double raise {
+  let f = d.basis
+  let mut area = 0.0
+  for w in d.patch.loops {
+    for c in w {
+      let count = c.intervals()
+      for i in 0..<count {
+        for (t, wt) in gl8 {
+          let u = (i.to_double() + t) / count.to_double()
+          let p = f.inverse().point(c.at(u))
+          let v0 = f.inverse().direction(c.derivative(u))
+          let h = (p.x * p.x + p.y * p.y).sqrt()
+          if h < 1.0e-13 {
+            continue
+          }
+          let radial = f.direction(v(p.x / h, p.y / h, 0))
+          let rate = (p.x * v0.y - p.y * v0.x) / (h * h)
+          let (r, tube, start, sweep) = match d.patch.surface {
+            Sphere(_, r) => (0.0, r, @math.PI / 2, -@math.atan2(h, p.z))
+            Torus(_, r, t) =>
+              (r, t, d.meridian, unwrap(@math.atan2(p.z, h - r) - d.meridian))
+            _ => fail("Expected an angular support")
+          }
+          for j in 0..<4 {
+            for (a, wa) in gl8 {
+              let b = start + sweep * (j.to_double() + a) / 4
+              let n = radial.scale(@math.cos(b)).add(f.z.scale(@math.sin(b)))
+              let q = f.origin.add(radial.scale(r)).add(n.scale(tube))
+              let weight = -rate *
+                sweep *
+                tube *
+                (r + tube * @math.cos(b)) *
+                wt *
+                wa /
+                (4 * count.to_double())
+              area += weight
+              acc.add(q, n, weight)
+            }
+          }
+        }
+      }
+    }
+  }
+  let signed = if d.patch.positive { area } else { -area }
+  guard signed > 1.0e-14 else { fail("Inverted angular trim") }
+  signed
 }

@@ -80,7 +80,15 @@ fn Step::curve(s : Step, c : @brep.Curve) -> String {
     Trace(poles) => {
       let controls = poles.map(p => s.point(p)).join(",")
       let n = poles.length() / 3
-      let knots = Array::makei(n + 1, i => step_real(i.to_double())).join(",")
+      // Adaptive spans have different lengths. Chord knots keep speed
+      // continuous enough for readers that reconstruct UV trims.
+      let mut length = 0.0
+      let knots = Array::makei(n + 1, i => {
+        if i > 0 {
+          length += poles[3 * i].sub(poles[3 * i - 3]).length()
+        }
+        step_real(length)
+      }).join(",")
       let mult = Array::makei(n + 1, i => {
         if i == 0 || i == n {
           "4"

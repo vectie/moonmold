@@ -55,12 +55,17 @@ fn Body::trim(body : Body, u : Use) -> Curve {
 
 ///|
 fn Body::patches(body : Body) -> Array[Patch] {
-  body.faces.map(face => {
+  body.faces.map(face => body.patch(face))
+}
+
+///|
+fn Body::patch(body : Body, face : Face) -> Patch {
+  {
     sources: face.sources,
     surface: face.surface,
     positive: face.positive,
     loops: face.loops.map(w => w.map(e => body.trim(e))),
-  })
+  }
 }
 
 ///|

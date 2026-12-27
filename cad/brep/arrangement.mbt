@@ -378,8 +378,6 @@ fn overlay(a : Array[Side], b : Array[Side], op : Boolean) -> Array[Side] {
 }
 
 ///|
-
-///|
 /// World bounds of the trimmed faces, independent of display resolution.
 pub fn Body::bounds(b : Body) -> (Vec, Vec) {
   let lo = [1.0e40, 1.0e40, 1.0e40]
@@ -395,28 +393,28 @@ pub fn Body::bounds(b : Body) -> (Vec, Vec) {
     for edge in b.edges {
       extend_bounds(edge.curve)
     }
-    // Ruled faces reach extrema on their trims. A turned arc can also
-    // reach an extremum on an interior meridian parallel to the query.
+    // Ruled faces reach extrema on their trims. For a round support
+    // test its stationary points against the actual surviving domain.
     for face in b.faces {
       guard face.surface is (Sphere(_, _) | Torus(_, _, _)) else { continue }
-      let w = face.loops[0]
-      guard b.trim(w[0]) is Arc(o, x, y, s) else { continue }
-      let z = x.cross(y).unit()
-      let angle = @math.atan2(d.dot(y), d.dot(x))
-      let meridian = b.trim(w[w.length() - 1])
-      for j in 0..<=2 {
-        let t = angle + j.to_double() * @math.PI
-        if t > 0 && t < s {
-          fn rotate(v0 : Vec) {
-            spin(v0, v(0, 0, 0), z, t)
+      let domain = b.patch(face).domain()
+      fn extend_stationary(p : Vec) {
+        if domain.contains(p) {
+          lo[i] = lo[i].min(p.dot(d))
+          hi[i] = hi[i].max(p.dot(d))
+        }
+      }
+      for sign in [1.0, -1.0] {
+        match face.surface {
+          Sphere(f, r) => extend_stationary(f.origin.add(d.scale(sign * r)))
+          Torus(f, r, t) => {
+            let u = d.sub(f.z.scale(f.z.dot(d)))
+            let x = if u.length() > 1.0e-12 { u.unit() } else { f.x }
+            let p = f.origin.add(d.scale(sign * t))
+            extend_stationary(p.add(x.scale(r)))
+            extend_stationary(p.sub(x.scale(r)))
           }
-          let frame : Frame = {
-            origin: o.sub(rotate(o)),
-            x: rotate(v(1, 0, 0)),
-            y: rotate(v(0, 1, 0)),
-            z: rotate(v(0, 0, 1)),
-          }
-          extend_bounds(meridian.placed(frame))
+          _ => ()
         }
       }
     }

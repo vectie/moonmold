@@ -173,7 +173,7 @@ fn Domain::islands(
   let outer : Array[Patch] = []
   let areas = []
   let holes = []
-  for ring in rings(cuts.map(c => Side::{ curve: c, sources: [], })) {
+  for ring in rings(cuts.map(c => { curve: c, sources: [], })) {
     let w = ring.map(s => s.curve)
     let area = d.area(w) * (if positive { 1.0 } else { -1.0 })
     guard area.abs() > 1.0e-13 else { fail("Collapsed parameter loop") }
@@ -247,8 +247,10 @@ fn Arrangement::retain(
       let names = []
       for c in patch.loops[0] {
         let mid = c.at(0.5)
-        for j, adj in a.domains {
-          if i != j && adj.border(mid) {
+        for j, adj in a.domains + b.domains {
+          if i != j &&
+            adj.patch.surface.on(mid) &&
+            (adj.contains(mid) || adj.border(mid)) {
             names.append(adj.patch.sources)
           }
         }

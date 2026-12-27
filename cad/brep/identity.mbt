@@ -108,6 +108,34 @@ pub fn Body::catalog(b : Body, occurrence : String) -> Catalog {
     seams[i].sort()
     reference(Vertex, ids, seams[i])
   })
+  // A later cut can leave several pieces of the same oriented seam.
+  // End the name at the two incident producer sets, in either traversal
+  // direction. Equal endpoints still require an explicit rebind.
+  let groups : Map[String, Array[Int32]] = Map([])
+  for i, key in edges {
+    if key.seams.is_empty() {
+      continue
+    }
+    let name = key.seams[0]
+    if groups.get(name) is Some(row) {
+      row.push(i)
+    } else {
+      groups[name] = [i]
+    }
+  }
+  for _, row in groups {
+    if row.length() < 2 {
+      continue
+    }
+    for i in row {
+      let edge = b.edges[i]
+      let labels = [edge.start, edge.end].map(j => {
+        Json(vertices[j].owners).stringify()
+      })
+      labels.sort()
+      edges[i] = { ..edges[i], seams: edges[i].seams + labels, }
+    }
+  }
   { faces, edges, vertices, }
 }
 

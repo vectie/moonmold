@@ -177,18 +177,23 @@ pub fn Body::mesh(b : Body, density~ : Int32 = 48) -> @solid.Mesh raise {
   }
   let faces = []
   for face in b.faces {
+    let loops = face.loops.map(wire => {
+      let ring = []
+      for u in wire {
+        let points = path(u)
+        for j in 0..<(points.length() - 1) {
+          ring.push(points[j])
+        }
+      }
+      ring
+    })
+    if !b.structured(face) {
+      let patch = b.patch(face)
+      faces.append(patch.domain().tessellate(vertices, loops, density))
+      continue
+    }
     match face.surface {
-      Plane(_, n) => {
-        let loops = face.loops.map(wire => {
-          let ring = []
-          for u in wire {
-            let points = path(u)
-            for j in 0..<(points.length() - 1) {
-              ring.push(points[j])
-            }
-          }
-          ring
-        })
+      Plane(_, n) =>
         faces.append(
           triangles(
             vertices,
@@ -200,7 +205,6 @@ pub fn Body::mesh(b : Body, density~ : Int32 = 48) -> @solid.Mesh raise {
             },
           ),
         )
-      }
       _ => {
         if face.loops is [[a, b]] && face.surface is Cylinder(_, _) {
           let low = path(a)
@@ -271,7 +275,7 @@ pub fn Body::mesh(b : Body, density~ : Int32 = 48) -> @solid.Mesh raise {
   guard t.boundary_edges == 0 &&
     t.nonmanifold_edges == 0 &&
     t.orientation_errors == 0 else {
-    fail("Nonmanifold derived mesh")
+    fail("Nonmanifold derived mesh " + Json(t).stringify())
   }
   result
 }
