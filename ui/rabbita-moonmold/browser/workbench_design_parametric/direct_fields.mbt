@@ -75,7 +75,16 @@ fn SectionEditor::face_fields(e : SectionEditor, op : @brep.Edit) -> Unit {
         let picked = support(key) catch { _ => return }
         if picked.role is (Planar | Cylindrical) &&
           picked.reference.kind is Face {
-          e.g.layers[e.index] = direct_layer(s.id, key, Offset(1))
+          let prior = support(s.anchor) catch { _ => return }
+          e.g.layers[e.index] = direct_layer(
+            s.id,
+            key,
+            if prior.role == picked.role {
+              op
+            } else {
+              Offset(1)
+            },
+          )
           e.render()
         }
       },
@@ -93,16 +102,18 @@ fn SectionEditor::face_fields(e : SectionEditor, op : @brep.Edit) -> Unit {
   let u = @solid.v(1, 0, 0)
   let y = @solid.v(0, 1, 0)
   let options : Array[@brep.Edit] = [Offset(1), Move(u), Rotate(u, 5)]
-  let targets = body.catalog(e.g.id).faces.filter(target => {
-    if target == key.reference {
-      return false
+  let primary = body.locate(e.g.id, key.reference) catch { _ => return }
+  let catalog = body.catalog(e.g.id)
+  let targets = []
+  for i, face in body.faces {
+    if i != primary && face.surface is Plane(_, _) {
+      targets.push(i)
     }
-    let d = body.datum(e.g.id, target) catch { _ => return false }
-    d.role is Planar
-  })
+  }
   if datum.role is Planar {
     options.append([Draft(u, 5, 0), Divide(u, 0), Slice(-1, false)])
-    if targets is [first, ..] {
+    if targets is [index, ..] &&
+      (Some(body.bind(e.g.id, Face, index)) catch { _ => None }) is Some(first) {
       options.append([Replace(first, 0), Merge(first)])
     }
   } else if datum.radius_mm is Some(r) {
@@ -218,17 +229,24 @@ fn SectionEditor::face_fields(e : SectionEditor, op : @brep.Edit) -> Unit {
     }
     Replace(target, _) | Merge(target) => {
       let mut gap_value = if op is Replace(_, h) { h } else { 0.0 }
+      let selected = body.locate(e.g.id, target) catch { _ => -1 }
       section_choices(
         panel,
         l("Second face", "第二个面"),
-        targets.map(owner_label),
-        targets.search_by(k => k == target).unwrap_or(-1),
+        targets.map(i => owner_label(catalog.faces[i])),
+        targets.search_by(k => k == selected).unwrap_or(-1),
         fn(i) {
+          let next = body.bind(e.g.id, Face, targets[i]) catch {
+            err => {
+              set(e.status, "textContent", v(message(err)))
+              return
+            }
+          }
           change(
             if op is Merge(_) {
-              Merge(targets[i])
+              Merge(next)
             } else {
-              Replace(targets[i], gap_value)
+              Replace(next, gap_value)
             },
             true,
           )

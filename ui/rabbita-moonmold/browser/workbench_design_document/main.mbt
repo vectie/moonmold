@@ -62,7 +62,29 @@ fn apply_group(state : V, actions : V, parent : V) -> V {
     if contains_action(actions, "designPlan") && scalar(actions, "length") != 1 {
       fail("Preview one complete design at a time")
     }
-    for action in entries(actions) {
+    let group = entries(actions).iter().to_array()
+    let first_mate = group
+      .search_by(a => @host.text(a, "kind") == "mate")
+      .unwrap_or(group.length())
+    let repair = first_mate > 0 &&
+      group.length() - first_mate > 1 &&
+      group[:first_mate].all(a => @host.text(a, "kind") == "geometry") &&
+      group[first_mate:].all(a => {
+        @host.text(a, "kind") == "mate" &&
+        @host.text(a, "placement.0") == "Attach"
+      }) &&
+      feature_version(actions) == 22
+    for i, action in group {
+      if repair && i == first_mate {
+        @host.checked(() => {
+          invoke(prop(prop(api_bindings, "dependency_2"), "applyPlacements"), [
+            state,
+            call(actions, "slice", [v(i)]),
+          ])
+        })
+        |> ignore
+        break
+      }
       if truthy(
           @host.checked(() => {
             invoke(prop(prop(api_bindings, "dependency_1"), "isChoice"), [
@@ -112,6 +134,11 @@ fn edition(schema : V) -> Int32 {
 }
 
 ///|
+fn witnessed(key : String) -> Bool {
+  key.has_prefix("topo:") && key.contains("\"witness\":{")
+}
+
+///|
 fn feature_version(actions : V) -> Int32 {
   let mut required = 0
   for a in entries(actions) {
@@ -119,10 +146,18 @@ fn feature_version(actions : V) -> Int32 {
       "geometry" => {
         let mut level = 13
         for layer in entries(opt(a, "layers")) {
+          if witnessed(@host.text(layer, "anchor")) ||
+            [prop(layer, "links"), prop(layer, "form")].any(field => {
+              truthy(field) &&
+              @host.string(call(global_value("JSON"), "stringify", [field])).contains(
+                "\"witness\":{",
+              )
+            }) {
+            return 22
+          }
           if @host.text(layer, "form.0") == "Direct" &&
             @host.text(layer, "form.1.0") is ("Chamfer" | "Fillet") {
-            level = 20
-            break
+            level = level.max(20)
           }
           if truthy(opt(layer, "reuse")) {
             level = level.max(19)
@@ -147,7 +182,10 @@ fn feature_version(actions : V) -> Int32 {
       }
       "designPlan" => 12
       "mate" =>
-        if @host.text(a, "placement.1.source").has_prefix("topo:") ||
+        if witnessed(@host.text(a, "placement.1.source")) ||
+          witnessed(@host.text(a, "placement.1.target")) {
+          22
+        } else if @host.text(a, "placement.1.source").has_prefix("topo:") ||
           @host.text(a, "placement.1.target").has_prefix("topo:") {
           15
         } else {

@@ -1170,6 +1170,19 @@
 .geo .ft-bar button:hover { background: #25333e; }
 .geo .ft-foot span { overflow-wrap: anywhere; }
 .geo .ft-foot .geo-solved { color: var(--accent); }
+.geo .ft-foot:has(.geo-repair) { flex-wrap: wrap; }
+.geo-repair {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--line);
+  padding-block: 2px 7px;
+}
+.geo-repair > div { display: grid; gap: 3px; overflow-wrap: anywhere; max-height: 16vh; overflow: auto; }
+.geo-repair button { flex: none; }
 @media (max-width: 760px) {
   .geo .ft-form :is(input, select) { font-size: 16px; }
   .geo .ft-bar small { white-space: nowrap; }

@@ -163,6 +163,7 @@ fn compile_geometry(
   source : Json?,
   base : Tree?,
   session~ : SectionCompiler = SectionCompiler::new(),
+  review? : (Section, Json?) -> Unit raise,
 ) -> (Json, Array[MountPoint]) raise {
   guard g.kind == "geometry" &&
     g.layers.length() > 0 &&
@@ -186,6 +187,9 @@ fn compile_geometry(
       fail("Duplicate section identity")
     }
     let value = try {
+      if review is Some(check) {
+        check(s, body)
+      }
       let frame = if s.anchor.has_prefix("topo:") {
         let r = session.resolve(g.id, s, body)
         supports[s.id] = r

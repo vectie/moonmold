@@ -523,6 +523,7 @@ pub fn initialize(bindings : V) -> V {
     ("mountMate", v(mount_mate)),
     ("describeMate", v(describe_mate)),
     ("applyMate", v(apply_mate)),
+    ("applyPlacements", v(apply_placements)),
     ("regenerateMates", v(regenerate_mates)),
     ("checkMateEdit", v(check_mate_edit)),
     ("mount", v(mount)),

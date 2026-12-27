@@ -18,6 +18,106 @@ fn register_feature_test() -> Unit {
   }
 
   invoke(@host.get(api_bindings, "dependency_0.default"), [
+    v("repair witnesses require v22 and stay local on a copied part"),
+    v(fn() -> V {
+      promise(() => {
+        let source = wait(() => {
+          call(prop(api_bindings, "dependency_2"), "readFile", [
+            v("fixtures/geometry/repair.design.json"),
+            v("utf8"),
+          ])
+        })
+        let opened = wait(() => invoke(prop(doc, "openDesign"), [source]))
+        let old = merge([
+          obj([]),
+          prop(opened, "log"),
+          obj([("schema", v("moonmold.editable-design.v21"))]),
+        ])
+        wait(() => call(check, "rejects", [open(old)])) |> ignore
+        let copied = wait(() => {
+          invoke(step.val, [
+            opened,
+            obj([
+              ("kind", v("duplicate")),
+              ("source", v("i1")),
+              ("id", v("i3")),
+              ("origin", origin.val),
+            ]),
+          ])
+        })
+        let replay = wait(() => open(prop(copied, "log")))
+        let key = @host.text(
+          replay, "state.request.parts.2.geometry.layers.1.anchor",
+        )
+        assert_true(key.contains("i3") && key.contains("witness"))
+        let edit = invoke(global_value("structuredClone"), [
+          @host.get(replay, "state.request.parts.2.geometry"),
+        ])
+        put(@host.get(edit, "layers.0.shift"), "x", v(42)) |> ignore
+        let changed = wait(() => invoke(step.val, [replay, edit]))
+        let after = wait(() => open(prop(changed, "log")))
+        assert_true(
+          @host.scalar(
+            @host.get(after, "state.request.parts.0.geometry.layers.0.shift"),
+            "x",
+          ) ==
+          -4.0,
+        )
+        assert_true(
+          @host.text(after, "state.request.parts.2.geometry.layers.1.anchor") ==
+          key,
+        )
+        // Two children lose their parent picks together. Resolving
+        // either one in isolation would still see a stale sibling.
+        let extra = wait(() => {
+          invoke(step.val, [
+            opened,
+            obj([
+              ("kind", v("duplicate")),
+              ("source", v("i2")),
+              ("id", v("i3")),
+              ("origin", origin.val),
+            ]),
+          ])
+        })
+        fn clone_action(path : String) -> V {
+          invoke(global_value("structuredClone"), [
+            @host.get(opened, "log.changes." + path + ".actions.0"),
+          ])
+        }
+        let child = clone_action("3")
+        put(child, "id", v("i3")) |> ignore
+        let attached = wait(() => invoke(step.val, [extra, child]))
+        let cut = clone_action("1")
+        put(@host.get(cut, "layers.0.shift"), "x", v(18)) |> ignore
+        let json = global_value("JSON")
+        let support = call(json, "parse", [
+          v(@host.text(cut, "layers.1.anchor")[5:].to_owned()),
+        ])
+        put(@host.get(support, "reference.witness.point"), "x", v(55)) |> ignore
+        let anchor = "topo:" + @host.string(call(json, "stringify", [support]))
+        put(@host.get(cut, "layers.1"), "anchor", v(anchor)) |> ignore
+        let first = clone_action("3")
+        for a in [first, child] {
+          put(@host.get(a, "placement.1"), "source", v("+Z")) |> ignore
+        }
+        wait(() => {
+          call(check, "rejects", [invoke(step.val, [attached, cut, first])])
+        })
+        |> ignore
+        let restored = wait(() => {
+          invoke(step.val, [attached, cut, first, child])
+        })
+        let valid = wait(() => open(prop(restored, "log")))
+        assert_true(
+          @host.text(valid, "state.mates.1.placement.1.source") == "+Z",
+        )
+        undef()
+      })
+    }),
+  ])
+  |> ignore
+  invoke(@host.get(api_bindings, "dependency_0.default"), [
     v("STEP source is preserved in v21 and replay isolates copied bodies"),
     v(fn() -> V {
       promise(() => {

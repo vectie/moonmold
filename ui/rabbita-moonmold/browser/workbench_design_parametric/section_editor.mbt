@@ -160,12 +160,14 @@ fn section_editor(
   |> ignore
   let status = el(footer, "span", "", "")
   set(status, "role", v("status"))
+  let draft = RepairDraft::new(state, g.id)
   let apply = button(footer, l("Preview solid", "预览实体"), fn() {
     call_void(dlg, "close", [])
-    invoke(submit, [native(Json(g))]) |> ignore
+    invoke(submit, [draft.actions(g)]) |> ignore
   })
   set(apply, "className", v("primary"))
   let e : SectionEditor = {
+    draft,
     surgery: None,
     board: Board::new(),
     hint,

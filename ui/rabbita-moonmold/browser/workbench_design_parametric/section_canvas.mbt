@@ -1,5 +1,6 @@
 ///|
 priv struct SectionEditor {
+  draft : RepairDraft
   mut surgery : FaceView?
   mut board : Board
   hint : V
@@ -245,6 +246,7 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
 
 ///|
 fn SectionEditor::refresh(e : SectionEditor) -> Unit {
+  e.draft.first = None
   let problem = if e.tracing {
     if e.nodes().length() >= 96 {
       l(
@@ -256,7 +258,7 @@ fn SectionEditor::refresh(e : SectionEditor) -> Unit {
       )
     }
   } else {
-    try compile_geometry(e.g, e.seed, e.tree, session=e.compiler) catch {
+    try e.review_geometry() catch {
       err => message(err)
     } noraise {
       _ => {
@@ -272,6 +274,7 @@ fn SectionEditor::refresh(e : SectionEditor) -> Unit {
     set(b, "disabled", v(e.tracing || e.g.layers.length() >= 24))
   }
   set(e.submit, "disabled", v(problem != ""))
+  e.repair_notice()
   let label = if e.display_drawing() is Some(d) {
     e.drawing_status(d, problem)
   } else if problem == "" &&
@@ -297,7 +300,11 @@ fn SectionEditor::refresh(e : SectionEditor) -> Unit {
   } else {
     problem
   }
-  set(e.status, "textContent", v(label))
+  set(
+    e.status,
+    "textContent",
+    v(if e.draft.first is Some(pick) && !pick.recovered { "" } else { label }),
+  )
   set(e.status, "className", v(if problem == "" { "geo-solved" } else { "" }))
   let hint = if e.current().form is Direct(op) {
     if e.current().suggestion is None {

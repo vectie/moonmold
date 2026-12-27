@@ -42,7 +42,13 @@ fn SectionCompiler::edit_face(
   let body = @scene.boundary(shape)
   let datums = []
   if !(op is (Heal | Merge(_) | Divide(_, _) | Slice(_, _))) &&
-    body.catalog(id).faces.contains(key.reference) {
+    key.reference.kind is Face &&
+    (try {
+      ignore(body.locate(id, key.reference))
+      true
+    } catch {
+      _ => false
+    }) {
     let d = body.datum(id, key.reference)
     let f = d.frame
     datums.push(MountPoint::{

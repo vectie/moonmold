@@ -127,18 +127,25 @@ fn PickView::draw(view : PickView) -> Unit {
 }
 
 ///|
-fn PickView::hit(view : PickView, x : Double, y : Double) -> Int32 {
+fn PickView::hit(
+  view : PickView,
+  x : Double,
+  y : Double,
+  cursor? : (@solid.Vec) -> Unit,
+) -> Int32 {
   let pts = view.points
   let q = vec(x, y, 0)
   let mut best = -1
   let mut dist = 14.0 * 14.0
   let mut depth = -1.0e30
+  let mut pointer = q
   fn consider(i : Int32, p : V3) {
     let d = (p.x - x) * (p.x - x) + (p.y - y) * (p.y - y)
     if d < dist || (d == dist && p.z > depth) {
       best = i
       dist = d
       depth = p.z
+      pointer = p
     }
   }
   guard view.display is Some(d) else { return -1 }
@@ -179,11 +186,30 @@ fn PickView::hit(view : PickView, x : Double, y : Double) -> Int32 {
         }
       }
   }
+  if best >= 0 && cursor is Some(report) {
+    let w = scalar(view.canvas, "clientWidth")
+    let h = scalar(view.canvas, "clientHeight")
+    let right = vec(@math.cos(view.yaw), @math.sin(view.yaw), 0)
+    let eye = vec(
+      right.y * @math.cos(view.pitch),
+      -right.x * @math.cos(view.pitch),
+      @math.sin(view.pitch),
+    )
+    let scale = view.span / (0.86 * w.min(h))
+    let offset = right
+      .times(pointer.x - w / 2)
+      .plus(eye.cross(right).times(h / 2 - pointer.y))
+      .plus(eye.times(depth))
+    report(view.centre.plus(offset.times(scale)).native_vec())
+  }
   best
 }
 
 ///|
-fn PickView::bind(view : PickView, select : (Int32) -> Unit) -> Unit {
+fn PickView::bind(
+  view : PickView,
+  select : (Int32, @solid.Vec?) -> Unit,
+) -> Unit {
   let c = view.canvas
   set(
     c,
@@ -223,12 +249,13 @@ fn PickView::bind(view : PickView, select : (Int32) -> Unit) -> Unit {
             return
           }
           let r = call(c, "getBoundingClientRect", [])
-          select(
-            view.hit(
-              scalar(u, "clientX") - scalar(r, "left"),
-              scalar(u, "clientY") - scalar(r, "top"),
-            ),
+          let mut point = None
+          let i = view.hit(
+            scalar(u, "clientX") - scalar(r, "left"),
+            scalar(u, "clientY") - scalar(r, "top"),
+            cursor=fn(p) { point = Some(p) },
           )
+          select(i, point)
         }),
       )
     }),

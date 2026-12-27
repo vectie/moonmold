@@ -1,0 +1,177 @@
+{
+  "schema": "moonmold.editable-design.v22",
+  "observations": [],
+  "chapters": [],
+  "source": "{\"schema\":\"moonmold.blank.v1\",\"units\":\"mm\"}",
+  "source_sha256": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+  "changes": [
+    {
+      "parent": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+      "actions": [
+        {
+          "kind": "addBox",
+          "origin": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "width": 100,
+          "depth": 60,
+          "height": 5,
+          "id": "i1"
+        }
+      ],
+      "digest": "fddd4a3c99db432ca4a00a86996b4c06cc38eda124de0aa271e32809f5a84f2d"
+    },
+    {
+      "parent": "fddd4a3c99db432ca4a00a86996b4c06cc38eda124de0aa271e32809f5a84f2d",
+      "actions": [
+        {
+          "kind": "geometry",
+          "id": "i1",
+          "create": false,
+          "next": 3,
+          "layers": [
+            {
+              "id": 1,
+              "anchor": "origin",
+              "shift": {
+                "x": -4,
+                "y": -2,
+                "z": -1
+              },
+              "angles": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "cursor": 5,
+              "nodes": [
+                {
+                  "id": 1,
+                  "u": 0,
+                  "v": 0,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 2,
+                  "u": 8,
+                  "v": 0,
+                  "from_u": 1,
+                  "from_v": 1,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 3,
+                  "u": 0,
+                  "v": 64,
+                  "from_u": 2,
+                  "from_v": 2,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 4,
+                  "u": 0,
+                  "v": 0,
+                  "from_u": 1,
+                  "from_v": 3,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                }
+              ],
+              "offset": 0,
+              "form": [
+                "Prism",
+                8,
+                0
+              ],
+              "combine": "Remove"
+            },
+            {
+              "id": 2,
+              "anchor": "topo:{\"reference\":{\"occurrence\":\"i1\",\"kind\":\"Edge\",\"owners\":[[\"~/top\"],[\"~/front\"]],\"seams\":[],\"witness\":{\"point\":{\"x\":21.999999999999996,\"y\":0,\"z\":5},\"direction\":{\"x\":1,\"y\":0,\"z\":0},\"role\":\"Tangent\",\"restricted\":false}},\"role\":\"Tangent\"}",
+              "shift": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "angles": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "cursor": 1,
+              "nodes": [],
+              "offset": 0,
+              "form": [
+                "Direct",
+                [
+                  "Fillet",
+                  1,
+                  []
+                ]
+              ],
+              "combine": "Modify"
+            }
+          ]
+        }
+      ],
+      "digest": "ee81c2a3e4ee346df30f1d28e115986f812960ccdb270c04311eef30259cdb1d"
+    },
+    {
+      "parent": "ee81c2a3e4ee346df30f1d28e115986f812960ccdb270c04311eef30259cdb1d",
+      "actions": [
+        {
+          "kind": "addBox",
+          "origin": {
+            "x": 0,
+            "y": 0,
+            "z": 10
+          },
+          "width": 6,
+          "depth": 6,
+          "height": 3,
+          "id": "i2"
+        }
+      ],
+      "digest": "581eeddf7e82bd6a156913ef278e8d63d92c1b987094c9f3c7d7691e58292e53"
+    },
+    {
+      "parent": "581eeddf7e82bd6a156913ef278e8d63d92c1b987094c9f3c7d7691e58292e53",
+      "actions": [
+        {
+          "kind": "mate",
+          "id": "i2",
+          "placement": [
+            "Attach",
+            {
+              "parent": "i1",
+              "source": "topo:{\"reference\":{\"occurrence\":\"i1\",\"kind\":\"Face\",\"owners\":[[\"~/top\"]],\"seams\":[],\"witness\":{\"point\":{\"x\":22,\"y\":20,\"z\":5},\"direction\":{\"x\":0,\"y\":0,\"z\":1},\"role\":\"Planar\",\"restricted\":false}},\"role\":\"Planar\"}",
+              "target": "-Z",
+              "joint": "Coincident",
+              "offset": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "clocking": 0,
+              "size": "Independent"
+            }
+          ]
+        }
+      ],
+      "digest": "537281fabc14edd8d7ba8061f448f7adf7ebea04055acbeb274c517bcfe1d9b2"
+    }
+  ],
+  "head": "537281fabc14edd8d7ba8061f448f7adf7ebea04055acbeb274c517bcfe1d9b2",
+  "construction_release": false
+}

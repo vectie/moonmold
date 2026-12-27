@@ -47,7 +47,7 @@ async fn check_topology(
   click(studio, "Apply revision")
   let file = root + "/topology.design.json"
   let doc = download(page, studio, "Save design", file)
-  assert_true(text(doc, "schema") == "moonmold.editable-design.v15")
+  assert_true(text(doc, "schema") == "moonmold.editable-design.v22")
   assert_true(
     text(doc, "changes.1.actions.0.layers.0.anchor").has_prefix("topo:"),
   )
@@ -126,5 +126,5 @@ async fn check_topology(
     "Save design",
     root + "/topology-mate.design.json",
   )
-  assert_true(text(m, "schema") == "moonmold.editable-design.v15")
+  assert_true(text(m, "schema") == "moonmold.editable-design.v22")
 }

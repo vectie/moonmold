@@ -131,7 +131,7 @@ fn pick_support(
       Vertex => catalog.vertices
     }
   }
-  fn select(i : Int32) {
+  fn select(i : Int32, hint : @solid.Vec?) {
     key = ""
     set(confirm, "disabled", v(true))
     set(status, "textContent", v(""))
@@ -150,7 +150,13 @@ fn pick_support(
       )
       |> ignore
     } else {
-      let reference = refs()[i]
+      let reference = body.bind(id, view.kind, i, hint?) catch {
+        err => {
+          set(status, "textContent", v(message(err)))
+          view.draw()
+          return
+        }
+      }
       // A corner or merged patch may name more than one feature.
       // Offer each exact author, never an inferred nearest operation.
       fn producers() {
@@ -201,6 +207,15 @@ fn pick_support(
       show(l("Radius", "半径"), d.radius_mm, "mm")
       fn triple(p : @solid.Vec) -> String {
         [p.x, p.y, p.z].map(x => snap(x).to_string()).join(", ")
+      }
+      if reference.witness is Some(w) {
+        el(
+          info,
+          "small",
+          l("Repair point  ", "修复点  ") + triple(w.point) + " mm",
+          "geo-uses repair-point",
+        )
+        |> ignore
       }
       el(
         info,
@@ -281,7 +296,7 @@ fn pick_support(
         v(i.to_string()),
       )
     }
-    select(index)
+    select(index, None)
   }
   let kinds : Array[(@brep.Kind, String)] = [
     (Face, l("Face", "面")),
@@ -298,7 +313,7 @@ fn pick_support(
   set(
     list,
     "onchange",
-    v(fn() { select(scalar(list, "selectedIndex").to_int() - 1) }),
+    v(fn() { select(scalar(list, "selectedIndex").to_int() - 1, None) }),
   )
   view.bind(select)
   let resize = create("ResizeObserver", [v(fn() { view.draw() })])
@@ -320,10 +335,13 @@ fn pick_support(
         return
       }
     }
-    let i = catalog.resolve(saved.reference) catch { _ => -1 }
+    let i = body.locate(id, saved.reference) catch { _ => -1 }
     mode(saved.reference.kind, i)
-    if key != current {
-      select(-1)
+    if i < 0 ||
+      (try support(key).role != saved.role catch {
+        _ => true
+      }) {
+      select(-1, None)
       set(
         status,
         "textContent",
@@ -333,6 +351,25 @@ fn pick_support(
           ),
         ),
       )
+    } else {
+      key = current
+      let note = call(info, "querySelector", [v(".repair-point")])
+      if exists(note) {
+        if saved.reference.witness is Some(w) {
+          let p = w.point
+          set(
+            note,
+            "textContent",
+            v(
+              l("Saved point  ", "原选点  ") +
+              [p.x, p.y, p.z].map(x => snap(x).to_string()).join(", ") +
+              " mm",
+            ),
+          )
+        } else {
+          call_void(note, "remove", [])
+        }
+      }
     }
   } else {
     let samples = hint_samples(hit) catch { _ => [] }

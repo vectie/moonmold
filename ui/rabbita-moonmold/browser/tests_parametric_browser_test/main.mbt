@@ -562,6 +562,7 @@ pub fn initialize(bindings : V) -> V {
             check_timeline(page, root, url, small)
             if text(global_value("process"), "env.MOONMOLD_GEOMETRY_TRIAL") ==
               "1" {
+              check_repair(page, root, url, small)
               check_edges(page, root, url, small)
               check_direct(page, root, url, small)
               check_regions(page, root, url, small)

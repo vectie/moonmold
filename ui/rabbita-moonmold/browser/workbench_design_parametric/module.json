@@ -12,6 +12,7 @@
     "describeDesign",
     "reviseDesign",
     "applyMate",
+    "applyPlacements",
     "regenerateMates",
     "checkMateEdit",
     "mountMate",

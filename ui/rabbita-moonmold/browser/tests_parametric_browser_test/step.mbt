@@ -67,7 +67,7 @@ async fn check_step(
     call(prop(api, "dependency_3"), "readFile", [v(path), v("utf8")])
   })
   assert_true(
-    text(doc, "schema") == "moonmold.editable-design.v21" &&
+    text(doc, "schema") == "moonmold.editable-design.v22" &&
     text(doc, "source") == string(original),
   )
   let scene = download(

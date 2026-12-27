@@ -53,7 +53,7 @@ async fn check_edges(
   click(studio, "Apply revision")
   let path = root + "/corner.design.json"
   let saved = download(page, studio, "Save design", path)
-  assert_true(text(saved, "schema") == "moonmold.editable-design.v20")
+  assert_true(text(saved, "schema") == "moonmold.editable-design.v22")
   let scene = download(
     page,
     studio,

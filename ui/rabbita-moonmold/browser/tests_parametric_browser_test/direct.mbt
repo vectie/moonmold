@@ -33,7 +33,7 @@ async fn check_direct(
       "保存设计",
       root + "/direct-touch.design.json",
     )
-    assert_true(text(log, "schema") == "moonmold.editable-design.v18")
+    assert_true(text(log, "schema") == "moonmold.editable-design.v22")
     return
   }
   let canvas = locate(edit, "canvas")
@@ -57,7 +57,7 @@ async fn check_direct(
   click(studio, "Apply revision")
   let file = root + "/direct.design.json"
   let doc = download(page, studio, "Save design", file)
-  assert_true(text(doc, "schema") == "moonmold.editable-design.v18")
+  assert_true(text(doc, "schema") == "moonmold.editable-design.v22")
   assert_true(text(doc, "changes.1.actions.0.layers.0.form.1.1") == "5")
   let scene = download(
     page,
@@ -172,7 +172,7 @@ async fn check_direct(
       "Save design",
       root + "/direct-" + file + ".design.json",
     )
-    assert_true(text(changed, "schema") == "moonmold.editable-design.v18")
+    assert_true(text(changed, "schema") == "moonmold.editable-design.v22")
     ignore(
       download(
         page,

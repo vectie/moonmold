@@ -71,7 +71,7 @@ fn SectionEditor::face_preview(e : SectionEditor, error : String) -> Unit {
       .search_by(f => f.sources.any(name => name.has_prefix(tag)))
       .unwrap_or(-1)
     } else {
-      candidate.catalog(e.g.id).resolve(target) catch {
+      candidate.locate(e.g.id, target) catch {
         _ => -1
       }
     }

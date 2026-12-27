@@ -47,7 +47,7 @@ async fn check_associative(
       "保存设计",
       root + "/blind.design.json",
     )
-    assert_true(text(doc, "schema") == "moonmold.editable-design.v16")
+    assert_true(text(doc, "schema") == "moonmold.editable-design.v22")
     assert_true(
       @host.same(get(doc, "changes.1.actions.0.layers.0.shift.z"), v(0)),
     )
@@ -75,7 +75,7 @@ async fn check_associative(
   click(studio, "Apply revision")
   let file = root + "/shaft.design.json"
   let doc = download(page, studio, "Save design", file)
-  assert_true(text(doc, "schema") == "moonmold.editable-design.v16")
+  assert_true(text(doc, "schema") == "moonmold.editable-design.v22")
   let scene = download(
     page,
     studio,

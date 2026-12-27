@@ -2048,6 +2048,10 @@ pub fn initialize(bindings : V) -> V {
     ("legacy", legacy.val),
     ("apply", v(apply_value)),
     (
+      "applyPlacements",
+      prop(prop(api_bindings, "dependency_2"), "applyPlacements"),
+    ),
+    (
       "regenerate",
       v(fn(state : V) {
         if same(prop(state, "type"), v("scene")) {

@@ -74,14 +74,28 @@ fn change_mate(mates : Array[MateEdit], a : MateEdit) -> Array[MateEdit] raise {
 
 ///|
 fn apply_mate(state : V, raw : V) -> Unit {
+  apply_placements(state, @host.sequence([raw]))
+}
+
+///|
+// All repaired locators must exist before solving the first child.
+// Each input remains a checked mate action in the same journal row.
+fn apply_placements(state : V, actions : V) -> Unit {
   try {
-    let data = parsed(raw)
-    let a : MateEdit = @json.from_json(data)
-    guard text(state, "type") == "scene" && a.kind == "mate" && data == Json(a) else {
-      fail("Invalid mate action")
+    let mut next = placements_of(state)
+    let seen = []
+    for raw in @host.entries(actions) {
+      let data = parsed(raw)
+      let a : MateEdit = @json.from_json(data)
+      guard text(state, "type") == "scene" &&
+        a.kind == "mate" &&
+        data == Json(a) &&
+        !seen.contains(a.id) else {
+        fail("Invalid mate action")
+      }
+      next = change_mate(next, a)
+      seen.push(a.id)
     }
-    let next = change_mate(placements_of(state), a)
-    // Resolve each edit before replacing a locator or releasing it in a group.
     let before = components(state)
     let after = resolve_mates(before, next)
     install_poses(state, before, after)
