@@ -2,6 +2,12 @@
 
 ## Exact geometry
 
+- Test the output of a second STEP writer. A local round trip
+  misses closed plane p-curves used by Open CASCADE for bounded
+  conics. Preserve the distinction between a closed support and a
+  closed 3D edge. The four affected AP214 rewrites are recorded in
+  [the exchange checks](FREEFORM_TO_DELIVERY.md#independent-step-rewrite).
+
 - The middle pole of a rational quadrant sits outside the circle.
   An initial overlap between sweep hulls may be spurious. Restrict
   the profile spans before rejecting a near pass and check both

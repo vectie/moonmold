@@ -31,7 +31,13 @@ fn Step::tensor(s : Step, net : @nurbs.Surface) -> String {
 }
 
 ///|
-fn read_basis(p : Field, m : Field, k : Field, n : Int32) -> @nurbs.Basis raise {
+fn read_basis(
+  p : Field,
+  m : Field,
+  k : Field,
+  n : Int32,
+  closed_plane_curve~ : Bool = false,
+) -> @nurbs.Basis raise {
   let d = p.real()
   guard d >= 1 &&
     d < n.to_double() &&
@@ -60,7 +66,23 @@ fn read_basis(p : Field, m : Field, k : Field, n : Int32) -> @nurbs.Basis raise 
     }
     knots.append(Array::make(count.to_int(), t))
   }
-  @nurbs.basis(d.to_int(), knots)
+  let degree = d.to_int()
+  // Some periodic p-curves keep one exterior knot at either end
+  // of an otherwise clamped interval. With full interior multiplicity
+  // at both active ends these two knots never enter a basis value.
+  if closed_plane_curve &&
+    knots.length() == n + degree + 1 &&
+    knots[1] == knots[degree] &&
+    knots[n] == knots[n + degree - 1] {
+    let a = knots[degree]
+    let b = knots[n]
+    guard b > a else { fail("Empty STEP curve interval") }
+    return @nurbs.basis(
+      degree,
+      knots.map(t => (t.clamp(min=a, max=b) - a) / (b - a)),
+    )
+  }
+  @nurbs.basis(degree, knots)
 }
 
 ///|

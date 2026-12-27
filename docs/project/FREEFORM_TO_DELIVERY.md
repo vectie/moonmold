@@ -374,11 +374,29 @@ original width. Separate tests change an occurrence and reject a bad
 height before requesting the last valid dimensions again. The warm
 compiler executes zero analytic instructions on that repeat.
 
+Two additional tables exercise changes to freeform producers.
+
+- On the cropped sheet vary signed thickness from 0.1 to 2 mm in
+  steps of 0.1, alternating signs starting negative. Insert zero,
+  then repeat the twenty values in reverse order. The invalid row
+  reports `patch/seat`. All forty valid rows have six faces, twelve
+  edges and eight vertices. Compare volume, area, centroid and three
+  principal moments against a 1 × 3.6 rectangular section with the
+  requested thickness. Opposite traversal yields identical part data.
+- On the sleeve change the handle twist and hollow thickness together.
+  The pairs (25°, 1.5), (−10°, 1.2) and (30°, 1.8) give volumes
+  11503.2709161, 9340.8790242 and 13597.0946648 mm³, each with
+  sixteen faces. Insert zero thickness after the second pair and
+  repeat that pair. The failed row names `grip/hollow`. Repeating
+  the previous row uses zero analytic instructions. Returning to
+  the original dimensions after the third pair restores the same
+  properties and limits.
+
 The table and spatial rail are native contracts. They still need
 workbench authoring and linked assembly references. The solver reports
 local degrees of freedom at the selected seed. It does not enumerate
-all solution branches. The independent checks above cover three
-configurations of one part, leaving wider differential testing open.
+all solution branches. These tables exercise individual parts.
+Assembly-wide mutations across shared configurations remain open.
 
 ## v35 exchange record
 
@@ -421,6 +439,36 @@ Open CASCADE reopens one valid root at 471.2388980385.
    with twice the 6 mm plate volume less the two 8 mm bores. A second
    test places a two-pin subassembly twice, rotating one parent by 90°.
    A shared height edit changes all four volumes from 48 to 64 mm³.
+
+### Independent STEP rewrite
+
+Run `exchange` on each [kernel scene](../../fixtures/kernel) ending in
+`.scene.json`. Read back each STEP locally. Separately, transfer its
+roots with Open CASCADE 7.4, check the shape with BRepCheck, integrate
+volume with BRepGProp and write it again with STEPControl in AsIs
+mode. Use `import-step` on the resulting AP214 files. Compare object
+counts and volumes summed per scene.
+
+All 16 scenes (21 objects) produced a valid root and reopened with
+the original object count. Maximum absolute volume differences
+against the source, in mm³, were as follows.
+
+| Reader and input | Maximum difference | Scene |
+| --- | ---: | --- |
+| MoonMold, original STEP | 7.10e-11 | folds |
+| Open CASCADE, original STEP | 1.80e-5 | crown-open |
+| MoonMold, independently rewritten STEP | 2.46e-9 | grip |
+
+The first rewrite exposed four failures in folds, grip, overpass
+and workshop. A bounded conic can refer to part of a closed p-curve
+on a plane. When each active endpoint already has full span
+multiplicity, the knot outside each end has no influence on the
+active interval. Clamp those two knots, normalize the interval,
+check seam closure and retain the lifted-edge check. The
+[regression](../../cad/scene/closed_pcurve_wbtest.mbt) also rejects
+a broken seam. A closed 3D edge still requires separate handling.
+This experiment varies the writer on known shapes. It does not
+measure success on unrelated designs.
 
 ### Remaining exchange limits
 
