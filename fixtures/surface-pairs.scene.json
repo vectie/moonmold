@@ -1,0 +1,56 @@
+{
+  "schema": "vectie.moonmold.native-scene.v3",
+  "coordinate_frame": "z-up-right-handed",
+  "units": "mm",
+  "objects": [
+    {
+      "id": "lens", "material": "steel", "rgb": 8299944, "presentation_only": false,
+      "shape": ["Common",
+        ["Feature", "ball-a", ["Revolved", [
+          ["arc", ["Arc", {"x":0,"y":0,"z":0}, {"x":0,"y":-4,"z":0}, {"x":4,"y":0,"z":0}, 3.141592653589793]],
+          ["axis", ["Line", {"x":0,"y":4,"z":0}, {"x":0,"y":-4,"z":0}]]
+        ],360,48]],
+        ["Move", {"x":3,"y":0,"z":0}, ["Feature", "ball-b", ["Revolved", [
+          ["arc", ["Arc", {"x":0,"y":0,"z":0}, {"x":0,"y":-4,"z":0}, {"x":4,"y":0,"z":0}, 3.141592653589793]],
+          ["axis", ["Line", {"x":0,"y":4,"z":0}, {"x":0,"y":-4,"z":0}]]
+        ],360,48]]]
+      ]
+    },
+    {
+      "id": "ring", "material": "steel", "rgb": 13873713, "presentation_only": false,
+      "shape": ["Move", {"x":18,"y":0,"z":0}, ["Cut",
+        ["Feature", "torus", ["Revolved", [
+          ["upper", ["Arc", {"x":6,"y":0,"z":0}, {"x":2,"y":0,"z":0}, {"x":0,"y":2,"z":0}, 3.141592653589793]],
+          ["lower", ["Arc", {"x":6,"y":0,"z":0}, {"x":-2,"y":0,"z":0}, {"x":0,"y":-2,"z":0}, 3.141592653589793]]
+        ],360,48]],
+        [["Move", {"x":6,"y":0,"z":-4}, ["Feature","hole",["Cylinder",1.4,1.4,8,48]]]]
+      ]]
+    },
+    {
+      "id": "spline", "material": "steel", "rgb": 8299944, "presentation_only": false,
+      "shape": ["Move", {"x":31,"y":-6,"z":-5}, ["Cut",
+        ["Feature","prism",["Extrude",[
+          ["x",["Line",{"x":0,"y":0,"z":0},{"x":12,"y":0,"z":0}]],
+          ["y",["Line",{"x":12,"y":0,"z":0},{"x":12,"y":10,"z":0}]],
+          ["c",["Bezier",{"x":12,"y":10,"z":0},{"x":8,"y":14,"z":0},{"x":4,"y":12,"z":0},{"x":0,"y":10,"z":0}]],
+          ["l",["Line",{"x":0,"y":10,"z":0},{"x":0,"y":0,"z":0}]]
+        ],10]],
+        [["Transform",{
+          "origin":{"x":6,"y":-5,"z":5},"x":{"x":1,"y":0,"z":0},
+          "y":{"x":0,"y":0,"z":-1},"z":{"x":0,"y":1,"z":0}
+        },["Feature","port",["Cylinder",4,4,24,48]]]]
+      ]]
+    },
+    {
+      "id": "taper", "material": "steel", "rgb": 13873713, "presentation_only": false,
+      "shape": ["Move", {"x":52,"y":0,"z":0}, ["Cut",
+        ["Feature", "turned", ["Revolved", [
+          ["arc", ["Arc", {"x":0,"y":0,"z":0}, {"x":0,"y":-4,"z":0}, {"x":4,"y":0,"z":0}, 3.141592653589793]],
+          ["axis", ["Line", {"x":0,"y":4,"z":0}, {"x":0,"y":-4,"z":0}]]
+        ],360,48]],
+        [["Move", {"x":0,"y":0,"z":-6}, ["Feature","reamer",["Cylinder",2,6,12,48]]]]
+      ]]
+    }
+  ],
+  "views": [{"name":"hero","width":960,"height":420,"eye":{"x":0.38,"y":-1,"z":0.75},"up":{"x":0,"y":0,"z":1},"hide":[]}]
+}

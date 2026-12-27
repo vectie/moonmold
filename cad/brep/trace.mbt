@@ -99,6 +99,11 @@ fn Pair::fit(
     }
     p
   }
+  pair.approximate(point)
+}
+
+///|
+fn Pair::approximate(pair : Pair, point : (Double) -> Vec) -> Curve raise {
   let poles = [point(0)]
   fn visit(
     a : Double,
@@ -115,7 +120,7 @@ fn Pair::fit(
     let c = Curve::Bezier(x, p, q, y)
     if [0.125, 0.25, 0.5, 0.75, 0.875].all(t => {
         let r = c.at(t)
-        r.sub(point(a + (b - a) * t)).length() < EPS * 0.16 &&
+        r.sub(point(a + (b - a) * t)).length() < EPS * 0.02 &&
         pair.a.patch.surface.on(r) &&
         pair.b.patch.surface.on(r)
       }) {

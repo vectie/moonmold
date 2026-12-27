@@ -110,7 +110,7 @@ fn Path::relative(p : Path, o : Vec, d : Vec) -> Poly {
 fn Surface::implicit(s : Surface, p : Path) -> Poly raise {
   match s {
     Plane(o, n) => p.relative(o, n)
-    Extrusion(_, _) => fail("Unsupported spline wall intersection")
+    Extrusion(c, z) => p.wall_equation(c, z)
     Cylinder(f, r) | Cone(f, r, _) | Sphere(f, r) | Torus(f, r, _) => {
       let x = p.relative(f.origin, f.x)
       let y = p.relative(f.origin, f.y)
@@ -176,4 +176,41 @@ fn Curve::pierce(c : Curve, s : Surface) -> Array[Double] raise {
       .roots()
     }
   }
+}
+
+///|
+// Eliminate the planar cubic parameter with its two-coordinate Bézout
+// determinant. A real root still has to project into the bounded profile.
+fn Path::wall_equation(p : Path, c : Curve, z : Vec) -> Poly raise {
+  guard c is Bezier(a, b, d, e) else { fail("Expected cubic extrusion") }
+  let x = perpendicular(z)
+  let y = z.cross(x)
+  let u = p.relative(a, x)
+  let v = p.relative(a, y)
+  let f = b.sub(a).scale(3)
+  let g = d.sub(b).scale(3).sub(f)
+  let h = e.sub(a).sub(f).sub(g)
+  fn entry(k : Vec) {
+    u.scale(k.dot(y)).plus(v.scale(-k.dot(x)))
+  }
+  fn cross(i : Vec, j : Vec) {
+    p.weight.scale(i.cross(j).dot(z))
+  }
+  let aa = entry(f)
+  let ab = entry(g)
+  let ac = entry(h)
+  if f.cross(g).length() + f.cross(h).length() + g.cross(h).length() < 1.0e-13 {
+    return entry(e.sub(a))
+  }
+  if h.length() < 1.0e-12 {
+    return aa.times(cross(g, f)).plus(ab.square().scale(-1))
+  }
+  let bb = ac.plus(cross(g, f))
+  let bc = cross(h, f)
+  let cc = cross(h, g)
+  aa
+  .times(bb.times(cc).plus(bc.square().scale(-1)))
+  .plus(ab.times(bc).times(ac).scale(2))
+  .plus(ab.square().times(cc).scale(-1))
+  .plus(ac.square().times(bb).scale(-1))
 }

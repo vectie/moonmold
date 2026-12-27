@@ -79,7 +79,7 @@ fn Integral::strip(
       if dp.length() < 1.0e-14 {
         return 0.0
       }
-      (q, dp, dp.cross(axis).unit())
+      (q, dp, s.normal(p))
     }
     Cylinder(f, r) | Cone(f, r, _) => {
       let m = match s {
@@ -189,14 +189,7 @@ fn Body::integrate(
         }
       }
     }
-    // For a spline wall the trim direction supplies its normal.
-    let signed = if face.surface is Extrusion(_, _) {
-      a.abs()
-    } else if face.positive {
-      a
-    } else {
-      -a
-    }
+    let signed = if face.positive { a } else { -a }
     guard signed > 1.0e-14 else {
       fail("Degenerate or inverted face " + face.sources.join("+"))
     }
@@ -250,49 +243,21 @@ pub fn Body::solids(b : Body) -> Array[Array[Int32]] raise {
       voids.push(k)
     }
   }
+  if voids.is_empty() {
+    return groups
+  }
+  let (lo, hi) = b.bounds()
+  let span = hi.sub(lo).length() + 1
+  let shells = groups.map(g => {
+    b.shells[g[0]].map(j => b.patch(b.faces[j]).domain())
+  })
   for k in voids {
     let probe = b.faces[b.shells[k][0]]
     let point = b.trim(probe.loops[0][0]).at(0.5)
     let mut owner = -1
-    for i, g in groups {
-      if !b.shells[g[0]].any(j => b.faces[j].surface is Extrusion(_, _)) {
-        let shell = b.shells[g[0]].map(j => b.patch(b.faces[j]).domain())
-        let (lo, hi) = b.bounds()
-        if occupied(shell, point, hi.sub(lo).length() + 1) &&
-          (owner < 0 || volumes[i] < volumes[owner]) {
-          owner = i
-        }
-        continue
-      }
-      let mut odd = false
-      for j in b.shells[g[0]] {
-        let face = b.faces[j]
-        guard face.surface is Plane(o, n) else { continue }
-        let direction = match probe.surface {
-          Plane(_, z) => z
-          _ => fail("Unsupported cavity classification")
-        }
-        if n.dot(direction).abs() < 1.0e-10 {
-          continue
-        }
-        let t = o.sub(point).dot(n) / direction.dot(n)
-        if t <= EPS {
-          continue
-        }
-        let e = b.trim(face.loops[0][0])
-        let f = axis(o, e.derivative(0).unit(), n).inverse()
-        let local_point = f.point(point.add(direction.scale(t)))
-        for wire in face.loops {
-          let sides = wire.map(u => Side::{
-            curve: b.trim(u).placed(f),
-            sources: face.sources,
-          })
-          if inside(sides, local_point) {
-            odd = !odd
-          }
-        }
-      }
-      if odd && (owner < 0 || volumes[i] < volumes[owner]) {
+    for i, shell in shells {
+      if (owner < 0 || volumes[i] < volumes[owner]) &&
+        occupied(shell, point, span) {
         owner = i
       }
     }

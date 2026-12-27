@@ -132,3 +132,62 @@ test "a polygon review reports the same failing operation as rejected exchange" 
     assert_eq(error, why)
   }
 }
+
+///|
+test "a single diameter edit keeps fitted edges in review, exchange and cold replay" {
+  fn cross(d : Double, n : Int32) -> Form {
+    Cut(Feature("stock", Box(20, 20, 20)), [
+      Move(@solid.v(10, 10, -10), Feature("axial", Cylinder(4, 4, 40, n))),
+      Transform(
+        @solid.translation(@solid.v(-10, 10, 10)).then(@solid.ry(90)),
+        Feature("side", Cylinder(d, d, 40, n)),
+      ),
+    ])
+  }
+  let base = compiled([cross(4, 12)], None)
+  let edited = compiled([cross(5, 12)], Some(base))
+  let fine = compiled([cross(5, 128)], Some(edited))
+  assert_true(edited.exact.reused > 0)
+  assert_eq(fine.exact.executed, 0)
+  let low = edited.surface(0, "cross")
+  let high = fine.surface(0, "cross")
+  guard low.engineering is Ok((body, _)) && high.engineering is Ok((dense, _)) else {
+    fail("Edited drill lost its boundary")
+  }
+  assert_eq(low.volume, high.volume)
+  assert_true((low.volume - 7413.26121047).abs() < 1.0e-6)
+  assert_true(low.mesh.triangles.length() < high.mesh.triangles.length())
+  let part : Component = {
+    id: "cross",
+    material: "steel",
+    rgb: 1,
+    presentation_only: false,
+    shape: cross(5, 128),
+  }
+  let step = encode_step([part], [body])
+  assert_true(step.contains("B_SPLINE_CURVE_WITH_KNOTS"))
+  assert_eq(step, encode_step([part], [dense]))
+  let cold = boundary_for(cross(5, 128))
+  assert_eq(step, encode_step([part], [cold]))
+  assert_true(body.history(cold, "cross").all(e => e.change == Preserved))
+  let old = base.exact.boundary(0)
+  assert_true(old.history(body, "cross").any(e => e.change == Modified))
+}
+
+///|
+test "fitted traces cannot enter an authored profile" {
+  let fake : Array[(String, @brep.Curve)] = [
+    ("line", Line(@solid.v(0, 0, 0), @solid.v(0, 1, 0))),
+    ("trace", Trace([])),
+  ]
+  for shape in [Form::Revolved(fake, 360, 32), Extrude(fake, 5)] {
+    assert_true(
+      try {
+        ignore(boundary_for(shape))
+        false
+      } catch {
+        _ => true
+      },
+    )
+  }
+}

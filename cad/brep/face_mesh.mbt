@@ -6,7 +6,9 @@ fn Body::structured(b : Body, face : Face) -> Bool {
   guard face.loops is [w] else { return false }
   let edges = w.map(u => b.trim(u))
   match face.surface {
-    Plane(_, _) | Extrusion(_, _) => true
+    Plane(_, _) => true
+    Extrusion(_, _) =>
+      edges is [Bezier(_, _, _, _), Line(_, _), Bezier(_, _, _, _), Line(_, _)]
     Cylinder(_, _) | Cone(_, _, _) =>
       match edges {
         [Arc(_, _, _, a), Line(_, _), Arc(_, _, _, b), Line(_, _)]
@@ -105,8 +107,15 @@ fn Domain::tessellate(
     Cone(_, r, _) => r.max(1)
     _ => 1.0
   }
-  let tolerance = radius *
+  let mut tolerance = radius *
     (1 - @math.cos(@math.PI / density.to_double().max(12)))
+  // Refinement cannot reduce the sagitta of a shared boundary chord.
+  // Trying to do so would bisect edges converging to it indefinitely.
+  for (a, b), _ in boundary {
+    let p = d.point(uv[a].add(uv[b]).scale(0.5))
+    let q = points[index[a]].add(points[index[b]]).scale(0.5)
+    tolerance = tolerance.max(p.sub(q).length() * 1.001)
+  }
   let seams : Map[(Int32, Int32), Int32] = Map([])
   let out = []
   fn divide(i : Int32, j : Int32, k : Int32, depth : Int32) -> Unit raise {
@@ -129,7 +138,7 @@ fn Domain::tessellate(
     }
     if target is Some((a, b, c, key, m, p)) {
       guard depth < 40 && points.length() < 500000 else {
-        fail("Surface refinement limit")
+        fail("Surface refinement limit on " + d.patch.sources.join("+"))
       }
       let mid = match seams.get(key) {
         Some(n) => n

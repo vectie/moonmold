@@ -91,8 +91,11 @@ fn Pair::round_section(
   o : Vec,
   n : Vec,
   r2 : Double,
-) -> Array[Curve] {
+) -> Array[Curve] raise {
   if r2 <= EPS * EPS {
+    if pair.within(o) {
+      fail("Tangent point on bounded supports")
+    }
     return []
   }
   let x = perpendicular(n).scale(r2.sqrt())
@@ -138,6 +141,9 @@ fn Pair::sections(pair : Pair) -> Array[Curve] raise {
       let h = p.sub(f.origin).dot(n)
       let k = n.dot(f.z)
       if k.abs() < 1.0e-11 {
+        if (h.abs() - r).abs() <= EPS && !pair.events.is_empty() {
+          fail("Tangent cylinder on a plane")
+        }
         if h.abs() >= r - EPS {
           return []
         }
@@ -155,6 +161,10 @@ fn Pair::sections(pair : Pair) -> Array[Curve] raise {
       let d = v.length()
       if d < EPS && (r - s).abs() < EPS {
         fail("Coincident cylindrical supports")
+      }
+      if !pair.events.is_empty() &&
+        ((d - r - s).abs() <= EPS || (d - (r - s).abs()).abs() <= EPS) {
+        fail("Tangent cylindrical supports")
       }
       if d > r + s - EPS || d < (r - s).abs() + EPS {
         return []
@@ -188,11 +198,14 @@ fn Pair::sections(pair : Pair) -> Array[Curve] raise {
       pair.round_section(o, f.z, (r - radius) * (r - radius)) +
       pair.round_section(o, f.z, (r + radius) * (r + radius))
     }
+    (Extrusion(_, _), _) => pair.wall(pair.a, b)
+    (_, Extrusion(_, _)) => pair.wall(pair.b, a)
+    (Torus(f, r, t), _) => pair.ring(f, r, t, b)
+    (_, Torus(f, r, t)) => pair.ring(f, r, t, a)
     (Cylinder(_, r), Cylinder(g, s)) if r > s => pair.sweep(g, s, 0, a)
     (Cylinder(f, r), _) => pair.sweep(f, r, 0, b)
     (_, Cylinder(f, r)) => pair.sweep(f, r, 0, a)
     (Cone(f, r, k), _) => pair.sweep(f, r, k, b)
     (_, Cone(f, r, k)) => pair.sweep(f, r, k, a)
-    _ => fail("Unsupported surface pair in spatial Boolean")
   }
 }

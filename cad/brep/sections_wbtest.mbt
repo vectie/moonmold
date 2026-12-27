@@ -172,3 +172,179 @@ test "sphere bored through its poles and tapered plug" {
   ignore(rest.body().mesh())
   ignore(plug.body().mesh())
 }
+
+///|
+fn donut() -> Part raise {
+  let p = v(6, 0, 0)
+  let x = v(2, 0, 0)
+  let y = v(0, 2, 0)
+  revolve(
+    "donut",
+    [
+      ("top", Arc(p, x, y, @math.PI)),
+      ("bottom", Arc(p, x.scale(-1), y.scale(-1), @math.PI)),
+    ],
+    360,
+  )
+}
+
+///|
+test "torus section by axial plane, oblique plane and a transverse drill" {
+  let ring = donut()
+  for angle in [0.0, 27] {
+    let tool = block("tool", 24, 24, 12).transform(
+      @solid.ry(angle).then(@solid.translation(v(-12, -12, 0))),
+    )
+    let cut = ring.combine(tool, Cut).body()
+    cut.validate()
+    close(cut.properties().volume_mm3, 24 * @math.PI * @math.PI)
+    ignore(cut.mesh(density=24))
+  }
+  let drill = frustum("drill", 0.7, 0.7, 8).transform(
+    @solid.translation(v(6, 0, -4)),
+  )
+  let (rest, plug) = ring.split(drill)
+  rest.body().validate()
+  plug.body().validate()
+  close(
+    rest.body().properties().volume_mm3 + plug.body().properties().volume_mm3,
+    48 * @math.PI * @math.PI,
+  )
+  ignore(rest.body().mesh(density=24))
+}
+
+///|
+test "a cubic wall remains a cubic support after a transverse bore" {
+  let a = v(0, 0, 0)
+  let b = v(12, 0, 0)
+  let c = v(12, 10, 0)
+  let d = v(0, 10, 0)
+  let curve = Curve::Bezier(c, v(8, 14, 0), v(4, 12, 0), d)
+  let stock = prism(
+    "spline",
+    [("x", Line(a, b)), ("y", Line(b, c)), ("c", curve), ("l", Line(d, a))],
+    10,
+  )
+  let drill = frustum("drill", 2, 2, 24).transform(
+    @solid.translation(v(6, -5, 5)).then(@solid.rx(-90)),
+  )
+  let (rest, plug) = stock.split(drill)
+  rest.body().validate()
+  plug.body().validate()
+  close(
+    rest.body().properties().volume_mm3 + plug.body().properties().volume_mm3,
+    stock.body().properties().volume_mm3,
+  )
+  ignore(rest.body().mesh(density=32))
+  ignore(plug.body().mesh(density=32))
+}
+
+///|
+test "an edge breakout and a later cut through a fitted intersection" {
+  let stock = block("block", 20, 20, 20)
+  let tool = bar("edge", 3, 15, 1)
+  let (kept, plug) = stock.split(tool)
+  kept.body().validate()
+  plug.body().validate()
+  close(
+    kept.body().properties().volume_mm3 + plug.body().properties().volume_mm3,
+    8000,
+  )
+  ignore(kept.body().mesh())
+  ignore(plug.body().mesh())
+  let drilled = stock
+    .combine(bar("axis", 2, 0, 10), Cut)
+    .combine(bar("cross", 2.5, 90, 10), Cut)
+  let knife = block("knife", 30, 24, 14).transform(
+    @solid.translation(v(-2, -2, -2)),
+  )
+  let (upper, lower) = drilled.split(knife)
+  for part in [upper, lower] {
+    let body = part.body()
+    body.validate()
+    ignore(body.mesh())
+  }
+  close(
+    upper.body().properties().volume_mm3 + lower.body().properties().volume_mm3,
+    drilled.body().properties().volume_mm3,
+  )
+}
+
+///|
+test "off-axis sphere bore, skew equal diameters and skew conical bodies" {
+  let sphere = ball("sphere", v(10, 10, 10), 5)
+  let cone = frustum("cone", 2, 3, 15).transform(
+    @solid.translation(v(10, 10, 2)),
+  )
+  let tilt = frustum("tilt", 1, 1.5, 18).transform(
+    @solid.translation(v(1, 10, 10)).then(@solid.ry(87)),
+  )
+  for
+    (a, b) in [
+      (sphere, bar("wall", 2, 23, 11)),
+      (bar("x", 2, 0, 10), bar("y", 2, 73, 11)),
+      (cone, tilt),
+    ] {
+    let (cut, common) = a.split(b)
+    cut.body().validate()
+    common.body().validate()
+    close(
+      cut.body().properties().volume_mm3 + common.body().properties().volume_mm3,
+      a.body().properties().volume_mm3,
+    )
+    ignore(common.body().mesh(density=24))
+  }
+}
+
+///|
+test "parameter sweep checks transverse intersections against independent slices" {
+  let a = bar("a", 2, 0, 10)
+  for r in [1.2, 1.9, 2.01, 2.8] {
+    for offset in [0.0, 0.25, 1.15, 2.7] {
+      // A section normal to the common perpendicular is a parallelogram.
+      // Map both end singularities to stationary endpoints.
+      let low = (-2.0).max(offset - r)
+      let high = 2.0.min(offset + r)
+      let mut integral = 0.0
+      for i in 0..<1024 {
+        let t = (i.to_double() + 0.5) * @math.PI / 1024
+        let y = low + (high - low) * (1 - @math.cos(t)) / 2
+        let z = y - offset
+        integral += 2.0 *
+          (high - low) *
+          @math.sin(t) *
+          ((4.0 - y * y) * (r * r - z * z)).sqrt() *
+          @math.PI /
+          1024
+      }
+      for angle in [43.0, 67, 90] {
+        let b = bar("b", r, angle, 10 + offset)
+        let common = a.combine(b, Common).body()
+        close(
+          common.properties().volume_mm3,
+          integral / @math.sin(angle * @math.PI / 180),
+        )
+      }
+    }
+  }
+}
+
+///|
+test "disjoint curved solids remain independent and singular contacts are explicit" {
+  let sphere = ball("one", v(0, 0, 0), 4)
+  let other = ball("two", v(10, 0, 0), 4)
+  let pair = sphere.combine(other, Join).body()
+  assert_eq(pair.solids().length(), 2)
+  close(pair.properties().volume_mm3, 512 * @math.PI / 3)
+  for (x, reason) in [(8.0, "Tangent"), (0.0, "Coincident")] {
+    let contact = ball("two", v(x, 0, 0), 4)
+    assert_true(
+      try {
+        ignore(sphere.combine(contact, Join))
+        false
+      } catch {
+        err => err.to_string().contains(reason)
+      },
+    )
+  }
+}

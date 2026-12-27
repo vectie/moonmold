@@ -11,16 +11,15 @@ fn near(a : Vec, b : Vec) -> Bool {
 }
 
 ///|
-// Every edge has a finite, oriented parameter domain [0,1]. An ellipse
-// uses conjugate radii and a positive angular span. A full periodic edge
-// is split before stitching, so no endpoints are identified by accident.
+/// Every edge has an oriented parameter domain [0,1]. An ellipse uses
+/// conjugate radii and a positive angular span. Trace is a fitted output
+/// edge with 3n + 1 poles for n connected cubic spans. Only Line, Arc
+/// and Bezier may enter an authored profile.
 #derive(Eq, Hash, ToJson, FromJson)
 pub(all) enum Curve {
   Line(Vec, Vec)
   Arc(Vec, Vec, Vec, Double)
   Bezier(Vec, Vec, Vec, Vec)
-  // Connected cubic spans. Every third pole is a knot. A numerical
-  // section remains one edge regardless of the number of fitted spans.
   Trace(Array[Vec])
 }
 
@@ -39,6 +38,21 @@ fn span_parameter(poles : Array[Vec], t : Double) -> (Curve, Double) {
 }
 
 ///|
+/// Evaluate a bounded curve. A trace assigns one equal interval to
+/// each span, independently of display resolution.
+///
+/// ```mbt check
+/// test {
+///   let p = @solid.v(0, 0, 0)
+///   let c = @brep.Curve::Trace([
+///     p,
+///     @solid.v(1, 0, 0),
+///     @solid.v(2, 0, 0),
+///     @solid.v(3, 0, 0),
+///   ])
+///   assert_eq(c.at(0.5).x, 1.5)
+/// }
+/// ```
 pub fn Curve::at(c : Curve, t : Double) -> Vec {
   let s = 1.0 - t
   match c {
@@ -199,30 +213,34 @@ fn Surface::on(s : Surface, p : Vec) -> Bool {
       delta.abs() <= EPS
     }
     Extrusion(c, d) => {
-      // Project to the profile plane and minimize squared distance there.
       let q = p.sub(d.scale(d.dot(p.sub(c.at(0)))))
-      let mut t = 0.0
-      let mut best = 1.0e60
-      for i in 0..<=16 {
-        let u = i.to_double() / 16
-        let dist = c.at(u).sub(q).length()
-        if dist < best {
-          t = u
-          best = dist
-        }
-      }
-      for _ in 0..<16 {
-        let diff = c.at(t).sub(q)
-        if diff.length() <= EPS {
-          return true
-        }
-        let v = c.derivative(t)
-        if v.dot(v) < 1.0e-20 {
-          break
-        }
-        t = (t - v.dot(diff) / v.dot(v)).clamp(min=0, max=1)
-      }
-      near(c.at(t), q)
+      near(c.at(c.foot(q)), q)
     }
   }
+}
+
+///|
+fn Curve::foot(c : Curve, q : Vec) -> Double {
+  let mut t = 0.0
+  let mut best = 1.0e60
+  for i in 0..<=16 {
+    let u = i.to_double() / 16
+    let dist = c.at(u).sub(q).length()
+    if dist < best {
+      t = u
+      best = dist
+    }
+  }
+  for _ in 0..<16 {
+    let diff = c.at(t).sub(q)
+    if diff.length() <= EPS / 100 {
+      return t
+    }
+    let v = c.derivative(t)
+    if v.dot(v) < 1.0e-20 {
+      break
+    }
+    t = (t - v.dot(diff) / v.dot(v)).clamp(min=0, max=1)
+  }
+  t
 }

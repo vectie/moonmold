@@ -30,13 +30,13 @@ fn profile_sides(
   guard profile.length() >= 2 && profile.length() <= 512 else {
     fail("Invalid profile size")
   }
+  if profile.any(entry => entry.1 is Trace(_)) {
+    fail("Intersection traces cannot be authored")
+  }
   let sides : Array[Side] = []
   let used : Map[String, Bool] = Map([])
   for i, entry in profile {
     let (key, c) = entry
-    if c is Trace(_) {
-      fail("Intersection traces cannot be authored")
-    }
     guard !key.is_empty() &&
       !used.contains(key) &&
       !near(c.at(0), c.at(1)) &&

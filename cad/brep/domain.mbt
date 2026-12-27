@@ -78,7 +78,11 @@ fn unwrap(a : Double) -> Double {
 fn Domain::uv(d : Domain, p : Vec) -> Vec {
   let q = d.basis.inverse().point(p)
   match d.patch.surface {
-    Plane(_, _) | Extrusion(_, _) => v(q.x, q.y, 0)
+    Plane(_, _) => v(q.x, q.y, 0)
+    Extrusion(c, z) => {
+      let h = p.sub(c.at(0)).dot(z)
+      v(c.foot(p.sub(z.scale(h))), h, 0)
+    }
     Cylinder(_, r) | Cone(_, r, _) =>
       v(@math.atan2(q.y, q.x) * r.max(EPS), q.z, 0)
     Sphere(_, r) => v(q.x, q.y, 0).scale(2 * r / (r + q.z).max(1.0e-13))
@@ -92,7 +96,8 @@ fn Domain::uv(d : Domain, p : Vec) -> Vec {
 ///|
 fn Domain::point(d : Domain, p : Vec) -> Vec {
   let q = match d.patch.surface {
-    Plane(_, _) | Extrusion(_, _) => p
+    Plane(_, _) => p
+    Extrusion(c, z) => c.at(p.x).add(z.scale(p.y))
     Cylinder(_, r) | Cone(_, r, _) => {
       let a = p.x / r.max(EPS)
       let radius = match d.patch.surface {
@@ -129,7 +134,10 @@ fn Surface::normal(s : Surface, p : Vec) -> Vec {
         _ => u
       }
     }
-    Extrusion(c, z) => c.derivative(0).cross(z).unit()
+    Extrusion(c, z) => {
+      let t = c.foot(p.sub(z.scale(p.sub(c.at(0)).dot(z))))
+      c.derivative(t).cross(z).unit()
+    }
   }
 }
 

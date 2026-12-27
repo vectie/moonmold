@@ -95,11 +95,8 @@ priv struct Arrangement {
 }
 
 ///|
-fn Arrangement::new(b : Body) -> Arrangement raise {
+fn Arrangement::new(b : Body) -> Arrangement {
   let patches = b.patches()
-  guard !patches.any(p => p.surface is Extrusion(_, _)) else {
-    fail("Unsupported spline wall intersection")
-  }
   {
     domains: patches.map(p => p.domain()),
     boxes: patches.map(p => p.limits()),
