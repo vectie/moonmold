@@ -1435,12 +1435,14 @@ pub fn initialize(bindings : V) -> V {
     },
   ])
   if truthy(then_value(v(same(page.val, v("layout"))), () => open_input.val)) {
+    put(open_input.val, "accept", v(".json,.step,.stp")) |> ignore
     put(
       open_input.val,
       "openDesign",
       v(fn(document : V, text : V) -> V {
         promise(() => {
-          if truthy(
+          if !@host.step_file(text) &&
+            truthy(
               then_value(v(!truthy(opt(document, "schema"))), () => {
                 v(
                   !truthy(
@@ -1485,9 +1487,13 @@ pub fn initialize(bindings : V) -> V {
       call(start, "querySelector", [v("p")]),
       "textContent",
       if truthy(zh) {
-        v("描述要做的零件，或在工作平面上画出底面。")
+        v(
+          "描述零件、绘制底面，或打开 STEP 和设计 JSON 文件。",
+        )
       } else {
-        v("Describe a part or draw its base on the workplane.")
+        v(
+          "Describe a part, sketch its base or open a STEP or design JSON file.",
+        )
       },
     )
     |> ignore

@@ -1,0 +1,101 @@
+///|
+// A reference is scoped to one imported solid. Preserve the source face
+// number through sewing, placement, duplication and subsequent edits.
+#derive(Eq, Hash, ToJson, FromJson)
+pub(all) struct InputFace {
+  entity : Int32
+  surface : Surface
+  loops : Array[Array[Curve]]
+  positive : Bool
+}
+
+///|
+fn Curve::valid_input(c : Curve) -> Bool {
+  match c {
+    Line(a, b) => !near(a, b)
+    Arc(_, x, y, t) =>
+      t > 0 && t <= 2 * @math.PI && x.cross(y).length() > EPS * EPS
+    Bezier(a, _, _, b) => !near(a, b)
+    Trace(p) => p.length() >= 4 && p.length() % 3 == 1 && p.length() <= 3073
+  }
+}
+
+///|
+fn Surface::valid_input(s : Surface) -> Bool {
+  fn unit(x : Vec) -> Bool {
+    (x.length() - 1).abs() < EPS
+  }
+  fn valid(f : Frame) -> Bool {
+    unit(f.x) &&
+    unit(f.y) &&
+    unit(f.z) &&
+    near(f.x.cross(f.y), f.z) &&
+    near(f.y.cross(f.z), f.x)
+  }
+  match s {
+    Plane(_, n) => unit(n)
+    Cylinder(f, r) | Sphere(f, r) => valid(f) && r > EPS
+    Cone(f, r, m) => valid(f) && r >= 0 && m.abs() > EPS
+    Torus(f, r, t) => valid(f) && r > t && t > EPS
+    Extrusion(c, d) => c.valid_input() && unit(d)
+  }
+}
+
+///|
+pub fn sew(faces : Array[InputFace]) -> Part raise {
+  let seen = Map([])
+  guard faces.length() >= 2 && faces.length() <= 4096 else {
+    fail("Invalid imported shell size")
+  }
+  let patches : Array[Patch] = []
+  for f in faces {
+    guard f.entity > 0 &&
+      !seen.contains(f.entity) &&
+      f.surface.valid_input() &&
+      f.loops.all(w => w.all(c => c.valid_input())) else {
+      fail("Invalid imported face #" + f.entity.to_string())
+    }
+    seen[f.entity] = true
+    let tag = "step/" + f.entity.to_string()
+    let patch : Patch = {
+      sources: [tag],
+      surface: f.surface,
+      positive: f.positive,
+      loops: f.loops,
+    }
+    // Periodic walls often repeat one seam in opposite directions.
+    // Sew two charts along it and the opposite generator. Each cap
+    // already has two corresponding semicircles.
+    if f.surface is (Cylinder(_, _) | Cone(_, _, _)) &&
+      f.loops is [w] &&
+      w.length() == 6 &&
+      w.search_by(c => c is Line(_, _)) is Some(k) {
+      let a = w[(k + 1) % 6]
+      let b = w[(k + 2) % 6]
+      let c = w[(k + 3) % 6]
+      let d = w[(k + 4) % 6]
+      let e = w[(k + 5) % 6]
+      if c.same(w[k].reverse()) && [a, b, d, e].all(t => t is Arc(_, _, _, _)) {
+        let cross = Curve::Line(a.at(1), e.at(0))
+        patches.push({
+          ..patch,
+          sources: [tag + "/0"],
+          loops: [[a, cross, e, w[k]]],
+        })
+        patches.push({
+          ..patch,
+          sources: [tag + "/1"],
+          loops: [[b, c, d, cross.reverse()]],
+        })
+        continue
+      }
+    }
+    patches.push(patch)
+  }
+  let body = stitch(patches)
+  body.validate()
+  guard body.solids().length() == 1 else {
+    fail("Expected one solid per imported body")
+  }
+  { form: Boundary(body), }
+}

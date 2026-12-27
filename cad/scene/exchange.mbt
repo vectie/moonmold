@@ -78,10 +78,7 @@ fn topology_file(body : @brep.Body, id : String) -> Json {
 pub fn export_exchange(input : String, output : String) -> Unit raise {
   let text = @fs.read_file_to_string(input)
   let scene = decode_scene(text)
-  let parts = scene.objects.filter(o => !o.presentation_only)
-  let p = Program::new()
-  let roots = parts.map(o => p.lower(o.shape, o.id, 0))
-  let bodies = p.boundaries(roots)
+  let (parts, bodies) = exchange_geometry(scene)
   let properties = bodies.map(b => b.properties())
   let step = encode_step(parts, bodies)
   prepare_directory(output)
@@ -120,4 +117,25 @@ pub fn export_exchange(input : String, output : String) -> Unit raise {
     output + "/exchange.json",
     report.stringify(indent=2),
   )
+}
+
+///|
+fn exchange_geometry(
+  scene : Scene,
+) -> (Array[Component], Array[@brep.Body]) raise {
+  let parts = scene.objects.filter(o => !o.presentation_only)
+  let p = Program::new()
+  let roots = parts.map(o => p.lower(o.shape, o.id, 0))
+  (parts, p.boundaries(roots))
+}
+
+///|
+/// Generate a Part 21 file from the same analytic bodies as export_exchange.
+pub fn step_text(text : String) -> String raise {
+  let scene = decode_scene(text)
+  let (parts, bodies) = exchange_geometry(scene)
+  for b in bodies {
+    ignore(b.properties())
+  }
+  encode_step(parts, bodies)
 }

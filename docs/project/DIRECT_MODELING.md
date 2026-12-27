@@ -170,7 +170,9 @@ MOONMOLD_GEOMETRY_TRIAL=1 node --test tests/parametric-browser.test.mjs
 - Both demos accepted repeat input without changes. Fresh habitat and
   tower outputs applied three and four objects respectively.
 
-## Remaining priorities
+## Priorities at v18
+
+See the [implementation record](MODELING_ROADMAP.md) for subsequent changes.
 
 1. Let several features consume the same named sketch regions. Editing
    one design dimension should require one change even across features.

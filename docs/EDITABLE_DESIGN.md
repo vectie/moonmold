@@ -727,7 +727,7 @@ No Blender, simulation or manufacturing approval follows from these checks.
 | Native shape v1 | Editable scalar dimensions and one local placement | Exporting the recipe alone omits placement. The CLI's legacy shape alias is also read when it has a part name. |
 | Extrusion v1 or v2 | Height, outline, cutout if present and local translation | Save the design for both pose and recipe. Retain any original drawing separately. |
 | Reference layout v1 | Embedded sources, existing transforms and translation edits | Use **Export → Continue in design** from the layout. A derived OBJ may identify a recipe by digest only. Open the source recipe for shape edits. |
-| Editable design v1 through v20 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
+| Editable design v1 through v21 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
 
 **Continue in design** from the profile editor starts with the current
 extrusion recipe. Both bridges start independent local histories. Back returns
@@ -1183,3 +1183,21 @@ then **Preview solid → Apply revision**. Reopen **Edit profile** to resize
 the finish, switch treatment, remove an extra edge or replace a broken pick.
 If the setback consumes a neighbour, reduce it or revise the selection.
 [Examples and limits](project/MODELING_ROADMAP.md#3-named-edge-treatments-in-v20).
+
+## Edit a STEP solid
+
+1. **Open design** accepts a STEP or STP file. Try
+   [the drilled plate](../fixtures/geometry/plate.step).
+2. In **Pick geometry**, select the inside wall `step/402/0`. Choose
+   **Edit face**, set **Diameter mm** to 10 and check the volume change
+   of −169.646 mm³. **Preview solid → Apply revision**.
+3. **Save design** stores the original STEP text, source digest and
+   applied operations. Reopen it to change the diameter again.
+4. For exchange, choose **Model → Review file → Analytic solids · STEP**
+   and **Download file**. This derives a fresh solid from the current
+   placed scene. The native review hashes cover the original review
+   package. They do not cover this separately generated exchange file.
+
+If the input contains unsupported surfaces or placements, export closed
+solids in a common coordinate system from the source application.
+See [the supported subset](NATIVE_SCENE.md#step-input).

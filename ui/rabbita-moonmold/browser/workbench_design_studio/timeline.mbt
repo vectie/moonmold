@@ -110,11 +110,7 @@ fn timeline(
     } else {
       l("Original", "原版")
     }
-    let caption = if i > now {
-      l("Redo · ", "重做 · ") + label
-    } else {
-      label
-    }
+    let caption = if i > now { l("Go to ", "前往 ") + label } else { label }
     let b = invoke(prop(ui, "button"), [
       list,
       v(caption),

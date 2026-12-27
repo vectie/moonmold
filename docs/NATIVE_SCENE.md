@@ -231,3 +231,33 @@ to recover editable curves, reference identities and driving dimensions.
   This checks ordered IDs, world bounds and signed volumes for STL instances.
   It does not compare surfaces point by point. R1 label artwork is flagged
   separately and subject to the same bounds and volume checks.
+
+## STEP input
+
+Run the native tool on a closed model and inspect the exact scene.
+
+```sh
+moon run --target native cmd/native_cad -- import-step fixtures/geometry/plate-pair.stp evidence/generated/step-import
+moon run --target native cmd/native_cad -- exchange evidence/generated/step-import/model.scene.json evidence/generated/step-exchange
+```
+
+Use fresh output directories. The import contains the retained
+`source.step`, scene and review artifacts. The v3 shape
+`["Imported", faces]` takes [typed faces](../cad/brep/import.mbt).
+A face number survives as `step/402` or, for a split periodic wall,
+`step/402/0` and `step/402/1`. A new STEP file assigns new entity numbers.
+Use the editable design to keep existing references.
+
+- One Part 21 DATA section, a consistent length unit and radian angles.
+  SI and explicit length conversions are normalized to millimetres.
+- Closed manifold and faceted solids, oriented void shells, polygon
+  loops and oriented edges. Supports include planes, cylinders, cones,
+  spheres, ring tori and compatible linear extrusions. Boundaries use
+  lines, circles, ellipses and clamped piecewise cubic Bézier spans.
+- Rigid placements expressed by item-defined transformations between
+  shape representations expand to independent occurrences. The native
+  limits apply, including 128 objects and 4,000,000 scene characters.
+- Open shells, mapped items, general rational splines, mixed coordinate
+  units and unresolvable boundaries are outside this path. The reader
+  ignores descriptive metadata. It does not recover design constraints
+  or certify a manufacturing process.

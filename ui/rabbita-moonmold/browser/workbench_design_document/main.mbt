@@ -172,6 +172,9 @@ fn feature_version(actions : V) -> Int32 {
 fn open_design(text : V) -> V {
   promise(() => {
     let raw_value : V = @host.checked(() => {
+      if @host.step_file(text) {
+        return obj([])
+      }
       call(global_value("JSON"), "parse", [
         call(text, "replace", [
           make(global_value("RegExp"), [v("^\\uFEFF"), v("")]),
@@ -283,6 +286,16 @@ fn open_design(text : V) -> V {
       ])
     })
     |> ignore
+    let step = @host.step_file(source)
+    if truthy(wrapped) && step && version < 21 {
+      @host.checked(() => {
+        invoke(prop(prop(api_bindings, "dependency_2"), "expect"), [
+          v(false),
+          v("STEP source requires editable design v21"),
+        ])
+      })
+      |> ignore
+    }
     let hash : V = wait(() => {
       invoke(prop(prop(api_bindings, "dependency_2"), "digest"), [source])
     })
@@ -291,7 +304,13 @@ fn open_design(text : V) -> V {
     } else {
       merge([
         obj([]),
-        if truthy(
+        if step {
+          obj([
+            ("schema", v("moonmold.editable-design.v21")),
+            ("observations", sequence([])),
+            ("chapters", sequence([])),
+          ])
+        } else if truthy(
             v(same(source, prop(prop(api_bindings, "dependency_0"), "EMPTY"))),
           ) {
           obj([

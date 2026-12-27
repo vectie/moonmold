@@ -1,5 +1,20 @@
 # Working notes
 
+## Editable STEP
+
+- [Supported files and readback](MODELING_ROADMAP.md#5-editable-step-in-v21).
+  A full periodic wall can repeat the same edge twice. Split the seam
+  and both cap curves together. Preserve face-bound orientation
+  independently from the surface sense. Test the external plate as
+  well as the MoonMold writer, which already emits two charts.
+- Count occurrences after resolving the representation graph. The
+  two-plate fixture has one definition and two placements. Retain STEP
+  text in the design and return fresh objects from any parse cache.
+- The layout input handles JSON and STEP. Dispatch Part 21 before the
+  JSON parser. After changing the native kernel, warm the release build
+  before timing an interactive trial. A first compile can outlast the
+  UI test timeout.
+
 ## Timeline
 
 - [Changes](../EDITABLE_DESIGN.md#model-timeline) shows the selected

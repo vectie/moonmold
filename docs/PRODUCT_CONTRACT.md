@@ -48,6 +48,8 @@ certification, machine control, robot control or fabrication authority.
 | [Direct modeling](project/DIRECT_MODELING.md) | v18 stores face operations on the current analytic part and the optional accepted suggestion. Regeneration resolves local names again and blocks missing or ambiguous targets. |
 | [Shared regions](EDITABLE_DESIGN.md#reuse-sketch-regions) | v19 reuses a solved local sketch by producer id and cell keys. Each operation owns its placement, extent and material choice. |
 | [Edge treatments](EDITABLE_DESIGN.md#finish-selected-edges) | v20 retains a primary edge, additional named edges and one radius or setback. Compatible junctions regenerate after changes to their supports. |
+| [Model timeline](EDITABLE_DESIGN.md#model-timeline) | The selected definition and the revision chain supply live editors, previous revisions and redo. |
+| [Editable STEP](EDITABLE_DESIGN.md#edit-a-step-solid) | v21 retains Part 21 text and the journal. Imported solids use named analytic faces. |
 | [Analytic exchange](NATIVE_SCENE.md#analytic-exchange) | Independent [MoonBit B-Rep kernel](project/BREP_KERNEL.md), persistent topology, revision comparisons, mass properties, STEP solids and SVG projections |
 | General curve constraints, closed-chain mate solving and continuous solid collision | outside the current implementation |
 | Fabrication authorization | excluded |

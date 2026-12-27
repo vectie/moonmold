@@ -141,7 +141,7 @@ fn Curve::trim(c : Curve, a : Double, b : Double) -> Curve {
 }
 
 ///|
-fn Curve::reverse(c : Curve) -> Curve {
+pub fn Curve::reverse(c : Curve) -> Curve {
   c.trim(1, 0)
 }
 
@@ -172,7 +172,7 @@ fn Curve::same(c : Curve, b : Curve) -> Bool {
 }
 
 ///|
-#derive(Eq, ToJson)
+#derive(Eq, Hash, ToJson, FromJson)
 pub(all) enum Surface {
   Plane(Vec, Vec)
   Cylinder(Frame, Double)

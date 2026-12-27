@@ -18,6 +18,60 @@ fn register_feature_test() -> Unit {
   }
 
   invoke(@host.get(api_bindings, "dependency_0.default"), [
+    v("STEP source is preserved in v21 and replay isolates copied bodies"),
+    v(fn() -> V {
+      promise(() => {
+        let source = wait(() => {
+          call(prop(api_bindings, "dependency_2"), "readFile", [
+            v("fixtures/geometry/plate.step"),
+            v("utf8"),
+          ])
+        })
+        let opened = wait(() => invoke(prop(doc, "openDesign"), [source]))
+        let log = prop(opened, "log")
+        assert_true(@host.text(log, "schema") == "moonmold.editable-design.v21")
+        assert_true(@host.same(prop(log, "source"), source))
+        let old = merge([
+          obj([]),
+          log,
+          obj([("schema", v("moonmold.editable-design.v20"))]),
+        ])
+        wait(() => call(check, "rejects", [open(old)])) |> ignore
+        let copy = wait(() => {
+          invoke(step.val, [
+            opened,
+            obj([
+              ("kind", v("duplicate")),
+              ("source", v("i1")),
+              ("id", v("i2")),
+              ("origin", origin.val),
+            ]),
+          ])
+        })
+        let replay = wait(() => open(prop(copy, "log")))
+        for i in ["0", "1"] {
+          let part = @host.get(replay, "state.request.parts." + i)
+          assert_true(@host.text(part, "shape.0") == "Imported")
+          assert_true(@host.scalar(@host.get(part, "shape.1"), "length") == 7)
+        }
+        let invalid = call(source, "replaceAll", [
+          v("CYLINDRICAL_SURFACE("),
+          v("UNKNOWN_SURFACE("),
+        ])
+        wait(() => {
+          call(check, "rejects", [invoke(prop(doc, "openDesign"), [invalid])])
+        })
+        |> ignore
+        let fresh = wait(() => open(log))
+        assert_true(
+          @host.scalar(@host.get(fresh, "state.request.parts"), "length") == 1,
+        )
+        undef()
+      })
+    }),
+  ])
+  |> ignore
+  invoke(@host.get(api_bindings, "dependency_0.default"), [
     v("selected edge blends rebind every rail on duplicate and require v20"),
     v(fn() -> V {
       promise(() => {

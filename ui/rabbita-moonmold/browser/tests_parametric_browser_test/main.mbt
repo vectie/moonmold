@@ -558,6 +558,7 @@ pub fn initialize(bindings : V) -> V {
             v(fn(e : V) { call_void(errors, "push", [prop(e, "message")]) }),
           ])
           let attempt = wrap_async(() => {
+            check_step(page, root, url, small)
             check_timeline(page, root, url, small)
             if text(global_value("process"), "env.MOONMOLD_GEOMETRY_TRIAL") ==
               "1" {

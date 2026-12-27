@@ -227,7 +227,7 @@ fn session(dialog : V) -> V {
   let schema = "moonmold.force-design.v1"
   fn read(raw : V) -> V {
     promise(() => {
-      let envelope = if string(raw).contains(schema) {
+      let envelope = if !@host.step_file(raw) && string(raw).contains(schema) {
         @host.checked(() => {
           call(global_value("JSON"), "parse", [call(raw, "trim", [])])
         })

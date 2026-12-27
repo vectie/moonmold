@@ -14,7 +14,8 @@
     "./document.mjs",
     "./review-ui.mjs",
     "./projection.mjs",
-    "./controls.mjs"
+    "./controls.mjs",
+    "./parametric.mjs"
   ],
   "dynamic": {}
 }

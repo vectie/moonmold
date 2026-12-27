@@ -3,6 +3,7 @@
 // single-assignment values. Ids never escape a compilation.
 #derive(Eq, Hash)
 priv enum Instruction {
+  Sew(Array[@brep.InputFace])
   Producer(String, Int32)
   EditFace(String, @brep.Reference, @brep.Edit, Int32)
   Lathe(Array[(String, @brep.Curve)], Double, Int32)
@@ -132,6 +133,7 @@ fn Program::lower(
     fail(site + ": excessive scene complexity")
   }
   match form {
+    Imported(faces) => p.emit(Sew(faces), site)
     Direct(key, face, op, child) => {
       guard valid_id(key) &&
         !p.names.contains(key) &&

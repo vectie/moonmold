@@ -3,6 +3,8 @@
   "exports": [
     "reviseGeometry",
     "mountSteps",
+    "importStep",
+    "exportStep",
     "actionLabel",
     "describeGeometry",
     "applyGeometry",

@@ -1074,6 +1074,21 @@ fn native_files(
       }),
     ],
   )
+  if same(prop(state, "type"), v("scene")) &&
+    truthy(call(prop(view, "files"), "has", [v("model.scene.json")])) {
+    call(rows, "splice", [
+      v(1),
+      v(0),
+      sequence([
+        v("model.step"),
+        invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
+          v("Analytic solids · STEP"),
+          v("解析实体 · STEP"),
+        ]),
+      ]),
+    ])
+    |> ignore
+  }
   call(rows, "push", [
     sequence([
       v("lineage.json"),
@@ -1109,6 +1124,23 @@ fn native_files(
           ])
         }
         let name : V = prop(choice, "value")
+        if same(name, v("model.step")) {
+          let bytes = call(prop(view, "files"), "get", [v("model.scene.json")])
+          let text = call(make(global_value("TextDecoder"), []), "decode", [
+            bytes,
+          ])
+          let result = invoke(
+            prop(prop(api_bindings, "dependency_9"), "exportStep"),
+            [text, alert],
+          )
+          if truthy(result) {
+            invoke(prop(prop(api_bindings, "dependency_8"), "download"), [
+              name, result,
+            ])
+            |> ignore
+          }
+          return undef()
+        }
         invoke(prop(prop(api_bindings, "dependency_8"), "download"), [
           name,
           if truthy(v(same(name, v("lineage.json")))) {

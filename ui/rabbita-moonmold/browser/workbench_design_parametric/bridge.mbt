@@ -39,6 +39,38 @@ fn native(j : Json) -> V {
 }
 
 ///|
+// A journal replay needs an isolated copy. Only cache serialized data,
+// since editing a definition can mutate the workbench scene.
+let last_import : Ref[(String, String)?] = Ref(None)
+
+///|
+fn import_step(input : V) -> V {
+  let raw = string(input)
+  let scene = if last_import.val is Some((key, data)) && key == raw {
+    data
+  } else {
+    let data = @scene.import_step(raw) catch {
+      e =>
+        return @host.throw_value(
+          create("Error", [
+            v(
+              l(
+                "Cannot open STEP. Export closed solids in one coordinate system. ",
+                "无法打开 STEP。请将闭合实体导出到同一坐标系。",
+              ) +
+              message(e),
+            ),
+          ]),
+        )
+    }
+    let encoded = data.stringify()
+    last_import.val = Some((raw, encoded))
+    encoded
+  }
+  call(global_value("JSON"), "parse", [v(scene)])
+}
+
+///|
 fn parsed(item : V) -> Json raise {
   @json.parse(string(call(global_value("JSON"), "stringify", [item])))
 }
@@ -463,6 +495,25 @@ pub fn initialize(bindings : V) -> V {
   obj([
     ("reviseGeometry", v(revise_geometry)),
     ("mountSteps", v(mount_steps)),
+    ("importStep", v(import_step)),
+    (
+      "exportStep",
+      v(fn(scene : V, alert : V) -> V {
+        let file = @scene.step_text(string(scene)) catch {
+          e => {
+            invoke(alert, [
+              v(
+                l("STEP needs analytic solids. ", "STEP 需要解析实体。") +
+                message(e),
+              ),
+            ])
+            |> ignore
+            return undef()
+          }
+        }
+        call(create("TextEncoder", []), "encode", [v(file)])
+      }),
+    ),
     ("actionLabel", v(action_label)),
     ("describeGeometry", v(describe_geometry)),
     ("applyGeometry", v(apply_geometry)),

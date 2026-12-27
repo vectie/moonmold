@@ -4,6 +4,7 @@ pub const PROTOCOL : String = "vectie.moonmold.native-scene.v1"
 ///|
 #derive(FromJson, ToJson)
 priv enum Form {
+  Imported(Array[@brep.InputFace])
   Box(Double, Double, Double)
   Feature(String, Form)
   Direct(String, @brep.Reference, @brep.Edit, Form)
@@ -93,6 +94,7 @@ fn Form::advanced(f : Form) -> Bool {
 ///|
 fn Form::analytic_form(f : Form) -> Bool {
   match f {
+    Imported(_) => true
     Direct(_, _, _, _) | Feature(_, _) | Revolved(_, _, _) | Extrude(_, _) =>
       true
     Transform(_, child) | Move(_, child) => child.analytic_form()

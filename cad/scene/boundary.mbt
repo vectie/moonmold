@@ -18,6 +18,7 @@ fn Instruction::exact(
   get : (Int32) -> @brep.Part raise,
 ) -> @brep.Part raise {
   match op {
+    Sew(faces) => @brep.sew(faces)
     Producer(key, k) => get(k).scope(key)
     EditFace(key, face, op, k) => get(k).edit(key, face, op)
     Block(x, y, z) => @brep.block("~", x, y, z)

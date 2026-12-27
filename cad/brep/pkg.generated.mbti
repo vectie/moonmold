@@ -20,6 +20,8 @@ pub fn revolve(String, Array[(String, Curve)], Double) -> Part raise
 
 pub fn rounded(String, Double, Double, Double, Double) -> Part raise
 
+pub fn sew(Array[InputFace]) -> Part raise
+
 pub fn sketch_cells(Array[(String, Curve)]) -> Array[Cell] raise
 
 // Errors
@@ -104,6 +106,7 @@ pub(all) enum Curve {
   Trace(Array[@solid.Vec])
 }
 pub fn Curve::at(Self, Double) -> @solid.Vec
+pub fn Curve::reverse(Self) -> Self
 
 pub struct Datum {
   role : Role
@@ -162,6 +165,14 @@ pub struct Face {
 }
 
 #derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub(all) struct InputFace {
+  entity : Int32
+  surface : Surface
+  loops : Array[Array[Curve]]
+  positive : Bool
+}
+
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
 pub(all) enum Kind {
   Face
   Edge
@@ -207,7 +218,7 @@ pub(all) enum Role {
   Point
 }
 
-#derive(Eq, @json.ToJson)
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
 pub(all) enum Surface {
   Plane(@solid.Vec, @solid.Vec)
   Cylinder(@solid.Frame, Double)

@@ -188,6 +188,8 @@ fn initial(text : V, source_hash : V) -> V {
       v(same(text, prop(prop(api_bindings, "dependency_0"), "EMPTY"))),
     ) {
     invoke(prop(prop(api_bindings, "dependency_0"), "emptyScene"), [])
+  } else if @host.step_file(text) {
+    invoke(prop(prop(api_bindings, "dependency_2"), "importStep"), [text])
   } else {
     call(global_value("JSON"), "parse", [
       call(text, "replace", [

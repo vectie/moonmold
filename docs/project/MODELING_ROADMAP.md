@@ -117,3 +117,41 @@ r2 → redo, changes a driving dimension after undo, checks the new parent
 digest, then inspects an archived chapter. Touch selects the source
 sketch. The stand and fit-box exercises edit a mate and stock from the
 same panel.
+
+## 5. Editable STEP in v21
+
+[Open a plate, change its bore and export it](../EDITABLE_DESIGN.md#edit-a-step-solid).
+Keep the Part 21 source and its digest. A reload parses the same source
+and replays the normal geometry and placement operations. A single cached
+serialization avoids parsing the same original twice during opening.
+Every replay gets a fresh mutable model.
+
+1. [Read Part 21 values](../../cad/scene/step_syntax.mbt), resolve units,
+   frames, curve trims, bounds and shell orientation. Preserve face numbers.
+2. [Sew a closed solid](../../cad/brep/import.mbt). Split a complete wall
+   with a repeated seam into two connected patches. Validate incidence,
+   trim support, mass properties and the ability to project a display.
+3. [Expand occurrence paths](../../cad/scene/step_placement.mbt). Emit
+   one independently selectable component per placement. Compile the
+   same typed input through the native and workbench paths.
+4. Store subsequent edits in the design. Generate STEP on demand from
+   the reviewed native scene. An analytic failure prevents exchange.
+
+The [plate](../../fixtures/geometry/plate.step) and [two occurrences](../../fixtures/geometry/plate-pair.stp)
+were generated independently with the Open CASCADE 7.4 STEP writer
+through opencascade.js 1.1.1 in a temporary test directory. Both use a
+40 × 30 × 6 mm block cut with a radius 4 mm cylinder. The second file
+places the same definition at z = 0 and 14 mm. The headers have fixed
+timestamps. No external geometry library is used by the application.
+
+Chrome edited the bore to Ø10, saved the design and reproduced the
+same scene on reopen. Open CASCADE read the browser's exported file as
+one valid shape with volume 6728.761101961531 mm³. The pair had an 8 mm
+gap and both occurrences retained 6898.4071052553745 mm³ across native
+export and reimport. The four [surface pairs](../../fixtures/surface-pairs.scene.json)
+retained volumes within 0.000001 mm³. [Regression cases](../../cad/scene/step_read_wbtest.mbt)
+also cover rotation, unit scaling, unsupported surfaces and malformed input.
+
+The supported subset is listed in [Native scene](../NATIVE_SCENE.md#step-input).
+Feature history starts at the imported boundary. Original mates, sketches,
+material specifications and source CAD feature trees are not inferred.

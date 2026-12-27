@@ -78,6 +78,8 @@ pub fn set_thrower(@js.Value) -> Unit
 
 pub fn spread(FixedArray[@js.Value]) -> @js.Value
 
+pub fn step_file(@js.Value) -> Bool
+
 pub fn string(@js.Value) -> String
 
 pub fn text(@js.Value, String) -> String

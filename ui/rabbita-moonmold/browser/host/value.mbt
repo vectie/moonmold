@@ -371,3 +371,9 @@ priv suberror BrowserError {
 pub fn reject(reason : V) -> V raise {
   raise BrowserError(reason)
 }
+
+///|
+pub fn step_file(value : V) -> Bool {
+  type_name(value) == "string" &&
+  truthy(call(call(value, "trimStart", []), "startsWith", [v("ISO-10303-21")]))
+}

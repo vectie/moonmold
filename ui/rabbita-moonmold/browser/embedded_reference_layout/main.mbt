@@ -11051,7 +11051,7 @@ pub fn initialize(bindings : V) -> V {
               ) {
               return @host.reject(
                 invoke(global_value("Error"), [
-                  v("Choose a design JSON file up to 48 MB"),
+                  v("Choose a design JSON or STEP file up to 48 MB"),
                 ]),
               )
             }
@@ -11071,6 +11071,9 @@ pub fn initialize(bindings : V) -> V {
               wait(() => call(file, "text", []))
             }
             let document : V = @host.checked(() => {
+              if truthy(prop(input, "openDesign")) && @host.step_file(text) {
+                return obj([])
+              }
               call(global_value("JSON"), "parse", [
                 call(text, "replace", [
                   make(global_value("RegExp"), [v("^\\uFEFF"), v("")]),
