@@ -1,0 +1,142 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vectie/moonmold/cad/brep"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "vectie/moonmold/cad/solid",
+}
+
+// Values
+pub fn block(String, Double, Double, Double) -> Part raise
+
+pub fn frustum(String, Double, Double, Double) -> Part raise
+
+pub fn prism(String, Array[(String, Curve)], Double) -> Part raise
+
+pub fn rounded(String, Double, Double, Double, Double) -> Part raise
+
+// Errors
+
+// Types and methods
+#derive(@json.ToJson)
+pub struct Body {
+  vertices : Array[@solid.Vec]
+  edges : Array[Edge]
+  faces : Array[Face]
+  shells : Array[Array[Int32]]
+}
+pub fn Body::catalog(Self, String) -> Catalog
+pub fn Body::history(Self, Self, String) -> Array[Evolution]
+pub fn Body::mesh(Self, density? : Int32) -> @solid.Mesh raise
+pub fn Body::properties(Self) -> Properties raise
+pub fn Body::transform(Self, @solid.Frame) -> Self raise
+pub fn Body::validate(Self) -> Unit raise
+
+pub(all) enum Boolean {
+  Join
+  Cut
+  Common
+}
+
+#derive(@json.ToJson)
+pub struct Catalog {
+  faces : Array[Reference]
+  edges : Array[Reference]
+  vertices : Array[Reference]
+}
+pub fn Catalog::resolve(Self, Reference) -> Int32 raise
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum Change {
+  Preserved
+  Modified
+  Generated
+  Deleted
+  Split
+  Merged
+  Ambiguous
+}
+
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub(all) enum Curve {
+  Line(@solid.Vec, @solid.Vec)
+  Arc(@solid.Vec, @solid.Vec, @solid.Vec, Double)
+  Bezier(@solid.Vec, @solid.Vec, @solid.Vec, @solid.Vec)
+}
+pub fn Curve::at(Self, Double) -> @solid.Vec
+
+#derive(@json.ToJson)
+pub struct Edge {
+  curve : Curve
+  start : Int32
+  end : Int32
+  faces : Array[Int32]
+}
+
+#derive(@json.ToJson)
+pub struct Evolution {
+  change : Change
+  reference : Reference
+  before : Array[Int32]
+  after : Array[Int32]
+}
+
+#derive(@json.ToJson)
+pub struct Face {
+  sources : Array[String]
+  surface : Surface
+  positive : Bool
+  loops : Array[Array[Use]]
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) enum Kind {
+  Face
+  Edge
+  Vertex
+}
+
+pub struct Part {
+  // private fields
+}
+pub fn Part::body(Self) -> Body raise
+pub fn Part::combine(Self, Self, Boolean) -> Self raise
+pub fn Part::scope(Self, String) -> Self
+pub fn Part::split(Self, Self) -> (Self, Self) raise
+pub fn Part::transform(Self, @solid.Frame) -> Self raise
+
+#derive(@json.ToJson)
+pub struct Properties {
+  volume_mm3 : Double
+  area_mm2 : Double
+  centroid_mm : @solid.Vec
+  inertia_mm5 : Array[Double]
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub struct Reference {
+  occurrence : String
+  kind : Kind
+  owners : Array[Array[String]]
+}
+
+#derive(Eq, @json.ToJson)
+pub(all) enum Surface {
+  Plane(@solid.Vec, @solid.Vec)
+  Cylinder(@solid.Frame, Double)
+  Cone(@solid.Frame, Double, Double)
+  Sphere(@solid.Frame, Double)
+  Torus(@solid.Frame, Double, Double)
+  Extrusion(Curve, @solid.Vec)
+}
+
+#derive(@json.ToJson)
+pub struct Use {
+  edge : Int32
+  forward : Bool
+}
+
+// Type aliases
+
+// Traits

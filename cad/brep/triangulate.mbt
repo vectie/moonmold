@@ -1,0 +1,207 @@
+///|
+fn turn(a : Vec, b : Vec, c : Vec, n : Vec) -> Double {
+  b.sub(a).cross(c.sub(a)).dot(n)
+}
+
+///|
+fn bridge(
+  vertices : Array[Vec],
+  rings : Array[Array[Int32]],
+  normal : Vec,
+) -> Array[Int32] raise {
+  let outer = rings[0].copy()
+  let x = vertices[outer[1]].sub(vertices[outer[0]]).unit()
+  let y = normal.cross(x)
+  fn crosses(a : Vec, b : Vec, c : Vec, d : Vec) -> Bool {
+    let s = turn(a, b, c, normal)
+    let t = turn(a, b, d, normal)
+    let u = turn(c, d, a, normal)
+    let v = turn(c, d, b, normal)
+    (s * t <= 0 && u * v <= 0) &&
+    (
+      s.abs() + t.abs() > 1.0e-13 ||
+      c.sub(a).dot(c.sub(b)) <= 0 ||
+      d.sub(a).dot(d.sub(b)) <= 0
+    )
+  }
+  fn visible(i : Int32, j : Int32) -> Bool {
+    let a = vertices[i]
+    let b = vertices[j]
+    let m = a.add(b).scale(0.5)
+    let mut odd = false
+    for loop_index, ring in rings {
+      let wire = if loop_index == 0 { outer } else { ring }
+      for h, k in wire {
+        let l = wire[(h + 1) % wire.length()]
+        let p = vertices[k]
+        let q = vertices[l]
+        if i != k && i != l && j != k && j != l && crosses(a, b, p, q) {
+          return false
+        }
+      }
+      for h, k in ring {
+        let p = vertices[k].sub(m)
+        let q = vertices[ring[(h + 1) % ring.length()]].sub(m)
+        let u = p.dot(y)
+        let v = q.dot(y)
+        if (u > 0) != (v > 0) && (p.dot(x) * v - q.dot(x) * u) / (v - u) > 0 {
+          odd = !odd
+        }
+      }
+    }
+    odd
+  }
+  for k in 1..<rings.length() {
+    let hole = rings[k]
+    let mut a = -1
+    let mut b = -1
+    let mut best = 1.0e40
+    for i, m in outer {
+      for j, n in hole {
+        let d = vertices[m].sub(vertices[n]).length()
+        if d < best && visible(m, n) {
+          best = d
+          a = i
+          b = j
+        }
+      }
+    }
+    guard a >= 0 else { fail("No interior bridge to a trimmed hole") }
+    let start = outer[a]
+    for j in 0..<=hole.length() {
+      outer.insert(a + 1 + j, hole[(b + j) % hole.length()])
+    }
+    outer.insert(a + 2 + hole.length(), start)
+  }
+  outer
+}
+
+///|
+// Constrained ears preserve every existing edge split. Planar decomposition
+// uses exactly the input vertices and introduces no curved approximation.
+fn triangles(
+  vertices : Array[Vec],
+  rings : Array[Array[Int32]],
+  normal : Vec,
+) -> Array[(Int32, Int32, Int32)] raise {
+  let boundary = bridge(vertices, rings, normal)
+  let output = []
+  let mut i = 0
+  let mut rejected = 0
+  while boundary.length() >= 3 {
+    let n = boundary.length()
+    guard rejected < n else { fail("Trimmed face cannot be triangulated") }
+    i = i % n
+    let x = boundary[(i + n - 1) % n]
+    let y = boundary[i]
+    let z = boundary[(i + 1) % n]
+    let a = vertices[x]
+    let b = vertices[y]
+    let c = vertices[z]
+    let tol = 1.0e-12
+    if turn(a, b, c, normal) > tol &&
+      !boundary.any(j => {
+        if j == x || j == y || j == z {
+          return false
+        }
+        let p = vertices[j]
+        turn(a, b, p, normal) >= -tol &&
+        turn(b, c, p, normal) >= -tol &&
+        turn(c, a, p, normal) >= -tol
+      }) {
+      output.push((x, y, z))
+      ignore(boundary.remove(i))
+      rejected = 0
+    } else {
+      rejected += 1
+      i += 1
+    }
+  }
+  output
+}
+
+///|
+fn Curve::divisions(c : Curve, density : Int32) -> Int32 {
+  match c {
+    Line(_, _) => 1
+    Arc(_, _, _, a) =>
+      (a * density.to_double() / (2 * @math.PI) - 1.0e-9).ceil().to_int().max(2)
+    Bezier(_, _, _, _) => density.max(12)
+  }
+}
+
+///|
+/// Sample each edge once. Both adjacent faces consume the same indices.
+pub fn Body::mesh(b : Body, density~ : Int32 = 48) -> @solid.Mesh raise {
+  guard density >= 3 && density <= 512 else {
+    fail("Invalid display resolution")
+  }
+  let vertices = b.vertices.copy()
+  let samples = b.edges.map(e => {
+    let n = e.curve.divisions(density)
+    let row = [e.start]
+    for i in 1..<n {
+      row.push(vertices.length())
+      vertices.push(e.curve.at(i.to_double() / n.to_double()))
+    }
+    row.push(e.end)
+    row
+  })
+  fn path(u : Use) -> Array[Int32] {
+    if u.forward {
+      samples[u.edge]
+    } else {
+      samples[u.edge].rev()
+    }
+  }
+  let faces = []
+  for face in b.faces {
+    match face.surface {
+      Plane(_, n) => {
+        let loops = face.loops.map(wire => {
+          let ring = []
+          for u in wire {
+            let points = path(u)
+            for j in 0..<(points.length() - 1) {
+              ring.push(points[j])
+            }
+          }
+          ring
+        })
+        faces.append(
+          triangles(
+            vertices,
+            loops,
+            if face.positive {
+              n
+            } else {
+              n.scale(-1)
+            },
+          ),
+        )
+      }
+      _ => {
+        guard face.loops is [[a, _, c, _]] else {
+          fail("Unsupported surface mesh trim")
+        }
+        let lo = path(a)
+        let hi = path(c).rev()
+        guard lo.length() == hi.length() else {
+          fail("Mismatched surface rails")
+        }
+        for i in 1..<lo.length() {
+          faces.push((lo[i - 1], lo[i], hi[i]))
+          faces.push((lo[i - 1], hi[i], hi[i - 1]))
+        }
+      }
+    }
+  }
+  let result : @solid.Mesh = { vertices, triangles: faces, }
+  let t = result.topology()
+  guard t.boundary_edges == 0 &&
+    t.nonmanifold_edges == 0 &&
+    t.orientation_errors == 0 else {
+    fail("Nonmanifold derived mesh")
+  }
+  result
+}

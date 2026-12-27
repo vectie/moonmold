@@ -1,0 +1,349 @@
+///|
+// Trim curves in the workplane. Source labels travel with the analytic
+// subintervals and are never inferred from a tessellated contour.
+priv struct Side {
+  curve : Curve
+  sources : Array[String]
+}
+
+///|
+fn Side::reverse(s : Side) -> Side {
+  { ..s, curve: s.curve.reverse(), }
+}
+
+///|
+fn unique(keys : Array[String]) -> Array[String] {
+  let result = []
+  for k in keys {
+    if !result.contains(k) {
+      result.push(k)
+    }
+  }
+  result.sort()
+  result
+}
+
+///|
+fn Curve::angle_at(c : Curve, p : Vec) -> Double {
+  guard c is Arc(o, x, y, span) else { return -1 }
+  let d = p.sub(o)
+  let theta = @math.atan2(d.dot(y) / y.dot(y), d.dot(x) / x.dot(x))
+  (if theta < -1.0e-12 { theta + 2 * @math.PI } else { theta }) / span
+}
+
+///|
+fn Curve::extrema(c : Curve, d : Vec) -> Array[Double] {
+  let result = [0.0, 1.0]
+  fn add(t : Double) {
+    if t > 1.0e-12 && t < 1.0 - 1.0e-12 {
+      result.push(t)
+    }
+  }
+  match c {
+    Line(_, _) => ()
+    Arc(_, x, y, s) => {
+      let angle = @math.atan2(y.dot(d), x.dot(d))
+      for i in -1..<=3 {
+        add((angle + i.to_double() * @math.PI) / s)
+      }
+    }
+    Bezier(a, b, p, q) => {
+      let u = b.sub(a).dot(d)
+      let v = p.sub(b).dot(d)
+      let w = q.sub(p).dot(d)
+      let aa = u - 2 * v + w
+      let bb = v - u
+      if aa.abs() < 1.0e-14 {
+        if bb.abs() > 1.0e-14 {
+          add(-u / (2 * bb))
+        }
+      } else if bb * bb >= aa * u {
+        let h = (bb * bb - aa * u).sqrt()
+        add((-bb + h) / aa)
+        add((-bb - h) / aa)
+      }
+    }
+  }
+  result.sort()
+  result
+}
+
+///|
+// On a monotone interval intersect a line using a bracketed root. The
+// returned parameter always belongs to the authored curve.
+fn Curve::root(
+  c : Curve,
+  a : Double,
+  b : Double,
+  n : Vec,
+  k : Double,
+) -> Double {
+  let x = c.at(a).dot(n)
+  let y = c.at(b).dot(n)
+  if c is Line(_, _) {
+    return a + (k - x) * (b - a) / (y - x)
+  }
+  let mut lo = a
+  let mut hi = b
+  for _ in 0..<56 {
+    let t = (lo + hi) * 0.5
+    if (c.at(t).dot(n) < k) == (x < y) {
+      lo = t
+    } else {
+      hi = t
+    }
+  }
+  (lo + hi) * 0.5
+}
+
+///|
+fn Curve::parameter(c : Curve, p : Vec) -> Double? {
+  let t = match c {
+    Line(a, b) => {
+      let d = b.sub(a)
+      p.sub(a).dot(d) / d.dot(d)
+    }
+    Arc(_, _, _, _) => c.angle_at(p)
+    Bezier(_, _, _, _) => {
+      let d = c.at(1).sub(c.at(0)).unit()
+      let knots = c.extrema(d)
+      let k = d.dot(p)
+      for i in 1..<knots.length() {
+        let a = knots[i - 1]
+        let b = knots[i]
+        if near(c.at(a), p) {
+          return Some(a)
+        }
+        if near(c.at(b), p) {
+          return Some(b)
+        }
+        if (c.at(a).dot(d) - k) * (c.at(b).dot(d) - k) < 0 {
+          let t = c.root(a, b, d, k)
+          if near(c.at(t), p) {
+            return Some(t)
+          }
+        }
+      }
+      return None
+    }
+  }
+  let bounded = t.clamp(min=0, max=1)
+  if near(c.at(bounded), p) {
+    Some(bounded)
+  } else {
+    None
+  }
+}
+
+///|
+fn inside(sides : Array[Side], p : Vec) -> Bool {
+  let mut odd = false
+  for side in sides {
+    let c = side.curve
+    let ts = match c {
+      Line(_, _) => [0.0, 1.0]
+      _ => c.extrema(v(0, 1, 0))
+    }
+    for i in 1..<ts.length() {
+      let a = ts[i - 1]
+      let b = ts[i]
+      let left = c.at(a)
+      let right = c.at(b)
+      if (left.y > p.y) == (right.y > p.y) {
+        continue
+      }
+      if left.x.max(right.x) < p.x && c is Line(_, _) {
+        continue
+      }
+      let t = c.root(a, b, v(0, 1, 0), p.y)
+      if c.at(t).x > p.x {
+        odd = !odd
+      }
+    }
+  }
+  odd
+}
+
+///|
+fn crossings(a : Curve, b : Curve, emit : (Vec) -> Unit) -> Unit raise {
+  for p in [a.at(0), a.at(1), b.at(0), b.at(1)] {
+    if a.parameter(p) is Some(_) && b.parameter(p) is Some(_) {
+      emit(p)
+    }
+  }
+  if a.same(b) || a.same(b.reverse()) {
+    return
+  }
+  fn hit(p : Vec) {
+    if b.parameter(p) is Some(_) && a.parameter(p) is Some(_) {
+      emit(p)
+    }
+  }
+  match (a, b) {
+    (Line(p, q), other) | (other, Line(p, q)) => {
+      let d = q.sub(p)
+      let normal = v(-d.y, d.x, 0).unit()
+      let k = normal.dot(p)
+      let knots = other.extrema(normal)
+      for i in 1..<knots.length() {
+        let l = knots[i - 1]
+        let h = knots[i]
+        let u = other.at(l).dot(normal) - k
+        let w = other.at(h).dot(normal) - k
+        if u.abs() <= EPS {
+          hit(other.at(l))
+        }
+        if u * w < 0 {
+          hit(other.at(other.root(l, h, normal, k)))
+        }
+      }
+    }
+    (Arc(p, x, _, _), Arc(q, y, _, _)) => {
+      let d = q.sub(p)
+      let len = d.length()
+      if len <= EPS {
+        return
+      }
+      let u = d.unit()
+      let t = (x.dot(x) - y.dot(y) + len * len) / (2 * len)
+      let sq = x.dot(x) - t * t
+      if sq >= 0 {
+        let m = p.add(u.scale(t))
+        let offset = v(-u.y, u.x, 0).scale(sq.sqrt())
+        hit(m.add(offset))
+        hit(m.sub(offset))
+      }
+    }
+    _ => {
+      // Subdivide parameter intervals by analytic bounding boxes. A hit
+      // is retained only after both curves agree at modelling tolerance.
+      fn bounds(c : Curve) -> (Double, Double, Double, Double) {
+        let mut x0 = 1.0e40
+        let mut y0 = 1.0e40
+        let mut x1 = -1.0e40
+        let mut y1 = -1.0e40
+        for t in c.extrema(v(1, 0, 0)) + c.extrema(v(0, 1, 0)) {
+          let p = c.at(t)
+          x0 = x0.min(p.x)
+          y0 = y0.min(p.y)
+          x1 = x1.max(p.x)
+          y1 = y1.max(p.y)
+        }
+        (x0, y0, x1, y1)
+      }
+      let mut remaining = 12000
+      fn visit(u : Curve, w : Curve) -> Unit raise {
+        remaining -= 1
+        guard remaining > 0 else { fail("Unresolved coincident spline trims") }
+        let (x, y, r, s) = bounds(u)
+        let (i, j, k, l) = bounds(w)
+        if x > k || i > r || y > l || j > s {
+          return
+        }
+        let left = (r - x).max(s - y)
+        let right = (k - i).max(l - j)
+        if left.max(right) < EPS / 16 {
+          hit(u.at(0.5))
+          return
+        }
+        if left >= right {
+          visit(u.trim(0, 0.5), w)
+          visit(u.trim(0.5, 1), w)
+        } else {
+          visit(u, w.trim(0, 0.5))
+          visit(u, w.trim(0.5, 1))
+        }
+      }
+      visit(a, b)
+    }
+  }
+}
+
+///|
+fn Curve::pieces(c : Curve, params : Array[Double]) -> Array[Curve] {
+  params.sort()
+  let parts = []
+  let mut a = 0.0
+  for b in params {
+    if near(c.at(a), c.at(b)) || near(c.at(b), c.at(1)) {
+      continue
+    }
+    parts.push(c.trim(a, b))
+    a = b
+  }
+  parts.push(if a == 0 { c } else { c.trim(a, 1) })
+  parts
+}
+
+///|
+fn split_at(sides : Array[Side], points : Array[Vec]) -> Array[Side] {
+  let result = []
+  for side in sides {
+    let ts = []
+    for p in points {
+      if side.curve.parameter(p) is Some(t) {
+        ts.push(t)
+      }
+    }
+    for c in side.curve.pieces(ts) {
+      result.push({ ..side, curve: c, })
+    }
+  }
+  result
+}
+
+///|
+pub(all) enum Boolean {
+  Join
+  Cut
+  Common
+}
+
+///|
+fn Boolean::select(op : Boolean, a : Bool, b : Bool) -> Bool {
+  match op {
+    Join => a || b
+    Cut => a && !b
+    Common => a && b
+  }
+}
+
+///|
+// After splitting, a coincident span has a well-defined material side.
+// Evaluate the Boolean truth table on both sides without offset probes.
+fn overlay(a : Array[Side], b : Array[Side], op : Boolean) -> Array[Side] {
+  let result = []
+  fn collect(left : Array[Side], right : Array[Side], swap : Bool) {
+    for s in left {
+      let c = s.curve
+      let mid = c.at(0.5)
+      let mut owners = s.sources
+      let mut at = inside(right, mid)
+      let mut away = at
+      for t in right {
+        if !near(mid, t.curve.at(0.5)) {
+          continue
+        }
+        let forward = c.same(t.curve)
+        if !forward && !c.same(t.curve.reverse()) {
+          continue
+        }
+        at = forward
+        away = !forward
+        owners = unique(s.sources + t.sources)
+        break
+      }
+      if swap && at != away {
+        continue
+      }
+      let l = if swap { op.select(at, true) } else { op.select(true, at) }
+      let r = if swap { op.select(away, false) } else { op.select(false, away) }
+      if l != r {
+        result.push({ sources: owners, curve: if l { c } else { c.reverse() }, })
+      }
+    }
+  }
+  collect(a, b, false)
+  collect(b, a, true)
+  result
+}
