@@ -2,6 +2,12 @@
 
 ## Exact geometry
 
+- A failure to bridge a hole on a STEP import can come from the UV
+  chart of a periodic wall. Inspect the support and the full rings
+  first. For the AP203 plug, two independent circular rims used
+  different start angles. Sorting planar loops had no effect. Keep a
+  full circle's existing start if a second edge fixes its seam vertex.
+
 - Test the output of a second STEP writer. A local round trip
   misses closed plane p-curves used by Open CASCADE for bounded
   conics. Preserve the distinction between a closed support and a

@@ -1,6 +1,6 @@
 ///|
 test "a bounded arc can use part of a closed plane p-curve with exterior knots" {
-  let db : Exchange = { rows: Map([]), scale: 1, }
+  let db : Exchange = { rows: Map([]), scale: 1, radians: 1, }
   let controls : Array[Field] = []
   let weights : Array[Field] = []
   for

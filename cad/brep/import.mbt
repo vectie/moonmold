@@ -82,11 +82,35 @@ pub fn sew(faces : Array[InputFace]) -> Part raise {
       positive: f.positive,
       loops: f.loops,
     }
+    // A full periodic wall may also arrive with two independent rims
+    // and no explicit seam. Pair opposite arc uses by radial direction.
+    let mut walls = f.loops
+    if f.surface is (Cylinder(frame, _) | Cone(frame, _, _)) &&
+      f.loops is [[a, b], [x, y]] &&
+      [a, b, x, y].all(c => c is Arc(_, _, _, t) && (t - @math.PI).abs() < EPS) {
+      fn radial(p : Vec) -> Vec {
+        let q = frame.inverse().point(p)
+        v(q.x, q.y, 0).unit()
+      }
+      let (d, e) = if near(radial(a.at(0)), radial(x.at(0))) {
+        (x, y)
+      } else {
+        (y, x)
+      }
+      for t in [0.0, 0.5, 1.0] {
+        guard near(radial(a.at(t)), radial(e.at(1 - t))) &&
+          near(radial(b.at(t)), radial(d.at(1 - t))) else {
+          fail("Unaligned STEP ring seams")
+        }
+      }
+      let seam = Curve::Line(e.at(1), a.at(0))
+      walls = [[seam, a, b, seam.reverse(), d, e]]
+    }
     // Periodic walls often repeat one seam in opposite directions.
     // Sew two charts along it and the opposite generator. Each cap
     // already has two corresponding semicircles.
     if f.surface is (Cylinder(_, _) | Cone(_, _, _)) &&
-      f.loops is [w] &&
+      walls is [w] &&
       w.length() == 6 &&
       w.search_by(c => c is Line(_, _)) is Some(k) {
       let a = w[(k + 1) % 6]

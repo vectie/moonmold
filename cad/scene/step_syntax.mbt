@@ -19,6 +19,7 @@ priv struct Reader {
 priv struct Exchange {
   rows : Map[Int32, Array[(String, Array[Field])]]
   mut scale : Double
+  mut radians : Double
 }
 
 ///|
@@ -153,7 +154,7 @@ fn read_exchange(text : String) -> Exchange raise {
   guard r.take(59) && r.word() == "DATA" && r.take(59) else {
     fail("Missing STEP data")
   }
-  let db : Exchange = { rows: Map([]), scale: 1, }
+  let db : Exchange = { rows: Map([]), scale: 1, radians: 1, }
   while r.take(35) {
     let id = r.id()
     guard !db.rows.contains(id) && db.rows.length() < 200000 else {

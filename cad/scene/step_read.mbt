@@ -4,7 +4,11 @@ fn flip_wire(path : Array[@brep.Curve]) -> Array[@brep.Curve] {
 }
 
 ///|
-fn Exchange::wire(db : Exchange, link : Field) -> Array[@brep.Curve] raise {
+fn Exchange::wire(
+  db : Exchange,
+  link : Field,
+  anchored : Map[Int32, Bool],
+) -> Array[@brep.Curve] raise {
   match db.record(link) {
     ("POLY_LOOP", [_, Group(points)]) if points.length() >= 3 => {
       let ps = points.map(p => db.point(p))
@@ -31,6 +35,18 @@ fn Exchange::wire(db : Exchange, link : Field) -> Array[@brep.Curve] raise {
           c.reverse()
         }
         if directed is Arc(o, x, y, t) && t == 2 * @math.PI {
+          // Independently closed circular rims can start at arbitrary
+          // angles. Give both uses a common meridian, unless another
+          // edge of either wire already fixes the seam vertex.
+          let (x, y) = if !anchored.contains(edge.id()) &&
+            (x.length() - y.length()).abs() < 1.0e-10 {
+            let n = x.unit().cross(y.unit()).unit()
+            let hint = if n.x.abs() < 0.8 { v(1, 0, 0) } else { v(0, 1, 0) }
+            let u = n.cross(hint).unit().scale(x.length())
+            (u, n.cross(u))
+          } else {
+            (x, y)
+          }
           out.push(Arc(o, x, y, @math.PI))
           out.push(Arc(o, x.scale(-1), y.scale(-1), @math.PI))
         } else {
@@ -48,6 +64,7 @@ fn Exchange::face(
   db : Exchange,
   link : Field,
   flip : Bool,
+  anchored : Map[Int32, Bool],
 ) -> @brep.InputFace raise {
   let (name, args) = db.record(link)
   guard name is ("ADVANCED_FACE" | "FACE_SURFACE" | "FACE") &&
@@ -62,7 +79,7 @@ fn Exchange::face(
     guard kind is ("FACE_OUTER_BOUND" | "FACE_BOUND") && fields is [_, w, sense] else {
       fail("Invalid STEP face bound")
     }
-    let wire = db.wire(w)
+    let wire = db.wire(w, anchored)
     let path = if sense.yes() != flip { wire } else { flip_wire(wire) }
     if kind == "FACE_OUTER_BOUND" {
       guard !outer else { fail("Duplicate outer bound") }
@@ -95,7 +112,23 @@ fn Exchange::shell(
     faces.length() <= 4096 else {
     fail("Expected a closed STEP shell")
   }
-  faces.map(f => db.face(f, flip))
+  let anchored = Map([])
+  for f in faces {
+    if db.record(f).1 is [_, Group(bounds), ..] {
+      for b in bounds {
+        if db.record(b).1 is [_, w, _] &&
+          db.record(w) is ("EDGE_LOOP", [_, Group(edges)]) &&
+          edges.length() > 1 {
+          for e in edges {
+            if db.args(e, "ORIENTED_EDGE") is [_, _, _, edge, _] {
+              anchored[edge.id()] = true
+            }
+          }
+        }
+      }
+    }
+  }
+  faces.map(f => db.face(f, flip, anchored))
 }
 
 ///|

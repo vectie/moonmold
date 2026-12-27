@@ -27,7 +27,13 @@ fn Exchange::check_plane_curves(
   link : Field,
   c : @brep.Curve,
 ) -> Unit raise {
-  guard db.curve_record(link) is ("SURFACE_CURVE", [_, _, Group(items), _]) else {
+  guard db.curve_record(link)
+    is (
+      "SURFACE_CURVE"
+      | "SEAM_CURVE"
+      | "INTERSECTION_CURVE",
+      [_, _, Group(items), _],
+    ) else {
     return
   }
   for item in items {

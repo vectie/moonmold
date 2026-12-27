@@ -39,6 +39,25 @@ distinguishes an engine operation from a browser control. Apply the
 same distinction here. Rank the next work by the cost of a wrong
 result, the frequency of a revision and the difficulty of recovery.
 
+Three differences guide that ordering.
+
+- The port's [rebuild comparison](https://github.com/bobzhang/solidcraft.mbt#readme)
+  checks hundreds of designs against a separate application, including
+  topology counts. Our sixteen-scene exchange set and three external
+  AP203 inputs address narrower questions. Add independent multi-step
+  revisions, including failures, before drawing a general conclusion
+  from successful transfers.
+- The port describes named features such as snap fits, grooves, joints
+  and living hinges. A user can approximate some shapes by cuts in
+  MoonMold. The missing capability is to edit, for example, a catch
+  and its mating clearance together after the housing changes.
+  Prioritize these operations by observed use of their underlying
+  sketches, sweeps, offsets and cuts.
+- The port reports some cases where a lost face is looked up by
+  position or an unnamed dimension by size. In MoonMold, keep a
+  deleted opening explicit and ask for a new reference. The grip
+  revision below exercises this distinction.
+
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
 | 1 | Preserve a valid solid on edit. The grip, arch, clipped crown, sewn sector and returning sweep reopen in a second kernel. | Check local folds inside one fitted span, retrim overlapping curved offsets and handle two folded charts. Include a close but disjoint control. |
@@ -470,6 +489,35 @@ a broken seam. A closed 3D edge still requires separate handling.
 This experiment varies the writer on known shapes. It does not
 measure success on unrelated designs.
 
+### Third-party AP203 inputs
+
+Use the [STEP Tools AP203 samples](https://downloads.steptools.com/docs/stpfiles/ap203/index.html).
+Import the original files without changing their headers. Run
+`exchange` on each resulting `model.scene.json`. Transfer both the
+original and the regenerated STEP through Open CASCADE 7.4.
+
+| Input | Objects | MoonMold volume mm³ | Open CASCADE input mm³ | Open CASCADE output mm³ |
+| --- | ---: | ---: | ---: | ---: |
+| [block.stp](https://downloads.steptools.com/docs/stpfiles/ap203/block.stp) | 1 | 60 | 60 | 60 |
+| [4pinplug.stp](https://downloads.steptools.com/docs/stpfiles/ap203/4pinplug.stp) | 7 | 1.01121918128 | 1.01121918132 | 1.01121918128 |
+| [boeing_part_simple.stp](https://downloads.steptools.com/docs/stpfiles/ap203/boeing_part_simple.stp) | 1 | 251.34897806121 | 251.34897806122 | 251.34897806122 |
+
+All six reads passed the independent validity check. For the plug,
+the original has seven transfer roots. The regenerated scene groups
+the seven objects under one root. These tests check geometry and
+object counts. They do not require identical product trees.
+
+- Follow the declared plane-angle conversion to radians independently
+  of length. Verify the cone slope using a synthetic 45° half angle.
+  For an `INTERSECTION_CURVE` resolve its space curve and check the
+  bounded edge against its vertices and incident faces.
+- A full cylinder or cone can have two separate circular bounds.
+  If a full circle has no adjacent edge constraining its start,
+  choose a common meridian for both uses. Preserve explicit seam
+  vertices. Pair opposing semicircles in radial coordinates and sew
+  the two charts along generators. Do not send the disconnected rims
+  to a planar hole triangulator.
+
 ### Remaining exchange limits
 
 The p-curve check is sampled. Curved supports, general periodic splines
@@ -584,6 +632,12 @@ fails to resolve. Keep a section fraction of 0.5. For B change X on the
 third spine pole from 24 to 21 mm and wall thickness from 1.5 to 1.8 mm.
 Reuse the same detail pick. Run `exchange`, `import-step` and `drawings`
 for each revision.
+
+Use `history` first from the solid grip to A and then from A to B.
+The first transition deletes the two end faces and generates twelve
+faces, including the new detail reference. The second maps all 16
+faces, 32 edges and 16 vertices one to one. Four edges and four
+vertices are unchanged. The detail face is modified in place.
 
 | Revision | Overall X mm | Native volume mm³ | STEP reopened mm³ | Open CASCADE mm³ |
 | --- | ---: | ---: | ---: | ---: |

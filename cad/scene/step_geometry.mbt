@@ -33,8 +33,38 @@ fn Exchange::unit_scale(
 }
 
 ///|
+fn Exchange::angle_scale(
+  db : Exchange,
+  id : Int32,
+  depth : Int32,
+) -> Double raise {
+  guard depth < 4 &&
+    db.rows.get(id) is Some(parts) &&
+    parts.any(p => p.0 == "PLANE_ANGLE_UNIT") else {
+    fail("Invalid STEP angle unit")
+  }
+  for (kind, args) in parts {
+    match (kind, args) {
+      ("SI_UNIT", [Atom("$"), Atom(".RADIAN.")]) => return 1.0
+      ("CONVERSION_BASED_UNIT", [_, measure]) => {
+        let (k, values) = db.record(measure)
+        guard k is ("PLANE_ANGLE_MEASURE_WITH_UNIT" | "MEASURE_WITH_UNIT") &&
+          values is [Typed("PLANE_ANGLE_MEASURE", [ratio]), Ref(base)] &&
+          ratio.real() > 0 else {
+          fail("Invalid STEP angle conversion")
+        }
+        return ratio.real() * db.angle_scale(base, depth + 1)
+      }
+      _ => ()
+    }
+  }
+  fail("Unsupported STEP angle unit")
+}
+
+///|
 fn Exchange::units(db : Exchange) -> Unit raise {
   let mut mm = 0.0
+  let mut radians = 0.0
   for _, rows in db.rows {
     for (name, args) in rows {
       if name == "GLOBAL_UNIT_ASSIGNED_CONTEXT" && args is [Group(units)] {
@@ -49,9 +79,12 @@ fn Exchange::units(db : Exchange) -> Unit raise {
             }
             mm = factor
           }
-          if parts.any(p => p.0 == "PLANE_ANGLE_UNIT") &&
-            !parts.any(p => p is ("SI_UNIT", [Atom("$"), Atom(".RADIAN.")])) {
-            fail("Expected STEP angles in radians")
+          if parts.any(p => p.0 == "PLANE_ANGLE_UNIT") {
+            let a = db.angle_scale(u.id(), 0)
+            guard a.is_finite() && a > 0 && (radians == 0 || radians == a) else {
+              fail("Mixed STEP angle units")
+            }
+            radians = a
           }
         }
       }
@@ -59,6 +92,7 @@ fn Exchange::units(db : Exchange) -> Unit raise {
   }
   guard mm > 0 else { fail("Missing STEP length unit") }
   db.scale = mm
+  db.radians = if radians == 0 { 1 } else { radians }
 }
 
 ///|
@@ -134,7 +168,7 @@ fn Exchange::support(db : Exchange, link : Field) -> @brep.Surface raise {
     ("CYLINDRICAL_SURFACE", [_, p, r]) =>
       Cylinder(db.frame(p), r.real() * db.scale)
     ("CONICAL_SURFACE", [_, p, r, a]) =>
-      Cone(db.frame(p), r.real() * db.scale, @math.tan(a.real()))
+      Cone(db.frame(p), r.real() * db.scale, @math.tan(a.real() * db.radians))
     ("SPHERICAL_SURFACE", [_, p, r]) => Sphere(db.frame(p), r.real() * db.scale)
     ("TOROIDAL_SURFACE", [_, p, r, s]) =>
       Torus(db.frame(p), r.real() * db.scale, s.real() * db.scale)
@@ -153,7 +187,7 @@ fn Exchange::curve(
   b : @solid.Vec,
 ) -> @brep.Curve raise {
   let basis = match db.curve_record(link) {
-    ("SURFACE_CURVE", [_, c, _, _]) | ("SEAM_CURVE", [_, c, _, _]) => c
+    ("SURFACE_CURVE" | "SEAM_CURVE" | "INTERSECTION_CURVE", [_, c, _, _]) => c
     _ => link
   }
   let c : @brep.Curve = match db.curve_record(basis) {
