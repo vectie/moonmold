@@ -8,6 +8,7 @@ async fn check_geometry(
   check_guided_loft(page, root, url, small, spatial=true)
   check_guided_loft(page, root, url, small, spatial=false)
   check_ridge(page, root, url, small)
+  check_contact(page, root, url, small)
   wait(() => call(page, "goto", [v(url)])) |> ignore
   let studio = locate(page, "dialog.design:not(.ft)")
   let edit = locate(page, "dialog.geo")
@@ -705,6 +706,90 @@ async fn check_guided_loft(
     choose(studio, "Review file", "model.scene.json")
     ignore(
       download(page, studio, "Download file", prefix + "-linked.scene.json"),
+    )
+  }
+}
+
+///|
+async fn check_contact(
+  page : V,
+  root : String,
+  url : String,
+  small : Bool,
+) -> Unit {
+  wait(() => call(page, "goto", [v(url)])) |> ignore
+  let studio = locate(page, "dialog.design:not(.ft)")
+  let edit = locate(page, "dialog.geo")
+  let input = locate(page, "#layout-file")
+  wait(() => {
+    call(input, "setInputFiles", [v("fixtures/geometry/contact.design.json")])
+  })
+  |> ignore
+  wait(() => call(locate(studio, "[data-instance=i1]"), "click", [])) |> ignore
+  click(studio, if small { "编辑轮廓" } else { "Edit profile" })
+  let check = if small {
+    "检查曲面接触"
+  } else {
+    "Inspect surface contact"
+  }
+  let path = root + (if small { "/contact-touch" } else { "/contact" })
+  click(edit, check)
+  ready(locate(edit, ".grid-contact:has-text('24, 15, 10')"))
+  shot(page, path + "-point")
+  fill(edit, "X2 Y2", "0")
+  click(edit, check)
+  ready(
+    locate(
+      edit,
+      if small {
+        ".grid-contact:has-text('请先修复曲线网格')"
+      } else {
+        ".grid-contact:has-text('Refresh the network')"
+      },
+    ),
+  )
+  fill(edit, "X2 Y2", "9.5")
+  assert_true(
+    @host.number(
+      wait(() => call(locate(edit, ".grid-contact:empty"), "count", [])),
+    ) ==
+    1,
+  )
+  click(edit, check)
+  ready(
+    locate(
+      edit,
+      if small {
+        ".grid-contact:has-text('交线边数 2')"
+      } else {
+        ".grid-contact:has-text('Intersection edges 2')"
+      },
+    ),
+  )
+  shot(page, path + "-loop")
+  fill(edit, "X2 Y2", "10.5")
+  click(edit, check)
+  ready(
+    locate(
+      edit,
+      if small {
+        ".grid-contact:has-text('曲面未接触')"
+      } else {
+        ".grid-contact:has-text('No surface contact')"
+      },
+    ),
+  )
+  fill(edit, "X2 Y2", "10")
+  click(edit, check)
+  ready(locate(edit, ".grid-contact:has-text('24, 15, 10')"))
+  click(edit, if small { "预览实体" } else { "Preview solid" })
+  click(studio, if small { "应用修订" } else { "Apply revision" })
+  if !small {
+    click(studio, "Model")
+    choose(studio, "Review file", "scene-manifest.json")
+    let result = download(page, studio, "Download file", path + ".report.json")
+    assert_true(
+      (scalar(get(result, "objects.0"), "volume_mm3") - 13320).abs() < 1.0e-6,
     )
   }
 }

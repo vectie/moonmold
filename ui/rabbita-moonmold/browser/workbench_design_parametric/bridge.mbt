@@ -225,6 +225,20 @@ fn message(e : Error) -> String {
     s
   }
   let zh = match s {
+    "Sheets need a shared regular projection and distinct supports" =>
+      "请选择投影一致、互不重合的曲面"
+    "Point contact would pinch the cut to zero thickness" =>
+      "点接触使切除后的厚度为零，请调整交点高度"
+    "Refresh the network before inspection" =>
+      "请先修复曲线网格，再检查接触"
+    "Select two untrimmed network pads" =>
+      "请选择两个未裁剪的曲线网格凸台"
+    "Unresolved separation at a stationary point"
+    | "Ambiguous neighbouring sheet contacts"
+    | "Unresolved spline cell or tangency"
+    | "Singular spline intersection"
+    | "Coincident or singular spline cell" =>
+      "无法确定曲面接触类型，请调整交点高度"
     "Select two opposite edges of the same face" =>
       "请选择同一曲面的两条对边"
     "Matching would detach a neighbouring spline face" =>

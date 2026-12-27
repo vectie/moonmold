@@ -121,7 +121,10 @@ pub fn Body::seam_report(
 // Bound all derivative directions, including multi-span rational charts.
 // A B-spline derivative is a positive combination of adjacent row
 // differences after homogeneous subdivision in the transverse variable.
-fn seam_directions(s : @nurbs.Surface) -> Directions raise {
+fn chart_directions(s : @nurbs.Surface) -> Directions raise {
+  if s.net[0].length() == s.v.degree + 1 {
+    return directions(s.net)
+  }
   let rows = s.net.map(row => @nurbs.curve(s.v, row).spans(0, 1))
   let rays = []
   let mut mean = v(0, 0, 0)
@@ -145,10 +148,10 @@ fn check_seam_pair(
     fail("Matching would detach a neighbouring spline face")
   }
   guard common_projection(
-    seam_directions(x),
-    seam_directions(x.transpose()),
-    seam_directions(y),
-    seam_directions(y.transpose()),
+    chart_directions(x),
+    chart_directions(x.transpose()),
+    chart_directions(y),
+    chart_directions(y.transpose()),
   ) else {
     fail("Seam may fold. Reduce the tangent scale")
   }

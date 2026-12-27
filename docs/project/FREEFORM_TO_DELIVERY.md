@@ -49,7 +49,7 @@ observations refer to the paths exercised in this repository.
 | --- | --- | --- | --- |
 | Change only the middle contour | Surface Loft can use lines from separate sketches. The page omits rails and centrelines. | Guided loft accepts independent outlines or previous sketch references, seam choices and draggable guide points. Path loft carries these sections around a spline with twist. | Allow independently oriented planes and references to neighbouring edges. |
 | Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#L474) is available on the page. | Workbench and AI can match a shared boundary or blend a panel into both neighbours. Inspect gap, angle and curvature before and after. | Select separate open sheets in the workbench. Preserve non-isoparametric trims and solve at shared corners. |
-| Change a crossing height | Surface from Net is marked engine-only. | A rectangular pad supports dragging the centre crossing and revising any of nine heights numerically. | Preserve direct editing as the network grows. Verify both interpolated curves after an edit. |
+| Change a crossing height | Surface from Net is marked engine-only. | Drag the centre crossing or revise any of nine heights numerically. Inspect points and curves of contact with another network before trimming. | Preserve direct editing as the network grows. Show which contacts survive a trim. |
 | Switch part sizes | The [configuration table](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L420-L429) is available in the browser. | Typed configuration rows run natively. A failed row identifies its producer. | Use the same row selection for the preview, assembly, bill of materials and drawings. |
 
 Three other differences guide the ordering.
@@ -75,7 +75,7 @@ Three other differences guide the ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. Paired checks cover local folds, crossing walls, cap penetration, folded projections, an isolated near-tangent loop and two curved wings meeting a third face. | Distinguish isolated tangency from a crossing between two curved sheets. Check a disappearing branch under a parameter edit and reject unresolved topology. |
+| 1 | Preserve a valid solid on edit. Paired checks cover folds, wall and cap penetration, two wings meeting a third face and a loop shrinking to a point between two curved sheets. | Follow a contact across the trim of a partially overlapping pair with independent charts. Classify it on both faces and rebuild the retained region. |
 | 2 | Keep design intent editable. Linked profiles follow a path. Both ends of a transition can retain G2 through a change of slope. | Attach the transition to a trimmed edge on a housing. Revise the parent cut, then verify the new trim and both joins. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
@@ -805,8 +805,8 @@ separately from the circular reference case above.
 3. **Revise.** The [regression](../../cad/scene/grazing_wbtest.mbt)
    reduces h by factors of ten from 0.2 to 0.0000002 mm.
    Each solid has seven faces with the cap bounded by two traces.
-   At zero the kernel reports unresolved tangency. At −0.002 mm
-   the uncut roof has six faces. Repeating +0.002 mm reproduces
+   At zero and −0.002 mm the uncut roof has six faces.
+   Repeating +0.002 mm reproduces
    the earlier body and byte-identical STEP.
 4. **Measure independently.** Sample every exported cubic span
    at 129 parameters. On the smallest loop, maximum radial error
@@ -814,8 +814,8 @@ separately from the circular reference case above.
    from 10 to 29 spans. The largest three loops retained their
    span counts. All eight distinct accepted solids passed Open
    CASCADE 7.4 inspection. Both STEP readback paths gave closed
-   meshes with consistent orientation. Isolated point contact
-   still requires classification before it can be edited.
+   meshes with consistent orientation. The subsequent two-sheet
+   trial below includes point contact in the exchange checks.
 
 ### Touching an internal subdivision line
 
@@ -834,15 +834,105 @@ Leave outer boundaries, higher degrees and ambiguous corners on
 the existing path. Test horizontal and vertical contacts in both
 directions. This criterion is specific to quadratic edges.
 
-The revision sweep used twelve peak positions, with nine settings
+The original sweep, before isolated contact classification,
+used twelve peak positions, with nine settings
 per position. Each run decreased h from 0.02 to 0.0000002 mm by
 factors of ten, then tried 0, −0.002 and +0.002. The 108 requests
 produced 88 solids, eleven point-contact refusals and nine refusals
 of stock crossing the datum. The latter all used (6.918,5.776).
-Every valid series restored its earlier STEP bytes. Maximum absolute
+Replaying all 108 with point classification produced 99 solids,
+including eleven six-face results at zero. The same nine invalid
+inputs still failed at the roof. Every valid series restored its
+earlier STEP bytes. Maximum absolute
 volume and sampled radius differences were below 8.36 × 10⁻¹⁰ mm³
 and 9.96 × 10⁻⁸ mm respectively. This is a parameter sweep of one
 surface family. It does not estimate the failure rate on other parts.
+
+### From a closed loop to one point
+
+1. **Specify the edit.** On a 10 × 8 mm rectangle set X = x − 4.75,
+   Y = y − 3.25 and Q = X² + 0.6 XY + 1.25 Y². Two roofs have heights
+   A = 7 + 0.018 XY − 0.045 Q and B = 7 + 0.018 XY + 0.035 Q − h.
+   Compare the [loop](../../fixtures/kernel/contact-loop.scene.json)
+   at h = 0.02 with the [point](../../fixtures/kernel/contact-point.scene.json)
+   at h = 0. Multiply A's weights by 1.5ⁱ × 0.75ʲ to change both
+   parameter speeds while preserving the physical surfaces.
+2. **Compare supports.** [Find a common projection](../../cad/brep/sheet_contact.mbt)
+   across swaps, reversals, degrees and knot vectors. Bound the
+   projected determinant using both control direction sets. For
+   separable monotone rational speeds over the same parallelogram,
+   [compose](../../cad/brep/parallel_chart.mbt) a polynomial chart
+   with X/W using the Bernstein products C(m,j) Xʲ (W−X)ᵐ⁻ʲ on
+   each axis. This extra case requires single spans. Keep both
+   original supports on the result.
+3. **Separate point and curve events.** For a positive denominator,
+   use the signed gap numerator H. At a stationary zero its Hessian
+   has the contact type of the gap. Bound signed Huu and Hvv from
+   below and |Huv| from above on a cell. Require strict definiteness
+   before accepting an interior stationary point found by Newton.
+   Check both normals and a positional residual ≤ 10⁻¹⁴ mm.
+   [Subdivide uncertain cells](../../cad/brep/section_cells.mbt).
+   Merge duplicate witnesses at subdivisions. Preserve independent
+   branches. A point contributes no trim edge. Reject a cut that
+   would leave a zero-thickness pinch.
+4. **Measure.** For h > 0 the loop satisfies Q = h/0.08. The volume
+   between the roofs inside it is L = πh²/(0.16√1.16) mm³.
+   Otherwise L = 0. Expected common and union volumes are
+   503.10875 − L and 604.72875 − 80h + L. Reduce h by decades to
+   0.0000002, then use 0, −0.002 and 0.02. Run common in both
+   orders and union, plus one lens cut and the reverse cut at zero.
+   Each restored STEP file was byte-identical to its initial export.
+   Open CASCADE 7.4 validated 28 solids. The pinched cut failed as
+   intended. Both direct and AP214 rewrite readbacks had zero open,
+   nonmanifold or misoriented mesh edges. Maximum volume difference
+   from the formula was below 3.09 × 10⁻¹⁰ mm³ on readback and
+   5.64 × 10⁻⁹ mm³ in the independent reader. At 129 samples per
+   cubic span, projecting along ∇Q to the analytic ellipse and
+   evaluating its height gave distances below 9.65 × 10⁻⁸ mm.
+   These are sampled measurements for this family.
+5. **Edit in context.** Open the [two network pads](../../fixtures/geometry/contact.design.json),
+   edit the second profile and inspect surface contact before trimming.
+   Change X2 Y2 from 10 to 9.5, then 10.5 and back to 10 mm.
+   Check the contact at (24, 15, 10), two edges forming one loop,
+   separation and the restored point. The natural cubic through
+   heights 0, 1, 0 has mean 5/8. The restored solid has volume
+   48 × 30 × (8 + 2 × 5/8) = 13,320 mm³.
+
+The [revision tests](../../cad/scene/contact_revision_wbtest.mbt)
+also rotate the supports and refine knots. The [event tests](../../cad/brep/sheet_contact_wbtest.mbt)
+retain a separate crossing line during loop collapse. Boundary
+tangency, coincident regions, saddle nodes and singular contact
+curves remain outside this isolated-point classification.
+
+**Two simultaneous contacts.** Use the same rectangle and the mean
+height 7 + 0.012(x−5)(y−4). Add and subtract half the signed gap
+`h − 0.0032((x−2.5)(x−7.5))² − 0.08(y−4)²`. Test common in both
+orders, union and the second roof minus the first. At h = 0.2 mm
+one closed trim has two edges. At 0.125 the branches meet at a
+saddle. All four requests stop there. At 0.12, 0.03 and 0.00002
+two loops bound independent regions. At zero both collapse to
+points and the cut would pinch. At −0.002 the sheets separate.
+Restoring 0.03 reproduced all four STEP files byte for byte.
+Open CASCADE validated the 27 accepted results. For an independent
+volume calculation let r(x) be the gap at y = 4. The integral of
+the positive part of the gap in y is 4 max(r,0)^(3/2)/(3√0.08).
+Using 200,000 midpoint intervals in x, native and independent reader
+volumes agreed with the calculation within 9.19 × 10⁻⁹ mm³. The
+54 direct and rewritten STEP readbacks agreed within 9.20 × 10⁻⁹
+mm³. All meshes had zero boundary, nonmanifold and misoriented edges.
+
+The [existing weighted roof cut](../../fixtures/kernel/trimmed-pair.scene.json)
+now uses the common chart. Its two trace edges meet at different
+vertices on the same loop. The fit uses 544 cubic spans, down from
+565. With 129 samples per span the maximum height residual on each
+surface went from 3.72 × 10⁻⁹ and 2.68 × 10⁻¹⁰ mm to 3.58 × 10⁻⁹
+and 1.81 × 10⁻¹⁰ mm. For an independent volume check use
+W = 1 − 0.8u(1−u), x = (6u+4u²)/W and c = 21.6u(1−u)/W.
+Integrate the positive part of −cv² + (c−0.096x)v − 0.5 in v,
+then integrate against 8 dx. Midpoint sums with 100,000 and
+1,000,000 u intervals agree at 20.01563585444 mm³. Native and
+Open CASCADE volumes differ from this by less than 1.6 × 10⁻⁸ mm³.
+The other 20 previous kernel scenes retained their STEP bytes.
 
 ### Surface contacts
 
@@ -859,9 +949,9 @@ isocurve alongside the original trim events. Clip to each child and
 both authored domains. Rejoin the two pieces incident on an internal
 seam to avoid introducing selectable edges at a numerical split.
 An unresolved split at depth eight or an ambiguous join stops the
-operation. The tests cover transverse sections. Grazing, coincident
-and singular contacts, and complete detection of isolated loops
-remain open.
+operation. The tests cover transverse sections. Beyond the shared
+projection above, grazing and singular contacts, coincidence and
+complete detection of isolated loops remain open.
 
 - A 10 × 10 pad of height `4 + xy/100` has volume 425 mm³. Split it
   with a cubic-ended prism and compare the sum of plug and remainder

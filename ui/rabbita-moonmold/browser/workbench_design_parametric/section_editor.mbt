@@ -173,6 +173,7 @@ fn section_editor(
   let e : SectionEditor = {
     draft,
     surgery: None,
+    contact: None,
     board: Board::new(),
     hint,
     g,

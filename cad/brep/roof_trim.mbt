@@ -6,7 +6,18 @@ fn trim_roofs(a : Roof, b : Roof, op : Boolean, common : Bool) -> Part raise {
   let y = spline_wire(b.net)
   let left = a.cap(x, true).domain()
   let right = b.cap(y, true).domain()
-  let sections = SectionField::new(a.net, Spline(b.net), common~).traces()
+  let field = if common {
+    SectionField::new(a.net, Spline(b.net), common=true)
+  } else if shared_chart(a.net, b.net, v(0, 0, 1)) is Some(chart) {
+    chart
+  } else {
+    SectionField::new(a.net, Spline(b.net))
+  }
+  let touches = []
+  let sections = field.traces(touches~)
+  if op == Cut && touches.any(t => t.normal.z > 0) {
+    fail("Point contact would pinch the cut to zero thickness")
+  }
   let events = []
   let first = []
   let second = []

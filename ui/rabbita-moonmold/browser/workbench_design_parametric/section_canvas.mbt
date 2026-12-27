@@ -2,6 +2,7 @@
 priv struct SectionEditor {
   draft : RepairDraft
   mut surgery : FaceView?
+  mut contact : GridContact?
   mut board : Board
   hint : V
   state : V
@@ -300,6 +301,21 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
       call_void(ctx, "fillText", [v(text), v(p.x + shift), v(p.y + 19.0)])
     }
   }
+  if e.contact is Some(scan) {
+    call_void(ctx, "save", [])
+    set(ctx, "lineWidth", v(2.5))
+    for path in scan.curves {
+      trace(path, "#ffb66c", false, false)
+    }
+    for q in scan.points {
+      let p = e.position(q)
+      call_void(ctx, "beginPath", [])
+      call_void(ctx, "arc", [v(p.x), v(p.y), v(11), v(0), v(2.0 * @math.PI)])
+      set(ctx, "strokeStyle", v("#ffe2a0"))
+      call_void(ctx, "stroke", [])
+    }
+    call_void(ctx, "restore", [])
+  }
   set(ctx, "fillStyle", v("#b4c7cd"))
   call_void(ctx, "fillText", [
     v(l("Grid ", "网格 ") + pitch.to_string() + " mm"),
@@ -331,6 +347,10 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
 
 ///|
 fn SectionEditor::refresh(e : SectionEditor) -> Unit {
+  if e.contact is Some(scan) {
+    set(scan.output, "textContent", v(""))
+    e.contact = None
+  }
   e.draft.first = None
   let problem = if e.tracing {
     if e.nodes().length() >= 96 {

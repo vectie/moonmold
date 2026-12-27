@@ -86,16 +86,20 @@ fn Roof::cap(r : Roof, wire : Array[Curve], positive : Bool) -> Patch {
 }
 
 ///|
-fn order_cell(a : @nurbs.Surface, b : @nurbs.Surface) -> Int32 {
+fn order_cell(
+  a : @nurbs.Surface,
+  b : @nurbs.Surface,
+  tolerance~ : Double = EPS,
+) -> Int32 {
   let mut hi = false
   let mut lo = false
   for i, row in a.net {
     for j, p in row {
       let delta = p.point.z - b.net[i][j].point.z
-      if delta > EPS {
+      if delta > tolerance {
         hi = true
       }
-      if delta < -EPS {
+      if delta < -tolerance {
         lo = true
       }
     }
@@ -199,7 +203,20 @@ fn graph_boolean(left : Body, right : Body, op : Boolean) -> Part raise {
       return trim_roofs(a, b, op, false)
     }
   }
-  let order = order_cell(a.net, b.net)
+  let order = order_cell(a.net, b.net, tolerance=1.0e-12)
+  // A nonnegative control hull can reach zero at an interior knot.
+  // Do not emit a cut with two faces touching inside the material.
+  if op == Cut &&
+    order > 0 &&
+    (a.net.u.breaks().length() > 2 || a.net.v.breaks().length() > 2) {
+    for i, row in a.net.net {
+      for j, p in row {
+        if p.point.z - b.net.net[i][j].point.z <= 1.0e-12 {
+          return trim_roofs(a, b, op, true)
+        }
+      }
+    }
+  }
   let (cells, vertical) = if order != 0 {
     ([(a, b, order)], true)
   } else if roof_split(a, b, true) is Some(items) {

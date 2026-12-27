@@ -247,8 +247,24 @@ test "graph oblique cut and subsequent trim of a freeform edge" {
 
 ///|
 test "graph tangent point cannot stand in for a regular trim" {
-  let result = compiled([Common(dome_pad(true), Box(10, 8, 5))], None)
-  assert_true(result.exact.values[result.exact.roots[0]] is Err(_))
+  let pad = dome_pad(true)
+  let slab = Form::Box(10, 8, 5)
+  for shape in [Form::Common(pad, slab), Common(slab, pad), Join([pad, slab])] {
+    let body = boundary_for(shape)
+    body.validate()
+    assert_eq(body.faces.length(), 6)
+    assert_true(!body.edges.any(e => e.curve is Trace(_)))
+    let expected = if shape is Common(_, _) {
+      80.0 * (5.0 - 2.0 / 3)
+    } else {
+      400.0
+    }
+    assert_true((body.properties().volume_mm3 - expected).abs() < 1.0e-8)
+  }
+  let result = compiled([Cut(slab, [pad]), Cut(pad, [slab])], None)
+  for root in result.exact.roots {
+    assert_true(result.exact.values[root] is Err(_))
+  }
 }
 
 ///|

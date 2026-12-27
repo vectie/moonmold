@@ -620,6 +620,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
           })
         }
       }
+      e.contact_controls()
       e.edit_assistant(
         "network",
         l("Ask AI to edit a crossing", "让 AI 修改交点"),

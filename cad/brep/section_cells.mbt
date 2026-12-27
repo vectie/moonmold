@@ -10,7 +10,7 @@ fn SectionField::numerator(g : SectionField) -> @nurbs.Surface? raise {
     row.mapi((j, p) => {
       let h = match g.other {
         Plane(o, n) => p.point.sub(o).dot(n)
-        Spline(b) if g.common => p.point.z - b.net[i][j].point.z
+        Spline(b) if g.common => p.point.sub(b.net[i][j].point).dot(g.axis)
         _ => 0.0
       }
       @nurbs.Pole::{ point: v(0, 0, h * p.weight), weight: 1, }
@@ -130,7 +130,10 @@ fn simple_edges(s : @nurbs.Surface, x : Double, y : Double, w : Double) -> Bool 
 }
 
 ///|
-fn SectionField::segments(g : SectionField) -> Array[(Vec, Vec)] raise {
+fn SectionField::segments(
+  g : SectionField,
+  touches? : Array[SheetTouch],
+) -> Array[(Vec, Vec)] raise {
   let out : Array[(Vec, Vec)] = []
   fn visit(
     x : Double,
@@ -142,6 +145,21 @@ fn SectionField::segments(g : SectionField) -> Array[(Vec, Vec)] raise {
     if cell is Some(net) {
       let bounds = spline_limits(net)
       if bounds.low.z > 1.0e-12 || bounds.high.z < -1.0e-12 {
+        return
+      }
+      if touches is Some(points) &&
+        g.common &&
+        g.isolated(net, x, y, w) is Some(touch) {
+        if points.any(p => near(p.point, touch.point)) {
+          guard points.any(p => {
+            p.point.sub(touch.point).length() < 1.0e-10 &&
+            p.normal.dot(touch.normal) > 1 - 1.0e-10
+          }) else {
+            fail("Ambiguous neighbouring sheet contacts")
+          }
+        } else {
+          points.push(touch)
+        }
         return
       }
       guard bounds.high.z - bounds.low.z > 1.0e-13 else {
@@ -159,13 +177,19 @@ fn SectionField::segments(g : SectionField) -> Array[(Vec, Vec)] raise {
     let (h, grad) = g.value(mid)
     let roots = []
     let mut ambiguous = false
+    let mut stationary = false
     for i, p in corners {
       let j = (i + 1) % 4
       let a = values[i].0
       let b = values[j].0
       if a.abs() < 1.0e-12 {
-        guard values[i].1.length() > 1.0e-9 else {
-          fail("Singular spline intersection")
+        if values[i].1.length() <= 1.0e-9 {
+          guard touches is Some(_) && g.common else {
+            fail("Singular spline intersection")
+          }
+          // A stationary corner may belong to several child cells.
+          // Prove each incident neighbourhood before merging witnesses.
+          stationary = true
         }
         roots.push(p)
       } else if a * b < 0 && b.abs() >= 1.0e-12 {
@@ -186,7 +210,18 @@ fn SectionField::segments(g : SectionField) -> Array[(Vec, Vec)] raise {
             spline_limits(net).low.z >= -1.0e-12 ||
             spline_limits(net).high.z <= 1.0e-12
           ) &&
-          roots.length() <= 1
+          // Equal signs allow a zero at an interior multiple knot.
+          // A stationary corner is handled separately below.
+          roots.length() <= 1 &&
+          (
+            !g.common ||
+            touches is None ||
+            (
+              roots.length() == 1 &&
+              net.net.length() == net.u.degree + 1 &&
+              net.net[0].length() == net.v.degree + 1
+            )
+          )
         )
       None => {
         let stable = values.all(r => r.1.dot(grad) > 0)
@@ -196,12 +231,13 @@ fn SectionField::segments(g : SectionField) -> Array[(Vec, Vec)] raise {
         depth >= 3 && !ambiguous && (stable || (distant && roots.is_empty()))
       }
     }
-    if simple &&
+    if !stationary &&
+      simple &&
       roots.length() < 2 &&
       values.all(r => r.0 * h >= -1.0e-12 * h.abs()) {
       return
     }
-    if simple && roots is [a, b] && depth >= 2 {
+    if !stationary && simple && roots is [a, b] && depth >= 2 {
       // Assign a seam on a subdivision line to just one child.
       if (a.x == x && b.x == x && x > 0) || (a.y == y && b.y == y && y > 0) {
         return
@@ -244,8 +280,11 @@ fn SectionField::segments(g : SectionField) -> Array[(Vec, Vec)] raise {
 ///|
 // Join in chart space before fitting. A closed section gets two
 // vertices so each topological edge has distinct endpoints.
-fn SectionField::traces(g : SectionField) -> Array[Curve] raise {
-  let segments = g.segments()
+fn SectionField::traces(
+  g : SectionField,
+  touches? : Array[SheetTouch],
+) -> Array[Curve] raise {
+  let segments = g.segments(touches?)
   let result = []
   fn emit(path : Array[Vec]) -> Unit raise {
     let a = path[0]

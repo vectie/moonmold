@@ -4,19 +4,8 @@
 // plane monotonically with a consistent orientation. Then no two
 // points in this box can share the same curve-surface displacement.
 fn single_hit(s : @nurbs.Surface, c : Curve) -> Bool raise {
-  fn axis_rays(net : @nurbs.Surface) -> Array[Vec] raise {
-    if net.net[0].length() == net.v.degree + 1 {
-      return directions(net.net).rays
-    }
-    let spans = net.net.map(row => @nurbs.curve(net.v, row).spans(0, 1))
-    let rays = []
-    for i in 0..<spans[0].length() {
-      rays.append(directions(spans.map(row => row[i].2)).rays)
-    }
-    rays
-  }
-  let us = axis_rays(s)
-  let vs = axis_rays(s.transpose())
+  let us = chart_directions(s).rays
+  let vs = chart_directions(s.transpose()).rays
   let w = c.at(1).sub(c.at(0))
   let sign = if us[0].cross(vs[0]).dot(w) > 0 { 1.0 } else { -1.0 }
   let rays = []

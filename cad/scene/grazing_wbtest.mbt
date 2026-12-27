@@ -28,18 +28,15 @@ test "grazing plane keeps an isolated loop through edits and reports point conta
     let shape = Form::Common(roof, Box(10, 8, 6 - h))
     let live = compiled([shape], prior)
     prior = Some(live)
-    if h == 0 {
-      assert_true(live.exact.values[live.exact.roots[0]] is Err(_))
-      continue
-    }
     let body = live.exact.boundary(0)
     body.validate()
     let removed = if h > 0 { @math.PI * h * h / 0.16 } else { 0.0 }
     assert_true(
       (body.properties().volume_mm3 - volume + removed).abs() < 1.0e-8,
     )
-    if h < 0 {
+    if h <= 0 {
       assert_eq(body.faces.length(), 6)
+      assert_true(!body.edges.any(e => e.curve is Trace(_)))
       continue
     }
     assert_eq(body.faces.length(), 7)

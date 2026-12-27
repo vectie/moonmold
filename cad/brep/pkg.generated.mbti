@@ -29,6 +29,8 @@ pub fn rounded(String, Double, Double, Double, Double) -> Part raise
 
 pub fn sew(Array[InputFace]) -> Part raise
 
+pub fn sheet_intersection(@nurbs.Surface, @nurbs.Surface) -> SheetIntersection raise
+
 pub fn sheet_section(@nurbs.Surface, Double) -> (Double, @nurbs.Curve) raise
 
 pub fn sheet_solid(String, Array[(@nurbs.Surface, @nurbs.Surface)]) -> Part raise
@@ -313,6 +315,18 @@ pub(all) enum Sheet {
   Swap(Sheet)
 }
 pub fn Sheet::build(Self) -> @nurbs.Surface raise
+
+#derive(@json.ToJson)
+pub struct SheetIntersection {
+  curves : Array[Curve]
+  touches : Array[SheetTouch]
+}
+
+#derive(@json.ToJson)
+pub struct SheetTouch {
+  point : @solid.Vec
+  normal : @solid.Vec
+}
 
 #derive(Eq, Hash, @json.FromJson, @json.ToJson)
 pub(all) enum Surface {

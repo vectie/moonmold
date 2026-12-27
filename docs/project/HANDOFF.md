@@ -2,6 +2,19 @@
 
 ## Exact geometry
 
+- One-sided control heights can still give zero clearance at a
+  repeated interior knot. A [pair of network pads](../../fixtures/geometry/contact.design.json)
+  touches exactly at the centre. Check interior knot spans even
+  when all four corners are strictly separated. A pinched cut
+  needs a refusal while intersection retains the lower roof.
+  [Tests](../../cad/brep/sheet_contact_wbtest.mbt) cover both
+  operand orders and a separate branch during loop collapse.
+- A change of parameter speed can move the split vertices of a
+  closed trace. Compare both analytic supports, volume and topology
+  across algorithms. Require byte replay within the same revision
+  sequence. The [rational cut](../../fixtures/kernel/trimmed-pair.scene.json)
+  exercises this distinction.
+
 - A shared edge can be V0 on one face and U1 on the other, with
   reversed parameters even when both STEP faces are positive.
   Recover the correspondence from the two charts and compare the

@@ -60,7 +60,10 @@ fn SectionField::value(g : SectionField, uv : Vec) -> (Double, Vec) raise {
   let (h, n) = match g.other {
     Spline(b) if g.common => {
       let q = b.at(uv.x, uv.y)
-      return (p.z - q.point.z, v(a.du.z - q.du.z, a.dv.z - q.dv.z, 0))
+      return (
+        p.sub(q.point).dot(g.axis),
+        v(a.du.sub(q.du).dot(g.axis), a.dv.sub(q.dv).dot(g.axis), 0),
+      )
     }
     Spline(b) => transverse(b, g.axis, p)
     Plane(o, m) => (p.sub(o).dot(m), m)
@@ -120,7 +123,13 @@ fn SectionField::correct(g : SectionField, seed : Vec) -> Vec raise {
     let (h, n) = g.value(q)
     guard n.length() > 1.0e-9 else { fail("Singular freeform section") }
     if h.abs() < 1.0e-11 {
-      return q
+      // A small height residual can still put this shared endpoint
+      // outside both child fits. Subdivision cannot move it later.
+      let f = g.net.at(q.x, q.y)
+      let step = f.du.scale(n.x).add(f.dv.scale(n.y)).length() * h.abs()
+      if step <= EPS * n.dot(n) / 2 {
+        return q
+      }
     }
     q = q.sub(n.scale(h / n.dot(n)))
     guard q.x >= 0 && q.x <= 1 && q.y >= 0 && q.y <= 1 else {
