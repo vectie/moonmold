@@ -165,6 +165,12 @@ test "sphere bored through its poles and tapered plug" {
     @solid.translation(v(10, 10, 4)),
   )
   let (rest, plug) = a.split(cone)
+  // Remaining section area is π times 16 - z² - (2 + z/6)².
+  let peak = 12.0 + 4.0 / 37
+  close(
+    rest.body().properties().volume_mm3,
+    4 * @math.PI * peak * (36.0 * peak / 37).sqrt() / 3,
+  )
   close(
     rest.body().properties().volume_mm3 + plug.body().properties().volume_mm3,
     256 * @math.PI / 3,
@@ -204,6 +210,23 @@ test "torus section by axial plane, oblique plane and a transverse drill" {
     @solid.translation(v(6, 0, -4)),
   )
   let (rest, plug) = ring.split(drill)
+  // Integrate vertical chords over the drill disk in polar coordinates.
+  let mut removed = 0.0
+  for i in 0..<64 {
+    let a = (i.to_double() + 0.5) * @math.PI / 32
+    for (u, w) in gl8 {
+      let r = 0.7 * u
+      let delta = (36.0 + 12 * r * @math.cos(a) + r * r).sqrt() - 6
+      removed += 2.0 *
+        (4.0 - delta * delta).sqrt() *
+        r *
+        0.7 *
+        w *
+        @math.PI /
+        32
+    }
+  }
+  close(plug.body().properties().volume_mm3, removed)
   rest.body().validate()
   plug.body().validate()
   close(
@@ -229,6 +252,9 @@ test "a cubic wall remains a cubic support after a transverse bore" {
     @solid.translation(v(6, -5, 5)).then(@solid.rx(-90)),
   )
   let (rest, plug) = stock.split(drill)
+  // The cubic has linear x. Its mean y over the centred radius-2
+  // disk is 12.25 minus E[(x-6)²]/16, where the second moment is 1.
+  close(plug.body().properties().volume_mm3, 48.75 * @math.PI)
   rest.body().validate()
   plug.body().validate()
   close(
