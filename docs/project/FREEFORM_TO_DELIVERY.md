@@ -319,3 +319,54 @@ catalogues, display styling and arbitrary product metadata are outside
 that contract. Imported solids have the existing direct face operations.
 The coverage above leaves repair of inconsistent geometry and a larger
 external AP203/214/242 corpus open.
+
+## v36 workshop and motion record
+
+### Connected stock
+
+The native [folds scene](../../fixtures/kernel/folds.scene.json) includes
+a channel, two rails and a gusset. Run `exchange` to generate the STEP
+model, flat pattern, grouped stock and hole stations together.
+
+1. `FoldedSheet(run, flat)` carries a local frame along straight legs.
+   Each signed angle turns the tangent and swaps the two radii as
+   necessary. Specify inner radius and K factor per bend. Allow open
+   180° returns. For the flat pattern use the angle in radians times
+   inner radius plus K times thickness, with the sum in parentheses.
+   Transform each hole or rectangular edge relief from its own leg.
+   Verify total material volume after cuts. A self-intersecting profile,
+   a cut into an adjacent flange or overlapping reliefs fail the build.
+2. `ArcMember` uses an annular sector with a rectangular solid or hollow
+   cross-section. Trim the ends by centreline distances and group equal
+   sections by material, radius and cut length. `JointPlate` places holes
+   on a right triangular gusset and checks its three edges.
+3. The two opposing bends develop to 96.13716694 mm at thickness 2 mm.
+   The holes and relief remove 17π + 8 mm² from the blank. With K = 0.5
+   the folded and flat volumes agree at 3722.6725274242 mm³. Other K
+   factors change the developed length, leaving folded radii unchanged.
+   Each rail measures 95.71975512 mm along its centreline. Independent
+   Open CASCADE readback gave valid roots for the full model at
+   8612.0880319391 mm³ and the flat at 3722.6725274241 mm³.
+
+### Travel checks
+
+Run `motion fixtures/kernel/slider.travel.json slider.json` with the
+native CLI. The [travel plan](../../fixtures/kernel/slider.travel.json)
+names engineering occurrences, ordered slides and spins in world space,
+marker seeds and clearance pairs. Each drive maps one common travel
+input to distance or degrees. Compose transformations in list order.
+A spin's speed bound accounts for displacement from preceding drives.
+Identical drive sequences preserve relative distance. Each pair uses
+the adaptive interval checker independently of the displayed markers.
+
+The three marker positions are 0, 6 and 12 mm. All miss a 0.2 mm stop
+at 5 mm. At a net ratio of 0.5 the first contact is at input 9.6.
+The interval check witnesses contact at 9.6002197265625. Inspect
+unresolved intervals even when another pair has a contact. A failed
+clearance query cannot establish separation.
+
+The current sheet family has parallel bend axes and straight-leg edge
+reliefs. It excludes closed hems and intersecting flange corners. Arc
+ends are radial. Motion is prescribed with a shared input. Dynamic
+contact response and multi-input linkage solving remain open. All
+reports and patterns are derived review evidence.

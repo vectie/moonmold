@@ -31,6 +31,8 @@ pub fn import_step(String) -> @json.Json raise
 
 pub fn import_step_file(String, String) -> Unit raise
 
+pub fn motion(String) -> @json.Json raise
+
 pub fn plan_factory(String) -> (@json.Json, @json.Json, Array[(String, String)]) raise
 
 pub fn step_text(String) -> String raise

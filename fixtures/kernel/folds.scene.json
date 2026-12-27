@@ -1,0 +1,174 @@
+{
+  "schema": "vectie.moonmold.native-scene.v3",
+  "units": "mm",
+  "coordinate_frame": "z-up-right-handed",
+  "objects": [
+    {
+      "id": "channel",
+      "shape": [
+        "Feature",
+        "sheet",
+        [
+          "FoldedSheet",
+          {
+            "legs": [
+              40,
+              24,
+              18
+            ],
+            "width": 20,
+            "thickness": 2,
+            "bends": [
+              {
+                "degrees": 90,
+                "radius": 4,
+                "k": 0.5
+              },
+              {
+                "degrees": -90,
+                "radius": 3,
+                "k": 0.5
+              }
+            ],
+            "holes": [
+              {
+                "id": "a",
+                "leg": 1,
+                "along": 15,
+                "across": 10,
+                "diameter": 4
+              },
+              {
+                "id": "b",
+                "leg": 2,
+                "along": 12,
+                "across": 10,
+                "diameter": 6
+              },
+              {
+                "id": "c",
+                "leg": 3,
+                "along": 9,
+                "across": 10,
+                "diameter": 4
+              }
+            ],
+            "reliefs": [
+              {
+                "leg": 1,
+                "along": 37,
+                "width": 2,
+                "depth": 4,
+                "far": true
+              }
+            ]
+          },
+          false
+        ]
+      ],
+      "material": "steel",
+      "rgb": 3475392,
+      "presentation_only": false
+    },
+    {
+      "id": "rail",
+      "shape": [
+        "Move",
+        {
+          "x": 0,
+          "y": 60,
+          "z": 0
+        },
+        [
+          "ArcMember",
+          {
+            "radius": 50,
+            "degrees": 120,
+            "width": 8,
+            "depth": 6,
+            "wall": 1,
+            "trim_start": 4,
+            "trim_end": 5
+          }
+        ]
+      ],
+      "material": "steel",
+      "rgb": 3475392,
+      "presentation_only": false
+    },
+    {
+      "id": "rail-2",
+      "shape": [
+        "Move",
+        {
+          "x": 0,
+          "y": 60,
+          "z": 20
+        },
+        [
+          "ArcMember",
+          {
+            "radius": 50,
+            "degrees": 120,
+            "width": 8,
+            "depth": 6,
+            "wall": 1,
+            "trim_start": 4,
+            "trim_end": 5
+          }
+        ]
+      ],
+      "material": "steel",
+      "rgb": 3475392,
+      "presentation_only": false
+    },
+    {
+      "id": "joint",
+      "shape": [
+        "Move",
+        {
+          "x": 0,
+          "y": 20,
+          "z": 0
+        },
+        [
+          "JointPlate",
+          {
+            "width": 16,
+            "height": 20,
+            "thickness": 2,
+            "holes": [
+              [
+                "bolt",
+                5,
+                5,
+                4
+              ]
+            ]
+          }
+        ]
+      ],
+      "material": "steel",
+      "rgb": 3475392,
+      "presentation_only": false
+    }
+  ],
+  "views": [
+    {
+      "name": "render",
+      "width": 720,
+      "height": 720,
+      "eye": {
+        "x": 1.2,
+        "y": -1.6,
+        "z": 0.65
+      },
+      "up": {
+        "x": 0,
+        "y": 0,
+        "z": 1
+      },
+      "hide": []
+    }
+  ]
+}

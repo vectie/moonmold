@@ -36,6 +36,7 @@ fn Instruction::execute(
     Skins(_) | Thickness(_, _) => fail("Sheets require a resolved boundary")
     Producer(_, a) => get(a)
     Inspect(_, _) => fail("Review unresolved drawing references")
+    SheetVolume(_, _) => fail("Check the sheet and its cut volumes")
     FinishPart(_, _, _, _) => fail("Finish needs a resolved boundary")
     EditFace(_, _, _, _) =>
       fail("Face editing requires a resolved analytic boundary")

@@ -1,0 +1,101 @@
+{
+  "schema": "vectie.moonmold.travel.v1",
+  "scene": {
+    "schema": "vectie.moonmold.native-scene.v3",
+    "units": "mm",
+    "coordinate_frame": "z-up-right-handed",
+    "objects": [
+      {
+        "id": "slide",
+        "shape": [
+          "Box",
+          0.2,
+          2,
+          2
+        ],
+        "material": "steel",
+        "rgb": 3475392,
+        "presentation_only": false
+      },
+      {
+        "id": "stop",
+        "shape": [
+          "Move",
+          {
+            "x": 5,
+            "y": 0,
+            "z": 0
+          },
+          [
+            "Box",
+            0.2,
+            2,
+            2
+          ]
+        ],
+        "material": "steel",
+        "rgb": 3475392,
+        "presentation_only": false
+      }
+    ],
+    "views": [
+      {
+        "name": "render",
+        "width": 720,
+        "height": 720,
+        "eye": {
+          "x": 1.2,
+          "y": -1.6,
+          "z": 0.65
+        },
+        "up": {
+          "x": 0,
+          "y": 0,
+          "z": 1
+        },
+        "hide": []
+      }
+    ]
+  },
+  "tracks": [
+    {
+      "object": "slide",
+      "drives": [
+        [
+          "Slide",
+          {
+            "x": 1,
+            "y": 0,
+            "z": 0
+          },
+          1
+        ],
+        [
+          "Slide",
+          {
+            "x": 1,
+            "y": 0,
+            "z": 0
+          },
+          -0.5
+        ]
+      ],
+      "markers": [
+        {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      ]
+    }
+  ],
+  "pairs": [
+    [
+      "slide",
+      "stop"
+    ]
+  ],
+  "start": 0,
+  "stop": 24,
+  "intervals": 2
+}

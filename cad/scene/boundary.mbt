@@ -24,6 +24,15 @@ fn Instruction::exact(
     Skins(pairs) => @brep.sheet_solid("~", pairs)
     Thickness(s, h) => @brep.thicken("~", s, h)
     Producer(key, k) => get(k).scope(key)
+    SheetVolume(expected, k) => {
+      let stock = get(k)
+      let volume = stock.body().properties().volume_mm3
+      guard expected > 0 &&
+        (volume - expected).abs() < 1.0e-7.max(1.0e-9 * expected) else {
+        fail("Check overlapping cuts and adjacent flanges")
+      }
+      stock
+    }
     Inspect(d, k) => {
       let part = get(k)
       ignore(measure_dimensions(part.body(), d))

@@ -59,6 +59,8 @@ fn Form::configured(form : Form, changes : Array[Override]) -> Form raise {
         (Cylinder(a, b, h, n), Diameter(d)) if a == b => Cylinder(d, d, h, n)
         (Extrude(edges, _), Height(z)) => Extrude(edges, z)
         (Thicken(s, _), Thickness(d)) => Thicken(s, d)
+        (FoldedSheet(b, flat), Thickness(t)) =>
+          FoldedSheet({ ..b, thickness: t, }, flat)
         (Freeform(NormalSkin(s, _, tol)), Thickness(d)) =>
           Freeform(NormalSkin(s, d, tol))
         (Freeform(Spine(ts, r, p, x, _, tol)), Twist(a)) =>

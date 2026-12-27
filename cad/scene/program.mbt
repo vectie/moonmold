@@ -10,6 +10,7 @@ priv enum Instruction {
   Thickness(@nurbs.Surface, Double)
   Producer(String, Int32)
   Inspect(Array[Dimension], Int32)
+  SheetVolume(Double, Int32)
   EditFace(String, @brep.Reference, @brep.Edit, Int32)
   FinishPart(String, @brep.Reference, @brep.Finish, Int32)
   Lathe(Array[(String, @brep.Curve)], Double, Int32)
@@ -36,6 +37,7 @@ fn Instruction::map_inputs(
   match op {
     Producer(k, a) => Producer(k, f(a))
     Inspect(d, a) => Inspect(d, f(a))
+    SheetVolume(v, a) => SheetVolume(v, f(a))
     EditFace(k, face, op, a) => EditFace(k, face, op, f(a))
     FinishPart(k, ref_, op, a) => FinishPart(k, ref_, op, f(a))
     Place(frame, a) => Place(frame, f(a))
@@ -150,7 +152,13 @@ fn Program::lower(
     }
     BentSheet(sheet, flat) =>
       p.lower(sheet.lower(flat), site + "/bend", depth + 1)
+    FoldedSheet(run, flat) => {
+      let id = p.lower(run.lower(flat), site + "/folds", depth + 1)
+      p.emit(SheetVolume(run.volume(flat), id), site)
+    }
     FrameMember(member_) => p.lower(member_.lower(), site + "/stock", depth + 1)
+    ArcMember(m) => p.lower(m.lower(), site + "/curve", depth + 1)
+    JointPlate(g) => p.lower(g.lower(), site + "/joint", depth + 1)
     SplinePad(s) => p.emit(Roof(s), site)
     Freeform(spec) => p.emit(Construct(spec), site)
     SpatialSweep(sketch, ts, profiles, x, twist, tolerance) => {

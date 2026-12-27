@@ -258,6 +258,8 @@ fn workshop(
   bodies : Array[@brep.Body],
 ) -> Detail raise {
   let cuts : Array[CutGroup] = []
+  let curved : Array[(String, CurvedMember, Array[String])] = []
+  let plates : Array[Json] = []
   let bends : Array[Json] = []
   let dims : Array[Json] = []
   let patterns = []
@@ -276,6 +278,40 @@ fn workshop(
       dims.push({ "id": p.id, "readings": Json(readings) })
     }
     match p.shape.detail_source() {
+      ArcMember(m) => {
+        notes.push(
+          "ARC   R" +
+          dimension_text(m.radius) +
+          "   CUT " +
+          dimension_text(m.length()) +
+          " mm",
+        )
+        let group = curved.search_by(item => {
+          let (material, k, _) = item
+          material == p.material &&
+          k.width == m.width &&
+          k.depth == m.depth &&
+          k.wall == m.wall &&
+          k.radius == m.radius &&
+          k.length() == m.length()
+        })
+        if group is Some(j) {
+          curved[j].2.push(p.id)
+        } else {
+          curved.push((p.material, m, [p.id]))
+        }
+      }
+      JointPlate(g) => {
+        notes.push(
+          "GUSSET   " +
+          dimension_text(g.width) +
+          " x " +
+          dimension_text(g.height) +
+          "   T" +
+          dimension_text(g.thickness),
+        )
+        plates.push({ "id": p.id, "material": p.material, "profile": Json(g) })
+      }
       FrameMember(m) => {
         let length = m.length()
         notes.push(
@@ -309,6 +345,68 @@ fn workshop(
             quantity: 1,
           })
         }
+      }
+      FoldedSheet(run, flat) => {
+        let layout = run.layout()
+        let name = "part-" + i.to_string() + "-flat.step"
+        let form_ = FoldedSheet(run, true)
+        let part = { ..p, shape: form_, }
+        let program = Program::new()
+        let root = program.lower(form_, p.id, 0)
+        let solid = program.boundaries([root])
+        ignore(solid[0].properties())
+        patterns.push((name, encode_step([part], solid)))
+        let turns = run.bends.mapi((j, bend) => {
+          let start = layout.stations[j] + run.legs[j]
+          let allowance = layout.allowances[j]
+          notes.push(
+            "B" +
+            (j + 1).to_string() +
+            "   " +
+            dimension_text(bend.degrees) +
+            "°   R" +
+            dimension_text(bend.radius) +
+            "   FLAT X " +
+            dimension_text(start),
+          )
+          (
+            {
+              "degrees": bend.degrees,
+              "radius_mm": bend.radius,
+              "k": bend.k,
+              "bend_start_mm": start,
+              "allowance_mm": allowance,
+            } : Json)
+        })
+        let holes = run.holes.map(h => {
+          (
+            {
+              "id": h.id,
+              "x_mm": layout.stations[h.leg - 1] + h.along,
+              "z_mm": h.across,
+              "diameter_mm": h.diameter,
+            } : Json)
+        })
+        let reliefs = run.reliefs.map(h => {
+          (
+            {
+              "x_mm": layout.stations[h.leg - 1] + h.along,
+              "width_mm": h.width,
+              "depth_mm": h.depth,
+              "far": h.far,
+            } : Json)
+        })
+        bends.push({
+          "id": p.id,
+          "flat": flat,
+          "pattern": name,
+          "length_mm": layout.length,
+          "width_mm": run.width,
+          "thickness_mm": run.thickness,
+          "bends": turns,
+          "holes": holes,
+          "reliefs": reliefs,
+        })
       }
       BentSheet(b, flat) => {
         let name = "part-" + i.to_string() + "-flat.step"
@@ -359,17 +457,44 @@ fn workshop(
     }
     notes
   })
-  let report : Json? = if dims.is_empty() && cuts.is_empty() && bends.is_empty() {
+  let report : Json? = if dims.is_empty() &&
+    cuts.is_empty() &&
+    bends.is_empty() &&
+    curved.is_empty() &&
+    plates.is_empty() {
     None
   } else {
-    Some({
+    let result : Json = {
       "schema": "vectie.moonmold.workshop.v1",
       "source": "model.scene.json",
       "cut_list": Json(cuts),
       "developments": Json::array(bends),
       "dimensions": Json::array(dims),
       "construction_release": false,
-    })
+    }
+    if result is Object(fields) {
+      if !curved.is_empty() {
+        fields["curved_stock"] = Json::array(
+          curved.map(item => {
+            let (material, m, ids) = item
+            {
+              "material": material,
+              "width_mm": m.width,
+              "depth_mm": m.depth,
+              "wall_mm": m.wall,
+              "radius_mm": m.radius,
+              "length_mm": m.length(),
+              "parts": ids,
+              "quantity": ids.length(),
+            }
+          }),
+        )
+      }
+      if !plates.is_empty() {
+        fields["joint_plates"] = Json::array(plates)
+      }
+    }
+    Some(result)
   }
   { labels, report, patterns, }
 }

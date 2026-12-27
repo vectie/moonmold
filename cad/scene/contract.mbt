@@ -6,7 +6,10 @@ pub const PROTOCOL : String = "vectie.moonmold.native-scene.v1"
 priv enum Form {
   Imported(Array[@brep.InputFace])
   BentSheet(Bracket, Bool)
+  FoldedSheet(SheetRun, Bool)
   FrameMember(Member)
+  ArcMember(CurvedMember)
+  JointPlate(Gusset)
   Dimensioned(Array[Dimension], Form)
   SplinePad(@nurbs.Surface)
   Freeform(@brep.Construction)
@@ -110,7 +113,9 @@ fn Form::advanced(f : Form) -> Bool {
 ///|
 fn Form::analytic_form(f : Form) -> Bool {
   match f {
-    BentSheet(_, _) | FrameMember(_) | Dimensioned(_, _) => true
+    ArcMember(_) | JointPlate(_) => true
+    BentSheet(_, _) | FoldedSheet(_, _) | FrameMember(_) | Dimensioned(_, _) =>
+      true
     Imported(_)
     | SplinePad(_)
     | Freeform(_)
