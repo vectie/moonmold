@@ -2,6 +2,13 @@
 
 ## Exact geometry
 
+- A fitted intersection can move its midpoint or change its cubic
+  spans while a selected point stays on it. Compare the tangent at
+  the saved point on the two supports. Keep the midpoint frame for
+  ordinary datums and earlier saved directions. Use a serialized
+  pick in tests. Producer-only history can legitimately classify
+  two arcs of the same loop as ambiguous even on an exact restore.
+
 - For partially overlapping pads, each side of the overlap belongs
   to one or both inputs. Carry wall ownership from the actual limit.
   Match heights on vertical posts before stitching. A regular

@@ -66,7 +66,7 @@ fn Body::orientation(
 ) -> Vec raise {
   match key.kind {
     Face => b.patch(b.faces[i]).outward(p)
-    Edge => b.datum_at(Edge, i, source=key).frame.z
+    Edge => b.datum_at(Edge, i, source=key, pick=p).frame.z
     Vertex => v(0, 0, 1)
   }
 }
@@ -162,8 +162,17 @@ fn Body::retains(
     }
     Vertex => near(b.vertices[i], p)
   }
-  inside &&
-  b.datum_at(key.kind, i).role == w.role &&
+  guard inside else { return false }
+  let datum = b.datum_at(key.kind, i, source=key)
+  guard datum.role == w.role else { return false }
+  // Earlier trace picks saved the oriented midpoint tangent even
+  // for off-centre clicks. Recognize that exact stored direction on
+  // reopen, after checking the producer, point and support role.
+  (
+    key.kind is Edge &&
+    b.edges[i].curve is Trace(_) &&
+    datum.frame.z == w.direction
+  ) ||
   near(b.orientation(key, i, p), w.direction)
 }
 

@@ -88,6 +88,7 @@ fn Body::datum_at(
   kind : Kind,
   i : Int32,
   source? : Reference,
+  pick? : Vec,
 ) -> Datum raise {
   match kind {
     Vertex =>
@@ -138,6 +139,23 @@ fn Body::datum_at(
             None
           }
           (ArcAxis, normal_frame(o, x.unit().cross(y.unit()).scale(sign)), r)
+        }
+        Trace(_) if pick is Some(p) => {
+          // A trim edit can move the trace midpoint while keeping the
+          // picked point. Use the support tangent there, oriented by
+          // the producer, independent of the fitted cubic spans.
+          guard c.parameter(p) is Some(t) else { fail("Pick outside trim") }
+          let dir = c.derivative(t).scale(sign)
+          let a = b.patch(b.faces[edge.faces[0]]).outward(p)
+          let n = a.cross(b.patch(b.faces[edge.faces[1]]).outward(p))
+          let axis = if n.length() <= EPS {
+            dir
+          } else if n.dot(dir) < 0 {
+            n.scale(-1)
+          } else {
+            n
+          }
+          (Tangent, normal_frame(p, axis), None)
         }
         _ =>
           (

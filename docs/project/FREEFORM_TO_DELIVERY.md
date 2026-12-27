@@ -1011,6 +1011,47 @@ a shared basis after reparameterization. Multiple interacting grazing
 events, oblique boundaries, previously trimmed footprints and general
 folded charts still need independent coverage.
 
+### Keeping a pick when the trim moves
+
+Compare the common solid above at t = 3, 4, 4.5, 5, 5.5, 6,
+6.25 and back to 3. At 4 the dome top and one wall split. At
+4.5 the top rejoins. At 6 the bowl top disappears. Even when
+the original bytes return, the two arcs of the loop still
+have the same pair of producers. Their endpoints have the same
+owners too. The history report correctly leaves both groups
+ambiguous. Selecting either branch needs more information.
+
+1. Bind the selected point in part coordinates and serialize the
+   existing reference. Keep the named producers, occurrence,
+   orientation and support role.
+2. On a fitted trace, evaluate the [local tangent](../../cad/brep/datum.mbt)
+   at the saved point using the two surface normals. The oriented
+   curve determines its sign and supplies the tangent when the
+   normals are parallel. The edge midpoint can move as the trim
+   changes. It still defines the ordinary edge datum.
+3. Require [a single compatible descendant](../../cad/brep/repair.mbt)
+   containing the point in the edge interior. If it disappears,
+   ask the user to pick again. For older files, also accept an
+   exact match to the previously stored midpoint direction after
+   checking membership and role. Rebinding an older off-centre
+   pick records its local direction for subsequent edits.
+4. [Reopen six picks and move the rim](../../cad/scene/roof_window_wbtest.mbt).
+   Separately, sample 32 points on each branch and vary t through
+   19 positions including a restore. Repeat with h = 0.06 instead
+   of 0.08, so every point leaves the intersection. The independent
+   membership check is h = 0.08 and x > t. Of 2,432 decisions, 676
+   should resolve. The midpoint test lost 548 of those. The local
+   test retained all 676 and refused the other 1,756. Compare
+   each saved direction with the unit vector along
+   `(−Y, X, 0.015(X² − Y²))`. The largest vector difference was
+   below 2.63 × 10⁻¹². All 64 earlier off-centre references
+   reopened on the original solid. Moving the rim before picking
+   again still required reselection for those older references.
+
+These checks cover picks on the stationary part of a moving trim.
+Tracking a branch when its supporting surfaces change and the
+selected point itself moves still needs a design reference.
+
 ### Surface contacts
 
 A cubic extrusion against a spline is a bounded ruled patch for

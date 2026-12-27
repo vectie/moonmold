@@ -193,3 +193,55 @@ test "overlap short arc near an exterior rim preserves the narrow wall at displa
     }
   }
 }
+
+///|
+test "overlap retains the picked part of an intersection when the rim moves" {
+  fn common(t : Double) -> @brep.Body raise {
+    let (a, b) = window_pair(t, 0.08)
+    boundary_for(
+      Common(Feature("dome", SplinePad(a)), Feature("bowl", SplinePad(b))),
+    )
+  }
+  let first = common(3)
+  let id = "overlap"
+  let picks = []
+  for i, key in first.catalog(id).edges {
+    if key.owners == [["bowl/top"], ["dome/top"]] {
+      for t in [0.25, 0.5, 0.75] {
+        let point = first.edges[i].curve.at(t)
+        let pick = first.bind(id, Edge, i, hint=point)
+        let saved : @brep.Reference = @json.from_json(Json(pick))
+        assert_eq(first.locate(id, saved), i)
+        // Earlier saves recorded the datum at the trace midpoint.
+        let old = Json(saved)
+        guard old is { "witness": Object(w), .. } else {
+          fail("Missing witness")
+        }
+        w["direction"] = Json(first.datum(id, saved).frame.z)
+        let legacy : @brep.Reference = @json.from_json(old)
+        assert_eq(first.locate(id, legacy), i)
+        picks.push(saved)
+      }
+    }
+  }
+  assert_eq(picks.length(), 6)
+  for t in [3.5, 4.5, 5, 5.5, 6, 6.25, 3] {
+    let next = common(t)
+    for pick in picks {
+      let p = pick.witness.unwrap().point
+      if p.x > t {
+        let i = next.locate(id, pick)
+        assert_true(next.edges[i].curve is Trace(_))
+      } else {
+        assert_true(
+          try {
+            ignore(next.locate(id, pick))
+            false
+          } catch {
+            _ => true
+          },
+        )
+      }
+    }
+  }
+}
