@@ -18,6 +18,59 @@ fn register_feature_test() -> Unit {
   }
 
   invoke(@host.get(api_bindings, "dependency_0.default"), [
+    v("selected edge blends rebind every rail on duplicate and require v20"),
+    v(fn() -> V {
+      promise(() => {
+        let source = wait(() => {
+          call(prop(api_bindings, "dependency_2"), "readFile", [
+            v("fixtures/geometry/corner.design.json"),
+            v("utf8"),
+          ])
+        })
+        let opened = wait(() => invoke(prop(doc, "openDesign"), [source]))
+        let old = merge([
+          obj([]),
+          prop(opened, "log"),
+          obj([("schema", v("moonmold.editable-design.v19"))]),
+        ])
+        wait(() => call(check, "rejects", [open(old)])) |> ignore
+        let chapter = wait(() => invoke(prop(doc, "continueDesign"), [opened]))
+        let copied = wait(() => {
+          invoke(step.val, [
+            chapter,
+            obj([
+              ("kind", v("duplicate")),
+              ("source", v("i1")),
+              ("id", v("i2")),
+              ("origin", origin.val),
+            ]),
+          ])
+        })
+        let replay = wait(() => open(prop(copied, "log")))
+        let base = "state.request.parts.1."
+        let action = invoke(global_value("structuredClone"), [
+          @host.get(replay, base + "geometry"),
+        ])
+        assert_true(@host.text(action, "layers.0.anchor").contains("i2"))
+        for n in ["0", "1"] {
+          assert_true(
+            @host.text(action, "layers.0.form.1.2." + n + ".occurrence") == "i2",
+          )
+          assert_true(
+            @host.text(replay, base + "shape.3.2." + n + ".occurrence") ==
+            "part",
+          )
+        }
+        put(@host.get(action, "layers.0.form.1.2.0"), "occurrence", v("i1"))
+        |> ignore
+        wait(() => call(check, "rejects", [invoke(step.val, [copied, action])]))
+        |> ignore
+        undef()
+      })
+    }),
+  ])
+  |> ignore
+  invoke(@host.get(api_bindings, "dependency_0.default"), [
     v("shared sketch references stay local across copies and require v19"),
     v(fn() -> V {
       promise(() => {

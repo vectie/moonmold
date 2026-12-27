@@ -727,7 +727,7 @@ No Blender, simulation or manufacturing approval follows from these checks.
 | Native shape v1 | Editable scalar dimensions and one local placement | Exporting the recipe alone omits placement. The CLI's legacy shape alias is also read when it has a part name. |
 | Extrusion v1 or v2 | Height, outline, cutout if present and local translation | Save the design for both pose and recipe. Retain any original drawing separately. |
 | Reference layout v1 | Embedded sources, existing transforms and translation edits | Use **Export → Continue in design** from the layout. A derived OBJ may identify a recipe by digest only. Open the source recipe for shape edits. |
-| Editable design v1 through v19 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
+| Editable design v1 through v20 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
 
 **Continue in design** from the profile editor starts with the current
 extrusion recipe. Both bridges start independent local histories. Back returns
@@ -1157,3 +1157,14 @@ proposal. **Filter grouped proposals** can exclude incompatible v2 options
 before comparison at the same parent. A new relationship changes the
 parent. Regenerate earlier proposals from the new revision. Unscoped
 proposals retain their original behavior.
+
+## Finish selected edges
+
+In **Model → Pick geometry → Edge**, choose an edge and **Finish edge**.
+Set a fillet radius or chamfer setback in millimetres. Use **Add edge**
+to include adjacent edges at the same size. A circular rim includes its
+other seam automatically. Check the highlighted change and signed volume,
+then **Preview solid → Apply revision**. Reopen **Edit profile** to resize
+the finish, switch treatment, remove an extra edge or replace a broken pick.
+If the setback consumes a neighbour, reduce it or revise the selection.
+[Examples and limits](project/MODELING_ROADMAP.md#3-named-edge-treatments-in-v20).

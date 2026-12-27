@@ -133,7 +133,9 @@ fn Program::lower(
   }
   match form {
     Direct(key, face, op, child) => {
-      guard valid_id(key) && !p.names.contains(key) && face.kind is Face else {
+      guard valid_id(key) &&
+        !p.names.contains(key) &&
+        face.kind == op.target_kind() else {
         fail(site + ": invalid face edit")
       }
       p.names[key] = true

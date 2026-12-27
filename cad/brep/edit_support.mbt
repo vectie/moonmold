@@ -30,7 +30,11 @@ fn Trims::rim(t : Trims, i : Int32, c : Curve) -> Unit raise {
 }
 
 ///|
-fn Trims::finish(t : Trims) -> Body raise {
+fn Trims::finish(
+  t : Trims,
+  overrides~ : Map[(Int32, Int32), Curve] = Map([]),
+  additions~ : Array[Patch] = [],
+) -> Body raise {
   let b = t.body
   let edges = b.edges.mapi((i, e) => {
     if t.curves.get(i) is Some(c) {
@@ -51,7 +55,14 @@ fn Trims::finish(t : Trims) -> Body raise {
   })
   let patches = b.faces.mapi((i, face) => {
     let loops = face.loops.map(w => {
-      w.map(u => if u.forward { edges[u.edge] } else { edges[u.edge].reverse() })
+      w.map(u => {
+        let c = overrides.get((i, u.edge)).unwrap_or(edges[u.edge])
+        if u.forward {
+          c
+        } else {
+          c.reverse()
+        }
+      })
     })
     {
       ..b.patch(face),
@@ -59,6 +70,7 @@ fn Trims::finish(t : Trims) -> Body raise {
       surface: t.surfaces.get(i).unwrap_or(face.surface),
     }
   })
+  patches.append(additions)
   checked_patches(patches)
 }
 

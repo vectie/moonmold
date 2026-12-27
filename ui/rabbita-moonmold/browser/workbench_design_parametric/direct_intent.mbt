@@ -24,6 +24,11 @@ fn face_instruction(
     @solid.v(1, 0, 0)
   }
   match (step.op, step.args) {
+    ("fillet", [d]) if current is (Fillet(_, keys) | Chamfer(_, keys)) =>
+      Fillet(d, keys)
+    ("chamfer", [d]) if current is (Fillet(_, keys) | Chamfer(_, keys)) =>
+      Chamfer(d, keys)
+    (_, _) if current.target_kind() is Edge => fail("Invalid face suggestion")
     ("offset", [d]) => Offset(d)
     ("move", [x, y]) => Move(@solid.v(x, y, 0))
     ("diameter", [d]) if role is Cylindrical => Diameter(d)
@@ -82,7 +87,17 @@ fn SectionEditor::face_assistant(
   edit : @brep.Edit,
 ) -> Unit {
   let box = el(e.fields, "details", "", "geo-datum")
-  el(box, "summary", l("Ask AI to edit this face", "让 AI 修改此面"), "")
+  let edge = key.reference.kind is Edge
+  el(
+    box,
+    "summary",
+    if edge {
+      l("Ask AI to finish edges", "让 AI 处理边")
+    } else {
+      l("Ask AI to edit this face", "让 AI 修改此面")
+    },
+    "",
+  )
   |> ignore
   let panel = el(box, "div", "", "geo-stack direct-panel")
   let label = l("Describe one change", "描述一项修改")
@@ -92,7 +107,9 @@ fn SectionEditor::face_assistant(
     prompt,
     "placeholder",
     v(
-      if key.role is Cylindrical {
+      if edge {
+        l("Fillet with a 2 mm radius", "添加半径 2 mm 的圆角")
+      } else if key.role is Cylindrical {
         l("Set diameter to 8 mm", "把直径改为 8 mm")
       } else {
         l("Push this face out by 5 mm", "将这个面向外推 5 mm")
@@ -125,7 +142,9 @@ fn SectionEditor::face_assistant(
         return
       }
       let s = e.current()
-      let surface = if key.role is Cylindrical {
+      let surface = if edge {
+        "edge"
+      } else if key.role is Cylindrical {
         "cylinder"
       } else if edit is (Merge(_) | Replace(_, _)) {
         "planes"

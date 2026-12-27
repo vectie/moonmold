@@ -1,5 +1,15 @@
 # Working notes
 
+## Edge treatments
+
+- [Scope](MODELING_ROADMAP.md#3-named-edge-treatments-in-v20). Remap
+  secondary edges on duplication and again at the native part boundary.
+  A circular edge can name just half of a complete rim. Grow the seam
+  before rebuilding the cap. A projected oblique cut needs an ellipse.
+- A transformed support under a fillet can move its local datum. Apply
+  the edit about the selected pivot and replay the original treatment
+  steps. Keep the previous body when the new rails cannot meet.
+
 ## Solid clearance
 
 - [Implementation and evidence](MODELING_ROADMAP.md#2-solid-clearance).

@@ -45,3 +45,32 @@ test "direct native edits use exact inputs across density, placement, and STEP" 
   }
   same_outputs(a, [pushed(3)])
 }
+
+///|
+test "edge corner exports analytic supports after a stock resize" {
+  let box : Form = Box(40, 30, 10)
+  let keys = boundary_for(box).catalog("i1").edges.filter(r => {
+    r.owners.all(a => a == ["~/top"] || a == ["~/front"] || a == ["~/right"])
+  })
+  assert_eq(keys.length(), 3)
+  for width in [40.0, 52.0] {
+    let shape = Direct(
+      "round",
+      keys[0],
+      Fillet(2, [keys[1], keys[2]]),
+      Box(width, 30, 10),
+    )
+    let part : Component = {
+      shape,
+      id: "i1",
+      material: "steel",
+      rgb: 1,
+      presentation_only: false,
+    }
+    let body = boundary_for(shape)
+    let output = encode_step([part], [body])
+    assert_true(output.contains("SPHERICAL_SURFACE"))
+    assert_true(output.contains("CYLINDRICAL_SURFACE"))
+    assert_eq(output, encode_step([part], [boundary_for(shape)]))
+  }
+}

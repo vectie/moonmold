@@ -47,6 +47,8 @@ fn SectionCompiler::new(
 ///|
 fn Section::freeze(s : Section) -> Section {
   let form = match s.form {
+    Direct(Chamfer(d, more)) => Direct(Chamfer(d, more.copy()))
+    Direct(Fillet(d, more)) => Direct(Fillet(d, more.copy()))
     Loft(h, top) => Loft(h, top.copy())
     Rail(path) => Rail(path.copy())
     other => other

@@ -27,7 +27,7 @@ fn SectionCompiler::edit_face(
       fail("Invalid face suggestion")
     }
   }
-  guard key.reference.kind is Face && key.reference.occurrence == id else {
+  guard key.reference.kind == op.target_kind() && key.reference.occurrence == id else {
     fail("Choose a local face")
   }
   let inputs = [Peer::{ shape: base, pose: r.pose, }]

@@ -11,6 +11,7 @@ priv struct PickView {
   mut points : Array[V3]
   mut kind : @brep.Kind
   mut selected : Int32
+  highlight : String?
   mut frame : @solid.Frame?
 }
 
@@ -55,7 +56,14 @@ fn PickView::draw(view : PickView) -> Unit {
   // the selected patch even when the list selects a rear face.
   for pass in 0..<2 {
     for i in 0..<view.body.faces.length() {
-      let active = view.kind is Face && view.selected == i
+      let active = view.kind is Face &&
+        (
+          view.selected == i ||
+          (
+            view.highlight is Some(prefix) &&
+            view.body.faces[i].sources.any(s => s.has_prefix(prefix))
+          )
+        )
       if active != (pass == 1) {
         continue
       }

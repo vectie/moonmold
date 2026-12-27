@@ -102,3 +102,31 @@ test "direct face proposals cannot switch target or replay a mismatched receipt"
     )
   }
 }
+
+///|
+test "edge assistant keeps the named set and cannot apply a face operation" {
+  let stock : Json = ["Box", 24, 15, 8]
+  let b = @scene.boundary(stock)
+  let edges = b.catalog("i1").edges
+  let k = Support::{ reference: edges[0], role: Tangent, }.key()
+  let s = direct_layer(1, k, Chamfer(1, [edges[1]]))
+  fn suggest(op : String) -> Section raise {
+    face_suggestion(s, "Round both edges to 2 mm", {
+      "schema": "moonmold.face-plan.v1",
+      "model": "qwen3:4b-instruct",
+      "plan": { "steps": [{ "op": Json(op), "args": [2] }] },
+    })
+  }
+  let next = suggest("fillet")
+  assert_true(next.form == Direct(Fillet(2, [edges[1]])))
+  let parts = { ..geom_fixture([next]), create: false, }
+  ignore(compile_geometry(parts, Some(stock), None))
+  assert_true(
+    try {
+      ignore(suggest("offset"))
+      false
+    } catch {
+      _ => true
+    },
+  )
+}

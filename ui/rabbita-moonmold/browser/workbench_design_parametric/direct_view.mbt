@@ -35,6 +35,7 @@ fn face_view(
     points: [],
     kind: Face,
     selected: -1,
+    highlight: None,
     frame: None,
   }
   {
@@ -63,8 +64,18 @@ fn SectionEditor::face_preview(e : SectionEditor, error : String) -> Unit {
   try {
     let delta = candidate.properties().volume_mm3 -
       original.properties().volume_mm3
-    let selected = candidate.catalog(e.g.id).resolve(target) catch { _ => -1 }
-    let frame = if selected >= 0 {
+    let blend = target.kind is Edge && error == ""
+    let selected = if blend {
+      let tag = "g" + e.current().id.to_string() + "/"
+      candidate.faces
+      .search_by(f => f.sources.any(name => name.has_prefix(tag)))
+      .unwrap_or(-1)
+    } else {
+      candidate.catalog(e.g.id).resolve(target) catch {
+        _ => -1
+      }
+    }
+    let frame = if selected >= 0 && !blend {
       Some(candidate.datum(e.g.id, target).frame)
     } else {
       None
@@ -72,6 +83,16 @@ fn SectionEditor::face_preview(e : SectionEditor, error : String) -> Unit {
     view.live = {
       ..old,
       body: candidate,
+      kind: if blend {
+        Face
+      } else {
+        target.kind
+      },
+      highlight: if blend {
+        Some("g" + e.current().id.to_string() + "/")
+      } else {
+        None
+      },
       display: Some(candidate.display(density=36)),
       selected,
       frame,

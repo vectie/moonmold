@@ -77,3 +77,27 @@ versus stationary comparisons. The tested travel has no interference,
 no unresolved pairs and a minimum positive gap of 0.5 mm. Desktop Chrome
 also tested two plates in overlap, at contact and 8 mm apart. The Chinese
 touch flow exercised both checks and applied a revised pose.
+
+## 3. Named edge treatments in v20
+
+[Try the three-edge corner](../../fixtures/geometry/corner.design.json).
+The [line solver](../../cad/brep/blend.mbt) offsets the two support
+traces on each face, intersects neighbouring rails and rebuilds loops.
+A radius produces a cylindrical strip, an oblique end produces an
+elliptical trim, two adjoining strips meet at a mitre and compatible
+three-way rounds share a sphere. [Circular rims](../../cad/brep/blend_rim.mbt)
+continue through the seam and connect a coaxial cylinder and plane
+with a cone or torus. Inside rounds add material at a reentrant corner.
+
+The kernel retains the pre-treatment body and the producing steps.
+Additional compatible equal-size edges can rebuild their common junction.
+A later support move, taper or diameter edit regenerates the affected
+finish from the base. Only the named operations travel in the file.
+Conflicting setbacks, missing supports, intersecting trims and unsupported
+junctions can block a rebuild. There is no general variable-radius or
+freeform blend repair.
+
+[Tests](../../cad/brep/blend_wbtest.mbt) include all twelve box edges,
+a bore, a shaft, concavity and subsequent edits. STEP export checks the
+sphere and cylinders after a stock resize. Chrome checks a rejected
+oversize radius, selection changes, replay, and a touch chamfer.

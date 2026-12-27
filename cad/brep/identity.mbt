@@ -356,7 +356,7 @@ pub fn Part::scope(part : Part, id : String) -> Part {
       })
       { form: Layers({ ..stack, levels, }), }
     }
-    Boundary(b) => {
+    Boundary(b) | Finished(b, _, _) => {
       let faces = b.faces.map(f => { ..f, sources: names(f.sources), })
       { form: Boundary({ ..b, faces, }), }
     }

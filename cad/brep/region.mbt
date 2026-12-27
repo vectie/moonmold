@@ -147,13 +147,14 @@ pub struct Part {
 priv enum Form {
   Layers(Stack)
   Boundary(Body)
+  Finished(Body, Part, Array[EdgeSet])
 }
 
 ///|
 pub fn Part::body(self : Part) -> Body raise {
   let stack = match self.form {
     Layers(s) => s
-    Boundary(b) => return b
+    Boundary(b) | Finished(b, _, _) => return b
   }
   let patches = []
   // Carry entire unchanged loops across unrelated depth events. A blind
@@ -205,6 +206,8 @@ pub fn Part::transform(self : Part, f : Frame) -> Part raise {
   match self.form {
     Layers(a) => { form: Layers({ ..a, frame: f.then(a.frame), }), }
     Boundary(b) => { form: Boundary(b.transform(f)), }
+    Finished(b, base, edits) =>
+      { form: Finished(b.transform(f), base.transform(f), edits), }
   }
 }
 

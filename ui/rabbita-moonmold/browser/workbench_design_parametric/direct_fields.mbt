@@ -1,6 +1,8 @@
 ///|
 fn edit_name(op : @brep.Edit) -> String {
   match op {
+    Fillet(_, _) => l("Fillet", "圆角")
+    Chamfer(_, _) => l("Chamfer", "倒角")
     Offset(_) => l("Offset face", "偏移面")
     Diameter(_) => l("Change diameter", "修改直径")
     Move(_) => l("Move feature", "移动特征")
@@ -23,6 +25,11 @@ fn edit_detail(op : @brep.Edit) -> String {
     "U " + snap(p.x).to_string() + " · V " + snap(p.y).to_string()
   }
   match op {
+    Chamfer(d, keys) | Fillet(d, keys) =>
+      mm(d) +
+      " · " +
+      (keys.length() + 1).to_string() +
+      l(" selected", " 条已选边")
     Offset(h) => mm(h)
     Diameter(d) => "Ø " + mm(d)
     Move(p) => uv(p) + " mm"
@@ -47,6 +54,10 @@ fn edit_detail(op : @brep.Edit) -> String {
 
 ///|
 fn SectionEditor::face_fields(e : SectionEditor, op : @brep.Edit) -> Unit {
+  if op is (Chamfer(d, keys) | Fillet(d, keys)) {
+    e.edge_fields(op, d, keys)
+    return
+  }
   let s = e.current()
   let panel = el(e.fields, "div", "", "geo-stack direct-panel")
   el(panel, "strong", anchor_label(s.anchor), "") |> ignore
@@ -142,6 +153,7 @@ fn SectionEditor::face_fields(e : SectionEditor, op : @brep.Edit) -> Unit {
   let ang = l("Angle °", "角度 °")
   let gap = l("Offset mm", "偏移 mm")
   match op {
+    Chamfer(_, _) | Fillet(_, _) => return
     Offset(h) => numeric(panel, gap, h, x => Offset(x))
     Diameter(d) =>
       numeric(panel, l("Diameter mm", "直径 mm"), d, x => Diameter(x))

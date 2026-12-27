@@ -126,6 +126,17 @@ fn message(e : Error) -> String {
     "Overlapping sketch curves" => "曲线重叠，请删除重复元素。"
     "Degenerate sketch tangent" =>
       "曲线端点方向不明确，请调整控制点。"
+    "Choose edges on the same part" => "请选择同一零件上的边。"
+    "Select a sharp edge" => "请选择两面相交的锐边。"
+    "Choose edges between planes" | "Choose a straight edge or a round rim" =>
+      "请选择两个平面之间的直边或完整圆周。"
+    "Check edge selection and size" | "Reduce the edge size" =>
+      "请检查选边并减小半径或退距。"
+    "Incompatible corner"
+    | "Incompatible edge setbacks"
+    | "Interrupted edge chain" =>
+      "无法连接转角，请检查相邻边或更改选边。"
+    "Edge already selected" => "已选择此边。"
     "Choose an earlier region sketch" => "请选择前面的区域草图。"
     "A shared profile can only select regions" =>
       "复用草图时只能选择区域，请在源草图中编辑几何。"

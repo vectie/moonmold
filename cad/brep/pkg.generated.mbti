@@ -139,8 +139,11 @@ pub(all) enum Edit {
   Divide(@solid.Vec, Double)
   Merge(Reference)
   Slice(Double, Bool)
+  Chamfer(Double, Array[Reference])
+  Fillet(Double, Array[Reference])
 }
 pub fn Edit::for_part(Self, Reference) -> (Reference, Self) raise
+pub fn Edit::target_kind(Self) -> Kind
 
 #derive(@json.ToJson)
 pub struct Evolution {

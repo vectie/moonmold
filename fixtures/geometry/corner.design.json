@@ -1,0 +1,96 @@
+{
+  "schema": "moonmold.editable-design.v20",
+  "observations": [],
+  "chapters": [],
+  "source": "{\"schema\":\"moonmold.blank.v1\",\"units\":\"mm\"}",
+  "source_sha256": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+  "changes": [
+    {
+      "parent": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+      "actions": [
+        {
+          "kind": "addBox",
+          "origin": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "width": 100,
+          "depth": 60,
+          "height": 5,
+          "id": "i1"
+        }
+      ],
+      "digest": "fddd4a3c99db432ca4a00a86996b4c06cc38eda124de0aa271e32809f5a84f2d"
+    },
+    {
+      "parent": "fddd4a3c99db432ca4a00a86996b4c06cc38eda124de0aa271e32809f5a84f2d",
+      "actions": [
+        {
+          "kind": "geometry",
+          "id": "i1",
+          "create": false,
+          "next": 2,
+          "layers": [
+            {
+              "id": 1,
+              "anchor": "topo:{\"reference\":{\"occurrence\":\"i1\",\"kind\":\"Edge\",\"owners\":[[\"~/front\"],[\"~/right\"]],\"seams\":[]},\"role\":\"Tangent\"}",
+              "shift": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "angles": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "cursor": 1,
+              "nodes": [],
+              "offset": 0,
+              "form": [
+                "Direct",
+                [
+                  "Fillet",
+                  2,
+                  [
+                    {
+                      "occurrence": "i1",
+                      "kind": "Edge",
+                      "owners": [
+                        [
+                          "~/top"
+                        ],
+                        [
+                          "~/right"
+                        ]
+                      ],
+                      "seams": []
+                    },
+                    {
+                      "occurrence": "i1",
+                      "kind": "Edge",
+                      "owners": [
+                        [
+                          "~/top"
+                        ],
+                        [
+                          "~/front"
+                        ]
+                      ],
+                      "seams": []
+                    }
+                  ]
+                ]
+              ],
+              "combine": "Modify"
+            }
+          ]
+        }
+      ],
+      "digest": "7d10724a6964cb8c9d5bd1cd12e1b5aaedb7a3d686832a745357324648af9bf2"
+    }
+  ],
+  "head": "7d10724a6964cb8c9d5bd1cd12e1b5aaedb7a3d686832a745357324648af9bf2",
+  "construction_release": false
+}

@@ -29,6 +29,7 @@ fn pick_support(
   consumers~ : (String) -> Array[String] = _ => [],
   full~ : Bool = false,
   faces_only~ : Bool = false,
+  edges_only~ : Bool = false,
 ) -> Unit {
   let dlg = el(
     prop(global_value("document"), "body"),
@@ -116,6 +117,7 @@ fn pick_support(
     points: [],
     kind: Face,
     selected: -1,
+    highlight: None,
     frame: None,
   }
   let list = choice(fields, l("Entity", "几何元素"), [], "")
@@ -214,6 +216,13 @@ fn pick_support(
         "topo-z",
       )
       |> ignore
+      if !full && direct is Some(start) && reference.kind is Edge {
+        let edit = button(info, l("Finish edge", "边处理"), fn() {
+          call_void(dlg, "close", [])
+          start(key, Fillet(1, []))
+        })
+        set(edit, "className", v("direct-start"))
+      }
       if !full &&
         direct is Some(start) &&
         reference.kind is Face &&
@@ -280,7 +289,7 @@ fn pick_support(
     (Vertex, l("Vertex", "顶点")),
   ]
   for (k, label) in kinds {
-    if faces_only && !(k is Face) {
+    if (faces_only && !(k is Face)) || (edges_only && !(k is Edge)) {
       continue
     }
     let b = button(bar, label, fn() { mode(k, -1) })
@@ -302,7 +311,9 @@ fn pick_support(
       call_void(dlg, "remove", [])
     }),
   )
-  if current.has_prefix("topo:") {
+  if edges_only && !current.has_prefix("topo:") {
+    mode(Edge, -1)
+  } else if current.has_prefix("topo:") {
     let saved = support(current) catch {
       _ => {
         mode(Face, -1)

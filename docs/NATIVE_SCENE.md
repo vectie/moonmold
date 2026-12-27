@@ -166,7 +166,7 @@ Cubic handles are absolute. The scene compiler preserves curve ids through
 placement and clipping. Unsupported freeform operations remain explicit
 polygon targets.
 
-## Face operations in v3
+## Face and edge operations in v3
 
 `["Direct", producer, face, edit, prefix]` evaluates the complete preceding
 solid, including cuts, before resolving the face. The editable design
@@ -179,6 +179,11 @@ See the [typed operations](../cad/brep/edit.mbt) and
 An unresolved face or unsupported trim fails analytic evaluation. Rendering
 cannot recover that failure by moving triangles. Keep the v18 design for
 the revision log, editable fields and any accepted assistant suggestion.
+
+An edge target in the same instruction takes `["Fillet", radius, more]`
+or `["Chamfer", setback, more]`. The third field lists additional edge
+references on the same local occurrence. Use an empty array for one edge.
+The editable design requires v20 for these operations.
 
 ## Section operations in v2
 

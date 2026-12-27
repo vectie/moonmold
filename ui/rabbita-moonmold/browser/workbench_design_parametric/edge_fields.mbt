@@ -1,0 +1,117 @@
+///|
+fn SectionEditor::edge_fields(
+  e : SectionEditor,
+  op : @brep.Edit,
+  size : Double,
+  others : Array[@brep.Reference],
+) -> Unit {
+  let s = e.current()
+  let panel = el(e.fields, "div", "", "geo-stack direct-panel")
+  let key = support(s.anchor) catch { _ => return }
+  let fillet = op is Fillet(_, _)
+  let mut amount = size
+  fn revise(
+    anchor : String,
+    round : Bool,
+    keys : Array[@brep.Reference],
+    refresh : Bool,
+  ) {
+    let change : @brep.Edit = if round {
+      Fillet(amount, keys)
+    } else {
+      Chamfer(amount, keys)
+    }
+    e.g.layers[e.index] = direct_layer(s.id, anchor, change)
+    if refresh {
+      e.render()
+    } else {
+      e.refresh()
+    }
+  }
+  section_choices(
+    panel,
+    l("Edge treatment", "边处理"),
+    [l("Fillet", "圆角"), l("Chamfer", "倒角")],
+    if fillet {
+      0
+    } else {
+      1
+    },
+    fn(i) { revise(s.anchor, i == 0, others, true) },
+  )
+  let input = field(
+    panel,
+    if fillet {
+      l("Radius mm", "半径 mm")
+    } else {
+      l("Setback mm", "退距 mm")
+    },
+    size,
+  )
+  set(
+    input,
+    "oninput",
+    v(fn() {
+      amount = num(input)
+      revise(s.anchor, fillet, others, false)
+    }),
+  )
+  let source = e.prefix() catch { _ => return }
+  guard source.0 is Some(shape) else { return }
+  let body = @scene.boundary(shape) catch { _ => return }
+  let view = face_view(e, key, body) catch { _ => return }
+  e.surgery = Some(view)
+  fn pick(replace : Bool) {
+    pick_support(
+      e.g.id,
+      fn() { shape },
+      if replace {
+        s.anchor
+      } else {
+        ""
+      },
+      fn(k) {
+        let next = support(k) catch { _ => return }
+        if others.contains(next.reference) || next.reference == key.reference {
+          set(
+            e.status,
+            "textContent",
+            v(l("Edge already selected", "已选择此边")),
+          )
+          return
+        }
+        if replace {
+          revise(k, fillet, others, true)
+        } else {
+          revise(s.anchor, fillet, others + [next.reference], true)
+        }
+      },
+      edges_only=true,
+    )
+  }
+  el(panel, "strong", anchor_label(s.anchor), "") |> ignore
+  let controls = el(panel, "div", "", "ft-pair")
+  button(controls, l("Replace edge", "换边"), fn() { pick(true) }) |> ignore
+  button(controls, l("Add edge", "添加边"), fn() { pick(false) }) |> ignore
+  for i, target in others {
+    let row = el(panel, "div", "", "geo-stack")
+    el(row, "small", owner_label(target), "") |> ignore
+    button(row, l("Remove edge ", "移除边 ") + (i + 2).to_string(), fn() {
+      let next = others.copy()
+      ignore(next.remove(i))
+      revise(s.anchor, fillet, next, true)
+    })
+    |> ignore
+  }
+  el(
+    panel,
+    "small",
+    l(
+      "Select meeting edges together. A circular selection follows the complete rim.",
+      "相交边请同时选取，选择圆弧将处理整个圆周。",
+    ),
+    "",
+  )
+  |> ignore
+  e.face_assistant(key, op)
+}

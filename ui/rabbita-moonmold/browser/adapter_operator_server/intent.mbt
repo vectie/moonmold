@@ -288,12 +288,16 @@ async fn plan_face(input : V, signal : V) -> V {
     (
       same(surface, v("plane")) ||
       same(surface, v("cylinder")) ||
-      same(surface, v("planes"))
+      same(surface, v("planes")) ||
+      same(surface, v("edge"))
     ) else {
     fail("Invalid face request")
   }
   let names = ["offset", "move", "rotate_u", "rotate_v", "heal"]
-  if same(surface, v("cylinder")) {
+  if same(surface, v("edge")) {
+    names.clear()
+    names.append(["fillet", "chamfer"])
+  } else if same(surface, v("cylinder")) {
     names.push("diameter")
   } else {
     names.append([
@@ -308,6 +312,7 @@ async fn plan_face(input : V, signal : V) -> V {
   let instructions =
     #|Translate a single requested change to the selected CAD face. Emit exactly one step with numbers in mm and degrees. Never invent a dimension, substitute a different operation, or choose another target. If ambiguous or unsupported return empty steps and a short question in the user's language.
     #|offset[signed distance] along outward material normal, positive out. diameter[absolute mm] resizes a cylinder. move[U,V] translates a hole or boss in plane, unchanged axis 0. rotate_u[degrees] or rotate_v[degrees]. draft_u[degrees,pivot offset] or draft_v. split_u[offset] or split_v divides the face at that local coordinate. keep_positive[offset] or keep_negative splits the solid parallel to the selected face and keeps one side. heal[] deletes the feature and heals the opening. Only with two selected planes use replace[gap] or merge[].
+    #|For selected edges use fillet[radius] or chamfer[equal setback]. Use only the edges already selected.
     #|Example: Push this face out by 5 mm => {"steps":[{"op":"offset","args":[5]}],"question":""}
     #|Example: 将孔沿 U 轴移动 3 mm => {"steps":[{"op":"move","args":[3,0]}],"question":""}
   infer_plan(

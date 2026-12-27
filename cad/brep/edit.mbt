@@ -14,12 +14,38 @@ pub(all) enum Edit {
   Divide(Vec, Double)
   Merge(Reference)
   Slice(Double, Bool)
+  Chamfer(Double, Array[Reference])
+  Fillet(Double, Array[Reference])
+}
+
+///|
+pub fn Edit::target_kind(op : Edit) -> Kind {
+  if op is (Chamfer(_, _) | Fillet(_, _)) {
+    Edge
+  } else {
+    Face
+  }
 }
 
 ///|
 /// Convert occurrence-scoped operands into one part-local instruction.
 /// A copied occurrence shares its shape while retaining its own journal.
 pub fn Edit::for_part(op : Edit, key : Reference) -> (Reference, Edit) raise {
+  if op is (Chamfer(d, more) | Fillet(d, more)) {
+    guard key.kind is Edge &&
+      more.all(k => k.kind is Edge && k.occurrence == key.occurrence) else {
+      fail("Choose edges on the same part")
+    }
+    let others = more.map(k => { ..k, occurrence: "part", })
+    return (
+      { ..key, occurrence: "part", },
+      if op is Chamfer(_, _) {
+        Chamfer(d, others)
+      } else {
+        Fillet(d, others)
+      },
+    )
+  }
   fn local_face(k : Reference) -> Reference raise {
     guard k.occurrence == key.occurrence && k.kind is Face else {
       fail("Choose a local face")
@@ -93,12 +119,76 @@ pub fn Part::edit(
   key : Reference,
   op : Edit,
 ) -> Part raise {
+  if op is (Chamfer(size, more) | Fillet(size, more)) {
+    guard !tag.is_empty() &&
+      key.kind is Edge &&
+      !key.occurrence.is_empty() &&
+      size > EPS &&
+      size <= 10000 else {
+      fail("Check edge selection and size")
+    }
+    let b = p.body()
+    let names = b.catalog(key.occurrence)
+    let indices = []
+    for target in [key] + more {
+      guard target.kind is Edge && target.occurrence == key.occurrence else {
+        fail("Choose edges on the same part")
+      }
+      let i = names.resolve(target)
+      guard !indices.contains(i) else { fail("Edge already selected") }
+      indices.push(i)
+    }
+    let round = op is Fillet(_, _)
+    let step : EdgeSet = { tag, round, size, refs: [key] + more, }
+    if p.form is Finished(_, base, jobs) &&
+      jobs.all(j => j.size == size && j.round == round) &&
+      indices.all(i => b.edges[i].curve is Line(_, _)) {
+      let merged = jobs + [step]
+      if base.group_blends(merged) is Some(result) {
+        result.validate()
+        return { form: Finished(result, base, merged), }
+      }
+    }
+    let result = b.finish_edges(indices, tag, size, round)
+    result.validate()
+    return { form: Finished(result, p, [step]), }
+  }
   guard key.kind is Face && !key.occurrence.is_empty() && !tag.is_empty() else {
     fail("Choose a named face")
   }
   let b = p.body()
   let i = b.catalog(key.occurrence).resolve(key)
   let d = b.datum(key.occurrence, key)
+  if p.form is Finished(_, base, jobs) &&
+    base.body().catalog(key.occurrence).faces.contains(key) {
+    let change = match op {
+      Offset(_) | Diameter(_) | Move(_) | Replace(_, _) => Some(op)
+      Rotate(dir, a) | Draft(dir, a, _) if d.role is Planar => {
+        let origin = base.body().datum(key.occurrence, key).frame.origin
+        let axis = in_plane(d.frame, dir)
+        let distance = d.frame.origin.sub(origin).dot(d.frame.z.cross(axis))
+        let pivot = if op is Draft(_, _, h) { h } else { 0.0 }
+        Some(Draft(dir, a, pivot + distance))
+      }
+      _ => None
+    }
+    if change is Some(edit) {
+      let mut next = base.edit(tag, key, edit)
+      for step in jobs {
+        let more = step.refs[1:].to_owned()
+        next = next.edit(
+          step.tag,
+          step.refs[0],
+          if step.round {
+            Fillet(step.size, more)
+          } else {
+            Chamfer(step.size, more)
+          },
+        )
+      }
+      return next
+    }
+  }
   // Both periodic halves must expose the same U and V to the author.
   let f = if d.role is Cylindrical {
     normal_frame(d.frame.origin, d.frame.z)
@@ -106,6 +196,7 @@ pub fn Part::edit(
     d.frame
   }
   let out : Body = match op {
+    Chamfer(_, _) | Fillet(_, _) => fail("Choose an edge")
     Heal => b.remove_island(i, None)
     Move(v) => {
       guard v.length() > EPS && v.length() <= 10000 else {
