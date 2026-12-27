@@ -488,29 +488,45 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
     Rib(_, _) => 4
   }
   let top = el(e.fields, "div", "", "ft-pair")
-  section_choices(top, l("Operation", "操作"), kinds.map(shape_op_name), k, fn(
-    i,
-  ) {
-    let current = e.current()
-    let form = if i == 3 { Loft(24, current.nodes.copy()) } else { kinds[i] }
-    e.upper = false
-    e.active = 0
-    if current.links is Some(_) && i != k {
-      set(
-        e.status,
-        "textContent",
-        v(
-          l(
-            "Remove relations before switching operation.", "切换操作前请先移除关联。",
-          ),
-        ),
-      )
-      set(call(top, "querySelector", [v("select")]), "value", v(k.to_string()))
-      return
-    }
-    e.update({ ..current, form, })
-    e.render()
-  })
+  if s.drawing is None {
+    section_choices(
+      top,
+      l("Operation", "操作"),
+      kinds.map(shape_op_name),
+      k,
+      fn(i) {
+        let current = e.current()
+        let form = if i == 3 {
+          Loft(24, current.nodes.copy())
+        } else {
+          kinds[i]
+        }
+        e.upper = false
+        e.active = 0
+        if current.links is Some(_) && i != k {
+          set(
+            e.status,
+            "textContent",
+            v(
+              l(
+                "Remove relations before switching operation.", "切换操作前请先移除关联。",
+              ),
+            ),
+          )
+          set(
+            call(top, "querySelector", [v("select")]),
+            "value",
+            v(k.to_string()),
+          )
+          return
+        }
+        e.update({ ..current, form, })
+        e.render()
+      },
+    )
+  } else {
+    el(top, "strong", l("Extrude", "拉伸"), "") |> ignore
+  }
   let modes : Array[Combine] = if s.combine is New {
     [New]
   } else {
@@ -548,7 +564,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
         set(pair, "hidden", v(true))
       }
       if s.form is Prism(_, _) {
-        if s.links is None {
+        if s.links is None && s.drawing is None {
           section_num(pair, l("Draft °", "拔模 °"), a, fn(n) {
             if e.current().form is Prism(q, _) {
               change(Prism(q, n))
@@ -644,7 +660,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
       }
     }
   }
-  if s.derived() && s.offset == 0 {
+  if s.drawing is Some(_) || (s.derived() && s.offset == 0) {
     return
   }
   section_num(e.fields, l("Outline offset", "轮廓偏移"), s.offset, fn(

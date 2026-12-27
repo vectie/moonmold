@@ -1,6 +1,6 @@
 ///|
 fn design_version(schema : V) -> Int32 {
-  for i in 1..<=16 {
+  for i in 1..<=17 {
     if same(schema, v("moonmold.editable-design.v" + i.to_string())) {
       return i
     }

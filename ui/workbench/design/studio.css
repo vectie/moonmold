@@ -1168,6 +1168,7 @@
 .geo .ft-stage canvas { display: block; }
 .geo .ft-bar button:hover { background: #25333e; }
 .geo .ft-foot span { overflow-wrap: anywhere; }
+.geo .ft-foot .geo-solved { color: var(--accent); }
 @media (max-width: 760px) {
   .geo .ft-form :is(input, select) { font-size: 16px; }
   .geo .ft-bar small { white-space: nowrap; }
@@ -1181,6 +1182,21 @@
 .topo .ft-bar button:hover { background: #25333e; }
 .topo-z { color: #ffbd68; }
 .geo-datum > button { margin-top: 10px; }
+.sketch-start { margin-top: 10px; }
+.geo .sketch-box { border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+.sketch-row, .sketch-rule { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sketch-rule > :first-child { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.sketch-box :is(button, select, input) { min-width: 0; max-width: 100%; }
+.sketch-tabs { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 4px; }
+.sketch-box button { padding-inline: 8px; font-size: 12px; min-height: 34px; }
+.sketch-box button[aria-pressed="true"] { color: var(--accent); background: #254540; border-color: #527e77; }
+.sketch-box output { color: var(--accent); font-variant-numeric: tabular-nums; }
+.sketch-cells button[aria-pressed] { text-align: left; }
+.sketch-cells button[aria-pressed="true"]::after { content: "✓"; float: right; }
+.sketch-rule { font-size: 13px; }
+@media (max-width: 760px) {
+  .geo .sketch-box button, .geo .sketch-start button { min-height: 42px; }
+}
 .geo-relations .geo-stack { margin-top: 10px; overflow-wrap: anywhere; }
 .geo-relations .geo-stack > button { white-space: normal; overflow-wrap: anywhere; }
 .geo-relations .geo-driver { border-top: 1px solid var(--line); padding-top: 10px; }

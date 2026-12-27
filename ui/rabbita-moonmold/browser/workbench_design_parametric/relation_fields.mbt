@@ -268,7 +268,7 @@ fn SectionEditor::relation_fields(e : SectionEditor) -> Unit {
       fn(i) { e.change_links({ ..e.links(), reverse: i == 1, }) },
     )
   }
-  if !(s.form is Rib(_, _)) {
+  if !(s.form is Rib(_, _)) && s.drawing is None {
     let kind = match r.profile {
       Sketch => 0
       Hole(_, _) => 1

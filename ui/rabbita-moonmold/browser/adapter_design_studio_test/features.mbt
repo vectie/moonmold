@@ -19,6 +19,54 @@ fn register_feature_test() -> Unit {
 
   invoke(@host.get(api_bindings, "dependency_0.default"), [
     v(
+      "region sketches require v17, replay dimension edits and reject stale material",
+    ),
+    v(fn() -> V {
+      promise(() => {
+        let source = wait(() => {
+          call(prop(api_bindings, "dependency_2"), "readFile", [
+            v("fixtures/geometry/link.design.json"),
+            v("utf8"),
+          ])
+        })
+        let opened = wait(() => invoke(prop(doc, "openDesign"), [source]))
+        let old = merge([
+          obj([]),
+          prop(opened, "log"),
+          obj([("schema", v("moonmold.editable-design.v16"))]),
+        ])
+        wait(() => call(check, "rejects", [open(old)])) |> ignore
+        let chapter = wait(() => invoke(prop(doc, "continueDesign"), [opened]))
+        let path = "state.request.parts.0.geometry"
+        let rule = "layers.0.drawing.plan.rules.0"
+        fn copy_action() -> V {
+          invoke(global_value("structuredClone"), [@host.get(chapter, path)])
+        }
+        let malformed = copy_action()
+        put(@host.get(malformed, rule), "unknown", v(1)) |> ignore
+        let lost = copy_action()
+        put(@host.get(lost, "layers.0.drawing"), "selected", v(["missing"]))
+        |> ignore
+        for action in [malformed, lost] {
+          wait(() => {
+            call(check, "rejects", [invoke(step.val, [chapter, action])])
+          })
+          |> ignore
+        }
+        let edit = copy_action()
+        put(@host.get(edit, rule), "value", v(80)) |> ignore
+        let changed = wait(() => invoke(step.val, [chapter, edit]))
+        let replay = wait(() => open(prop(changed, "log")))
+        let dim = path + "." + rule + ".value"
+        assert_true(@host.text(replay, dim) == "80")
+        assert_true(@host.text(chapter, dim) == "100")
+        undef()
+      })
+    }),
+  ])
+  |> ignore
+  invoke(@host.get(api_bindings, "dependency_0.default"), [
+    v(
       "associative references rebind local copies, retain peers and require v16",
     ),
     v(fn() -> V {

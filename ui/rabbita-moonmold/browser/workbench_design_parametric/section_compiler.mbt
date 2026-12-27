@@ -2,6 +2,7 @@
 // Query inputs are snapshots. Pointer edits mutate arrays in place, so
 // retaining the editor's arrays would make an edit compare equal to itself.
 priv struct SectionValue {
+  sketch : SketchView?
   inputs : Array[Peer]
   voids : Array[Array[V3]]
   extent : (Double, Double)?
@@ -18,6 +19,7 @@ priv struct SectionValue {
 
 ///|
 priv struct SectionCompiler {
+  sketches : Map[Int32, SketchView]
   peers : Map[String, Peer]
   mut supports : Map[Int32, Resolved]
   mut values : Map[Int32, SectionValue]
@@ -32,6 +34,7 @@ fn SectionCompiler::new(
 ) -> SectionCompiler {
   {
     peers,
+    sketches: Map([]),
     values: Map([]),
     supports: Map([]),
     sampled: 0,
@@ -51,6 +54,7 @@ fn Section::freeze(s : Section) -> Section {
     ..s,
     nodes: s.nodes.copy(),
     system: s.system.map(sys => sys.copy()),
+    drawing: s.drawing.map(d => d.copy()),
     links: s.links.map(r => { ..r, drives: r.drives.copy(), }),
     form,
   }
@@ -71,7 +75,8 @@ fn SectionCompiler::query(
   frame : Pose,
 ) -> SectionValue raise {
   let prior = match self.values.get(s.id) {
-    Some(old) if old.source.links is None => Some(old)
+    Some(old) if old.source.links is None && old.source.drawing is None =>
+      Some(old)
     _ => None
   }
   if prior is Some(old) && s == old.source && frame == old.frame {
@@ -132,6 +137,7 @@ fn SectionCompiler::query(
   }
   {
     source: s.freeze(),
+    sketch: None,
     solution,
     trims,
     ring,
@@ -184,6 +190,8 @@ fn compile_geometry(
       }
       match s.links {
         Some(links) => session.associate(g.id, s, links, frame, body)
+        None if s.drawing is Some(_) =>
+          session.associate(g.id, s, Links::new(), frame, body)
         None => session.query(s, frame)
       }
     } catch {

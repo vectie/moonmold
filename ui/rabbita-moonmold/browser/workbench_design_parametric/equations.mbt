@@ -119,42 +119,6 @@ fn dot_row(x : Array[Double], y : Array[Double]) -> Double {
 }
 
 ///|
-// Orthogonalize rows and their right sides together. The minimum-length
-// update leaves unconstrained directions alone. A dependent row is only
-// redundant at convergence, never a reason to accept a residual.
-fn project_rows(
-  rows : Array[Array[Double]],
-  errors : Array[Double],
-  width : Int32,
-) -> (Array[Double], Array[Int32], Int32) {
-  let basis : Array[Array[Double]] = []
-  let redundant = []
-  let delta = Array::make(width, 0.0)
-  for i, row in rows {
-    let rhs = -errors[i] - dot_row(delta, row)
-    for _ in 0..<2 {
-      for b in basis {
-        let coeff = dot_row(row, b)
-        for j, x in b {
-          row[j] -= coeff * x
-        }
-      }
-    }
-    let norm = dot_row(row, row).sqrt()
-    if norm <= 0.0000001 {
-      redundant.push(i + 1)
-      continue
-    }
-    for j in 0..<width {
-      row[j] /= norm
-      delta[j] += row[j] * rhs / norm
-    }
-    basis.push(row)
-  }
-  (delta, redundant, width - basis.length())
-}
-
-///|
 fn Section::solve_profile(s : Section) -> Solution raise {
   let points = resolve_knots(s.nodes)
   guard s.system is Some(sys) else {
@@ -208,7 +172,7 @@ fn Section::solve_profile(s : Section) -> Solution raise {
   for _ in 0..<32 {
     let rows = []
     let errors = residual(current, Some(rows))
-    let (delta, redundant, freedom) = project_rows(
+    let (delta, redundant, freedom) = @sketch.project_rows(
       rows,
       errors,
       directions.length(),

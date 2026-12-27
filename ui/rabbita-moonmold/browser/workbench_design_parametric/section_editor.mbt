@@ -4,6 +4,7 @@ fn SectionEditor::select_layer(e : SectionEditor, i : Int32) -> Unit {
     return
   }
   e.index = i
+  e.board = Board::new()
   e.active = 0
   e.upper = false
   set(e.fields, "scrollTop", v(0))
@@ -29,7 +30,11 @@ fn SectionEditor::render(e : SectionEditor) -> Unit {
   }
   call_void(e.fields, "replaceChildren", [])
   if !e.tracing {
+    if e.current().drawing is Some(d) {
+      e.board_fields(d)
+    }
     e.form_fields()
+    e.drawing_entry()
     e.relation_fields()
     e.plane_fields()
     let downstream = e.g.dependents(e.state, "g" + e.current().id.to_string())
@@ -43,7 +48,7 @@ fn SectionEditor::render(e : SectionEditor) -> Unit {
       |> ignore
     }
   }
-  if !e.current().derived() {
+  if !e.current().derived() && e.current().drawing is None {
     e.point_fields()
   }
   if !e.tracing && e.g.layers.length() > 1 && !(e.current().combine is New) {
@@ -145,6 +150,7 @@ fn section_editor(
   })
   set(apply, "className", v("primary"))
   let e : SectionEditor = {
+    board: Board::new(),
     hint,
     g,
     compiler: SectionCompiler::new(peers~),
@@ -350,6 +356,18 @@ fn describe_geometry(block : V, raw : V) -> Unit {
     )
     |> ignore
     let detail = match s.form {
+      Prism(h, _) if s.drawing is Some(d) =>
+        d.plan.entities.length().to_string() +
+        l(" curves · ", " 条曲线 · ") +
+        d.plan.rules.length().to_string() +
+        l(" constraints · ", " 个约束 · ") +
+        d.selected.length().to_string() +
+        l(" regions · ", " 个区域 · ") +
+        (if s.links is Some(r) {
+          r.description()
+        } else {
+          h.to_string() + " mm"
+        })
       Prism(_, _) if s.links is Some(r) => r.description()
       Prism(h, a) => h.to_string() + " mm · " + a.to_string() + "°"
       Turn(a, n) =>

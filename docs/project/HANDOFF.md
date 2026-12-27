@@ -1,5 +1,21 @@
 # Working notes
 
+## Sketch constraints and region modeling
+
+- [Plan, semantics and checks](SKETCH_REGIONS.md). Keep the authored
+  sketch, its solved coordinates and the selected material separate.
+  Never save canvas tessellation or normalize a free variable to its
+  solved value during replay. Reject a coordinate with two drivers.
+- At a tangent junction, order outgoing edges by direction then signed
+  curvature. Remove bridges before assigning inner loops. A single
+  line joining two nested circles must leave a hole in the annulus.
+- Keep the view paired with the accepted section. An invalid rule can
+  evict a live solve. Undo or removal must restore the cells as well
+  as the solid. Check that the touch sketch reports 452.389 mm² again.
+- Build `cmd/native_cad` in native release mode before the geometry
+  browser trial. Run it apart from cold multi-target builds. The
+  browser timeout includes local compilation when the binary is cold.
+
 ## Associative parametric modeling
 
 - [Plan and verification](ASSOCIATIVE_MODELING.md). Use the local prefix

@@ -195,7 +195,11 @@ fn Component::shape(c : Component) -> Json raise {
 fn Component::anchors(c : Component) -> Array[MountPoint] raise {
   let out = c.stock_anchors()
   if c.geometry is Some(g) {
-    if g.layers.any(s => s.links is Some(_) || s.anchor.has_prefix("topo:")) {
+    if g.layers.any(s => {
+        s.drawing is Some(_) ||
+        s.links is Some(_) ||
+        s.anchor.has_prefix("topo:")
+      }) {
       return compile_geometry(
           g,
           c.base_shape(),

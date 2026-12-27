@@ -119,12 +119,15 @@ fn feature_version(actions : V) -> Int32 {
       "geometry" => {
         let mut level = 13
         for layer in entries(opt(a, "layers")) {
-          if truthy(opt(layer, "links")) {
-            level = 16
+          if truthy(opt(layer, "drawing")) {
+            level = 17
             break
           }
+          if truthy(opt(layer, "links")) {
+            level = level.max(16)
+          }
           if @host.text(layer, "anchor").has_prefix("topo:") {
-            level = 15
+            level = level.max(15)
           }
           if truthy(opt(layer, "system")) {
             level = level.max(14)

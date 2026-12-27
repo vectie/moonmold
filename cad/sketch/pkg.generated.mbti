@@ -1,0 +1,93 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "vectie/moonmold/cad/sketch"
+
+import {
+  "moonbitlang/core/json",
+  "vectie/moonmold/cad/brep",
+  "vectie/moonmold/cad/solid",
+}
+
+// Values
+pub fn project_rows(Array[Array[Double]], Array[Double], Int32) -> (Array[Double], Array[Int32], Int32)
+
+// Errors
+
+// Types and methods
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct Entity {
+  id : Int32
+  shape : Shape
+  construction : Bool
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) enum Kind {
+  Distance
+  Horizontal
+  Vertical
+  Coincident
+  Length
+  Radius
+  Diameter
+  Angle
+  Equal
+  Parallel
+  Perpendicular
+  Collinear
+  Concentric
+  TangentLeft
+  TangentRight
+  External
+  Internal
+  Midpoint
+  On
+  Offset
+  Symmetry
+}
+
+pub struct Layout {
+  points : Array[@solid.Vec]
+  entities : Array[Entity]
+  curves : Array[(Int32, @brep.Curve)]
+  freedom : Int32
+  redundant : Array[Int32]
+}
+pub fn Layout::cells(Self) -> Array[@brep.Cell] raise
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct Plan {
+  next : Int32
+  entities : Array[Entity]
+  free : Array[Variable]
+  rules : Array[Rule]
+}
+pub fn Plan::solve(Self, Array[(Int32, @solid.Vec)]) -> Layout raise
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct Rule {
+  kind : Kind
+  a : Int32
+  b : Int32
+  axis : Int32
+  value : Double
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) enum Shape {
+  Line(Int32, Int32)
+  Circle(Int32, Double)
+  Arc(Int32, Int32, Double)
+  Cubic(Int32, Int32, Int32, Int32)
+  Oval(Int32, Double, Double)
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) enum Variable {
+  X(Int32)
+  Y(Int32)
+  Size(Int32)
+}
+
+// Type aliases
+
+// Traits

@@ -37,6 +37,10 @@ MoonMold 是可独立安装的 MoonSuite 领域包，将受控的空间意图、
 [关联](docs/EDITABLE_DESIGN.md#link-a-feature-to-geometry)中还可以投影面轮廓、
 用几何测量值驱动尺寸，或让拉伸停在指定面。
 
+打开[双孔连杆](fixtures/geometry/link.design.json)，在轮廓编辑器的**约束**中把中心距
+从 100 改为 80 mm。两侧直线保持相切，两个通孔仍然贯通。也可以从
+**轮廓实体 → 草图区域 → 空白草图**开始，[绘制曲线并选择要保留的材料](docs/EDITABLE_DESIGN.md#select-sketch-regions)。
+
 ## 定位与边界
 
 MoonMold 负责语义化空间操作、可编辑模型产物、表达形态转换、校验发现记录以及制造候选件准备。以下内容明确落在范围之外：

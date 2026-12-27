@@ -1,5 +1,6 @@
 ///|
 priv struct SectionEditor {
+  mut board : Board
   hint : V
   state : V
   mut source_id : String
@@ -56,6 +57,10 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
   set(c, "height", v((h * ratio).floor()))
   call_void(ctx, "setTransform", [v(ratio), v(0), v(0), v(ratio), v(0), v(0)])
   let s = e.current()
+  if s.drawing is Some(d) {
+    e.paint_drawing(ctx, w, h, d)
+    return
+  }
   let (raw, outline, ghost) = if e.compiler.values.get(s.id) is Some(hit) &&
     s == hit.source &&
     !e.tracing {
@@ -255,7 +260,9 @@ fn SectionEditor::refresh(e : SectionEditor) -> Unit {
     set(b, "disabled", v(e.tracing || e.g.layers.length() >= 24))
   }
   set(e.submit, "disabled", v(problem != ""))
-  let label = if problem == "" &&
+  let label = if e.current().drawing is Some(d) {
+    e.drawing_status(d, problem)
+  } else if problem == "" &&
     e.current().system is Some(_) &&
     !e.upper &&
     e.compiler.values.get(e.current().id) is Some(value) {
@@ -279,7 +286,10 @@ fn SectionEditor::refresh(e : SectionEditor) -> Unit {
     problem
   }
   set(e.status, "textContent", v(label))
-  let hint = if e.current().derived() {
+  set(e.status, "className", v(if problem == "" { "geo-solved" } else { "" }))
+  let hint = if e.current().drawing is Some(_) {
+    e.board.hint()
+  } else if e.current().derived() {
     l("Edit the profile in Relations.", "在「关联」中编辑轮廓。")
   } else {
     l(
@@ -328,6 +338,10 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
       let x = scalar(event, "offsetX")
       let y = scalar(event, "offsetY")
       let nodes = e.nodes()
+      if e.current().drawing is Some(_) && e.board.tool != 1 {
+        e.plot_click(x, y)
+        return
+      }
       if e.tracing {
         if nodes.length() >= 96 {
           return
@@ -361,9 +375,16 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
         }
       }
       if found < 0 {
+        if e.current().drawing is Some(_) {
+          e.pick_sketch_curve(x, y)
+        }
         return
       }
       e.active = found
+      if e.current().drawing is Some(_) {
+        e.board.undo.push(e.current().freeze())
+        e.board.tab = 1
+      }
       e.dragging = true
       down = vec(x, y, 0)
       original = nodes[found]
@@ -396,7 +417,11 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
           snap(original.v - dy / e.view.z)
         },
       }
-      e.paint()
+      if e.current().drawing is Some(_) {
+        e.refresh()
+      } else {
+        e.paint()
+      }
     }),
   )
   fn finish() {
@@ -424,6 +449,12 @@ fn SectionEditor::edit_points(e : SectionEditor) -> Array[V3] raise {
     return resolve_knots(e.nodes())
   }
   let s = e.current()
+  if s.drawing is Some(_) {
+    if e.view_sketch() is Some(view) {
+      return view.layout.points.map(local_vec)
+    }
+    return s.nodes.map(p => vec(p.u, p.v, 0))
+  }
   if s.links is Some(_) &&
     e.compiler.values.get(s.id) is Some(hit) &&
     hit.source == s {

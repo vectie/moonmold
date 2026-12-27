@@ -276,6 +276,10 @@ fn Links::dimensions(
             fail("Missing driven sketch point")
           }
           let u = d.target is PointU(_)
+          if s.drawing is Some(g) &&
+            g.plan.free.contains(if u { X(id) } else { Y(id) }) {
+            fail("A solved coordinate cannot also follow geometry")
+          }
           let input : Adjustable = if u { U(id) } else { V(id) }
           guard !(s.system is Some(sys) && sys.free.contains(input)) else {
             fail("A solved coordinate cannot also follow geometry")

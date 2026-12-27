@@ -69,6 +69,15 @@ fn apply_geometry(state : V, raw : V, add : V, locate : V) -> Unit {
           fail("Retired section identity")
         }
         let old = prior.layers[i]
+        if old.drawing is Some(p) {
+          guard s.drawing is Some(d) &&
+            d.plan.next >= p.plan.next &&
+            d.plan.entities.all(e => {
+              e.id >= p.plan.next || p.plan.entities.any(o => o.id == e.id)
+            }) else {
+            fail("Retired sketch entity")
+          }
+        }
         guard s.cursor >= old.cursor &&
           s.nodes
           .iter()

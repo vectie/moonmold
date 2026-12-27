@@ -63,7 +63,39 @@ fn message(e : Error) -> String {
   if s.strip_prefix("Constraint · ") is Some(rest) {
     return rest.to_owned()
   }
+  if s.strip_prefix("Cannot solve constraint #") is Some(n) {
+    return l(
+      "Conflict #" + n.to_owned() + ". Release a coordinate or change the rule.",
+      "约束 #" + n.to_owned() + " 无解，请释放坐标或修改约束。",
+    )
+  }
+  if s.has_prefix("#") && s.split_once(" · ") is Some((id, _)) {
+    return l(
+        "Check inputs for constraint ", "请检查约束的几何类型与数值 ",
+      ) +
+      id.to_owned()
+  }
   let zh = match s {
+    "Select material in the sketch" => "请在封闭区域内点选材料。"
+    "Region changed. Select material again" =>
+      "区域已改变，请清空选择并重新选取。"
+    "Overlapping sketch curves" => "曲线重叠，请删除重复元素。"
+    "Degenerate sketch tangent" =>
+      "曲线端点方向不明确，请调整控制点。"
+    "Missing sketch point" => "草图点已丢失，请检查引用。"
+    "Zero length line" => "直线长度为零，请移开端点。"
+    "Check sketch radius" => "请检查圆的半径。"
+    "Check circular arc" => "请检查圆弧端点和弧高。"
+    "Check oval radii" => "请检查椭圆的两个半径。"
+    "Sketch is too large" => "草图过大，请将其拆为多个特征。"
+    "Choose a different trim or extension" =>
+      "交点不在所选操作范围内，请改选边界或操作。"
+    "The lines are parallel" => "两条直线平行，请改选边界。"
+    "Use a fraction between 0 and 1" =>
+      "请使用大于 0 且小于 1 的分割比例。"
+    "Too many sketch intersections" => "交点过多，请拆分草图。"
+    "Invalid sketch curve" => "曲线无效，请检查端点与控制点。"
+    "Collapsed sketch region" => "草图区域面积过小，请调整边界。"
     "Missing driven sketch point" =>
       "找不到受驱动的草图点，请解除或更换引用。"
     "Choose a round source" => "请选择圆柱面或圆弧。"

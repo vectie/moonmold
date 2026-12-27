@@ -27,6 +27,7 @@ priv struct Section {
   cursor : Int32
   nodes : Array[Knot]
   system : System?
+  drawing : Drawing?
   links : Links?
   offset : Double
   form : ShapeOp
@@ -67,6 +68,7 @@ fn new_section(id : Int32, combine : Combine) -> Section {
     angles: vec(0, 0, 0),
     cursor: 5,
     system: None,
+    drawing: None,
     links: None,
     nodes: rectangle_nodes(0, 0, 48, 30),
     offset: 0,
@@ -256,7 +258,7 @@ fn Section::datums(
       label: id,
       frame: { ..frame, origin: frame.point(pt), },
     })
-    if i + 1 == raw.length() && s.form is Rib(_, _) {
+    if s.drawing is Some(_) || (i + 1 == raw.length() && s.form is Rib(_, _)) {
       continue
     }
     let j = (i + 1) % raw.length()

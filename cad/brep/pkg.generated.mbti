@@ -12,11 +12,15 @@ pub fn block(String, Double, Double, Double) -> Part raise
 
 pub fn frustum(String, Double, Double, Double) -> Part raise
 
+pub fn material(Array[Cell], Array[String]) -> Array[Cell] raise
+
 pub fn prism(String, Array[(String, Curve)], Double) -> Part raise
 
 pub fn revolve(String, Array[(String, Curve)], Double) -> Part raise
 
 pub fn rounded(String, Double, Double, Double, Double) -> Part raise
+
+pub fn sketch_cells(Array[(String, Curve)]) -> Array[Cell] raise
 
 // Errors
 
@@ -56,6 +60,13 @@ pub struct Catalog {
   vertices : Array[Reference]
 }
 pub fn Catalog::resolve(Self, Reference) -> Int32 raise
+
+pub struct Cell {
+  key : String
+  area_mm2 : Double
+  loops : Array[Array[(String, Curve)]]
+}
+pub fn Cell::contains(Self, @solid.Vec) -> Bool
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) enum Change {

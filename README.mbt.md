@@ -23,6 +23,11 @@ the shaft diameter from 8 to 10 mm and the hole grows to 10.2 mm. Move
 the shaft and the hole follows. [Relations](docs/EDITABLE_DESIGN.md#link-a-feature-to-geometry)
 also support projected faces, measured dimensions and extrusion limits.
 
+Open the [two-hole link](fixtures/geometry/link.design.json) and choose
+**Edit profile → Constraints**. Change the centre distance from 100 to
+80 mm. Both sides stay tangent and both holes stay open. Learn how to
+[draw a sketch and select material](docs/EDITABLE_DESIGN.md#select-sketch-regions).
+
 Try the [dimensioned sketch](fixtures/geometry/solved.design.json),
 [compare feature sizes](docs/EDITABLE_DESIGN.md#compare-sizes) or
 [export STEP and part drawings](docs/NATIVE_SCENE.md#analytic-exchange).

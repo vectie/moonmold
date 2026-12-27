@@ -296,11 +296,21 @@ fn SectionCompiler::associate(
   if self.values.get(s.id) is Some(old) &&
     old.source == s &&
     inputs == old.inputs {
+    // A failed draft may have evicted the live solve. Restore the view
+    // paired with the accepted shape when undo returns to that draft.
+    if old.sketch is Some(view) {
+      self.sketches[s.id] = view
+    }
     return old
   }
   let dimensions = []
   let (section, profile, pose) = r.dimensions(q, s, frame, dimensions)
-  let data = linked_profile(q, section, profile, pose)
+  let data = if section.drawing is Some(d) {
+    guard profile is Sketch else { fail("Choose the sketch profile") }
+    self.region_profile(section, d)
+  } else {
+    linked_profile(q, section, profile, pose)
+  }
   // Depth selection must not depend on the number of plotted samples.
   // The exact unit extrusion supplies a conservative profile envelope.
   let footprint = if r.end is (Next | ToFace(_, _)) {
@@ -353,6 +363,11 @@ fn SectionCompiler::associate(
   self.placed += 1
   {
     source: s.freeze(),
+    sketch: if s.drawing is Some(_) {
+      self.sketches.get(s.id)
+    } else {
+      None
+    },
     solution: data.solution,
     trims: data.trims,
     ring: data.ring,

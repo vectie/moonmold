@@ -84,6 +84,31 @@ relative to the origin. A point coordinate can have only one driver.
 For a rib, drive **Height** from **Face separation** and pick two
 parallel faces. See the [geometry limits and replay rules](project/ASSOCIATIVE_MODELING.md).
 
+## Select sketch regions
+
+1. Open **Profile solid → Sketch regions** on a straight extrusion. Pick
+   **Start blank**, **Two-hole link** or **Use current outline**. Conversion
+   captures the current path dimensions as fixed points. It is available
+   for simple outlines without offsets, corner treatments or relations.
+2. Choose a **Sketch tool**. Tap the centre and a rim point for a circle,
+   or two endpoints for a line or arc. Snap to an existing point to share
+   it. Set arc rise in **Geometry**. Use **Construction** for guides that
+   should take part in the solve without splitting material.
+3. In **Geometry** choose which coordinates are **Adjustable**, or set
+   **Size control** to **Solve**. In **Constraints** add a rule, for example
+   **Diameter** on a circle. Fixed inputs stay fixed. A positive DOF count
+   means some released values can still move. If constraints conflict,
+   edit or remove the indicated rule or use **Undo sketch**.
+4. Open **Regions**. Tap inside each area to keep or remove material.
+   Adjacent choices merge. Leave a bore unselected. If an edit splits
+   a region, clear the old selection and pick again. Check the area and
+   height, then **Preview solid → Apply revision → Save design**.
+
+Try the [two-hole link](../fixtures/geometry/link.design.json) in **Edit
+profile → Constraints**. Set the first distance to 80 mm. Check 3 of 5
+regions, 2385.611 mm² and zero degrees of freedom. See the
+[supported constraints and limits](project/SKETCH_REGIONS.md).
+
 ## Draw a profile solid
 
 Choose **Profile solid** on the start screen, or select a native scene
@@ -661,7 +686,7 @@ No Blender, simulation or manufacturing approval follows from these checks.
 | Native shape v1 | Editable scalar dimensions and one local placement | Exporting the recipe alone omits placement. The CLI's legacy shape alias is also read when it has a part name. |
 | Extrusion v1 or v2 | Height, outline, cutout if present and local translation | Save the design for both pose and recipe. Retain any original drawing separately. |
 | Reference layout v1 | Embedded sources, existing transforms and translation edits | Use **Export → Continue in design** from the layout. A derived OBJ may identify a recipe by digest only. Open the source recipe for shape edits. |
-| Editable design v1 through v16 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
+| Editable design v1 through v17 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
 
 **Continue in design** from the profile editor starts with the current
 extrusion recipe. Both bridges start independent local histories. Back returns
