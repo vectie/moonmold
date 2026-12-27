@@ -48,7 +48,7 @@ observations refer to the paths exercised in this repository.
 | Task | SolidCraft.mbt | MoonMold | Consequence |
 | --- | --- | --- | --- |
 | Change only the middle contour | Surface Loft can use lines from separate sketches. The page omits rails and centrelines. | Guided loft accepts independent outlines or previous sketch references, seam choices and draggable guide points. Path loft carries these sections around a spline with twist. | Allow independently oriented planes and references to neighbouring edges. |
-| Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#L474) is available on the page. | The native sheet recipe solves clamped endpoint derivatives. The editor reads gap and normal angle along a selected loft seam. | Pick any two supported edges, orient them and show the mismatch before and after a constrained edit. |
+| Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#L474) is available on the page. | Workbench and AI can match neighbouring tensor faces across a shared boundary. Inspect gap, angle and curvature before and after. | Bridge separated boundaries, then handle non-isoparametric trims and simultaneous constraints on several edges. |
 | Change a crossing height | Surface from Net is marked engine-only. | A rectangular pad supports dragging the centre crossing and revising any of nine heights numerically. | Preserve direct editing as the network grows. Verify both interpolated curves after an edit. |
 | Switch part sizes | The [configuration table](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L420-L429) is available in the browser. | Typed configuration rows run natively. A failed row identifies its producer. | Use the same row selection for the preview, assembly, bill of materials and drawings. |
 
@@ -76,7 +76,7 @@ Three other differences guide the ordering.
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
 | 1 | Preserve a valid solid on edit. Paired checks cover local folds, crossing walls, cap penetration, folded projections, an isolated near-tangent loop and two curved wings meeting a third face. | Distinguish isolated tangency from a crossing between two curved sheets. Check a disappearing branch under a parameter edit and reject unresolved topology. |
-| 2 | Keep design intent editable. Workbench users can change network heights, link profiles, move a guide, inspect sampled seam gaps and normal angles and carry independent profiles and guides along a curved path. | Pick neighbouring faces to impose and check derivative conditions. |
+| 2 | Keep design intent editable. Users can change network heights, move linked profiles along a path and impose derivative conditions on a selected seam. | Keep both joins smooth when changing the middle face of a three-patch band. Verify both after resizing the outer faces. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
 | 5 | Deliver a revision without manual transcription. Tables, travel reports, flat patterns and dimensioned drawing packages run natively. | Share selected configurations with the workbench and assembly. Add corner treatments, fit and thread tables, and editable drawing annotations with non-ASCII text. |
@@ -153,7 +153,8 @@ boundaries as rational B-Rep edges, including through STEP.
    most a quadrant. Evaluate the result directly with `Sheet::build`.
 2. `Trim` takes a normalized rectangle. `Untrim` returns to the input
    of that crop. `Extend` continues end spans. `Swap` exchanges U and
-   V. `Match` takes the new sheet, previous sheet and order. `Offset`
+   V. `Match` takes the new sheet, previous sheet and order.
+   `MatchBoundary` also accepts explicit sides, reversal and scale. `Offset`
    uses the same normal-distance fit as thickness.
 3. To retain an open boundary while changing stock, wrap the sheet
    in [SheetSkin](../../fixtures/kernel/sheet-skin.scene.json). The
@@ -296,8 +297,69 @@ per guide per span. The
 base uses its own sketch. A subsequent profile can reference a
 previous closed outline in the same part. Region sets, projected
 profiles and open rib paths cannot serve as those outlines.
-Free spatial rails, arbitrary networks and imposed derivative
-conditions across selected surfaces still need native controls.
+Free spatial rails, arbitrary networks and simultaneous constraints
+on multiple edges still need workbench controls.
+
+### Match a shared boundary
+
+1. **Orient the sheets.** [MatchBoundary](../../cad/brep/sheet_recipe.mbt)
+   takes the moving sheet, its side, the reference sheet, its side,
+   a reversal flag, derivative order and tangent scale. Choose U0,
+   U1, V0 or V1 for either side. Normalize the join to moving U0 and
+   fixed U1. Reverse only the reference's free parameter if needed.
+   [Construct the rows](../../cad/nurbs/continuity.mbt) with a common
+   along-edge basis. Multiply the reference's first and second
+   homogeneous derivatives by r and r². Elevate the moving surface
+   when needed to retain its far boundary. Restore the original axes.
+   The [32 pairings](../../cad/nurbs/continuity_test.mbt) check the
+   derivatives independently with unequal knot sets and rational weights.
+2. **Preserve the solid.** The [direct edit](../../cad/brep/match_face.mbt)
+   stores two face references, an order and a positive scale. Rebuild
+   finds their single shared edge and derives sides and reversal.
+   Match complete tensor rectangles, including rectangular subdomains
+   when their wire checks out. Compare the rational rails across all
+   spans. Change both uses of each moved side on its supporting plane.
+   Check projection directions across the seam, other plane bounds and
+   unchanged spline neighbours, then sew and validate the new boundary.
+   The [solid tests](../../cad/scene/match_face_wbtest.mbt) change either
+   join on a four-panel roof and inherit nonzero curvature in a second edit.
+3. **Inspect and revise.** Open [roof.step](../../fixtures/geometry/roof.step)
+   and choose Pick geometry → step/242 → Edit face. Keep step/235
+   fixed. V0 and U1 run in opposite directions. G0 preserves this
+   existing crease. G1 removes its 45° angle. At unit scale G1 leaves
+   a curvature difference of 0.5 mm⁻¹, which G2 removes. The readout
+   samples eight intervals per knot span from both charts. Compare
+   normal curvature in seam-aligned unit frames using the spectral
+   norm of the difference of their second fundamental forms. Interpret
+   curvature together with angle. A pair of tilted planes has zero
+   bending and a visible kink. Sampled maxima are diagnostic.
+4. **Use the same edit for AI and replay.** The local face planner can
+   suggest only `match_surface[order, scale]` for this selection.
+   It cannot select another face. Preview rejects a fold at scale 3,
+   clears the candidate readings and keeps the original visible.
+   Change to G2 at 0.8 and apply. The [browser trial](../../ui/rabbita-moonmold/browser/tests_parametric_browser_test/step.mbt)
+   saves the selection and reopens the revision.
+5. **Check independently.** Both panels span 4 × 4 mm over a base
+   height of 5 mm. At unit scale the right side rises by 4t, 4t² or
+   4t³ mm for G0, G1 or G2. With G2 and scale r the running coordinate
+   becomes 4(rt + (1 − r)t³). Integrating height against that coordinate
+   gives 192 − 16r mm³. Open CASCADE 7.4 read one valid solid for each
+   case. MoonMold reopened all four AP214 rewrites without boundary,
+   nonmanifold or orientation errors.
+
+| Revision | Analytic volume mm³ | Open CASCADE mm³ | AP214 back in MoonMold mm³ |
+| --- | ---: | ---: | ---: |
+| Original | 192 | 192.00000000000006 | 192.00000000000003 |
+| G1 × 1 | 544/3 | 181.3333333333334 | 181.33333333333255 |
+| G2 × 1 | 176 | 176.00000000000006 | 175.99999999999926 |
+| G2 × 0.8 | 179.2 | 179.20000000000005 | 179.20000000000087 |
+
+The direct edit needs matching edge parameters up to reversal. Its
+clearance checks are conservative. A moved lateral trim needs a planar
+neighbour. Additional curved neighbours must be unchanged spline
+patches with a proved joint projection or separated hulls. Holding
+the far edge fixes its position only. An independent second constraint
+there would require a coupled solve.
 
 ### Carry the profiles around a spline
 

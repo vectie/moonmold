@@ -192,3 +192,36 @@ test "drill proposal retains face coordinates and a typed seat" {
     )
   }
 }
+
+///|
+test "seam proposals can only change the continuity and scale of the chosen pair" {
+  let other = @brep.block("stock", 10, 8, 4).body().catalog("i1").faces[0]
+  let old : @brep.Edit = MatchFace(other, 1, 1)
+  let step : Instruction = { op: "match_surface", args: [2, 0.8], }
+  assert_true(face_instruction(step, Swept, old) == MatchFace(other, 2, 0.8))
+  for
+    bad in [
+      { ..step, args: [2], },
+      { ..step, args: [0, 0.7], },
+      { ..step, args: [1.5, 1], },
+      { ..step, args: [2, -1], },
+      { ..step, op: "move", },
+    ] {
+    assert_true(
+      try {
+        ignore(face_instruction(bad, Swept, old))
+        false
+      } catch {
+        _ => true
+      },
+    )
+  }
+  assert_true(
+    try {
+      ignore(face_instruction(step, Planar, Offset(1)))
+      false
+    } catch {
+      _ => true
+    },
+  )
+}

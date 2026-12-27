@@ -12,6 +12,7 @@ pub(all) enum Edit {
   Rotate(Vec, Double)
   Draft(Vec, Double, Double)
   Replace(Reference, Double)
+  MatchFace(Reference, Int32, Double)
   Heal
   Divide(Vec, Double)
   Merge(Reference)
@@ -64,6 +65,8 @@ pub fn Edit::for_part(op : Edit, key : Reference) -> (Reference, Edit) raise {
     match op {
       Hollow(d, Some(other)) => Hollow(d, Some(local_face(other)))
       Merge(other) => Merge(local_face(other))
+      MatchFace(other, order, ratio) =>
+        MatchFace(local_face(other), order, ratio)
       Replace(other, h) => Replace(local_face(other), h)
       _ => op
     },
@@ -190,7 +193,8 @@ pub fn Part::edit(
       _ => false
     }) {
     let change = match op {
-      Offset(_) | Diameter(_) | Move(_) | Replace(_, _) => Some(op)
+      Offset(_) | Diameter(_) | Move(_) | Replace(_, _) | MatchFace(_, _, _) =>
+        Some(op)
       Rotate(dir, a) | Draft(dir, a, _) if d.role is Planar => {
         let origin = base.body().datum(key.occurrence, key).frame.origin
         let axis = in_plane(d.frame, dir)
@@ -243,6 +247,8 @@ pub fn Part::edit(
     }
     Chamfer(_, _) | Fillet(_, _) | VaryRadius(_, _, _) => fail("Choose an edge")
     Heal => b.remove_island(i, None)
+    MatchFace(other, order, ratio) =>
+      b.match_face(i, b.target(key, other), order, ratio)
     Move(v) => {
       guard v.length() > EPS && v.length() <= 10000 else {
         fail("Check face displacement")

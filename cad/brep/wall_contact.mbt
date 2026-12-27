@@ -115,7 +115,17 @@ fn wall_cell(
 // rectangles then has independent net U and V displacements. Only
 // points with the same parameters can coincide.
 fn joint_projection(a : WallCell, b : WallCell) -> Bool {
-  let n = a.along.mean.add(b.along.mean).cross(a.across.mean.add(b.across.mean))
+  common_projection(a.along, a.across, b.along, b.across)
+}
+
+///|
+fn common_projection(
+  au : Directions,
+  av : Directions,
+  bu : Directions,
+  bv : Directions,
+) -> Bool {
+  let n = au.mean.add(bu.mean).cross(av.mean.add(bv.mean))
   if !(n.length() > 1.0e-10) {
     return false
   }
@@ -131,10 +141,7 @@ fn joint_projection(a : WallCell, b : WallCell) -> Bool {
     }
     true
   }
-  positive(a.along, a.across) &&
-  positive(a.along, b.across) &&
-  positive(b.along, a.across) &&
-  positive(b.along, b.across)
+  positive(au, av) && positive(au, bv) && positive(bu, av) && positive(bu, bv)
 }
 
 ///|

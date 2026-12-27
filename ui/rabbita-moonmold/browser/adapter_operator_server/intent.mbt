@@ -289,12 +289,16 @@ async fn plan_face(input : V, signal : V) -> V {
       same(surface, v("plane")) ||
       same(surface, v("cylinder")) ||
       same(surface, v("planes")) ||
+      same(surface, v("seam")) ||
       same(surface, v("edge"))
     ) else {
     fail("Invalid face request")
   }
   let names = ["offset", "move", "rotate_u", "rotate_v", "heal"]
-  if same(surface, v("edge")) {
+  if same(surface, v("seam")) {
+    names.clear()
+    names.push("match_surface")
+  } else if same(surface, v("edge")) {
     names.clear()
     names.append(["fillet", "chamfer", "vary_radius"])
   } else if same(surface, v("cylinder")) {
@@ -312,7 +316,7 @@ async fn plan_face(input : V, signal : V) -> V {
     names,
     if same(surface, v("edge")) {
       3
-    } else if same(surface, v("cylinder")) {
+    } else if same(surface, v("cylinder")) || same(surface, v("seam")) {
       2
     } else {
       7
@@ -323,6 +327,7 @@ async fn plan_face(input : V, signal : V) -> V {
     #|Translate a single requested change to the selected CAD face. Emit exactly one step with numbers in mm and degrees. Never invent a dimension, substitute a different operation, or choose another target. If ambiguous or unsupported return empty steps and a short question in the user's language.
     #|offset[signed distance] along outward material normal, positive out. diameter[absolute mm] resizes a cylinder. move[U,V] translates a hole or boss in plane, unchanged axis 0. rotate_u[degrees] or rotate_v[degrees]. draft_u[degrees,pivot offset] or draft_v. split_u[offset] or split_v divides the face at that local coordinate. keep_positive[offset] or keep_negative splits the solid parallel to the selected face and keeps one side. heal[] deletes the feature and heals the opening. Only with two selected planes use replace[gap] or merge[].
     #|For selected edges use fillet[radius] or chamfer[equal setback]. Use only the edges already selected.
+    #|Only for a selected seam use match_surface[continuity order, tangent scale] on the current face pair. G0 position = 0, G1 tangency = 1, G2 curvature = 2. Scale must be positive, default 1, always 1 for G0. Example: Match G2 with tangent scale 0.8 => {"steps":[{"op":"match_surface","args":[2,0.8]}],"question":""}
     #|For a single straight edge use vary_radius[start radius,midpoint radius,end radius] only when all three are explicit.
     #|shell[signed thickness] removes the selected face or selected ends to make an open shell. Positive thickness grows inward. Negative grows outward.
     #|For a planar face use drill[U,V,diameter,depth], counterbore[U,V,diameter,depth,entry diameter,seat depth], countersink[U,V,diameter,depth,entry diameter,included angle] or custom sinusoidal round_thread[U,V,minor diameter,depth,pitch,radial depth,hand]. Use U=V=0 for centered. Use depth 0 for through. Hand is 1 right or -1 left. Require explicit dimensions. Never substitute a custom thread for a specified standard.

@@ -20,6 +20,7 @@ pub(all) enum Sheet {
   Untrim(Sheet)
   Extend(Sheet, Double)
   Match(Sheet, Sheet, Int32)
+  MatchBoundary(Sheet, @nurbs.Side, Sheet, @nurbs.Side, Bool, Int32, Double)
   Offset(Sheet, Double, Double)
   Swap(Sheet)
 }
@@ -93,6 +94,8 @@ pub fn Sheet::build(recipe : Sheet) -> @nurbs.Surface raise {
     Untrim(_) => fail("Select a trimmed sheet with its original support")
     Extend(base, d) => base.build().extended(d)
     Match(base, prev, k) => base.build().match_seam(prev.build(), k)
+    MatchBoundary(base, edge, prev, other, flip, k, ratio) =>
+      base.build().match_boundary(edge, prev.build(), other, flip, k, ratio)
     Offset(base, d, tol) => base.build().normal_offset(d, tol)
     Swap(base) => base.build().transpose()
   }

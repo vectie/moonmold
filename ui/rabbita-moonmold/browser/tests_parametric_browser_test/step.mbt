@@ -38,6 +38,88 @@ async fn check_step(
   |> ignore
   let picker = locate(page, "dialog.topo")
   let edit = locate(page, "dialog.geo")
+  wait(() => call(input, "setInputFiles", [v("fixtures/geometry/roof.step")]))
+  |> ignore
+  click(studio, if small { "选择几何" } else { "Pick geometry" })
+  let roof = locate(picker, "option:has-text('step/242')")
+  choose(
+    picker,
+    if small {
+      "几何元素"
+    } else {
+      "Entity"
+    },
+    string(wait(() => call(roof, "getAttribute", [v("value")]))),
+  )
+  click(picker, if small { "编辑面" } else { "Edit face" })
+  ready(locate(edit, ".seam-before:has-text('45°')"))
+  ready(locate(edit, ".seam-after:has-text('0.5 mm⁻¹')"))
+  let continuity = if small { "连续性" } else { "Continuity" }
+  choose(edit, continuity, "0")
+  ready(locate(edit, ".seam-after:has-text('45°')"))
+  choose(edit, continuity, "2")
+  let scale = if small { "切向比例" } else { "Tangent scale" }
+  fill(edit, scale, "3")
+  ready(locate(edit, "button.primary:disabled"))
+  assert_true(
+    @host.number(
+      wait(() => call(locate(edit, ".seam-after:empty"), "count", [])),
+    ) ==
+    1,
+  )
+  fill(edit, scale, "1")
+  ready(locate(edit, ".direct-volume:has-text('-16')"))
+  let name = root + (if small { "/match-touch" } else { "/match" })
+  shot(page, name + "-manual")
+  if !small && text(global_value("process"), "env.MOONMOLD_FACE_AI") == "1" {
+    wait(() => call(locate(edit, "summary:has-text('Ask AI')"), "click", []))
+    |> ignore
+    fill(edit, "Describe one change", "Match G2 with tangent scale 0.8")
+    click(edit, "Suggest edit")
+    wait(() => {
+      call(locate(edit, ".direct-note"), "waitFor", [
+        obj([("timeout", v(70000))]),
+      ])
+    })
+    |> ignore
+  } else {
+    fill(edit, scale, "0.8")
+  }
+  ready(locate(edit, ".direct-volume:has-text('-12.8')"))
+  shot(page, name + "-scale")
+  click(edit, if small { "预览实体" } else { "Preview solid" })
+  click(studio, if small { "应用修订" } else { "Apply revision" })
+  ignore(
+    download(
+      page,
+      studio,
+      if small {
+        "保存设计"
+      } else {
+        "Save design"
+      },
+      name + ".design.json",
+    ),
+  )
+  if !small {
+    ignore(download(page, studio, "Download file", name + ".scene.json"))
+  }
+  click(studio, if small { "返回" } else { "Back" })
+  wait(() => call(studio, "waitFor", [obj([("state", v("detached"))])]))
+  |> ignore
+  wait(() => call(input, "setInputFiles", [v(name + ".design.json")])) |> ignore
+  ready(locate(studio, "[data-instance=i1]"))
+  if !small {
+    click(studio, "Model")
+    choose(studio, "Review file", "scene-manifest.json")
+    let result = download(page, studio, "Download file", name + ".report.json")
+    assert_true(
+      (scalar(get(result, "objects.0"), "volume_mm3") - 179.2).abs() < 1.0e-6,
+    )
+  }
+  click(studio, if small { "返回" } else { "Back" })
+  wait(() => call(studio, "waitFor", [obj([("state", v("detached"))])]))
+  |> ignore
   wait(() => call(input, "setInputFiles", [v("fixtures/geometry/mixed.step")]))
   |> ignore
   click(studio, if small { "选择几何" } else { "Pick geometry" })

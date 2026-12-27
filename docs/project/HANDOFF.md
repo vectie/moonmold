@@ -2,6 +2,14 @@
 
 ## Exact geometry
 
+- A shared edge can be V0 on one face and U1 on the other, with
+  reversed parameters even when both STEP faces are positive.
+  Recover the correspondence from the two charts and compare the
+  whole rational rail. Rebuild both uses of changed side trims.
+  [The roof case](../../cad/scene/match_face_wbtest.mbt) also catches
+  confusing zero curvature difference with tangency and forgetting
+  the change of integration variable when rescaling a tangent.
+
 - A double root on a subdivision edge need not be a singular
   surface intersection. The [grazing cases](../../cad/scene/grazing_wbtest.mbt)
   include a regular circle touching y = 5.25. Test each internal

@@ -238,15 +238,24 @@ fn pick_support(
         })
         set(edit, "className", v("direct-start"))
       }
+      let adjacent = if reference.kind is Face &&
+        d.role is Swept &&
+        (direct is Some(_) || faces_only) {
+        seam_targets(body, reference)
+      } else {
+        []
+      }
       if !full &&
         direct is Some(start) &&
         reference.kind is Face &&
-        d.role is (Planar | Cylindrical) {
+        (d.role is (Planar | Cylindrical) || !adjacent.is_empty()) {
         let edit = button(info, l("Edit face", "编辑面"), fn() {
           call_void(dlg, "close", [])
           start(
             key,
-            if d.radius_mm is Some(r) {
+            if adjacent is [first, ..] {
+              MatchFace(first, 1, 1)
+            } else if d.radius_mm is Some(r) {
               Diameter(2 * r + 1)
             } else {
               Offset(1)
@@ -256,11 +265,17 @@ fn pick_support(
         set(edit, "className", v("direct-start"))
       }
       producers()
-      if faces_only && !(d.role is (Planar | Cylindrical)) {
+      if faces_only &&
+        !(d.role is (Planar | Cylindrical)) &&
+        adjacent.is_empty() {
         set(
           status,
           "textContent",
-          v(l("Choose a plane or cylinder", "请选择平面或圆柱面")),
+          v(
+            l(
+              "Choose a plane, cylinder or adjoining spline face", "请选择平面、圆柱面或相邻样条面",
+            ),
+          ),
         )
       } else if full {
         set(

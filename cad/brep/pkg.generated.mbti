@@ -65,6 +65,7 @@ pub fn Body::mesh(Self, density? : Int32) -> @solid.Mesh raise
 pub fn Body::next_boundary(Self, @solid.Vec, @solid.Vec) -> (Int32, Double) raise
 pub fn Body::project_face(Self, String, Reference, @solid.Frame) -> Array[Array[(Reference, Curve)]] raise
 pub fn Body::properties(Self) -> Properties raise
+pub fn Body::seam_report(Self, Reference, Reference) -> Seam raise
 pub fn Body::solids(Self) -> Array[Array[Int32]] raise
 pub fn Body::transform(Self, @solid.Frame) -> Self raise
 pub fn Body::trim_sample(Self, Int32, Double) -> TrimSample raise
@@ -173,6 +174,7 @@ pub(all) enum Edit {
   Rotate(@solid.Vec, Double)
   Draft(@solid.Vec, Double, Double)
   Replace(Reference, Double)
+  MatchFace(Reference, Int32, Double)
   Heal
   Divide(@solid.Vec, Double)
   Merge(Reference)
@@ -283,6 +285,14 @@ pub(all) enum Role {
   Point
 }
 
+#derive(@json.ToJson)
+pub struct Seam {
+  follower : @nurbs.Side
+  reference : @nurbs.Side
+  reversed : Bool
+  residual : @nurbs.Continuity
+}
+
 #derive(Eq, Hash, @json.FromJson, @json.ToJson)
 pub(all) enum Sheet {
   Net(@nurbs.Surface)
@@ -296,6 +306,7 @@ pub(all) enum Sheet {
   Untrim(Sheet)
   Extend(Sheet, Double)
   Match(Sheet, Sheet, Int32)
+  MatchBoundary(Sheet, @nurbs.Side, Sheet, @nurbs.Side, Bool, Int32, Double)
   Offset(Sheet, Double, Double)
   Swap(Sheet)
 }

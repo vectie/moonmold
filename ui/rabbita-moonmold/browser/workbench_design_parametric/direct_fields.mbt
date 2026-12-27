@@ -13,6 +13,7 @@ fn edit_name(op : @brep.Edit) -> String {
     Rotate(_, _) => l("Rotate face", "旋转面")
     Draft(_, _, _) => l("Draft face", "拔模")
     Replace(_, _) => l("Replace face", "替换面")
+    MatchFace(_, _, _) => l("Match surfaces", "曲面匹配")
     Divide(_, _) => l("Split face", "分割面")
     Merge(_) => l("Merge faces", "合并面")
     Slice(_, _) => l("Split body", "分割实体")
@@ -47,6 +48,11 @@ fn edit_detail(op : @brep.Edit) -> String {
     Rotate(u, a) => uv(u) + " · " + a.to_string() + "°"
     Draft(u, a, h) => uv(u) + " · " + a.to_string() + "° · " + mm(h)
     Replace(target, h) => owner_label(target) + " · " + mm(h)
+    MatchFace(target, k, r) =>
+      owner_label(target) +
+      " · G" +
+      k.to_string() +
+      (if k == 0 { "" } else { " × " + r.to_string() })
     Divide(u, h) => uv(u) + " · " + mm(h)
     Merge(target) => owner_label(target)
     Slice(h, above) =>
@@ -88,13 +94,25 @@ fn SectionEditor::face_fields(e : SectionEditor, op : @brep.Edit) -> Unit {
       s.anchor,
       fn(key) {
         let picked = support(key) catch { _ => return }
-        if picked.role is (Planar | Cylindrical) &&
+        if picked.role is (Planar | Cylindrical | Swept) &&
           picked.reference.kind is Face {
           let prior = support(s.anchor) catch { _ => return }
           e.g.layers[e.index] = direct_layer(
             s.id,
             key,
-            if prior.role == picked.role {
+            if picked.role is Swept {
+              let prefix = e.prefix() catch { _ => return }
+              guard prefix.0 is Some(shape) else { return }
+              let b = @scene.boundary(shape) catch { _ => return }
+              guard seam_targets(b, picked.reference) is [target, ..] else {
+                return
+              }
+              if op is MatchFace(_, k, r) {
+                MatchFace(target, k, r)
+              } else {
+                MatchFace(target, 1, 1)
+              }
+            } else if prior.role == picked.role {
               op
             } else {
               Offset(1)
@@ -157,6 +175,61 @@ fn SectionEditor::face_fields(e : SectionEditor, op : @brep.Edit) -> Unit {
       e.refresh()
     }
   }
+  if op is MatchFace(target, order, ratio) {
+    el(panel, "strong", edit_name(op), "") |> ignore
+    let refs = seam_targets(body, key.reference)
+    let selected = refs.search_by(r => r == target)
+    if selected is None {
+      refs.insert(0, target)
+    }
+    section_choices(
+      panel,
+      l("Reference face", "参考面"),
+      refs.map(owner_label),
+      selected.unwrap_or(0),
+      i => change(MatchFace(refs[i], order, ratio), true),
+    )
+    section_choices(
+      panel,
+      l("Continuity", "连续性"),
+      [
+        l("G0 · Position", "G0 · 位置"),
+        l("G1 · Tangent", "G1 · 相切"),
+        l("G2 · Curvature", "G2 · 曲率"),
+      ],
+      order,
+      k => change(MatchFace(target, k, if k == 0 { 1 } else { ratio }), true),
+    )
+    if order > 0 {
+      let amount = field(panel, l("Tangent scale", "切向比例"), ratio)
+      view.inputs.push(amount)
+      set(
+        amount,
+        "oninput",
+        v(fn() { change(MatchFace(target, order, num(amount)), false) }),
+      )
+    }
+    el(
+      panel,
+      "small",
+      l(
+        "Sampled maxima along the shared edge", "共享边上的采样最大值",
+      ),
+      "",
+    )
+    |> ignore
+    seam_reading(
+      body,
+      key.reference,
+      target,
+      el(panel, "div", "", "seam-before"),
+      l("Before", "修改前"),
+    )
+    let output = el(panel, "div", "", "seam-after")
+    set(output, "ariaLive", v("polite"))
+    view.measure = Some(output)
+    return
+  }
   section_choices(
     panel,
     l("Face operation", "面操作"),
@@ -191,7 +264,8 @@ fn SectionEditor::face_fields(e : SectionEditor, op : @brep.Edit) -> Unit {
   let ang = l("Angle °", "角度 °")
   let gap = l("Offset mm", "偏移 mm")
   match op {
-    Chamfer(_, _) | Fillet(_, _) | VaryRadius(_, _, _) => return
+    Chamfer(_, _) | Fillet(_, _) | VaryRadius(_, _, _) | MatchFace(_, _, _) =>
+      return
     Offset(h) => numeric(panel, gap, h, x => Offset(x))
     Drill(spec) => {
       let mut h = spec

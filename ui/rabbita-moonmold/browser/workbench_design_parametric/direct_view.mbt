@@ -14,6 +14,7 @@ priv struct FaceView {
   mut live : PickView
   mut dragging : FaceDrag?
   output : V
+  mut measure : V?
   inputs : Array[V]
 }
 
@@ -44,6 +45,7 @@ fn face_view(
     live,
     dragging: None,
     inputs: [],
+    measure: None,
     output: el(e.fields, "output", "", "direct-volume"),
   }
 }
@@ -61,6 +63,13 @@ fn SectionEditor::face_preview(e : SectionEditor, error : String) -> Unit {
     original
   }
   let target = view.key.reference
+  if view.measure is Some(box) &&
+    e.current().form is Direct(MatchFace(other, _, _)) {
+    set(box, "textContent", v(""))
+    if error == "" {
+      seam_reading(candidate, target, other, box, l("After", "修改后"))
+    }
+  }
   try {
     let delta = candidate.properties().volume_mm3 -
       original.properties().volume_mm3

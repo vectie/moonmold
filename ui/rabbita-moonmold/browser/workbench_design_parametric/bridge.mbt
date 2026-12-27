@@ -225,6 +225,24 @@ fn message(e : Error) -> String {
     s
   }
   let zh = match s {
+    "Matching would detach a neighbouring spline face" =>
+      "匹配会使相邻样条面分离，请更换参考面"
+    "Choose G0, G1 or G2 and a positive tangent scale" =>
+      "请选择 G0、G1 或 G2，并输入正的切向比例"
+    "Seam may fold. Reduce the tangent scale" =>
+      "接缝可能折叠，请减小切向比例"
+    "Matching would reach another wall. Reduce the tangent scale" =>
+      "曲面将触及其他壁面，请减小切向比例"
+    "Choose a four-sided spline face without holes" =>
+      "请选择不带孔的四边样条面"
+    "Select two faces sharing a single edge" =>
+      "请选择仅有一条公共边的两个面"
+    "The shared edge needs matching boundary parameters" =>
+      "请选择边界参数一致的相邻曲面"
+    "The new side must stay on its supporting plane" =>
+      "新轮廓必须保留在相邻平面上"
+    "Check clearance to the other curved faces" =>
+      "无法确认与其他曲面的间隙，请选择侧壁为平面的零件"
     "Guide vertex removed. Reset the guide" =>
       "导线起点已删除，请移除缺失的导线。"
     "Choose a valid guide span and offsets" =>

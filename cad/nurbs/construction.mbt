@@ -232,6 +232,16 @@ pub fn Surface::match_seam(
   prev : Surface,
   order : Int32,
 ) -> Surface raise {
+  s.match_rows(prev, order, 1)
+}
+
+///|
+fn Surface::match_rows(
+  s : Surface,
+  prev : Surface,
+  order : Int32,
+  scale : Double,
+) -> Surface raise {
   guard order >= 0 &&
     order <= 2 &&
     s.u.degree >= order &&
@@ -250,7 +260,9 @@ pub fn Surface::match_seam(
       let dest = [start.value, start.first, start.second][k]
       let mut xyz = v(0, 0, 0)
       let mut w = 0.0
-      for j, a in source {
+      let factor = [1.0, scale, scale * scale][k]
+      for j, coefficient in source {
+        let a = coefficient * factor
         let p = left.net[i][end.start + j]
         w += a * p.weight
         xyz = xyz.add(p.point.scale(a * p.weight))
