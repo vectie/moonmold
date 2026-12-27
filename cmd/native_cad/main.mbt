@@ -16,7 +16,13 @@ async fn main {
         )
         { "ok": true, "stats": stats }
       } catch {
-        err => { "ok": false, "error": err.to_string() }
+        err => {
+          let message = match err.to_string().split_once(" FAILED: ") {
+            Some((_, detail)) => detail.to_owned()
+            None => err.to_string()
+          }
+          { "ok": false, "error": message }
+        }
       }
       @stdio.stdout.text.write(answer.stringify() + "\n")
       @async.pause()
@@ -37,11 +43,12 @@ async fn main {
   }
   guard args is [_, command, input, output] else {
     fail(
-      "usage: moonmold-native-cad version | factory-version | factory JOB OUTPUT_DIR | scene-version | scene REQUEST OUTPUT_DIR | batch REQUEST OUTPUT_DIR | verify REQUEST OUTPUT_DIR | verify-editable REQUEST OUTPUT_DIR | preview INPUT OUTPUT.json | recipe INPUT OUTPUT.3mf",
+      "usage: moonmold-native-cad version | factory-version | factory JOB OUTPUT_DIR | scene-version | scene REQUEST OUTPUT_DIR | exchange REQUEST OUTPUT_DIR | batch REQUEST OUTPUT_DIR | verify REQUEST OUTPUT_DIR | verify-editable REQUEST OUTPUT_DIR | preview INPUT OUTPUT.json | recipe INPUT OUTPUT.3mf",
     )
   }
   match command {
     "factory" => @scene.export_factory(input, output)
+    "exchange" => @scene.export_exchange(input, output)
     "scene" => @scene.export_scene(input, output)
     "batch" => @batch.build(input, output)
     "verify" => @batch.verify(input, output)

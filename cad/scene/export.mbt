@@ -60,13 +60,7 @@ pub fn Compiler::build(
     }
     s
   })
-  if @fs.path_exists(output) {
-    guard @fs.is_dir(output) && @fs.read_dir(output).is_empty() else {
-      fail("scene output must be empty")
-    }
-  } else {
-    @fs.create_dir(output)
-  }
+  prepare_directory(output)
   let meshes : Array[(@solid.Mesh, Int32)] = []
   let parts : Array[(String, String, Int32, @solid.Mesh)] = []
   let rows : Array[Json] = []
@@ -148,4 +142,15 @@ pub fn Compiler::build(
   )
   self.previous = Some(generation)
   generation.stats()
+}
+
+///|
+fn prepare_directory(output : String) -> Unit raise {
+  if @fs.path_exists(output) {
+    guard @fs.is_dir(output) && @fs.read_dir(output).is_empty() else {
+      fail("scene output must be empty")
+    }
+  } else {
+    @fs.create_dir(output)
+  }
 }

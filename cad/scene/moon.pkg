@@ -1,5 +1,6 @@
 import {
   "moonbitlang/core/json",
+  "moonbitlang/core/math",
   "moonbitlang/x/fs",
   "vectie/moonmold/cad/solid",
   "vectie/moonmold/cad/recipe",

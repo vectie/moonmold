@@ -54,22 +54,10 @@ fn Program::run(
   let bodies : Array[@solid.Solid?] = Array::make(count, None)
   let surfaces : Map[Int32, Surface] = Map([])
   let root_set : Map[Int32, Bool] = Map([])
-  let uses = Array::make(count, 0)
   for r in roots {
     root_set[r] = true
-    uses[r] += 1
   }
-  for i in 0..<count {
-    let id = count - 1 - i
-    if uses[id] > 0 {
-      ignore(
-        p.ops[id].map_inputs(k => {
-          uses[k] += 1
-          k
-        }),
-      )
-    }
-  }
+  let uses = p.use_counts(roots)
   let mut built = 0
   let mut reused = 0
   let mut dead = 0
@@ -117,6 +105,27 @@ fn Program::run(
     )
   }
   { program: p, roots, bodies, surfaces, built, reused, dead, }
+}
+
+///|
+fn Program::use_counts(p : Program, roots : Array[Int32]) -> Array[Int32] {
+  let count = p.ops.length()
+  let uses = Array::make(count, 0)
+  for r in roots {
+    uses[r] += 1
+  }
+  for i in 0..<count {
+    let id = count - 1 - i
+    if uses[id] > 0 {
+      ignore(
+        p.ops[id].map_inputs(k => {
+          uses[k] += 1
+          k
+        }),
+      )
+    }
+  }
+  uses
 }
 
 ///|
