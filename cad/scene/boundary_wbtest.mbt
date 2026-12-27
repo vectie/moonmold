@@ -101,3 +101,34 @@ test "centered rounded stock and four driven holes share the sketch datum" {
     1.0e-7,
   )
 }
+
+///|
+test "a polygon review reports the same failing operation as rejected exchange" {
+  let corners = [
+    @solid.v(0, 0, 0),
+    @solid.v(2, 0, 0),
+    @solid.v(2, 3, 0),
+    @solid.v(0, 3, 0),
+  ]
+  let rail = Form::Sweep(corners, [@solid.v(0, 0, 0), @solid.v(0, 0, 5)])
+  for
+    (form, site) in [
+      (rail, "plate"),
+      (Move(@solid.v(1, 2, 3), rail), "plate/move"),
+    ] {
+    let p = Program::new()
+    let k = p.lower(form, "plate", 0)
+    let review = p.run([k], None).surface(0, "plate")
+    guard review.engineering is Err(why) else {
+      fail("A sampled sweep cannot be exchanged as analytic")
+    }
+    assert_eq(why, site + ": No analytic support for this operation")
+    let error = try {
+      ignore(p.boundaries([k]))
+      ""
+    } catch {
+      err => detail(err)
+    }
+    assert_eq(error, why)
+  }
+}

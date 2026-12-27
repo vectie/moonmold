@@ -111,7 +111,7 @@ fn Program::evaluate(
     }
     prior.push(-1)
     let result = Ok(key.exact(get)) catch {
-      err => Err(p.sites[i] + ": " + detail(err))
+      err => Err(diagnostic(p.sites[i], err))
     }
     values.push(result)
     executed += 1
@@ -124,6 +124,18 @@ fn detail(err : Error) -> String {
   match err.to_string().split_once(" FAILED: ") {
     Some((_, s)) => s.to_owned()
     None => err.to_string()
+  }
+}
+
+///|
+// A dependency can already identify the failing child. Preserve that
+// path while adding a site to unscoped kernel diagnostics.
+fn diagnostic(site : String, err : Error) -> String {
+  let reason = detail(err)
+  if reason.has_prefix(site + ": ") || reason.has_prefix(site + "/") {
+    reason
+  } else {
+    site + ": " + reason
   }
 }
 
@@ -143,7 +155,7 @@ fn Program::boundaries(
   let exact = p.evaluate(roots, None)
   roots.mapi((i, k) => {
     exact.boundary(i) catch {
-      err => fail(p.sites[k] + ": " + detail(err))
+      err => fail(diagnostic(p.sites[k], err))
     }
   })
 }
