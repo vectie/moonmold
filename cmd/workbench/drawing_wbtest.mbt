@@ -319,13 +319,13 @@ test "a legacy drawing can preview boundary sections independently of its views"
 }
 
 ///|
-test "a cut with a rational ridge names the sampled part only in automatic mode" {
+test "a cut with a third transverse branch names the sampled part only in automatic mode" {
   let raw = read_source(
-    @fs.read_file_to_string("fixtures/kernel/splay-cut.drawings.json"),
+    @fs.read_file_to_string("fixtures/kernel/spur-cut.drawings.json"),
   )
   let d = Desk::open(raw)
   guard d.book is Some(book) else { fail("Expected a drawing") }
-  let args = "action=preview&number=MM-SPLAY&revision=B&position=fixed&detail=keep&nx=0&ny=0&nz=1&offset=2&visibility=mesh&section_method="
+  let args = "action=preview&number=MM-SPUR&revision=B&position=fixed&detail=keep&nx=0&ny=0&nz=1&offset=2&visibility=mesh&section_method="
   let refused = try {
     revision(d, args + "boundary")
     false
@@ -480,4 +480,9 @@ fn check_cusp_revision(
     revision(d, "action=undo")
     assert_eq(book.current.source, raw)
   }
+}
+
+///|
+test "a varying transverse scale retains the middle lobe after applying a cut" {
+  check_cusp_revision("splay", "MM-SPLAY", 7.33027525747)
 }

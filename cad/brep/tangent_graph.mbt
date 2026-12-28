@@ -172,9 +172,27 @@ fn singular_branches(
   net : @nurbs.Surface,
   gap : @nurbs.Surface,
 ) -> Array[SingularBranch]? raise {
-  if branches_in_chart(net, gap) is Some(edges) {
+  // When the parameter speed is removable, try the separator in
+  // the polynomial chart. This keeps the original spans and paper
+  // tessellation invariant under a change of speed.
+  let chart = polynomial_poles(net, gap)
+  if branches_in_chart(net, gap, separate=chart is None) is Some(edges) {
     return Some(edges)
   }
+  guard chart is Some(flat) else { return None }
+  let heights = gap.net.map(row => row.map(p => { ..p, weight: 1, }))
+  branches_in_chart(
+    @nurbs.surface(net.u, net.v, flat),
+    @nurbs.surface(gap.u, gap.v, heights),
+    separate=true,
+  )
+}
+
+///|
+fn polynomial_poles(
+  net : @nurbs.Surface,
+  gap : @nurbs.Surface,
+) -> Array[Array[@nurbs.Pole]]? {
   // A fractional chart can turn a polynomial ridge into a rational
   // one. Only remove weights if both nets share the same positive
   // substitution on the entire Bezier tile. Lift in that same chart.
@@ -194,17 +212,14 @@ fn singular_branches(
       guard p.weight == net.net[i][j].weight else { return None }
     }
   }
-  let heights = gap.net.map(row => row.map(p => { ..p, weight: 1, }))
-  branches_in_chart(
-    @nurbs.surface(net.u, net.v, flat),
-    @nurbs.surface(gap.u, gap.v, heights),
-  )
+  Some(flat)
 }
 
 ///|
 fn branches_in_chart(
   net : @nurbs.Surface,
   gap : @nurbs.Surface,
+  separate~ : Bool,
 ) -> Array[SingularBranch]? raise {
   for flip in [false, true] {
     let s = if flip { gap.transpose() } else { gap }
@@ -214,7 +229,7 @@ fn branches_in_chart(
       (clip_v_domain(path), positive, odd)
     } else if quadratic_gap(s) is Some(g) && g.cusp() is Some(c) {
       (c.paths(s), g.positive == (c.direction > 0), true)
-    } else if coupled_paths(s) is Some((cuts, positive)) {
+    } else if coupled_paths(s, separate~) is Some((cuts, positive)) {
       (cuts, positive, true)
     } else {
       continue

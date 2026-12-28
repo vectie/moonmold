@@ -299,3 +299,28 @@ test "curved contacts require the gap to vanish across each local jet" {
     assert_true(g.curved_contacts() is None)
   }
 }
+
+///|
+// F = ((1+t)(v-1/2)-t/2)² - c t⁴. The Hermite separator
+// v=1/2+t/2 lies strictly inside the arms only for c>1/4.
+test "a separator between unequal tangents must stay between the arms" {
+  let t = Poly([-0.25, 1]).times(Poly([-0.75, 1]))
+  let a = t.plus(Poly([1.0]))
+  let b = t.plus(Poly([0.5]))
+  for c in [0.125, 0.5] {
+    let cols = [
+      b.square().plus(t.square().square().scale(-c)),
+      a.times(b).scale(-2),
+      a.square(),
+    ]
+    let g = GapPolynomial::{ cols, tolerance: 1.0e-12, }
+    guard g.touch_tip(v(0.2, 0.5, 0), 2) is Some(left) &&
+      g.touch_tip(v(0.8, 0.5, 0), 2) is Some(right) else {
+      fail("Missing contact")
+    }
+    assert_true(g.curved_contacts() is None)
+    assert_eq(g.separator(right, left) is Some([_, _]), c > 0.25)
+    cols[0] = cols[0].plus(Poly([1.0e-8]))
+    assert_true(g.separator(left, right) is None)
+  }
+}

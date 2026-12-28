@@ -99,8 +99,22 @@
   omitting the contact output. Collect contacts locally until the
   trace succeeds. A point can retain lineage without entering
   the hatch or outline. Never copy the old face number to STEP.
-  The [varying-scale panel](../../fixtures/kernel/splay-cut.drawings.json)
-  remains a separate test of refusal and recovery.
+
+- On the [varying-scale panel](FREEFORM_TO_DELIVERY.md#separate-arms-on-a-rational-ridge)
+  the stationary ordinate is rational. A cubic through the contact
+  positions and slopes can still separate the arms. Check the sign
+  of the remaining factor throughout each strip. Matching both end
+  tangents alone can leave the separator outside the arms. At a
+  half-spacing of 0.375, Newton steps oscillated near 10⁻¹⁴ at
+  u = 0.6875. Keep the best proposal and require the same residual
+  and lift checks. The [extra branch](../../fixtures/kernel/spur-cut.drawings.json)
+  still exercises refusal and recovery.
+
+- At weights 1.25 and 0.8 the separator also worked directly on
+  a reparameterized bent panel. It changed 24 drawing files while
+  the areas barely moved. Defer it to the common polynomial chart
+  when available. Compare page 2 DXF at all three parameter speeds.
+  The detail page can include parameter-dependent data.
 
 - A drawing with a high-degree rational edge once emitted over
   60,000 SVG lines for one section. Extract the directed knot

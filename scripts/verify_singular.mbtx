@@ -46,6 +46,7 @@ fn integral(
   degree~ : Int32 = 0,
   multiple~ : Bool = false,
   bent~ : Bool = false,
+  splay~ : Bool = false,
 ) -> (Double, Double) {
   let touch = lobe != 0
   fn factor(i : Int32) {
@@ -119,9 +120,10 @@ fn integral(
     let low = arm(-1)
     let width = low + arm(1)
     let q = 1.0 + (r - 1) * (1 + x) / 2
+    let scale = if splay { 1.0 + d / 8 } else { 1.0 }
     let measure = span *
       (if touch { 20.0 } else { 40.0 * t }) *
-      width *
+      (width / scale) *
       factor(i) *
       h *
       r /
@@ -132,15 +134,16 @@ fn integral(
       let y = j.to_double() * h * width - low
       if degree > 0 {
         let dx = if multiple {
-          // y is the translated ordinate. Differentiate at fixed Y.
+          // y is the transformed ordinate. Differentiate at fixed Y.
+          let slope = if splay { (1.0 - y) / scale } else { 1.0 }
           4.0 * x * d * d * d / 5 +
-          (if bent { y * (1 - 3 * skew * y) * x / 20 } else { 0.0 })
+          (if bent { y * (1 - 3 * skew * y) * slope * x / 20 } else { 0.0 })
         } else if x == 0 {
           0.0
         } else {
           degree.to_double() * g * power / (5 * x)
         }
-        let dy = y * (-1.0 + 3 * skew * y) / 4
+        let dy = y * (-1.0 + 3 * skew * y) * scale / 4
         sum += factor(j) * (1.0 + dx * dx + dy * dy).sqrt()
         continue
       }
@@ -359,13 +362,15 @@ fn nearby_area(
 // Keep the saved rim picks unchanged while moving the control net.
 // Reopen both returned sheet recipes and compare to a solid cut.
 async fn main {
-  let bent = @env.args() is [_, _, _, "--bent"]
+  let splay = @env.args() is [_, _, _, "--splay"]
+  let bent = splay || @env.args() is [_, _, _, "--bent"]
   let multiple = bent || @env.args() is [_, _, _, "--double"]
   let (bin, dir, name) = match @env.args() {
     [_, bin, dir] => (bin, dir, "flare")
     [_, bin, dir, "--quadratic"] => (bin, dir, "quartic")
     [_, bin, dir, "--returning"] => (bin, dir, "third")
-    [_, bin, dir, "--bent"]
+    [_, bin, dir, "--splay"]
+    | [_, bin, dir, "--bent"]
     | [_, bin, dir, "--double"]
     | [_, bin, dir, "--eighth"] => (bin, dir, "double")
     [_, bin, dir, "--osculating"] => (bin, dir, "osculating")
@@ -373,7 +378,7 @@ async fn main {
     [_, bin, dir, "--coupled"] => (bin, dir, "coupled")
     _ =>
       fail(
-        "Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY [--quadratic|--coupled|--returning|--touch|--osculating|--eighth|--double|--bent]",
+        "Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY [--quadratic|--coupled|--returning|--touch|--osculating|--eighth|--double|--bent|--splay]",
       )
   }
   guard !@fs.exists(dir) else { fail("Expected a new directory") }
@@ -410,7 +415,7 @@ async fn main {
   let plan = @json.parse(
     @fs.read_text(
       "fixtures/kernel/" +
-      (if bent { "bent" } else { name }) +
+      (if splay { "splay" } else if bent { "bent" } else { name }) +
       "-cut.drawings.json",
     ),
   )
@@ -572,7 +577,20 @@ async fn main {
             let m = raised_pair(g, 1)[i] / 8
             let mm = raised_pair(g, 2)[i] / 64
             let mmm = raised_pair(g, 3)[i] / 512
-            y * m - 0.5 * mm + skew * (-3 * square * m + 3 * y * mm - mmm)
+            if splay {
+              // W = Y + m(Y-1). Products use the degree-elevated
+              // coefficients of each power on its own axis.
+              -(square - y) * m -
+              0.5 * mm * (square - 2 * y + 1) +
+              skew *
+              (
+                3 * m * (cube_y - square) +
+                3 * mm * (cube_y - 2 * square + y) +
+                mmm * (cube_y - 3 * square + 3 * y - 1)
+              )
+            } else {
+              y * m - 0.5 * mm + skew * (-3 * square * m + 3 * y * mm - mmm)
+            }
           } else {
             0.0
           }
@@ -600,7 +618,7 @@ async fn main {
         let x = i.to_double() / 8192
         let d = x * x - g * g
         for v in [-1.0, 1] {
-          let y = v - d / 8
+          let y = if splay { (1.0 + d / 8) * v - d / 8 } else { v - d / 8 }
           h = h.min(2 + 0.5 * d * d * d * d - y * y * (0.5 - skew * y))
         }
       }
@@ -663,7 +681,11 @@ async fn main {
         let m = (1.0 / 3 - h) / 8
         let mm = (1.0 / 5 - 2 * h / 3 + h * h) / 64
         let mmm = (1.0 / 7 - 3 * h / 5 + h * h - h * h * h) / 512
-        -0.5 * mm - skew * (m + mmm)
+        if splay {
+          -(m + 2 * mm) / 3 - skew * (m + 2 * mm + 2 * mmm)
+        } else {
+          -0.5 * mm - skew * (m + mmm)
+        }
       } else {
         0.0
       }
@@ -805,6 +827,7 @@ async fn main {
           degree~,
           multiple~,
           bent~,
+          splay~,
         )
       } else if returning {
         returning_integral(g, r, n)
@@ -830,6 +853,7 @@ async fn main {
         degree~,
         multiple~,
         bent~,
+        splay~,
       )
     } else {
       (0.0, 0.0)

@@ -658,10 +658,18 @@ side shows one missing pick. Select regions 2 and 3 on each
 sheet to retain the two outer pieces. Undo five times to
 recover the original middle region.
 
-For a failure case, open [varying transverse scale](../../fixtures/kernel/splay-cut.drawings.json).
+Open [varying transverse scale](../../fixtures/kernel/splay-cut.drawings.json).
+At 2 mm the three regions total 7.330 mm². At 2.001953125 mm
+the centre is a single point and the remaining area is 5.369 mm².
+Use the [two verification commands](FREEFORM_TO_DELIVERY.md#separate-arms-on-a-rational-ridge)
+to generate the sheet pairs. Replace `splay/0.sheet-pair.json`
+with `splay/2.sheet-pair.json` to widen the middle selection.
+The selected plane area grows from 1.370 to 4.248 mm².
+
+For a failure case, open [an extra branch](../../fixtures/kernel/spur-cut.drawings.json).
 Keep **Boundary only** and preview 2 mm. The applied plan remains
 available when this cut fails. Choose **Automatic** to see the
-sampled panel or move to 2.1 mm for a regular boundary cut.
+sampled panel or move to 1.9 mm for a regular boundary cut.
 
 ### Inspect hidden lines
 
@@ -794,6 +802,11 @@ moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/third" --returnin
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/touch" --touch
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/higher" --osculating
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/eighth" --eighth
+moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/double" --double
+moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/bent" --bent
+moon run scripts/verify_ridge.mbtx "$run/package/bin" "$run/bent" "$run/bent-levels"
+moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/splay" --splay
+moon run scripts/verify_ridge.mbtx "$run/package/bin" "$run/splay" "$run/splay-levels" --splay
 "$run/package/bin/moonmold" serve 8080
 ```
 
@@ -831,6 +844,11 @@ All runs check sections and visibility independently. Open
 `singular/12.drawings.json` to [move a cut through the weighted roof](FREEFORM_TO_DELIVERY.md#check-the-roof-against-its-floor).
 At 0.5 mm the full rectangle remains. At 0.6 mm two small
 indentations appear on opposite sides. At 2 mm a cusp remains.
+
+The [ridge check](../../scripts/verify_ridge.mbtx) consumes all six
+verification cases from the matching run. It compares the section
+DXF across three parameterizations, then checks nine cut heights
+on the original and imported panels and tests both missing picks.
 
 The package includes the three executables and their digests. The verifier
 checks the checkout, compiles both building fixtures, the Gordon crown,

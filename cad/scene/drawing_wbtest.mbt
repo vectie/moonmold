@@ -639,7 +639,7 @@ test "a strict shared plane preserves analytic area, holes and empty parts" {
   }
   assert_true((bottom - area).abs() < 1.0e-8)
   guard @json.parse(
-      @fs.read_file_to_string("fixtures/kernel/splay-cut.drawings.json"),
+      @fs.read_file_to_string("fixtures/kernel/spur-cut.drawings.json"),
     )
     is { "scene": scene, .. } else {
     fail("Missing touching branches")

@@ -215,16 +215,26 @@ fn stitch_cusp(
 }
 
 ///|
-fn coupled_paths(s : @nurbs.Surface) -> (Array[@nurbs.Curve], Bool)? raise {
+fn coupled_paths(
+  s : @nurbs.Surface,
+  separate~ : Bool = true,
+) -> (Array[@nurbs.Curve], Bool)? raise {
   guard s.v.degree >= 2 && s.u.degree >= 2 && gap_polynomial(s) is Some(g) else {
     return None
   }
   // A quintic must keep one pole free beyond the contact jet
   // to interpolate the far endpoint of the span.
+  let tips : Array[Vec] = []
   for k in 2..<=4 {
     guard 2 * k <= s.u.degree + s.v.degree else { break }
     for seed in [0.5, 0.2, 0.8] {
       guard g.touch_tip(v(seed, 0.5, 0), k) is Some(tip) else { continue }
+      if separate && k == 2 && s.u.degree + s.v.degree >= 8 {
+        let p = s.at(tip.x, tip.y)
+        if p.point.z.abs() < 1.0e-11 && p.du.z.abs() < 1.0e-10 {
+          tips.push(tip)
+        }
+      }
       // A second zero can be lifted just above zero by rounding
       // during translation. Test the unshifted ridge first.
       if s.u.degree + s.v.degree >= 8 &&
@@ -238,6 +248,13 @@ fn coupled_paths(s : @nurbs.Surface) -> (Array[@nurbs.Curve], Bool)? raise {
   }
   if g.curved_contacts() is Some(charts) {
     return Some((touch_paths(charts, s), true))
+  }
+  for i, a in tips {
+    for j in 0..<i {
+      if g.separator(a, tips[j]) is Some(charts) {
+        return Some((touch_paths(charts, s), true))
+      }
+    }
   }
   guard s.v.degree >= 3 else { return None }
   for seed in [0.5, 0.2, 0.8] {

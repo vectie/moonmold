@@ -8,9 +8,9 @@ import {
 ----
 
 ///|
-// Shape at X is translated in Y. The shift does not affect width.
+// Translation preserves width. Scale it back to physical Y.
 // At a positive offset use t² distance from each square-root end.
-fn section(z : Double, n : Int32) -> Double {
+fn section(z : Double, n : Int32, splay : Bool) -> Double {
   let d = z - 2
   let cutoff = if d <= 0 { 0.0 } else { (2.0 * d).sqrt().sqrt() }
   let mut area = 0.0
@@ -24,6 +24,7 @@ fn section(z : Double, n : Int32) -> Double {
       let t = i.to_double() / n.to_double()
       let x = lo + span * t * t
       let a = x * x - 0.25
+      let scale = if splay { 1.0 + a / 8 } else { 1.0 }
       let q = a * a * a * a - 2.0 * d
       let w = if i == 0 || i == n {
         1.0
@@ -43,7 +44,13 @@ fn section(z : Double, n : Int32) -> Double {
             h = y
           }
         }
-        area += 40.0 * span.abs() * 2 * t * w * l / (3.0 * n.to_double())
+        area += 40.0 *
+          span.abs() *
+          2 *
+          t *
+          w *
+          l /
+          (3.0 * scale * n.to_double())
       }
     }
   }
@@ -54,8 +61,23 @@ fn section(z : Double, n : Int32) -> Double {
 // Compare the authored panel and its independently imported STEP
 // faces. Source names change at import, but the witness stays put.
 async fn main {
-  guard @env.args() is [_, bin, source, out] && !@fs.exists(out) else {
-    fail("Expected BIN_DIRECTORY BENT_RESULTS NEW_DIRECTORY")
+  let (bin, source, out, splay) = match @env.args() {
+    [_, b, s, o] => (b, s, o, false)
+    [_, b, s, o, "--splay"] => (b, s, o, true)
+    _ => fail("Expected BIN_DIRECTORY RIDGE_RESULTS NEW_DIRECTORY [--splay]")
+  }
+  guard !@fs.exists(out) else { fail("Expected a new directory") }
+  // Cases 4 and 5 only change the speed along the same roof.
+  // Equal areas can hide a different subdivision of the section.
+  for suffix in ["", "-step"] {
+    let sheet = suffix + "/sheet-2.dxf"
+    let original = @fs.read_text(source + "/0" + sheet)
+    for id in ["4", "5"] {
+      let path = source + "/" + id + sheet
+      guard @fs.read_text(path) == original else {
+        fail("Section changed after reparameterization at " + path)
+      }
+    }
   }
   @fs.mkdir(out)
   async fn run(cmd : String, input : String, output : String) -> Unit {
@@ -65,10 +87,11 @@ async fn main {
     }
   }
   let peak = 2.0 + 1.0 / 512
+  let peak_y = if splay { 4.0 - 4.0 / 31 } else { 3.875 }
   fn witness(point : Json, normal : Json) -> Bool {
     point is { "x": Number(x, ..), "y": Number(y, ..), "z": Number(z, ..), .. } &&
     normal is { "x": Number(i, ..), "y": Number(j, ..), "z": Number(k, ..), .. } &&
-    (x - 5).abs() + (y - 3.875).abs() + (z - peak).abs() < 1.0e-10 &&
+    (x - 5).abs() + (y - peak_y).abs() + (z - peak).abs() < 1.0e-10 &&
     i.abs() + j.abs() + (k + 1).abs() < 1.0e-10
   }
   for id in ["0", "0-step"] {
@@ -113,8 +136,8 @@ async fn main {
           fail("Unexpected contact at " + path)
         }
       }
-      let area = section(z, 4096)
-      let change = (area - section(z, 2048)).abs()
+      let area = section(z, 4096, splay)
+      let change = (area - section(z, 2048, splay)).abs()
       let width_error = (actual - area).abs() / 10
       guard change < 1.0e-9 && width_error < 1.0e-7 else {
         fail("Area mismatch at " + path)

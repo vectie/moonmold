@@ -7,6 +7,8 @@ fn GapPolynomial::touch_tip(g : GapPolynomial, seed : Vec, k : Int32) -> Vec? {
   let order = 2 * k
   let mut u = seed.x
   let mut y = seed.y
+  let mut best = 1.0e-13
+  let mut candidate = None
   for _ in 0..<16 {
     let row = Poly(g.cols.map(p => p.value(u)))
     let roots = row.diff().roots()
@@ -49,12 +51,18 @@ fn GapPolynomial::touch_tip(g : GapPolynomial, seed : Vec, k : Int32) -> Vec? {
     // Resolve the tip more tightly than the coefficient tolerance.
     // Stopping one Newton update early can put the two end jets
     // on different spans of a knot inserted at the contact.
-    if step.abs() < 1.0e-14 && u > 0 && u < 1 && y > 0 && y < 1 {
-      return Some(v(u, y, m))
+    if step.abs() < best && u > 0 && u < 1 && y > 0 && y < 1 {
+      best = step.abs()
+      candidate = Some(v(u, y, m))
+      if best < 1.0e-14 {
+        return candidate
+      }
     }
     u = (u - step).clamp(min=0, max=1)
   }
-  None
+  // Cancellation at a repeated root can keep the last few steps
+  // oscillating. Return only a proposal for the full strip test.
+  candidate
 }
 
 ///|
@@ -78,6 +86,25 @@ fn GapPolynomial::curved_contacts(g : GapPolynomial) -> Array[CoupledCusp]? {
     }
   }
   None
+}
+
+///|
+// A polynomial need only separate the two arms, even if the
+// stationary ordinate is rational. Interpolate the position and
+// slope at both ends. The resulting O(x²) displacement leaves
+// the orders of the constant and linear terms eligible for the
+// same strip proof. In particular a fit outside the arms fails P.
+fn GapPolynomial::separator(
+  g : GapPolynomial,
+  a : Vec,
+  b : Vec,
+) -> Array[CoupledCusp]? {
+  let dx = b.x - a.x
+  guard dx.abs() > 1.0e-10 else { return None }
+  let secant = (b.y - a.y) / dx
+  let quadratic = (3.0 * secant - 2.0 * a.z - b.z) / dx
+  let cubic = (a.z + b.z - 2.0 * secant) / (dx * dx)
+  g.contacts(Poly([a.y, a.z, quadratic, cubic]).substitute(Poly([-a.x, 1])))
 }
 
 ///|
