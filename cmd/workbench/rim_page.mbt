@@ -144,7 +144,10 @@ fn Desk::rim_page(d : Desk, r : RimReview, error : String?) -> String {
     (if cutter { " / " + tool } else { "" }) +
     " / " +
     safe(r.name) +
-    "<b>R \{r.radius} mm</b></p>",
+    (match r.profile {
+      Some((mid, end)) => "<b>R \{r.radius} → \{mid} → \{end} mm</b></p>"
+      None => "<b>R \{r.radius} mm</b></p>"
+    }),
   )
   put(
     "<p>" +

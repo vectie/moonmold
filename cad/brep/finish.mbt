@@ -128,7 +128,19 @@ pub fn Part::finish(
   op : Finish,
 ) -> Part raise {
   let body = p.body()
-  let i = body.locate("part", key)
+  let (i, anchor) = try {
+    let i = body.locate("part", key)
+    (i, key.witness.map(w => w.point))
+  } catch {
+    err => {
+      guard op is (VariableRound(_, _) | RadiusLaw(_)) &&
+        key.occurrence == "part" else {
+        raise err
+      }
+      let (i, point) = body.rolling_station(key)
+      (i, Some(point))
+    }
+  }
   let result : Part = match op {
     Openings(others, d) => {
       guard key.kind == Face && others.all(q => q.kind == Face) else {
@@ -157,7 +169,16 @@ pub fn Part::finish(
     }
     VariableRound(_, _) | RadiusLaw(_) => {
       guard key.kind == Edge else { fail("Select an edge and positive radii") }
-      { form: Boundary(p.round_chain([{ name: id + "/edge/0", key, op, }])), }
+      let edge = body.edges[i]
+      if edge.faces.all(j => body.faces[j].surface is Spline(_)) {
+        let point = match anchor {
+          Some(q) => q
+          None => edge.curve.at(0.5)
+        }
+        { form: Boundary(body.profiled_rim(i, id, op, point)), }
+      } else {
+        { form: Boundary(p.round_chain([{ name: id + "/edge/0", key, op, }])), }
+      }
     }
   }
   let out = result.body()

@@ -40,6 +40,41 @@ fn Desk::page(d : Desk, error : String?) -> String {
       "<label>\{title}<input name='\{key}' type=number step=any required value='\{n}'></label>",
     )
   }
+  fn radii(radius : Double, profile : (Double, Double)?) {
+    field("radius", l("Start R · mm", "起点半径 · mm"), radius)
+    let (mid, last) = match profile {
+      Some((m, e)) => (m.to_string(), e.to_string())
+      None => ("", "")
+    }
+    let state = if profile is Some(_) { " open" } else { "" }
+    put(
+      "<details\{state}><summary>" +
+      l("Variable radius", "变半径") +
+      "</summary>",
+    )
+    put(
+      "<label>" +
+      l("Middle · mm", "中点 · mm") +
+      "<input name=middle type=number step=any min=0.001 value='\{mid}' placeholder='" +
+      l("Average", "首尾平均") +
+      "'></label>",
+    )
+    put(
+      "<label>" +
+      l("End · mm", "终点 · mm") +
+      "<input name=end type=number step=any min=0.001 value='\{last}' placeholder='" +
+      l("Same as start", "同起点") +
+      "'></label>",
+    )
+    put(
+      "<p>" +
+      l(
+        "Open paths run from square to dot. Match ends on loops. Clear both fields for a constant radius.",
+        "开放路径从方点到圆点。闭环首尾半径须相同。清空两项可恢复等半径。",
+      ) +
+      "</p></details>",
+    )
+  }
   fn indices(i : Int32, j : Int32, m : Int32, n : Int32, minimum : Int32) {
     put(
       "<div class=pair><label>U<input type=number name=u required min='\{minimum}' max='\{m}' value='\{i}'></label><label>V<input type=number name=v required min='\{minimum}' max='\{n}' value='\{j}'></label></div>",
@@ -238,7 +273,7 @@ fn Desk::page(d : Desk, error : String?) -> String {
       "<form method=post action=/edit aria-labelledby='round-\{i}'><input type=hidden name=version value='\{d.version}'>",
     )
     put("<input type=hidden name=band value='\{i}'>")
-    field("radius", l("Radius · mm", "半径 · mm"), f.step.radius)
+    radii(f.step.radius, f.step.profile)
     button("radius", l("Update radius", "修改半径"), "class=primary")
     button("sharp", l("Remove round", "移除圆角"), "formnovalidate")
     put("</form>")
@@ -297,7 +332,7 @@ fn Desk::page(d : Desk, error : String?) -> String {
       }
       start()
       put("<input type=hidden name=rim value='\{k}'>")
-      field("radius", l("Radius · mm", "半径 · mm"), 0.01)
+      radii(0.01, None)
       button(
         "round",
         if item.closed {

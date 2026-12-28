@@ -46,6 +46,12 @@ fn RollContact::step(f : RollContact, p : Vec) -> Vec {
 }
 
 ///|
+priv struct BallSection {
+  poles : Array[@nurbs.Pole]
+  sphere : (Vec, Double)?
+}
+
+///|
 // The cutting plane fixes progression along the offset intersection.
 // Solve both support parameters simultaneously. No mesh is consulted.
 fn ball_section(
@@ -55,7 +61,8 @@ fn ball_section(
   plane : Vec,
   origin : Vec,
   r : Double,
-) -> Array[@nurbs.Pole] raise {
+  motion? : (Double, Vec, Vec),
+) -> BallSection raise {
   let mut u = trim_coordinates(a.net, seed)
   let mut v0 = trim_coordinates(b.net, seed)
   let mut center = seed
@@ -71,17 +78,26 @@ fn ball_section(
     let dy = y.center.sub(center)
     let dz = origin.sub(center).dot(plane)
     if dx.length() < 2.0e-12 && dy.length() < 2.0e-12 && dz.abs() < 2.0e-12 {
+      if motion is Some(rates) {
+        return {
+          poles: canal_arc(center, x, y, plane, origin, r, rates),
+          sphere: Some((center, r)),
+        }
+      }
       // Rational quadratic in the normal plane through the centre.
       let w = ((1.0 + x.normal.dot(y.normal)) * 0.5).sqrt()
       guard w > 1.0e-5 else { fail("Opposed contact normals") }
-      return [
-        { point: x.point, weight: 1, },
-        {
-          point: center.add(x.normal.add(y.normal).scale(r / (2 * w * w))),
-          weight: w,
-        },
-        { point: y.point, weight: 1, },
-      ]
+      return {
+        sphere: None,
+        poles: [
+          { point: x.point, weight: 1, },
+          {
+            point: center.add(x.normal.add(y.normal).scale(r / (2 * w * w))),
+            weight: w,
+          },
+          { point: y.point, weight: 1, },
+        ],
+      }
     }
     center = center.add(
       y.normal
@@ -161,11 +177,31 @@ fn roll_strip(
   axis : Vec,
   r : Double,
   sweep : Double,
+  law : RollLaw?,
 ) -> @nurbs.Surface raise {
   let x = guide.at(0).sub(origin).cross(axis).unit()
   let y = axis.cross(x)
   guard sweep < 2 * @math.PI else { fail("Repeated rolling interval") }
-  fn station(t : Double) -> Array[@nurbs.Pole] raise {
+  let period = 2.0 * @math.PI
+  let phase = match law {
+    Some(profile) => {
+      let delta = profile.anchor.sub(origin)
+      guard delta.cross(axis).length() > EPS else { fail("Lost radius anchor") }
+      @math.atan2(delta.dot(x), delta.dot(y)) / period
+    }
+    None => 0.0
+  }
+  let cuts = [0.0, 1]
+  if law is Some(profile) {
+    for row in profile.rows {
+      let turn = row.0 - phase
+      let t = (turn - turn.floor()) * period / sweep
+      if t > 1.0e-12 && t < 1 - 1.0e-12 {
+        cuts.push(t)
+      }
+    }
+  }
+  fn station(t : Double) -> BallSection raise {
     let angle = t * sweep
     let plane = x.scale(-@math.cos(angle)).sub(y.scale(@math.sin(angle)))
     let mut lo = 0.0
@@ -182,17 +218,31 @@ fn roll_strip(
       }
     }
     let seed = guide.at(if t == 0 || t == 1 { t } else { (lo + hi) / 2 })
+    if law is Some(profile) {
+      let turn = phase + angle / period
+      let (size, slope) = profile.at(turn - turn.floor(), r)
+      let rate = x.scale(@math.sin(angle)).sub(y.scale(@math.cos(angle)))
+      return ball_section(
+        a,
+        b,
+        seed,
+        plane,
+        origin,
+        size,
+        motion=(slope / period, rate, v(0, 0, 0)),
+      )
+    }
     ball_section(a, b, seed, plane, origin, r)
   }
-  fit_rolling_band(station, 1)
+  fit_rolling_band(station, cuts)
 }
 
 ///|
 // The two drivers share an adaptive, positive-weight rational fit.
 // Each interval is bounded by a pair of station planes.
 fn fit_rolling_band(
-  station : (Double) -> Array[@nurbs.Pole] raise,
-  intervals : Int32,
+  station : (Double) -> BallSection raise,
+  cuts : Array[Double],
 ) -> @nurbs.Surface raise {
   let degree = 8
   let basis = @nurbs.bezier(degree)
@@ -204,16 +254,28 @@ fn fit_rolling_band(
     let samples = Array::makei(degree + 1, i => station(lo + dt * i.to_double()))
     // A positive arc at every station need not give a positive
     // interpolating net across a wide bend. Retry on shorter spans.
-    guard roll_controls(samples) is Some(controls) else { return None }
+    guard roll_controls(samples.map(s => s.poles)) is Some(controls) else {
+      return None
+    }
     let span = @nurbs.surface(basis, arc, controls)
     for i in 0..<degree {
       let t = (i.to_double() + 0.5) / degree.to_double()
       let reference = station(lo + t * (hi - lo))
       let section = span.iso(t)
-      for j, p in reference {
+      for j, p in reference.poles {
         if section.poles[j].point.sub(p.point).length() > 1.0e-10 ||
           (section.poles[j].weight - p.weight).abs() > 1.0e-10 {
           return None
+        }
+      }
+      // An accurate position fit alone can still turn inside out
+      // when a rapid change in radius folds the canal.
+      if reference.sphere is Some((center, r)) {
+        for w in [0.0, 0.25, 0.5, 0.75, 1] {
+          let f = span.at(t, w)
+          if f.normal().add(f.point.sub(center).scale(1 / r)).length() > 1.0e-6 {
+            return None
+          }
         }
       }
     }
@@ -232,10 +294,15 @@ fn fit_rolling_band(
         net.push(row)
       }
     }
-    knots.append(Array::make(degree, hi / intervals.to_double()))
+    knots.append(Array::make(degree, hi / cuts[cuts.length() - 1]))
   }
-  for i in 0..<intervals {
-    build(i.to_double(), (i + 1).to_double(), 8)
+  cuts.sort()
+  let mut start = 0.0
+  for end in cuts {
+    if end > start + 1.0e-13 {
+      build(start, end, 8)
+      start = end
+    }
   }
   knots.push(1)
   @nurbs.surface(@nurbs.basis(degree, knots), arc, net)
@@ -247,6 +314,7 @@ fn Body::rolling_rim(
   indices : Array[Int32],
   tag : String,
   radius : Double,
+  law? : RollLaw,
 ) -> Body raise {
   let first = body.edges[indices[0]].faces
   let i = first[0]
@@ -260,7 +328,7 @@ fn Body::rolling_rim(
   let a = RollSide::{ net: s, sign: if left.positive { 1 } else { -1 }, }
   let b = RollSide::{ net: t, sign: if right.positive { 1 } else { -1 }, }
   guard body.rim_pair(indices[0]) is Some((l, m)) else {
-    return body.open_round(indices, tag, radius, a, b)
+    return body.open_round(indices, tag, radius, a, b, law)
   }
   guard indices.all(k => body.faces[i].loops[l].any(u => u.edge == k)) else {
     fail("Round requires a complete intersection loop")
@@ -302,7 +370,7 @@ fn Body::rolling_rim(
   for k, c in guides {
     let sweep = rolling_sweep(c, origin, axis)
     turn += sweep
-    let strip = roll_strip(a, b, c, origin, axis, r, sweep)
+    let strip = roll_strip(a, b, c, origin, axis, r, sweep, law)
     let edges = spline_wire(strip)
     for h in 0..<=8 {
       let u = h.to_double() / 8

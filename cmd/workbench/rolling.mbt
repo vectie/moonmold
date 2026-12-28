@@ -45,7 +45,12 @@ fn rolling_features(shape : Json, body : @brep.Body) -> Array[Rolling] raise {
 }
 
 ///|
-fn Item::rounded(p : Item, index : Int32, radius : Double) -> Json raise {
+fn Item::rounded(
+  p : Item,
+  index : Int32,
+  radius : Double,
+  profile : (Double, Double)?,
+) -> Json raise {
   guard p.rims.get(index) is Some(rim) else {
     fail("Select a spline intersection")
   }
@@ -54,7 +59,13 @@ fn Item::rounded(p : Item, index : Int32, radius : Double) -> Json raise {
   while text.contains("\"round-\{n}\"") {
     n += 1
   }
-  ["Direct", "round-\{n}", Json(rim.key), ["Fillet", radius, []], p.shape]
+  [
+    "Direct",
+    "round-\{n}",
+    Json(rim.key),
+    rim_operation(radius, profile),
+    p.shape,
+  ]
 }
 
 ///|
@@ -126,11 +137,13 @@ fn rim_markers(
       "<path d='M\{start} \{y} L\{x} \{y1}' stroke='#192f40' stroke-width='4'/><path d='M\{start} \{y} L\{x} \{y1}' stroke='\{tint}' stroke-width='2'/>",
     )
   }
-  for (px, py) in [p, q] {
-    svg.write_string(
-      "<circle cx='\{px}' cy='\{py}' r='5' fill='\{tint}' stroke='#192f40' stroke-width='2'/>",
-    )
-  }
+  svg.write_string(
+    "<rect x='\{p.0-6}' y='\{p.1-6}' width='12' height='12' fill='\{tint}' stroke='#192f40' stroke-width='2'/>",
+  )
+  let (px, py) = q
+  svg.write_string(
+    "<circle cx='\{px}' cy='\{py}' r='5' fill='\{tint}' stroke='#192f40' stroke-width='2'/>",
+  )
   (svg.to_string(), x, y1)
 }
 

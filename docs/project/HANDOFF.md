@@ -32,6 +32,15 @@
 
 ## Exact geometry
 
+- For [variable spatial rounds](FREEFORM_TO_DELIVERY.md#vary-the-ball-radius)
+  the sphere's envelope circle usually misses its centre. A constant
+  radius arc evaluated at a different radius per station gets both
+  rails right but loses tangency inside the strip. Differentiate the
+  driving plane as well as the two offsets. Keep the open driver
+  speed continuous at chord joins and split the fit at law stations.
+  On the crown use the saved pick to locate the seam. Review and replay
+  must carry all three radii even when changing the selected path.
+
 - During [cutter repair](FREEFORM_TO_DELIVERY.md#repair-rounds-inside-cutters)
   the next step may belong to a different cutter. Preview the current
   operand in its local coordinates until the entire cut compiles.

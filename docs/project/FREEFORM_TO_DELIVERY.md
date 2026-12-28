@@ -367,7 +367,7 @@ stated geometry and operation.
 | --- | --- |
 | v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle) and recover by editing a guide. | Isolate all self-contacts on folded, overhanging walls. |
-| v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection) or [an open chain](#round-an-open-chain-to-its-end-faces) and [repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve nonplanar end faces and apply a radius law along a spatial intersection. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
+| v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection) or [an open chain](#round-an-open-chain-to-its-end-faces) and [vary the radius](#vary-the-ball-radius). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve nonplanar end faces and detect all distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
@@ -547,7 +547,7 @@ ends can move when the operand order changes.
 **Limits.** This needs a closed, regular intersection with one
 crossing per radial half-plane and a single pair of spline faces.
 Open paths have their own construction below. General collision
-isolation and variable-radius spatial bands remain open.
+isolation remains open. See [variable radii](#vary-the-ball-radius) below.
 
 ### Round an open chain to its end faces
 
@@ -679,6 +679,69 @@ and 90.829762438 mm³. The finer grids still produced
 Use the original solid for volume checks. These results do not
 establish reliable downstream Boolean partitioning.
 
+### Vary the ball radius
+
+Change the [cut crown](../../fixtures/kernel/open-rim.scene.json)
+without redrawing its rails. Preserve the saved intersection, prescribed
+radii and construction order. Only the scene retains editable intent.
+STEP exchanges a trimmed B-rep and the viewport uses a derived mesh.
+
+1. **Locate the stations.** The existing `VaryRadius` operation supplies
+   values at 0, ½ and 1. The kernel also accepts `VariableRound` and
+   ordered `RadiusLaw` stations. On an open path, use accumulated chord
+   lengths between driving origins, including any cap extensions. On a
+   loop, measure a turn from the saved pick in the first support's wire
+   direction. The radii must agree across the seam. Equal values reuse
+   the constant solver. The planar edge solver retains its own law.
+2. **Construct the envelope.** Between adjacent values interpolate
+   with 10u³ − 15u⁴ + 6u⁵. Both endpoint derivatives through order
+   two vanish. Share first derivatives of the open driving planes
+   at chord joins. Differentiate the two offset conditions and the
+   moving plane to solve for centre velocity V. With signed radius r,
+   every envelope normal n obeys n·V = −r′. The rational arc therefore
+   has centre C − V rr′/(V·V). Joining the same contacts by an arc
+   centred on C generally loses tangency.
+3. **Fit and trim.** Split the fit at every station, including those
+   inside a guide interval. Compare homogeneous sections with new
+   solves between samples. Check the oriented radial normal at five
+   points across each sampled section within 10⁻⁶. Reuse the cap
+   intersections and sewing of the constant construction.
+4. **Check an independent shape.** On the [parabolic ridge](../../cad/scene/canal_wbtest.mbt)
+   prescribe 0.2, 0.55 and 0.3 mm. Solve for the transverse contact h
+   on the parabola at each radius. Check the distance to the predicted
+   sphere and the normal at 35 × 5 positions before and after STEP
+   readback. Also move a closed loop's support, reject a mismatched
+   seam and compare an equal law with the original boundary.
+5. **Edit and replay.** The [workbench](NATIVE_WORKBENCH.md#vary-the-radius)
+   preserves all three values when previewing a replacement path.
+   The [interaction test](../../cmd/workbench/canal_wbtest.mbt) changes
+   a chain to a complete loop, checks the draft, applies, refuses a
+   jump at the seam, switches back to constant and undoes each edit.
+
+**Packaged check.** Run the [native verifier](../../scripts/verify_native.mbtx)
+on the extracted tools. For each row the saved-pick rebuild, workbench
+download and extracted example produced identical STEP bytes. Open
+CASCADE 7.9.3 reported one valid solid per file with exact geometric
+checks enabled and no self-interference issues. Each had 18 edges and
+36 uses with parameter curves. Use adaptive volume integration at
+10⁻¹² for this comparison. The fixed rule returned 90.817210879 mm³
+on the open crown, too coarse to measure the edit.
+
+| Crown and radii in mm | Faces | Native STEP mm³ | Adaptive mm³ | Maximum sampled gap in mm |
+| --- | ---: | ---: | ---: | ---: |
+| Open · 0.12 / 0.25 / 0.16 | 8 | 90.829817789676 | 90.829817785476 | 5.61 × 10⁻⁸ |
+| Loop · 0.12 / 0.25 / 0.12 | 9 | 273.518881030370 | 273.518881025603 | 7.47 × 10⁻⁸ |
+
+The packaged workbench refused a 0.16 mm end on the loop and retained
+both the saved scene and STEP bytes. Inspect the square and circular
+end marks in the open example with the viewport set to isometric.
+
+**Limits.** The driver coordinate differs from arc length on the
+finished rail. At oblique ends a trimming plane can remove a portion
+of the driver. Radial progression on loops and transverse planar caps
+on chains still apply. Local checks can detect sampled folds, but
+they do not certify global clearance.
+
 ### Repair a split spatial round
 
 1. **Make a change with two possible outcomes.** In the
@@ -728,7 +791,7 @@ See the [workbench steps](NATIVE_WORKBENCH.md#repair-a-split-round).
 ### Replay dependent rounds
 
 1. **Find the operation in the source.** Walk the stock from the
-   earliest round to the latest. For each named constant-radius
+   earliest round to the latest. For each named constant or variable
    fillet, retain the placement, later cutters and a way to replace
    just that operation. Draw the visible spline bands with the same
    numbers as their radius controls. Keep IDs and picks in the

@@ -292,8 +292,25 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
         "round" | "radius" | "sharp" => {
           guard rows[i] is Object(item) else { fail("Select a part") }
           let p = d.model.parts[i]
+          fn radii() -> (Double, (Double, Double)?) raise {
+            let start = positive("radius")
+            fn filled(key : String) {
+              fields.get(key) is Some(text) && !text.is_empty()
+            }
+            if !filled("middle") && !filled("end") {
+              return (start, None)
+            }
+            let last = if filled("end") { positive("end") } else { start }
+            let middle = if filled("middle") {
+              positive("middle")
+            } else {
+              (start + last) / 2
+            }
+            (start, Some((middle, last)))
+          }
           let shape : Json = if action == "round" {
-            p.rounded(@string.parse_int(field("rim")), positive("radius"))
+            let (radius, profile) = radii()
+            p.rounded(@string.parse_int(field("rim")), radius, profile)
           } else {
             let band = match fields.get("band") {
               Some(k) => @string.parse_int(k)
@@ -303,9 +320,11 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
               fail("Select a rounded part")
             }
             if action == "sharp" {
-              f.step.replace(None, f.step.radius)
+              f.step.replace(None)
             } else {
-              f.step.replace(Some(f.step.key), positive("radius"))
+              let (radius, profile) = radii()
+              let step = { ..f.step, radius, profile, }
+              step.replace(Some(step.key))
             }
           }
           let obj = item.copy()

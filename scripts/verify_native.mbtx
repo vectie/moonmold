@@ -762,9 +762,23 @@ async fn main {
   // Replay the saved picks on both the full loop and the open
   // intersection after a cut. Compare material and topology on import.
   for
-    (name, output, radius, volume, faces) in [
-      ("rolling", "fillet", 0.01, 273.5189195204, 9),
-      ("open-rim", "open-fillet", 0.3, 90.829786759134, 8),
+    (name, output, edit, volume, faces) in [
+      ("rolling", "fillet", (["Fillet", 0.01, []] : Json), 273.5189195204, 9),
+      ("open-rim", "open-fillet", ["Fillet", 0.3, []], 90.829786759134, 8),
+      (
+        "rolling",
+        "loop-variable",
+        ["VaryRadius", 0.12, 0.25, 0.12],
+        273.518881030370,
+        9,
+      ),
+      (
+        "open-rim",
+        "open-variable",
+        ["VaryRadius", 0.12, 0.25, 0.16],
+        90.829817789676,
+        8,
+      ),
     ] {
     let base = "fixtures/kernel/" + name
     guard @json.parse(@fs.read_text(base + ".scene.json")) is Object(stock) &&
@@ -773,7 +787,7 @@ async fn main {
       fail("Missing stock in " + name)
     }
     let pick = @json.parse(@fs.read_text(base + ".pick.json"))
-    crown["shape"] = ["Direct", "round-1", pick, ["Fillet", radius, []], sharp]
+    crown["shape"] = ["Direct", "round-1", pick, edit, sharp]
     let rolled = dir + "/" + output
     @fs.write_text(rolled + ".scene.json", Json::object(stock).stringify())
     run("moonmold", ["build", rolled + ".scene.json", rolled])
@@ -791,7 +805,7 @@ async fn main {
         faces~,
       )
     }
-    println(name + " intersection passed")
+    println(output + " intersection passed")
   }
   // Preserve a cut through the original band and the outer placement.
   // The same editable scene starts the workbench path repair exercise.

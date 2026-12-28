@@ -5,6 +5,7 @@ priv struct RimStep {
   name : String
   key : Json
   radius : Double
+  profile : (Double, Double)?
   stock : Json
   frame : @solid.Frame
   cuts : Int32
@@ -13,17 +14,31 @@ priv struct RimStep {
 }
 
 ///|
-fn RimStep::operand(step : RimStep, key : Json?, radius : Double) -> Json {
+fn rim_operation(radius : Double, profile : (Double, Double)?) -> Json {
+  match profile {
+    Some((mid, end)) => ["VaryRadius", radius, mid, end]
+    None => ["Fillet", radius, []]
+  }
+}
+
+///|
+fn RimStep::operand(step : RimStep, key : Json?) -> Json {
   match key {
     Some(pick) =>
-      ["Direct", step.name, pick, ["Fillet", radius, []], step.stock]
+      [
+        "Direct",
+        step.name,
+        pick,
+        rim_operation(step.radius, step.profile),
+        step.stock,
+      ]
     None => step.stock
   }
 }
 
 ///|
-fn RimStep::replace(step : RimStep, key : Json?, radius : Double) -> Json {
-  (step.wrap)(step.operand(key, radius))
+fn RimStep::replace(step : RimStep, key : Json?) -> Json {
+  (step.wrap)(step.operand(key))
 }
 
 ///|
@@ -62,9 +77,16 @@ fn rim_steps(shape : Json) -> Array[RimStep] raise {
           )
         }
       }
-      ["Direct", String(name), key, ["Fillet", Number(radius, ..), []], stock] => {
+      ["Direct", String(name), key, op, stock] => {
         walk(stock, frame, cuts, branch, wrapped(wrap, args, 4))
+        let (radius, profile) = match op {
+          ["Fillet", Number(r, ..), []] => (r, None)
+          ["VaryRadius", Number(r, ..), Number(mid, ..), Number(end, ..)] =>
+            (r, Some((mid, end)))
+          _ => return
+        }
         steps.push(RimStep::{
+          profile,
           name,
           key,
           radius,
@@ -88,6 +110,7 @@ fn rim_steps(shape : Json) -> Array[RimStep] raise {
 priv struct RimReview {
   name : String
   radius : Double
+  profile : (Double, Double)?
   frame : @solid.Frame
   cuts : Int32
   tools : Array[Int32]
@@ -133,7 +156,7 @@ fn Desk::review_rim(
     }
     fn build(choice : @brep.Reference?) -> (Json, Json) {
       let replacement = item.copy()
-      let operand = step.operand(choice.map(p => Json(p)), step.radius)
+      let operand = step.operand(choice.map(p => Json(p)))
       replacement["shape"] = (step.wrap)(operand)
       let objects = rows.copy()
       objects[index] = Json::object(replacement)
@@ -214,6 +237,7 @@ fn review_step(
     result: false,
     detail: None,
     radius: step.radius,
+    profile: step.profile,
     previous,
     previous_count,
     candidates,

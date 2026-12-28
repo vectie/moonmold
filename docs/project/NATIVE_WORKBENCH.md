@@ -173,6 +173,29 @@ The [open solver](FREEFORM_TO_DELIVERY.md#round-an-open-chain-to-its-end-faces)
 requires two spline supports and transverse planar ends. At a
 partition it can follow one straight seam between coplanar faces.
 
+### Vary the radius
+
+1. Open the [cut crown](../../fixtures/kernel/open-rim.scene.json).
+   Find the square start and round end of the highlighted path.
+   Set **Start R** to 0.12 mm. Expand **Variable radius**, set
+   **Middle** to 0.25 mm and **End** to 0.16 mm, then choose
+   **Round to end faces**.
+2. Save the scene to keep the three editable values. Export STEP to
+   exchange the trimmed surfaces. The values drive the rolling ball
+   before trimming, so the end face can cut the two rails at slightly
+   different stations.
+3. Clear **End** to match the start. Leave **Middle** empty to use
+   the mean of the two ends. Clearing both restores a constant radius.
+   Choose **Update radius**. One **Undo** restores the previous law.
+4. Try the [uncut crown](../../fixtures/kernel/rolling.scene.json)
+   with 0.12 mm at the saved pick and 0.25 mm half a turn away.
+   Leave **End** blank or match the start. A loop cannot have a jump
+   at the pick. When replacing an open path with a loop, match the
+   radii before changing the stock.
+
+The [solver and checks](FREEFORM_TO_DELIVERY.md#vary-the-ball-radius)
+describe the station coordinates and the construction limits.
+
 ### Repair a split round
 
 Run `moonmold serve 8080 fixtures/kernel/split-rim.scene.json` from

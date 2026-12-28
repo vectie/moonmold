@@ -127,6 +127,7 @@ fn open_strip(
   guides : Array[Curve],
   caps : Array[Vec],
   r : Double,
+  law : RollLaw?,
 ) -> (@nurbs.Surface, Double) raise {
   let planes = []
   fn plane(seed : Vec) -> RollPlane raise {
@@ -171,12 +172,16 @@ fn open_strip(
     let toward = if i == 0 { -1.0 } else { 1.0 }
     let slope = caps[k].dot(h.normal) * toward
     guard slope > 1.0e-5 else { fail("Round grazes a terminating face") }
+    let size = match law {
+      Some(profile) => profile.at(k.to_double(), r).0
+      None => r
+    }
     let mut distance = 0.0
     for attempt in 0..<6 {
       let q = h.seed.add(h.normal.scale(distance * toward))
-      let poles = ball_section(a, b, h.seed, h.normal, q, r)
+      let poles = ball_section(a, b, h.seed, h.normal, q, size)
       let mut gap = 0.0
-      for p in poles {
+      for p in poles.poles {
         gap = gap.max(caps[k].dot(h.seed.sub(p.point)))
       }
       if gap < 1.0e-11 {
@@ -187,17 +192,77 @@ fn open_strip(
       distance += 1.5 * gap / slope
     }
   }
-  fn station(t : Double) -> Array[@nurbs.Pole] raise {
+  let cuts = Array::makei(n + 1, i => i.to_double())
+  let distances = [0.0]
+  for i in 1..<=n {
+    distances.push(
+      distances[i - 1] + planes[i].origin.sub(planes[i - 1].origin).length(),
+    )
+  }
+  if law is Some(profile) {
+    for i in 0..<n {
+      let span = distances[i + 1] - distances[i]
+      guard span > EPS else { fail("Coincident rolling stations") }
+      for row in profile.rows {
+        let u = (row.0 * distances[n] - distances[i]) / span
+        if u > 1.0e-12 && u < 1 - 1.0e-12 {
+          cuts.push(i.to_double() + u)
+        }
+      }
+    }
+  }
+  fn station(t : Double) -> BallSection raise {
     let k = t.floor().to_int().min(n - 1)
     let u = t - k.to_double()
     let x = planes[k]
     let y = planes[k + 1]
+    let seed = if u < 0.5 { x.seed } else { y.seed }
+    if law is Some(profile) {
+      // Share first derivatives at chord joints. A discontinuous
+      // plane speed would move the envelope circle at a join.
+      let span = distances[k + 1] - distances[k]
+      let q = (distances[k] + u * span) / distances[n]
+      let (size, slope) = profile.at(q, r)
+      fn frame(get : (RollPlane) -> Vec) -> (Vec, Vec) {
+        fn speed(i : Int32) -> Vec {
+          let lo = (i - 1).max(0)
+          let hi = (i + 1).min(n)
+          get(planes[hi])
+          .sub(get(planes[lo]))
+          .scale(span / (distances[hi] - distances[lo]))
+        }
+        let delta = get(y).sub(get(x))
+        let a = speed(k)
+        let b = speed(k + 1)
+        let point = get(x)
+          .add(delta.scale(u * u * (3 - 2 * u)))
+          .add(a.scale(u * (1 - u) * (1 - u)))
+          .sub(b.scale(u * u * (1 - u)))
+        let rate = delta
+          .scale(6 * u * (1 - u))
+          .add(a.scale((1 - u) * (1 - 3 * u)))
+          .add(b.scale(u * (3 * u - 2)))
+        (point, rate)
+      }
+      let (point, dp) = frame(h => h.origin)
+      let (axis, da) = frame(h => h.normal)
+      let normal = axis.unit()
+      let rate = da.sub(normal.scale(normal.dot(da))).scale(1 / axis.length())
+      return ball_section(
+        a,
+        b,
+        seed,
+        normal,
+        point,
+        size,
+        motion=(slope * span / distances[n], rate, dp),
+      )
+    }
     let point = x.origin.scale(1 - u).add(y.origin.scale(u))
     let normal = x.normal.scale(1 - u).add(y.normal.scale(u)).unit()
-    let seed = if u < 0.5 { x.seed } else { y.seed }
     ball_section(a, b, seed, normal, point, r)
   }
-  (fit_rolling_band(station, n), 0.5 / n.to_double())
+  (fit_rolling_band(station, cuts), 0.5 / n.to_double())
 }
 
 ///|
@@ -257,6 +322,7 @@ fn Body::open_round(
   radius : Double,
   a : RollSide,
   b : RollSide,
+  law : RollLaw?,
 ) -> Body raise {
   guard body.roll_path(indices[0]) is Some(path) &&
     indices.all(k => path.chain.contains(k)) else {
@@ -311,6 +377,7 @@ fn Body::open_round(
     guides,
     caps,
     r,
+    law,
   )
   let (u0, v0, start) = rolling_cap(strip, patches[path.start.cap], 0, half)
   let (u1, v1, finish) = rolling_cap(strip, patches[path.end.cap], 1, half)
