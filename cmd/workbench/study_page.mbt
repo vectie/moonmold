@@ -4,31 +4,29 @@ fn diagram_number(x : Double) -> String {
 }
 
 ///|
-fn sheet_outline(
-  piece : @brep.SheetPiece,
+fn loop_outline(
+  w : @brep.SheetLoop,
   project : (@solid.Vec) -> (Double, Double),
-  spatial~ : Bool = false,
+  spatial : Bool,
 ) -> String {
   let path = StringBuilder()
-  for w in piece.loops {
-    for j, c in w.edges {
-      let band = spatial && w.name == "/band"
-      if band && (c.at(0).point.x - c.at(1).point.x).abs() < 1.0e-12 {
-        continue
-      }
-      let steps = (c.poles.length() * 3).clamp(
-        min=if spatial { 72 } else { 24 },
-        max=512,
-      )
-      for k in 0..<=steps {
-        let (x, y) = project(c.at(k.to_double() / steps.to_double()).point)
-        path.write_string(if (band || j == 0) && k == 0 { "M" } else { "L" })
-        path.write_string(diagram_number(x) + " " + diagram_number(y))
-      }
+  for j, c in w.edges {
+    let band = spatial && w.name == "/band"
+    if band && w.connector(c) {
+      continue
     }
-    if !spatial || w.name != "/band" {
-      path.write_string("Z")
+    let steps = (c.poles.length() * 3).clamp(
+      min=if spatial { 72 } else { 24 },
+      max=512,
+    )
+    for k in 0..<=steps {
+      let (x, y) = project(c.at(k.to_double() / steps.to_double()).point)
+      path.write_string(if (band || j == 0) && k == 0 { "M" } else { "L" })
+      path.write_string(diagram_number(x) + " " + diagram_number(y))
     }
+  }
+  if !spatial || w.name != "/band" {
+    path.write_string("Z")
   }
   path.to_string()
 }
@@ -64,7 +62,7 @@ fn Desk::sheet_view(d : Desk, s : Study) -> String raise {
     }
     for piece in pieces {
       let fill = if key.contains(piece.key) { "0.48" } else { "0.12" }
-      let path = sheet_outline(piece, xy, spatial=true)
+      let path = piece.loops.map(w => loop_outline(w, xy, true)).join("")
       let paint = if s.division.axis(second) != 0 {
         let cover = wrapped_projection(
           piece,
@@ -101,6 +99,37 @@ fn Desk::sheet_view(d : Desk, s : Study) -> String raise {
   }
   svg.write_string("</svg>")
   svg.to_string()
+}
+
+///|
+// A filled opening keeps its name in the construction history. A new
+// division starts a fresh scope with just the retained boundaries.
+fn opening_label(sheet : @brep.Sheet, active : Array[String]) -> String {
+  let used = active.copy()
+  fn collect(s : @brep.Sheet) -> Unit {
+    match s {
+      Restore(base, key) => {
+        used.push(key)
+        collect(base)
+      }
+      Bound(base, loops) => {
+        for w in loops {
+          if w.outer {
+            used.push(w.name)
+          }
+        }
+        collect(base)
+      }
+      Swap(base) | Shift(base, _) | Offset(base, _, _) => collect(base)
+      _ => ()
+    }
+  }
+  collect(sheet)
+  let mut serial = 1
+  while used.contains("opening-" + serial.to_string()) {
+    serial += 1
+  }
+  "opening-" + serial.to_string()
 }
 
 ///|
@@ -183,7 +212,24 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
     put(
       "<div role=alert>" +
       l("Change rejected. ", "修改未应用。") +
-      safe(msg) +
+      safe(
+        match msg {
+          "Use distinct sheet loop names" =>
+            l(
+              "Choose a new name without a slash. Filled openings keep their names.",
+              "请用未使用过且不含斜杠的名称。填回的孔洞仍保留原名。",
+            )
+          "Use a normalized UV centre and positive spans below one" =>
+            l(
+              "Use a centre from 0 to 1 and spans strictly between 0 and 1.", "中心坐标范围为 0 到 1，跨度须大于 0 且小于 1。",
+            )
+          "Move the cutter or specify another sheet" =>
+            l(msg, "请移动切割曲面或指定另一张曲面。")
+          "Expected a sheet recipe" =>
+            l(msg, "请输入有效的曲面配方。")
+          _ => msg
+        },
+      ) +
       "</div>",
     )
   }
@@ -215,19 +261,27 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
       "'><div class=chart><svg viewBox='0 0 1 1' aria-hidden=true fill-rule='evenodd'>",
     )
     for piece in cells {
-      let path = sheet_outline(piece, p => (p.x, 1 - p.y))
       let alpha = if choice.contains(piece.key) { "0.68" } else { "0.14" }
-      let start = piece.loops[0].edges[0].at(0).point.x.floor()
-      let shifts = if periodic {
-        [-1.0 - start, -start, 1.0 - start]
-      } else {
-        [0.0]
+      // Draw all translates in one even-odd path. The end of an
+      // opening across the seam subtracts from the neighbouring turn.
+      let path = StringBuilder()
+      for w in piece.loops {
+        let start = w.edges[0].at(0).point.x.floor()
+        let shifts = if periodic {
+          [-1.0 - start, -start, 1.0 - start]
+        } else {
+          [0.0]
+        }
+        for offset in shifts {
+          path.write_string(
+            loop_outline(w, p => (p.x + offset, 1 - p.y), false),
+          )
+        }
       }
-      for x in shifts {
-        put(
-          "<path transform='translate(\{x} 0)' fill='currentColor' fill-opacity='\{alpha}' stroke='currentColor' stroke-width='.006' d='\{path}'/>",
-        )
-      }
+      let data = path.to_string()
+      put(
+        "<path fill='currentColor' fill-opacity='\{alpha}' stroke='currentColor' stroke-width='.006' d='\{data}'/>",
+      )
     }
     put("</svg>")
     for i, piece in cells {
@@ -285,6 +339,33 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
         }) +
         " · \{name}</a>",
       )
+      if n == 1 {
+        let other = if key == "a" { "B" } else { "A" }
+        put(
+          "<details class=recut><summary>" +
+          l("Cut again", "再次切割") +
+          "</summary>",
+        )
+        form(key)
+        put(
+          "<p>" +
+          l(
+            "Keep \{name}. Move \{other} for the next cut (mm).",
+            "保留 \{name}，移动 \{other} 继续切割（mm）。",
+          ) +
+          "</p>",
+        )
+        shift()
+        put(
+          "<details><summary>" +
+          l("Use a different cutter", "更换切割曲面") +
+          "</summary><label>" +
+          l("Sheet recipe (JSON)", "曲面配方（JSON）") +
+          "<textarea name=cutter></textarea></label></details>",
+        )
+        button("recut", l("Cut \{name} again", "再次切割 \{name}"), "")
+        put("</form></details>")
+      }
       put(
         "<details><summary>" +
         l("Thicken in a new scene", "加厚并新建场景") +
@@ -321,6 +402,49 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
         "</p>",
       )
     }
+    let openings = s.division.openings(key == "b")
+    put(
+      "<details class=recut><summary>" +
+      l("Openings", "孔洞") +
+      " · " +
+      openings.length().to_string() +
+      "</summary>",
+    )
+    for i, opening in openings {
+      form(key)
+      put("<input type=hidden name=hole value='\{i}'>")
+      button("restore-hole", l("Fill ", "填回 ") + opening, "class=fill-hole")
+      put("</form>")
+    }
+    let suggested = opening_label(recipe, openings)
+    form(key)
+    put(
+      "<p>" +
+      l(
+        "Rectangular opening in chart coordinates (0–1).", "在参数图中开矩形孔，坐标范围 0–1。",
+      ) +
+      "</p>",
+    )
+    put(
+      "<label>" +
+      l("Name", "名称") +
+      "<input required name=label value='\{suggested}'></label>",
+    )
+    for
+      (k, title, value) in [
+        ("u", l("Centre U", "中心 U"), if periodic { "0" } else { "0.25" }),
+        ("v", l("Centre V", "中心 V"), "0.25"),
+        ("width", l("U span", "U 跨度"), "0.06"),
+        ("height", l("V span", "V 跨度"), "0.1"),
+      ] {
+      put(
+        "<label>" +
+        title +
+        "<input type=number step=any min=0 max=1 required name='\{k}' value='\{value}'></label>",
+      )
+    }
+    button("opening", l("Add opening", "添加孔洞"), "")
+    put("</form></details>")
     put(
       "<details><summary>" +
       l("Move sheet", "移动曲面") +
@@ -392,5 +516,6 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
 ///|
 let study_style : String =
   #|.study main{grid-template-columns:270px minmax(0,1fr) 270px}.study h1{border-left:4px solid var(--accent);padding-left:9px}.study .a{--accent:#8cd6c3}.study .b{--accent:#99c6f6}.chart{position:relative;aspect-ratio:1;margin:16px 4px 12px;color:var(--accent);background:#0e1822}.chart svg{width:100%;height:100%;overflow:hidden}.chart button{position:absolute;transform:translate(-50%,-50%);padding:0;border-radius:50%;background:#dae7ef;color:#10202f;width:29px;height:29px;margin:0;border-color:#132430;font-weight:600}.chart button[aria-pressed=true]{color:#fff;background:#0c2636;border:2px solid white}.study article a{display:block;margin:12px 0;color:var(--accent);text-align:center}.area{margin:4px 0;text-align:left}.study .area[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}.study details{border-top:1px solid var(--line);margin-top:6px}.study .view svg{width:100%;max-height:calc(100dvh - 220px)}.shift{display:flex;gap:6px}.shift label{display:block;min-width:0}.shift input{width:100%;margin-top:6px;padding:7px}.lost{color:#ffcc93}.study section p{padding:0 16px;justify-content:start;gap:10px}.study i{display:inline-block;background:#e1803c;width:24px;height:3px}
+  #|.fill-hole{overflow-wrap:anywhere;white-space:normal;height:auto}.recut p{display:block;line-height:1.45}.recut textarea{display:block;width:100%;height:92px;margin-top:5px}.recut label:has(textarea){display:block}.recut details summary{font-weight:400}
   #|.pick{display:flex;gap:6px;margin-top:5px}.pick button{flex:1;margin:0}.study .total{color:var(--accent);flex-wrap:wrap;gap:4px;font-variant-numeric:tabular-nums}.study .lost{line-height:1.5}
   #|@media(max-width:930px){.study main{display:grid;grid-template-columns:1fr 1fr}.study section{grid-column:1/-1;grid-row:1;position:static;height:auto}.study .view svg{max-height:36vh}.study article{overflow:visible;max-height:none}}@media(max-width:530px){.study article{padding:10px}.study .area{padding:8px}.study article a{padding:8px 4px}.study input{padding:6px 3px}.chart button{width:25px;height:25px}.study article form label{display:block}.study article input{width:100%}.study section p{margin:7px 0}.study header form{margin:0}.study header{justify-content:space-between}}

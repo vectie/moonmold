@@ -155,6 +155,12 @@ fn Desk::study_edit(
     guard n.is_finite() else { fail("Invalid " + name) }
     n
   }
+  fn translated(sheet : @brep.Sheet, delta : @solid.Vec) -> @brep.Sheet {
+    match sheet {
+      Shift(base, prev) => Shift(base, prev.add(delta))
+      _ => Shift(sheet, delta)
+    }
+  }
   let pair = s.source
   match action {
     "close" => d.study = None
@@ -177,7 +183,16 @@ fn Desk::study_edit(
           @json.parse(field("text"), reject_duplicate_keys=true),
         ),
       )
-    "keep" | "toggle" | "clear" | "all" | "offset" | "solid" | "adjust" => {
+    "keep"
+    | "toggle"
+    | "clear"
+    | "all"
+    | "opening"
+    | "restore-hole"
+    | "recut"
+    | "offset"
+    | "solid"
+    | "adjust" => {
       let sheet = field("sheet")
       guard sheet == "a" || sheet == "b" else { fail("Select a sheet") }
       let second = sheet == "b"
@@ -210,6 +225,95 @@ fn Desk::study_edit(
             },
           )
         }
+        "opening" | "restore-hole" => {
+          let names = s.division.openings(second)
+          let edited : @brep.Sheet = if action == "restore-hole" {
+            let index = @string.parse_int(field("hole"))
+            guard names.get(index) is Some(key) else {
+              fail("Select an existing opening")
+            }
+            Restore(recipe, key)
+          } else {
+            let name = field("label").trim().to_owned()
+            let x = number("u")
+            let y = number("v")
+            let w = number("width")
+            let h = number("height")
+            guard x >= 0 &&
+              x <= 1 &&
+              y >= 0 &&
+              y <= 1 &&
+              w > 0 &&
+              w < 1 &&
+              h > 0 &&
+              h < 1 else {
+              fail("Use a normalized UV centre and positive spans below one")
+            }
+            let axis = s.division.axis(second)
+            let points = [(-1.0, -1.0), (-1.0, 1.0), (1.0, 1.0), (1.0, -1.0)].map(t => {
+                let u = x + t.0 * w / 2
+                let v = y + t.1 * h / 2
+                if axis == 2 {
+                  @solid.v(1 - v, u, 0)
+                } else {
+                  @solid.v(u, v, 0)
+                }
+              },
+            )
+            let edges = points.mapi((i, p) => {
+              @nurbs.curve(@nurbs.bezier(1), [
+                { point: p, weight: 1, },
+                { point: points[(i + 1) % 4], weight: 1, },
+              ])
+            })
+            Bound(recipe, [{ name, outer: false, edges, }])
+          }
+          s.apply(
+            if second {
+              { ..pair, second: edited, }
+            } else {
+              { ..pair, first: edited, }
+            },
+          )
+        }
+        "recut" => {
+          guard s.selection(second).recipes is [chosen] else {
+            fail("Keep one connected sheet to cut again")
+          }
+          let delta = @solid.v(number("dx"), number("dy"), number("dz"))
+          let tool = if second { pair.first } else { pair.second }
+          let supplied = fields.get("cutter").unwrap_or("").trim().to_owned()
+          let cutter = if supplied.is_empty() {
+            guard delta.length() > 0 else {
+              fail("Move the cutter or specify another sheet")
+            }
+            translated(tool, delta)
+          } else {
+            let raw = @json.parse(supplied, reject_duplicate_keys=true)
+            let recipe : @brep.Sheet = @json.from_json(raw)
+            guard raw == Json(recipe) else { fail("Expected a sheet recipe") }
+            if delta.length() > 0 {
+              translated(recipe, delta)
+            } else {
+              recipe
+            }
+          }
+          s.apply({
+            schema: "moonmold.sheet-pair.v2",
+            first: if second {
+              cutter
+            } else {
+              chosen
+            },
+            second: if second {
+              chosen
+            } else {
+              cutter
+            },
+            keep_first: [],
+            keep_second: [],
+          })
+        }
         "solid" => {
           let choices = s.selection(second).recipes
           guard !choices.is_empty() else { fail("Select sheet regions again") }
@@ -233,10 +337,7 @@ fn Desk::study_edit(
         _ => {
           let edited : @brep.Sheet = if action == "offset" {
             let delta = @solid.v(number("dx"), number("dy"), number("dz"))
-            match recipe {
-              Shift(base, prev) => Shift(base, prev.add(delta))
-              _ => Shift(recipe, delta)
-            }
+            translated(recipe, delta)
           } else {
             let list = editors(Json(recipe))
             guard list.get(@string.parse_int(field("net"))) is Some(e) else {

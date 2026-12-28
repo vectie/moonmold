@@ -135,10 +135,55 @@ start from a complete turn of a 10 mm radius, 8 mm high sleeve.
    frustum areas using π(R + r) times the slant height. Compare the
    disc to π × 8.5² and the remainder to 900 mm² minus that disc.
 
+### Cut a perforated band twice
+
+Use the [two-window sleeve](../../fixtures/kernel/perforated.sheet-pair.json)
+and the [workbench procedure](NATIVE_WORKBENCH.md#cut-a-closed-sleeve).
+Keep the selected surface as a nested construction. A tessellation or
+saved list of vertices cannot reproduce the earlier cut after a revision.
+
+1. **Recover the walk.** Follow directed edges through a full turn.
+   Choose a meridian outside the ranges traversed backwards by either
+   rim. Rotate the walk at that crossing. Sorting by U would reorder
+   a fold. A [supplied section](../../cad/brep/band_chain_wbtest.mbt)
+   doubles back across U = 0. Both sides measure 80π mm² and can be
+   thickened independently. This case tests the partition given a
+   section. Automatic discovery of such folds is a separate check.
+2. **Preserve material.** Clip physical rims and named openings
+   together on each [regular chart](../../cad/brep/periodic_sheet.mbt).
+   Use both ends of retained intervals to join the cut, including a
+   crossing at an existing knot. Keep the seam out of the wall list.
+   Test the same opening at U = 0 and U = 1, swap parameters, fill
+   the opening, and reject an opening that touches the cut or lies
+   outside the selected material.
+3. **Cut again.** Intersect the radius 10 mm sleeve with z = 6 + 0.05x.
+   Retain the lower piece and translate the plane down 4 mm. The bottom
+   opening stays below the second cut. The middle strip loses a window
+   of height 0.8 mm spanning the start of a rational quarter circle.
+   With t = 4 × 0.03 and w = √½, the removed angle is
+   4 atan(tw / (1 − t + tw)). Subtract 8 times this angle from 80π
+   to obtain 248.520433 mm². Raise only the second cut by 0.25 mm.
+   The selected area decreases by 5π mm². The kernel also tests
+   opposite slopes.
+4. **Reopen and exchange.** [Replay the pair and its selected recipe](../../scripts/verify_native.mbtx)
+   in separate native processes. At the original 4 mm spacing, thicken
+   outward by 1 mm. The exact volume is 1.05 times the numerical area
+   in mm². Compare the fitted body within 0.05 mm³. STEP reimport gave
+   260.929984 mm³ with no open, nonmanifold or reversed mesh edges.
+   [Exercise both sides](../../cmd/workbench/study_wbtest.mbt) and
+   verify undo, redo and failure without changing either input.
+
+For a manual repeat in the unpacked workbench, fill the seam opening
+on the second pair and replace it at the same UV coordinates. Fill
+and replace it once more with the suggested fresh name. Cut A2 again
+by translating B up 0.8 mm. The two areas were 50.265482 mm² and
+198.254950 mm². Their sum agrees with the earlier middle strip. Only
+the latter carries the new window. Its 1 mm outward skin measured
+208.154541 mm³ on STEP reimport, within 0.05 mm³ of the radial integral.
+
 **Still open.** A bounded sector must fit within one turn. A winding
-band requires two monotone rims and cannot yet carry additional holes
-or serve as the input to another division. Folded winding rims,
-ambiguous repeated sectors, partial slits ending inside one face,
+pair needs a common meridian crossed once by each rim. Cases without
+one, ambiguous repeated sectors, partial slits ending inside one face,
 coincident patches and tangent intervals remain outside these checks.
 
 ## Execution order
@@ -162,8 +207,8 @@ localized preview, repair and cancellation paths. Keep the model as
 authority. Display, simulation and manufacturing candidates remain
 derived siblings. Do not silently polygonize or substitute a prior body.
 Track numeric limits and unresolved cases beside the evidence. Run the
-repository checks and both demos for compiler changes, plus generated
-module and browser checks for workbench paths.
+repository checks and both demos for compiler changes. For workbench
+paths, verify the packaged native tools and their script-free forms.
 
 ### What can a designer rely on today?
 
@@ -174,7 +219,7 @@ stated geometry and operation.
 
 | Passing case | Remaining limit |
 | --- | --- |
-| v31 · [Rebuild a guided part](#v31-construction-record), [revise two open sheets](#follow-an-intersection-on-two-open-sheets) and [cross a periodic seam](#follow-a-cut-through-a-periodic-seam). | Handle folded winding cuts, perforated bands and partial cuts with interior ends. |
+| v31 · [Rebuild a guided part](#v31-construction-record), [revise two open sheets](#follow-an-intersection-on-two-open-sheets) and [cut a perforated band twice](#cut-a-perforated-band-twice). | Find general winding intersections without a common single crossing and represent cuts with interior ends. |
 | v32 · [Detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle) and recover by editing a guide. | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut) on right-angle stock after changing a bore. | [Follow and round a moving spatial intersection](#two-curves-between-the-same-faces). Both trial rounds were refused. |
 | v34 · [Compile a set of sizes](#v34-spatial-sketches-and-batch-compilation) and preview a selected row. | Review all failed rows and change linked settings across sizes in one edit. |

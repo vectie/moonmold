@@ -69,18 +69,13 @@ fn periodic_layout(
   input : Array[SheetLoop],
 ) -> PeriodicLayout? raise {
   let axis = periodic_axis(s)
-  if input.any(w => w.name == "/band") {
-    guard axis == 1 && input is [band] else {
-      fail("Use a single winding band")
-    }
-    return Some(winding_layout(s, band))
-  }
-  if axis == 0 || input.any(w => w.outer) {
+  if axis == 0 || input.any(w => w.outer && w.name != "/band") {
     return None
   }
   // Keep orientation when bringing a V seam into the U direction.
   let surface = if axis == 1 { s } else { s.oriented(V0, true, true) }
   let loops = []
+  let mut band : SheetLoop? = None
   let checked : Array[Array[Side]] = []
   let events = []
   for w in input {
@@ -97,6 +92,27 @@ fn periodic_layout(
         )
       })
       { ..w, edges, }
+    }
+    if planar.name == "/band" {
+      guard band is None && planar.outer else {
+        fail("Expected one winding boundary")
+      }
+      let (rim, _) = planar.check(wrap=true)
+      for edge in rim.edges {
+        if rim.connector(edge) {
+          continue
+        }
+        let c = Curve::Rational(edge, 0, 1)
+        let ts = c.extrema(v(1, 0, 0))
+        for k in 1..<(ts.length() - 1) {
+          events.push(c.at(ts[k]).x)
+        }
+        if edge.poles.all(p => p.point.x == edge.poles[0].point.x) {
+          events.push(edge.poles[0].point.x)
+        }
+      }
+      band = Some(rim)
+      continue
     }
     let (oriented, parts) = planar.check(wrap=true)
     // A single closed edge also acquires a vertex at its half
@@ -147,6 +163,12 @@ fn periodic_layout(
     checked.push(moved(shift))
     loops.push((oriented, shift))
   }
+  if band is Some(rim) {
+    for hole in checked {
+      rim.contains_hole(hole)
+    }
+    loops.push((rim, 0.0))
+  }
   let phase = cut_phase(events)
   let bands = [phase, phase + 0.5].map(start => cut_band(start, loops))
   Some({ surface, axis, bands, })
@@ -182,15 +204,21 @@ fn cut_band(
   start : Double,
   loops : Array[(SheetLoop, Double)],
 ) -> PeriodicBand raise {
-  let left = [0.0, 1]
-  let right = [0.0, 1]
-  let sides : Array[Side] = [
-    { curve: Line(v(0, 0, 0), v(1, 0, 0)), sources: ["rim/0"], },
-    { curve: Line(v(1, 1, 0), v(0, 1, 0)), sources: ["rim/2"], },
-  ]
+  let left : Array[Double] = []
+  let right : Array[Double] = []
+  let sides : Array[Side] = []
+  if !loops.any(item => item.0.outer) {
+    left.append([0, 1])
+    right.append([0, 1])
+    sides.push({ curve: Line(v(0, 0, 0), v(1, 0, 0)), sources: ["rim/0"], })
+    sides.push({ curve: Line(v(1, 1, 0), v(0, 1, 0)), sources: ["rim/2"], })
+  }
   let x = v(1, 0, 0)
   for (w, shift) in loops {
     for i, edge in w.edges {
+      if w.connector(edge) {
+        continue
+      }
       let c = Curve::Rational(edge, 0, 1)
       let ts = c.extrema(x)
       for k in [-1.0, 0, 1] {
@@ -199,11 +227,11 @@ fn cut_band(
         for j in 1..<ts.length() {
           let a = ts[j - 1]
           let b = ts[j]
-          for (u, ys) in [(lo, left), (lo + 0.5, right)] {
-            if (c.at(a).x - u) * (c.at(b).x - u) < 0 {
-              let t = c.root(a, b, x, u)
-              stops.push(t)
-              ys.push(c.at(t).y)
+          for u in [lo, lo + 0.5] {
+            let l = c.at(a).x - u
+            let r = c.at(b).x - u
+            if l * r < 0 && l.abs() > 1.0e-12 && r.abs() > 1.0e-12 {
+              stops.push(c.root(a, b, x, u))
             }
           }
         }
@@ -223,9 +251,20 @@ fn cut_band(
               point: v((p.point.x - lo) * 2, p.point.y, 0),
             }),
           )
+          // Count the endpoints of the retained intervals only. This
+          // also counts a vertex already on a cut exactly once.
+          for p in [uv.at(0).point, uv.at(1).point] {
+            if p.x.abs() < 1.0e-10 {
+              left.push(p.y)
+            }
+            if (p.x - 1).abs() < 1.0e-10 {
+              right.push(p.y)
+            }
+          }
+          let prefix = if w.outer { "band/" } else { "loop/" + w.name + "/" }
           sides.push({
             curve: Rational(uv, 0, 1),
-            sources: ["loop/" + w.name + "/" + i.to_string()],
+            sources: [prefix + i.to_string()],
           })
         }
       }

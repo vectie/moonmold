@@ -93,6 +93,15 @@ which edges belong to the chart cut. Only physical rims generate
 thickness walls. The label `/band` in a division diagram identifies a
 generated winding boundary. Rebuild it from the reported recipe.
 
+The [perforated sleeve](../fixtures/kernel/perforated.sheet-pair.json)
+retains named holes through a second cut. In a v2 pair, use the single
+selected recipe from `first.recipes` as the next `first` and a shifted
+or replacement cutter as `second`. Clear both selection arrays. Reverse
+the roles to keep B. A retained `Divide` refers to its original inputs
+and key. Subsequent cutter edits affect the new cut independently.
+Declare new holes with `Bound` on the active input and fill an existing
+hole by name with `Restore`. A hole crossing a chart limit is one loop.
+
 ## Analytic exchange
 
 Use the [example scene](../fixtures/compiler.scene.json) or download

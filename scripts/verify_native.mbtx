@@ -357,4 +357,64 @@ async fn main {
     }
   }
   println("tapered sleeve passed")
+
+  // Reuse the perforated lower piece as a surface, then cut it again.
+  let initial = "fixtures/kernel/perforated.sheet-pair.json"
+  let first_cut = dir + "/perforated.json"
+  run("moonmold-native-cad", ["sheet-divide", initial, first_cut])
+  guard @json.parse(@fs.read_text(first_cut))
+    is { "division": { "first": Array(pieces), .. }, .. } &&
+    pieces.filter(p => p is { "loops": [_, _, _], .. })
+    is [{ "key": lower, .. }] &&
+    @json.parse(@fs.read_text(initial))
+    is { "first": tube, "second": plane, .. } else {
+    fail("Expected a lower band with both openings")
+  }
+  let next : Json = {
+    "schema": "moonmold.sheet-pair.v2",
+    "first": ["Divide", tube, plane, false, lower],
+    "second": ["Shift", plane, { "x": 0, "y": 0, "z": -4 }],
+    "keep_first": [],
+    "keep_second": [],
+  }
+  let second_cut = dir + "/second-cut.sheet-pair.json"
+  let report = dir + "/second-cut.json"
+  @fs.write_text(second_cut, next.stringify())
+  run("moonmold-native-cad", ["sheet-divide", second_cut, report])
+  let expected = 248.52043262244817
+  guard @json.parse(@fs.read_text(report))
+    is { "division": { "first": Array(bands), .. }, .. } &&
+    bands.length() == 2 &&
+    bands.any(p => p is { "loops": [_, { "name": "bottom", .. }], .. }) &&
+    bands.filter(p => {
+      p
+      is {
+        "loops": [_, { "name": "window", .. }],
+        "area_mm2": Number(a, ..),
+        ..
+      } &&
+      (a - expected).abs() < 1.0e-6
+    })
+    is [{ "key": middle, .. }] &&
+    next is Object(source) else {
+    fail("Expected one opening in each band")
+  }
+  source["keep_first"] = [middle]
+  @fs.write_text(second_cut, next.stringify())
+  let replayed = dir + "/second-cut.replay.json"
+  run("moonmold-native-cad", ["sheet-divide", second_cut, replayed])
+  guard @json.parse(@fs.read_text(replayed))
+    is { "first": { "recipes": [recipe], .. }, "repair_first": false, .. } else {
+    fail("Lost second selection")
+  }
+  let band = dir + "/band.sheet.json"
+  let face = dir + "/band.face.json"
+  @fs.write_text(band, recipe.stringify())
+  run("moonmold-native-cad", ["sheet-face", band, face])
+  guard @json.parse(@fs.read_text(face))
+    is { "faces": [_, _], "area_mm2": Number(area, ..), .. } &&
+    (area - expected).abs() < 1.0e-6 else {
+    fail("Incorrect replayed band")
+  }
+  println("perforated sleeve passed")
 }

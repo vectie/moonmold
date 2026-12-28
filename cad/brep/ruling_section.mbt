@@ -13,15 +13,7 @@ fn SheetFace::ruling_section(
   guard s.net[0].length() == s.v.degree + 1 &&
     t.net.length() == 2 &&
     t.net[0].length() == 2 &&
-    tool.loops is [{ name: "", .. }] &&
-    f.loops.length() == 1 &&
-    f.loops[0].edges.length() == 4 &&
-    f.loops[0].edges.all(c => {
-      c.poles.length() == 2 &&
-      c.poles.all(p => {
-        (p.point.x == 0 || p.point.x == 1) && (p.point.y == 0 || p.point.y == 1)
-      })
-    }) else {
+    tool.loops is [{ name: "", .. }] else {
     return None
   }
   let o = t.net[0][0].point
@@ -92,6 +84,34 @@ fn SheetFace::ruling_section(
   }
   knots.push(1)
   let uv = @nurbs.curve(@nurbs.basis(d, knots), controls)
+  // A previous division can leave a nonrectangular active domain.
+  // Use the whole section only when no physical rim cuts it. A curve
+  // meeting an active edge in its interior needs the clipping path.
+  if !(f.loops is [{ name: "", .. }]) {
+    let candidate = Curve::Rational(uv, 0, 1)
+    for loop_ in f.loops {
+      let boundary = loop_.edges.map(c => Side::{
+        curve: Rational(c, 0, 1),
+        sources: [],
+      })
+      guard inside(boundary, candidate.at(0.5)) == loop_.outer else {
+        return None
+      }
+      for i, side in boundary {
+        // U itself is the curve parameter. A meridian on the edge
+        // of this tile can only meet the first or last point.
+        let poles = loop_.edges[i].poles
+        if poles.all(p => p.point.x == 0) || poles.all(p => p.point.x == 1) {
+          continue
+        }
+        let mut cut = false
+        crossings(candidate, side.curve, _ => cut = true)
+        if cut {
+          return None
+        }
+      }
+    }
+  }
   let delta = s.net[0][s.v.degree].point.sub(s.net[0][0].point)
   let space = if s.net.all(row => {
       row[0].weight == row[s.v.degree].weight &&

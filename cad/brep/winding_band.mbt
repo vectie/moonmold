@@ -1,7 +1,7 @@
 ///|
-// Put a vertex at every turn of the cover before assigning incidence.
-// The two directions of a split section always get opposite IDs.
-fn split_turns(c : @nurbs.Curve) -> Array[@nurbs.Curve] raise {
+// Put a vertex at the chosen meridian. Both fragments of an edge
+// retain the same signed section ID until the band is materialized.
+fn split_turns(c : @nurbs.Curve, phase : Double) -> Array[@nurbs.Curve] raise {
   let curve = Curve::Rational(c, 0, 1)
   let x = v(1, 0, 0)
   let ts = curve.extrema(x)
@@ -11,11 +11,11 @@ fn split_turns(c : @nurbs.Curve) -> Array[@nurbs.Curve] raise {
     let b = ts[j]
     let left = curve.at(a).x
     let right = curve.at(b).x
-    let u = left.min(right).floor() + 1
+    let u = (left.min(right) - phase).floor() + 1 + phase
     if u < left.max(right) - 1.0e-12 && u > left.min(right) + 1.0e-12 {
       stops.push(curve.root(a, b, x, u))
     }
-    if b < 1 && (right - right.round()).abs() < 1.0e-12 {
+    if b < 1 && (right - phase - (right - phase).round()).abs() < 1.0e-12 {
       stops.push(b)
     }
   }
@@ -37,10 +37,70 @@ fn sheet_link(p : Vec, q : Vec) -> SheetUse raise {
 }
 
 ///|
-// A walk with winding number one is a rim, not a disc. Pair increasing
-// and decreasing runs at the same meridian. The two connectors are
-// solely a UV drawing cut and carry neither a rim ID nor a section ID.
+// Locate a meridian crossed exactly once by each winding rim. Between
+// consecutive projected extrema the number of crossings is constant.
+// Avoid reverse runs, so a fold may pass through the authored U seam.
+fn meridian(rings : Array[Array[SheetUse]]) -> Double raise {
+  let forbidden = []
+  let events = [0.0, 1]
+  for ring in rings {
+    let delta = ring[ring.length() - 1].curve.at(1).point.x -
+      ring[0].curve.at(0).point.x
+    if delta.abs() < 0.5 {
+      continue
+    }
+    for edge in ring {
+      let c = edge.side().curve
+      let ts = c.extrema(v(1, 0, 0))
+      for j in 1..<ts.length() {
+        let a = c.at(ts[j - 1]).x
+        let b = c.at(ts[j]).x
+        if (b - a) * delta > 0 {
+          continue
+        }
+        let low = a.min(b)
+        let lo = low - low.floor()
+        let hi = lo + (b - a).abs()
+        forbidden.push((lo, hi))
+        events.push(lo)
+        events.push(hi - hi.floor())
+      }
+    }
+  }
+  fn available(x : Double) {
+    !forbidden.any(range => {
+      let (lo, hi) = range
+      (x >= lo - EPS && x <= hi + EPS) ||
+      (x + 1 >= lo - EPS && x + 1 <= hi + EPS)
+    })
+  }
+  if available(0) {
+    return 0
+  }
+  events.sort()
+  let mut width = 0.0
+  let mut phase = 0.0
+  for i in 1..<events.length() {
+    let x = events[i - 1]
+    let y = events[i]
+    let mid = (x + y) / 2
+    if y - x > width && available(mid) {
+      width = y - x
+      phase = mid
+    }
+  }
+  guard width > EPS else {
+    fail("Winding rims need a common single-crossing meridian")
+  }
+  phase
+}
+
+///|
+// A walk with winding number one is a rim. Preserve traversal order
+// through folds and rotate only the starting vertex. The two connectors
+// close the display window and carry neither a rim ID nor a section ID.
 fn band_cycles(rings : Array[Array[SheetUse]]) -> Array[Array[SheetUse]] raise {
+  let phase = meridian(rings)
   let result = []
   let up : Array[Array[SheetUse]] = []
   let down : Array[Array[SheetUse]] = []
@@ -58,21 +118,19 @@ fn band_cycles(rings : Array[Array[SheetUse]]) -> Array[Array[SheetUse]] raise {
     let delta = last(ring).x - first(ring).x
     guard (delta.abs() - 1).abs() < EPS else { fail("Ambiguous sheet winding") }
     let forward = delta > 0
-    let edges = ring.map(e => {
-      let a = e.curve.at(0).point.x
-      let b = e.curve.at(1).point.x
-      let path = e.side().curve
-      let ts = path.extrema(v(1, 0, 0))
-      for k in 1..<ts.length() {
-        guard (path.at(ts[k]).x - path.at(ts[k - 1]).x) * delta > 0 else {
-          fail("Folded winding section")
-        }
+    let pieces = []
+    for edge in ring {
+      for c in split_turns(edge.curve, phase) {
+        let item = { ..edge, curve: c, }
+        pieces.push(item.translate_u(-(c.at(0.5).point.x - phase).floor()))
       }
-      e.translate_u(-((a + b) * 0.5).floor())
-    })
-    edges.sort_by((x, y) => {
-      (x.curve.at(0).point.x * delta).compare(y.curve.at(0).point.x * delta)
-    })
+    }
+    let origin = if forward { phase } else { phase + 1 }
+    guard pieces.search_by(e => (e.curve.at(0).point.x - origin).abs() < 1.0e-10)
+      is Some(index) else {
+      fail("Missing winding seam")
+    }
+    let edges = pieces[index:].to_owned() + pieces[:index].to_owned()
     for i in 1..<edges.length() {
       guard near(edges[i - 1].curve.at(1).point, edges[i].curve.at(0).point) else {
         fail("Broken winding rim")
@@ -101,64 +159,56 @@ fn band_cycles(rings : Array[Array[SheetUse]]) -> Array[Array[SheetUse]] raise {
 }
 
 ///|
-// The generated /band marker is reserved to the kernel. Its vertical
-// connectors never produce material. Split the physical rims at U=1/2
-// and add one matching chart edge at each end of each bounded patch.
-fn winding_layout(s : @nurbs.Surface, band : SheetLoop) -> PeriodicLayout raise {
-  let (verified, _) = band.check()
-  let strips = []
-  for start in [0.0, 0.5] {
-    let sides : Array[Side] = []
-    let left = []
-    let right = []
-    for i, c in verified.edges {
-      let path = Curve::Rational(c, 0, 1)
-      let a = path.at(0).x
-      let b = path.at(1).x
-      if (a - b).abs() < 1.0e-12 {
-        continue
-      }
-      let stops = [0.0, 1.0]
-      if a.min(b) < 0.5 - 1.0e-12 && a.max(b) > 0.5 + 1.0e-12 {
-        stops.insert(1, path.root(0, 1, v(1, 0, 0), 0.5))
-      }
-      for j in 1..<stops.length() {
-        let u = stops[j - 1]
-        let w = stops[j]
-        let x = path.at((u + w) / 2).x
-        if x < start || x > start + 0.5 {
-          continue
-        }
-        let uv = remap_u(subcurve_uv(c, u, w), -2 * start, 2)
-        for p in [uv.at(0).point, uv.at(1).point] {
-          if p.x.abs() < 1.0e-10 {
-            left.push(p.y)
-          }
-          if (p.x - 1).abs() < 1.0e-10 {
-            right.push(p.y)
-          }
-        }
-        sides.push({
-          curve: Rational(uv, 0, 1),
-          sources: ["band/" + i.to_string()],
-        })
-      }
-    }
-    for (x, ys) in [(0.0, left), (1.0, right)] {
-      ys.sort()
-      guard ys is [lo, hi] && hi > lo else { fail("Missing band endpoint") }
-      let p = v(x, lo, 0)
-      let q = v(x, hi, 0)
-      sides.push({
-        curve: if x == 0 {
-          Line(q, p)
-        } else {
-          Line(p, q)
-        },
-        sources: [],
-      })
-    }
-    strips.push(PeriodicBand::{ start, faces: regions(sides), })
+// /band is reserved for a closed walk cut open for display. The two
+// depth edges on its meridian do not belong to the physical support.
+fn SheetLoop::cut_start(w : SheetLoop) -> Double {
+  let mut lo = w.edges[0].poles[0].point.x
+  for edge in w.edges {
+    lo = lo.min(edge.poles[0].point.x)
   }
-  { surface: s, axis: 1, bands: strips, }
+  lo
+}
+
+///|
+pub fn SheetLoop::connector(w : SheetLoop, c : @nurbs.Curve) -> Bool {
+  if w.name != "/band" {
+    return false
+  }
+  let x = c.poles[0].point.x
+  let start = w.cut_start()
+  ((x - start).abs() < 1.0e-11 || (x - start - 1).abs() < 1.0e-11) &&
+  c.poles.all(p => (p.point.x - x).abs() < 1.0e-11)
+}
+
+///|
+// Holes are checked on the continuous cover. Test a point away from
+// the diagram cut and compare against physical rims in adjacent turns.
+fn SheetLoop::contains_hole(
+  band : SheetLoop,
+  parts : Array[Side],
+) -> Unit raise {
+  let outer = band.edges.map(c => Side::{
+    curve: Rational(c, 0, 1),
+    sources: [],
+  })
+  let start = band.cut_start()
+  let probe = parts.map(e => align_turn(e.curve.at(0.5), v(start + 0.5, 0, 0)))
+  guard probe.any(p => {
+    p.x > start + EPS && p.x < start + 1 - EPS && inside(outer, p)
+  }) else {
+    fail("Opening lies outside the selected winding band")
+  }
+  for edge in band.edges {
+    if band.connector(edge) {
+      continue
+    }
+    for k in [-1.0, 0.0, 1.0] {
+      let c = Curve::Rational(remap_u(edge, k, 1), 0, 1)
+      for part in parts {
+        let mut contact = false
+        crossings(c, part.curve, _ => contact = true)
+        guard !contact else { fail("Opening crosses a winding rim") }
+      }
+    }
+  }
 }

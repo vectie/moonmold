@@ -153,7 +153,7 @@ fn DividedChart::combine(
   guard outer.length() == 1 else {
     fail("Expected one outer boundary per retained component")
   }
-  let (loops, actual) = face.measure(face.piece_loops(outer + holes))
+  let (loops, actual, _) = face.measure(face.piece_loops(outer + holes))
   guard (actual - expected).abs() <= EPS * expected.max(1) else {
     fail("Area changed while joining selected sheet regions")
   }
@@ -188,7 +188,8 @@ pub fn SheetDivision::retain(
     for ring in chart.cells[i] {
       for e in ring {
         if e.seam != 0 {
-          guard !owners.contains(e.seam) else {
+          // A meridian may split the same use inside a single cell.
+          guard !owners.contains(e.seam) || owners.get(e.seam) == Some(i) else {
             fail("Repeated directed section")
           }
           owners[e.seam] = i

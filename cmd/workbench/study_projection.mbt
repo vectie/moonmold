@@ -9,6 +9,11 @@ fn wrapped_projection(
 ) -> String {
   let xs = []
   let edges : Array[(@solid.Vec, @solid.Vec)] = []
+  let band = piece.loops[0].name == "/band"
+  let mut start = piece.loops[0].edges[0].at(0).point.x
+  for edge in piece.loops[0].edges {
+    start = start.min(edge.at(0).point.x)
+  }
   for loop_ in piece.loops {
     for curve in loop_.edges {
       let count = (curve.poles.length() * 3).clamp(min=24, max=512)
@@ -17,7 +22,20 @@ fn wrapped_projection(
       for i in 1..<=count {
         let q = curve.at(i.to_double() / count.to_double()).point
         if p.x != q.x {
-          edges.push(if p.x < q.x { (p, q) } else { (q, p) })
+          let (a, b) = if p.x < q.x { (p, q) } else { (q, p) }
+          if band && !loop_.outer {
+            let shift = (start - a.x).ceil()
+            for dx in [shift - 1, shift] {
+              if b.x + dx <= start || a.x + dx >= start + 1 {
+                continue
+              }
+              let delta = @solid.v(dx, 0, 0)
+              edges.push((a.add(delta), b.add(delta)))
+              xs.append([a.x + dx, b.x + dx])
+            }
+          } else {
+            edges.push((a, b))
+          }
         }
         xs.push(q.x)
         p = q
@@ -47,6 +65,10 @@ fn wrapped_projection(
       continue
     }
     let u = (lo + hi) / 2
+    if band && (u < start || u > start + 1) {
+      lo = hi
+      continue
+    }
     let stops : Array[(Double, Double)] = []
     for (a, b) in edges {
       if u < a.x || u >= b.x {

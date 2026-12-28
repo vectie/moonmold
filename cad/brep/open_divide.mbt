@@ -67,6 +67,16 @@ pub fn SheetDivision::axis(d : SheetDivision, second : Bool) -> Int32 {
 }
 
 ///|
+/// Holes on the input, excluding any boundaries introduced by this cut.
+pub fn SheetDivision::openings(
+  d : SheetDivision,
+  second : Bool,
+) -> Array[String] {
+  let chart = if second { d.right } else { d.left }
+  chart.original.loops.filter(w => !w.outer).map(w => w.name)
+}
+
+///|
 /// Support for the division diagram. Reduce U modulo one for a closed chart.
 pub fn SheetDivision::support(
   d : SheetDivision,
@@ -228,23 +238,14 @@ fn SheetDomain::uses(
 ) -> Array[SheetUse] raise {
   let all : Array[SheetUse] = []
   let ends = []
-  let fragments = if f.axis == 0 {
-    cuts
-  } else {
-    let out = []
-    for c in cuts {
-      out.append(split_turns(c))
-    }
-    out
-  }
-  for i, c in fragments {
+  for i, c in cuts {
     ends.append([c.at(0).point, c.at(1).point])
     all.push({ curve: c, seam: i + 1, rim: None, span: (0, 1), })
     all.push({ curve: reversed_uv(c), seam: -1 - i, rim: None, span: (0, 1), })
   }
   for w in f.loops {
     for j, c in w.edges {
-      if f.axis != 0 && w.name == "" && j % 2 == 1 {
+      if f.axis != 0 && ((w.name == "" && j % 2 == 1) || w.connector(c)) {
         continue
       }
       let stations = [0.0, 1.0]
@@ -448,13 +449,14 @@ fn SheetDomain::divide_at(
     }
     guard !seen.contains(key) else { fail("Ambiguous sheet pieces") }
     seen[key] = true
-    let (checked, value) = f.measure(loops)
+    let (checked, value, hint) = f.measure(loops)
     guard value > 0 else { fail("Empty sheet piece") }
     area += value
     let diagram = footprint_patch(
       checked.map(w => w.edges.map(c => Rational(c, 0, 1))),
     )
-    guard diagram.domain().sample(None) is Some(label_uv) else {
+    guard (if hint is Some(_) { hint } else { diagram.domain().sample(None) })
+      is Some(label_uv) else {
       fail("No interior point on the sheet piece")
     }
     SheetPiece::{

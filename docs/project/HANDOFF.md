@@ -47,6 +47,20 @@
   close the diagram of a winding band but must generate no wall.
   Filling the projected outline alone can make a sleeve look capped.
   Project the occupied UV strips and draw only the physical outlines.
+- For [another cut through a winding band](FREEFORM_TO_DELIVERY.md#cut-a-perforated-band-twice),
+  keep the directed order even when U reverses. Clip a window and
+  the occupied band together. A seam window needs copies on both
+  sides of the drawing but has one name. Place the region button on
+  retained material in a clipped chart. A point inside the unwrapped
+  outline may land inside the other half of the window.
+- Filling a window removes its active boundary, while its name remains
+  in the input recipe. Skip those names when suggesting a new opening
+  after a fill. After a division the retained loops start a new scope.
+- For a complete transverse ruling section, a tile limit at constant
+  U = 0 or 1 can only meet an endpoint. Inspect its controls before
+  curve intersection. Numeric noise near the endpoint can otherwise
+  force a full surface trace on every replay. Check actual trims and
+  the midpoint before taking the complete section.
 - A normalized knot can fall within rounding distance of a subdivision
   point. Reinserting a nearly coincident knot can leave zero control
   directions in the curve hit test or split a trim into microscopic

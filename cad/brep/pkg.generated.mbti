@@ -436,6 +436,7 @@ pub struct SheetDivision {
   // private fields
 }
 pub fn SheetDivision::axis(Self, Bool) -> Int32
+pub fn SheetDivision::openings(Self, Bool) -> Array[String]
 pub fn SheetDivision::retain(Self, Bool, Array[SheetPieceKey]) -> Array[SheetComponent] raise
 pub fn SheetDivision::retained_faces(Self, Bool, Array[SheetPieceKey]) -> Array[SheetFace] raise
 pub fn SheetDivision::support(Self, Bool) -> @nurbs.Surface
@@ -463,6 +464,7 @@ pub(all) struct SheetLoop {
   outer : Bool
   edges : Array[@nurbs.Curve]
 }
+pub fn SheetLoop::connector(Self, @nurbs.Curve) -> Bool
 
 #derive(@json.ToJson)
 pub struct SheetPiece {

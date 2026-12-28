@@ -225,3 +225,124 @@ test "periodic cuts reopen with the same region, projection and solid volume" {
     round_trip_volume(copy, volume)
   }
 }
+
+///|
+test "cut an active band again, reopen the chain and undo without losing either prior selection" {
+  let value = read_source(
+    @fs.read_file_to_string("fixtures/kernel/perforated.sheet-pair.json"),
+  )
+  let d = Desk::open(value)
+  guard d.study is Some(s) else { fail("Missing perforated sleeve") }
+  guard s.division.first.search_by(p => p.loops.length() == 3) is Some(k) else {
+    fail("Missing lower piece")
+  }
+  revision(d, "action=toggle&sheet=a&index=" + k.to_string())
+  revision(d, "action=toggle&sheet=b&index=0")
+  let before = Json(s.source)
+  assert_true(d.page(None).contains("Cut again"))
+  let version = d.version
+  for bad in ["0", "100", "0&cutter=%7B%7D"] {
+    assert_true(
+      try {
+        revision(d, "action=recut&sheet=a&dx=0&dy=0&dz=" + bad)
+        false
+      } catch {
+        _ => true
+      },
+    )
+    assert_eq(Json(s.source), before)
+    assert_eq(d.version, version)
+  }
+  revision(d, "action=recut&sheet=a&dx=0&dy=0&dz=-4")
+  assert_true(s.first.recipes.is_empty() && s.second.recipes.is_empty())
+  assert_true(s.source.first is Divide(_, _, false, _))
+  assert_true(s.division.first.all(p => p.loops.length() == 2))
+  let after = Json(s.source)
+  revision(d, "action=undo")
+  assert_eq(Json(s.source), before)
+  revision(d, "action=redo")
+  assert_eq(Json(s.source), after)
+  guard s.division.first.search_by(p => p.loops.any(w => w.name == "window"))
+    is Some(j) else {
+    fail("Missing middle band")
+  }
+  revision(d, "action=toggle&sheet=a&index=" + j.to_string())
+  assert_true((s.first.area_mm2 - 248.52043262244817).abs() < 1.0e-6)
+  let copy = Desk::open(Json(s.source))
+  revision(copy, "action=solid&sheet=a&distance=1&tol=0.001")
+  let volume = copy.model.parts[0].volume
+  assert_true((volume - 248.52043262244817 * 1.05).abs() < 0.05)
+  round_trip_volume(copy, volume)
+  revision(d, "action=offset&sheet=b&dx=0&dy=0&dz=0.25")
+  assert_true((s.first.area_mm2 - 232.8124693544992).abs() < 1.0e-6)
+}
+
+///|
+test "place a named UV opening on the seam, reject an overlapping one and restore the original area" {
+  let source = read_source(
+    @fs.read_file_to_string("fixtures/kernel/sleeve.sheet-pair.json"),
+  )
+  let d = Desk::open(source)
+  guard d.study is Some(s) else { fail("Expected the sleeve") }
+  let form = "action=opening&sheet=a&u=0&v=0.25&width=0.06&height=0.1&label="
+  revision(d, form + "window")
+  let saved = Json(s.source)
+  assert_true(d.page(None).contains("Fill window"))
+  let hole = 2.80697966473528
+  guard s.division.first.filter(p => p.loops.length() == 2) is [cut] else {
+    fail("Missing perforation")
+  }
+  assert_true((cut.area_mm2 - 188.49555921538757 + hole).abs() < 1.0e-6)
+  let version = d.version
+  for name in ["other", "window", "illegal%2Fkey"] {
+    assert_true(
+      try {
+        revision(d, form + name)
+        false
+      } catch {
+        _ => true
+      },
+    )
+    assert_eq(Json(s.source), saved)
+    assert_eq(d.version, version)
+  }
+  revision(d, "action=restore-hole&sheet=a&hole=0")
+  assert_true(s.division.openings(false).is_empty())
+  assert_true(
+    s.division.first.any(p => (p.area_mm2 - 188.49555921538757).abs() < 1.0e-6),
+  )
+  revision(d, "action=undo")
+  assert_eq(Json(s.source), saved)
+  let copy = Desk::open(saved)
+  assert_true(copy.page(None).contains("Fill window"))
+  revision(copy, "action=restore-hole&sheet=a&hole=0")
+  revision(copy, form + "opening-1")
+  revision(copy, "action=restore-hole&sheet=a&hole=0")
+  assert_true(copy.page(None).contains("name=label value='opening-2'"))
+  revision(copy, form + "opening-2")
+  assert_true(copy.page(None).contains("Fill opening-2"))
+}
+
+///|
+test "cut with a replacement sheet recipe on side B" {
+  let value = read_source(
+    @fs.read_file_to_string("fixtures/kernel/sleeve.sheet-pair.json"),
+  )
+  let pair = @scene.sheet_plan(value)
+  let swapped = { ..pair, first: pair.second, second: pair.first, }
+  let d = Desk::open(Json(swapped))
+  guard d.study is Some(s) else { fail("Missing sleeve") }
+  guard s.division.second.search_by(p => p.area_mm2 > 250) is Some(index) else {
+    fail("Missing upper band")
+  }
+  revision(d, "action=keep&sheet=b&index=" + index.to_string())
+  let tool : @brep.Sheet = Shift(pair.second, @solid.v(0, 0, 2))
+  revision(
+    d,
+    "action=recut&sheet=b&dx=0&dy=0&dz=0&cutter=" + Json(tool).stringify(),
+  )
+  assert_true(s.source.second is Divide(_, _, true, _))
+  assert_true(
+    s.division.second.any(p => (p.area_mm2 - 125.66370614359172).abs() < 1.0e-6),
+  )
+}

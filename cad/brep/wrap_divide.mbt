@@ -95,11 +95,8 @@ fn division_tiles(
       area += chart.area_mm2
       (chart.as_face(), chart.start)
     })
-  let loops = [natural_perimeter()]
+  let loops = if input.any(w => w.outer) { [] } else { [natural_perimeter()] }
   for w in input {
-    guard w.name != "/band" else {
-      fail("Divide the original periodic support before trimming a band")
-    }
     let planar = if layout.axis == 1 {
       w
     } else {
@@ -155,7 +152,7 @@ fn SheetDomain::localize(
 fn SheetDomain::measure(
   f : SheetDomain,
   loops : Array[SheetLoop],
-) -> (Array[SheetLoop], Double) raise {
+) -> (Array[SheetLoop], Double, Vec?) raise {
   let checked = if f.axis == 0 { verify_sheet_loops(loops) } else { loops }
   let (support, active) = f.localize(checked)
   if f.axis != 0 && loops[0].name == "/band" {
@@ -163,12 +160,26 @@ fn SheetDomain::measure(
       fail("Expected a periodic band")
     }
     let mut area = 0.0
+    let mut best = 0.0
+    let mut hint = None
     for chart in layout.charts() {
       area += chart.area_mm2
+      // Pick inside a clipped tile so that both copies of a seam
+      // opening exclude the label, even at the end of a turn.
+      if chart.area_mm2 > best {
+        let patch = footprint_patch(
+          chart.uv.map(w => w.map(c => Rational(c, 0, 1))),
+        )
+        if patch.domain().sample(None) is Some(p) {
+          hint = Some(v(chart.start + p.x / 2, p.y, 0))
+          best = chart.area_mm2
+        }
+      }
     }
-    return (checked, area)
+    guard hint is Some(_) else { fail("No interior sample on periodic band") }
+    return (checked, area, hint)
   }
-  (checked, open_sheet_face(support, active).area_mm2)
+  (checked, open_sheet_face(support, active).area_mm2, None)
 }
 
 ///|

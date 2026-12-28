@@ -175,6 +175,21 @@ the horizontal scale on sheet A meet at the same meridian.
 | --- | --- | --- |
 | [sector.sheet-pair.json](../../fixtures/kernel/sector.sheet-pair.json) | Choose A1 and move B by −4 mm in Y. | The area grows from 219.110 to 283.545 mm². A highlight can extend across both edges of the diagram. The region stays connected. |
 | [sleeve.sheet-pair.json](../../fixtures/kernel/sleeve.sheet-pair.json) | Choose A1 and move B by 1 mm in Z. Undo and thicken A by 1 mm at a fit of 0.001 mm. | The area changes from 188.496 to 251.327 mm². Undo restores the shorter band. Its solid has approximately 197.92 mm³ of material and open ends. |
+| [perforated.sheet-pair.json](../../fixtures/kernel/perforated.sheet-pair.json) | Choose A1. Under **Cut again** on A, set Z to −4 mm. Choose A2 in the new pair. | The 248.520 mm² middle strip keeps the window across the seam. The bottom opening belongs to A1. Save the pair, then thicken A by 1 mm at a fit of 0.001 mm. Expect about 260.93 mm³. |
+
+On an unmodified sleeve open **Openings** on A. Name a window and
+enter U = 0, V = 0.25, width = 0.06 and height = 0.10. These are
+centre coordinates and full dimensions in the unit parameter chart.
+One opening appears at both edges. Use **Fill** beside its name to
+recover the material. Its name stays in the history. Use a fresh
+name for a new hole or undo the fill to restore the original window.
+This edits the input. Review changed selections before saving.
+
+**Cut again** requires one connected selected sheet. The opposite
+sheet supplies the cutter. Move it or provide a replacement Sheet
+recipe. The old selection becomes an input on its original side.
+Pick areas again after the cut. Undo restores both earlier selections.
+Use **Move sheet** instead to adjust the current cut.
 
 Save the pair before switching to the new scene. The selected open
 sheet can also be inspected using `sheet-face` and `sheet-charts`.
