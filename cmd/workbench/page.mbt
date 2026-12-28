@@ -210,12 +210,37 @@ fn Desk::page(d : Desk, error : String?) -> String {
     "</form><div class=view><div class=board><img src='/view.png?v=\{d.version}' alt='" +
     l("Model preview", "模型预览") +
     "'>" +
+    d.rim_overlay(active) +
     (match d.surface() {
       Some(e) => d.overlay(e)
       None => ""
     }) +
     "</div></div></section><article><h1>\{active.id}</h1>",
   )
+  if active.rolling is Some(f) {
+    put("<h2>" + l("Rounded intersection", "交线圆角") + "</h2>")
+    start()
+    field("radius", l("Radius · mm", "半径 · mm"), f.radius)
+    button("radius", l("Update radius", "修改半径"), "class=primary")
+    button("sharp", l("Remove round", "移除圆角"), "formnovalidate")
+    put("</form>")
+  }
+  if !active.rims.is_empty() {
+    put("<h2>" + l("Closed intersections", "闭合交线") + "</h2>")
+    for k, item in active.rims {
+      let key = item.0
+      put(
+        "<p>" +
+        safe(key.owners.map(names => names.join("+")).join(" × ")) +
+        "</p>",
+      )
+      start()
+      put("<input type=hidden name=rim value='\{k}'>")
+      field("radius", l("Radius · mm", "半径 · mm"), 0.01)
+      button("round", l("Round loop", "整圈倒圆"), "class=primary")
+      put("</form>")
+    }
+  }
   if trim_target(active.shape, x => x) is Some(_) {
     start()
     button("regions", l("Review trim regions", "检查裁剪区域"), "")

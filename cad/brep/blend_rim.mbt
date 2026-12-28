@@ -8,6 +8,12 @@ fn Body::finish_edges(
   size : Double,
   round : Bool,
 ) -> Body raise {
+  if round &&
+    indices.all(i => {
+      b.edges[i].curve is (Trace(_) | Rational(_, _, _) | Bezier(_, _, _, _))
+    }) {
+    return b.rolling_rim(indices, tag, size)
+  }
   let lines = indices.filter(i => b.edges[i].curve is Line(_, _))
   if lines.length() == indices.length() {
     return b.blend_lines(indices, tag, size, round)

@@ -126,6 +126,28 @@ depth 60, base 10 and rise 24. Change U2 V2 from 34 to 46 mm. Expect
 2 mm normal offset with a 0.01 mm fitting tolerance, then move the
 crossing to (41, 31, 43). The measured volume is about 13,806.34 mm³.
 
+### Round a spatial intersection
+
+Open [the crown](../../fixtures/kernel/rolling.scene.json) with
+`moonmold serve 8080 fixtures/kernel/rolling.scene.json`. Choose
+**Top** and turn off **Poles** to inspect the amber outline. It
+projects the complete intersection through the part. It marks the
+middle of the band after rounding.
+
+1. Under **Closed intersections**, check the two surface names.
+   Keep 0.01 mm and choose **Round loop**. Save the scene.
+2. Set 0.3 mm and choose **Update radius**. On `dome` select
+   U = 2 and V = 2. Change the centre pole's Z to 7.65 mm, keep
+   its weight of 1.125 and apply the edit. Export STEP.
+3. Undo twice to return to the saved radius and source heights.
+   **Remove round** unwraps the last round and preserves its
+   underlying stock. Undo also restores a removed round.
+
+The [rolling solver](FREEFORM_TO_DELIVERY.md#roll-a-ball-around-a-spatial-intersection)
+requires a closed intersection between two spline faces. If a cut
+interrupts it, round the complete loop before applying the cut.
+An edit that fails leaves the current scene available.
+
 ### Repair a tracked trim
 
 Open [follow-trim](../../fixtures/kernel/follow-trim.scene.json). In

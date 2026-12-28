@@ -291,6 +291,12 @@ the revision log, editable fields and any accepted assistant suggestion.
 An edge target in the same instruction takes `["Fillet", radius, more]`
 or `["Chamfer", setback, more]`. The third field lists additional edge
 references on the same local occurrence. Use an empty array for one edge.
+For a [closed intersection of spline faces](project/NATIVE_WORKBENCH.md#round-a-spatial-intersection)
+one witnessed edge selects its complete wire for a constant-radius
+fillet. A moved station must still identify a single directed interval
+on one closed path. Save the original `Direct` instruction to retain
+both the sharp stock and the editable radius. The derived STEP carries
+the resulting band geometry.
 The editable design requires at least v20 for these operations. A
 [witnessed pick](project/TOPOLOGY_REPAIR.md) requires v22. Its optional
 `reference.witness` holds `point`, `direction`, `role` and `restricted`.

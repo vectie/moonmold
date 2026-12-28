@@ -158,7 +158,15 @@ pub fn Part::edit(
       guard target.kind is Edge && target.occurrence == key.occurrence else {
         fail("Choose edges on the same part")
       }
-      let i = b.locate(key.occurrence, target)
+      let i = b.locate(key.occurrence, target) catch {
+        err => {
+          guard op is Fillet(_, _) &&
+            target.witness is Some({ restricted: true, role: Tangent, .. }) else {
+            raise err
+          }
+          b.rolling_station(target).0
+        }
+      }
       guard !indices.contains(i) else { fail("Edge already selected") }
       indices.push(i)
     }

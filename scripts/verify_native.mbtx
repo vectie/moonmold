@@ -690,4 +690,45 @@ async fn main {
     fail("Expected a rejected size between two linked assemblies")
   }
   println("linked configurations passed")
+  // Rebuild a spatial rolling band from the sharp intersecting pads
+  // and a separately saved witness. Check exact material after exchange.
+  guard @json.parse(@fs.read_text("fixtures/kernel/rolling.scene.json"))
+    is Object(stock) &&
+    stock.get("objects") is Some([Object(crown)]) &&
+    crown.get("shape") is Some(sharp) else {
+    fail("Missing sharp crown")
+  }
+  let pick = @json.parse(@fs.read_text("fixtures/kernel/rolling.pick.json"))
+  crown["shape"] = ["Direct", "round-1", pick, ["Fillet", 0.01, []], sharp]
+  let rolled = dir + "/fillet"
+  @fs.write_text(rolled + ".scene.json", Json::object(stock).stringify())
+  run("moonmold", ["build", rolled + ".scene.json", rolled])
+  run("moonmold-native-cad", [
+    "import-step",
+    rolled + "/model.step",
+    rolled + "-read",
+  ])
+  for folder in [rolled, rolled + "-read"] {
+    guard @json.parse(@fs.read_text(folder + "/scene-manifest.json"))
+      is {
+        "objects": [
+          {
+            "volume_mm3": Number(vol, ..),
+            "geometry": { "faces": 9, "edges": 18, .. },
+            "topology": {
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "orientation_errors": 0,
+              ..
+            },
+            ..
+          },
+        ],
+        ..
+      } &&
+      (vol - 273.5189195204).abs() < 1.0e-8 else {
+      fail("Open or missing rolling band in " + folder)
+    }
+  }
+  println("rolling intersection passed")
 }

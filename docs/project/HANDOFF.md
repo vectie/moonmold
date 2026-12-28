@@ -32,6 +32,13 @@
 
 ## Exact geometry
 
+- For [spatial rounds](FREEFORM_TO_DELIVERY.md#roll-a-ball-around-a-spatial-intersection)
+  follow the complete wire. A change of operand order can move the
+  split between cubic traces. The directed station is specific to
+  this operation. Keep ordinary cursor binding strict. For concave
+  joins, identify contact supports by incidence. A third spline
+  patch can survive elsewhere on the same body.
+
 - [Shared sheets](FREEFORM_TO_DELIVERY.md#reuse-a-shared-sheet) need
   two different checks. Use the stricter coincidence tolerance throughout
   chart substitution. STEP association permits a larger error. Clip

@@ -49,7 +49,10 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    Add a named window across the seam, cut the retained band again
    and reopen either the editable pair or the resulting sheet.
 
-6. [Review a family of sizes](docs/project/NATIVE_WORKBENCH.md#edit-a-size-table).
+6. [Round a spatial intersection](docs/project/NATIVE_WORKBENCH.md#round-a-spatial-intersection).
+   Change the radius, move a pole on the supporting surface and export STEP.
+
+7. [Review a family of sizes](docs/project/NATIVE_WORKBENCH.md#edit-a-size-table).
    Compare parts, fix failing dimensions together and save a linked
    assembly or export a single rebuilt variant as STEP.
 

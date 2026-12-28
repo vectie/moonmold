@@ -367,7 +367,7 @@ stated geometry and operation.
 | --- | --- |
 | v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle) and recover by editing a guide. | Isolate all self-contacts on folded, overhanging walls. |
-| v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut) on right-angle stock after changing a bore. | [Follow and round a moving spatial intersection](#two-curves-between-the-same-faces). Both trial rounds were refused. |
+| v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut) and [round a moving spatial intersection](#roll-a-ball-around-a-spatial-intersection). Both original midpoint picks produce the same band. | Repair a split rim interactively and round open portions against terminating faces. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
@@ -483,7 +483,7 @@ the common volume in both operand orders.
 | Keep h and use the initial order | 6 of 6 picks retained | The original point belongs to the selected edge. |
 | Keep h and reverse the operands | 6 of 6 retained, largest distance to the selected curve below 7 × 10⁻⁹ mm | The division of the trace can move. Comparing edge midpoints would misclassify a pick. |
 | Change h to 0.079 or 0.081 mm, both orders | 24 of 24 request a replacement | The original point leaves the intersection. The [witness check](../../cad/brep/repair.mbt) refuses to guess which interval to follow. |
-| Request a 0.01 mm round at each original midpoint | Both refused | The round needs a straight edge or circular rim. The spatial traces have varying height. |
+| Request a 0.01 mm round at each original midpoint | Originally both refused | The earlier solver accepted straight edges and circular rims. [Native follow-up](#roll-a-ball-around-a-spatial-intersection) covers this nonplanar loop. |
 
 These measurements cover one controlled model on four targets. The
 distance check searches the returned curve in 1,024 intervals and
@@ -500,6 +500,57 @@ use the pick resolver as its own distance oracle.
 3. In the same size review, show the lost edge and both alternatives
    before applying a repair. Verify the result after a cold rebuild,
    undo and STEP transfer. A face match alone cannot satisfy this test.
+
+### Roll a ball around a spatial intersection
+
+Use the [sharp crown](../../fixtures/kernel/rolling.scene.json) and
+[separate pick](../../fixtures/kernel/rolling.pick.json). The intent is
+a constant radius on the complete connected intersection of two named
+faces. An individual trace is an interval in that intersection. Its
+ends can move when the operand order changes.
+
+1. **Follow the wire.** On a moved pick require one complete wire on
+   each support, the same set of owners and one interior crossing of
+   the old pick's normal plane in the saved direction. Keep ordinary
+   point binding strict. [Six serialized picks](../../cad/scene/rolling_wbtest.mbt)
+   at three gaps in both orders recover all 36 directed stations
+   within 10⁻⁷ mm of the predicted projected radius. Renaming a
+   producer or clipping the wire to an open arc requires reselection.
+2. **Solve both contacts.** Choose a projection using the oriented
+   area of the sharp wire. Check the angular order of rational
+   control poles per span with subdivision. For each radial plane
+   intersect the two signed offsets using their tangent planes and
+   normal derivatives. The radius changes sign for a concave corner.
+   Stop on a singular crossing, a folded offset or a lost contact.
+3. **Construct the surface.** In the [MoonBit kernel](../../cad/brep/rolling.mbt)
+   join the contacts by a rational quadratic arc. Fit the three
+   homogeneous rows together along the path. Check intermediate
+   stations and subdivide when the controls or weights differ by
+   more than 10⁻¹⁰. Replace both original trims and stitch the new
+   bands to their neighbours. The fit is numerical. Tests separately
+   project both contacts onto the original nets, reconstruct the
+   ball centre twice and check radii and normals at five positions
+   across each of 24 sections per band, including both ends.
+4. **Regenerate and cut.** At 0.01 mm either midpoint gives the same
+   boundary. Volume changes from 273.518919625592 to 273.518919520414
+   mm³. The concave union gains material at 0.1 mm. Move a transverse
+   cut from X = 4.75 to 5.25 mm. Both trimmed bands survive at each
+   position. Check the mesh and compare volume after STEP readback.
+5. **Edit the feature.** In the [packaged workbench](NATIVE_WORKBENCH.md#round-a-spatial-intersection)
+   set the radius to 0.3 mm, then change the dome centre pole to
+   Z = 7.65 mm. STEP readback returned 273.577747748726 mm³ with
+   9 faces, 18 edges and zero boundary, nonmanifold or misoriented
+   edges. A 100 mm radius was refused. Two undo operations restored
+   the saved 0.01 mm scene byte for byte. The [package check](../../scripts/verify_native.mbtx)
+   independently replays the stored pick against the original stock.
+
+**Limits.** This needs a closed, regular intersection with one
+crossing per radial half-plane and a single pair of spline faces.
+New cuts can trim a completed band. Constructing a new round on an
+already interrupted edge, comparing alternatives for a lost interval,
+general collision isolation and variable-radius spatial bands remain
+open. The ordinary reference contract still requires explicit repair
+where a selection has split or disappeared.
 
 ### Review every configuration
 

@@ -272,6 +272,29 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
             ),
           )
         }
+        "round" | "radius" | "sharp" => {
+          guard rows[i] is Object(item) else { fail("Select a part") }
+          let p = d.model.parts[i]
+          let shape : Json = if action == "round" {
+            p.rounded(@string.parse_int(field("rim")), positive("radius"))
+          } else {
+            guard p.rolling is Some(f) else { fail("Select a rounded part") }
+            if action == "sharp" {
+              f.stock
+            } else {
+              [
+                "Direct",
+                f.name,
+                f.key,
+                ["Fillet", positive("radius"), []],
+                f.stock,
+              ]
+            }
+          }
+          let obj = item.copy()
+          obj["shape"] = shape
+          rows[i] = Json::object(obj)
+        }
         "skin" => {
           guard d.surface() is Some(e) &&
             e.body is Some(b) &&
