@@ -297,6 +297,14 @@ fillet. A moved station must still identify a single directed interval
 on one closed path. Save the original `Direct` instruction to retain
 both the sharp stock and the editable radius. The derived STEP carries
 the resulting band geometry.
+
+If a pole edit splits or merges the selected outermost round's path,
+the [workbench](project/NATIVE_WORKBENCH.md#repair-a-split-round) can
+stage a new witness on a complete loop with the original face owners.
+Applying a preview saves that witness and the edited stock together.
+Removing the round saves its edited operand. Candidate numbers belong
+only to that draft. Scene and STEP downloads use the last applied model.
+
 The editable design requires at least v20 for these operations. A
 [witnessed pick](project/TOPOLOGY_REPAIR.md) requires v22. Its optional
 `reference.witness` holds `point`, `direction`, `role` and `restricted`.

@@ -24,11 +24,17 @@ moon run --target native cmd/workbench
 
 5. 展开 **曲面相交**，选择 **打开相交示例**。橙线是两张曲面的公共交线。在两侧分别选择区域，移动曲面或控制点后检查面积。**保存曲面对** 保留两张源曲面和选区。也可单独保存开放曲面，或把选区加厚成实体。
 
+6. 打开[交线分裂示例](fixtures/kernel/split-rim.scene.json)，在 `saddle` 上把中央控制点（U = 3、V = 2）的局部 Z 改为 1.7 mm，保持权重 1。橙色虚线标出原来的圆角路径。点两圈里的数字分别预览，选定一圈后再应用。撤销会一起恢复控制点和原路径。
+
+7. 打开[联动配置表](fixtures/kernel/linked-handle.configurations.json)，勾选 `trial` 和 `tall` 的高度，统一改为 95 mm，点 **重建配置表**。两行的底板体积都应为 7,600 mm³。可保存整张表，也可以单独导出选中行的 STEP。
+
 打开已有文件或批量构建两个示例时，分别运行下面的命令。构建输出目录必须尚不存在。
 
 ```sh
 moon run --target native cmd/workbench -- serve 8080 fixtures/kernel/gordon-crown.scene.json
 moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/crossing.sheet-pair.json
+moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/split-rim.scene.json
+moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/linked-handle.configurations.json
 moon run --target native cmd/workbench -- build fixtures/habitat-a.json out-habitat
 moon run --target native cmd/workbench -- build fixtures/tower-b.json out-tower
 ```

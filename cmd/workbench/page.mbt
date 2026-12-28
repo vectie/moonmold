@@ -49,10 +49,15 @@ fn Desk::page(d : Desk, error : String?) -> String {
   put(
     "<!doctype html><html lang='\{lang}'><head><meta charset=utf-8><meta name=viewport content='width=device-width, initial-scale=1'><title>MoonMold · \{active.id}</title><style>" +
     style +
+    rim_style +
     "</style></head>",
   )
-  if d.pending is Some(r) {
-    return html.to_string() + d.review_page(r, error)
+  if d.pending is Some(proposal) {
+    return html.to_string() +
+      (match proposal {
+        Regions(r) => d.review_page(r, error)
+        Rims(r) => d.rim_page(r, error)
+      })
   }
   put("<body>")
   put("<header><strong>MoonMold</strong><span class=unit>mm</span>")
@@ -229,11 +234,20 @@ fn Desk::page(d : Desk, error : String?) -> String {
     put("<h2>" + l("Closed intersections", "闭合交线") + "</h2>")
     for k, item in active.rims {
       let key = item.0
-      put(
-        "<p>" +
-        safe(key.owners.map(names => names.join("+")).join(" × ")) +
-        "</p>",
-      )
+      let owners = safe(key.owners.map(names => names.join("+")).join(" × "))
+      if active.rims.length() > 1 || active.rolling is Some(_) {
+        put(
+          "<p><b style='white-space:nowrap'>" +
+          l("Path \{k+1}", "路径 \{k+1}") +
+          "</b>" +
+          owners +
+          "</p><p style='font-size:12px;font-variant-numeric:tabular-nums'>" +
+          rim_position(key) +
+          "</p>",
+        )
+      } else {
+        put("<p>" + owners + "</p>")
+      }
       start()
       put("<input type=hidden name=rim value='\{k}'>")
       field("radius", l("Radius · mm", "半径 · mm"), 0.01)

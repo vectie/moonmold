@@ -32,6 +32,13 @@
 
 ## Exact geometry
 
+- The [saddle](FREEFORM_TO_DELIVERY.md#repair-a-split-spatial-round)
+  has two successors with identical names and almost equal volumes.
+  Check path count before accepting even a valid local pick. Compare
+  the selected side after STEP import. A wide interpolating span can
+  have a negative control weight despite valid circular sections.
+  Subdivide the fit and retain the contact checks. Never clamp weights.
+
 - For [spatial rounds](FREEFORM_TO_DELIVERY.md#roll-a-ball-around-a-spatial-intersection)
   follow the complete wire. A change of operand order can move the
   split between cubic traces. The directed station is specific to

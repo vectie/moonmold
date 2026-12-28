@@ -367,7 +367,7 @@ stated geometry and operation.
 | --- | --- |
 | v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle) and recover by editing a guide. | Isolate all self-contacts on folded, overhanging walls. |
-| v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut) and [round a moving spatial intersection](#roll-a-ball-around-a-spatial-intersection). Both original midpoint picks produce the same band. | Repair a split rim interactively and round open portions against terminating faces. |
+| v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a moving spatial intersection](#roll-a-ball-around-a-spatial-intersection) and [repair a split round](#repair-a-split-spatial-round). | Round open portions against terminating faces and review paths beneath later features. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
@@ -547,10 +547,46 @@ ends can move when the operand order changes.
 **Limits.** This needs a closed, regular intersection with one
 crossing per radial half-plane and a single pair of spline faces.
 New cuts can trim a completed band. Constructing a new round on an
-already interrupted edge, comparing alternatives for a lost interval,
+already interrupted edge, repairing an interrupted open interval,
 general collision isolation and variable-radius spatial bands remain
 open. The ordinary reference contract still requires explicit repair
 where a selection has split or disappeared.
+
+### Repair a split spatial round
+
+1. **Make a change with two possible outcomes.** In the
+   [saddle](../../fixtures/kernel/split-rim.scene.json), put X = x − 2
+   and Y = y − 2. The gap above the plate is
+   0.2 − 0.1((X² − 1)² + Y²) mm. Drop the middle pole by 14/15 mm.
+   Its quartic by quadratic basis has value 3/16 at the centre.
+   The gap there goes from 0.1 to −0.075 mm while staying positive
+   at (±1, 0). The original closed path divides into two.
+2. **Check the dependency before replacing the model.** Compare
+   complete sharp paths on the same pair of named faces. A change
+   in count requires review even if the old witness still lands on
+   an edge. Reject a lost witness during ordinary kernel replay.
+   When fitting the 0.08 mm band across the original bend, subdivide
+   a span if its interpolated control weights lose positivity.
+   Keep the original contact and residual checks on each smaller span.
+3. **Review and apply.** [Project the previous path](../../cmd/workbench/rim_review.mbt)
+   over the changed part. Offer either successor and removal. Rebuild
+   the whole draft for each preview. Applying the chosen preview adds
+   one entry to history. [Exercise](../../cmd/workbench/splitrim_wbtest.mbt)
+   cancellation, reopening, undo, redo, a second round and the reverse
+   merge. Only the outermost round of the selected part can be repaired
+   this way. A path below a later cut still needs a separate edit.
+4. **Measure which side survived.** Both paths have owners
+   `plate/top` and `saddle/top`. The packaged workbench returned
+   61.425697308172 and 61.425697307849 mm³ after STEP readback.
+   Both results had 10 faces and 20 edges. Neither volume nor edge
+   count identifies the selected side. [Check the band](../../cad/scene/splitrim_wbtest.mbt)
+   against both supports and test its position on either side of
+   x = 2 mm after exchange. Rounding both yields 12 faces, 24 edges
+   and 61.425591782523 mm³. All three imports had zero open,
+   nonmanifold or misoriented edges. During both previews, downloads
+   matched the original scene and STEP byte for byte.
+
+See the [workbench steps](NATIVE_WORKBENCH.md#repair-a-split-round).
 
 ### Review every configuration
 
@@ -575,9 +611,9 @@ Start a comparison by changing one dimension. In the
 a wrong empty intersection lost the whole result. That failure
 comes before adding another construction command. [Two small pockets](#changing-both-surface-coordinates)
 now retain separate choices when the support speed and cutter depth
-change together. Next, split the selected loop during the edit. Keep
-the last applied selection, highlight both candidates and require an
-explicit choice before rebuilding dependants.
+change together. Bring the [split round review](#repair-a-split-spatial-round)
+into the size table so each affected row retains its own applied
+selection until the user has reviewed the changed paths.
 
 Then make the result inspectable while editing. SolidCraft.mbt
 lists [control net checks and zebra analysis](https://github.com/bobzhang/solidcraft.mbt/blob/ca2ba91e57ea9e16237c374edf1b4f38e388f3f8/PARITY.md#L498-L530)

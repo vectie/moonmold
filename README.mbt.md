@@ -51,6 +51,8 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
 
 6. [Round a spatial intersection](docs/project/NATIVE_WORKBENCH.md#round-a-spatial-intersection).
    Change the radius, move a pole on the supporting surface and export STEP.
+   [Repair a split round](docs/project/NATIVE_WORKBENCH.md#repair-a-split-round)
+   by previewing both paths before applying the change.
 
 7. [Review a family of sizes](docs/project/NATIVE_WORKBENCH.md#edit-a-size-table).
    Compare parts, fix failing dimensions together and save a linked

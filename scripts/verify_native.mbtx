@@ -37,10 +37,16 @@ async fn main {
   async fn run(exe : String, args : Array[String]) -> Unit {
     ignore(@process.run(bin + "/" + exe, args))
   }
-  for (name, count) in [("habitat-a", 3), ("tower-b", 4), ("gordon-crown", 1)] {
+  for
+    (name, count) in [
+      ("habitat-a", 3),
+      ("tower-b", 4),
+      ("gordon-crown", 1),
+      ("split-rim", 1),
+    ] {
     let base = dir + "/" + name
-    let input = if name == "gordon-crown" {
-      "fixtures/kernel/gordon-crown.scene.json"
+    let input = if name == "gordon-crown" || name == "split-rim" {
+      "fixtures/kernel/" + name + ".scene.json"
     } else {
       "fixtures/" + name + ".json"
     }
@@ -53,7 +59,8 @@ async fn main {
       base + "/model.scene.json",
       base + "-cold",
     ])
-    for item in ["model.stl", "model.3mf", "model.glb", "render.png"] {
+    let image = if name == "split-rim" { "iso.png" } else { "render.png" }
+    for item in ["model.stl", "model.3mf", "model.glb", image] {
       guard @fs.read_binary(base + "/" + item) ==
         @fs.read_binary(base + "-cold/" + item) else {
         fail("Changed " + item)
@@ -82,6 +89,23 @@ async fn main {
           } &&
           (volume - expected).abs() < 1.0e-6 else {
           fail("Crown volume in " + path)
+        }
+      }
+      if name == "split-rim" {
+        guard parts[0]
+          is {
+            "volume_mm3": Number(vol, ..),
+            "geometry": { "kind": "brep", "faces": 9, "edges": 18, .. },
+            "topology": {
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "orientation_errors": 0,
+              ..
+            },
+            ..
+          } &&
+          (vol - 61.86647000168).abs() < 1.0e-8 else {
+          fail("Missing or open saddle round in " + path)
         }
       }
     }

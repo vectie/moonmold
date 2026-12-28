@@ -148,6 +148,32 @@ requires a closed intersection between two spline faces. If a cut
 interrupts it, round the complete loop before applying the cut.
 An edit that fails leaves the current scene available.
 
+### Repair a split round
+
+Run `moonmold serve 8080 fixtures/kernel/split-rim.scene.json` from
+the repository root with the packaged executable on your path.
+The two spline pads meet along one closed path. A 0.08 mm round
+follows it across the narrow waist.
+
+1. On `saddle`, select the middle pole (U = 3, V = 2).
+   Keep X = 2, Y = 2 and weight 1. Set Z to 1.7 mm and apply.
+2. Check **Closed paths** changes from one to two. The dashed amber
+   outline shows the previous path. Both white paths share the same
+   two surfaces. Click either number or choose its coordinates in
+   the list. Check the highlighted path from **Top** and **Isometric**.
+3. Preview the other path. **Preview without round** keeps the new
+   heights and removes this round. **Discard draft** restores the
+   starting scene, including the original height. Downloads still
+   use the applied scene throughout the review.
+4. Preview the right path and apply it. Save the scene and export STEP.
+   **Undo** reverses the height change and the path choice together.
+   **Redo** restores both. To round both paths, choose the remaining
+   numbered intersection and give it its own radius.
+
+The review covers the selected part's outermost spatial round.
+The kernel still rejects an unresolved path during unattended replay.
+See the [geometry and exchange checks](FREEFORM_TO_DELIVERY.md#repair-a-split-spatial-round).
+
 ### Repair a tracked trim
 
 Open [follow-trim](../../fixtures/kernel/follow-trim.scene.json). In

@@ -102,7 +102,7 @@ fn ball_section(
 // The intermediate pole weight controls the angle of the circular arc.
 fn roll_controls(
   samples : Array[Array[@nurbs.Pole]],
-) -> Array[Array[@nurbs.Pole]] raise {
+) -> Array[Array[@nurbs.Pole]]? {
   let net : Array[Array[@nurbs.Pole]] = samples.map(_ => [])
   for j in 0..<3 {
     let weights = bernstein_controls(samples.map(row => v(row[j].weight, 0, 0)))
@@ -111,11 +111,11 @@ fn roll_controls(
     )
     for i, p in xyz {
       let weight = weights[i].x
-      guard weight > 0 else { fail("Unresolved rolling weight") }
+      guard weight > 0 else { return None }
       net[i].push({ point: p.scale(1 / weight), weight, })
     }
   }
-  net
+  Some(net)
 }
 
 ///|
@@ -189,12 +189,13 @@ fn roll_strip(
   let arc = @nurbs.bezier(2)
   let net = []
   let knots = Array::make(degree + 1, 0.0)
-  fn build(lo : Double, hi : Double, depth : Int32) -> Unit raise {
+  fn fit(lo : Double, hi : Double) -> Array[Array[@nurbs.Pole]]? raise {
     let dt = (hi - lo) / degree.to_double()
     let samples = Array::makei(degree + 1, i => station(lo + dt * i.to_double()))
-    let controls = roll_controls(samples)
+    // A positive arc at every station need not give a positive
+    // interpolating net across a wide bend. Retry on shorter spans.
+    guard roll_controls(samples) is Some(controls) else { return None }
     let span = @nurbs.surface(basis, arc, controls)
-    let mut ok = true
     for i in 0..<degree {
       let t = (i.to_double() + 0.5) / degree.to_double()
       let reference = station(lo + t * (hi - lo))
@@ -202,15 +203,14 @@ fn roll_strip(
       for j, p in reference {
         if section.poles[j].point.sub(p.point).length() > 1.0e-10 ||
           (section.poles[j].weight - p.weight).abs() > 1.0e-10 {
-          ok = false
-          break
+          return None
         }
       }
-      if !ok {
-        break
-      }
     }
-    if !ok {
+    Some(controls)
+  }
+  fn build(lo : Double, hi : Double, depth : Int32) -> Unit raise {
+    guard fit(lo, hi) is Some(controls) else {
       guard depth > 0 else { fail("Unresolved rolling fit") }
       let m = (lo + hi) / 2
       build(lo, m, depth - 1)

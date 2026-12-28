@@ -13,18 +13,24 @@ fn rolling_stock(h : Double, swap : Bool) -> Form raise {
 ///|
 // Reconstruct the ball twice, independently of the fitted control rows.
 // Evaluate off the fitter's stations as well as at the ends.
-fn check_ball(body : @brep.Body, r : Double) -> Unit raise {
+fn check_ball(
+  body : @brep.Body,
+  r : Double,
+  feature~ : String = "soft",
+) -> Unit raise {
   let nets = []
   let strips = []
   for f in body.faces {
     if f.surface is Spline(s) {
-      if f.sources.any(name => name.has_prefix("soft/round/")) {
+      if f.sources.any(name => name.has_prefix(feature + "/round/")) {
         assert_false(f.positive)
         strips.push(s)
       } else if f.loops.any(loop_ => {
           loop_.any(u => {
             body.edges[u.edge].faces.any(j => {
-              body.faces[j].sources.any(name => name.has_prefix("soft/round/"))
+              body.faces[j].sources.any(name => {
+                name.has_prefix(feature + "/round/")
+              })
             })
           })
         }) {
@@ -66,7 +72,7 @@ fn check_ball(body : @brep.Body, r : Double) -> Unit raise {
 }
 
 ///|
-fn replay_round(form : Form, result : @brep.Body) -> Unit raise {
+fn replay_round(form : Form, result : @brep.Body) -> @brep.Body raise {
   result.validate()
   let topo = result.mesh(density=24).topology()
   assert_eq(
@@ -81,6 +87,7 @@ fn replay_round(form : Form, result : @brep.Body) -> Unit raise {
     (result.properties().volume_mm3 - restored.properties().volume_mm3).abs() <
     1.0e-8,
   )
+  restored
 }
 
 ///|
@@ -103,7 +110,7 @@ test "both sharp intervals produce the same rolling band with tangent contact on
   let removed = b.properties().volume_mm3 - result.properties().volume_mm3
   assert_true(removed > 1.0e-7 && removed < 1.1e-7)
   check_ball(result, 0.01)
-  replay_round(form, result)
+  ignore(replay_round(form, result))
 }
 
 ///|
@@ -144,7 +151,7 @@ test "a moving cut across the round keeps both trimmed bands and their shared se
       .length(),
       2,
     )
-    replay_round(cut, result)
+    ignore(replay_round(cut, result))
   }
 }
 

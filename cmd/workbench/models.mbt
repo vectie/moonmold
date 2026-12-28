@@ -193,8 +193,13 @@ fn Desk::points(d : Desk) -> Array[@solid.Vec] {
 
 ///|
 fn Desk::camera(d : Desk) -> (@solid.Vec, @solid.Vec) {
+  camera_at(d.angle)
+}
+
+///|
+fn camera_at(angle : String) -> (@solid.Vec, @solid.Vec) {
   let z = @solid.v(0, 0, 1)
-  match d.angle {
+  match angle {
     "top" => (z, @solid.v(0, 1, 0))
     "front" => (@solid.v(0, -1, 0), z)
     "right" => (@solid.v(1, 0, 0), z)

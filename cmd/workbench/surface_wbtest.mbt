@@ -207,7 +207,7 @@ test "edit both operands of a tracked trim without replacing its region keys" {
   let accepted = d.model.source
   let before = d.undo.length()
   revision(d, "action=point&px=5&py=4&pz=6.60&weight=1")
-  guard d.pending is Some(proposal) && proposal.changed() else {
+  guard d.pending is Some(Regions(proposal)) && proposal.changed() else {
     fail("Expected changed boundaries")
   }
   assert_true(d.page(None).contains("Choose a surface for each region"))

@@ -1,8 +1,14 @@
 ///|
+priv enum Draft {
+  Regions(Review)
+  Rims(RimReview)
+}
+
+///|
 priv struct Desk {
   mut sizes : Sizes?
   mut study : Study?
-  mut pending : Review?
+  mut pending : Draft?
   mut model : Model
   mut branch : Int32
   mut focus : (Int32, Int32)?
@@ -83,7 +89,11 @@ fn bore(tool : Json) -> Double? {
 
 ///|
 fn Desk::commit(d : Desk, source : Json, index : Int32) -> Unit raise {
-  let next = compile_model(source)
+  d.accept(compile_model(source), index)
+}
+
+///|
+fn Desk::accept(d : Desk, next : Model, index : Int32) -> Unit raise {
   guard index >= 0 && index < next.parts.length() else { fail("Select a part") }
   d.undo.push((d.model.source, d.selected))
   if d.undo.length() > 40 {
@@ -126,7 +136,12 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
     d.version += 1
     return
   }
-  if d.pending is Some(r) {
+  if d.pending is Some(Rims(r)) {
+    d.rim_edit(r, action, fields)
+    d.version += 1
+    return
+  }
+  if d.pending is Some(Regions(r)) {
     match action {
       "cancel" => ()
       "resolve" => d.commit(r.resolve(fields), d.selected)
@@ -137,7 +152,7 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
     return
   }
   match action {
-    "regions" => d.pending = Some(review(d.model.source, d.selected))
+    "regions" => d.pending = Some(Regions(review(d.model.source, d.selected)))
     "handles" => d.show = !d.show
     "branch" => {
       let k = @string.parse_int(field("branch"))
@@ -204,6 +219,8 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
         d.sizes = Some(grid)
       } else if read_study(value) is Some(study) {
         d.study = Some(study)
+      } else if d.review_rim(value) is Some(r) {
+        d.pending = Some(Rims(r))
       } else {
         d.commit(value, 0)
       }
@@ -391,6 +408,12 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
       let branch = d.branch
       let old_focus = d.focus
       let draft = Json::object(doc)
+      if (action == "point" || action == "insert" || action == "elevate") &&
+        d.review_rim(draft) is Some(r) {
+        d.pending = Some(Rims(r))
+        d.version += 1
+        return
+      }
       d.commit(draft, pick) catch {
         err => {
           guard action == "point" || action == "insert" || action == "elevate" else {
@@ -398,7 +421,7 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
           }
           let candidate = review(draft, pick) catch { _ => raise err }
           guard candidate.changed() else { raise err }
-          d.pending = Some(candidate)
+          d.pending = Some(Regions(candidate))
           d.version += 1
           return
         }

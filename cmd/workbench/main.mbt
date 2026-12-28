@@ -135,6 +135,9 @@ async fn serve(d : Desk, port : String) -> Unit {
         d.sizes is Some(s) &&
         s.selected() is None =>
         send(404, "text/plain", b"No valid size selected")
+      (Get, path) if path == "/rim.png?v=" + d.version.to_string() &&
+        d.pending is Some(Rims(r)) =>
+        send(200, "image/png", r.view(d.selected).png())
       (Get, path) if path == "/view.png?v=" + d.version.to_string() =>
         send(200, "image/png", d.viewport().png())
       (Post, "/edit") => {
