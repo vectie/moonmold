@@ -616,6 +616,36 @@ test "a strict shared plane preserves analytic area, holes and empty parts" {
   assert_true((area - (120.0 - 4 * @math.PI)).abs() < 1.0e-8)
   assert_true(checked.pdf().contains("Boundary sections"))
   plan["section_offset_mm"] = 0
+  guard drawing_review(Json::object(plan)).report
+    is Some(
+      {
+        "sections": { "sampled_parts": 0, .. },
+        "parts": [
+          {
+            "section": {
+              "method": "boundary",
+              "area_mm2": Number(bottom, ..),
+              "loops": [_, _],
+              ..
+            },
+            ..
+          },
+          _,
+        ],
+        ..
+      },
+    ) else {
+    fail("Missing bottom face")
+  }
+  assert_true((bottom - area).abs() < 1.0e-8)
+  guard @json.parse(
+      @fs.read_file_to_string("fixtures/kernel/tangent-cut.drawings.json"),
+    )
+    is { "scene": scene, .. } else {
+    fail("Missing tangent profile")
+  }
+  plan["scene"] = scene
+  plan["section_offset_mm"] = 2
   assert_true(rejected())
   plan["section_method"] = "auto"
   assert_true(

@@ -87,6 +87,11 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
     Raise the offset from 2.5 to 3 mm. The small bore opens onto the
     perimeter. Check the remaining area and inspect the source curves.
 
+13. [Cut through a blind floor](fixtures/kernel/step-cut.drawings.json)
+    at 4 mm. Raise the plane to 10 mm to see the bore without the
+    foot of the boss. On the [saddle](fixtures/kernel/saddle-cut.drawings.json)
+    the two hatched regions meet at one point. Each covers 20 mm².
+
 Start on a specific model or compile a fresh output directory directly.
 
 ```sh

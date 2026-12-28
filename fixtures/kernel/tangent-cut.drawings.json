@@ -1,0 +1,182 @@
+{
+  "schema": "vectie.moonmold.drawing-plan.v6",
+  "number": "MM-TANGENT",
+  "revision": "A",
+  "scene": {
+    "schema": "vectie.moonmold.native-scene.v3",
+    "units": "mm",
+    "coordinate_frame": "z-up-right-handed",
+    "objects": [
+      {
+        "id": "panel",
+        "material": "steel",
+        "rgb": 6535866,
+        "presentation_only": false,
+        "shape": [
+          "Feature",
+          "tangent",
+          [
+            "SplinePad",
+            {
+              "u": {
+                "degree": 3,
+                "knots": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  1,
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "v": {
+                "degree": 1,
+                "knots": [
+                  0,
+                  0,
+                  1,
+                  1
+                ]
+              },
+              "net": [
+                [
+                  {
+                    "point": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 1
+                    },
+                    "weight": 1
+                  },
+                  {
+                    "point": {
+                      "x": 0,
+                      "y": 8,
+                      "z": 1
+                    },
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "point": {
+                      "x": 3.3333333333333335,
+                      "y": 0,
+                      "z": 3
+                    },
+                    "weight": 1
+                  },
+                  {
+                    "point": {
+                      "x": 3.3333333333333335,
+                      "y": 8,
+                      "z": 3
+                    },
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "point": {
+                      "x": 6.666666666666667,
+                      "y": 0,
+                      "z": 1
+                    },
+                    "weight": 1
+                  },
+                  {
+                    "point": {
+                      "x": 6.666666666666667,
+                      "y": 8,
+                      "z": 1
+                    },
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "point": {
+                      "x": 10,
+                      "y": 0,
+                      "z": 3
+                    },
+                    "weight": 1
+                  },
+                  {
+                    "point": {
+                      "x": 10,
+                      "y": 8,
+                      "z": 3
+                    },
+                    "weight": 1
+                  }
+                ]
+              ]
+            }
+          ]
+        ]
+      },
+      {
+        "id": "rail",
+        "material": "steel",
+        "rgb": 6535866,
+        "presentation_only": false,
+        "shape": [
+          "Move",
+          {
+            "x": -4,
+            "y": 6.131,
+            "z": -2
+          },
+          [
+            "Feature",
+            "rail",
+            [
+              "Box",
+              20,
+              1,
+              1
+            ]
+          ]
+        ]
+      }
+    ],
+    "views": [
+      {
+        "name": "render",
+        "width": 800,
+        "height": 560,
+        "eye": {
+          "x": 1.2,
+          "y": -1.5,
+          "z": 0.9
+        },
+        "up": {
+          "x": 0,
+          "y": 0,
+          "z": 1
+        },
+        "hide": []
+      }
+    ]
+  },
+  "details": [],
+  "section_normal": {
+    "x": 0,
+    "y": 0,
+    "z": 1
+  },
+  "section_offset_mm": 1.5,
+  "section_method": "boundary",
+  "tolerances": [
+    {
+      "object": "rail",
+      "dimension": "X",
+      "lower_mm": -0.15,
+      "upper_mm": 0.15
+    }
+  ],
+  "visibility": "mesh"
+}

@@ -2,6 +2,14 @@
 
 ## Native runtime
 
+- [Cuts through a floor or saddle](FREEFORM_TO_DELIVERY.md#cut-through-a-floor-or-saddle)
+  use the closed solid. Nudging the plane changes the answer at a
+  blind floor or the base of a boss. Classify the whole edge and
+  compare both face uses. At an isolated saddle, fix all successors
+  before walking loops. Stopping on the first return to the start
+  point can join opposite material sectors. Keep the stationary-line
+  example for strict failure and per-part sampled recovery.
+
 - [Boundary sections](FREEFORM_TO_DELIVERY.md#section-a-trimmed-solid)
   use signed areas about the positive cutting normal. Paper Y is
   inverted, so an ascending hatch in the drawing uses the model axis

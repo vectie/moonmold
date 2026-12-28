@@ -1163,4 +1163,56 @@ async fn main {
     fail("Missing freeform section lineage")
   }
   println("boundary section area and lineage passed")
+  let floor = dir + "/step-cut"
+  run("moonmold-native-cad", [
+    "drawings", "fixtures/kernel/step-cut.drawings.json", floor,
+  ])
+  guard @json.parse(@fs.read_text(floor + "/drawings.json"))
+    is {
+      "construction_release": false,
+      "sections": { "policy": "boundary", "sampled_parts": 0, .. },
+      "parts": [
+        {
+          "section": {
+            "method": "boundary",
+            "loops": [{ "edges": Array(perimeter), .. }],
+            "area_mm2": Number(full, ..),
+            ..
+          },
+          ..
+        },
+      ],
+      ..
+    } &&
+    (full - 1200).abs() < 1.0e-8 &&
+    perimeter.length() == 4 &&
+    perimeter.all(e => {
+      e is { "sources": [String(face)], .. } && face.has_prefix("stock/")
+    }) else {
+    fail("Blind floor introduces an interior seam")
+  }
+  let saddle = dir + "/saddle-cut"
+  run("moonmold-native-cad", [
+    "drawings", "fixtures/kernel/saddle-cut.drawings.json", saddle,
+  ])
+  guard @json.parse(@fs.read_text(saddle + "/drawings.json"))
+    is {
+      "construction_release": false,
+      "visibility": { "policy": "boundary", "sampled_views": 0, .. },
+      "sections": { "policy": "boundary", "sampled_parts": 0, .. },
+      "parts": [
+        { "section": { "method": "boundary", "loops": Array(regions), .. }, .. },
+        { "section": { "method": "boundary", "intersects": false, .. }, .. },
+      ],
+      ..
+    } &&
+    regions.length() == 2 &&
+    regions.all(w => {
+      w is { "signed_area_mm2": Number(a, ..), "edges": Array(edges), .. } &&
+      (a - 20).abs() < 1.0e-8 &&
+      edges.filter(e => e is { "sources": ["saddle/top"], .. }).length() == 2
+    }) else {
+    fail("Wrong material sector at saddle")
+  }
+  println("blind floor and saddle sectors passed")
 }

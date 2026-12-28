@@ -505,7 +505,7 @@ the closed hole and its previous area.
 - **Automatic** starts with the trimmed solid for each part. The
   panel lists any parts that needed the display mesh.
 - **Boundary only** requires closed section curves or a resolved
-  miss. A coincident face can prevent a result. Move the plane or
+  miss. An unresolved tangent can prevent a result. Move the plane or
   select **Automatic**. A failed preview preserves the applied set.
 - **Display mesh** keeps the sampled cut used by plans v1–v5. Mesh
   sections omit boundary loops and area. Existing plans keep this
@@ -515,6 +515,25 @@ In the [report](FREEFORM_TO_DELIVERY.md#section-a-trimmed-solid)
 look under `parts[].section` for the method, model-space curves,
 source faces and signed areas. The area is in the cutting plane.
 The vector sheets draw curved outlines with short straight strokes.
+
+### Cut exactly on a face or through a saddle
+
+Open the [stepped bracket](../../fixtures/kernel/step-cut.drawings.json)
+on sheet 2. Keep **Boundary only**. At 4 mm the plane lies on the
+blind floor. The entire rectangle contains material. Preview 4.01 mm
+to open the bore. At 10 mm the bore is still open and the boss meets
+the stock without an internal outline. At 10.01 mm only the 6 × 6 mm
+boss remains. A single point or line of contact adds no area.
+
+On the [saddle](../../fixtures/kernel/saddle-cut.drawings.json) the
+plane at 2 mm crosses four branches at the centre. Sheet 2 shows two
+separately hatched rectangles. The rail misses the plane.
+
+For a failure case, open the [stationary line](../../fixtures/kernel/tangent-cut.drawings.json).
+Set **Section method** to **Boundary only** and the offset to 2 mm.
+The whole centre line has zero slope. The preview fails and the
+applied plan remains available. Choose **Automatic** to see the
+sampled panel, or move the plane to 1.5 mm for a regular cut.
 
 ### Inspect hidden lines
 
@@ -642,8 +661,8 @@ parts in boundary mode. Three have a common roof whose retained width
 can be checked directly from the two surface equations.
 
 The [section check](../../scripts/verify_sections.mbtx) integrates
-the crown at ten cutting planes independently of the geometry kernel.
-It also checks the hatch segments in the exported assembly SVG.
+the crown at twelve cutting planes independently of the geometry kernel.
+It checks hatch segments at the base, inside the part and on the roof rim.
 
 The package includes the three executables and their digests. The verifier
 checks the checkout, compiles both building fixtures, the Gordon crown,

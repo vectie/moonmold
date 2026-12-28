@@ -310,19 +310,33 @@ test "a legacy drawing can preview boundary sections independently of its views"
   )
   revision(d, "action=apply")
   let accepted = book.current.source
+  revision(d, args + "&offset=0&section_method=boundary")
+  assert_true(d.page(None).contains("Boundary sections 2/2"))
+  revision(d, "action=discard")
+  assert_eq(book.current.source, accepted)
+  revision(d, "action=undo")
+  assert_eq(book.current.source, raw)
+}
+
+///|
+test "a stationary line names the sampled part only in automatic mode" {
+  let raw = read_source(
+    @fs.read_file_to_string("fixtures/kernel/tangent-cut.drawings.json"),
+  )
+  let d = Desk::open(raw)
+  guard d.book is Some(book) else { fail("Expected a drawing") }
+  let args = "action=preview&number=MM-TANGENT&revision=B&position=fixed&detail=keep&nx=0&ny=0&nz=1&offset=2&visibility=mesh&section_method="
   let refused = try {
-    revision(d, args + "&offset=0&section_method=boundary")
+    revision(d, args + "boundary")
     false
   } catch {
     _ => true
   }
   assert_true(refused && book.draft is None)
-  revision(d, args + "&offset=0&section_method=auto")
+  revision(d, args + "auto")
   assert_true(d.page(None).contains("Sampled sections · panel"))
   revision(d, "action=language")
   assert_true(d.page(None).contains("采样剖面 · panel"))
   revision(d, "action=discard")
-  assert_eq(book.current.source, accepted)
-  revision(d, "action=undo")
   assert_eq(book.current.source, raw)
 }

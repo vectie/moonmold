@@ -371,7 +371,7 @@ stated geometry and operation.
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
-| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening) and [section a trimmed solid](#section-a-trimmed-solid). | Resolve coincident cutting faces, singular branches and extended contact between contours and trim wires. Check near-coincident silhouettes independently. Full geometric tolerancing remains open. |
+| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [section a trimmed solid](#section-a-trimmed-solid) and [cut through a floor or saddle](#cut-through-a-floor-or-saddle). | Resolve stationary lines, higher-order branches and extended contact between contours and trim wires. Check near-coincident silhouettes independently. Full geometric tolerancing remains open. |
 
 ## Priorities after the v37 pass
 
@@ -5476,10 +5476,10 @@ The [independent check](../../scripts/verify_sections.mbtx) inverts
 the rational X coordinate. At each X, solve the quadratic in Y for
 the roof above the plane, clip against the base and remove both bore
 chords. Integrate these widths with the tilt factor for the plane.
-Over seven horizontal and three inclined cuts, the largest difference
+Over nine horizontal and three inclined cuts, the largest difference
 from 1,048,576 midpoint samples was under 4.7 × 10⁻⁸ mm². This is
 a comparison at those positions. It gives no global error bound.
-At Z = 1 mm, the assembly SVG contained 139 hatch strokes. Of their
+At Z = 0, 1 and 2 mm, each assembly SVG contained 139 hatch strokes. Of their
 endpoints, 34 landed on the larger hole and 18 on the smaller one.
 No stroke entered either hole beyond the SVG rounding allowance.
 
@@ -5487,10 +5487,64 @@ Both workbench revisions replayed byte for byte from the downloaded
 plans. Six previous plans (boundary, ring, port, fold, oblique and
 limits) reproduced their earlier packages unchanged. On a separate
 run, all 17 part cuts across 13 plans resolved from the boundary.
-Those counts measure coverage. A cut coincident with a planar face,
-a tangential contact or an ambiguous branch can still require moving
-the plane or using the sampled fallback. A fitted intersection
-remains a numerical curve. Every drawing remains a review copy.
+Those counts measure coverage. A fitted intersection remains a
+numerical curve. Every drawing remains a review copy.
+
+### Cut through a floor or saddle
+
+The section contains the two-dimensional material shared by the
+plane and the closed solid. A face on the plane counts. An isolated
+point or line contributes no area. Use this convention at the
+specified offset. A small displacement would open the blind hole
+in one direction and remove most of the stock in the other.
+
+1. **Classify the material.** Bound each edge along the normal,
+   including internal extrema. Use support bounds for a sphere,
+   torus or spline with possible interior extrema. At a shared
+   [edge in the plane](../../cad/brep/section_sides.mbt), retain
+   one directed curve when both incident faces put material on
+   the same side. Opposing directions remove an internal seam or
+   a contact line. A coincident face supplies the retained source.
+2. **Separate crossing branches.** Pull the plane equation back
+   onto the weighted poles. The [sheet solver](../../cad/brep/saddle.mbt)
+   uses derivative bounds and four exits to isolate an ordinary
+   saddle. At the junction, follow the first outgoing tangent
+   clockwise from the reversed incoming tangent, viewed along
+   the negative normal. Decide every successor before walking the
+   loops so starting at the saddle gives the same two sectors.
+   Solid Boolean operations retain their own manifold checks.
+3. **Check both sides of the transition.** The [bracket](../../fixtures/kernel/step-cut.drawings.json)
+   has 40 × 30 × 10 mm stock, a 6 mm radius blind bore and a
+   6 × 6 mm boss. [Kernel tests](../../cad/brep/plane_section_wbtest.mbt)
+   repeat the cuts after rotation and translation and with both
+   signs of the normal. They also cover a weighted sloping face,
+   a crease and a bore tangent to the plane.
+
+| Height in mm | Material boundary | Area in mm² |
+| --- | --- | ---: |
+| 0 through 4 | Stock, including the floor at 4 | 1200 |
+| Above 4 through 10 | Stock minus the bore, no line around the boss | 1086.902664 |
+| Above 10 through 14 | Boss | 36 |
+| Outside the part | Empty | 0 |
+
+4. **Replay the drawings.** On the [saddle](../../fixtures/kernel/saddle-cut.drawings.json)
+   the roof height in millimetres is `2 − 4(u − ½)(v − ½)`.
+   At Z = 2 mm two opposite 5 × 4 mm rectangles share one point.
+   Each has two roof edges. The rail misses. The native package
+   verifier checks the sources, both areas and the absence of
+   sampled views and sections. Downloading the bracket at 4 and
+   10 mm and the saddle at 2 mm and rebuilding each downloaded plan
+   reproduced every file. Undo restored the original bracket ZIP
+   byte for byte.
+
+An unresolved branch still needs an explicit decision. On the
+[cubic profile](../../fixtures/kernel/tangent-cut.drawings.json)
+`z = 2 + (2u − 1)³`, every point of the line u = ½ is stationary
+at Z = 2. Boundary-only preview refuses it. Automatic names the
+sampled panel and keeps the rail's resolved miss. At Z = 1.5 mm
+the boundary returns 71.748021 mm². Higher-order junctions,
+coincidence over part of a trim and changes of side along an
+aligned edge remain outside this checked set.
 
 ### First contact inside a hollow handle
 

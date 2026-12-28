@@ -118,6 +118,8 @@ async fn main {
       (4, 0, 0),
       (4.7, 0, 0),
       (5, 0, 0),
+      (0, 0, 0),
+      (2, 0, 0),
       (1.07, 0.09, 0.12),
       (3.75, -0.17, 0.13),
       (11.4, -1, -1),
@@ -153,7 +155,8 @@ async fn main {
       } else {
       fail("Missing section result at " + path)
     }
-    if d == 1 && a == 0 && b == 0 {
+    if (d == 0 || d == 1 || d == 2) && a == 0 && b == 0 {
+      guard loops.length() == 3 else { fail("Missing drilled outline") }
       check_hatch(@fs.read_text(path + "/sheet-2.svg"))
     }
     let reference = area(d, a, b, 1048576)

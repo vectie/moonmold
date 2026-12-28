@@ -42,6 +42,8 @@ moon run --target native cmd/workbench
 15. 打开[双孔曲顶](fixtures/kernel/port.drawings.json)，第 2 页主视图的顶部轮廓在直径 2 毫米的孔处断开。后方的小孔截断了第 1 页的斜向轮廓。可按[核对方法](docs/project/FREEFORM_TO_DELIVERY.md#clip-a-fold-at-an-opening)检查两个孔缘的交点。
 16. 打开[双孔曲顶剖面](fixtures/kernel/section.drawings.json)，在第 2 页把共用平面的偏移从 2.5 改到 3 毫米。小孔向外缘敞开，剖面面积从 58.266 降为 43.644 平方毫米。新图纸默认从实体边界计算剖面，自动模式会列出需要采样的零件。
 
+17. 打开[盲孔和凸台](fixtures/kernel/step-cut.drawings.json)，在第 2 页查看 4 毫米处的孔底。偏移改为 10 毫米后，剖面保留圆孔，凸台根部没有内部接缝。再看[鞍面剖切](fixtures/kernel/saddle-cut.drawings.json)，两个各占 20 平方毫米的区域只在中心点相接。
+
 打开已有文件或批量构建两个示例时，分别运行下面的命令。构建输出目录必须尚不存在。
 
 ```sh

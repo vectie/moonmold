@@ -110,28 +110,51 @@ fn section_loops(
   edges : Array[SectionEdge],
   n : Vec,
 ) -> Array[SectionLoop] raise {
-  let loops = []
-  let mut sum = 0.0
-  while edges.pop() is Some(seed) {
-    let wire = [seed]
-    let start = seed.curve.at(0)
-    let mut end = seed.curve.at(1)
-    let mut area = seed.curve.section_area(start, n)
-    while !near(end, start) {
-      let mut next = -1
-      for i, e in edges {
-        if near(end, e.curve.at(0)) {
-          guard next < 0 else { fail("Branching plane section") }
-          next = i
-        }
+  // At a saddle two material sectors meet in one point. Pair every
+  // incoming edge with the first departure clockwise from its reverse
+  // before walking any loop. This also resolves a seed at the saddle.
+  let next = edges.map(e => {
+    let tip = e.curve.at(1)
+    let back = e.curve.derivative(1).unit().scale(-1)
+    let mut best = 10.0
+    let mut selected = -1
+    for i, candidate in edges {
+      if !near(tip, candidate.curve.at(0)) {
+        continue
       }
-      guard next >= 0 else { fail("Open plane section") }
-      let e = edges[next]
-      ignore(edges.remove(next))
+      let forward = candidate.curve.derivative(0).unit()
+      let a = @math.atan2(forward.cross(back).dot(n), forward.dot(back))
+      let turn = if a < 0 { a + 2 * @math.PI } else { a }
+      guard a.abs() > 1.0e-10 && (turn - best).abs() > 1.0e-10 else {
+        fail("Ambiguous plane section junction")
+      }
+      if turn < best {
+        best = turn
+        selected = i
+      }
+    }
+    guard selected >= 0 else { fail("Open plane section") }
+    selected
+  })
+  let loops = []
+  let used = Array::make(edges.length(), false)
+  let mut sum = 0.0
+  for seed = edges.length() - 1; seed >= 0; seed = seed - 1 {
+    if used[seed] {
+      continue
+    }
+    let start = edges[seed].curve.at(0)
+    let wire = []
+    let mut area = 0.0
+    let mut index = seed
+    while !used[index] {
+      used[index] = true
+      let e = edges[index]
       wire.push(e)
       area += e.curve.section_area(start, n)
-      end = e.curve.at(1)
+      index = next[index]
     }
+    guard index == seed else { fail("Inconsistent plane section junction") }
     guard area.is_finite() && area.abs() > EPS * EPS else {
       fail("Collapsed plane section")
     }
@@ -182,7 +205,17 @@ pub fn Body::section(
     loops: [corners.mapi((i, p) => Line(p, corners[(i + 1) % 4]))],
   }
   let cutter = patch.domain()
-  let events = body.edges.map(e => {
+  let bounds = body.edges.map(e => e.curve.cut_range(o, n))
+  let sides = body.faces.map(f => body.cut_side(f, bounds, o, n))
+  let edges : Array[SectionEdge] = []
+  let aligned = bounds.map(range => range.0 >= -EPS / 8 && range.1 <= EPS / 8)
+  let events = body.edges.mapi((i, e) => {
+    if aligned[i] {
+      if body.cut_edge(e, sides, n) is Some(edge) {
+        edges.push(edge)
+      }
+      return [e.curve.at(0), e.curve.at(1)]
+    }
     let pts = e.curve.pierce(plane).map(t => e.curve.at(t))
     for t in [0.0, 1] {
       let p = e.curve.at(t)
@@ -192,12 +225,16 @@ pub fn Body::section(
     }
     pts
   })
-  let edges : Array[SectionEdge] = []
   for i, f in body.faces {
+    guard sides[i] is Crossing else { continue }
+    let rim = []
     let face = body.patch(f)
     let pts = []
     for w in f.loops {
       for u in w {
+        if aligned[u.edge] {
+          rim.push(body.edges[u.edge].curve)
+        }
         for p in events[u.edge] {
           if !pts.any(q => near(p, q)) {
             pts.push(p)
@@ -205,14 +242,28 @@ pub fn Body::section(
         }
       }
     }
-    if f.surface is Plane(p, m) && n.cross(m).length() < 1.0e-11 {
-      guard !plane.on(p) else { fail("Coincident section face") }
-      continue
-    }
     let pair : Pair = { a: face.domain(), b: cutter, events: pts, }
-    for c in pair.sections() {
+    let profiles = match f.surface {
+      // Pull the plane equation back onto this very spline basis.
+      // Its scalar numerator shares the chart, so the sheet solver
+      // can isolate saddles. Solid Booleans keep their own policy.
+      Spline(net) =>
+        pair.clip_traces(SectionField::new(net, plane, common=true), None)
+      _ => pair.sections()
+    }
+    for c in profiles {
       let t = pair.station(c)
       let p = c.at(t)
+      // A crossing face can contain an entire cut edge as well as
+      // independent interior sections. Its shared edge was settled
+      // once from both uses before tracing the interior.
+      if rim.any(edge => {
+          edge.parameter(p) is Some(_) &&
+          edge.parameter(c.at(0)) is Some(_) &&
+          edge.parameter(c.at(1)) is Some(_)
+        }) {
+        continue
+      }
       let tangent = n.cross(face.outward(p))
       let dir = c.derivative(t)
       guard tangent.length() > 1.0e-11 &&
