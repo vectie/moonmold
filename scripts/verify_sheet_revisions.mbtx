@@ -1,0 +1,274 @@
+----
+import {
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/async@0.22.11/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/math",
+}
+----
+
+///|
+// Build a panel from its dimensions independently of the kernel.
+// Restrict one quadrant of the vent and one side of the drain
+// with the blossom at (a,a), (a,b), (b,b) and linear interpolation.
+fn panel(thickness : Double, split : Bool) -> Json {
+  fn pole(x : Double, y : Double, w : Double) -> Json {
+    { "point": { "x": x, "y": y, "z": 0 }, "weight": w }
+  }
+  fn line(x : Double, y : Double, u : Double, v : Double) -> Json {
+    {
+      "basis": { "degree": 1, "knots": [0, 0, 1, 1] },
+      "poles": [pole(x, y, 1), pole(u, v, 1)],
+    }
+  }
+  let vent = []
+  let drain = []
+  let stops = if split { [0.0, 0.27, 0.68, 1] } else { [0.0, 1] }
+  let arc = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)]
+  let corners = [(0.58, 0.33), (0.8, 0.4), (0.76, 0.7), (0.6, 0.62)]
+  for i, (x, y) in arc {
+    let j = (i + 1) % 4
+    let (u, v) = arc[j]
+    fn control(a : Double, b : Double) -> Json {
+      let l = (1.0 - a) * (1.0 - b)
+      let m = (a + b - 2 * a * b) * 0.5.sqrt()
+      let r = a * b
+      let w = l + m + r
+      pole(
+        0.31 + 0.11 * (x * (l + m) + u * (m + r)) / w,
+        0.5 + 0.11 * (y * (l + m) + v * (m + r)) / w,
+        w,
+      )
+    }
+    let (p, q) = corners[i]
+    let (s, t) = corners[j]
+    let ts = if i == 0 { stops } else { [0.0, 1] }
+    for k in 1..<ts.length() {
+      let a = ts[k - 1]
+      let b = ts[k]
+      let piece : Json = {
+        "basis": { "degree": 2, "knots": [0, 0, 0, 1, 1, 1] },
+        "poles": [control(a, a), control(a, b), control(b, b)],
+      }
+      vent.push(piece)
+      drain.push(
+        line(p + a * (s - p), q + a * (t - q), p + b * (s - p), q + b * (t - q)),
+      )
+    }
+  }
+  let sheet : Json = ["Extrude", line(0, 0, 0, 8), { "x": 10, "y": 0, "z": 0 }]
+  let bound : Json = [
+    "Bound",
+    sheet,
+    [
+      { "name": "vent", "outer": false, "edges": vent },
+      { "name": "drain", "outer": false, "edges": drain },
+    ],
+  ]
+  {
+    "schema": "vectie.moonmold.native-scene.v3",
+    "units": "mm",
+    "coordinate_frame": "z-up-right-handed",
+    "objects": [
+      {
+        "id": "part0",
+        "material": "unspecified",
+        "rgb": 7972269,
+        "presentation_only": false,
+        "shape": [
+          "Feature",
+          "panel",
+          ["Freeform", ["SheetSkin", bound, thickness, 0.001]],
+        ],
+      },
+    ],
+    "views": [
+      {
+        "name": "iso",
+        "width": 960,
+        "height": 720,
+        "eye": { "x": 1, "y": -1, "z": 1 },
+        "up": { "x": 0, "y": 0, "z": 1 },
+        "hide": [],
+      },
+    ],
+  }
+}
+
+///|
+// Preserve every trim of the imported skin. Only the two caps
+// change coordinates. At (1,1) the quadratic coefficient of F is 1/4.
+fn warp(scene : Json, h : Double) -> Unit raise {
+  guard scene is { "objects": [{ "shape": Array(form), .. }], .. } &&
+    form[1] is Array(faces) else {
+    fail("Missing imported sheet")
+  }
+  let mut count = 0
+  for face in faces {
+    guard face is { "surface": ["Spline", Object(s)], "loops": [_, _, _], .. } &&
+      s.get("net")
+      is Some([[{ "point": { "z": Number(z, ..), .. }, .. }, _], _]) else {
+      continue
+    }
+    let basis : Json = { "degree": 2, "knots": [0, 0, 0, 1, 1, 1] }
+    s["u"] = basis
+    s["v"] = basis
+    s["net"] = Json(
+      Array::makei(3, i => {
+        Array::makei(3, j => {
+          let f = if i == 1 && j == 1 { 0.25 } else { 0.0 }
+          let p : Json = {
+            "point": {
+              "x": 10.0 * (i.to_double() / 2 + h * f),
+              "y": 8.0 * (j.to_double() / 2 - 0.4 * f),
+              "z": z,
+            },
+            "weight": 1,
+          }
+          p
+        })
+      }),
+    )
+    count += 1
+  }
+  guard count == 2 else { fail("Expected two caps") }
+  form[1] = Json(faces.rev())
+}
+
+///|
+async fn main {
+  guard @env.args() is [_, exe, dir] else {
+    fail("verify_sheet_revisions NATIVE_CAD NEW_DIRECTORY")
+  }
+  guard !@fs.exists(dir) else { fail("Choose a new result directory") }
+  @fs.mkdir(dir)
+  async fn run(args : Array[String]) -> Unit {
+    guard @process.run(exe, args) == 0 else { fail(args.join(" ")) }
+  }
+  async fn volume(path : String, expected : Double) -> Unit {
+    guard @json.parse(@fs.read_file(path).text())
+      is { "objects": [{ "volume_mm3": Number(x, ..), .. }], .. } &&
+      (x - expected).abs() < 1.0e-8 else {
+      fail("Incorrect volume in " + path)
+    }
+  }
+  let vent = @math.PI * 0.11 * 0.11
+  let drain = 0.0568
+  for i, h in [0.6, -0.7, 0.25, 0.39, 0.53, 0.67, 0.81, 0.95, 1.09] {
+    let base = dir + "/" + i.to_string()
+    let d = (9.0 + 1.5 * i.to_double()) / 10
+    let slab = 80.0 * d
+    let source = base + ".json"
+    @fs.write_file(source, panel(d, false).stringify())
+    @fs.write_file(base + "-split.json", panel(d, true).stringify())
+    run(["exchange", base + "-split.json", base + "-split"])
+    run(["import-step", base + "-split/model.step", base + "-copy"])
+    let copy = @json.parse(
+      @fs.read_file(base + "-copy/model.scene.json").text(),
+    )
+    warp(copy, h)
+    @fs.write_file(base + "-warped.json", copy.stringify())
+    run(["exchange", base + "-warped.json", base + "-warped"])
+    volume(base + "-warped/exchange.json", slab * (1 - vent - drain))
+    let step = base + "-warped/model.step"
+    run(["recover-sheet", source, step, base + ".map"])
+    guard @json.parse(@fs.read_file(base + ".map").text())
+      is {
+        "schema": "moonmold.sheet-recovery.v2",
+        "source_count": 14,
+        "step_count": 18,
+        "faces": Array(rows),
+        ..
+      } &&
+      rows.length() == 18 else {
+      fail("Missing sheet overlaps")
+    }
+    for
+      (first, second, area) in [
+        ("vent", "drain", drain),
+        ("drain", "vent", vent),
+      ] {
+      let p = base + "-" + first
+      run(["restore-sheet", source, step, first, p + ".json"])
+      run(["exchange", p + ".json", p])
+      volume(p + "/exchange.json", slab * (1 - area))
+      run([
+        "restore-sheet",
+        p + ".json",
+        p + "/model.step",
+        second,
+        p + "-filled.json",
+      ])
+      run(["exchange", p + "-filled.json", p + "-filled"])
+      run(["import-step", p + "-filled/model.step", p + "-back"])
+      volume(p + "-back/scene-manifest.json", slab)
+    }
+    println(base + " matched 18 overlaps and restored both orders")
+  }
+  // Carry each saved plan forward. A detail belongs to one named
+  // opening. When that opening closes, explicitly rebind or remove it.
+  let mut plan : Json = {
+    "schema": "vectie.moonmold.drawing-plan.v1",
+    "number": "MM-CHART",
+    "section_fraction": 0.5,
+  }
+  for
+    (rev, model, detail, expected) in [
+      ("A", "0", "drain", 72.0 * (1 - vent - drain)),
+      ("B", "4-vent", "drain", 120.0 * (1 - drain)),
+      ("C", "8-vent", "drain", 168.0 * (1 - drain)),
+      ("D", "8-drain", "vent", 168.0 * (1 - vent)),
+      ("E", "8-drain-filled", "", 168.0),
+    ] {
+    let path = dir + "/" + rev
+    guard plan is Object(fields) else { fail("Missing plan") }
+    fields["scene"] = @json.parse(
+      @fs.read_file(dir + "/" + model + ".json").text(),
+    )
+    fields["revision"] = Json(rev)
+    fields["details"] = if detail == "" {
+      []
+    } else {
+      let owner = "panel/loop/" + detail + "/0"
+      [
+        {
+          "object": "part0",
+          "reference": {
+            "occurrence": "part",
+            "kind": "Face",
+            "owners": [[owner]],
+            "seams": [],
+          },
+        },
+      ]
+    }
+    @fs.write_file(path + ".json", plan.stringify())
+    run(["drawings", path + ".json", path])
+    guard @json.parse(@fs.read_file(path + "/drawings.json").text())
+      is {
+        "pages": [_, _],
+        "parts": [{ "section_y_mm": 4, .. }],
+        "bom": [{ "quantity": 1, "unit_mm3": Number(volume, ..), .. }],
+        "construction_release": false,
+        ..
+      } &&
+      (volume - expected).abs() < 1.0e-8 else {
+      fail("Incorrect drawing " + rev)
+    }
+    let saved = path + "/drawing-plan.json"
+    run(["drawings", saved, path + "-replay"])
+    for
+      name in [
+        "drawings.json", "review.pdf", "sheet-1.svg", "sheet-2.svg", "sheet-1.dxf",
+        "sheet-2.dxf",
+      ] {
+      guard @fs.read_file(path + "/" + name).text() ==
+        @fs.read_file(path + "-replay/" + name).text() else {
+        fail("Replay changed " + name)
+      }
+    }
+    plan = @json.parse(@fs.read_file(saved).text())
+    println("Reopened drawing revision " + rev)
+  }
+}

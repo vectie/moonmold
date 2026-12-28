@@ -143,7 +143,7 @@ fn recovered_boundary(
   if found is Some(path) {
     [path]
   } else {
-    fitted_pullback(s, c)
+    fitted_pullback(s, c).map(piece => piece.1)
   }
 }
 

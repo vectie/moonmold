@@ -190,3 +190,36 @@ pub fn Curve::sheet_pcurve(c : Curve, s : @nurbs.Surface) -> @nurbs.Curve? {
     _ => None
   }
 }
+
+///|
+/// Return a derived UV representation for exchange. When direct
+/// inversion fails, preserve the spatial edge's knot times across
+/// adaptive subdivision and verify the joined curve on the support.
+pub fn Curve::exchange_pcurve(c : Curve, s : @nurbs.Surface) -> @nurbs.Curve? {
+  if c.sheet_pcurve(s) is Some(path) {
+    return Some(path)
+  }
+  guard c is (Rational(_, _, _) | Line(_, _) | Bezier(_, _, _, _)) else {
+    return None
+  }
+  try {
+    let knots = Array::make(4, 0.0)
+    let poles = []
+    for (end, path) in fitted_pullback(s, c) {
+      if poles.is_empty() {
+        poles.push(path.poles[0])
+      }
+      poles.append(path.poles[1:].to_owned())
+      knots.append(Array::make(3, end))
+    }
+    knots.push(1)
+    let uv = @nurbs.curve(@nurbs.basis(3, knots), poles)
+    if c.matches_pcurve(s, uv) {
+      Some(uv)
+    } else {
+      None
+    }
+  } catch {
+    _ => None
+  }
+}

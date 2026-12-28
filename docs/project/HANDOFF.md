@@ -2,6 +2,20 @@
 
 ## Exact geometry
 
+- A writer can [change both surface coordinates](FREEFORM_TO_DELIVERY.md#changing-both-surface-coordinates)
+  while retaining every 3D edge. Interpolation only proposes a map.
+  Verify orientation, the complete composed patch and each directed
+  trim. A redundant knot removed by continuation and the final fit
+  must share a single distance budget.
+- A valid STEP solid in another reader can acquire a UV fit that
+  exceeds our import tolerance when written back. For an edge with
+  no exact inverse, retain the original time at every cubic split.
+  Joining adaptive pieces at equal times can move a wall in the
+  receiving program. Keep the spatial curve authoritative and run
+  [the nine-size replay](../../scripts/verify_sheet_revisions.mbtx).
+  When a picked opening closes, a drawing needs a new detail pick
+  or explicit removal of that detail.
+
 - [Linked editing](FREEFORM_TO_DELIVERY.md#edit-guides-and-configurations-in-the-workbench)
   has three distinct values. Keep the table for future edits, the
   active authored scene for exchange with dependencies and the

@@ -110,12 +110,20 @@ fn refitted_path(a : @nurbs.Curve, b : @nurbs.Curve) -> Bool raise {
 ///|
 // Neither writer retained the original parameter curve. Interpolate
 // in this face's own chart and check the lifted cubic against the
-// complete spatial span. Keep the resulting intervals local to the
-// envelope calculation. They must never become authored trim edges.
-fn fitted_pullback(s : @nurbs.Surface, c : Curve) -> Array[@nurbs.Curve] raise {
+// complete spatial span. Retain the station on each original path
+// for exchange. The fitted curves never become authored trim edges.
+fn fitted_pullback(
+  s : @nurbs.Surface,
+  c : Curve,
+) -> Array[(Double, @nurbs.Curve)] raise {
   let parts = []
   let cubic = @nurbs.bezier(3)
-  fn recover(span : @nurbs.Curve, depth : Int32) -> Unit raise {
+  fn recover(
+    span : @nurbs.Curve,
+    lo : Double,
+    hi : Double,
+    depth : Int32,
+  ) -> Unit raise {
     let samples = Array::makei(4, i => {
       let p = trim_coordinates(s, span.at(i.to_double() / 3).point)
       v(p.x, p.y, 1)
@@ -135,18 +143,19 @@ fn fitted_pullback(s : @nurbs.Surface, c : Curve) -> Array[@nurbs.Curve] raise {
       _ => false
     }
     if agrees {
-      parts.push(path)
+      parts.push((hi, path))
       return
     }
     guard depth > 0 else { fail("Cannot bound the fitted trim") }
     let (a, b) = span.split(0.5)
-    recover(a, depth - 1)
-    recover(b, depth - 1)
+    let mid = (lo + hi) / 2
+    recover(a, lo, mid, depth - 1)
+    recover(b, mid, hi, depth - 1)
   }
   for path in recovery_spans(c) {
     let basis = @nurbs.bezier(path.basis.degree)
-    for (_, _, row) in path.spans(0, 1) {
-      recover(@nurbs.curve(basis, row), 12)
+    for (a, b, row) in path.spans(0, 1) {
+      recover(@nurbs.curve(basis, row), a, b, 12)
     }
   }
   parts
@@ -157,7 +166,11 @@ fn fitted_pullback(s : @nurbs.Surface, c : Curve) -> Array[@nurbs.Curve] raise {
 // basis. The (k,l) coefficient of the denominator product collects
 // exactly the pairs (i,j) and (k-i,l-j). Bound their weighted mean
 // before dehomogenizing. No perimeter test can see an interior bump.
-fn bounded_net(a : @nurbs.Surface, b : @nurbs.Surface) -> Bool {
+fn bounded_net(
+  a : @nurbs.Surface,
+  b : @nurbs.Surface,
+  tolerance~ : Double = EPS,
+) -> Bool {
   let m = a.u.degree
   let n = a.v.degree
   fn factors(s : @nurbs.Surface) {
@@ -179,7 +192,7 @@ fn bounded_net(a : @nurbs.Surface, b : @nurbs.Surface) -> Bool {
           d = d.add(a.net[i][j].point.sub(b.net[k - i][l - j].point).scale(t))
         }
       }
-      guard w > 0 && w.is_finite() && d.length() <= EPS * w else {
+      guard w > 0 && w.is_finite() && d.length() <= tolerance * w else {
         return false
       }
     }
@@ -194,6 +207,7 @@ fn fitted_cell(
   a : @nurbs.Surface,
   b : @nurbs.Surface,
   depth : Int32,
+  tolerance : Double,
 ) -> Bool raise {
   guard a.net.length() == a.u.degree + 1 &&
     a.net[0].length() == a.v.degree + 1 &&
@@ -204,20 +218,24 @@ fn fitted_cell(
     return false
   }
   guard near(a.at(0.5, 0.5).point, b.at(0.5, 0.5).point) else { return false }
-  if bounded_net(a, b) {
+  if bounded_net(a, b, tolerance~) {
     return true
   }
   guard depth > 0 else { return false }
   let (l, r) = a.split(0.5)
   let (p, q) = b.split(0.5)
-  fitted_cell(l.transpose(), p.transpose(), depth - 1) &&
-  fitted_cell(r.transpose(), q.transpose(), depth - 1)
+  fitted_cell(l.transpose(), p.transpose(), depth - 1, tolerance) &&
+  fitted_cell(r.transpose(), q.transpose(), depth - 1, tolerance)
 }
 
 ///|
 // Aligning knots alone cannot reconcile independently fitted weights.
 // Compare every cell on the common partition of the two restrictions.
-fn fitted_patch(a : @nurbs.Surface, b : @nurbs.Surface) -> Bool raise {
+fn fitted_patch(
+  a : @nurbs.Surface,
+  b : @nurbs.Surface,
+  tolerance~ : Double = EPS,
+) -> Bool raise {
   guard a.u == b.u && a.v == b.v else { return false }
   let us = a.u.breaks()
   let vs = a.v.breaks()
@@ -225,7 +243,7 @@ fn fitted_patch(a : @nurbs.Surface, b : @nurbs.Surface) -> Bool raise {
     for j in 1..<vs.length() {
       let left = a.trim(us[i - 1], us[i], vs[j - 1], vs[j])
       let right = b.trim(us[i - 1], us[i], vs[j - 1], vs[j])
-      guard fitted_cell(left, right, 10) else { return false }
+      guard fitted_cell(left, right, 10, tolerance) else { return false }
     }
   }
   true

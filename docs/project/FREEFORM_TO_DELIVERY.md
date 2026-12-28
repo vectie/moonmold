@@ -110,26 +110,43 @@ Three other differences guide the ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations. [Periodic sheets](#moving-an-opening-across-a-periodic-seam) retain named openings through [changes of parameter speed](#recovering-an-opening-after-a-face-split), [different trimmed partitions](#changing-the-partition-on-both-sides) and [extensions outside the trim](#changing-the-support-beyond-the-trim). [Slanted crowns](#recovering-a-curved-trim-on-a-coupled-surface) match across four changed margins. [Refitted space curves](#recovering-independently-fitted-edges) keep their references through retiming and new vertices. [Two fitted STEP copies](#comparing-two-fitted-step-bodies) can recover references without an analytic trim on either side. | Recover a retained region across nonlinear changes of surface coordinates beyond separable projective maps. Reject any ambiguous owner or changed interior. |
+| 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations. [Periodic sheets](#moving-an-opening-across-a-periodic-seam) retain named openings through [changes of parameter speed](#recovering-an-opening-after-a-face-split), [different trimmed partitions](#changing-the-partition-on-both-sides) and [extensions outside the trim](#changing-the-support-beyond-the-trim). [Slanted crowns](#recovering-a-curved-trim-on-a-coupled-surface) match across four changed margins. [Refitted space curves](#recovering-independently-fitted-edges) keep their references through retiming and new vertices. [Two fitted STEP copies](#comparing-two-fitted-step-bodies) can recover references without an analytic trim on either side. [Two named openings](#changing-both-surface-coordinates) survive coupled changes of coordinates, wall splits and an independent STEP rewrite. | Match a retained region when an interior knot line becomes a curved path on the opposite support. Reject competing owners and changed interiors. |
 | 2 | Keep design intent editable. Both ends of a [transition between open sheets](#blend-independent-trim-edges) retain G2 when one trim moves. A [linked solid](#following-a-cut-on-a-solid) follows an opening and [recovers a split interval](#following-a-trim-through-a-split) through exchange and drawing updates. [A revised bend](#changing-the-bend-and-the-partition-together) can gain stations and change its weights in one edit. | Follow a changed trim across independently parameterized supports. Recover when original interpolation points also move or disappear, with explicit repair on competing matches. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane and [spline p-curves](#recovering-a-curved-trim-on-a-coupled-surface), repeated products and two independent readers are covered. | Preserve periodic seams, analytic p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
-| 5 | Deliver a revision without manual transcription. Tables, travel reports, flat patterns and dimensioned drawing packages run natively. | Reopen an exported plan after a second size change. Check any detail that loses its support. Add corner treatments, fit and thread tables, and editable drawing annotations with non-ASCII text. |
+| 5 | Deliver a revision without manual transcription. Tables, travel reports, flat patterns and dimensioned drawing packages run natively. [Five drawing revisions](#a-second-size-change-and-a-deleted-detail) cover two size changes and loss of a picked wall. | Repair a broken detail in the workbench. Add corner treatments, fit and thread tables, and editable drawing annotations with non-ASCII text. |
 
 These are independent acceptance cases. A successful sample does
 not close the broader category. The first three protect the model
 that every downstream exchange and drawing consumes.
 
+**Next product milestone.** Give a designer a single review of all
+sizes after a change. Run the [batch compiler](#v34-spatial-sketches-and-batch-compilation)
+on each affected row, show the first changed owner and the material
+difference, and open the failing geometry directly. Preserve the
+applied size until the user accepts a valid set of changes. Test the
+same edit through the workbench and AI. Use an adjacent thickness in
+place of the correct STEP copy as a negative control. The separate
+independent reader trial exercised nine such rejections.
+
+The port already lists browser controls for
+[configuration commands](https://github.com/bobzhang/solidcraft.mbt/blob/ca2ba91e57ea9e16237c374edf1b4f38e388f3f8/PARITY.md#L441-L454)
+and [variant inspection](https://github.com/bobzhang/solidcraft.mbt/blob/ca2ba91e57ea9e16237c374edf1b4f38e388f3f8/PARITY.md#L498-L530).
+Separately measure the share of edits with a correct
+result, an explicit refusal or an unexplained discrepancy. Count a
+silent change to a different hole as a failure even at equal volume.
+
 Start a comparison by changing one dimension. In the
 [small pocket](#closed-sections-between-independent-knot-spans)
 a wrong empty intersection lost the whole result. That failure
-comes before adding another construction command. The next check
-is whether a user's selected opening survives the same revision when
-there are two candidate loops and a change of coordinates. Keep
-both the old selection and a diagnosis if no unique match exists.
+comes before adding another construction command. [Two small pockets](#changing-both-surface-coordinates)
+now retain separate choices when the support speed and cutter depth
+change together. Next, split the selected loop during the edit. Keep
+the last applied selection, highlight both candidates and require an
+explicit choice before rebuilding dependants.
 
 Then make the result inspectable while editing. SolidCraft.mbt
-lists [variant comparison, control net checks and zebra analysis](https://github.com/bobzhang/solidcraft.mbt/blob/927a2c7d66e1cba9c787db80b0d489b7da8a7e2b/PARITY.md#L498-L530)
+lists [control net checks and zebra analysis](https://github.com/bobzhang/solidcraft.mbt/blob/ca2ba91e57ea9e16237c374edf1b4f38e388f3f8/PARITY.md#L498-L530)
 on the page. For MoonMold, show the failing size, the changed
 boundary and the residual on the affected seam together. Keep the
 last applied size labelled separately during a failed preview.
@@ -1198,7 +1215,105 @@ or interiors requested reference repair without a map.
 
 These are controlled perturbations of known shapes. The tests cover
 independently fitted representations with compatible surface coordinates.
-An arbitrary nonlinear map between two unknown charts remains open.
+The next case changes the coordinates themselves.
+
+### Changing both surface coordinates
+
+The same point on a panel can have different U and V coordinates in
+two STEP files. Recovering the wrong side of a cut changes material.
+Use the spatial boundary, the entire supporting patch and the identity
+of the opening together. Retain the original thickness recipe and the
+existing v1 and v2 reports.
+
+1. **Separate the coordinates from the shape.** Start with the
+   [tilted saddle](../../cad/brep/chart_transfer_wbtest.mbt)
+   `P=(10U,8V,2+UV)`. Set `F=u(1-u)v(1-v)`, `U=u+0.7F` and
+   `V=v-0.45F`. The perimeter stays fixed. Equal-parameter comparison
+   rejected this unchanged surface at `1c9baa3`.
+2. **Establish coverage.** [Propose a map](../../cad/brep/chart_transfer.mbt)
+   by projection on a biquadratic or bicubic grid. Try either direction.
+   The rational candidate uses the ratio of the two homogeneous
+   denominators raised to `1/(m+n)` for a target of degree `(m,n)`.
+   Pin corresponding sides, require the control hull inside the
+   square and check a consistent nonzero orientation throughout.
+   Substitute the map into all homogeneous Bernstein terms and bound
+   the difference over every aligned cell. Probes can reject a bad
+   fit. Only the full bound can accept it.
+3. **Retain real seams.** A continuation from the widest knot interval
+   can remove redundant subdivisions. It gets one quarter of the
+   10⁻⁷ mm tolerance for comparison against the original. The composed
+   fit gets the remainder. Otherwise pair the breaks on both opposite
+   rims and verify every rectangle. Test independent knot insertions,
+   a crease moving from parameter 0.38 to 0.62, a fold and a perturbation
+   that vanishes at all proposal and screening stations.
+4. **Carry the boundary through exchange.** Prefer an exact parameter
+   curve. For a line, Bézier or rational edge with no direct inverse,
+   [fit cubics](../../cad/brep/sheet_refit.mbt) on the original edge
+   intervals. Retain each adaptive split time. Check each lift and
+   [verify the joined curve](../../cad/brep/sheet_pcurve.mbt) before
+   emitting a p-curve. Keep the 3D edge as the STEP master. An
+   inconclusive fit leaves the old 3D export in place.
+5. **Edit twice.** The [panel test](../../cad/scene/chart_transfer_wbtest.mbt)
+   splits one wall of each opening at 0.27 and 0.68 and reverses the
+   face list. Match 14 faces to 18 in both directions. Restore either
+   name and measure the remaining material. An altered neighbouring
+   opening or a second candidate body must prevent restoration.
+
+Run the focused checks with `moon test cad/brep/chart_transfer_wbtest.mbt`
+and `moon test cad/scene/chart_transfer_wbtest.mbt`.
+
+The [native replay](../../scripts/verify_sheet_revisions.mbtx) builds
+the series from dimensions, with an independent quadratic construction
+of the divided vent. Use a new output directory.
+
+```sh
+moon build cmd/native_cad --target native --release --strip
+cad="$PWD/_build/native/release/build/cmd/native_cad/native_cad.exe"
+mkdir -p .tmp
+out=$(mktemp -d .tmp/revisions-XXXXXX)
+moon run scripts/verify_sheet_revisions.mbtx "$cad" "$out/sheet-revisions"
+```
+
+Each numbered case contains the original scene, the split and
+reparameterized copies, a face map and both sequences of edits.
+The script also reopens [five drawing plans](#a-second-size-change-and-a-deleted-detail).
+For a separate reader check, rewrite the STEP files in the
+`-warped`, `-vent` and `-drain` directories and run `recover-sheet`
+and `restore-sheet` against those copies.
+
+For the independent series, use a 10 × 8 mm panel at thicknesses
+0.90 through 2.10 mm in 0.15 mm increments. On both caps use
+`V=v-0.4F` and `U=u+hF`, with h in 0.60, −0.70, 0.25, 0.39, 0.53,
+0.67, 0.81, 0.95 and 1.09 respectively. Multiply 80 times the
+thickness by the remaining area fraction. Subtract π × 0.11² for
+an open vent and 0.0568 for an open drain.
+
+| Check | Result |
+| --- | --- |
+| Open CASCADE via opencascade.js 1.1.1 | 28 single valid roots and rewrites, including the original control |
+| Nine changed panels and 18 single restorations | Maximum volume error below 8 × 10⁻¹³ mm³ in MoonMold and 1.12 × 10⁻⁸ mm³ in Open CASCADE |
+| Reopen the 27 revised files | Volume drift below 2 × 10⁻¹³ mm³. All nine maps retain 18 overlaps |
+| Restore in both orders after external rewrites | All 18 first edits reproduce the direct scene bytes. All 18 second edits reopen at full slab volume within 10⁻⁸ mm³ |
+| Pair each source with the next thickness, wrapping the last to the first | All nine request repair without emitting an edit |
+
+Before supplying the fitted curves, Open CASCADE accepted the nine
+double openings but the rewritten UV fits failed reimport. On the first
+panel the largest sampled projection gap on the first vent edge was
+1.6244 × 10⁻⁶ mm over 4,097 stations. Keep the import tolerance unchanged.
+The first file in this trial grew from 72,674 to 154,353 bytes with
+the extra curves. All 43 existing `fixtures/kernel/*.scene.json`
+files produced byte-identical STEP to the build at `1c9baa3`.
+
+The two-pocket case changes geometry as well as parameter speed. Save
+either inner loop of the [independent section](#closed-sections-between-independent-knot-spans)
+at depth coefficient 0.20. Reverse the saved list, change the rational
+parameterization of the stock and raise the coefficient to 0.24. Each
+choice removes only its own integrated volume within 2 × 10⁻¹⁰ mm³.
+Deleting a pocket or duplicating a key requires reselection.
+
+These are controlled edits and rewrites of known parts. General
+nonrectangular knot correspondence, singular maps and competing
+owners still need an explicit repair path.
 
 ### Independent example
 
@@ -3610,6 +3725,30 @@ the section at Y = 5.615922565 mm remain. Setting the detail to
 `panel/loop/round/0` in B reports a deleted reference and creates no
 package. Both two-page PDFs passed qpdf and rendered with Poppler.
 All four SVGs parsed and the four DXFs passed ezdxf audit.
+
+### A second size change and a deleted detail
+
+Reopen the preceding drawing plan at each step of the
+[panel replay](#changing-both-surface-coordinates). Keep the reference
+on the drain as the plate grows. For D return to the two-hole panel
+at the same thickness and restore the other opening instead. For E
+close both. Check the detail before replacing it.
+
+| Revision | Thickness mm | Open | Detail wall | Unit volume mm³ |
+| --- | ---: | --- | --- | ---: |
+| A | 0.90 | Both | Drain | 65.17344448 |
+| B | 1.50 | Drain | Drain | 113.184 |
+| C | 2.10 | Drain | Drain | 158.4576 |
+| D | 2.10 | Vent | Vent | 161.61377045 |
+| E | 2.10 | Neither | None | 168 |
+
+The section at Y = 4 mm shows three strips of material in A, two
+in B through D and one in E. The old detail failed before publication
+in D and E. Rebind to `panel/loop/vent/0` in D and remove the detail
+in E. After a second build from the saved plan, all five manifests
+and PDFs and all ten SVG and DXF pairs matched the first build byte
+for byte. qpdf checked the PDFs, Poppler rendered them, xmllint
+parsed the SVGs and ezdxf 1.4.2 reported no errors.
 
 ### First contact inside a hollow handle
 

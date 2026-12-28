@@ -91,5 +91,16 @@ fn equivalent_patch(a : @nurbs.Surface, b : @nurbs.Surface) -> Bool raise {
     }
   }
   let (l, r) = a.aligned(b)
-  same_support(Spline(l), Spline(r)) || fitted_patch(l, r)
+  if same_support(Spline(l), Spline(r)) || fitted_patch(l, r) {
+    return true
+  }
+  // Start with the smaller substitution. A map may be polynomial
+  // in only one direction, even when both surfaces are regular.
+  let (x, y) = if a.u.degree + a.v.degree < b.u.degree + b.v.degree {
+    (b, a)
+  } else {
+    (a, b)
+  }
+  (transferred_patch(x, y) catch { _ => false }) ||
+  (transferred_patch(y, x) catch { _ => false })
 }

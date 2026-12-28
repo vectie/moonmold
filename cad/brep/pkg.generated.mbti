@@ -176,6 +176,7 @@ pub(all) enum Curve {
 }
 pub fn Curve::at(Self, Double) -> @solid.Vec
 pub fn Curve::derivative(Self, Double) -> @solid.Vec
+pub fn Curve::exchange_pcurve(Self, @nurbs.Surface) -> @nurbs.Curve?
 pub fn Curve::matches_pcurve(Self, @nurbs.Surface, @nurbs.Curve) -> Bool
 pub fn Curve::reverse(Self) -> Self
 pub fn Curve::sheet_pcurve(Self, @nurbs.Surface) -> @nurbs.Curve?

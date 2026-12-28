@@ -164,7 +164,7 @@ fn Step::solids(s : Step, id : String, b : @brep.Body) -> Array[String] raise {
           pcurves.push(s.pcurve(supports[j], uv))
         }
         (Spline(surface), _) =>
-          if e.curve.sheet_pcurve(surface) is Some(path) {
+          if e.curve.exchange_pcurve(surface) is Some(path) {
             let uv = s.rational_edge(path, 0, 1, plane=@solid.identity())
             pcurves.push(s.pcurve(supports[j], uv))
           }
