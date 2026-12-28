@@ -119,43 +119,6 @@ fn Body::hollow(b : Body, id : String, open : Int32, d : Double) -> Part raise {
 }
 
 ///|
-fn tapered_patch(
-  a : Curve,
-  b : Curve,
-  path : Curve,
-  law : @nurbs.Curve?,
-) -> Surface raise {
-  fn controls(c : Curve) -> Array[@nurbs.Pole] raise {
-    guard c is Arc(o, x, y, t) &&
-      (t - @math.PI / 2).abs() < EPS &&
-      x.unit().dot(y.unit()).abs() < EPS &&
-      (x.length() - y.length()).abs() < EPS else {
-      fail("Variable fillet requires square end sections")
-    }
-    [
-      { point: o.add(x), weight: 1, },
-      { point: o.add(x).add(y), weight: 0.5.sqrt(), },
-      { point: o.add(y), weight: 1, },
-    ]
-  }
-  let first = controls(a)
-  let last = controls(b.reverse())
-  if law is Some(profile) {
-    let o = path.at(0)
-    let r = profile.at(0).point.y
-    let rows = first.map(p => {
-      profile.poles.map(q => {
-        let point = path.at(q.point.x).add(p.point.sub(o).scale(q.point.y / r))
-        { ..p, point, }
-      })
-    })
-    return Spline(@nurbs.surface(@nurbs.bezier(2), profile.basis, rows))
-  }
-  let net = first.mapi((i, p) => [p, last[i]])
-  Spline(@nurbs.surface(@nurbs.bezier(2), @nurbs.bezier(1), net))
-}
-
-///|
 /// Reference-driven finishes consume the sharp body each time. Endpoint
 /// radii follow the oriented selected edge, never its display samples.
 pub fn Part::finish(
@@ -193,48 +156,8 @@ pub fn Part::finish(
       body.hollow(id, i, d)
     }
     VariableRound(_, _) | RadiusLaw(_) => {
-      body.convex_stock()
-      let (r, s, peak, law) = match op {
-        VariableRound(a, b) => (a, b, a.max(b), None)
-        RadiusLaw(stations) => {
-          let profile = @nurbs.spline(
-            stations.map(x => x.0),
-            stations.map(x => v(x.0, x.1, 0)),
-          )
-          let mut peak = 0.0
-          for p in profile.poles {
-            guard p.point.y > EPS else {
-              fail("Radius profile collapses between stations")
-            }
-            peak = peak.max(p.point.y)
-          }
-          (
-            stations[0].1,
-            stations[stations.length() - 1].1,
-            peak,
-            Some(profile),
-          )
-        }
-        _ => fail("Choose a radius profile")
-      }
-      guard key.kind == Edge && r > EPS && s > EPS else {
-        fail("Select an edge and positive radii")
-      }
-      let e = body.edges[i]
-      guard body
-        .plane_normal(e.faces[0])
-        .dot(body.plane_normal(e.faces[1]))
-        .abs() <
-        EPS else {
-        fail("Expected a right-angle edge")
-      }
-      // The variable strip lies within the largest constant-radius cut.
-      let full = body.blend_lines([i], id, peak, true)
-      if r == s && law is None {
-        { form: Boundary(full), }
-      } else {
-        { form: Boundary(body.blend_lines([i], id, r, true, ending=s, law?)), }
-      }
+      guard key.kind == Edge else { fail("Select an edge and positive radii") }
+      { form: Boundary(p.round_chain([{ name: id + "/edge/0", key, op, }])), }
     }
   }
   let out = result.body()

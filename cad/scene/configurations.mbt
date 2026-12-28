@@ -94,6 +94,11 @@ fn Form::configured(form : Form, changes : Array[Override]) -> Form raise {
           Finish(k, r, VariableRound(_, _) | RadiusLaw(_), stock),
           RadiusProfile(rows),
         ) => Finish(k, r, RadiusLaw(rows), stock)
+        (
+          Direct(k, r, VaryRadius(_, _, _), stock),
+          RadiusProfile([(a, x), (b, y), (c, z)]),
+        ) if a == 0 && b == 0.5 && c == 1 =>
+          Direct(k, r, VaryRadius(x, y, z), stock)
         (Direct(k, r, Hollow(_, q), stock), Thickness(d)) =>
           Direct(k, r, Hollow(d, q), stock)
         (Direct(k, r, Drill(h), stock), Diameter(d)) =>

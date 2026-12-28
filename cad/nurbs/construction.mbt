@@ -9,12 +9,23 @@ fn check_stations(ts : Array[Double], n : Int32) -> Unit raise {
 }
 
 ///|
-// Solve for the second derivatives of a natural cubic at the stations.
+// Solve for the second derivatives of a cubic at the stations.
+// A prescribed endpoint tangent replaces the natural boundary row.
 // Keep the actual parameter intervals when converting to Bezier spans.
-fn cubic_points(ts : Array[Double], ps : Array[Vec]) -> Array[Vec] {
+fn cubic_points(
+  ts : Array[Double],
+  ps : Array[Vec],
+  start? : Vec,
+  end? : Vec,
+) -> Array[Vec] {
   let n = ps.length()
   let second = Array::make(n, v(0, 0, 0))
   let upper = Array::make(n, 0.0)
+  if start is Some(d) {
+    let h = ts[1] - ts[0]
+    second[0] = ps[1].sub(ps[0]).scale(1 / h).sub(d).scale(3 / h)
+    upper[0] = 0.5
+  }
   for i in 1..<(n - 1) {
     let a = ts[i] - ts[i - 1]
     let b = ts[i + 1] - ts[i]
@@ -27,7 +38,15 @@ fn cubic_points(ts : Array[Double], ps : Array[Vec]) -> Array[Vec] {
     upper[i] = b / pivot
     second[i] = rhs.sub(second[i - 1].scale(a)).scale(1 / pivot)
   }
-  for i = n - 2; i > 0; i = i - 1 {
+  if end is Some(d) {
+    let h = ts[n - 1] - ts[n - 2]
+    second[n - 1] = d
+      .sub(ps[n - 1].sub(ps[n - 2]).scale(1 / h))
+      .scale(6 / h)
+      .sub(second[n - 2])
+      .scale(1 / (2 - upper[n - 2]))
+  }
+  for i = n - 2; i >= 0; i = i - 1 {
     second[i] = second[i].sub(second[i + 1].scale(upper[i]))
   }
   let poles = [ps[0]]
@@ -64,10 +83,22 @@ fn cubic_basis(ts : Array[Double]) -> Basis raise {
 /// }
 /// ```
 pub fn spline(ts : Array[Double], ps : Array[Vec]) -> Curve raise {
+  spline_with_tangents(ts, ps)
+}
+
+///|
+/// Interpolate C2 cubic spans. Each supplied end derivative is with
+/// respect to the normalized station parameter. Free ends are natural.
+pub fn spline_with_tangents(
+  ts : Array[Double],
+  ps : Array[Vec],
+  start? : Vec,
+  end? : Vec,
+) -> Curve raise {
   check_stations(ts, ps.length())
   curve(
     cubic_basis(ts),
-    cubic_points(ts, ps).map(point => { point, weight: 1, }),
+    cubic_points(ts, ps, start?, end?).map(point => { point, weight: 1, }),
   )
 }
 

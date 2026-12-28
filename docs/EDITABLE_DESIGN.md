@@ -1407,11 +1407,19 @@ the finish, switch treatment, remove an extra edge or replace a broken pick.
 If the setback consumes a neighbour, reduce it or revise the selection.
 [Examples and limits](project/MODELING_ROADMAP.md#3-named-edge-treatments-in-v20).
 
-For one straight right-angle edge choose **Variable fillet**. Enter
-start, midpoint and end radii in mm. The midpoint is halfway along
-the original edge. Check the preview to see which end starts the
-profile. Reduce the largest radius if it consumes a neighbour.
-For a single constant size, switch back to **Fillet**.
+For a straight convex right-angle edge choose **Variable fillet**.
+Enter the start, midpoint and end radii in mm. Check the highlighted
+direction. The midpoint is halfway along the remaining strip between
+its end sections. Reduce the largest radius if it reaches another face.
+
+To round a box corner, apply one edge at a time. Pick **front + right**
+and enter 1, 1.5, 1. Repeat with **right + top** at 1, 1.75, 1 and
+**front + top** at 1, 2, 1. The two-edge mitre becomes a spherical
+corner on the third revision. Keep the same radius at the shared
+endpoint of all three edges. If the preview names two edges, adjust
+the conflicting end before applying. The previous solid stays active.
+For examples with a resized bore, see the
+[configuration table](project/FREEFORM_TO_DELIVERY.md#revising-a-rounded-corner-after-a-cut).
 
 ## Edit a STEP solid
 

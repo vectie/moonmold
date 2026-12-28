@@ -2,6 +2,16 @@
 
 ## Exact geometry
 
+- Keep the longitude seam and both poles outside a spherical corner.
+  A pole inside the trimmed triangle caused Open CASCADE to insert
+  an approximate seam on rewrite. All 19 such solids passed its
+  validity check but failed our edge-on-surface check on return.
+  [Orient the sphere from the rim](FREEFORM_TO_DELIVERY.md#revising-a-rounded-corner-after-a-cut)
+  and test both directions without loosening tolerances.
+- Rebuild consecutive round profiles from the same sharp body. A
+  shared endpoint changes the available span and the end derivative
+  of the previous strip. Scaling its axial setback by the radius
+  moves the trim off the adjacent round.
 - A writer can [change both surface coordinates](FREEFORM_TO_DELIVERY.md#changing-both-surface-coordinates)
   while retaining every 3D edge. Interpolation only proposes a map.
   Verify orientation, the complete composed patch and each directed

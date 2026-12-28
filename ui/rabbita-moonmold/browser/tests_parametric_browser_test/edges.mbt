@@ -88,3 +88,81 @@ async fn check_edges(
   click(edit, "Preview solid")
   click(studio, "Apply revision")
 }
+
+///|
+async fn check_variable_corner(
+  page : V,
+  root : String,
+  url : String,
+  small : Bool,
+) -> Unit {
+  fn label(en : String, zh : String) {
+    if small {
+      zh
+    } else {
+      en
+    }
+  }
+  let path = root + label("/vary", "/vary-touch")
+  wait(() => call(page, "goto", [v(url)])) |> ignore
+  let studio = locate(page, "dialog.design:not(.ft)")
+  let picker = locate(page, "dialog.topo")
+  let edit = locate(page, "dialog.geo")
+  wait(() => call(locate(page, "#wb-new-box"), label("click", "tap"), []))
+  |> ignore
+  for
+    i, (a, b, mid) in [
+      ("front", "right", "1.5"),
+      ("right", "top", "1.75"),
+      ("front", "top", "2"),
+    ] {
+    if i == 0 {
+      click(studio, label("Finish", "完成"))
+    }
+    click(studio, label("Pick geometry", "选择几何"))
+    click(picker, label("Edge", "边"))
+    let item = locate(
+      picker,
+      "option:has-text('~/" + a + "'):has-text('~/" + b + "')",
+    )
+    choose(
+      picker,
+      label("Entity", "几何元素"),
+      string(wait(() => call(item, "getAttribute", [v("value")]))),
+    )
+    click(picker, label("Finish edge", "边处理"))
+    choose(edit, label("Edge treatment", "边处理"), "2")
+    let first = label("Start radius mm", "起点半径 mm")
+    let last = label("End radius mm", "终点半径 mm")
+    if i == 1 {
+      fill(edit, first, "2")
+      fill(edit, last, "2")
+      ready(locate(edit, "button.primary:disabled"))
+      ready(
+        locate(
+          edit,
+          "text=" +
+          label("require equal radii", "请调整起点或终点半径"),
+        ),
+      )
+      shot(page, path + "-repair")
+    }
+    fill(edit, first, "1")
+    fill(edit, label("Midpoint mm", "中点半径 mm"), mid)
+    fill(edit, last, "1")
+    ready(locate(edit, "button.primary:enabled"))
+    click(edit, label("Preview solid", "预览实体"))
+    click(studio, label("Apply revision", "应用修订"))
+  }
+  let file = path + ".design.json"
+  ignore(download(page, studio, label("Save design", "保存设计"), file))
+  let take = label("Download file", "下载文件")
+  let scene = download(page, studio, take, path + ".scene.json")
+  wait(() => call(page, "goto", [v(url)])) |> ignore
+  wait(() => call(locate(page, "#layout-file"), "setInputFiles", [v(file)]))
+  |> ignore
+  click(studio, label("Model", "建模"))
+  let replay = download(page, studio, take, path + "-replay.scene.json")
+  call_void(prop(api, "dependency_1"), "deepEqual", [scene, replay])
+  shot(page, path + "-replay")
+}

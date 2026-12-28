@@ -112,7 +112,7 @@ Three other differences guide the ordering.
 | --- | --- | --- |
 | 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations. [Periodic sheets](#moving-an-opening-across-a-periodic-seam) retain named openings through [changes of parameter speed](#recovering-an-opening-after-a-face-split), [different trimmed partitions](#changing-the-partition-on-both-sides) and [extensions outside the trim](#changing-the-support-beyond-the-trim). [Slanted crowns](#recovering-a-curved-trim-on-a-coupled-surface) match across four changed margins. [Refitted space curves](#recovering-independently-fitted-edges) keep their references through retiming and new vertices. [Two fitted STEP copies](#comparing-two-fitted-step-bodies) can recover references without an analytic trim on either side. [Two named openings](#changing-both-surface-coordinates) survive coupled changes of coordinates, wall splits and an independent STEP rewrite. | Match a retained region when an interior knot line becomes a curved path on the opposite support. Reject competing owners and changed interiors. |
 | 2 | Keep design intent editable. Both ends of a [transition between open sheets](#blend-independent-trim-edges) retain G2 when one trim moves. A [linked solid](#following-a-cut-on-a-solid) follows an opening and [recovers a split interval](#following-a-trim-through-a-split) through exchange and drawing updates. [A revised bend](#changing-the-bend-and-the-partition-together) can gain stations and change its weights in one edit. | Follow a changed trim across independently parameterized supports. Recover when original interpolation points also move or disappear, with explicit repair on competing matches. |
-| 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
+| 3 | Make composed features survive a change. [Three variable fillets](#revising-a-rounded-corner-after-a-cut) retain a shared corner and its drawing detail after a bore and stock change. | Move a cut into a blend and rebuild the interrupted strips. Preserve each surviving interval and require a choice if the original reference splits. |
 | 4 | Exchange other people's designs. Rational trims, plane and [spline p-curves](#recovering-a-curved-trim-on-a-coupled-surface), repeated products and two independent readers are covered. | Preserve periodic seams, analytic p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
 | 5 | Deliver a revision without manual transcription. Tables, travel reports, flat patterns and dimensioned drawing packages run natively. [Five drawing revisions](#a-second-size-change-and-a-deleted-detail) cover two size changes and loss of a picked wall. | Repair a broken detail in the workbench. Add corner treatments, fit and thread tables, and editable drawing annotations with non-ASCII text. |
 
@@ -3315,7 +3315,7 @@ Native `Finish(id,edge,RadiusLaw(stations),stock)` interpolates
 positive radius stations along the selected directed edge with a
 natural cubic. Its control hull bounds the required stock. Sweep
 rational circular arcs and share their two contact curves with the
-incident planes. Existing two-end `VariableRound` stays linear.
+incident planes. An isolated two-end `VariableRound` stays linear.
 The direct edit `VaryRadius(start,middle,end)` fixes the stations at
 0, 0.5 and 1. The same three explicit values are accepted in an AI
 proposal for one selected edge.
@@ -3325,9 +3325,87 @@ proposal for one selected edge.
 squared radius is 381/70 mm². The predicted volume is 3188.3195286078
 mm³. Native, STEP readback and a valid independent Open CASCADE root
 agree within 5e-10 mm³. This case requires perpendicular planes,
-straight stock and square end sections. Variable-radius junctions
-remain open. Constant-radius multi-edge treatments keep their own
-corner solver.
+straight stock and square end sections.
+
+### Revising a rounded corner after a cut
+
+The [SolidCraft inventory](https://github.com/bobzhang/solidcraft.mbt/blob/ca2ba91e57ea9e16237c374edf1b4f38e388f3f8/PARITY.md#L244)
+describes a single size for the selected edges. Our test changes
+three independent profiles while keeping the corner and its drawing
+reference. The first attempt failed at the second edge because the
+solver required a convex polyhedron after the first fillet.
+
+1. **Recover the source.** Resolve consecutive round operations on
+   the same sharp body. Retain the selected owners, direction and
+   feature order. Check the local prism around each edge against
+   the other faces. A remote bore can stay in the parent.
+2. **Construct the join.** Require equal radii at the shared vertex.
+   Set the radius derivative to zero there and leave a free end
+   natural. Use the control hull to check clearance. Two edges share
+   a mitre. Three meet a sphere with a common tangent plane along
+   each arc. Place the spherical poles and seam outside the triangle.
+   A constant member keeps its cylindrical support. Both ends of a
+   member can belong to corners of different sizes.
+3. **Revise and recover.** Run the native CAD command
+   `configure fixtures/kernel/corner.configurations.json result.json`.
+   The plate is 24 × 15 × 8 mm with a 4 mm bore. All end radii are
+   1 mm. The vertical, transverse and long edges have midpoints of
+   1.5, 1.75 and 2 mm. Each row starts from the same source.
+4. **Check delivery.** Replay manual and typed assistant edits through
+   the same compiler. In Chrome use the [workbench steps](../EDITABLE_DESIGN.md#finish-selected-edges)
+   or run
+   `MOONMOLD_CORNER_TRIAL=1 node --test tests/parametric-browser.test.mjs`.
+   The test rejects a conflicting endpoint, repairs the edit and
+   compares saved and reopened scenes in English and Chinese.
+
+| Row | Change | Observed result |
+| --- | --- | --- |
+| base | Original | 12 faces, 2757.356577 mm³ |
+| grow | Width 30 mm, bore 6 mm | 12 faces, 3348.360098 mm³ |
+| broken | Long edge ends at 2 mm | Names `along` and `vertical` at the common endpoint |
+| crowded | Bore 12 mm | Names `along` and `hole/barrel/1` |
+| repair | Larger plate and bore, long midpoint 2.5 mm | 12 faces, 3341.338301 mm³ |
+| pair | Suppress the long fillet | 10 faces, 2770.019767 mm³. The sphere detail is now missing. |
+| undo | Original | Restores the original part report |
+
+For an edge of length L and midpoint increment d in this example,
+the mean squared radius is 1 + 8d/7 + 764d²/1715. Multiply by
+(L − 1)(1 − π/4) for the strip loss. Subtract the three losses,
+the corner loss 1 − π/6 and the cylindrical hole from the block.
+The [scene tests](../../cad/scene/round_chain_wbtest.mbt) check these
+values to 1e−7 mm³. A [second test](../../cad/brep/round_chain_wbtest.mbt)
+rounds all twelve edges, reverses the order and rotates the stock.
+It checks 33 pairs of normals along each of 24 joins per body.
+
+Change the bore at its source, after the second fillet or after the
+third. Direct diameter edits replay the rounds from their common
+parent. Before this change a direct edit after the second fillet
+failed with `Unresolved spline trim contact`. At eight diameters from
+4.5 to 8 mm in 0.5 mm steps all three paths returned identical volumes
+and reference catalogues. The largest absolute difference between
+corresponding numeric boundary fields was below 9e−16. At 12 mm all
+three named the long edge and bore wall and refused the overlap.
+
+For each i from 0 to 8 set width to 24 + 0.75i, bore diameter to
+4 + 0.25i and the long midpoint to 2 + i/16 mm. Export each original,
+reordered and two-edge version, plus the repair row. Open CASCADE
+read 28 valid single roots. The maximum volume difference was
+5.94e−7 mm³ or less. All 28 rewritten STEP files reopened within
+1.69e−11 mm³ of the native volumes. Vertex, edge, face and shell
+counts matched. The maximum absolute component differences in
+centroid and inertia were below 1.14e−13 mm and 1.49e−8 mm⁵.
+For base, grow and repair,
+target `along/edge/0+across/edge/0+vertical/edge/0/corner` on
+`plate` in a drawing plan. Recompiling the saved plans reproduced
+the PDF, SVG and DXF files byte for byte. The pair row refused the
+stale detail. Views are sampled for review.
+
+These cases use convex straight right-angle edges with square stock
+ends. A two-edge mitre promises position continuity. The midpoint
+is halfway between the resulting end sections in parameter space.
+The clearance test can refuse a safe cut when the bounds overlap.
+Intersecting strips, unequal radii at one vertex and general rolling
+ball blends on curved edges remain open.
 
 ### Face-based holes and helical geometry
 

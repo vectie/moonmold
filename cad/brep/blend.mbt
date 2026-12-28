@@ -63,6 +63,7 @@ fn Body::rail_points(
   b : Body,
   selected : Map[Int32, Blend],
   mixed : Map[Int32, Junction],
+  profiles? : Map[Int32, RoundProfile],
 ) -> Map[(Int32, Int32, Int32), Vec] raise {
   let ends = Map([])
   for i, face in b.faces {
@@ -82,6 +83,11 @@ fn Body::rail_points(
         let x = a.away(vtx).scale(-1)
         let y = c.away(vtx)
         fn offset(k : Int32, d : Vec) -> Vec {
+          if profiles is Some(rows) && rows.get(k) is Some(row) {
+            return n
+              .cross(d)
+              .scale(if b.edges[k].start == vtx { row.start } else { row.end })
+          }
           n.cross(d).scale(selected.get(k).map(r => r.width).unwrap_or(0))
         }
         let p = rail_join(
@@ -139,8 +145,7 @@ fn Body::blend_lines(
   round : Bool,
   names? : Array[String],
   sizes? : Array[Double],
-  ending? : Double,
-  law? : @nurbs.Curve,
+  profiles? : Map[Int32, RoundProfile],
 ) -> Body raise {
   let selected = Map([])
   let incident = Array::makei(b.vertices.length(), _ => [])
@@ -168,7 +173,8 @@ fn Body::blend_lines(
   let mixed = Map([])
   for vertex, row in incident {
     let chosen = row.filter(k => selected.contains(k))
-    guard chosen is [a, ..] &&
+    guard profiles is None &&
+      chosen is [a, ..] &&
       chosen.any(k => selected[k].size != selected[a].size) else {
       continue
     }
@@ -182,17 +188,7 @@ fn Body::blend_lines(
     }
     mixed[vertex] = b.junction(vertex, small, large, selected)
   }
-  let ends = b.rail_points(selected, mixed)
-  if ending is Some(radius) {
-    guard indices is [k] else { fail("Select one variable edge") }
-    let e = b.edges[k]
-    let alt = Map([(k, b.rail(e, radius, true, selected[k].name))])
-    for key, point in b.rail_points(alt, mixed) {
-      if key.2 == e.end {
-        ends[key] = point
-      }
-    }
-  }
+  let ends = b.rail_points(selected, mixed, profiles?)
   fn line(k : Int32, face : Int32) -> Curve raise {
     let e = b.edges[k]
     let i = if selected.contains(k) { face } else { -1 }
@@ -204,20 +200,11 @@ fn Body::blend_lines(
     guard e.curve is Line(a, c) else { fail("Interrupted edge chain") }
     let x = p.unwrap_or(a)
     let y = q.unwrap_or(c)
-    if i >= 0 && law is Some(profile) {
-      let shift = x.sub(a).scale(1 / size)
-      let poles = profile.poles.map(r => {
-        let point = e.curve.at(r.point.x).add(shift.scale(r.point.y))
-        { ..r, point, }
-      })
-      let rail = @nurbs.curve(profile.basis, poles)
-      guard near(rail.at(1).point, y) else {
-        fail("Variable fillet requires matching end planes")
-      }
-      return spline_edge(rail)
-    }
     guard y.sub(x).dot(c.sub(a).unit()) > EPS else {
       fail("Reduce the edge size")
+    }
+    if i >= 0 && profiles is Some(rows) {
+      return spline_edge(rows[k].rail(e.curve, x, y))
     }
     Line(x, y)
   }
@@ -266,10 +253,10 @@ fn Body::blend_lines(
       let rim = r.cap(
         ends[(k, i, vertex)],
         ends[(k, j, vertex)],
-        if start {
-          size
+        if !start && profiles is Some(rows) {
+          rows[k].end
         } else {
-          ending.unwrap_or(size)
+          size
         },
         axis,
         round,
@@ -285,8 +272,8 @@ fn Body::blend_lines(
       }
     }
     let p = first.at(0)
-    let surface = if ending is Some(_) {
-      tapered_patch(seams[0][0], seams[1][0], e.curve, law)
+    let surface = if profiles is Some(rows) && !rows[k].constant {
+      rows[k].strip(seams[0][0], seams[1][0], e.curve)
     } else if round {
       Cylinder(
         axis(p.sub(r.first.scale(size * r.inside)), r.first, r.dir),
@@ -320,7 +307,19 @@ fn Body::blend_lines(
         incident[vertex].all(k => selected[k].inside == sign) else {
         fail("Incompatible corner")
       }
-      Sphere(normal_frame(o, n), selected[incident[vertex][0]].size)
+      // Keep both poles and the longitude seam outside the spherical
+      // triangle. Otherwise STEP readers can split it at an interior pole
+      // and introduce a fitted seam that no longer lies on the sphere.
+      let pole = ordered[1].at(0).sub(a).unit()
+      let seam = if n.dot(a.sub(o)) > 0 { n.scale(-1) } else { n }
+      Sphere(
+        axis(o, seam, pole),
+        if profiles is Some(_) {
+          a.sub(o).length()
+        } else {
+          selected[incident[vertex][0]].size
+        },
+      )
     } else {
       Plane(a, n)
     }
@@ -358,7 +357,7 @@ fn Body::blend_lines(
     out.push({ ..b.patch(face), loops, })
   }
   out.append(additions)
-  if ending is Some(_) {
+  if profiles is Some(_) {
     return stitch(out)
   }
   let reason = try checked_patches(out) catch {

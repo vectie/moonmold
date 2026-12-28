@@ -491,7 +491,9 @@ pub fn initialize(bindings : V) -> V {
   )
   invoke(get(api, "dependency_0.default"), [
     v(
-      if text(global_value("process"), "env.MOONMOLD_GUIDE_TRIAL") == "1" {
+      if text(global_value("process"), "env.MOONMOLD_CORNER_TRIAL") == "1" {
+        "match three variable fillets and reopen on desktop and touch"
+      } else if text(global_value("process"), "env.MOONMOLD_GUIDE_TRIAL") == "1" {
         "bind a loft to a plate, change size and reopen on desktop and touch"
       } else if text(global_value("process"), "env.MOONMOLD_GEOMETRY_TRIAL") ==
         "1" {
@@ -561,6 +563,10 @@ pub fn initialize(bindings : V) -> V {
             v(fn(e : V) { call_void(errors, "push", [prop(e, "message")]) }),
           ])
           let attempt = wrap_async(() => {
+            if text(global_value("process"), "env.MOONMOLD_CORNER_TRIAL") == "1" {
+              check_variable_corner(page, root, url, small)
+              return undef()
+            }
             if text(global_value("process"), "env.MOONMOLD_GUIDE_TRIAL") == "1" {
               check_guide_assembly(page, root, url, small)
               return undef()
@@ -572,6 +578,7 @@ pub fn initialize(bindings : V) -> V {
               check_guide_assembly(page, root, url, small)
               check_repair(page, root, url, small)
               check_edges(page, root, url, small)
+              check_variable_corner(page, root, url, small)
               check_direct(page, root, url, small)
               check_regions(page, root, url, small)
               check_associative(page, root, url, small)

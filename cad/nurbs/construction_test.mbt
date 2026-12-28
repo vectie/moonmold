@@ -70,3 +70,26 @@ test "Gordon surface keeps all guide and section shapes between crossings" {
     (Some(@nurbs.network(ts, a, ts, b.rev())) catch { _ => None }) is None,
   )
 }
+
+///|
+test "prescribed endpoint tangents reproduce a cubic on unequal station intervals" {
+  let ts = [0.0, 0.08, 0.53, 0.71, 1]
+  fn p(t : Double) -> @solid.Vec {
+    @solid.v(t, t * t, t * t * t)
+  }
+  let start = @solid.v(1, 0, 0)
+  let end = @solid.v(1, 2, 3)
+  let c = @nurbs.spline_with_tangents(ts, ts.map(p), start~, end~)
+  for i in 0..<=100 {
+    let t = i.to_double() / 100
+    let jet = c.at(t)
+    assert_true(jet.point.sub(p(t)).length() < 1.0e-11)
+    assert_true(
+      jet.tangent.sub(@solid.v(1, 2 * t, 3 * t * t)).length() < 1.0e-11,
+    )
+    assert_true(jet.acceleration.sub(@solid.v(0, 2, 6 * t)).length() < 1.0e-10)
+  }
+  let mixed = @nurbs.spline_with_tangents([0, 1], [p(0), p(1)], end~)
+  assert_true(mixed.at(0).acceleration.length() < 1.0e-11)
+  assert_true(mixed.at(1).tangent.sub(end).length() < 1.0e-11)
+}

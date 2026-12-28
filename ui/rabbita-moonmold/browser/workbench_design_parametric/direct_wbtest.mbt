@@ -253,3 +253,58 @@ test "bridge proposals preserve opposite references and require both conditions"
     )
   }
 }
+
+///|
+test "three selected edge proposals replay the manual corner and isolate a conflicting change" {
+  let stock : Json = ["Box", 24, 15, 8]
+  let edges = @scene.boundary(stock).catalog("i1").edges
+  let manual = []
+  let suggestions = []
+  for
+    i, (a, b, r) in [
+      ("~/front", "~/right", 1.5),
+      ("~/top", "~/right", 1.75),
+      ("~/front", "~/top", 2.0),
+    ] {
+    guard edges.filter(k => k.owners.contains([a]) && k.owners.contains([b]))
+      is [reference] else {
+      fail("Expected one edge")
+    }
+    let k = Support::{ reference, role: Tangent, }.key()
+    manual.push(direct_layer(i + 1, k, VaryRadius(1, r, 1)))
+    suggestions.push(
+      face_suggestion(
+        direct_layer(i + 1, k, Fillet(1, [])),
+        "Set the midpoint radius to " +
+        r.to_string() +
+        " mm and both ends to 1 mm",
+        {
+          "schema": "moonmold.face-plan.v1",
+          "model": "qwen3:4b-instruct",
+          "plan": {
+            "steps": [{ "op": "vary_radius", "args": [1, Json(r), 1] }],
+          },
+        },
+      ),
+    )
+  }
+  let plain = { ..geom_fixture(manual), create: false, }
+  let g = { ..geom_fixture(suggestions), create: false, }
+  let session = SectionCompiler::new()
+  for w in [24.0, 30, 24] {
+    let base : Json = ["Box", w, 15, 8]
+    let good = compile_geometry(g, Some(base), None, session~).0
+    assert_eq(good, compile_geometry(plain, Some(base), None).0)
+    let last = g.layers[2]
+    g.layers[2] = direct_layer(last.id, last.anchor, VaryRadius(2, 3, 2))
+    assert_true(
+      (Some(compile_geometry(g, Some(base), None, session~)) catch {
+        _ => None
+      })
+      is None,
+    )
+    assert_eq(session.values[3].shape, good)
+    g.layers[2] = last
+    assert_eq(compile_geometry(g, Some(base), None, session~).0, good)
+  }
+}

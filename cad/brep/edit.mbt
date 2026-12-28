@@ -164,6 +164,13 @@ pub fn Part::edit(
     }
     let round = op is Fillet(_, _)
     let step : EdgeSet = { tag, round, size, refs: [key] + more, }
+    if round &&
+      p.has_profile() &&
+      indices.all(i => b.edges[i].curve is Line(_, _)) {
+      let result = p.round_chain(step.rounds())
+      result.validate()
+      return { form: Finished(result, p, [step]), }
+    }
     if p.form is Finished(_, base, jobs) &&
       jobs.all(j => (round || j.size == size) && j.round == round) &&
       indices.all(i => b.edges[i].curve is Line(_, _)) {
@@ -184,7 +191,10 @@ pub fn Part::edit(
   let i = b.locate(key.occurrence, key)
   let d = b.datum(key.occurrence, key)
   if p.form is Applied(_, base, id, target, finish) &&
-    op is (Offset(_) | Move(_)) &&
+    (
+      op is (Offset(_) | Move(_)) ||
+      (op is Diameter(_) && finish is (VariableRound(_, _) | RadiusLaw(_)))
+    ) &&
     base.body().catalog(key.occurrence).faces.contains(key.plain()) {
     return base.edit(tag, key, op).finish(id, target, finish)
   }

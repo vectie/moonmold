@@ -1,0 +1,259 @@
+{
+  "schema": "vectie.moonmold.configurations.v1",
+  "source": {
+    "schema": "vectie.moonmold.native-scene.v3",
+    "units": "mm",
+    "coordinate_frame": "z-up-right-handed",
+    "objects": [
+      {
+        "id": "plate",
+        "shape": [
+          "Direct",
+          "along",
+          {
+            "occurrence": "part",
+            "kind": "Edge",
+            "owners": [
+              [
+                "box/top"
+              ],
+              [
+                "box/front"
+              ]
+            ],
+            "seams": []
+          },
+          [
+            "VaryRadius",
+            1,
+            2,
+            1
+          ],
+          [
+            "Direct",
+            "across",
+            {
+              "occurrence": "part",
+              "kind": "Edge",
+              "owners": [
+                [
+                  "box/top"
+                ],
+                [
+                  "box/right"
+                ]
+              ],
+              "seams": []
+            },
+            [
+              "VaryRadius",
+              1,
+              1.75,
+              1
+            ],
+            [
+              "Direct",
+              "vertical",
+              {
+                "occurrence": "part",
+                "kind": "Edge",
+                "owners": [
+                  [
+                    "box/front"
+                  ],
+                  [
+                    "box/right"
+                  ]
+                ],
+                "seams": []
+              },
+              [
+                "VaryRadius",
+                1,
+                1.5,
+                1
+              ],
+              [
+                "Cut",
+                [
+                  "Feature",
+                  "box",
+                  [
+                    "Box",
+                    24,
+                    15,
+                    8
+                  ]
+                ],
+                [
+                  [
+                    "Move",
+                    {
+                      "x": 9,
+                      "y": 7.5,
+                      "z": -1
+                    },
+                    [
+                      "Feature",
+                      "hole",
+                      [
+                        "Cylinder",
+                        4,
+                        4,
+                        10,
+                        32
+                      ]
+                    ]
+                  ]
+                ]
+              ]
+            ]
+          ]
+        ],
+        "material": "alloy",
+        "rgb": 3475392,
+        "presentation_only": false
+      }
+    ],
+    "views": [
+      {
+        "name": "render",
+        "width": 720,
+        "height": 720,
+        "eye": {
+          "x": 1.2,
+          "y": -1.6,
+          "z": 0.65
+        },
+        "up": {
+          "x": 0,
+          "y": 0,
+          "z": 1
+        },
+        "hide": []
+      }
+    ]
+  },
+  "variants": [
+    {
+      "id": "base",
+      "changes": []
+    },
+    {
+      "id": "grow",
+      "changes": [
+        {
+          "object": "plate",
+          "feature": "box",
+          "setting": [
+            "Width",
+            30
+          ]
+        },
+        {
+          "object": "plate",
+          "feature": "hole",
+          "setting": [
+            "Diameter",
+            6
+          ]
+        }
+      ]
+    },
+    {
+      "id": "broken",
+      "changes": [
+        {
+          "object": "plate",
+          "feature": "along",
+          "setting": [
+            "RadiusProfile",
+            [
+              [
+                0,
+                2
+              ],
+              [
+                0.5,
+                3
+              ],
+              [
+                1,
+                2
+              ]
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "crowded",
+      "changes": [
+        {
+          "object": "plate",
+          "feature": "hole",
+          "setting": [
+            "Diameter",
+            12
+          ]
+        }
+      ]
+    },
+    {
+      "id": "repair",
+      "changes": [
+        {
+          "object": "plate",
+          "feature": "box",
+          "setting": [
+            "Width",
+            30
+          ]
+        },
+        {
+          "object": "plate",
+          "feature": "hole",
+          "setting": [
+            "Diameter",
+            6
+          ]
+        },
+        {
+          "object": "plate",
+          "feature": "along",
+          "setting": [
+            "RadiusProfile",
+            [
+              [
+                0,
+                1
+              ],
+              [
+                0.5,
+                2.5
+              ],
+              [
+                1,
+                1
+              ]
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pair",
+      "changes": [
+        {
+          "object": "plate",
+          "feature": "along",
+          "setting": "Suppress"
+        }
+      ]
+    },
+    {
+      "id": "undo",
+      "changes": []
+    }
+  ]
+}

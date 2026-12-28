@@ -153,8 +153,8 @@ fn SectionEditor::edge_fields(
       panel,
       "small",
       l(
-        "Use a straight edge between perpendicular planes. The middle radius applies halfway along it.",
-        "选择两垂直平面之间的直边，中点半径作用于边长的一半处。",
+        "Pick a straight edge between perpendicular planes. Match the end radii where edges meet.",
+        "请选择两垂直平面之间的直边。相交边在共用端点的半径须一致。",
       ),
       "",
     )

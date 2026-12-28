@@ -231,6 +231,43 @@ fn message(e : Error) -> String {
   if wall_recovery(s) is Some(zh) {
     return l(s, zh)
   }
+  if s.strip_suffix(" require equal radii at their shared corner") is Some(pair) {
+    return l(
+      s,
+      pair.to_owned().replace_all(old=" and ", new=" 与 ") +
+      " 在共用端点的半径须一致。请调整起点或终点半径。",
+    )
+  }
+  if s.split_once(" radius reaches ") is Some((edge, face)) {
+    return l(
+      s,
+      edge.to_owned() +
+      " 的圆角碰到 " +
+      face.to_owned() +
+      "，请减小半径。",
+    )
+  }
+  for
+    (suffix, hint) in [
+      (
+        " requires a convex right-angle edge", "请选择两垂直平面之间的凸边。",
+      ),
+      (
+        " radius collapses between stations", "请调整各处的半径，确保全程大于零。",
+      ),
+      (
+        " radius enters the adjacent corner", "圆角进入相邻拐角，请减小半径。",
+      ),
+      (" overlaps another round", "圆角重叠，请减小半径。"),
+      (
+        " repeats a rounded edge", "这条边已有圆角，请改选其他边。",
+      ),
+      (" requires positive radii", "各处的半径须大于零。"),
+    ] {
+    if s.strip_suffix(suffix) is Some(id) {
+      return l(s, id.to_owned() + " · " + hint)
+    }
+  }
   if s.strip_prefix("Cannot solve constraint #") is Some(n) {
     return l(
       "Conflict #" + n.to_owned() + ". Release a coordinate or change the rule.",
@@ -257,6 +294,8 @@ fn message(e : Error) -> String {
     "Repair additional STEP faces before restoring a loop" =>
       "请先检查 STEP 中多出的面"
     "Keep the middle radius positive" => "中部半径须大于零"
+    "Variable fillet requires square end sections" =>
+      "请选择两端截面都垂直于边的直边。"
     "Restore the outer boundary before wrapping" =>
       "请先恢复外边界，再生成套筒"
     "Use positive oval dimensions" => "椭圆宽高须大于零"
