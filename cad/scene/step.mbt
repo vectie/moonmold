@@ -75,32 +75,27 @@ fn Step::loop_bound(
 }
 
 ///|
-fn Step::curve(s : Step, c : @brep.Curve) -> String {
+// Time a whole cubic trace by chord length once for all incident
+// faces. Each adaptive piece retains its original control polygon.
+fn step_trace(poles : Array[@solid.Vec]) -> @nurbs.Curve raise {
+  let knots = Array::make(4, 0.0)
+  let mut length = 0.0
+  for i in 1..<=(poles.length() / 3) {
+    length += poles[3 * i].sub(poles[3 * i - 3]).length()
+    knots.append(Array::make(3, length))
+  }
+  knots.push(length)
+  @nurbs.curve(
+    @nurbs.basis(3, knots.map(t => t / length)),
+    poles.map(point => { point, weight: 1.0, }),
+  )
+}
+
+///|
+fn Step::curve(s : Step, c : @brep.Curve) -> String raise {
   match c {
     Rational(net, a, b) => s.rational_edge(net, a, b)
-    Trace(poles) => {
-      let controls = poles.map(p => s.point(p)).join(",")
-      let n = poles.length() / 3
-      // Adaptive spans have different lengths. Chord knots keep speed
-      // continuous enough for readers that reconstruct UV trims.
-      let mut length = 0.0
-      let knots = Array::makei(n + 1, i => {
-        if i > 0 {
-          length += poles[3 * i].sub(poles[3 * i - 3]).length()
-        }
-        step_real(length)
-      }).join(",")
-      let mult = Array::makei(n + 1, i => {
-        if i == 0 || i == n {
-          "4"
-        } else {
-          "3"
-        }
-      }).join(",")
-      s.add(
-        "B_SPLINE_CURVE_WITH_KNOTS('',3,(\{controls}),.UNSPECIFIED.,.F.,.F.,(\{mult}),(\{knots}),.UNSPECIFIED.)",
-      )
-    }
+    Trace(poles) => s.rational_edge(step_trace(poles), 0, 1)
     Line(a, b) => s.line(a, b)
     Arc(o, x, y, _) => {
       // Diagonalize conjugate radii. Trimming and oblique sections
@@ -127,7 +122,7 @@ fn Step::curve(s : Step, c : @brep.Curve) -> String {
 }
 
 ///|
-fn Step::support(s : Step, surface : @brep.Surface) -> String {
+fn Step::support(s : Step, surface : @brep.Surface) -> String raise {
   fn axis(f : @solid.Frame) -> String {
     s.axis(f.origin, f.z, f.x)
   }
@@ -155,19 +150,29 @@ fn Step::solids(s : Step, id : String, b : @brep.Body) -> Array[String] raise {
   let vertices = b.vertices.map(p => s.add("VERTEX_POINT('',\{s.point(p)})"))
   let supports = b.faces.map(f => s.support(f.surface))
   let edges = b.edges.map(e => {
-    let curve = s.curve(e.curve)
+    let space = match e.curve {
+      Trace(ps) => @brep.Curve::Rational(step_trace(ps), 0, 1)
+      c => c
+    }
+    let curve = s.curve(space)
     let pcurves = []
     for j in e.faces {
-      match (b.faces[j].surface, e.curve) {
+      match (b.faces[j].surface, space) {
         (Plane(o, n), Rational(net, a, end)) => {
           let uv = s.rational_edge(net, a, end, plane=step_plane(o, n))
           pcurves.push(s.pcurve(supports[j], uv))
         }
-        (Spline(surface), _) =>
-          if e.curve.exchange_pcurve(surface) is Some(path) {
+        (Spline(surface), _) => {
+          let chart = if e.curve is Trace(_) {
+            space.fitted_pcurve(surface)
+          } else {
+            space.exchange_pcurve(surface)
+          }
+          if chart is Some(path) {
             let uv = s.rational_edge(path, 0, 1, plane=@solid.identity())
             pcurves.push(s.pcurve(supports[j], uv))
           }
+        }
         _ => ()
       }
     }

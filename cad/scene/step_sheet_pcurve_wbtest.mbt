@@ -29,7 +29,15 @@ fn rescale_step_chart(db : Exchange) -> Array[Field] raise {
               }
               xy[0] = alter(xy[0], -2, 4)
               xy[1] = alter(xy[1], 7, 2)
-              if i == 1 && ps.length() > 2 && interior.is_empty() {
+              // Corrupt the curved aperture. A change in U on a
+              // horizontal trace can leave its entire image intact.
+              if i == 1 &&
+                ps.length() > 2 &&
+                interior.is_empty() &&
+                db.rows[uv.id()].any(row => {
+                  row is ("RATIONAL_B_SPLINE_CURVE", [Group(weights)]) &&
+                  weights.any(w => w.real() != 1)
+                }) {
                 interior.append([p])
               }
             }

@@ -39,10 +39,19 @@
   and both source patches. A second cut can append a fragment suffix
   to a support name. Use the same producer coverage rules as reference
   repair to offer alternatives. A candidate still needs a new witness.
-  [External STEP mass](FREEFORM_TO_DELIVERY.md#independent-open-round-measurements)
-  disagrees on this part despite successful 3D meshing. The sharp
-  control has an independent integral. Partitioning the rounded part
-  also introduced warnings, so retain the unsplit measurements.
+
+- For [external STEP checks](FREEFORM_TO_DELIVERY.md#independent-open-round-measurements)
+  compare the 3D trace and both lifted trims at identical parameters.
+  An isoparametric line can cover the same points too quickly. Share
+  the chord knots across faces and retain their times when fitting.
+  On import check the original knot spacing before switching to the
+  internal equal-duration trace. Otherwise a valid folded bore can
+  fail on readback. To test geometric damage, perturb a curved trim.
+  Moving a control point along a straight trim may preserve its locus.
+  Exact Open CASCADE checks caught errors hidden by closest-point
+  projection and successful meshing. Request adaptive volume on the
+  original solid. Fixed quadrature overwhelms the small round and
+  subdividing with Boolean boxes introduces warnings.
 
 - The [saddle](FREEFORM_TO_DELIVERY.md#repair-a-split-spatial-round)
   has two successors with identical names and almost equal volumes.

@@ -391,9 +391,10 @@ checks the checkout, compiles both building fixtures, the Gordon crown,
 the saddle and the cut crown, then compares four derived files to a cold
 rebuild from each saved scene. It reopens the five STEP files to check
 object counts, crown volumes and saddle topology. It then rebuilds the
-closed and open rounds from saved picks. See the separate
+closed and open rounds from saved picks. When checking a small round
+in another tool, use adaptive volume on the original solid. See the
 [external measurements](FREEFORM_TO_DELIVERY.md#independent-open-round-measurements)
-for the open round. The verifier also writes a translated
+for the six cut crowns. The verifier also writes a translated
 cut in `cut-rim.scene.json` and checks its STEP copy. The two plans produce
 three and four objects respectively. The workbench tests check a hole edit,
 STEP reopening, rejection without mutation, undo and redo, translation,

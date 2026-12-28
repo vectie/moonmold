@@ -205,6 +205,13 @@ pub fn Curve::exchange_pcurve(c : Curve, s : @nurbs.Surface) -> @nurbs.Curve? {
   if c.sheet_pcurve(s) is Some(path) {
     return Some(path)
   }
+  c.fitted_pcurve(s)
+}
+
+///|
+/// Fit at the spatial curve's own parameter even when a differently
+/// timed straight line covers the same boundary on the surface.
+pub fn Curve::fitted_pcurve(c : Curve, s : @nurbs.Surface) -> @nurbs.Curve? {
   guard c is (Rational(_, _, _) | Line(_, _) | Bezier(_, _, _, _)) else {
     return None
   }

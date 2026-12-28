@@ -367,7 +367,7 @@ stated geometry and operation.
 | --- | --- |
 | v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle) and recover by editing a guide. | Isolate all self-contacts on folded, overhanging walls. |
-| v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection) or [an open chain](#round-an-open-chain-to-its-end-faces) and [repair a split round beneath a cut](#repair-a-split-spatial-round). | Resolve the [external volume discrepancy](#independent-open-round-measurements), several dependent rounds, nonplanar end faces and a radius law along a spatial intersection. |
+| v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection) or [an open chain](#round-an-open-chain-to-its-end-faces) and [repair a split round beneath a cut](#repair-a-split-spatial-round). [Check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve several dependent rounds, nonplanar end faces and a radius law along a spatial intersection. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
@@ -603,34 +603,81 @@ cases and do not prove absence of every possible self-intersection.
 
 #### Independent open round measurements
 
-**External volume agreement remains open.** Gmsh 4.15.2 using Open
-CASCADE read one solid in each of the three STEP files and meshed
-each in 3D at a maximum size of 0.35 mm. The unpartitioned mass
-integrals disagree by more than the material removed by the round.
+**The six unsplit STEP solids pass geometric validation.** Open
+CASCADE 7.9.3 agrees with native readback to within 10⁻⁸ mm³ on all
+six using adaptive volume integration. Use adaptive integration to
+measure the small amount removed by the round. The fixed rule still
+misses it by orders of magnitude.
 
-| Model | Native STEP readback, mm³ | External whole, mm³ | 8 × 8 sum | 16 × 16 sum | 32 × 32 sum |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Cut crown | 90.829842570 | 90.829604816 | 90.829837814 | 90.829843503 | 90.829842954 |
-| R = 0.3 | 90.829786759 | 90.798122819 | 90.829696290 | 90.829768702 | 90.829756949 |
-| R = 0.3 after pole edit | 90.852029212 | 90.847521877 | 90.851983094 | 90.852008014 | 90.852069091 |
+1. **Reproduce the failure.** In `00bfa3f` the sharp, rounded and
+   pole-edited crowns meshed successfully. All three failed
+   `BRepCheck_Analyzer` with geometric controls and the exact method
+   enabled. A UV line can cover the right locus at the wrong speed.
+   On the round, comparing both representations at the same parameter
+   gave a maximum sampled gap of 7.89 × 10⁻⁵ mm against 10⁻⁷ mm edge
+   tolerance. Closest-point projection can hide this error.
+2. **Keep one parameter.** The [writer](../../cad/scene/step.mbt)
+   gives a cubic trace one normalized chord-length knot vector.
+   Project its control polygon into a plane or fit in the incident
+   spline chart with the [bounded pullback](../../cad/brep/sheet_refit.mbt).
+   Subdivision retains the original stations. The fitted curves stay
+   in the exchange file. The [native regression](../../cad/scene/openrim_wbtest.mbt)
+   reads both trims of each trace and compares their lifted points
+   with the written spatial curve at nine stations per span.
+3. **Measure the original solid.** Read each STEP file with
+   `STEPControl_Reader`, transfer all roots and check `OneShape()`.
+   For each use of each edge, verify `SameParameter` and compare the
+   3D curve with the lifted `CurveOnSurface` at 4097 uniform stations
+   including both ends. All six returned one valid solid with no
+   missing uses. `BRepAlgoAPI_Check` on the original solids with
+   small-edge and self-interference checks enabled returned no
+   faults or warnings. The largest edge tolerance remained 10⁻⁷ mm.
+   Sampling alone cannot bound the gaps between stations.
+4. **Separate integration from geometry.** Compare the fixed
+   `BRepGProp::VolumeProperties` overload with the version taking a
+   real relative tolerance, using closed shells only. The adaptive
+   column uses 10⁻⁹. Repeating at 10⁻¹² left every displayed digit
+   unchanged. A separate span-aware Gauss–Kronrod run at 10⁻¹²
+   differed from native by up to 1.56 × 10⁻⁷ mm³ across these cases.
 
-For the sharp control, put X = x − 5 and Y = y − 4. Integrate the dome
-over [−2, 0.25] × [−3, 4]. Its volume is 90.918515625 mm³. Subtract
-the integral of 0.08(1 − X² − Y²) inside the clipped unit disk. The
+| Model | Native STEP, mm³ | Adaptive, mm³ | Fixed, mm³ | Max sampled gap, mm |
+| --- | ---: | ---: | ---: | ---: |
+| Cut crown | 90.829842570 | 90.829842569 | 90.828643440 | 5.32 × 10⁻⁹ |
+| R = 0.3 | 90.829786759 | 90.829786753 | 90.800571651 | 6.39 × 10⁻⁸ |
+| R = 0.3 after pole edit | 90.852029212 | 90.852029212 | 90.851582449 | 7.69 × 10⁻⁸ |
+| Two cuts, north round | 20.338726524 | 20.338726518 | 20.337682033 | 7.74 × 10⁻⁸ |
+| Two cuts, south round | 20.338726523 | 20.338726518 | 20.338457034 | 7.79 × 10⁻⁸ |
+| Two cuts, both rounds | 20.338718789 | 20.338718780 | 20.337466337 | 7.79 × 10⁻⁸ |
+
+The single round removes 0.000055811 mm³ by native readback and
+0.000055816 mm³ by adaptive integration. For the sharp control put
+X = x − 5 and Y = y − 4. Integrate the dome over [−2, 0.25] × [−3, 4].
+Its volume is 90.918515625 mm³. Subtract the integral of
+0.08(1 − X² − Y²) inside the clipped unit disk. The
 [package verifier](../../scripts/verify_native.mbtx) checks the
 result, 90.829842566879 mm³, on build, cold replay and STEP readback.
-That independent integral applies only to the sharp control.
+This independent integral applies only to the sharp control.
 
-For each external sum intersect the unchanged STEP solid separately
-with boxes spanning [2.917, 5.344] × [0.937, 8.117] × [−1, 11] mm
-on a uniform XY grid. Sum all resulting solid volumes. On the
-0.3 mm round, the 16 and 32 grids emitted
-`BOPAlgo_AlertAcquiredSelfIntersection` during intersection. The
-warning arose during partitioning. The test does not locate a
-self-intersection in the original STEP. The difference decreases
-substantially but does not converge monotonically. Check the original
-trimmed faces in another adaptive reader before relying on this
-exchange for material differences of this magnitude.
+**Second writer.** Pass each original `OneShape()` through
+`STEPControl_Writer` with `STEPControl_AsIs`. All six rewrites passed
+the two Open CASCADE checks again. Reopen each original and its
+rewrite using the packaged `moonmold-native-cad import-step`. Every
+pair kept the same vertex, edge, face and shell counts, with no open,
+nonmanifold or reversed mesh edges. Absolute differences between the
+two native readbacks stayed below 2.1 × 10⁻¹² mm³ in volume,
+3.9 × 10⁻¹² mm² in area and 4.1 × 10⁻¹³ mm in each centroid coordinate.
+This checks transfer of the same six designs. It does not establish
+reference recovery on independently authored parts.
+
+**External partitioning remains limited.** Gmsh 4.15.2 meshed all
+six original solids in 3D at a maximum size of 0.35 mm without
+warnings. Intersecting the 0.3 mm round with a grid of boxes spanning
+[2.917, 5.344] × [0.937, 8.117] × [−1, 11] mm is a different operation.
+The 8 × 8, 16 × 16 and 32 × 32 sums were 90.829723303, 90.829760771
+and 90.829762438 mm³. The finer grids still produced
+`BOPAlgo_AlertAcquiredSelfIntersection` during intersection.
+Use the original solid for volume checks. These results do not
+establish reliable downstream Boolean partitioning.
 
 ### Repair a split spatial round
 

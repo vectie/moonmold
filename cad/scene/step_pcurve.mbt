@@ -71,6 +71,13 @@ fn Exchange::check_pcurves(
     ) else {
     return
   }
+  // A Trace uses equal span durations internally. Keep the original
+  // knot times while checking the two STEP representations.
+  let edge = if c is Trace(_) {
+    @brep.Curve::Rational(db.edge_spline(basis), 0, 1)
+  } else {
+    c
+  }
   for item in items {
     if db.rows.get(item.id()) is Some([("PCURVE", [_, surface, rep])]) &&
       db.args(rep, "DEFINITIONAL_REPRESENTATION") is [_, Group([uv]), _] &&
@@ -78,21 +85,14 @@ fn Exchange::check_pcurves(
       if chart is Some(q) && surface.id() == q.id {
         let path = db.edge_spline(uv, space=Parametric(q))
         // Some writers fit an independent piecewise cubic on the face.
-        // Trace gives every span equal time. Use the file's original
-        // knot spacing for comparison before discarding the fitted UV.
         if db.rows[uv.id()] is [("B_SPLINE_CURVE_WITH_KNOTS", _)] &&
           path.basis.degree == 3 &&
           path.poles.length() > 4 {
-          let edge = if c is Trace(_) {
-            @brep.Curve::Rational(db.edge_spline(basis), 0, 1)
-          } else {
-            c
-          }
           if fitted_pcurve(q.surface, path, edge) {
             continue
           }
         }
-        guard c.matches_pcurve(q.surface, path) else {
+        guard edge.matches_pcurve(q.surface, path) else {
           fail(
             "Inconsistent STEP p-curve #" +
             item.id().to_string() +
@@ -106,9 +106,9 @@ fn Exchange::check_pcurves(
         continue
       }
       let net = db.edge_spline(uv, space=Planar(db.frame(frame)))
-      let samples = c_sample_parameters(c)
+      let samples = c_sample_parameters(edge)
       for t in samples {
-        let p = c.at(t)
+        let p = edge.at(t)
         if net.at(t).point.sub(p).length() > 1.0e-7 &&
           net.at(net.project(p)).point.sub(p).length() > 1.0e-7 {
           fail("Inconsistent STEP plane p-curve")

@@ -50,3 +50,60 @@ test "cutting first creates a bounded rolling path with the same material as cut
     }
   }
 }
+
+///|
+// Evaluate the serialized curves directly. Projecting a point back
+// to its closest UV would hide an error in the speed along the edge.
+fn check_step_traces(form : Form, count : Int32) -> Unit raise {
+  let db = read_exchange(exported([form]))
+  let mut found = 0
+  for _, rows in db.rows {
+    guard rows is [("SURFACE_CURVE", [_, basis, Group(items), _])] &&
+      db.spline(basis) is Trace(_) else {
+      continue
+    }
+    found += 1
+    assert_eq(items.length(), 2)
+    let space = db.edge_spline(basis)
+    for item in items {
+      guard db.args(item, "PCURVE") is [_, face, rep] &&
+        db.args(rep, "DEFINITIONAL_REPRESENTATION") is [_, Group([uv]), _] else {
+        fail("Missing face trim")
+      }
+      let lift : (Double) -> @solid.Vec = match db.support(face) {
+        Spline(s) => {
+          let path = db.edge_spline(uv, space=Parametric(db.chart(face, s)))
+          t => {
+            let p = path.at(t).point
+            s.at(p.x, p.y).point
+          }
+        }
+        Plane(_, _) => {
+          guard db.args(face, "PLANE") is [_, frame] else {
+            fail("Missing plane")
+          }
+          let path = db.edge_spline(uv, space=Planar(db.frame(frame)))
+          t => path.at(t).point
+        }
+        _ => fail("Unexpected support")
+      }
+      for (a, b, _) in space.spans(0, 1) {
+        for i in 0..<=8 {
+          let t = a + (b - a) * i.to_double() / 8
+          assert_true(space.at(t).point.sub(lift(t)).length() <= 1.0e-7)
+        }
+      }
+    }
+  }
+  assert_eq(found, count)
+}
+
+///|
+test "adaptive STEP intersections keep the same parameter on both faces through a round" {
+  let stock = rolling_stock(0.08, false)
+  let tool = Form::Move(v(5.25, -1, -1), Feature("cut", Box(9, 12, 10)))
+  let sharp = Form::Cut(stock, [tool])
+  let pick = boundary_for(sharp).rolling_chains("part")[0].0
+  check_step_traces(sharp, 5)
+  check_step_traces(Direct("soft", pick, Fillet(0.3, []), sharp), 5)
+}
