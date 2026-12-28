@@ -266,6 +266,10 @@ Use the editable design to keep existing references.
   travel alongside their 3D edges. The reader normalizes UV coordinates
   using the file's surface knots. Independent cubic fits have a sampled
   consistency check. The spatial boundary remains authoritative.
+  For [independently fitted spatial edges](project/FREEFORM_TO_DELIVERY.md#recovering-independently-fitted-edges),
+  sheet recovery can align different knot partitions and speeds.
+  Each fitted interval must satisfy a whole-curve distance bound.
+  Recovery still checks the oriented surface, region and unique owner.
 - Rigid placements expressed by item-defined transformations between
   shape representations expand to independent occurrences. The native
   limits apply, including 128 objects and 4,000,000 scene characters.

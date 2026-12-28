@@ -146,6 +146,7 @@ fn Exchange::shell(
 fn Exchange::components(
   db : Exchange,
   graph~ : StepGraph = StepGraph::new(),
+  seeds? : Array[Exact],
 ) -> Array[Component] raise {
   db.units()
   let placed = db.placements(graph)
@@ -172,8 +173,19 @@ fn Exchange::components(
               faces.append(db.shell(c, !sense.yes()))
             }
           }
-          let body = @brep.sew(faces).body()
-          ignore(body.mesh())
+          let part = @brep.sew(faces)
+          ignore(part.body().mesh())
+          // Seed the normal compiler by geometry, before placement.
+          // This cache never outlives the current STEP transaction.
+          if seeds is Some(cache) {
+            cache.push({
+              index: Map([(Sew(faces), 0)]),
+              roots: [0],
+              values: [Ok(part)],
+              executed: 1,
+              reused: 0,
+            })
+          }
           guard placed.is_empty() || placed.contains(id) else {
             fail("Unplaced STEP solid")
           }

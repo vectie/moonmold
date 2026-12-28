@@ -130,8 +130,8 @@ fn sheet_grid(
 ) -> Array[(Int32, Int32)] raise {
   fn compare(restrict : Bool) -> Array[(Int32, Int32)]? raise {
     sheet_candidates(
-      sheet_supports(before, left, restrict),
-      sheet_supports(after, right, restrict),
+      sheet_supports(before, left, restrict, after),
+      sheet_supports(after, right, restrict, before),
     )
   }
   let candidates = match compare(false) {

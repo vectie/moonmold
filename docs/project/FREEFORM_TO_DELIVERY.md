@@ -92,7 +92,7 @@ Three other differences guide the ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations. [Periodic sheets](#moving-an-opening-across-a-periodic-seam) retain named openings through [changes of parameter speed](#recovering-an-opening-after-a-face-split), [different trimmed partitions](#changing-the-partition-on-both-sides) and [extensions outside the trim](#changing-the-support-beyond-the-trim). [Slanted crowns](#recovering-a-curved-trim-on-a-coupled-surface) match across four changed margins. | Match a retained region when the other writer independently approximates its space curve. Reject any ambiguous owner or changed interior. |
+| 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations. [Periodic sheets](#moving-an-opening-across-a-periodic-seam) retain named openings through [changes of parameter speed](#recovering-an-opening-after-a-face-split), [different trimmed partitions](#changing-the-partition-on-both-sides) and [extensions outside the trim](#changing-the-support-beyond-the-trim). [Slanted crowns](#recovering-a-curved-trim-on-a-coupled-surface) match across four changed margins. [Refitted space curves](#recovering-independently-fitted-edges) keep their references through retiming and new vertices. | Match a retained region when both sides lose the original trim and no analytic edge survives. Reject any ambiguous owner or changed interior. |
 | 2 | Keep design intent editable. Both ends of a [transition between open sheets](#blend-independent-trim-edges) retain G2 when one trim moves. A [linked solid](#following-a-cut-on-a-solid) follows an opening and [recovers a split interval](#following-a-trim-through-a-split) through exchange and drawing updates. [A revised bend](#changing-the-bend-and-the-partition-together) can gain stations and change its weights in one edit. | Follow a changed trim across independently parameterized supports. Recover when original interpolation points also move or disappear, with explicit repair on competing matches. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane and [spline p-curves](#recovering-a-curved-trim-on-a-coupled-surface), repeated products and two independent readers are covered. | Preserve periodic seams, analytic p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
@@ -796,6 +796,112 @@ scene. This is one external writer reprocessing MoonMold files.
 Independently authored models remain
 a separate test. Ambiguous pullbacks, degree reductions and general
 approximations that cannot be verified can still require repair.
+
+### Recovering independently fitted edges
+
+An exchange writer can replace a degree-24 boundary with hundreds of
+cubics. The receiving designer needs to restore one opening without
+filling its neighbour. A small volume residual cannot identify the
+opening. Start with the two crowns above. This [fixture check](../../scripts/verify_refitted_edges.mbtx)
+uses only the native CLI and an independent evaluator for the curves.
+
+```sh
+moon run scripts/verify_refitted_edges.mbtx "$cad" "$out/refitted"
+```
+
+Each direction produces a STEP copy and a six-face map. The script
+leaves the two UV records of each edge intact and changes only its
+space curve. The previous reader rejected the first changed edge.
+
+#### Implementation and acceptance phases
+
+1. **Align the paths.** Keep the direct comparison for equivalent
+   rational representations. Consume the [directed spans](../../cad/brep/sheet_partition.mbt)
+   in order, splitting at the shorter interval's endpoint. For two
+   nearly straight paths, both departures from the chord and the
+   endpoint gap share one tolerance budget.
+2. **Bound the entire difference.** For rational Béziers `A=X/W` and
+   `B=Y/V`, the difference has denominator `WV`. Its pole at index
+   `k` is the weighted mean of `a_i - b_j` for `i+j=k`, with factors
+   `choose(m,i) choose(n,j) w_i v_j`. Positive weights make the
+   [convex hull](../../cad/brep/sheet_refit.mbt) a bound over the
+   entire interval. Require every vector length to be at most
+   10⁻⁷ mm. For different speeds try a monotone cubic change of
+   parameter from the endpoint derivatives. If necessary, subdivide
+   at the projected midpoint and check both halves. After 14 levels
+   an unresolved interval requires repair. Projection alone proves
+   nothing about the intervening curve.
+3. **Recover the retained region.** A fitted spline can lose the
+   original UV denominator. Try a unique [corresponding edge](../../cad/brep/sheet_extent.mbt)
+   from the other body, including a bounded portion between new
+   vertices. Reconstruct it in the receiving chart and check the
+   entire lift against the received edge before taking UV extrema.
+   The oriented support, complete boundary and ownership checks
+   still apply. A [split test](../../cad/brep/sheet_correspondence_test.mbt)
+   adds four vertices to the fitted copy. Both directions recover
+   six faces. Changing one trim weight from 0.71 to 0.710005 fails
+   in both directions.
+4. **Rebuild once.** Prefer a triangulation ear leaving a corner
+   opposite a nearly straight chain of UV points. Keep the thin
+   polygon fallback. Reuse the sewn part during this single read,
+   keyed by its full input faces. Decode the scene and evaluate
+   placement as usual. A [test](../../cad/scene/step_sheet_pcurve_wbtest.mbt)
+   verifies one reused sew, one executed move and equal cold and
+   warm bounds. A single shell already has its volume checked.
+   Multiple shells still require void and ownership classification.
+   On one degree-24 crown comparison, the first implementation took
+   23.18 seconds of user CPU time. The final one took 5.53 and
+   produced a byte-identical face map. This is a single local run.
+5. **Challenge the result.** In the 28-crown series above, replace
+   224 spatial edges of degrees 8, 16 and 24 with 12,928 cubic
+   Hermite spans. Place the interpolation sites at `t=s(0.8+0.2s)`
+   for equally spaced `s`. Seven probes per interval guide refinement.
+   Their largest sampled gap was 1.975 × 10⁻⁸ mm. Open CASCADE accepted
+   and rewrote all 28, with a maximum volume difference of
+   5.834 × 10⁻⁹ mm³. Across the input and rewritten sets all 28
+   equivalent comparisons matched six faces. All 56 changed rims or
+   interiors stopped at reference repair and produced no map.
+6. **Change topology too.** Split all eight fitted edges into three
+   topological edges each. Rebuild both directed uses and omit UV
+   records on the new uses. Each solid now has 28 edges and six
+   faces. Open CASCADE accepted and rewrote all 28 solids. The
+   largest volume difference was 5.571 × 10⁻⁹ mm³. The same 28
+   comparisons succeeded and all 56 controls required repair.
+7. **Restore one opening.** Repeat the [seven curved panel cases](#changing-the-support-beyond-the-trim).
+   Refit 420 degree-12 spans as 14,928 cubics on the 21 open parts.
+   Keep seven independent filled controls. First assign equal knot
+   intervals and check the files directly. Then keep the same cubic
+   poles, restore their interpolation times and check the Open CASCADE
+   rewrites. Across the two runs, 28 maps preserved all 14 faces,
+   28 restorations matched the ten-face control with the second
+   opening intact, and 56 wrong restorations produced no scene.
+   The maximum volume difference from the separately built control
+   was 6.83 × 10⁻¹³ mm³. The earlier 0.02145 mm³ difference from
+   the ideal offset remains.
+8. **Check the selection in the editor.** In a divided sleeve,
+   replace 34 degree-12 spans on 14 edges by 960 cubics and keep
+   the interpolation times. Pass the copy to the [sleeve walkthrough](#recovering-an-opening-after-a-face-split)
+   as `MOONMOLD_SPLIT_STEP`. Both desktop and Chinese touch views
+   reported **14 → 15**. L1 still identified seven STEP face slots
+   (7, 5, 6, 4, 3, 12, 11). For a [drawing revision](#a-drawing-after-a-single-opening-is-restored),
+   use the retained slot and the removed round wall as separate picks.
+
+#### Where recovery stops
+
+Rewriting the equal-time panel files is a separate test. Open CASCADE
+accepted all 28, yet 15 rewrites failed MoonMold's fitted UV consistency
+check. For each rejection, evaluate a failing UV point independently
+with de Boor, lift it on the bicubic patch, then bound its distance
+from every spatial span using recursively subdivided Bézier boxes.
+The 15 lower bounds ranged from 1.0905 to 1.4826 × 10⁻⁶ mm.
+All exceed the 10⁻⁶ mm import limit, even though the two volume
+calculations agreed within 3.09 × 10⁻⁸ mm³. Preserve knot timing
+when fitting the edge. Re-export a conflicting pair before recovery.
+
+The tests cover a fitted edge opposite a reconstructible model.
+They do not establish an arbitrary mapping between two independently
+fitted surface interiors. A missing or nonunique candidate still
+requires repair. No inferred trim replaces the design's editable one.
 
 ### Independent example
 
@@ -3089,6 +3195,24 @@ distance plus 3 mm for the dimension line. All four drawing manifests
 remained byte-identical after moving the annotations. The four two-page
 PDFs passed qpdf and rendered with Poppler. All eight SVGs parsed and
 ezdxf reported no errors on the eight DXFs.
+
+### A drawing after a single opening is restored
+
+Use the [refitted panel](#recovering-independently-fitted-edges)
+with radius 10 mm, height 8 mm, 180° turn and −1.5 mm thickness.
+Pick `panel/loop/slot/0` on `clip` for the detail. Cut at half the
+Y range. Restore only `round` after matching the rewritten STEP copy.
+
+| Revision | Openings | Faces | BOM quantity | Unit volume mm³ |
+| --- | --- | ---: | ---: | ---: |
+| A | round, slot | 14 | 1 | 201.1058685 |
+| B | slot | 10 | 1 | 211.6313731 |
+
+The front view loses the round opening. The slot, its detail and
+the section at Y = 5.615922565 mm remain. Setting the detail to
+`panel/loop/round/0` in B reports a deleted reference and creates no
+package. Both two-page PDFs passed qpdf and rendered with Poppler.
+All four SVGs parsed and the four DXFs passed ezdxf audit.
 
 ### Grip revision across the pipeline
 

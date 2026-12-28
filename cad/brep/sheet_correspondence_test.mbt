@@ -396,3 +396,72 @@ test "recover a slanted rational rim with an interior UV extremum on a coupled c
     (Some(a.sheet_correspondence(changed)) catch { _ => None }) is None,
   )
 }
+
+///|
+// A second CAD writer fits the space curve with unequal cubic spans.
+// Retain the original supports and edge incidences, but no UV records.
+fn refit_crown(body : @brep.Body, split~ : Bool = false) -> @brep.Body raise {
+  let edges = body.edges.map(e => {
+    let c = e.curve
+    guard c is Rational(net, _, _) && net.basis.degree == 8 else { return c }
+    let ps = [c.at(0)]
+    let mut a = 0.0
+    for i in 1..<=96 {
+      let x = i.to_double() / 96
+      let b = x * (0.8 + 0.2 * x)
+      let d = (b - a) / 3
+      ps.push(c.at(a).add(c.derivative(a).scale(d)))
+      ps.push(c.at(b).sub(c.derivative(b).scale(d)))
+      ps.push(c.at(b))
+      a = b
+    }
+    Trace(ps)
+  })
+  assert_eq(edges.filter(e => e is Trace(_)).length(), 2)
+  let faces = body.faces.mapi((i, f) => {
+    let loops = f.loops.map(w => {
+      let wire = []
+      for e in w {
+        let c = edges[e.edge]
+        let path = if e.forward { c } else { c.reverse() }
+        if split && path is Trace(ps) {
+          // Two new vertices. Neither end of the middle piece is
+          // a vertex of the original solid.
+          wire.push(@brep.Curve::Trace(ps[:97].to_owned()))
+          wire.push(Trace(ps[96:193].to_owned()))
+          wire.push(Trace(ps[192:].to_owned()))
+        } else {
+          wire.push(path)
+        }
+      }
+      wire
+    })
+    @brep.InputFace::{
+      entity: i + 1,
+      surface: f.surface,
+      positive: f.positive,
+      loops,
+    }
+  })
+  @brep.sew(faces).body()
+}
+
+///|
+test "a recropped crown survives independently fitted space curves in either direction" {
+  let a = extended_crown(0, 0.9, 0.15, 1, oblique=true)
+  let b = extended_crown(0.1, 1, 0, 0.85, oblique=true)
+  let fit = refit_crown(b)
+  assert_eq(b.sheet_correspondence(fit).length(), 6)
+  assert_eq(a.sheet_correspondence(fit).length(), 6)
+  assert_eq(fit.sheet_correspondence(a).length(), 6)
+  let split = refit_crown(b, split=true)
+  assert_eq(split.edges.length(), b.edges.length() + 4)
+  assert_eq(a.sheet_correspondence(split).length(), 6)
+  assert_eq(split.sheet_correspondence(a).length(), 6)
+  let wrong = refit_crown(
+    extended_crown(0.1, 1, 0, 0.85, oblique=true, weight=0.710005),
+    split=true,
+  )
+  assert_true((Some(a.sheet_correspondence(wrong)) catch { _ => None }) is None)
+  assert_true((Some(wrong.sheet_correspondence(a)) catch { _ => None }) is None)
+}

@@ -2,6 +2,16 @@
 
 ## Exact geometry
 
+- For [independently fitted STEP edges](FREEFORM_TO_DELIVERY.md#recovering-independently-fitted-edges),
+  vary the knot clock as well as the control points. A writer can
+  preserve the spatial locus and volume but introduce an out-of-tolerance
+  UV fit. Inspect the lift before assigning a face. Never use the fit
+  samples to grant a reference. When triangulating the pullback, clipping
+  the last corner opposite a nearly straight chain can leave a fan with
+  no valid diagonal. Prefer a wider remainder before retrying thin ears.
+  Reuse the sewn part only inside the read transaction, keyed by the
+  complete face list. Apply the placement through the compiler as usual.
+
 - For [a drawing detail near an outline](FREEFORM_TO_DELIVERY.md#a-detail-near-the-edge-of-a-curved-part),
   reserve the half-width of the detail on the plan before placing
   dimensions. Render the PDF as well as checking the vector files.

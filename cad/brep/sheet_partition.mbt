@@ -182,6 +182,32 @@ fn recovery_prefix(
 }
 
 ///|
+// Consume the shorter of two directed intervals. Keep the remainder
+// on its own side for both topological splits and spline knot splits.
+fn common_prefix(
+  p : @nurbs.Curve,
+  q : @nurbs.Curve,
+  left : Array[@nurbs.Curve],
+  right : Array[@nurbs.Curve],
+) -> (@nurbs.Curve, @nurbs.Curve)? raise {
+  if recovery_prefix(p, q.poles[q.poles.length() - 1].point)
+    is Some((head, tail)) {
+    if tail is Some(rest) {
+      left.push(rest)
+    }
+    Some((head, q))
+  } else if recovery_prefix(q, p.poles[p.poles.length() - 1].point)
+    is Some((head, tail)) {
+    if tail is Some(rest) {
+      right.push(rest)
+    }
+    Some((p, head))
+  } else {
+    None
+  }
+}
+
+///|
 fn sheet_boundaries_agree(
   a : Array[@nurbs.Curve],
   b : Array[@nurbs.Curve],
@@ -220,28 +246,12 @@ fn sheet_boundaries_agree(
     guard indices is [i] else { return false }
     let q = b[i]
     ignore(b.remove(i))
-    let (left, right) = if recovery_prefix(
-        p,
-        q.poles[q.poles.length() - 1].point,
-      )
-      is Some((head, tail)) {
-      if tail is Some(rest) {
-        a.push(rest)
-      }
-      (head, q)
-    } else if recovery_prefix(q, p.poles[p.poles.length() - 1].point)
-      is Some((head, tail)) {
-      if tail is Some(rest) {
-        b.push(rest)
-      }
-      (p, head)
-    } else {
-      return false
-    }
-    if straight_portion(left) && straight_portion(right) {
+    guard common_prefix(p, q, a, b) is Some((left, right)) else { return false }
+    if shared_chord(left, right) {
       continue
     }
-    if !equivalent_path(left, right) {
+    if !(equivalent_path(left, right) catch { _ => false }) &&
+      !refitted_path(left, right) {
       return false
     }
   }
@@ -249,22 +259,46 @@ fn sheet_boundaries_agree(
 }
 
 ///|
+// Each path is a monotone graph over its own chord. Corresponding
+// chord points differ by at most the larger endpoint gap. Both
+// departures from those chords consume the same tolerance budget.
+fn shared_chord(a : @nurbs.Curve, b : @nurbs.Curve) -> Bool {
+  let start = a.poles[0].point.sub(b.poles[0].point).length()
+  let end = a.poles.last().unwrap().point
+    .sub(b.poles.last().unwrap().point)
+    .length()
+  chord_error(a) is Some(x) &&
+  chord_error(b) is Some(y) &&
+  start.max(end) + x + y <= EPS
+}
+
+///|
 fn straight_portion(c : @nurbs.Curve) -> Bool {
+  chord_error(c) is Some(_)
+}
+
+///|
+fn chord_error(c : @nurbs.Curve) -> Double? {
   let a = c.poles[0].point
   let d = c.poles[c.poles.length() - 1].point.sub(a)
   if d.length() < EPS {
-    return false
+    return None
   }
   let axis = d.unit()
   let mut last = -1.0
+  let mut error = 0.0
   for p in c.poles {
     let r = p.point.sub(a)
-    if r.cross(axis).length() > EPS || r.dot(axis) <= last {
-      return false
+    if r.dot(axis) <= last {
+      return None
+    }
+    error = error.max(r.cross(axis).length())
+    if error > EPS {
+      return None
     }
     last = r.dot(axis)
   }
-  true
+  Some(error)
 }
 
 ///|

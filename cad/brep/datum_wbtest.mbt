@@ -1,4 +1,29 @@
 ///|
+test "a refitted trim keeps a corner opposite its near-collinear samples" {
+  let ps = [v(0, 1, 0), v(0, 0, 0)]
+  for i in 1..<32 {
+    ps.push(
+      v(i.to_double() / 32, if i % 2 == 0 { -2.0e-11 } else { -2.0e-10 }, 0),
+    )
+  }
+  ps.push(v(1, 0, 0))
+  let n = v(0, 0, 1)
+  let tris = triangles(ps, [Array::makei(ps.length(), i => i)], n)
+  assert_eq(tris.length(), ps.length() - 2)
+  let mut area = 0.0
+  for (i, j, k) in tris {
+    let d = turn(ps[i], ps[j], ps[k], n)
+    assert_true(d > 0)
+    area += d
+  }
+  let mut expected = 1.0
+  for p in ps {
+    expected -= p.y.min(0) / 16
+  }
+  assert_true((area - expected).abs() < 1.0e-13)
+}
+
+///|
 test "a STEP cusp retains the short return edge of its UV fan" {
   let points = [
     v(0.5637061351244438, 0.7645751311065799, 0),

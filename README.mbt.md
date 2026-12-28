@@ -70,7 +70,9 @@ when the retained surface and its edges can be verified.
 Try the [slanted crown](fixtures/kernel/slanted-crown.scene.json) and
 [its second crop](fixtures/kernel/recropped-crown.scene.json).
 All four margins change. The [six face references](docs/project/FREEFORM_TO_DELIVERY.md#recovering-a-curved-trim-on-a-coupled-surface)
-survive in both directions.
+survive in both directions. If another writer [refits the spatial edges](docs/project/FREEFORM_TO_DELIVERY.md#recovering-independently-fitted-edges),
+recovery checks the complete curves and the retained surfaces. An
+ambiguous match still requires repair.
 
 Open the [two-opening panel](fixtures/geometry/panel.design.json)
 and choose **Edit profile** → **Restore L1**. The smooth outline L2

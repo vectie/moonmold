@@ -61,7 +61,20 @@ test "curved STEP faces retain verified trims in nonunit charts and reject inter
   let count = db.rows.values().filter(rows => rows is [("PCURVE", _)]).count()
   assert_eq(count, 2 * original.edges.length())
   let pole = rescale_step_chart(db)
-  guard db.components() is [item] else { fail("expected panel") }
+  let seeds = []
+  guard db.components(seeds~) is [item] && seeds is [cache] else {
+    fail("expected panel")
+  }
+  let loaded = decode_scene(Json(step_scene([item])).stringify()).objects[0]
+  let program = Program::new()
+  let root = program.lower(Move(v(1, 2, 3), loaded.shape), "support", 0)
+  let warm = program.evaluate([root], Some(cache))
+  assert_eq(warm.reused, 1)
+  assert_eq(warm.executed, 1)
+  assert_eq(
+    warm.boundary(0).bounds(),
+    program.evaluate([root], None).boundary(0).bounds(),
+  )
   let copy = boundary_for(item.shape)
   assert_true(
     (copy.properties().volume_mm3 - original.properties().volume_mm3).abs() <

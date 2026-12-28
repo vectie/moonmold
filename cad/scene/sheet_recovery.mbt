@@ -58,12 +58,16 @@ pub fn recover_sheet(
 pub fn match_sheet(shape : Json, step : String) -> Json raise {
   let original : Form = @json.from_json(shape)
   ignore(original.recovered_sheet(None))
-  let imported = decode_scene(import_step(step).stringify())
-  guard imported.objects is [received] else {
+  let seeds = []
+  let objects = read_exchange(step).components(seeds~)
+  let imported = decode_scene(Json(step_scene(objects)).stringify())
+  guard imported.objects is [received] && seeds is [previous] else {
     fail("Select one sheet and one STEP body")
   }
   let a = boundary(shape)
-  let b = boundary(Json(received.shape))
+  let program = Program::new()
+  let root = program.lower(received.shape, "support", 0)
+  let b = program.evaluate([root], Some(previous)).boundary(0)
   let pairs = a.sheet_correspondence(b)
   let faces = pairs.map(pair => {
     let row : Json = {

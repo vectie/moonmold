@@ -136,8 +136,7 @@ pub fn sew(faces : Array[InputFace]) -> Part raise {
     patches.push(patch)
   }
   let body = stitch(patches)
-  body.validate()
-  guard body.solids().length() == 1 else {
+  guard body.validated_solids().length() == 1 else {
     fail("Expected one solid per imported body")
   }
   { form: Boundary(body), }

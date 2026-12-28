@@ -101,18 +101,62 @@ fn sheet_rectangle(
 }
 
 ///|
+// A fitted edge may no longer encode the degree or denominator of
+// its UV curve. Propose the opposite model's matching rational edge
+// in this chart. Verify the lift against the actual boundary here.
+fn recovered_boundary(
+  s : @nurbs.Surface,
+  c : Curve,
+  other : Body,
+) -> @nurbs.Curve? {
+  if c.sheet_pcurve(s) is Some(path) {
+    return Some(path)
+  }
+  let a = c.at(0)
+  let b = c.at(1)
+  let mut found = None
+  for e in other.edges {
+    let candidate = if near(a, other.vertices[e.start]) &&
+      near(b, other.vertices[e.end]) {
+      e.curve
+    } else if near(a, other.vertices[e.end]) && near(b, other.vertices[e.start]) {
+      e.curve.reverse()
+    } else if e.curve is Rational(net, lo, hi) {
+      // A new vertex can fall inside the old edge. Project only to
+      // propose an interval, and stay inside the bounded edge use.
+      fn station(p : Vec) {
+        recovery_station(net, p).max(lo.min(hi)).min(lo.max(hi))
+      }
+      let u = station(a)
+      guard near(net.at(u).point, a) else { continue }
+      let w = station(b)
+      guard u != w && near(net.at(w).point, b) else { continue }
+      Rational(net, u, w)
+    } else {
+      continue
+    }
+    if candidate.sheet_pcurve(s) is Some(uv) && c.matches_pcurve(s, uv) {
+      guard found is None else { return None }
+      found = Some(uv)
+    }
+  }
+  found
+}
+
+///|
 // A coupled weight field can prevent a monotone projection on either
 // axis. Extrema of a verified UV boundary then bound the material.
 fn trim_envelope(
   s : @nurbs.Surface,
   rim : Array[Curve],
+  other : Body,
 ) -> (Double, Double, Double, Double)? {
   let mut l = 1.0
   let mut r = 0.0
   let mut b = 1.0
   let mut t = 0.0
   for c in rim {
-    guard c.sheet_pcurve(s) is Some(path) else { return None }
+    guard recovered_boundary(s, c, other) is Some(path) else { return None }
     let uv = Curve::Rational(path, 0, 1)
     for x in uv.extrema(v(1, 0, 0)) {
       let u = uv.at(x).x
@@ -136,6 +180,7 @@ fn sheet_supports(
   body : Body,
   ids : Array[Int32],
   restrict : Bool,
+  other : Body,
 ) -> Array[SheetTile] raise {
   let out = []
   let groups : Map[@nurbs.Surface, Array[Int32]] = Map([])
@@ -169,7 +214,7 @@ fn sheet_supports(
     let (l, r) = sheet_extent(s, rim)
     let (b, t) = sheet_extent(s.transpose(), rim)
     let support = if ((l == 0 && r == 1) || (b == 0 && t == 1)) &&
-      trim_envelope(s, rim) is Some((u0, u1, v0, v1)) {
+      trim_envelope(s, rim, other) is Some((u0, u1, v0, v1)) {
       s.trim(u0, u1, v0, v1)
     } else {
       s.trim(l, r, b, t)

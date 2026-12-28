@@ -109,9 +109,16 @@ fn triangles(
   let mut i = 0
   let mut rejected = 0
   let mut tol = 1.0e-12
+  let mut prefer_width = true
   while boundary.length() >= 3 {
     let n = boundary.length()
     if rejected >= n {
+      // A genuinely thin feature may have no wider choice.
+      if prefer_width {
+        prefer_width = false
+        rejected = 0
+        continue
+      }
       // A short curved trim can leave only a tiny fan in UV.
       // A turn is twice an area. Apply the same relative test in
       // the remaining polygon's own units on both axes.
@@ -136,7 +143,12 @@ fn triangles(
     let c = vertices[z]
     // Pulling back a STEP edge can leave a near-straight chain.
     // Keep a vertex on the material side of the proposed diagonal.
-    let margin = 1.0e-10 * c.sub(a).length()
+    // Do not remove the final corner across a nearly straight run
+    // of fitted points. First try ears leaving material at least a
+    // millionth of the diagonal away. Keep every boundary vertex.
+    let length = c.sub(a).length()
+    let margin = length *
+      (if prefer_width { (1.0e-6 * length).max(1.0e-10) } else { 1.0e-10 })
     if turn(a, b, c, normal) > tol &&
       (
         n == 3 ||
@@ -154,6 +166,7 @@ fn triangles(
       output.push((x, y, z))
       ignore(boundary.remove(i))
       tol = 1.0e-12
+      prefer_width = true
       rejected = 0
     } else {
       rejected += 1

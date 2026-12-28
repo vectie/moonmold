@@ -1,0 +1,180 @@
+----
+import {
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/async@0.22.11/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+}
+----
+
+///|
+// Only parse the two fixture exports produced by this repository.
+// Leave both incident face p-curves and the 3D vertex IDs untouched.
+fn part(text : String, start : String, end : String) -> String {
+  text.split(start).to_array()[1].to_owned().split(end).to_array()[0].to_owned()
+}
+
+///|
+fn parse(text : String) -> Array[Double] raise {
+  text.split(",").to_array().map(t => @string.parse_double(t))
+}
+
+///|
+fn real(x : Double) -> String {
+  let t = x.to_string()
+  if t.contains(".") || t.contains("e") || t.contains("E") {
+    t.replace_all(old="e", new="E")
+  } else {
+    t + "."
+  }
+}
+
+///|
+// Evaluate the homogeneous Bezier point and its derivative independently
+// from the kernel, using the last two rows of de Casteljau's triangle.
+fn jet(p : Array[Array[Double]], t : Double) -> (Array[Double], Array[Double]) {
+  let n = p.length() - 1
+  let b = p.copy()
+  for i = n; i > 1; i = i - 1 {
+    for j in 0..<i {
+      b[j] = Array::makei(4, k => b[j][k] + t * (b[j + 1][k] - b[j][k]))
+    }
+  }
+  let d = Array::makei(4, j => b[1][j] - b[0][j])
+  let w = b[0][3] + t * d[3]
+  let x = Array::makei(3, j => (b[0][j] + t * d[j]) / w)
+  (x, Array::makei(3, j => n.to_double() * (d[j] - d[3] * x[j]) / w))
+}
+
+///|
+// Unequal source intervals become equal-time cubic Hermite spans.
+// These probes choose the density. The reader checks the entire curve.
+fn fitted(
+  p : Array[Array[Double]],
+  n : Int32,
+) -> (Array[Array[Double]], Double) {
+  let row = []
+  let mut gap = 0.0
+  let mut lo = 0.0
+  for i in 1..<=n {
+    let t = i.to_double() / n.to_double()
+    let hi = t * (0.8 + 0.2 * t)
+    let (a, u) = jet(p, lo)
+    let (b, v) = jet(p, hi)
+    if i == 1 {
+      row.push(a)
+    }
+    let q = Array::makei(3, j => a[j] + u[j] * (hi - lo) / 3)
+    let r = Array::makei(3, j => b[j] - v[j] * (hi - lo) / 3)
+    row.append([q, r, b])
+    for k in 1..<=7 {
+      let h = k.to_double() / 8
+      let g = 1.0 - h
+      let x = jet(p, lo + (hi - lo) * h).0
+      let mut d = 0.0
+      for j in 0..<3 {
+        let e = x[j] -
+          g * g * g * a[j] -
+          3 * g * g * h * q[j] -
+          3 * g * h * h * r[j] -
+          h * h * h * b[j]
+        d += e * e
+      }
+      gap = gap.max(d.sqrt())
+    }
+    lo = hi
+  }
+  (row, gap)
+}
+
+///|
+fn refit(step : String) -> String raise {
+  let rows = step.split("\n").map(t => t.to_owned()).to_array()
+  let out = []
+  let pts : Map[String, Array[Double]] = Map([])
+  let mut seq = rows.length()
+  let mut count = 0
+  for line in rows {
+    let key = line.split("=").to_array()[0].to_owned()
+    if line.contains("=CARTESIAN_POINT('',(") {
+      pts[key] = parse(part(line, "=CARTESIAN_POINT('',(", "))"))
+    }
+    if !line.contains("=(BOUNDED_CURVE() B_SPLINE_CURVE(") {
+      out.push(line)
+      continue
+    }
+    let ids = part(line, ",(#", "),.UNSPECIFIED").split(",").to_array()
+    if ids.length() < 9 {
+      out.push(line)
+      continue
+    }
+    let w = parse(part(line, "RATIONAL_B_SPLINE_CURVE((", "))"))
+    let p = ids.mapi((j, a) => {
+      let v = pts[(if j == 0 { "#" } else { "" }) + a.to_owned()]
+      guard v.length() == 3 else { fail("dim") }
+      [v[0] * w[j], v[1] * w[j], v[2] * w[j], w[j]]
+    })
+    let mut n = 16
+    let mut fit = fitted(p, n)
+    while fit.1 > 2.0e-8 && n < 256 {
+      n *= 2
+      fit = fitted(p, n)
+    }
+    guard fit.1 <= 2.0e-8 else { fail("poor fit") }
+    println("edge \{key} \{p.length()-1} \{n} \{fit.1}")
+    count += 1
+    let controls = fit.0.map(q => {
+      seq += 1
+      let point_id = "#" + seq.to_string()
+      out.push(
+        point_id + "=CARTESIAN_POINT('',(" + q.map(real).join(",") + "));",
+      )
+      point_id
+    })
+    let knots = Array::makei(n + 1, j => real(j.to_double() / n.to_double()))
+    let mult = Array::makei(n + 1, j => if j == 0 || j == n { "4" } else { "3" })
+    out.push(
+      key +
+      "=B_SPLINE_CURVE_WITH_KNOTS('',3,(" +
+      controls.join(",") +
+      "),.UNSPECIFIED.,.F.,.F.,(" +
+      mult.join(",") +
+      "),(" +
+      knots.join(",") +
+      "),.UNSPECIFIED.);",
+    )
+  }
+
+  guard count == 8 else { fail("Expected eight single-span rational edges") }
+  out.join("\n")
+}
+
+///|
+async fn main {
+  guard @env.args() is [_, exe, dir] else {
+    fail("verify_refitted_edges NATIVE_CAD NEW_DIRECTORY")
+  }
+  guard !@fs.exists(dir) else { fail("Choose a new result directory") }
+  @fs.mkdir(dir)
+  let names = ["slanted-crown", "recropped-crown"]
+  for i, name in names {
+    let base = dir + "/" + name
+    let source = "fixtures/kernel/" + name + ".scene.json"
+    let other = "fixtures/kernel/" + names[1 - i] + ".scene.json"
+    let report = base + ".map.json"
+    guard @process.run(exe, ["exchange", source, base]) == 0 else { fail(name) }
+    @fs.write_file(
+      base + ".step",
+      refit(@fs.read_file(base + "/model.step").text()),
+    )
+    guard @process.run(exe, ["recover-sheet", other, base + ".step", report]) ==
+      0 &&
+      @json.parse(@fs.read_file(report).text())
+      is { "schema": "moonmold.sheet-recovery.v1", "faces": Array(rows), .. } &&
+      rows.length() == 6 else {
+      fail("Missing face in " + name)
+    }
+    println(name + " matched six faces")
+  }
+}

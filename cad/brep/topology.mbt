@@ -256,6 +256,14 @@ pub fn Body::transform(b : Body, f : Frame) -> Body raise {
 /// Recheck oriented use, geometric incidence and shell connectedness
 /// after transport or before serialization.
 pub fn Body::validate(body : Body) -> Unit raise {
+  ignore(body.validated_solids())
+}
+
+///|
+// A checked single shell has the positive volume already required
+// by properties(). Only multiple shells need separate sign and void
+// ownership tests. Return the groups to callers that need them.
+fn Body::validated_solids(body : Body) -> Array[Array[Int32]] raise {
   let checked = stitch(body.patches())
   guard checked.vertices.length() == body.vertices.length() &&
     checked.edges.length() == body.edges.length() &&
@@ -273,5 +281,9 @@ pub fn Body::validate(body : Body) -> Unit raise {
     }
   }
   ignore(body.properties())
-  ignore(body.solids())
+  if body.shells.length() == 1 {
+    [[0]]
+  } else {
+    body.solids()
+  }
 }
