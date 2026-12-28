@@ -66,6 +66,14 @@ regions**. Restore 10 mm and choose the two new regions independently.
 **Fixed points** keeps a selection at its original XY coordinates.
 [See how the choices survive edits](docs/project/FREEFORM_TO_DELIVERY.md#following-a-moving-boundary).
 
+Open the [spring clip](fixtures/geometry/spring.design.json) and edit
+g2. **Selective cut** shortens one end of the curved clip. Change
+**Workplane → Move X** to 0.5 mm. Both selections should survive and
+the revised volume should be 18,847.1888 mm³. In the [U clip](fixtures/geometry/clip.design.json)
+choose **Selective cut** to keep or remove material at different
+depths under the same footprint. Check the Z values before confirming.
+See [material selection on folded walls](docs/project/FREEFORM_TO_DELIVERY.md#selecting-material-on-a-folded-wall).
+
 Open the [folded lens](fixtures/geometry/fold.design.json). The inclined
 bore in g2 touches both branches where the two cubic lofts meet. Edit
 **g2 · Extrude** → **Workplane** and try **Move X** at −8.988 or

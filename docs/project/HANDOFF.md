@@ -2,6 +2,31 @@
 
 ## Exact geometry
 
+- A cylindrical seam crossing an open notch can turn two barrel
+  fragments into three at 90° or 270°. At 155° and 180° the count
+  stays the same but rotating a half-barrel witness loses the cut.
+  Use the opposite operand to orient the connected support and check
+  its actual rims. Run imported pairs in both orders. Handling only
+  the cutter leaves the same four failures when cutting the shaft.
+  Preserve the individual faces for subtraction and STEP. See
+  the [seam trial](FREEFORM_TO_DELIVERY.md#moving-a-cylindrical-seam).
+- [Selective cuts](../../cad/brep/material_regions.mbt) need the
+  original chart of each operand before the Boolean splits a face.
+  In the [clip](../../fixtures/geometry/clip.design.json), two pieces
+  have the same projected area, XY centroid and volume. Retain both
+  depths, offset the labels and paint all leaders under the text.
+  Include only the geometry and the saved witnesses in the inspection
+  cache. Read keep/cut flags from the current draft.
+- A ruling on a linked loft can graze the infinite support plane
+  beyond the trimmed face. A degree-one direction rules out a definite
+  Hessian of the plane-gap numerator. Avoid sending such cells through
+  isolated-point subdivision. Replay the browser's linked g1 width
+  edit to 46 mm along with the two-crown tangency.
+- Use separate local model prompts for choosing a sheet by g number
+  and cutting a volume by region number. Mixing examples caused the
+  model to exchange the arguments of “Keep region 1 on g2”. Check
+  the selected values and the reopened body after the proposal.
+
 - [Boundary choices](../../cad/brep/region_track.mbt) use directed
   rim intervals and closed-loop nesting. Keep fixed-point selections
   as a separate operation when reopening earlier designs. Check the

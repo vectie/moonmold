@@ -47,17 +47,17 @@ async fn main {
   }
   guard args is [_, command, input, output] else {
     fail(
-      "usage: moonmold-native-cad version | factory-version | factory JOB OUTPUT_DIR | scene-version | scene REQUEST OUTPUT_DIR | drawings PLAN OUTPUT_DIR | motion PLAN OUTPUT.json | configure TABLE OUTPUT.json | history BEFORE AFTER OUTPUT.json | import-step INPUT.step OUTPUT_DIR | exchange-assembly TREE OUTPUT_DIR | exchange REQUEST OUTPUT_DIR | batch REQUEST OUTPUT_DIR | verify REQUEST OUTPUT_DIR | verify-editable REQUEST OUTPUT_DIR | preview INPUT OUTPUT.json | recipe INPUT OUTPUT.3mf",
+      "usage: moonmold-native-cad version | factory-version | factory JOB OUTPUT_DIR | scene-version | scene REQUEST OUTPUT_DIR | material-regions FORM OUTPUT.json | drawings PLAN OUTPUT_DIR | motion PLAN OUTPUT.json | configure TABLE OUTPUT.json | history BEFORE AFTER OUTPUT.json | import-step INPUT.step OUTPUT_DIR | exchange-assembly TREE OUTPUT_DIR | exchange REQUEST OUTPUT_DIR | batch REQUEST OUTPUT_DIR | verify REQUEST OUTPUT_DIR | verify-editable REQUEST OUTPUT_DIR | preview INPUT OUTPUT.json | recipe INPUT OUTPUT.3mf",
     )
   }
   match command {
-    "configure" | "motion" => {
+    "configure" | "motion" | "material-regions" => {
       guard !@fs.path_exists(output) else { fail("Report already exists") }
       let source = @fs.read_file_to_string(input)
-      let report = if command == "motion" {
-        @scene.motion(source)
-      } else {
-        @scene.configure(source)
+      let report = match command {
+        "motion" => @scene.motion(source)
+        "material-regions" => @scene.inspect_material(source)
+        _ => @scene.configure(source)
       }
       @fs.write_string_to_file(output, report.stringify())
     }

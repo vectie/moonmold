@@ -17,6 +17,7 @@ priv enum ShapeOp {
 ///|
 #derive(Eq, FromJson, ToJson)
 priv enum Combine {
+  Selective(Array[@brep.MaterialChoice])
   Regions(Int32, Array[@brep.RegionPick])
   Follow(Int32, Array[@brep.RegionChoice])
   Modify
@@ -334,6 +335,10 @@ fn geometry_record(raw : V) -> Geometry raise {
   let g : Geometry = @json.from_json(data)
   guard data == Json(g) &&
     g.layers.all(s => {
+      if s.suggestion
+        is Some({ step: { op: "keep_region" | "cut_region", .. }, .. }) {
+        return s.combine is Selective(_)
+      }
       s.suggestion is None ||
       s.form
       is (Direct(_)

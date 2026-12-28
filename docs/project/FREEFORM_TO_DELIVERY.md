@@ -51,7 +51,7 @@ observations refer to the paths exercised in this repository.
 | Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#L474) is available on the page. | Workbench and AI can match a shared boundary or blend a panel into both neighbours. Inspect gap, angle and curvature before and after. | Select separate open sheets in the workbench. Preserve non-isoparametric trims and solve at shared corners. |
 | Change a crossing height | Surface from Net is marked engine-only. | Drag the centre crossing or revise any of nine heights numerically. Inspect points and curves of contact with another network before trimming. | Preserve direct editing as the network grows. Show which contacts survive a trim. |
 | Restore one opening on a trimmed sheet | [Untrim](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/surfaces/untrim.mbt#L24-L36) can choose holes separately from the outer boundary. | Selecting the same support on both sides removes that seam on a [pair of pads](#selecting-regions-on-two-sheets). The [open sheet recipe](../../cad/brep/sheet_recipe.mbt) restores its last rectangular crop. | Extend individual loop selection to open and imported sheets. |
-| Move a cut through a curved face | Trim accepts a plane, face, sheet, sketch lines or a second sheet for mutual trimming. The page lists restrictions on angled lines, line subsets and keeping several pieces. | [Boundary choices](#following-a-moving-boundary) track a moving lobe. The editor retains surviving choices and asks about merged or split regions. [Overlapping spline pads](#moving-a-trim-through-an-intersection) also accept an earlier extrusion as a moving slot. | Carry a choice across a periodic seam or onto the return of a folded surface. |
+| Move a cut through a curved face | Trim accepts a plane, face, sheet, sketch lines or a second sheet for mutual trimming. The page lists restrictions on angled lines, line subsets and keeping several pieces. | [Boundary choices](#following-a-moving-boundary) track a moving lobe. [Selective cuts](#selecting-material-on-a-folded-wall) distinguish two returns of one wall. A cylindrical tool can [rotate its seam](#moving-a-cylindrical-seam) through a notch. | Let the user select an open trim loop and keep the same side through a change to its supporting surface. |
 | Switch part sizes | The [configuration table](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L420-L429) is available in the browser. | Typed configuration rows run natively. A failed row identifies its producer. | Use the same row selection for the preview, assembly, bill of materials and drawings. |
 
 Three other differences guide the ordering.
@@ -81,7 +81,7 @@ Three other differences guide the ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. A [single bore](#one-bore-touching-two-branches) can touch both branches of two folded lofts. [Region choices](#following-a-moving-boundary) survive passage over the original pick and a change in chart speed. | Select two regions that overlap in projection on a folded sheet. Move one branch through a tangency and keep the other choice intact. |
+| 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. A second crown can pass through tangency without losing the first choice. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations, including STEP inputs in either order. | Revise an already trimmed periodic wall across a seam. Recover its loop after external re-export changes face numbers or identify it for repair. |
 | 2 | Keep design intent editable. Linked profiles follow a path. Both ends of a transition can retain G2 through a change of slope. | Attach the transition to a trimmed edge on a housing. Revise the parent cut, then verify the new trim and both joins. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
@@ -93,9 +93,8 @@ that every downstream exchange and drawing consumes.
 
 The kernel exercises a quartic two-lobe sheet. The workbench and AI
 exercise a nine-height network. Expose the quartic control net in
-that same editor. For folded sheets, carry the boundary references
-on both original charts. An XY projection can put several choices
-at one point.
+that same editor. Extend the two-chart references on closed solids
+to independently editable open sheets.
 
 The next end-to-end case is a hollow handle with a thumb recess.
 Change only its middle contour, hold a guide against a neighbouring
@@ -1130,8 +1129,160 @@ after a split or merge.
 cannot be distinguished by history from these keys alone. A new
 rim interval may invalidate other keys on its side. If projections
 and nesting cannot separate siblings, select fixed points explicitly.
-Folded returns, periodic seams and arbitrary imported trim loops
-still need chart-specific references.
+For folded returns and complete cylinders use [connected material
+regions](#selecting-material-on-a-folded-wall). Arbitrary imported
+trim loops still need chart-specific references.
+
+### Selecting material on a folded wall
+
+**Goal.** When one tool reaches both ends of a clip, shorten either
+end independently. Retain the choice when the tool moves. Show the
+user what needs review if the other end leaves the tool or returns.
+
+1. **Partition the shared volume.** [Imprint both operands](../../cad/brep/spatial.mbt)
+   once for the common. Preserve the originating face before splitting
+   each patch. Align events on adjacent faces, stitch the common and
+   attach each cavity to its enclosing shell. Each connected volume is
+   selectable. [Inspect a draft](../../cad/scene/boundary.mbt) with
+   `material-regions FORM REPORT.json`. FORM is the shape array
+   `["TrimMaterial", stock, tool, []]` for an initial inspection.
+   The [curved example](../../fixtures/kernel/trim-material.scene.json)
+   includes a saved selection. Pass its `objects[0].shape` to inspect
+   how those choices bind after editing either operand.
+2. **Resolve both charts.** The `moonmold.material-regions.v1`
+   report gives the volume, part-space centroid and `faces` of each
+   region. The `previous` field is null or a one-element array with
+   the matched choice. Each [face witness](../../cad/brep/material_regions.mbt)
+   names the operand, producers, chart type, orientation, wire count
+   and interior coordinates on the original support. Plane coordinates
+   use the original rim except on a complete cylindrical operand. Validate
+   a one-to-one correspondence between connected supports and between
+   regions. For the fourth operand supply one
+   `{"faces": [...], "remove": true}` or false choice per region.
+   The compiler includes the operands and all choices in identity.
+3. **Subtract and check.** Reverse the chosen tool faces and remove
+   the corresponding oriented uses from stock faces. Rebuild the
+   remaining islands on their original supports. Check incidence,
+   vertex links and shell orientation. An isolated exterior contact
+   with a plane has no shared volume. Require a definite Hessian
+   over each incident cell, a stationary zero, interior membership
+   and opposing material sides. Keep internal pinches unresolved.
+   The [revision tests](../../cad/scene/material_trim_wbtest.mbt)
+   rotate both operands, mix unrelated witnesses, change placements,
+   cross exact tangency, replay a rejected edit and compare STEP bytes.
+4. **Edit and repair.** In [the editor](../../ui/rabbita-moonmold/browser/workbench_design_parametric/material_regions.mbt)
+   choose **Selective cut** in **Result**. The list shows volume and
+   centroid Z in the tool frame. Tap a label or use the list. Confirm
+   the full set. A local proposal such as “Cut region 1” edits the
+   same choices. Saved order supplies the numbers. On a split or loss
+   keep surviving selections, mark new ones with **?** and require
+   confirmation before preview. Include a changed upstream operation
+   in this review before a downstream pick tries to resolve.
+5. **Compare independent quantities.** The [U clip](../../fixtures/geometry/clip.design.json)
+   has two 2,880 mm³ cuts at the same projected location with depths
+   5 and 29 mm. Removing only the first leaves 18,720 mm³. Shortening
+   the tool from 34 to 15 mm keeps the first choice. After confirming,
+   changing back requires one new choice. The [spring clip](../../fixtures/geometry/spring.design.json)
+   uses circular sections with radii 10 and 20 mm, length 30 mm and
+   a cubic blade edge x = 2.5 + 0.004z². Moving the cutter by
+   −0.5, 0 and 0.5 mm gives 18,546.8583, 18,696.6741 and 18,847.1888
+   mm³ respectively. Check the side of the remaining centroid too.
+
+For the smaller native return, the radii are 1 and 2 mm and the
+length is 4 mm. Eight cuts with a plane and six with a curved
+blade use the same rational wall on both branches. For the blade
+x = a(y) + bz² integrate horizontally between that curve and
+min(z, √(r² − z²)). Subtract the inner sector from the outer sector.
+The lower branch follows by reflection. The final example reverses
+the bow in Z and varies the blade in Y. The retained body measures
+24.26288016 mm³ with centroid Z near −0.23049844 mm.
+
+For twenty more selections, use a wall with two crowns, −2 ≤ z ≤ 2,
+0 ≤ y ≤ 4 and a back at x = −1. With t = |y − 2| the front is
+x = 2 − (z² − 1)²/4 + k(3z − z³)/2 − 0.15t² + 0.025t³.
+The last two terms follow from natural cubic interpolation. The
+plane x = 1.92 touches just one crown at k = ±0.08. Integrate
+each cubic strip up to contact, then integrate over z. Confirm
+the surviving choice when the opposite crown disappears. The four
+obsolete pairs at ±0.08 and ±0.10 were refused.
+
+Open CASCADE 7.4 validated and rewrote all 34 native bodies.
+All 68 native and rewritten STEP readbacks had one body and a
+closed, consistently oriented mesh. Across these trials volume
+errors stayed below 1.71 × 10⁻⁸ mm³ and native and reimported
+centroid errors below 4.09 × 10⁻¹⁰ mm. The workbench examples
+use different dimensions and have separate checks.
+
+**Limits.** These choices refer to connected material inside two
+solids. For an open sheet a trim still needs a separate side and
+boundary choice. Moving a boundary past a saved chart witness or
+changing the number of incident supports can require confirmation.
+Coincident supporting planes and an empty
+common have explicit diagnostics. A general change of parameterization
+can move the point corresponding to the saved UV. Tracking arbitrary
+imported loops through such a change remains open.
+
+### Moving a cylindrical seam
+
+A spin around the axis of a complete drill leaves the cut unchanged.
+On the small spring return, start with a vertical tool of diameter
+0.36 mm, length 6 mm and centre at (x, 2, 0). Remove only the upper
+intersection. Keep those two decisions for each subsequent rotation.
+
+| x in mm | Trim on the cylinder | Rims | Remaining volume in mm³ |
+| ---: | --- | ---: | ---: |
+| 0.35 | Through the two curved walls | 2 | 28.16896036 |
+| 1.10 | Through the outer wall and end face | 2 | 28.21663694 |
+| 1.40 | Open notch at the end | 1 | 28.26538493 |
+
+1. Inspect both end planes and the two axial seams before sharing a
+   barrel chart. Measure the angle from a projected edge of the other
+   operand. Retain both barrel producers. The chart follows a rigid
+   motion of the pair. For two complete cylinders use the other axis
+   or the offset between axes. Coaxial cylinders supply no radial
+   direction, so they retain their original charts.
+2. Group fragments only across shared edges of the barrel within
+   each volume. Count loops after excluding the internal meridians.
+   A witness on an internal meridian still belongs to the support.
+   A witness on a physical boundary needs review. Preserve the
+   actual trimmed faces, including their original seams, for the cut.
+3. Rotate by 35°, 90°, 155°, 180°, 270°, 335° and 360° from the
+   initial orientation. Before grouping, the open notch needed new
+   choices at 90°, 155°, 180° and 270°. All 21 edits now keep both
+   choices. All 24 STEP files matched the earlier confirmed cuts
+   byte for byte. Moving from 1.40 to 1.10 mm changes the loop count
+   and requires confirmation.
+4. Integrate the positive height between max(x, √max(0, 1 − x²))
+   and √(4 − x²) over the tool disk. Subtract this volume and its
+   first moments from the 270° annular sector. Open CASCADE validated
+   and rewrote the 24 solids. All 48 readbacks were closed and
+   oriented. Volume errors stayed below 2.37 × 10⁻⁸ mm³ and
+   centroid distances below 1.30 × 10⁻⁹ mm.
+5. End the drill inside the upper branch at z = 1.45 mm for the
+   first two positions. Include a planar end witness. For the
+   independent integral clamp the upper limit at 1.45 mm. The
+   bodies measured 28.22158581 and 28.23870822 mm³. All 14 edits
+   kept the original choices. Open CASCADE validated and rewrote
+   all 16 bodies. The 32 readbacks passed the same mesh and
+   measurement checks. In a separate reference test, incline the
+   original three pairs together. All 21 inspections kept the same
+   side, including six with a meridian exactly on a saved witness.
+6. Export the spring and drill to separate STEP files. Reopen each
+   one, pick once on the imported pair at x = 1.40 mm and spin the
+   cylinder. Swap stock and tool, pick anew and repeat. The upper
+   intersection has the same volume in both directions. With the
+   cylinder as stock, subtract that volume from 6π × 0.18². The
+   cylinder retains 0.60177664 mm³. Check the first moment in Z
+   to distinguish equal-volume cuts. All 14 edits kept the original
+   side. Open CASCADE validated and rewrote all 16 results. All 32
+   STEP readbacks had one closed solid. The largest centroid error
+   in this group was below 1.23 × 10⁻⁹ mm.
+
+This covers complete cylinders with two axial seams. It preserves
+choices while editing the same imported operands. Replacing a source
+file can renumber the faces. A previously trimmed barrel or a change
+to the edge that supplies the angular origin also needs separate
+evidence.
 
 ### Moving a trim through an intersection
 

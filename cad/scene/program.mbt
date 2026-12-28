@@ -27,6 +27,7 @@ priv enum Instruction {
   Intersection(Int32, Int32)
   TrimRegions(Int32, Int32, Array[@brep.RegionPick])
   FollowRegions(Int32, Int32, Array[@brep.RegionChoice])
+  TrimMaterial(Int32, Int32, Array[@brep.MaterialChoice])
   Union(Array[Int32])
 }
 
@@ -47,6 +48,7 @@ fn Instruction::map_inputs(
     Intersection(a, b) => Intersection(f(a), f(b))
     TrimRegions(a, b, picks) => TrimRegions(f(a), f(b), picks)
     FollowRegions(a, b, choices) => FollowRegions(f(a), f(b), choices)
+    TrimMaterial(a, b, choices) => TrimMaterial(f(a), f(b), choices)
     Union(items) => Union(items.map(f))
     _ => op
   }
@@ -261,6 +263,14 @@ fn Program::lower(
       p.emit(Turn(ring, deg, n), site)
     }
     Sweep(ring, rail) => p.emit(Rail(ring, rail), site)
+    TrimMaterial(a, b, choices) => {
+      guard !choices.is_empty() else {
+        fail(site + ": Choose material regions")
+      }
+      let left = p.lower(a, site + "/stock", depth + 1)
+      let right = p.lower(b, site + "/tool", depth + 1)
+      p.emit(TrimMaterial(left, right, choices), site)
+    }
     FollowTrim(a, b, choices) => {
       guard !choices.is_empty() else { fail(site + ": Select sheet regions") }
       let left = p.lower(a, site + "/left", depth + 1)

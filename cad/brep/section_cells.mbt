@@ -196,6 +196,8 @@ fn SectionField::segments(
   rim~ : Bool = false,
 ) -> Array[(Vec, Vec)] raise {
   let out : Array[(Vec, Vec)] = []
+  let isolated_contacts = touches is Some(_) &&
+    (g.common || g.other is Plane(_, _))
   fn visit(
     x : Double,
     y : Double,
@@ -209,7 +211,7 @@ fn SectionField::segments(
         return
       }
       if touches is Some(points) &&
-        g.common &&
+        isolated_contacts &&
         g.isolated(net, x, y, w, rim) is Some(touch) {
         if points.any(p => near(p.point, touch.point)) {
           guard points.any(p => {
@@ -245,9 +247,7 @@ fn SectionField::segments(
       let b = values[j].0
       if a.abs() < 1.0e-12 {
         if values[i].1.length() <= 1.0e-9 {
-          guard touches is Some(_) && g.common else {
-            fail("Singular spline intersection")
-          }
+          guard isolated_contacts else { fail("Singular spline intersection") }
           // A stationary corner may belong to several child cells.
           // Prove each incident neighbourhood before merging witnesses.
           stationary = true
@@ -275,8 +275,7 @@ fn SectionField::segments(
           // A stationary corner is handled separately below.
           roots.length() <= 1 &&
           (
-            !g.common ||
-            touches is None ||
+            !isolated_contacts ||
             (
               roots.length() == 1 &&
               net.net.length() == net.u.degree + 1 &&

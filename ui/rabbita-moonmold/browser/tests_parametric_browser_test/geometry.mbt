@@ -5,6 +5,7 @@ async fn check_geometry(
   url : String,
   small : Bool,
 ) -> Unit {
+  check_material_regions(page, root, url, small)
   check_sheet_regions(page, root, url, small)
   check_height_pick(page, root, url, small)
   check_recut(page, root, url, small, folded=true)
@@ -911,6 +912,164 @@ async fn check_recut(
 }
 
 ///|
+async fn check_material_regions(
+  page : V,
+  root : String,
+  url : String,
+  small : Bool,
+) -> Unit {
+  fn label(en : String, zh : String) {
+    if small {
+      zh
+    } else {
+      en
+    }
+  }
+  wait(() => call(page, "goto", [v(url)])) |> ignore
+  let studio = locate(page, "dialog.design:not(.ft)")
+  let edit = locate(page, "dialog.geo")
+  let input = locate(page, "#layout-file")
+  let path = root + label("/clip", "/clip-touch")
+  wait(() => {
+    call(input, "setInputFiles", [v("fixtures/geometry/clip.design.json")])
+  })
+  |> ignore
+  wait(() => call(locate(studio, "[data-instance=i1]"), "click", [])) |> ignore
+  click(studio, label("Edit profile", "编辑轮廓"))
+  choose(edit, label("Result", "结果"), "3")
+  let rows = locate(edit, ".sheet-regions select")
+  let first = call(rows, "nth", [v(0)])
+  let second = call(rows, "nth", [v(1)])
+  ready(second)
+  ready(locate(edit, ".sheet-regions button:disabled"))
+  wait(() => call(first, "selectOption", [v("0")])) |> ignore
+  ready(locate(edit, "button.primary:disabled"))
+  wait(() => call(second, "selectOption", [v("0")])) |> ignore
+  click(edit, label("Confirm regions", "确认区域"))
+  ready(locate(edit, "button.primary:enabled"))
+  let depth = label("Height", "高度")
+  fill(edit, depth, "15")
+  ready(locate(edit, "button.primary:disabled"))
+  ready(locate(edit, ".sheet-regions button:enabled"))
+  assert_true(@host.number(wait(() => call(rows, "count", []))) == 1)
+  assert_true(string(wait(() => call(first, "inputValue", []))) == "0")
+  click(edit, label("Confirm regions", "确认区域"))
+  fill(edit, depth, "34")
+  ready(locate(edit, ".sheet-regions button:disabled"))
+  assert_true(string(wait(() => call(second, "inputValue", []))) == "2")
+  wait(() => call(second, "scrollIntoViewIfNeeded", [])) |> ignore
+  shot(page, path + "-repair")
+  wait(() => call(second, "selectOption", [v("0")])) |> ignore
+  click(edit, label("Confirm regions", "确认区域"))
+  ready(locate(edit, "button.primary:enabled"))
+  let ai = !small &&
+    text(global_value("process"), "env.MOONMOLD_FACE_AI") == "1"
+  if ai {
+    wait(() => call(locate(edit, "summary:has-text('Ask AI')"), "click", []))
+    |> ignore
+    fill(edit, "Describe one change", "Cut region 1")
+    click(edit, "Suggest edit")
+    wait(() => {
+      call(locate(edit, ".direct-note"), "waitFor", [
+        obj([("timeout", v(70000))]),
+      ])
+    })
+    |> ignore
+  } else {
+    let canvas = locate(edit, "canvas")
+    let bounds = wait(() => call(canvas, "boundingBox", []))
+    let w = scalar(bounds, "width")
+    let h = scalar(bounds, "height")
+    let k = ((w - 84) / 20).min((h - 84) / 34)
+    let pos = obj([("x", v(w / 2 - 2 * k)), ("y", v(h / 2))])
+    wait(() => call(canvas, label("click", "tap"), [obj([("position", pos)])]))
+    |> ignore
+  }
+  assert_true(string(wait(() => call(first, "inputValue", []))) == "1")
+  assert_true(string(wait(() => call(second, "inputValue", []))) == "0")
+  wait(() => call(first, "scrollIntoViewIfNeeded", [])) |> ignore
+  shot(page, path)
+  click(edit, label("Preview solid", "预览实体"))
+  click(studio, label("Apply revision", "应用修订"))
+  let file = path + ".design.json"
+  let saved = download(page, studio, label("Save design", "保存设计"), file)
+  assert_true(
+    text(saved, "changes.1.actions.0.layers.1.combine.0") == "Selective",
+  )
+  if ai {
+    assert_true(
+      text(saved, "changes.1.actions.0.layers.1.suggestion.step.op") ==
+      "cut_region",
+    )
+  }
+  click(studio, label("Undo", "撤销"))
+  let redo = label("Redo", "重做")
+  ready(locate(studio, "button:has-text('" + redo + "'):enabled"))
+  click(studio, redo)
+  let redone = download(
+    page,
+    studio,
+    label("Save design", "保存设计"),
+    path + ".redo.json",
+  )
+  assert_true(text(redone, "head") == text(saved, "head"))
+  wait(() => call(page, "goto", [v(url)])) |> ignore
+  wait(() => call(input, "setInputFiles", [v(file)])) |> ignore
+  wait(() => call(locate(studio, "[data-instance=i1]"), "click", [])) |> ignore
+  click(studio, label("Model", "建模"))
+  choose(studio, label("Review file", "审查文件"), "scene-manifest.json")
+  let report = download(
+    page,
+    studio,
+    label("Download file", "下载文件"),
+    path + ".report.json",
+  )
+  assert_true(
+    (scalar(get(report, "objects.0"), "volume_mm3") - 18720).abs() < 1.0e-6,
+  )
+  // A pair of lofts uses the same controls. Change the tool placement
+  // while the saved choices remain bound on both original charts.
+  wait(() => call(page, "goto", [v(url)])) |> ignore
+  wait(() => {
+    call(input, "setInputFiles", [v("fixtures/geometry/spring.design.json")])
+  })
+  |> ignore
+  wait(() => call(locate(studio, "[data-instance=i1]"), "click", [])) |> ignore
+  click(studio, label("Edit profile", "编辑轮廓"))
+  let plane = label("Workplane", "工作平面")
+  wait(() => {
+    call(locate(edit, "summary:has-text('" + plane + "')"), "click", [])
+  })
+  |> ignore
+  fill(edit, label("Move X", "平移 X"), "0.5")
+  ready(locate(edit, "button.primary:enabled"))
+  assert_true(string(wait(() => call(first, "inputValue", []))) == "1")
+  assert_true(string(wait(() => call(second, "inputValue", []))) == "0")
+  wait(() => call(first, "scrollIntoViewIfNeeded", [])) |> ignore
+  shot(page, path + "-spring")
+  click(edit, label("Preview solid", "预览实体"))
+  click(studio, label("Apply revision", "应用修订"))
+  let spring = path + "-spring.design.json"
+  ignore(download(page, studio, label("Save design", "保存设计"), spring))
+  wait(() => call(page, "goto", [v(url)])) |> ignore
+  wait(() => call(input, "setInputFiles", [v(spring)])) |> ignore
+  wait(() => call(locate(studio, "[data-instance=i1]"), "click", [])) |> ignore
+  shot(page, path + "-solid")
+  click(studio, label("Model", "建模"))
+  choose(studio, label("Review file", "审查文件"), "scene-manifest.json")
+  let revised = download(
+    page,
+    studio,
+    label("Download file", "下载文件"),
+    path + "-spring.report.json",
+  )
+  assert_true(
+    (scalar(get(revised, "objects.0"), "volume_mm3") - 18847.18880).abs() <
+    1.0e-4,
+  )
+}
+
+///|
 async fn check_sheet_regions(
   page : V,
   root : String,
@@ -995,11 +1154,20 @@ async fn check_sheet_regions(
   let chosen = locate(edit, ".sheet-regions option[value='1']:checked")
   assert_true(@host.number(wait(() => call(chosen, "count", []))) == 3)
   wait(() => call(canvas, action, [obj([("position", pos)])])) |> ignore
-  if !small && text(global_value("process"), "env.MOONMOLD_FACE_AI") == "1" {
-    wait(() => call(locate(edit, "summary:has-text('Ask AI')"), "click", []))
+  if text(global_value("process"), "env.MOONMOLD_FACE_AI") == "1" {
+    let summary = label(
+      "Ask AI to edit a region or height", "让 AI 修改区域或高度",
+    )
+    wait(() => {
+      call(locate(edit, "summary:has-text('" + summary + "')"), "click", [])
+    })
     |> ignore
-    fill(edit, "Describe one change", "Keep region 1 on g2")
-    click(edit, "Suggest edit")
+    fill(
+      edit,
+      label("Describe one change", "描述一项修改"),
+      label("Keep region 1 on g2", "区域 1 保留 g2"),
+    )
+    click(edit, label("Suggest edit", "生成修改建议"))
     wait(() => {
       call(locate(edit, ".direct-note"), "waitFor", [
         obj([("timeout", v(70000))]),
@@ -1021,7 +1189,7 @@ async fn check_sheet_regions(
   let file = path + ".design.json"
   let saved = download(page, studio, label("Save design", "保存设计"), file)
   assert_true(text(saved, "changes.1.actions.0.layers.1.combine.0") == "Follow")
-  if !small && text(global_value("process"), "env.MOONMOLD_FACE_AI") == "1" {
+  if text(global_value("process"), "env.MOONMOLD_FACE_AI") == "1" {
     assert_true(
       text(saved, "changes.1.actions.0.layers.1.suggestion.step.op") == "region",
     )

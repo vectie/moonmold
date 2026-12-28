@@ -38,6 +38,7 @@ priv enum Form {
   Common(Form, Form)
   MutualTrim(Form, Form, Array[@brep.RegionPick])
   FollowTrim(Form, Form, Array[@brep.RegionChoice])
+  TrimMaterial(Form, Form, Array[@brep.MaterialChoice])
   Move(@solid.Vec, Form)
   Transform(@solid.Frame, Form)
   Cut(Form, Array[Form])
@@ -109,7 +110,8 @@ fn Form::advanced(f : Form) -> Bool {
     | Sweep(_, _)
     | Common(_, _)
     | MutualTrim(_, _, _)
-    | FollowTrim(_, _, _) => true
+    | FollowTrim(_, _, _)
+    | TrimMaterial(_, _, _) => true
     Transform(_, child) | Move(_, child) => child.advanced()
     Join(parts) => parts.any(p => p.advanced())
     Cut(base, tools) => base.advanced() || tools.any(p => p.advanced())
@@ -137,7 +139,7 @@ fn Form::analytic_form(f : Form) -> Bool {
     Cut(base, tools) =>
       base.analytic_form() || tools.any(t => t.analytic_form())
     Common(a, b) => a.analytic_form() || b.analytic_form()
-    MutualTrim(_, _, _) | FollowTrim(_, _, _) => true
+    MutualTrim(_, _, _) | FollowTrim(_, _, _) | TrimMaterial(_, _, _) => true
     _ => false
   }
 }
@@ -218,8 +220,10 @@ fn Form::polygon_sections(f : Form) -> Bool {
     Cut(b, tools) =>
       b.polygon_sections() || tools.any(t => t.polygon_sections())
     Join(children) => children.any(c => c.polygon_sections())
-    Common(a, b) | MutualTrim(a, b, _) | FollowTrim(a, b, _) =>
-      a.polygon_sections() || b.polygon_sections()
+    Common(a, b)
+    | MutualTrim(a, b, _)
+    | FollowTrim(a, b, _)
+    | TrimMaterial(a, b, _) => a.polygon_sections() || b.polygon_sections()
     _ => false
   }
 }

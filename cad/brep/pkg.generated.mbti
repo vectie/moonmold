@@ -68,6 +68,7 @@ pub fn Body::face_at_xy(Self, String, Reference) -> (Int32, @solid.Vec)?
 pub fn Body::face_hint(Self, Array[@solid.Vec]) -> Int32?
 pub fn Body::history(Self, Self, String) -> Array[Evolution]
 pub fn Body::locate(Self, String, Reference) -> Int32 raise
+pub fn Body::material_regions(Self, Self, previous? : Array[MaterialChoice]) -> Array[MaterialRegion] raise
 pub fn Body::mesh(Self, density? : Int32) -> @solid.Mesh raise
 pub fn Body::next_boundary(Self, @solid.Vec, @solid.Vec) -> (Int32, Double) raise
 pub fn Body::project_face(Self, String, Reference, @solid.Frame) -> Array[Array[(Reference, Curve)]] raise
@@ -75,6 +76,7 @@ pub fn Body::properties(Self) -> Properties raise
 pub fn Body::seam_report(Self, Reference, Reference) -> Seam raise
 pub fn Body::solids(Self) -> Array[Array[Int32]] raise
 pub fn Body::transform(Self, @solid.Frame) -> Self raise
+pub fn Body::trim_material(Self, Self, Array[MaterialChoice]) -> Self raise
 pub fn Body::trim_sample(Self, Int32, Double) -> TrimSample raise
 pub fn Body::validate(Self) -> Unit raise
 
@@ -109,6 +111,28 @@ pub(all) enum Change {
   Split
   Merged
   Ambiguous
+}
+
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub enum ChartKind {
+  Flat
+  Tensor
+  Ruled
+  Round
+  Taper
+  Ball
+  Ring
+}
+
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub struct ChartSeed {
+  tool : Bool
+  sources : Array[String]
+  chart : ChartKind
+  positive : Bool
+  wires : Int32
+  u : Double
+  v : Double
 }
 
 #derive(@json.ToJson)
@@ -260,6 +284,18 @@ pub struct LoopPosition {
   above : Int32
 }
 
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub(all) struct MaterialChoice {
+  faces : Array[ChartSeed]
+  remove : Bool
+}
+
+pub struct MaterialRegion {
+  body : Body
+  faces : Array[ChartSeed]
+  previous : MaterialChoice?
+}
+
 pub struct Part {
   // private fields
 }
@@ -272,6 +308,7 @@ pub fn Part::mutual_trim(Self, Self, Array[RegionPick]) -> Self raise
 pub fn Part::scope(Self, String) -> Self
 pub fn Part::split(Self, Self) -> (Self, Self) raise
 pub fn Part::transform(Self, @solid.Frame) -> Self raise
+pub fn Part::trim_material(Self, Self, Array[MaterialChoice]) -> Self raise
 
 #derive(@json.ToJson)
 pub struct Properties {

@@ -339,6 +339,7 @@ fn SectionEditor::paint_regions(
 ) -> Unit {
   guard !e.regions.is_empty() else { return }
   call_void(ctx, "save", [])
+  let material = e.current().combine is Selective(_)
   for mark in e.regions {
     call_void(ctx, "beginPath", [])
     for wire in mark.loops {
@@ -349,7 +350,9 @@ fn SectionEditor::paint_regions(
           v(p.y),
         ])
       }
-      call_void(ctx, "closePath", [])
+      if !material {
+        call_void(ctx, "closePath", [])
+      }
     }
     set(
       ctx,
@@ -364,7 +367,9 @@ fn SectionEditor::paint_regions(
         },
       ),
     )
-    call_void(ctx, "fill", [v("evenodd")])
+    if !material {
+      call_void(ctx, "fill", [v("evenodd")])
+    }
     set(ctx, "strokeStyle", v("#eff6f6"))
     call_void(ctx, "stroke", [])
   }
@@ -413,6 +418,11 @@ fn SectionEditor::paint_regions(
       call_void(ctx, "lineTo", [v(p.x), v(p.y)])
       call_void(ctx, "stroke", [])
     }
+  }
+  // At different depths several labels can point to the same pixel.
+  // Finish every leader before covering the endpoints with labels.
+  for mark in e.regions {
+    let p = mark.screen
     set(
       ctx,
       "fillStyle",
@@ -430,7 +440,7 @@ fn SectionEditor::paint_regions(
     call_void(ctx, "roundRect", [v(p.x - 22), v(p.y - 12), v(44), v(24), v(5)])
     call_void(ctx, "fill", [])
     set(ctx, "fillStyle", v("#101b24"))
-    call_void(ctx, "fillText", [v(mark.label), v(p.x), v(p.y + 1)])
+    call_void(ctx, "fillText", [v(mark.label), v(p.x), v(p.y + 1), v(40)])
   }
   call_void(ctx, "restore", [])
 }

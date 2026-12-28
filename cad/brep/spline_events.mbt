@@ -200,6 +200,7 @@ fn Pair::freeform(
   pair : Pair,
   net : @nurbs.Surface,
   other : Surface,
+  external_contacts~ : Bool = false,
 ) -> Array[Curve] raise {
   let mut field = SectionField::new(net, other)
   if other is Spline(b) && !projectable(b, field.axis) {
@@ -217,7 +218,7 @@ fn Pair::freeform(
       field = SectionField::new(field.net, Plane(f.point, n))
     }
   }
-  pair.clip_traces(field, None)
+  pair.clip_traces(field, None, external_contacts~)
 }
 
 ///|
@@ -240,6 +241,7 @@ fn Pair::clip_traces(
   pair : Pair,
   field : SectionField,
   chart : Surface?,
+  external_contacts~ : Bool = false,
 ) -> Array[Curve] raise {
   let curves = []
   fn inside(p : Vec) -> Bool {
@@ -248,7 +250,39 @@ fn Pair::clip_traces(
     }
     pair.within(p)
   }
-  for c in field.traces() {
+  // A strict exterior kiss encloses no shared volume. For union
+  // or an internal pinch it cannot simply disappear from the result.
+  // A linear direction has zero second derivative in the gap
+  // numerator. It cannot have a definite Hessian. In particular a
+  // whole ruling can touch the infinite plane outside its trims.
+  let sections = if external_contacts &&
+    field.other is Plane(_, _) &&
+    field.net.u.degree >= 2 &&
+    field.net.v.degree >= 2 {
+    let touches = []
+    let sections = field.traces(touches~)
+    for t in touches {
+      let p = t.point
+      if !inside(p) {
+        continue
+      }
+      let (left, right) = if pair.a.patch.surface == Spline(field.net) {
+        (pair.a, pair.b)
+      } else {
+        (pair.b, pair.a)
+      }
+      guard left.interior(p) &&
+        right.interior(p) &&
+        t.normal.dot(left.patch.outward(p)) < -1 + 1.0e-10 &&
+        t.normal.dot(right.patch.outward(p)) > 1 - 1.0e-10 else {
+        fail("Unresolved material at tangent contact")
+      }
+    }
+    sections
+  } else {
+    field.traces()
+  }
+  for c in sections {
     let params = []
     for p in pair.events {
       if c.parameter(p) is Some(t) {

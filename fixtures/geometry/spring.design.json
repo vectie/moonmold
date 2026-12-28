@@ -1,0 +1,331 @@
+{
+  "schema": "moonmold.editable-design.v13",
+  "observations": [],
+  "chapters": [],
+  "source": "{\"schema\":\"moonmold.blank.v1\",\"units\":\"mm\"}",
+  "source_sha256": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+  "changes": [
+    {
+      "parent": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+      "actions": [
+        {
+          "kind": "geometry",
+          "id": "i1",
+          "create": true,
+          "next": 10,
+          "layers": [
+            {
+              "id": 1,
+              "anchor": "origin",
+              "shift": {
+                "x": 0,
+                "y": 30,
+                "z": 0
+              },
+              "angles": {
+                "x": 90,
+                "y": 0,
+                "z": 0
+              },
+              "cursor": 5,
+              "nodes": [
+                {
+                  "id": 1,
+                  "u": 14.142135623730951,
+                  "v": 14.142135623730951,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": [
+                    "Arc",
+                    -34.14213562373095
+                  ],
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 2,
+                  "u": 14.142135623730951,
+                  "v": -14.142135623730951,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 3,
+                  "u": 7.0710678118654755,
+                  "v": -7.0710678118654755,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": [
+                    "Arc",
+                    17.071067811865476
+                  ],
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 4,
+                  "u": 7.0710678118654755,
+                  "v": 7.0710678118654755,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                }
+              ],
+              "offset": 0,
+              "form": [
+                "SmoothLoft",
+                [
+                  {
+                    "x": 1,
+                    "y": 1,
+                    "z": 0
+                  },
+                  {
+                    "x": 1,
+                    "y": 1,
+                    "z": 30
+                  }
+                ]
+              ],
+              "combine": "New"
+            },
+            {
+              "id": 2,
+              "anchor": "origin",
+              "shift": {
+                "x": 0,
+                "y": 32,
+                "z": 0
+              },
+              "angles": {
+                "x": 90,
+                "y": 0,
+                "z": 0
+              },
+              "cursor": 5,
+              "nodes": [
+                {
+                  "id": 1,
+                  "u": 4.804,
+                  "v": 24,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": [
+                    "Cubic",
+                    -3.072,
+                    -16,
+                    -3.072,
+                    16
+                  ],
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 2,
+                  "u": 4.804,
+                  "v": -24,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 3,
+                  "u": 24,
+                  "v": -24,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 4,
+                  "u": 24,
+                  "v": 24,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                }
+              ],
+              "offset": 0,
+              "form": [
+                "SmoothLoft",
+                [
+                  {
+                    "x": 1,
+                    "y": 1,
+                    "z": 0
+                  },
+                  {
+                    "x": 1,
+                    "y": 1,
+                    "z": 34
+                  }
+                ]
+              ],
+              "combine": [
+                "Selective",
+                [
+                  {
+                    "faces": [
+                      {
+                        "tool": false,
+                        "sources": [
+                          "g1/wall/0"
+                        ],
+                        "chart": "Tensor",
+                        "positive": false,
+                        "wires": 1,
+                        "u": 0.49999999999999983,
+                        "v": 0.19197166929649206
+                      },
+                      {
+                        "tool": false,
+                        "sources": [
+                          "g1/wall/7"
+                        ],
+                        "chart": "Tensor",
+                        "positive": false,
+                        "wires": 1,
+                        "u": 0.5,
+                        "v": 0.5
+                      },
+                      {
+                        "tool": false,
+                        "sources": [
+                          "g1/start"
+                        ],
+                        "chart": "Flat",
+                        "positive": false,
+                        "wires": 1,
+                        "u": 6.371373291867883,
+                        "v": -3.6247034992755607
+                      },
+                      {
+                        "tool": true,
+                        "sources": [
+                          "g2/wall/0"
+                        ],
+                        "chart": "Tensor",
+                        "positive": false,
+                        "wires": 1,
+                        "u": 0.5,
+                        "v": 0.22307846562990102
+                      },
+                      {
+                        "tool": false,
+                        "sources": [
+                          "g1/end"
+                        ],
+                        "chart": "Flat",
+                        "positive": true,
+                        "wires": 1,
+                        "u": 7.068293684278992,
+                        "v": 1.9421888360222788
+                      },
+                      {
+                        "tool": false,
+                        "sources": [
+                          "g1/wall/6"
+                        ],
+                        "chart": "Tensor",
+                        "positive": false,
+                        "wires": 1,
+                        "u": 0.5000000000000001,
+                        "v": 0.8356087920079629
+                      }
+                    ],
+                    "remove": true
+                  },
+                  {
+                    "faces": [
+                      {
+                        "tool": false,
+                        "sources": [
+                          "g1/wall/2"
+                        ],
+                        "chart": "Tensor",
+                        "positive": false,
+                        "wires": 1,
+                        "u": 0.49999999999999994,
+                        "v": 0.8080283307035079
+                      },
+                      {
+                        "tool": false,
+                        "sources": [
+                          "g1/end"
+                        ],
+                        "chart": "Flat",
+                        "positive": true,
+                        "wires": 1,
+                        "u": 7.068293684278993,
+                        "v": 26.342082411439623
+                      },
+                      {
+                        "tool": true,
+                        "sources": [
+                          "g2/wall/0"
+                        ],
+                        "chart": "Tensor",
+                        "positive": false,
+                        "wires": 1,
+                        "u": 0.4999999999999999,
+                        "v": 0.776921534370099
+                      },
+                      {
+                        "tool": false,
+                        "sources": [
+                          "g1/start"
+                        ],
+                        "chart": "Flat",
+                        "positive": false,
+                        "wires": 1,
+                        "u": 23.62470349927557,
+                        "v": 13.62862670813212
+                      },
+                      {
+                        "tool": false,
+                        "sources": [
+                          "g1/wall/3"
+                        ],
+                        "chart": "Tensor",
+                        "positive": false,
+                        "wires": 1,
+                        "u": 0.5,
+                        "v": 0.5
+                      },
+                      {
+                        "tool": false,
+                        "sources": [
+                          "g1/wall/4"
+                        ],
+                        "chart": "Tensor",
+                        "positive": false,
+                        "wires": 1,
+                        "u": 0.49999999999999983,
+                        "v": 0.16439120799203708
+                      }
+                    ],
+                    "remove": false
+                  }
+                ]
+              ]
+            }
+          ]
+        }
+      ],
+      "digest": "7dad250d85adf18379177c94505ad920a653ae78d5354e7054dcfd692cffb598"
+    }
+  ],
+  "head": "7dad250d85adf18379177c94505ad920a653ae78d5354e7054dcfd692cffb598",
+  "construction_release": false
+}

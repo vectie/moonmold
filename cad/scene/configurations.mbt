@@ -118,6 +118,7 @@ fn Form::configured(form : Form, changes : Array[Override]) -> Form raise {
       Common(a, b) => Common(visit(a), visit(b))
       MutualTrim(a, b, picks) => MutualTrim(visit(a), visit(b), picks)
       FollowTrim(a, b, choices) => FollowTrim(visit(a), visit(b), choices)
+      TrimMaterial(a, b, choices) => TrimMaterial(visit(a), visit(b), choices)
       Join(items) => Join(items.map(visit))
       other => other
     }

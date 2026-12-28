@@ -293,6 +293,17 @@ fn message(e : Error) -> String {
     "Ambiguous sheet boundaries. Select fixed points" =>
       "边界无法区分这些区域，请选择「按固定点保留」。"
     "Select sheet regions" => "请选择曲面区域。"
+    "Choose material regions" => "请选择需要保留或切除的材料。"
+    "Material regions changed. Review the selected branches" =>
+      "材料区域已变化，请核对分支选择。"
+    "No shared material to select" =>
+      "两个实体没有重叠的材料，请调整位置。"
+    "Separate coincident support planes before selecting material" =>
+      "请先错开重合的支撑平面，再选择材料。"
+    "Cannot locate an interior point on the shared material" =>
+      "无法定位相交区域的内部点，请调整切除位置。"
+    "Unresolved material at tangent contact" =>
+      "相切处的材料归属不确定，请调整切除位置。"
     "Select two network pads" => "请选择两个曲线网格凸台。"
     "Sheet footprints do not overlap" =>
       "两张曲面的投影没有重叠区域。"

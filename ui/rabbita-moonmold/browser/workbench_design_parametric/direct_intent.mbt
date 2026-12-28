@@ -212,7 +212,8 @@ fn SectionEditor::edit_assistant(
     "onclick",
     v(fn() {
       let request = face_request(value(prompt))
-      if surface == "regions" && truthy(prop(e.submit, "disabled")) {
+      if (surface == "regions" || surface == "material") &&
+        truthy(prop(e.submit, "disabled")) {
         set(
           status,
           "textContent",

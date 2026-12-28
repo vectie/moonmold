@@ -172,6 +172,16 @@ fn Section::with_freeform_step(
   s : Section,
   step : Instruction,
 ) -> Section raise {
+  if step.op == "cut_region" || step.op == "keep_region" {
+    guard s.combine is Selective(choices) &&
+      step.args is [n] &&
+      n >= 1 &&
+      n <= choices.length().to_double() &&
+      n.floor() == n else {
+      fail("Invalid freeform suggestion")
+    }
+    return s.material_choice(n.to_int() - 1, step.op == "cut_region")
+  }
   if step.op == "region" {
     let (parent, count) = match s.combine {
       Regions(id, picks) => (id, picks.length())

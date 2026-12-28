@@ -21,6 +21,7 @@ priv struct SectionValue {
 
 ///|
 priv struct SectionCompiler {
+  materials : Map[Int32, MaterialReview]
   sketches : Map[Int32, SketchView]
   peers : Map[String, Peer]
   mut supports : Map[Int32, Resolved]
@@ -37,6 +38,7 @@ fn SectionCompiler::new(
   {
     peers,
     sketches: Map([]),
+    materials: Map([]),
     values: Map([]),
     supports: Map([]),
     sampled: 0,
@@ -69,6 +71,7 @@ fn Section::freeze(s : Section) -> Section {
     combine: match s.combine {
       Regions(id, picks) => Regions(id, picks.copy())
       Follow(id, choices) => Follow(id, choices.copy())
+      Selective(choices) => Selective(choices.copy())
       mode => mode
     },
     nodes: s.nodes.copy(),
@@ -200,6 +203,7 @@ fn compile_geometry(
   session~ : SectionCompiler = SectionCompiler::new(),
   review? : (Section, Json?) -> Unit raise,
   review_pair? : (SectionValue, SectionValue) -> Unit raise,
+  review_material? : (SectionValue, Json) -> Unit raise,
 ) -> (Json, Array[MountPoint]) raise {
   guard g.kind == "geometry" &&
     g.layers.length() > 0 &&
@@ -286,6 +290,14 @@ fn compile_geometry(
         (Some(a), Add) => ["Join", [a, tool]]
         (Some(a), Remove) => ["Cut", a, [tool]]
         (Some(a), Common) => ["Common", a, tool]
+        (Some(a), Selective(choices)) => {
+          let draft : Json = ["TrimMaterial", a, tool, Json(choices)]
+          if review_material is Some(check) {
+            check(value, draft)
+          }
+          guard !choices.is_empty() else { fail("Choose material regions") }
+          draft
+        }
         (Some(a), Regions(parent, _)) | (Some(a), Follow(parent, _)) => {
           guard next.length() == 1 &&
             g.layers[0].combine is New &&

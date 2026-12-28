@@ -123,13 +123,17 @@ fn Pair::round_section(
 }
 
 ///|
-fn Pair::sections(pair : Pair) -> Array[Curve] raise {
+fn Pair::sections(
+  pair : Pair,
+  external_contacts~ : Bool = false,
+) -> Array[Curve] raise {
   let a = pair.a.patch.surface
   let b = pair.b.patch.surface
   match (a, b) {
     (Spline(_), Extrusion(_, _)) => pair.wall(pair.b, a)
     (Extrusion(_, _), Spline(_)) => pair.wall(pair.a, b)
-    (Spline(net), s) | (s, Spline(net)) => pair.freeform(net, s)
+    (Spline(net), s) | (s, Spline(net)) =>
+      pair.freeform(net, s, external_contacts~)
     (Plane(p, n), Plane(q, m)) => {
       let d = n.cross(m)
       if d.length() < 1.0e-11 {

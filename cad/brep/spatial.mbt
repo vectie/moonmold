@@ -249,7 +249,7 @@ fn Arrangement::imprint(
           second=(b.body, j),
           stations~,
         )
-        Ok((pair, pair.sections()))
+        Ok((pair, pair.sections(external_contacts=op != Join)))
       } catch {
         err => Err(err)
       }
@@ -341,6 +341,7 @@ fn Arrangement::retain(
   op : Boolean,
   right : Bool,
   posts : Array[Vec],
+  origins? : Array[Int32],
 ) -> Array[Patch] raise {
   let inside = if right { op != Join } else { op == Common }
   let flip = right && op == Cut
@@ -410,6 +411,9 @@ fn Arrangement::retain(
     let positive = d.patch.positive != flip
     let islands = d.spatial_islands(edges, positive, posts)
     for patch in islands {
+      if origins is Some(ids) {
+        ids.push(i)
+      }
       if islands.length() == 1 {
         patches.push(patch)
         continue
@@ -548,6 +552,16 @@ fn spatial_boolean(left : Body, right : Body, op : Boolean) -> Part raise {
       result.push({ ..p, sources: unique(owners), })
     }
   }
+  align_sections(result, posts, stations)
+  { form: Boundary(stitch(result)), }
+}
+
+///|
+fn align_sections(
+  result : Array[Patch],
+  posts : Array[Vec],
+  stations : Array[Vec],
+) -> Unit {
   if !posts.is_empty() {
     for patch in result {
       for i, wire in patch.loops {
@@ -566,5 +580,4 @@ fn spatial_boolean(left : Body, right : Body, op : Boolean) -> Part raise {
       }
     }
   }
-  { form: Boundary(stitch(result)), }
 }

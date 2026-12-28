@@ -239,9 +239,7 @@ fn SectionField::isolated(
   width : Double,
   rim : Bool,
 ) -> SheetTouch? raise {
-  guard s.u.degree >= 2 && s.v.degree >= 2 && g.other is Spline(other) else {
-    return None
-  }
+  guard s.u.degree >= 2 && s.v.degree >= 2 else { return None }
   let sign = if s.net[0][0].point.z +
     s.net[s.net.length() - 1][s.net[0].length() - 1].point.z >=
     0 {
@@ -267,14 +265,20 @@ fn SectionField::isolated(
     return None
   }
   let p = g.net.at(r, w)
-  let q = other.at(r, w)
-  let residual = p.point.sub(q.point).length()
+  let (residual, other_normal, direction_axis) = match g.other {
+    Spline(other) if g.common => {
+      let q = other.at(r, w)
+      (p.point.sub(q.point).length(), q.normal(), g.axis)
+    }
+    Plane(origin, n) => (p.point.sub(origin).dot(n).abs(), n, n)
+    _ => return None
+  }
   guard residual <= 1.0e-12 else { return None }
   guard residual <= 1.0e-14 else {
     fail("Unresolved separation at a stationary point")
   }
   let normal = p.normal()
-  guard normal.cross(q.normal()).length() <= 1.0e-10 else { return None }
-  let direction = if normal.dot(g.axis) > 0 { sign } else { -sign }
+  guard normal.cross(other_normal).length() <= 1.0e-10 else { return None }
+  let direction = if normal.dot(direction_axis) > 0 { sign } else { -sign }
   Some({ point: p.point, normal: normal.scale(direction), })
 }

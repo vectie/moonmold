@@ -62,6 +62,8 @@ fn Instruction::exact(
     Place(f, a) => get(a).transform(f)
     Difference(a, b) => get(a).combine(get(b).scope("~tool"), Cut)
     Intersection(a, b) => get(a).combine(get(b).scope("~tool"), Common)
+    TrimMaterial(a, b, choices) =>
+      get(a).trim_material(get(b).scope("~tool"), choices)
     TrimRegions(a, b, picks) => get(a).mutual_trim(get(b).scope("~tool"), picks)
     FollowRegions(a, b, choices) =>
       get(a).follow_trim(get(b).scope("~tool"), choices)
@@ -154,8 +156,13 @@ fn diagnostic(site : String, err : Error) -> String {
 
 ///|
 fn Exact::boundary(self : Exact, i : Int32) -> @brep.Body raise {
+  self.part(i).body()
+}
+
+///|
+fn Exact::part(self : Exact, i : Int32) -> @brep.Part raise {
   match self.values[self.roots[i]] {
-    Ok(part) => part.body()
+    Ok(part) => part
     Err(why) => fail(why)
   }
 }
@@ -182,4 +189,38 @@ pub fn boundary(shape : Json) -> @brep.Body raise {
   let program = Program::new()
   let root = program.lower(form, "support", 0)
   program.boundaries([root])[0]
+}
+
+///|
+/// Inspect a TrimMaterial draft. Its choices may still be incomplete.
+/// Evaluate both operands under the same names as the final operation.
+pub fn material_regions(shape : Json) -> Array[@brep.MaterialRegion] raise {
+  let form : Form = @json.from_json(shape)
+  guard Json(form) == shape && form is TrimMaterial(stock, tool, choices) else {
+    fail("Expected a TrimMaterial draft")
+  }
+  let p = Program::new()
+  let a = p.lower(stock, "stock", 1)
+  let b = p.lower(tool, "tool", 1)
+  let exact = p.evaluate([a, b], None)
+  exact
+  .boundary(0)
+  .material_regions(exact.part(1).scope("~tool").body(), previous=choices)
+}
+
+///|
+/// Return current face witnesses and independent material quantities.
+/// No selection is committed by this inspection.
+pub fn inspect_material(text : String) -> Json raise {
+  let regions = material_regions(@json.parse(text)).map(r => {
+    let m = r.body.properties()
+    let row : Json = {
+      "faces": r.faces,
+      "previous": r.previous,
+      "centroid_mm": m.centroid_mm,
+      "volume_mm3": m.volume_mm3,
+    }
+    row
+  })
+  { "schema": "moonmold.material-regions.v1", "regions": regions }
 }

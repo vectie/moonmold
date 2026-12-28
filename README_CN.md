@@ -4,6 +4,10 @@
 
 [English](README.md)
 
+打开[弹簧夹](fixtures/geometry/spring.design.json)，编辑 g2 的「分区切除」。在「工作平面」中把「平移 X」改为 0.5 mm。两端的选择都应保留，修改后体积约为 18,847.1888 mm³。
+
+打开 [U 形夹](fixtures/geometry/clip.design.json)，编辑 g2，在「结果」中选「分区切除」。两处材料在俯视图中重合。按列表中的 Z 值区分，切除 5 mm 处、保留 29 mm 处，点「确认区域」。把切除高度从 34 mm 降至 15 mm，确认后恢复 34 mm，只需补选重新出现的区域。[查看分阶段实现与验证](docs/project/FREEFORM_TO_DELIVERY.md#selecting-material-on-a-folded-wall)。
+
 打开[鞍点示例](fixtures/geometry/saddle.design.json)，编辑轮廓并选择「检查曲面接触」。把 X2 Y2 从 10 改为 9.5 mm，再次检查，观察两条交线分开。恢复到 10 mm 后，可在 (24, 15, 10) 看到四支交点。参见[实体验证和交换结果](docs/project/FREEFORM_TO_DELIVERY.md#four-branches-at-a-saddle)。
 
 选中 g2，在「结果」中选「按区域保留」。点击左上角标签，或将区域 1 改为「g2 · 上方」。四个区域的投影面积各为 360 mm²，只切换这一区域，体积就从 13,680 增至 14,040 mm³。预览、应用修订并重新打开设计。

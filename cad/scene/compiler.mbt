@@ -42,6 +42,7 @@ fn Instruction::execute(
     | Construct(_)
     | TrimRegions(_, _, _)
     | FollowRegions(_, _, _)
+    | TrimMaterial(_, _, _)
     | Skins(_)
     | Thickness(_, _)
     | FinishPart(_, _, _, _)

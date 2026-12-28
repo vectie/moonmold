@@ -370,7 +370,8 @@ async fn plan_freeform(input : V, signal : V) -> V {
       same(surface, v("guided")) ||
       same(surface, v("path_loft")) ||
       same(surface, v("network")) ||
-      same(surface, v("regions"))
+      same(surface, v("regions")) ||
+      same(surface, v("material"))
     ) else {
     fail("Invalid freeform request")
   }
@@ -382,6 +383,8 @@ async fn plan_freeform(input : V, signal : V) -> V {
       ["height"]
     } else if same(surface, v("regions")) {
       ["height", "region"]
+    } else if same(surface, v("material")) {
+      ["keep_region", "cut_region"]
     } else if same(surface, v("guided")) {
       ["station_height", "guide"]
     } else if same(surface, v("path_loft")) {
@@ -398,12 +401,26 @@ async fn plan_freeform(input : V, signal : V) -> V {
     #|For guided loft use station_height[section_number,height_mm] or guide[vertex_id,span_number,delta_x_mm,delta_y_mm]. Span 1 connects sections 1 and 2. Use the number after P as vertex_id. Both offsets must be explicit.
     #|For path_loft use position[section_number,percent] for section position, point[path_point_number,x,y,z] for centreline coordinates, twist[degrees] for total twist or guide[vertex_id,span_number,delta_x_mm,delta_y_mm]. Example: set section 2 to 45% => {"steps":[{"op":"position","args":[2,45]}],"question":""}
     #|Guide P2, span 1, ΔX 3 mm, ΔY 0 mm => {"steps":[{"op":"guide","args":[2,1,3,0]}],"question":""}
-    #|For network or regions use height[x_index,y_index,height_mm]. X and Y are each 1, 2 or 3. Example X2 Y3 to 17 mm => {"steps":[{"op":"height","args":[2,3,17]}],"question":""}
-    #|Only for regions, region[region_number,source_feature_number] chooses the retained surface. Require both numbers explicitly. Example 区域 2 保留 g1 => {"steps":[{"op":"region","args":[2,1]}],"question":""}
+    #|For network use height[x_index,y_index,height_mm]. X and Y are each 1, 2 or 3. Example X2 Y3 to 17 mm => {"steps":[{"op":"height","args":[2,3,17]}],"question":""}
     #|Example: Set twist to 20 degrees => {"steps":[{"op":"twist","args":[20]}],"question":""}
     #|Example: 第2层改为 X 比例 1.3，Y 比例 1.2，高度 25 mm => {"steps":[{"op":"section","args":[2,1.3,1.2,25]}],"question":""}
+  let regions =
+    #|Translate one explicit edit. To choose a surface use region[region_number,source_feature_number]. Copy the number after region or 区域 as the FIRST argument. Copy the number after g as the SECOND argument. Never reverse the arguments. For a grid height use height[x_index,y_index,height_mm]. All indices are one-based. If anything is missing or ambiguous, return empty steps and ask a short question in the user's language.
+    #|Keep region 3 on g2 => {"steps":[{"op":"region","args":[3,2]}],"question":""}
+    #|区域 4 保留 g1 => {"steps":[{"op":"region","args":[4,1]}],"question":""}
+    #|Set X2 Y3 to 17 mm => {"steps":[{"op":"height","args":[2,3,17]}],"question":""}
+  let material =
+    #|Translate one explicit selection for a selective cut. Use cut_region[region_number] to remove the indicated volume and keep_region[region_number] to preserve it. Require one explicit one-based integer. If missing or ambiguous, return empty steps and ask a short question in the user's language.
+    #|Example 切除区域 2 => {"steps":[{"op":"cut_region","args":[2]}],"question":""}
+    #|Example Keep region 3 => {"steps":[{"op":"keep_region","args":[3]}],"question":""}
   infer_plan(
-    instructions,
+    if same(surface, v("material")) {
+      material
+    } else if same(surface, v("regions")) {
+      regions
+    } else {
+      instructions
+    },
     string(surface) + "\n" + string(request),
     format,
     "moonmold.freeform-plan.v1",

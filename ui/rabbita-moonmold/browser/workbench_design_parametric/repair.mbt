@@ -261,6 +261,7 @@ fn SectionEditor::review_geometry(e : SectionEditor) -> Unit raise {
       })
     },
     review_pair=(first, second) => e.review_regions(first, second),
+    review_material=(value, draft) => e.review_material(value, draft),
   )
   e.draft.downstream(e.g.id, shape)
 }

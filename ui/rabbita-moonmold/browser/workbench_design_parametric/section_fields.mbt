@@ -25,6 +25,7 @@ fn combine_name(mode : Combine) -> String {
     Common => l("Intersect", "求交")
     Follow(_, _) => l("Choose regions", "按区域保留")
     Regions(_, _) => l("Fixed points", "按固定点保留")
+    Selective(_) => l("Selective cut", "分区切除")
   }
 }
 
@@ -564,6 +565,9 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
     modes.push(Follow(e.g.layers[0].id, []))
     modes.push(Regions(e.g.layers[0].id, []))
   }
+  if !(s.combine is New) {
+    modes.push(Selective([]))
+  }
   section_choices(
     top,
     l("Result", "结果"),
@@ -573,6 +577,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
       Common => 2
       Follow(_, _) => 3
       Regions(_, _) => 4
+      Selective(_) => modes.length() - 1
       _ => 0
     },
     fn(i) {
@@ -584,6 +589,18 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
       e.render()
     },
   )
+  if s.combine is Selective(_) {
+    let panel = el(e.fields, "div", "", "geo-stack sheet-regions")
+    set(panel, "ariaLive", v("polite"))
+    e.edit_assistant(
+      "material",
+      l("Ask AI to keep or cut a region", "让 AI 保留或切除区域"),
+      l("Cut region 1", "切除区域 1"),
+      "/api/design/freeform",
+      "moonmold.freeform-plan.v1",
+      freeform_suggestion,
+    )
+  }
   let pair = el(e.fields, "div", "", "ft-pair")
   fn change(form : ShapeOp) {
     e.update({ ..e.current(), form, suggestion: None, })

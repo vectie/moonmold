@@ -453,6 +453,10 @@ fn SectionEditor::refresh(e : SectionEditor) -> Unit {
       "Drag a vertex or the square guide handle. Enter exact offsets in the inspector.",
       "拖动顶点或方形导线手柄，也可在属性中输入精确偏移。",
     )
+  } else if !e.regions.is_empty() && e.current().combine is Selective(_) {
+    l(
+      "Tap a label to keep or cut. Check the depth in the list.", "点标签保留或切除，在列表中核对深度。",
+    )
   } else if !e.regions.is_empty() {
     l(
       "Tap a label to switch surfaces. Drag the centre to change height.", "点标签切换曲面，拖动中心点调节高度。",
