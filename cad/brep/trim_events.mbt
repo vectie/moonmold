@@ -56,13 +56,15 @@ fn Path::roof(p : Path, s : @nurbs.Surface, base : Double) -> Poly {
 fn Body::rim_events(
   b : Body,
   edge : Edge,
-  other : @nurbs.Surface,
+  target : Surface,
 ) -> Array[Vec]? raise {
   guard edge.faces is [i, j] else { return None }
   let (s, wall) = match (b.faces[i].surface, b.faces[j].surface) {
+    (Spline(a), Spline(d)) => return wall_stations(a, d, target, edge.curve)
     (Spline(a), w) | (w, Spline(a)) => (a, w)
     _ => return None
   }
+  guard target is Spline(other) else { return None }
   guard polynomial_roof(s) && polynomial_roof(other) else {
     return wall_stations(s, other, wall, edge.curve)
   }

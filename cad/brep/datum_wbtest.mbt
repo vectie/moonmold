@@ -1,4 +1,20 @@
 ///|
+test "a STEP cusp retains the short return edge of its UV fan" {
+  let points = [
+    v(0.5637061351244438, 0.7645751311065799, 0),
+    v(0.5703807337441128, 0.7645751311065789, 0),
+    v(0.5703805220733108, 0.7645751311073349, 0),
+    v(0.5695105127826408, 0.7645883252200184, 0),
+  ]
+  let n = v(0, 0, 1)
+  let faces = triangles(points, [[0, 1, 2, 3]], n)
+  assert_eq(faces.length(), 2)
+  for (i, j, k) in faces {
+    assert_true(turn(points[i], points[j], points[k], n) > 0)
+  }
+}
+
+///|
 test "display triangle ranges and paths refer to the same trimmed boundary" {
   let b = frustum("shaft", 7, 7, 30).body()
   for density in [12, 72] {

@@ -6,6 +6,7 @@ async fn check_geometry(
   small : Bool,
 ) -> Unit {
   check_height_pick(page, root, url, small)
+  check_recut(page, root, url, small, folded=true)
   check_recut(page, root, url, small)
   check_guided_loft(page, root, url, small, spatial=true)
   check_guided_loft(page, root, url, small, spatial=false)
@@ -773,19 +774,28 @@ async fn check_recut(
   root : String,
   url : String,
   small : Bool,
+  folded~ : Bool = false,
 ) -> Unit {
+  let name = if folded { "fold" } else { "recut" }
+  let tool = if folded { "g2" } else { "g3" }
+  let position = match (folded, small) {
+    (true, true) => "-9.012"
+    (true, false) => "-8.988"
+    (false, true) => "26"
+    (false, false) => "19.5"
+  }
   wait(() => call(page, "goto", [v(url)])) |> ignore
   let studio = locate(page, "dialog.design:not(.ft)")
   let edit = locate(page, "dialog.geo")
   wait(() => {
     call(locate(page, "#layout-file"), "setInputFiles", [
-      v("fixtures/geometry/recut.design.json"),
+      v("fixtures/geometry/" + name + ".design.json"),
     ])
   })
   |> ignore
   wait(() => call(locate(studio, "[data-instance=i1]"), "click", [])) |> ignore
   click(studio, if small { "编辑轮廓" } else { "Edit profile" })
-  click(edit, if small { "g3 · 拉伸" } else { "g3 · Extrude" })
+  click(edit, tool + (if small { " · 拉伸" } else { " · Extrude" }))
   let plane = if small { "工作平面" } else { "Workplane" }
   wait(() => {
     call(
@@ -796,16 +806,20 @@ async fn check_recut(
   })
   |> ignore
   let shift = if small { "平移 X" } else { "Move X" }
-  let path = root + (if small { "/recut-touch" } else { "/recut" })
-  fill(edit, shift, "26")
-  ready(locate(edit, "button.primary:enabled"))
-  if !small {
-    fill(edit, shift, "19.5")
+  let path = root + "/" + name + (if small { "-touch" } else { "" })
+  if !folded && !small {
+    fill(edit, shift, "26")
+    ready(locate(edit, "button.primary:enabled"))
   }
+  fill(edit, shift, position)
+  ready(locate(edit, "button.primary:enabled"))
   shot(page, path)
   click(edit, if small { "预览实体" } else { "Preview solid" })
   let apply = if small { "应用修订" } else { "Apply revision" }
   ready(locate(studio, "button:has-text('" + apply + "')"))
+  if folded {
+    click(studio, if small { "俯视" } else { "Top" })
+  }
   shot(page, path + "-solid")
   click(studio, apply)
   let file = path + ".design.json"
@@ -820,9 +834,12 @@ async fn check_recut(
     file,
   )
   let layers = "changes.1.actions.0.layers."
-  assert_true(text(saved, layers + "1.shift.x") == "4")
   assert_true(
-    text(saved, layers + "2.shift.x") == (if small { "26" } else { "19.5" }),
+    text(saved, layers + "1.shift.x") == (if folded { position } else { "4" }),
+  )
+  assert_true(
+    text(saved, layers + "2.shift.x") ==
+    (if folded { "-14.4" } else { position }),
   )
   wait(() => call(page, "goto", [v(url)])) |> ignore
   wait(() => call(locate(page, "#layout-file"), "setInputFiles", [v(file)]))
@@ -848,12 +865,20 @@ async fn check_recut(
     },
     path + ".report.json",
   )
-  // Integrate the lower height on either side of x = 21, excluding both holes.
-  let expected = if small { 14659.29671574712 } else { 14646.760714266735 }
+  // Compare with the independent lens integral at 12x scale, or the
+  // lower roof height on either side of x = 21 excluding both holes.
+  let expected = match (folded, small) {
+    (true, true) => 3160.1053527263903
+    (true, false) => 3159.564874786166
+    (false, true) => 14659.29671574712
+    (false, false) => 14646.760714266735
+  }
+  let tolerance = if folded { 0.0002 } else { 1.0e-6 }
   assert_true(text(result, "objects.0.geometry.kind") == "brep")
   assert_true(text(result, "objects.0.geometry.shells") == "1")
   assert_true(
-    (scalar(get(result, "objects.0"), "volume_mm3") - expected).abs() < 1.0e-6,
+    (scalar(get(result, "objects.0"), "volume_mm3") - expected).abs() <
+    tolerance,
   )
 }
 

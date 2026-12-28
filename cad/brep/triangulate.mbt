@@ -113,17 +113,18 @@ fn triangles(
     let n = boundary.length()
     if rejected >= n {
       // A short curved trim can leave only a tiny fan in UV.
-      // A turn is twice an area. Scale the distance tolerance by
-      // the remaining span before declaring the ring degenerate.
+      // A turn is twice an area. Apply the same relative test in
+      // the remaining polygon's own units on both axes.
       let p = vertices[boundary[0]]
       let mut span = 0.0
       for j in boundary {
         span = span.max(vertices[j].sub(p).length())
       }
-      guard span > 0 && 1.0e-12 * span < tol else {
+      let scaled = 1.0e-12 * span * span
+      guard span > 0 && scaled < tol else {
         fail("Trimmed face cannot be triangulated")
       }
-      tol = 1.0e-12 * span
+      tol = scaled
       rejected = 0
     }
     i = i % n
@@ -133,7 +134,14 @@ fn triangles(
     let a = vertices[x]
     let b = vertices[y]
     let c = vertices[z]
+    // Pulling back a STEP edge can leave a near-straight chain.
+    // Keep a vertex on the material side of the proposed diagonal.
+    let margin = 1.0e-10 * c.sub(a).length()
     if turn(a, b, c, normal) > tol &&
+      (
+        n == 3 ||
+        boundary.any(j => j != y && turn(a, c, vertices[j], normal) > margin)
+      ) &&
       !boundary.any(j => {
         if j == x || j == y || j == z {
           return false

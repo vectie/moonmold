@@ -6,6 +6,8 @@
 
 在轮廓编辑器打开[样条扫掠](fixtures/geometry/spine.design.json)或[多截面放样](fixtures/geometry/stations.design.json)，修改路径点、扭转角或截面比例。打开[曲线网格凸台](fixtures/geometry/network.design.json)，上下拖动中心交点，同时修改两条曲线。
 
+打开[折返曲面透镜](fixtures/geometry/fold.design.json)，第二步的斜孔同时与两片三次放样曲面的上、下两条交线相切。编辑「g2 · 拉伸」的工作平面，将「平移 X」改到 −8.988 或 −9.012 mm，在预览中选「俯视」观察孔口，再恢复到 −9 mm。[原生示例](fixtures/kernel/folded-bore.scene.json)使用有理圆弧。参见[体积核对与适用范围](docs/project/FREEFORM_TO_DELIVERY.md#one-bore-touching-two-branches)。
+
 打开[部分重叠的凸台](fixtures/geometry/overlap.design.json)，编辑第二个曲线网格，选择「检查曲面接触」。将 X1 Y2 从 10 改为 9.5 mm，再次检查，观察边界上的接触点如何变成一段弧线。
 
 打开[带斜槽的零件](fixtures/geometry/recut.design.json)，选择「编辑轮廓」→「g3 · 拉伸」→「工作平面」。将「平移 X」从 19 改为 26 mm，预览实体并应用修订。斜槽移出两片曲面的交线，方孔保持原位。

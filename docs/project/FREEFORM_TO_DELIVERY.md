@@ -79,7 +79,7 @@ Three other differences guide the ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. A [tilted bore](#tilt-a-bore-across-knot-spans) crosses the curve between two spline pads. After a height change, inspect the unique face at the saved XY coordinates before confirming a replacement. | Combine a moving support with multiple simultaneous contacts, including a tilted bore through a folded sheet. Follow the same branch through a change of chart and refuse an ambiguous choice. |
+| 1 | Preserve a valid solid on edit. A [single bore](#one-bore-touching-two-branches) can touch both branches of two folded lofts. A pick away from the cut survives a change to the bore. | Follow a pick on the moving branch across a change of chart. Distinguish a singular stock contact from an unresolved interval and refuse ambiguous replacements. |
 | 2 | Keep design intent editable. Linked profiles follow a path. Both ends of a transition can retain G2 through a change of slope. | Attach the transition to a trimmed edge on a housing. Revise the parent cut, then verify the new trim and both joins. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
@@ -1217,10 +1217,9 @@ point. The orange axis starts at the support datum origin, which can
 lie outside the remaining face. The [browser test](../../ui/rabbita-moonmold/browser/tests_parametric_browser_test/geometry.mbt)
 checks cancellation, confirmation, save and reopen in both layouts.
 
-The new station solver requires a common height chart and isolated
-roots. Its bounded subdivision can refuse unresolved intersections.
-Following a point around a fold or moving a branch through multiple
-simultaneous contacts still needs further work.
+The height solver needs a shared chart. For a fold or incompatible
+charts, [solve on both surfaces](#one-bore-touching-two-branches).
+Both methods require isolated roots and can refuse unresolved intervals.
 
 ### Surface contacts
 
@@ -1288,6 +1287,95 @@ volume, cut and union at both distances.
    2.7e−8 mm³. MoonMold reopened the originals and the six external
    AP214 rewrites with closed, consistently oriented meshes and
    volume differences below 1.3e−10 mm³.
+
+### One bore touching two branches
+
+Open the [editable lens](../../fixtures/geometry/fold.design.json).
+The bore through the first cubic loft touches both branches of its
+intersection with the second loft. Select g2 and change Move X from
+−9 to −8.988 or −9.012 mm. Restore −9 mm to return to contact.
+The [native scene](../../fixtures/kernel/folded-bore.scene.json)
+uses two 270° rational profiles at one twelfth the linear scale.
+Choose **Top** in the preview to see the hole next to the ridge.
+The [browser test](../../ui/rabbita-moonmold/browser/tests_parametric_browser_test/geometry.mbt)
+applies one move per layout and reopens the saved design. Desktop
+and touch gave 3159.56487471 and 3160.10535265 mm³ respectively.
+
+This is a closed-solid workflow. For comparison, the
+[SolidCraft.mbt surface inventory](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#surfaces)
+lists browser controls for trimming and unstitching sheets, with
+limits on which pieces can be kept. MoonMold still needs a way to
+select a pair of open sheets, preview each resulting region and
+preserve the user's choice through a revision. The inventory does
+not establish how the other kernel handles this bore.
+
+1. **Find both contacts.** Retain a separate pair of parameters for
+   each sheet. Reject disjoint control hulls and bound the wall
+   equation in the overlap using both tangent planes and the quadratic
+   remainder. Bound the change of normals before accepting a simple
+   root. At tangency solve for a stationary wall value along the
+   intersection, then check both sheet positions and the original
+   wall equation. The fitted curve selects the bounded interval.
+2. **Keep the right material.** Subdivide before fitting when an
+   endpoint tangent turns back or would need a handle longer than
+   the chord. Walk rings on either side of a shared point separately.
+   When an inner wire touches its outer wire, split along a planar
+   isocurve only if the control nets lie on opposite sides. Carry
+   the new vertices into adjacent trims and validate the solid.
+3. **Revise and replay.** [Test](../../cad/scene/folded_bore_wbtest.mbt)
+   a stored face pick at (−0.8, 1.6, 0.6) through ±0.001 mm edits and
+   restore the original boundary exactly. Exchange the operands and
+   drill after intersection as well as before it. Compare native,
+   external and reopened volumes with the independent integral below.
+4. **Next acceptance case.** Change the support under the selected
+   point as the two branches approach each other. Reopen and inspect
+   the proposed branch before confirming a replacement. A fixed
+   point away from the bore only tests survival of the retained face.
+
+**Independent check.** Loft A from y = 0 to 4. Mirror it in x and
+translate by (−d, 1, 0) to get B. Write h(x) for the upper half of
+the profile over the overlap. The branches meet at x = −d/2 and
+z = ±h(−d/2). V denotes the volume of A and L the undrilled common.
+
+| Profile | h(x) | V | L |
+| --- | --- | --- | --- |
+| Circular, closed by a chord | √(1−x²) | 3π + 2 | 3 (2 acos(d/2) − d √(1−d²/4)) |
+| Cubic, t(x) = √((1+x)/1.25) | t + t³/4 | 20 (1/3 + 1/20) | 30 (q³/3 + q⁵/20), q = t(−d/2) |
+
+The bore axis passes through (b, 2.5, 0) in direction (0, s, c),
+with c = √(1−s²) and radius r = 0.15. At b = −d/2 ± r the two
+contacts lie at y = 2.5 + sz/c. For these dimensions neither end
+clips the removed material. For any half-height f, the removed
+volume is `R(f) = (4/c) ∫ √(r²−(x−b)²) f(x) dx` from b−r to b+r.
+Substitute x = b + r sin θ and split at the change of limiting
+profile. Doubling Simpson subdivisions from 2048 to 4096 per piece
+changed the answers by less than 7e−15 mm³. Set H to the smaller
+of h(x) and h(−d−x). Compare with L−R(H) for common, V−L−R(h)+R(H)
+for cut and 2V−L−R(h)+R(H) for union.
+
+**Measured results.** For each profile exercise five operation orders
+at 14 settings. Use d = 1.2 and s = 0.28 at both contacts, their
+±0.001 neighbours and the centre. Include a vertical bore, reverse
+the inclination to −0.36 at d = 1.3 and 1.4, and restore two settings.
+The largest absolute errors in mm³ against the integral were as follows.
+
+| Profile | Native | Open CASCADE | Both STEP readbacks | Change of common order |
+| --- | ---: | ---: | ---: | ---: |
+| Rational | 2.53e−8 | 4.76e−10 | 2.52e−8 | 7.07e−10 |
+| Cubic | 6.65e−10 | 3.50e−10 | 7.32e−10 | 1.85e−10 |
+
+Of 140 attempts, 126 produced one solid each. All 126 passed the
+external reader and writer. Each of 252 MoonMold readbacks had one
+body and zero open, non-manifold or misoriented mesh edges. All 20
+restores reproduced the original STEP bytes. Four cuts produced a
+non-manifold vertex and were rejected. At d = 1.4, b = −0.85,
+s = −0.36 the tool also grazes the stock at x = −1. All ten such
+attempts stopped at an unresolved contact. Keep those cases open.
+
+The sheets must intersect transversely at the isolated wall events.
+The spatial solver stops at depth 25 or its 12,000 candidate budget.
+Coincident sheets, general singularities, and pinched wires without
+a separating planar isocurve remain outside this evidence.
 
 ### Radius profiles
 

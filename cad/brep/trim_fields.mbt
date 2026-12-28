@@ -217,8 +217,8 @@ fn grid_spans(s : @nurbs.Surface) -> Array[@nurbs.Surface] raise {
 }
 
 ///|
-// Intersect an existing wall with the common curve of two height
-// fields, span by span. The fitted rim only selects its bounded piece.
+// Work in a shared chart when possible. On folds and dissimilar
+// parameterizations solve in both charts independently.
 fn wall_stations(
   a : @nurbs.Surface,
   b : @nurbs.Surface,
@@ -232,7 +232,7 @@ fn wall_stations(
     graph_grid(a)
     graph_grid(b)
   } catch {
-    _ => return None
+    _ => return Some(spatial_stations(a, b, wall, rim))
   }
   let right = grid_spans(b)
   let result = []
@@ -250,7 +250,7 @@ fn wall_stations(
         shared_chart(l.net, r.net, v(0, 0, 1)) is Some(field) &&
         field.numerator() is Some(gap) &&
         SectionField::new(field.net, wall).numerator() is Some(boundary) else {
-        return None
+        return Some(spatial_stations(a, b, wall, rim))
       }
       for uv in common_stations(gap, boundary) {
         let p = field.net.at(uv.x, uv.y).point

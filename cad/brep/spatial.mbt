@@ -277,11 +277,13 @@ fn Domain::islands(
   d : Domain,
   cuts : Array[Curve],
   positive : Bool,
+  separate~ : Bool = false,
 ) -> Array[Patch] raise {
   let outer : Array[Patch] = []
   let areas = []
   let holes = []
-  for ring in rings(cuts.map(c => { curve: c, sources: [], })) {
+  let sides = cuts.map(c => Side::{ curve: c, sources: [], })
+  for ring in (if separate { contact_rings(sides) } else { rings(sides) }) {
     let w = ring.map(s => s.curve)
     let area = d.area(w) * (if positive { 1.0 } else { -1.0 })
     guard area.abs() > 1.0e-13 else { fail("Collapsed parameter loop") }
@@ -418,7 +420,7 @@ fn Domain::spatial_islands(
   posts : Array[Vec],
 ) -> Array[Patch] raise {
   for j, c in edges {
-    if c is Trace(_) {
+    if c is Trace(_) || d.patch.surface is Spline(_) {
       for k in 0..<j {
         if near(c.at(0), edges[k].at(0)) {
           let t = c.derivative(0)
@@ -433,6 +435,21 @@ fn Domain::spatial_islands(
                 _ => None
               }
             _ => None
+          }
+          if roof is None && d.patch.surface is Spline(net) {
+            let islands = d.islands(edges, positive, separate=true)
+            for island in islands {
+              for i, wire in island.loops {
+                for e in wire {
+                  let p = e.at(0)
+                  if island.loops[:i].any(w => w.any(q => near(q.at(0), p))) {
+                    let (n, line) = rim_section(net, p, e.derivative(0))
+                    return d.divide_rim(edges, positive, p, n, line, posts)
+                  }
+                }
+              }
+            }
+            return islands
           }
           return d.rim_islands(
             edges,

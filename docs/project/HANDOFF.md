@@ -2,6 +2,22 @@
 
 ## Exact geometry
 
+- On a [folded lens](../../cad/scene/folded_bore_wbtest.mbt) a single
+  height can hide the rear contact. Solve on both original charts and
+  use the fitted edge only to bound the answer. If the two tangents
+  project weakly or with opposite signs onto a chord, the cubic handles
+  can reach the other branch. Subdivide before discarding the brackets.
+  Exercise drilling both before and after the common operation.
+- Two islands that meet at one point can be valid faces. Remove the
+  shared vertex while walking the rings, then check nesting. A hole
+  touching its outer wire needs a separating isocurve. A disconnected
+  vertex link in the **solid** still invalidates the result.
+- STEP pullback of the short edges on the cubic union can leave one
+  off-line vertex or a tiny [four-point ring](../../cad/brep/datum_wbtest.mbt).
+  Keep an off-line vertex for the rest of the fan. The turn is an area,
+  so scale its retry tolerance with the square of the remaining span.
+  Check the display mesh after reading both STEP versions.
+
 - In the [inclined bore](../../cad/scene/tilted_wbtest.mbt), the midpoint
   of a short arc can still fall within seam tolerance. Check both
   quarter points and resolve the signed area of the curved UV loop.

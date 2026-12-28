@@ -1,0 +1,195 @@
+{
+  "schema": "moonmold.editable-design.v13",
+  "observations": [],
+  "chapters": [],
+  "source": "{\"schema\":\"moonmold.blank.v1\",\"units\":\"mm\"}",
+  "source_sha256": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+  "changes": [
+    {
+      "parent": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+      "actions": [
+        {
+          "kind": "geometry",
+          "id": "i1",
+          "create": true,
+          "next": 4,
+          "layers": [
+            {
+              "id": 1,
+              "anchor": "origin",
+              "shift": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "angles": {
+                "x": -90,
+                "y": 0,
+                "z": 0
+              },
+              "cursor": 3,
+              "nodes": [
+                {
+                  "id": 1,
+                  "u": 3,
+                  "v": 15,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": [
+                    "Cubic",
+                    -20,
+                    -14,
+                    -20,
+                    14
+                  ],
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 2,
+                  "u": 3,
+                  "v": -15,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                }
+              ],
+              "offset": 0,
+              "form": [
+                "SmoothLoft",
+                [
+                  {
+                    "x": 1,
+                    "y": 1,
+                    "z": 0
+                  },
+                  {
+                    "x": 1,
+                    "y": 1,
+                    "z": 48
+                  }
+                ]
+              ],
+              "combine": "New"
+            },
+            {
+              "id": 2,
+              "anchor": "origin",
+              "shift": {
+                "x": -9,
+                "y": 23.28,
+                "z": -23.04
+              },
+              "angles": {
+                "x": -16.26020470831196,
+                "y": 0,
+                "z": 0
+              },
+              "cursor": 3,
+              "nodes": [
+                {
+                  "id": 1,
+                  "u": 0,
+                  "v": 1.8,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": [
+                    "Arc",
+                    -1.8
+                  ],
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 2,
+                  "u": 0,
+                  "v": -1.8,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": [
+                    "Arc",
+                    -1.8
+                  ],
+                  "corner": 0,
+                  "rim": "Sharp"
+                }
+              ],
+              "offset": 0,
+              "form": [
+                "Prism",
+                48,
+                0
+              ],
+              "combine": "Remove"
+            },
+            {
+              "id": 3,
+              "anchor": "origin",
+              "shift": {
+                "x": -14.4,
+                "y": 12,
+                "z": 0
+              },
+              "angles": {
+                "x": -90,
+                "y": 0,
+                "z": 0
+              },
+              "cursor": 3,
+              "nodes": [
+                {
+                  "id": 1,
+                  "u": -3,
+                  "v": -15,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": [
+                    "Cubic",
+                    20,
+                    14,
+                    20,
+                    -14
+                  ],
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 2,
+                  "u": -3,
+                  "v": 15,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                }
+              ],
+              "offset": 0,
+              "form": [
+                "SmoothLoft",
+                [
+                  {
+                    "x": 1,
+                    "y": 1,
+                    "z": 0
+                  },
+                  {
+                    "x": 1,
+                    "y": 1,
+                    "z": 48
+                  }
+                ]
+              ],
+              "combine": "Common"
+            }
+          ]
+        }
+      ],
+      "digest": "235064d804130441fd8f4366994d103275fc98987ee3646911aa260b1e6b03d3"
+    }
+  ],
+  "head": "235064d804130441fd8f4366994d103275fc98987ee3646911aa260b1e6b03d3",
+  "construction_release": false
+}

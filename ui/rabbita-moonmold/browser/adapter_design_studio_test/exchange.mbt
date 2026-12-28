@@ -49,6 +49,15 @@ fn register_exchange_test() -> Unit {
             b.validate()
             let x = a.properties()
             let y = b.properties()
+            if file == "fold.design.json" {
+              // The two cubic profiles and the inclined bore are 12 times
+              // the size of the independent section integral in folded_bore.
+              assert_true(
+                engineering.length() == 1 &&
+                (x.volume_mm3 - 1.8286081259120335 * 1728).abs() < 0.0002,
+                msg="Folded lens volume disagrees with the section integral",
+              )
+            }
             assert_true(
               a.edges.length() == b.edges.length() &&
               a.faces.length() == b.faces.length() &&

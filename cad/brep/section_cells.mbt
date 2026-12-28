@@ -297,7 +297,11 @@ fn SectionField::segments(
       values.all(r => r.0 * h >= -1.0e-12 * h.abs()) {
       return
     }
-    if !stationary && simple && roots is [a, b] && depth >= 2 {
+    if !stationary &&
+      simple &&
+      roots is [a, b] &&
+      depth >= 2 &&
+      g.follows_chord(a, b) {
       // Assign a seam on a subdivision line to just one child.
       if (a.x == x && b.x == x && x > 0) || (a.y == y && b.y == y && y > 0) {
         return
@@ -335,6 +339,26 @@ fn SectionField::segments(
   }
   visit(0, 0, 1, g.numerator(), 0)
   out
+}
+
+///|
+// A single arc can turn back inside its cell. Projecting both
+// tangents onto a nearly perpendicular chord then sends a cubic
+// handle into another branch. Split the bounded field before
+// fitting, while the sign brackets are still available.
+fn SectionField::follows_chord(
+  g : SectionField,
+  a : Vec,
+  b : Vec,
+) -> Bool raise {
+  let d = b.sub(a)
+  let x = g.value(a).1
+  let y = g.value(b).1
+  let u = x.cross(d).z
+  let v = y.cross(d).z
+  u * v > 0 &&
+  u.abs() > x.length() * d.length() / 3 &&
+  v.abs() > y.length() * d.length() / 3
 }
 
 ///|

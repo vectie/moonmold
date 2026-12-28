@@ -25,9 +25,9 @@ fn Pair::new(
     let s = y.patch.surface
     for i, w in x.patch.loops {
       for j, c in w {
-        if c is Trace(_) && s is Spline(other) && source is Some((body, k)) {
+        if c is Trace(_) && source is Some((body, k)) {
           let edge = body.edges[body.faces[k].loops[i][j].edge]
-          if body.rim_events(edge, other) is Some(points) {
+          if body.rim_events(edge, s) is Some(points) {
             for p in points {
               if y.contains(p) || y.border(p) {
                 add(p)

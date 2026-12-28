@@ -141,7 +141,6 @@ fn Domain::rim_islands(
   // Separate the two sides of the hole along an exact isocurve.
   // Each half supplies the endpoints of its missing edge intervals.
   let axis = if along_x { v(1, 0, 0) } else { v(0, 1, 0) }
-  let plane = Surface::Plane(point, axis)
   let (u, t) = pullback(net, point)
   let line = spline_edge(
     if along_x {
@@ -150,6 +149,100 @@ fn Domain::rim_islands(
       net.transpose().iso(t)
     },
   )
+  domain.divide_rim(cuts, positive, point, axis, line, posts)
+}
+
+///|
+// Remove an articulation point before walking a touching boundary.
+// A component must return to just one of its outgoing edges. Two
+// components can be separate islands even when they share a vertex.
+fn contact_rings(sides : Array[Side]) -> Array[Array[Side]] raise {
+  let starts = sides.map(s => s.curve.at(0))
+  let ends = sides.map(s => s.curve.at(1))
+  for j, p in starts {
+    if !starts[:j].any(q => near(p, q)) {
+      continue
+    }
+    let ids = Array::makei(sides.length(), i => i)
+    let groups = connected(ids, i => {
+      ids.filter(k => {
+        (!near(starts[i], p) && near(starts[i], ends[k])) ||
+        (!near(ends[i], p) && near(ends[i], starts[k]))
+      })
+    })
+    let result = []
+    for group in groups {
+      guard group.filter(i => near(p, starts[i])).length() <= 1 else {
+        fail("Ambiguous touching trims")
+      }
+      result.append(contact_rings(group.map(i => sides[i])))
+    }
+    return result
+  }
+  rings(sides)
+}
+
+///|
+// Find a transverse isocurve in the authored chart. Accept its
+// plane as a divider only when every other row lies strictly on
+// the assigned side. A fold elsewhere in space is immaterial.
+fn rim_section(net : @nurbs.Surface, p : Vec, t : Vec) -> (Vec, Curve) raise {
+  let (u, v) = pullback(net, p)
+  let f = net.at(u, v)
+  let delta = chart_delta(f, t)
+  let choices = [(net, u), (net.transpose(), v)]
+  for
+    (s, k) in (if delta.x.abs() < delta.y.abs() {
+      choices.rev()
+    } else {
+      choices
+    }) {
+    if k <= 1.0e-10 || k >= 1 - 1.0e-10 {
+      continue
+    }
+    let iso = s.iso(k)
+    let chord = iso.poles.last().unwrap().point.sub(iso.poles[0].point)
+    let mut n = chord.cross(f.normal())
+    for q in iso.poles {
+      let a = chord.cross(q.point.sub(p))
+      if a.length() > 1.0e-10 * chord.length() {
+        n = a
+        break
+      }
+    }
+    if n.length() < 1.0e-14 {
+      continue
+    }
+    n = n.unit()
+    if n.dot(t).abs() < 1.0e-8 * t.length() ||
+      !iso.poles.all(q => q.point.sub(p).dot(n).abs() < 1.0e-10) {
+      continue
+    }
+    let (l, r) = s.split(k)
+    if l.net[0][0].point.sub(p).dot(n) > 0 {
+      n = n.scale(-1)
+    }
+    if l.net[:l.net.length() - 1].all(row => {
+        row.all(q => q.point.sub(p).dot(n) < 0)
+      }) &&
+      r.net[1:].all(row => row.all(q => q.point.sub(p).dot(n) > 0)) {
+      return (n, spline_edge(iso))
+    }
+  }
+  fail("No separating isocurve at tangent trim")
+}
+
+///|
+fn Domain::divide_rim(
+  domain : Domain,
+  cuts : Array[Curve],
+  positive : Bool,
+  point : Vec,
+  axis : Vec,
+  line : Curve,
+  posts : Array[Vec],
+) -> Array[Patch] raise {
+  let plane = Surface::Plane(point, axis)
   let sides = [[], []]
   for c in cuts {
     for piece in c.pieces(c.pierce(plane)) {
@@ -182,7 +275,10 @@ fn Domain::rim_islands(
       guard x != y else { fail("Invalid tangent split orientation") }
       side.push(if x { line.trim(b, a) } else { line.trim(a, b) })
     }
-    result.append(domain.islands(side, positive))
+    guard side.filter(c => near(c.at(0), point)).length() <= 1 else {
+      fail("Unseparated tangent trim")
+    }
+    result.append(domain.spatial_islands(side, positive, posts))
   }
   result
 }
