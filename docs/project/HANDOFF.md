@@ -32,6 +32,18 @@
 
 ## Exact geometry
 
+- A [curved end wall](FREEFORM_TO_DELIVERY.md#stop-a-round-on-a-curved-wall)
+  needs the actual wall residual. A tangent plane can leave one rail
+  floating. A bounded spline projection can also stop at a chart edge.
+  Verify the point on the support and on its retained trim. Clip the
+  highlight using the band boundary because the neighbouring surface
+  can be tangent along an entire seam.
+- On a bore, omitting the STEP wall p-curve let a reader reconstruct
+  the correct locus at a different speed. Use the writer's 3D knot
+  times, unwrap angles across the seam and use axial height on both
+  straight and tapered walls. Using slant distance failed the external
+  exact check on the tapered sample.
+
 - For [variable spatial rounds](FREEFORM_TO_DELIVERY.md#vary-the-ball-radius)
   the sphere's envelope circle usually misses its centre. A constant
   radius arc evaluated at a different radius per station gets both

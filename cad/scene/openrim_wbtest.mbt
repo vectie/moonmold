@@ -59,6 +59,7 @@ fn check_step_traces(form : Form, count : Int32) -> Unit raise {
   let mut found = 0
   for _, rows in db.rows {
     guard rows is [("SURFACE_CURVE", [_, basis, Group(items), _])] &&
+      db.curve_record(basis).0 == "B_SPLINE_CURVE_WITH_KNOTS" &&
       db.spline(basis) is Trace(_) else {
       continue
     }
@@ -84,6 +85,18 @@ fn check_step_traces(form : Form, count : Int32) -> Unit raise {
           }
           let path = db.edge_spline(uv, space=Planar(db.frame(frame)))
           t => path.at(t).point
+        }
+        Cylinder(f, r) | Cone(f, r, _) => {
+          let slope = match db.support(face) {
+            Cone(_, _, m) => m
+            _ => 0.0
+          }
+          let path = db.edge_spline(uv, space=Planar(@solid.identity()))
+          t => {
+            let p = path.at(t).point
+            let d = r + slope * p.y
+            f.point(v(d * @math.cos(p.x), d * @math.sin(p.x), p.y))
+          }
         }
         _ => fail("Unexpected support")
       }

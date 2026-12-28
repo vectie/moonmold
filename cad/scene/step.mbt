@@ -162,6 +162,21 @@ fn Step::solids(s : Step, id : String, b : @brep.Body) -> Array[String] raise {
           let uv = s.rational_edge(net, a, end, plane=step_plane(o, n))
           pcurves.push(s.pcurve(supports[j], uv))
         }
+        (
+          Cylinder(frame, radius)
+          | Cone(frame, radius, _),
+          Rational(_, _, _)
+          | Bezier(_, _, _, _),
+        ) => {
+          let slope = match b.faces[j].surface {
+            Cone(_, _, k) => k
+            _ => 0.0
+          }
+          if wall_pcurve(space, frame, radius, slope) is Some(path) {
+            let uv = s.rational_edge(path, 0, 1, plane=@solid.identity())
+            pcurves.push(s.pcurve(supports[j], uv))
+          }
+        }
         (Spline(surface), _) => {
           let chart = if e.curve is Trace(_) {
             space.fitted_pcurve(surface)

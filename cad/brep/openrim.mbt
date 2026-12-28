@@ -47,7 +47,16 @@ fn Body::roll_path(body : Body, index : Int32) -> RollPath? {
     fn terminal(vertex : Int32, left : Int32) -> RollEnd? {
       let walls = body.edges[left].faces
       let cap = if walls[0] == a { walls[1] } else { walls[0] }
-      guard body.faces[cap].surface is Plane(_, _) else { return None }
+      let tip = body.vertices[vertex]
+      let direction = body
+        .patch(body.faces[a])
+        .outward(tip)
+        .cross(body.patch(body.faces[b]).outward(tip))
+      guard direction.length() > 1.0e-6 &&
+        body.patch(body.faces[cap]).outward(tip).dot(direction.unit()).abs() >
+        1.0e-5 else {
+        return None
+      }
       fn next(face : Int32, from : Int32) -> Int32? {
         for w in body.faces[face].loops {
           guard w.search_by(u => u.edge == from) is Some(k) else { continue }
@@ -66,7 +75,8 @@ fn Body::roll_path(body : Body, index : Int32) -> RollPath? {
       // Two coplanar patches of the same end may meet at a straight
       // partition. Keep both and shorten their common edge to the arc.
       let other = if e.faces[0] == cap { e.faces[1] } else { e.faces[0] }
-      guard e.curve is Line(_, _) &&
+      guard body.faces[cap].surface is Plane(_, _) &&
+        e.curve is Line(_, _) &&
         body.faces[other].surface is Plane(_, _) &&
         next(other, side) is Some(right) &&
         body.edges[right].faces.contains(b) else {
@@ -90,7 +100,7 @@ fn Body::roll_path(body : Body, index : Int32) -> RollPath? {
 }
 
 ///|
-/// One witnessed pick per open spline intersection chain with planar ends.
+/// One witnessed pick per open spline intersection chain with transverse ends.
 pub fn Body::rolling_chains(
   body : Body,
   occurrence : String,
@@ -125,7 +135,7 @@ fn open_strip(
   a : RollSide,
   b : RollSide,
   guides : Array[Curve],
-  caps : Array[Vec],
+  caps : Array[Patch],
   r : Double,
   law : RollLaw?,
 ) -> (@nurbs.Surface, Double) raise {
@@ -170,7 +180,7 @@ fn open_strip(
   for (i, k) in [(0, 0), (n, 1)] {
     let h = planes[i]
     let toward = if i == 0 { -1.0 } else { 1.0 }
-    let slope = caps[k].dot(h.normal) * toward
+    let slope = caps[k].outward(h.seed).dot(h.normal) * toward
     guard slope > 1.0e-5 else { fail("Round grazes a terminating face") }
     let size = match law {
       Some(profile) => profile.at(k.to_double(), r).0
@@ -181,8 +191,18 @@ fn open_strip(
       let q = h.seed.add(h.normal.scale(distance * toward))
       let poles = ball_section(a, b, h.seed, h.normal, q, size)
       let mut gap = 0.0
-      for p in poles.poles {
-        gap = gap.max(caps[k].dot(h.seed.sub(p.point)))
+      if caps[k].surface is Plane(_, _) {
+        let normal = caps[k].outward(h.seed)
+        for p in poles.poles {
+          gap = gap.max(normal.dot(h.seed.sub(p.point)))
+        }
+      } else {
+        // Poles generally miss the sphere. Bracket the arc itself
+        // against the curved wall, then verify each fitted station.
+        let arc = @nurbs.curve(@nurbs.bezier(2), poles.poles)
+        for j in 0..<=16 {
+          gap = gap.max(-caps[k].end_gap(arc.at(j.to_double() / 16).point).0)
+        }
       }
       if gap < 1.0e-11 {
         planes[i] = { ..h, origin: q, }
@@ -266,6 +286,28 @@ fn open_strip(
 }
 
 ///|
+// Measure the signed residual along the actual wall normal. For
+// bounded charts, the foot may land on a natural edge. A zero residual
+// must also pass the on-surface check before it can become a trim.
+fn Patch::end_gap(cap : Patch, p : Vec) -> (Double, Vec) raise {
+  let (q, normal) = match cap.surface {
+    Plane(origin, _) => (origin, cap.outward(origin))
+    Spline(net) => {
+      let (u, w) = net.project(p)
+      let f = net.at(u, w)
+      (f.point, f.normal().scale(if cap.positive { 1 } else { -1 }))
+    }
+    _ => {
+      guard cap.surface.projection(p) is Some(q) else {
+        fail("Ambiguous end projection")
+      }
+      (q, cap.outward(q))
+    }
+  }
+  (p.sub(q).dot(normal), normal)
+}
+
+///|
 // Intersect the rolling surface with the cap in the transverse
 // parameter. Both rails and the cap use the same two endpoint solves.
 fn rolling_cap(
@@ -274,36 +316,47 @@ fn rolling_cap(
   end : Double,
   half : Double,
 ) -> (Double, Double, Curve) raise {
-  guard cap.surface is Plane(origin, _) else {
-    fail("Expected a planar termination")
-  }
-  let normal = cap.outward(origin)
   let step = if end == 0 { half } else { -half }
   fn root(w : Double) -> Double raise {
     let mut lo = end
     let mut hi = end + step
-    fn height(u : Double) {
-      strip.at(u, w).point.sub(origin).dot(normal)
+    fn height(u : Double) -> Double raise {
+      cap.end_gap(strip.at(u, w).point).0
     }
     guard height(lo) >= -1.0e-10 && height(hi) < -1.0e-10 else {
       fail("Round runs into adjacent end")
     }
-    if height(lo).abs() < 1.0e-11 {
-      return lo
-    }
-    for _ in 0..<48 {
-      let mid = (lo + hi) / 2
-      if height(mid) > 0 {
-        lo = mid
+    let mut t = lo
+    for _ in 0..<52 {
+      let f = strip.at(t, w)
+      let (gap, normal) = cap.end_gap(f.point)
+      let slope = normal.dot(f.du)
+      if gap.abs() < 1.0e-11 {
+        guard slope * step < 0 &&
+          slope.abs() > 1.0e-5 * f.du.length() &&
+          cap.surface.on(f.point) else {
+          fail("Round grazes or misses the end face")
+        }
+        return t
+      }
+      if gap > 0 {
+        lo = t
       } else {
-        hi = mid
+        hi = t
+      }
+      let next = if slope * step < 0 { t - gap / slope } else { t }
+      t = if next > lo.min(hi) && next < lo.max(hi) {
+        next
+      } else {
+        (lo + hi) / 2
       }
     }
-    (lo + hi) / 2
+    fail("Unresolved rolling end")
   }
   let a = root(0)
   let b = root(1)
-  if strip.iso(end).poles.all(p => {
+  if cap.surface is Plane(origin, normal) &&
+    strip.iso(end).poles.all(p => {
       normal.dot(p.point.sub(origin)).abs() < 1.0e-11
     }) {
     return (end, end, spline_edge(strip.iso(end)))
@@ -326,7 +379,7 @@ fn Body::open_round(
 ) -> Body raise {
   guard body.roll_path(indices[0]) is Some(path) &&
     indices.all(k => path.chain.contains(k)) else {
-    fail("Choose one continuous intersection with planar ends")
+    fail("Choose one continuous intersection with transverse ends")
   }
   let sides = body.edges[indices[0]].faces
   let i = sides[0]
@@ -345,10 +398,7 @@ fn Body::open_round(
   } else {
     -radius
   }
-  let caps = [
-    body.plane_normal(path.start.cap),
-    body.plane_normal(path.end.cap),
-  ]
+  let caps = [patches[path.start.cap], patches[path.end.cap]]
   // An end on a natural UV boundary may need virtual contact beyond
   // that boundary. Continue only the solver's supports. The retained
   // rails are checked against the original trims below.
@@ -503,19 +553,44 @@ pub fn Body::rolling_midline(body : Body, index : Int32) -> Curve raise {
   for wire in face.loops {
     for u in wire {
       let e = body.edges[u.edge]
-      let other = body.faces[if e.faces[0] == index {
-          e.faces[1]
-        } else {
-          e.faces[0]
-        }]
-      guard other.surface is Plane(_, _) else { continue }
-      for t in line.pierce(other.surface) {
-        guard e.curve.parameter(line.at(t)) is Some(_) else { continue }
-        if t < 0.5 {
-          lo = lo.max(t)
-        } else {
-          hi = hi.min(t)
+      // Work on the retained trim. An adjacent strip can be tangent
+      // along an entire seam, so intersecting its unbounded surface
+      // with the midline need not isolate a single crossing.
+      let (x, a) = pullback(net, e.curve.at(0))
+      let (y, b) = pullback(net, e.curve.at(1))
+      if a.min(b) > 0.5 || a.max(b) < 0.5 || (a - b).abs() < 1.0e-12 {
+        continue
+      }
+      let mut t = (0.5 - a) / (b - a)
+      let mut left = 0.0
+      let mut right = 1.0
+      let mut hit = x + (y - x) * t
+      for _ in 0..<48 {
+        let p = e.curve.at(t)
+        if line.at(hit).sub(p).length() < 1.0e-10 {
+          break
         }
+        let (s, w) = pullback(net, p)
+        hit = s
+        if (w - 0.5).abs() < 1.0e-12 {
+          break
+        }
+        if (w < 0.5) == (a < b) {
+          left = t
+        } else {
+          right = t
+        }
+        let rate = chart_delta(net.at(s, w), e.curve.derivative(t)).y
+        let next = if rate != 0 { t + (0.5 - w) / rate } else { t }
+        t = if next > left && next < right { next } else { (left + right) / 2 }
+      }
+      guard near(line.at(hit), e.curve.at(t)) else {
+        fail("Unresolved rolling midline")
+      }
+      if hit < 0.5 {
+        lo = lo.max(hit)
+      } else {
+        hi = hi.min(hit)
       }
     }
   }

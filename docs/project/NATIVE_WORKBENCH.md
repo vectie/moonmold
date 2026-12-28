@@ -170,8 +170,29 @@ be rounded independently. If a complete loop replaces a chain, review
 the new extent even when the path count stays at one.
 
 The [open solver](FREEFORM_TO_DELIVERY.md#round-an-open-chain-to-its-end-faces)
-requires two spline supports and transverse planar ends. At a
+requires two spline supports and transverse ends. At a planar
 partition it can follow one straight seam between coplanar faces.
+
+### Round to a curved wall
+
+Run `moonmold serve 8080 fixtures/kernel/wall-round.scene.json`.
+The ridge meets a flat face at the square marker and a curved wall
+at the dot. Turn off **Poles** to see the highlighted band.
+
+1. Change **Start R** from 0.3 to 0.2 mm. Under **Variable radius**
+   set **Middle** to 0.5 and **End** to 0.28 mm. Choose **Update
+   radius**. The part now occupies about 255.922421 mm³.
+2. Save the scene and export STEP. Choose **Remove round**. Three
+   paths appear, one for each pair of surfaces. The ridge is the
+   intersection of `east/top` and `west/top`. **Undo** restores the
+   three values and the previous exports.
+3. Open [the bored crown](../../fixtures/kernel/bore-round.scene.json)
+   to see both ends terminate inside the same hole. The open path
+   still has independent end radii. Its two rails stop at different
+   positions on the cylinder.
+
+See [curved wall measurements](FREEFORM_TO_DELIVERY.md#stop-a-round-on-a-curved-wall)
+for the control shapes and the limits of the end solve.
 
 ### Vary the radius
 

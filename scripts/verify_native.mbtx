@@ -78,10 +78,16 @@ async fn main {
       ("split-rim", 1),
       ("open-rim", 1),
       ("cutter-pair", 1),
+      ("wall-round", 1),
+      ("bore-round", 1),
     ] {
     let base = dir + "/" + name
     let cut_crown = name == "open-rim"
-    let iso = cut_crown || name == "split-rim" || name == "cutter-pair"
+    let iso = cut_crown ||
+      name == "split-rim" ||
+      name == "cutter-pair" ||
+      name == "wall-round" ||
+      name == "bore-round"
     let input = if name == "gordon-crown" || iso {
       "fixtures/kernel/" + name + ".scene.json"
     } else {
@@ -146,6 +152,14 @@ async fn main {
       }
       if name == "split-rim" {
         check_boundary(manifest, path, 61.86647000168, 18)
+      }
+      if name == "wall-round" {
+        // Native replay baseline. See endwall_wbtest for the independent integral.
+        check_boundary(manifest, path, 255.935886283322, 21, faces=9)
+      }
+      if name == "bore-round" {
+        // Native replay baseline for the variable round inside the bore.
+        check_boundary(manifest, path, 246.916647805275, 26, faces=10)
       }
       if name == "cutter-pair" {
         // Two inverted saddles enter the blank from above.

@@ -202,3 +202,83 @@ fn c_sample_parameters(c : @brep.Curve) -> Array[Double] {
   }
   ts
 }
+
+///|
+// For a bored or tapered wall STEP measures U in radians and V along
+// the axis. Fit at the writer's actual 3D knot times. Unwrap each
+// new angle near the last accepted point, including across the seam.
+fn wall_pcurve(
+  edge : @brep.Curve,
+  frame : @solid.Frame,
+  radius : Double,
+  slope : Double,
+) -> @nurbs.Curve? {
+  let to_frame = frame.inverse()
+  let period = 2.0 * @math.PI
+  let knots = Array::make(4, 0.0)
+  let poles : Array[@nurbs.Pole] = []
+  fn uv(t : Double, near : Double) -> @solid.Vec {
+    let q = to_frame.point(edge.at(t))
+    let a = @math.atan2(q.y, q.x)
+    v(a + ((near - a) / period).round() * period, q.z, 0)
+  }
+  fn span(
+    lo : Double,
+    hi : Double,
+    a : @solid.Vec,
+    depth : Int32,
+  ) -> @solid.Vec raise {
+    let h = (hi - lo) / 3
+    let m = uv(lo + h, a.x)
+    let n = uv(hi - h, m.x)
+    let b = uv(hi, n.x)
+    let p = m
+      .scale(3)
+      .sub(n.scale(1.5))
+      .add(b.scale(1.0 / 3))
+      .sub(a.scale(5.0 / 6))
+    let q = n
+      .scale(3)
+      .sub(m.scale(1.5))
+      .add(a.scale(1.0 / 3))
+      .sub(b.scale(5.0 / 6))
+    let path = @brep.Curve::Bezier(a, p, q, b)
+    for k in 0..<=12 {
+      let t = k.to_double() / 12
+      let r = path.at(t)
+      let z = r.y
+      let d = radius + slope * z
+      let point = v(d * @math.cos(r.x), d * @math.sin(r.x), z)
+      if point.sub(to_frame.point(edge.at(lo + (hi - lo) * t))).length() >
+        9.0e-8 {
+        guard depth > 0 && k > 0 && k < 12 else {
+          fail("Unresolved wall parameter curve")
+        }
+        let mid = (lo + hi) / 2
+        let split = span(lo, mid, a, depth - 1)
+        return span(mid, hi, split, depth - 1)
+      }
+    }
+    for point in [p, q, b] {
+      poles.push({ point, weight: 1, })
+    }
+    knots.append(Array::make(3, hi))
+    b
+  }
+  try {
+    let mut a = uv(0, uv(0.5, @math.PI).x)
+    poles.push({ point: a, weight: 1, })
+    match edge {
+      Rational(net, start, end) =>
+        for (lo, hi, _) in net.spans(start, end) {
+          a = span(lo, hi, a, 12)
+        }
+      Bezier(_, _, _, _) => ignore(span(0, 1, a, 12))
+      _ => return None
+    }
+    knots.push(1)
+    Some(@nurbs.curve(@nurbs.basis(3, knots), poles))
+  } catch {
+    _ => None
+  }
+}

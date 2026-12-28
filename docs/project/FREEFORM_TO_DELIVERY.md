@@ -367,7 +367,7 @@ stated geometry and operation.
 | --- | --- |
 | v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle) and recover by editing a guide. | Isolate all self-contacts on folded, overhanging walls. |
-| v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection) or [an open chain](#round-an-open-chain-to-its-end-faces) and [vary the radius](#vary-the-ball-radius). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve nonplanar end faces and detect all distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
+| v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
@@ -596,7 +596,7 @@ path into two independently selectable chains.
    face and its named fragments can suggest both candidates. It grants
    neither of them automatic replacement.
 
-**Limits.** The ends need transverse planar terminations. A branch,
+**Limits.** The ends need transverse terminations. A branch,
 multiple seams across one end, or a contact beyond the usable support
 requires another construction. The numerical tests cover the stated
 cases and do not prove absence of every possible self-intersection.
@@ -738,9 +738,74 @@ end marks in the open example with the viewport set to isometric.
 
 **Limits.** The driver coordinate differs from arc length on the
 finished rail. At oblique ends a trimming plane can remove a portion
-of the driver. Radial progression on loops and transverse planar caps
+of the driver. Radial progression on loops and transverse end faces
 on chains still apply. Local checks can detect sampled folds, but
 they do not certify global clearance.
+
+### Stop a round on a curved wall
+
+The two rails of a rolling ball can reach different stations on one
+wall. The [ridge](../../fixtures/kernel/wall-round.scene.json) ends
+on a paraboloid. The [crown](../../fixtures/kernel/bore-round.scene.json)
+loses part of its closed intersection to a cylindrical hole. Both
+parts retain their original supports, wall and editable radius values.
+
+1. **Find the ends.** Walk the common wire of the two sharp faces.
+   At either tip recover the adjacent edges on the wall. Check that
+   the path crosses the wall transversely. Continue to allow a straight
+   partition between two coplanar end patches.
+2. **Solve on the wall.** In the [kernel](../../cad/brep/openrim.mbt),
+   continue each end until the sampled ball arc brackets the wall.
+   At each transverse parameter solve for the station on the strip
+   by safeguarded Newton iteration. Use the signed gap to the wall
+   and the derivative along the strip. Check final membership on both
+   surfaces and on the two original rim edges. Fit one shared end
+   trace and use it in both loops. Clip the workbench highlight against
+   the retained trims in the strip's own coordinates.
+3. **Measure the ridge.** Put X = x − 5. The wall ends the material
+   at y = 6 − 0.012X² − 0.008(z − 6)². Integrate this depth from
+   z = 0 up to the circular fillet or the original parabola. Split
+   at the contact and use 1,024 Simpson intervals on each piece.
+   At R = 0.3 mm the [independent integral](../../cad/scene/endwall_wbtest.mbt)
+   is 255.935886271102 mm³. The native and external readbacks differ
+   from this result by less than 2 × 10⁻⁸ mm³.
+4. **Keep STEP parameters aligned.** Before the change, the unrounded
+   bore failed external geometric validation with a sampled gap of
+   5.62 × 10⁻⁶ mm. The [writer](../../cad/scene/step_pcurve.mbt)
+   now fits the wall's angle and axial height over the exported
+   spatial knot intervals and checks the lifted values. A [test](../../cad/scene/openrim_wbtest.mbt)
+   evaluates both serialized parameter curves at the same times as
+   each 3D trace. The bore and taper tests each check eight traces.
+5. **Replay the edits.** Change the [ridge radii](NATIVE_WORKBENCH.md#round-to-a-curved-wall)
+   to 0.2 / 0.5 / 0.28 mm. Removing the round exposes three sharp
+   paths. Undo restored both scene and STEP byte for byte. For the
+   tapered variant change the crown cutter's top diameter from 2.4
+   to 3 mm before picking the path. Use 0.12 / 0.25 / 0.16 mm for
+   both holes. The [package verifier](../../scripts/verify_native.mbtx)
+   checks native replay, topology and STEP readback for both stored
+   fixtures.
+
+**Independent check.** Open CASCADE 7.9.3 returned one valid solid
+and no self-interference reports on each file. The last column uses
+adaptive volume integration at 10⁻¹². All seven native imports had
+zero open, nonmanifold or reversed mesh edges. The four rounded files
+from the extracted examples matched the checked STEP files byte for
+byte.
+
+| Case | Faces / edges | Max sampled gap in mm | Native STEP mm³ | Adaptive mm³ |
+| --- | ---: | ---: | ---: | ---: |
+| Ridge | 8 / 17 | 4.72 × 10⁻⁹ | 255.956309535928 | 255.956309534556 |
+| Ridge, constant | 9 / 21 | 4.72 × 10⁻⁹ | 255.935886283322 | 255.935886251833 |
+| Ridge, variable | 9 / 21 | 6.76 × 10⁻⁸ | 255.922420511652 | 255.922420483729 |
+| Bore | 9 / 24 | 5.78 × 10⁻⁹ | 246.916677438211 | 246.916677460942 |
+| Bore, variable | 10 / 26 | 1.76 × 10⁻⁸ | 246.916647805275 | 246.916647835020 |
+| Taper | 9 / 24 | 5.23 × 10⁻⁹ | 240.800976724082 | 240.800976756584 |
+| Taper, variable | 10 / 26 | 7.47 × 10⁻⁸ | 240.800950336500 | 240.800950356390 |
+
+**Limits.** Each section needs a unique transverse crossing in its
+end interval. Bracketing and fit checks are numerical. Branches,
+grazing endpoints, folded walls with multiple crossings and a curved
+end split across several faces remain outside these checks.
 
 ### Repair a split spatial round
 
@@ -791,7 +856,7 @@ See the [workbench steps](NATIVE_WORKBENCH.md#repair-a-split-round).
 ### Replay dependent rounds
 
 1. **Find the operation in the source.** Walk the stock from the
-   earliest round to the latest. For each named constant or variable
+   earliest round to the latest. For each named constant or variable radius
    fillet, retain the placement, later cutters and a way to replace
    just that operation. Draw the visible spline bands with the same
    numbers as their radius controls. Keep IDs and picks in the
