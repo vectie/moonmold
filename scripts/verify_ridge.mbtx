@@ -1,0 +1,166 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+// Shape at X is translated in Y. The shift does not affect width.
+// At a positive offset use t² distance from each square-root end.
+fn section(z : Double, n : Int32) -> Double {
+  let d = z - 2
+  let cutoff = if d <= 0 { 0.0 } else { (2.0 * d).sqrt().sqrt() }
+  let mut area = 0.0
+  for outer in [false, true] {
+    if !outer && cutoff >= 0.25 {
+      continue
+    }
+    let lo = if outer { (0.25 + cutoff).sqrt() } else { (0.25 - cutoff).sqrt() }
+    let span = if outer { 1.0 - lo } else { -lo }
+    for i in 0..<=n {
+      let t = i.to_double() / n.to_double()
+      let x = lo + span * t * t
+      let a = x * x - 0.25
+      let q = a * a * a * a - 2.0 * d
+      let w = if i == 0 || i == n {
+        1.0
+      } else if i % 2 == 0 {
+        2.0
+      } else {
+        4.0
+      }
+      for sign in [-1.0, 1] {
+        let mut l = 0.0
+        let mut h = 1.0
+        for _ in 0..<52 {
+          let y = (l + h) / 2
+          if y * y * (1.0 - sign * y / 4) < q {
+            l = y
+          } else {
+            h = y
+          }
+        }
+        area += 40.0 * span.abs() * 2 * t * w * l / (3.0 * n.to_double())
+      }
+    }
+  }
+  area
+}
+
+///|
+// Compare the authored panel and its independently imported STEP
+// faces. Source names change at import, but the witness stays put.
+async fn main {
+  guard @env.args() is [_, bin, source, out] && !@fs.exists(out) else {
+    fail("Expected BIN_DIRECTORY BENT_RESULTS NEW_DIRECTORY")
+  }
+  @fs.mkdir(out)
+  async fn run(cmd : String, input : String, output : String) -> Unit {
+    guard @process.run(bin + "/moonmold-native-cad", [cmd, input, output]).exit_code ==
+      0 else {
+      fail("Failed " + cmd + " at " + input)
+    }
+  }
+  let peak = 2.0 + 1.0 / 512
+  fn witness(point : Json, normal : Json) -> Bool {
+    point is { "x": Number(x, ..), "y": Number(y, ..), "z": Number(z, ..), .. } &&
+    normal is { "x": Number(i, ..), "y": Number(j, ..), "z": Number(k, ..), .. } &&
+    (x - 5).abs() + (y - 3.875).abs() + (z - peak).abs() < 1.0e-10 &&
+    i.abs() + j.abs() + (k + 1).abs() < 1.0e-10
+  }
+  for id in ["0", "0-step"] {
+    guard @json.parse(@fs.read_text(source + "/" + id + ".drawings.json"))
+      is Object(plan) &&
+      plan["scene"]
+      is { "objects": [{ "shape": [String(kind), ..], .. }, _], .. } &&
+      kind == (if id == "0" { "Feature" } else { "Imported" }) else {
+      fail("Missing panel")
+    }
+    for z in [1.99, 1.9999, 1.999999, 2, 2.000001, 2.0001, peak, 2.01, 2.1] {
+      plan["section_offset_mm"] = Json(z)
+      let path = out + "/" + id + "-" + z.to_string()
+      @fs.write_text(path + ".drawings.json", Json::object(plan).stringify())
+      run("drawings", path + ".drawings.json", path)
+      let expected = if z < 2 { 1 } else if z < peak { 3 } else { 2 }
+      guard @json.parse(@fs.read_text(path + "/drawings.json"))
+        is {
+          "visibility": { "policy": "boundary", "sampled_views": 0, .. },
+          "sections": { "policy": "boundary", "sampled_parts": 0, .. },
+          "parts": [{ "section": Object(cut), .. }, _],
+          ..
+        } &&
+        cut["loops"] is Array(loops) &&
+        loops.length() == expected &&
+        cut["area_mm2"] is Number(actual, ..) else {
+        fail("Wrong section at " + path)
+      }
+      if z == peak {
+        guard cut["contacts"]
+          is [{ "point": p, "normal": n, "sources": [String(name), ..], .. }] &&
+          witness(p, n) &&
+          (if id == "0" {
+            name == "double/top"
+          } else {
+            name.has_prefix("step/")
+          }) else {
+          fail("Missing isolated contact at " + path)
+        }
+      } else {
+        guard !cut.contains("contacts") else {
+          fail("Unexpected contact at " + path)
+        }
+      }
+      let area = section(z, 4096)
+      let change = (area - section(z, 2048)).abs()
+      let width_error = (actual - area).abs() / 10
+      guard change < 1.0e-9 && width_error < 1.0e-7 else {
+        fail("Area mismatch at " + path)
+      }
+      let record : Json = {
+        "model": kind,
+        "height_mm": z,
+        "loops": loops.length(),
+        "point": z == peak,
+        "area_mm2": actual,
+        "reference_mm2": area,
+        "refinement_mm2": change,
+        "mean_width_error_mm": width_error,
+      }
+      println(record.stringify())
+    }
+  }
+  // Raising the plane deletes the island. Never redirect its saved
+  // keys to an outer region that happens to have the same row index.
+  let pair = @json.parse(@fs.read_text(source + "/0.sheet-pair.json"))
+  guard pair is { "second": ["Net", { "net": Array(rows), .. }], .. } else {
+    fail("Missing plane")
+  }
+  for row in rows {
+    guard row is Array(poles) else { fail("Missing poles") }
+    for pole in poles {
+      guard pole is { "point": Object(p), .. } else { fail("Missing point") }
+      p["z"] = Json(peak)
+    }
+  }
+  @fs.write_text(out + "/peak.sheet-pair.json", pair.stringify())
+  run("sheet-divide", out + "/peak.sheet-pair.json", out + "/peak.json")
+  guard @json.parse(@fs.read_text(out + "/peak.json"))
+    is {
+      "repair_first": true,
+      "repair_second": true,
+      "division": {
+        "touches": [{ "point": p, "normal": n, .. }],
+        "seams": [_, _],
+        "first": [_, _, _],
+        "second": [_, _, _],
+        ..
+      },
+      ..
+    } &&
+    witness(p, n) else {
+    fail("Lost point or reused a missing island")
+  }
+}

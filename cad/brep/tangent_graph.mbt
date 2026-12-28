@@ -172,6 +172,40 @@ fn singular_branches(
   net : @nurbs.Surface,
   gap : @nurbs.Surface,
 ) -> Array[SingularBranch]? raise {
+  if branches_in_chart(net, gap) is Some(edges) {
+    return Some(edges)
+  }
+  // A fractional chart can turn a polynomial ridge into a rational
+  // one. Only remove weights if both nets share the same positive
+  // substitution on the entire Bezier tile. Lift in that same chart.
+  guard net.net.length() == net.u.degree + 1 &&
+    net.net[0].length() == net.v.degree + 1 &&
+    gap.u == net.u &&
+    gap.v == net.v &&
+    net.net.any(row => row.any(p => p.weight != net.net[0][0].weight)) else {
+    return None
+  }
+  let flat = net.net.map(row => row.map(p => { ..p, weight: 1, }))
+  guard equivalent_weights(net.net, flat, tolerance=1.0e-10) else {
+    return None
+  }
+  for i, row in gap.net {
+    for j, p in row {
+      guard p.weight == net.net[i][j].weight else { return None }
+    }
+  }
+  let heights = gap.net.map(row => row.map(p => { ..p, weight: 1, }))
+  branches_in_chart(
+    @nurbs.surface(net.u, net.v, flat),
+    @nurbs.surface(gap.u, gap.v, heights),
+  )
+}
+
+///|
+fn branches_in_chart(
+  net : @nurbs.Surface,
+  gap : @nurbs.Surface,
+) -> Array[SingularBranch]? raise {
   for flip in [false, true] {
     let s = if flip { gap.transpose() } else { gap }
     let (paths, positive, crossing) = if cubic_cusp(s) is Some(c) {

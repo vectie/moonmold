@@ -169,6 +169,7 @@ fn Pair::plane_profiles(
   pair : Pair,
   rim : Array[Curve],
   n : Vec,
+  contacts : Array[SheetTouch],
 ) -> Array[Curve] raise {
   let face = pair.a.patch
   fn shared(c : Curve) {
@@ -203,12 +204,26 @@ fn Pair::plane_profiles(
   // saddles have isolated junctions. A stationary line needs signs on
   // both sides because the surface normals alone give no orientation.
   let field = SectionField::new(net, pair.b.patch.surface, common=true)
-  orient(pair.clip_traces(field, None)) catch {
+  let nearby = []
+  let curves = orient(pair.clip_traces(field, None, open_contacts=nearby)) catch {
     err => {
       guard pair.singular_section(net) is Some(lines) else { raise err }
-      lines.filter(c => !shared(c))
+      return lines.filter(c => !shared(c))
     }
   }
+  contacts.append(nearby)
+  curves
+}
+
+///|
+/// A point on a crossing face with a definite local height extremum.
+/// The normal points into the half-space occupied by the local face.
+#derive(ToJson)
+pub struct SectionContact {
+  face : Int32
+  sources : Array[String]
+  point : Vec
+  normal : Vec
 }
 
 ///|
@@ -219,6 +234,17 @@ pub fn Body::section(
   normal : Vec,
   offset : Double,
 ) -> Array[SectionLoop] raise {
+  body.section_with_contacts(normal, offset).0
+}
+
+///|
+/// Also return isolated interior spline contacts found while
+/// tracing crossing faces. They have no material boundary length.
+pub fn Body::section_with_contacts(
+  body : Body,
+  normal : Vec,
+  offset : Double,
+) -> (Array[SectionLoop], Array[SectionContact]) raise {
   guard normal.length().is_finite() &&
     normal.length() > 1.0e-12 &&
     offset.is_finite() else {
@@ -230,7 +256,7 @@ pub fn Body::section(
   let radius = hi.sub(lo).length()
   let h = offset - mid.dot(n)
   if h.abs() > radius / 2 + EPS {
-    return []
+    return ([], [])
   }
   // Bound the cutting face outside the entire solid. Its artificial
   // edges cannot generate events on any retained face.
@@ -254,6 +280,7 @@ pub fn Body::section(
   let bounds = body.edges.map(e => e.curve.cut_range(o, n))
   let sides = body.faces.map(f => body.cut_side(f, bounds, o, n))
   let edges : Array[SectionEdge] = []
+  let contacts : Array[SectionContact] = []
   let aligned = bounds.map(range => range.0 >= -EPS / 8 && range.1 <= EPS / 8)
   let events = body.edges.mapi((i, e) => {
     if aligned[i] {
@@ -289,7 +316,17 @@ pub fn Body::section(
       }
     }
     let pair : Pair = { a: face.domain(), b: cutter, events: pts, }
-    for curve in pair.plane_profiles(rim, n) {
+    let points = []
+    let curves = pair.plane_profiles(rim, n, points)
+    for t in points {
+      contacts.push({
+        face: i,
+        sources: f.sources,
+        point: t.point,
+        normal: t.normal,
+      })
+    }
+    for curve in curves {
       if edges.any(e => e.curve.same(curve)) {
         continue
       }
@@ -299,5 +336,5 @@ pub fn Body::section(
       edges.push({ face: i, sources: f.sources, curve, })
     }
   }
-  section_loops(edges, n)
+  (section_loops(edges, n), contacts)
 }

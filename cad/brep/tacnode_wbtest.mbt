@@ -269,3 +269,33 @@ test "stationary side views recover repeated roots after rational reparameteriza
     }
   }
 }
+
+///|
+// The slopes at the two contacts are different. An interpolated
+// stationary curve alone says nothing about a crossing at that height.
+test "curved contacts require the gap to vanish across each local jet" {
+  let left = Poly([-0.25, 1])
+  let right = Poly([-0.75, 1])
+  let factor = left.times(right).square()
+  for degree in 2..<=5 {
+    let mut offset = Poly([0.125])
+    for _ in 0..<degree {
+      offset = offset.times(Poly([-0.5, 1]))
+    }
+    let centre = offset.plus(Poly([0.5]))
+    let cols = shift_columns(
+      [factor.square().scale(-1), Poly([0.0]), Poly([1.0])],
+      centre.scale(-1),
+    )
+    let g = GapPolynomial::{ cols, tolerance: 1.0e-12, }
+    guard g.curved_contacts() is Some([a, b]) else {
+      fail("Missing two contacts")
+    }
+    close(a.tip.x, 0.25)
+    close(b.tip.x, 0.75)
+    close(a.tip.z, centre.diff().value(0.25))
+    close(b.tip.z, centre.diff().value(0.75))
+    cols[0] = cols[0].plus(Poly([1.0e-8]))
+    assert_true(g.curved_contacts() is None)
+  }
+}

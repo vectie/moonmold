@@ -58,16 +58,40 @@ fn GapPolynomial::touch_tip(g : GapPolynomial, seed : Vec, k : Int32) -> Vec? {
 }
 
 ///|
-// Zeros on the common tangent propose a partition only. Each
+// Interpolate the stationary ordinate with increasing degree.
+// The samples only propose a centre. Require the full transverse
+// derivative to vanish there, then test each strip independently.
+fn GapPolynomial::curved_contacts(g : GapPolynomial) -> Array[CoupledCusp]? {
+  let mut centre = Poly([0.0])
+  let mut factor = Poly([1.0])
+  for i, u in [0.0, 1, 0.5, 0.25, 0.75, 0.125] {
+    let row = Poly(g.cols.map(p => p.value(u)))
+    guard row.diff().roots() is [y] && y > 0 && y < 1 else { return None }
+    centre = centre.plus(factor.scale((y - centre.value(u)) / factor.value(u)))
+    factor = factor.times(Poly([-u, 1]))
+    if i < 2 || centre.0[i].abs() <= 1.0e-13 {
+      continue
+    }
+    let shifted = shift_columns(g.cols, centre)
+    if shifted[1].controls().all(v => v.abs() <= g.tolerance) {
+      return g.contacts(centre)
+    }
+  }
+  None
+}
+
+///|
+// Zeros on the common centre propose a partition only. Each
 // strip must prove its own factorization and positivity up to the
 // shared endpoint. No zero may be skipped between certificates.
 fn GapPolynomial::contacts(
   g : GapPolynomial,
-  seed : Vec,
+  centre : Poly,
 ) -> Array[CoupledCusp]? {
-  let centre = Poly([seed.y - seed.z * seed.x, seed.z])
   let roots = shift_columns(g.cols, centre)[0].roots()
-  guard roots.length() >= 2 else { return None }
+  guard !roots.is_empty() && (roots.length() >= 2 || centre.0.length() > 2) else {
+    return None
+  }
   let contacts : Array[CoupledCusp] = []
   for i, h in roots {
     let a = if i == 0 { 0.0 } else { (roots[i - 1] + h) / 2 }
@@ -77,8 +101,8 @@ fn GapPolynomial::contacts(
         tip.x > a &&
         tip.x < b &&
         (tip.y - centre.value(tip.x)).abs() < 1.0e-10 &&
-        (tip.z - seed.z).abs() < 1.0e-10 &&
-        g.recognise(tip, contact=k, window=(a, b)) is Some(c) {
+        (tip.z - centre.diff().value(tip.x)).abs() < 1.0e-10 &&
+        g.recognise(tip, contact=k, window=(a, b), ridge=centre) is Some(c) {
         contacts.push(c)
         break
       }

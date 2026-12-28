@@ -45,6 +45,7 @@ fn integral(
   lobe~ : Double = 0,
   degree~ : Int32 = 0,
   multiple~ : Bool = false,
+  bent~ : Bool = false,
 ) -> (Double, Double) {
   let touch = lobe != 0
   fn factor(i : Int32) {
@@ -131,7 +132,9 @@ fn integral(
       let y = j.to_double() * h * width - low
       if degree > 0 {
         let dx = if multiple {
-          4.0 * x * d * d * d / 5
+          // y is the translated ordinate. Differentiate at fixed Y.
+          4.0 * x * d * d * d / 5 +
+          (if bent { y * (1 - 3 * skew * y) * x / 20 } else { 0.0 })
         } else if x == 0 {
           0.0
         } else {
@@ -356,19 +359,21 @@ fn nearby_area(
 // Keep the saved rim picks unchanged while moving the control net.
 // Reopen both returned sheet recipes and compare to a solid cut.
 async fn main {
-  let multiple = @env.args() is [_, _, _, "--double"]
+  let bent = @env.args() is [_, _, _, "--bent"]
+  let multiple = bent || @env.args() is [_, _, _, "--double"]
   let (bin, dir, name) = match @env.args() {
     [_, bin, dir] => (bin, dir, "flare")
     [_, bin, dir, "--quadratic"] => (bin, dir, "quartic")
     [_, bin, dir, "--returning"] => (bin, dir, "third")
-    [_, bin, dir, "--double"] | [_, bin, dir, "--eighth"] =>
-      (bin, dir, "double")
+    [_, bin, dir, "--bent"]
+    | [_, bin, dir, "--double"]
+    | [_, bin, dir, "--eighth"] => (bin, dir, "double")
     [_, bin, dir, "--osculating"] => (bin, dir, "osculating")
     [_, bin, dir, "--touch"] => (bin, dir, "touch")
     [_, bin, dir, "--coupled"] => (bin, dir, "coupled")
     _ =>
       fail(
-        "Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY [--quadratic|--coupled|--returning|--touch|--osculating|--eighth|--double]",
+        "Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY [--quadratic|--coupled|--returning|--touch|--osculating|--eighth|--double|--bent]",
       )
   }
   guard !@fs.exists(dir) else { fail("Expected a new directory") }
@@ -403,7 +408,11 @@ async fn main {
     @fs.read_text("fixtures/kernel/" + fixture + ".sheet-pair.json"),
   )
   let plan = @json.parse(
-    @fs.read_text("fixtures/kernel/" + name + "-cut.drawings.json"),
+    @fs.read_text(
+      "fixtures/kernel/" +
+      (if bent { "bent" } else { name }) +
+      "-cut.drawings.json",
+    ),
   )
   guard plan is Object(options) else { fail("Expected a drawing plan") }
   options["section_offset_mm"] = 2
@@ -558,7 +567,16 @@ async fn main {
           }
           flat["z"] = 2
           let height = if multiple { 0.5 * heights[i] } else { -g * cube }
-          point["z"] = Json(2.0 + height - 0.5 * square + skew * cube_y)
+          let shift = if bent {
+            let y = 2.0 * j.to_double() / 3 - 1
+            let m = raised_pair(g, 1)[i] / 8
+            let mm = raised_pair(g, 2)[i] / 64
+            let mmm = raised_pair(g, 3)[i] / 512
+            y * m - 0.5 * mm + skew * (-3 * square * m + 3 * y * mm - mmm)
+          } else {
+            0.0
+          }
+          point["z"] = Json(2.0 + height - 0.5 * square + skew * cube_y + shift)
           continue
         }
         let gap = if touch {
@@ -576,7 +594,18 @@ async fn main {
     let solid = base + "-solid"
     @fs.write_text(file, Json::object(scene).stringify())
     // For the returning cases r>=1 and the lowest corner at (-1,-1) attains the global lower bound.
-    let low = if degree > 0 {
+    let low = if bent {
+      let mut h = 2.0
+      for i in 0..<=8192 {
+        let x = i.to_double() / 8192
+        let d = x * x - g * g
+        for v in [-1.0, 1] {
+          let y = v - d / 8
+          h = h.min(2 + 0.5 * d * d * d * d - y * y * (0.5 - skew * y))
+        }
+      }
+      h
+    } else if degree > 0 {
       1.5 - skew.abs()
     } else if touch {
       // The lesser wall has Y=-sign(skew). At fixed |X| the
@@ -630,7 +659,15 @@ async fn main {
         6 * h * h / 5 -
         4 * h * h * h / 3 +
         h * h * h * h
-      80.0 * (2.0 + 0.5 * mean - 1.0 / 6)
+      let correction = if bent {
+        let m = (1.0 / 3 - h) / 8
+        let mm = (1.0 / 5 - 2 * h / 3 + h * h) / 64
+        let mmm = (1.0 / 7 - 3 * h / 5 + h * h - h * h * h) / 512
+        -0.5 * mm - skew * (m + mmm)
+      } else {
+        0.0
+      }
+      80.0 * (2.0 + 0.5 * mean - 1.0 / 6 + correction)
     } else if degree > 0 {
       80.0 * (2 + g / (degree + 1).to_double() - 1.0 / 6)
     } else {
@@ -767,6 +804,7 @@ async fn main {
           lobe=-1,
           degree~,
           multiple~,
+          bent~,
         )
       } else if returning {
         returning_integral(g, r, n)
@@ -791,6 +829,7 @@ async fn main {
         lobe=1,
         degree~,
         multiple~,
+        bent~,
       )
     } else {
       (0.0, 0.0)

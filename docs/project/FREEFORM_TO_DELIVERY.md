@@ -365,13 +365,13 @@ stated geometry and operation.
 
 | Passing case | Remaining limit |
 | --- | --- |
-| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
+| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle) and recover by editing a guide. | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Create a row, change its producers and bind shared guides](#author-a-size-in-the-native-table). | The table uses existing named producers. Create new sketches, loft guides and station positions in the source model. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
-| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). | Resolve mixtures of repeated branches, contacts with different tangents, higher contact orders and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Full geometric tolerancing remains open. |
+| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). | Resolve mixtures of repeated branches, rational stationary curves with varying transverse scale, higher contact orders and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Full geometric tolerancing remains open. |
 
 ## Priorities after the v37 pass
 
@@ -6206,37 +6206,93 @@ The 64 previous plans reproduced all PDFs, DXFs and SVGs. Fourteen
 JSON reports had numeric differences. The largest was a right-view
 X coordinate moving from 4.999999997792605 to 4.999999999999998 mm.
 
-#### Different tangent directions
+### Follow a curved ridge
 
-In [the bent example](../../fixtures/kernel/bent-cut.drawings.json)
-replace Y in the height equation with Y − (X² − 1/4)/8. Use
-a = 0.5 and s = 0.125. The two tangent slopes differ. The vertical
-shift at fixed X preserves every flat section width at z = 2 mm
-because neither root reaches a side wall. The same three areas
-therefore apply. Volume changes to 147.554903545 mm³. Both native
-STEP reimport and an independent Open CASCADE read confirm it.
+At `0fe3e89` the [bent panel](../../fixtures/kernel/bent-cut.drawings.json)
+failed at 2 mm and 2 + 1/512 mm. The second height already
+worked for two sheets. The solid tracer omitted the point output
+and consequently disabled the test for isolated extrema.
 
-Strict sectioning still refuses this case. Automatic mode marks
-the sampled panel. Moving the plane to 2.1 mm gives a strict
-section of 0.727 mm². The next acceptance case needs separate
-local tangent frames, proof that their regular arms meet, the
-same three loop areas, and stable selection of the shifted island.
-Several indistinguishable rim-free regions and overlapping
-singularities remain outside this result.
+1. **Find the centre.** Interpolate the unique interior stationary
+   ordinate in each sampled column. For degrees two through five,
+   test that the transverse derivative vanishes along the entire
+   candidate in [Bernstein form](../../cad/brep/tacnode.mbt).
+   Intersect the centre with the gap, refine each proposed contact
+   and verify its local slope and order. Each strip must still pass
+   the bounds on the entire domain. On a curved centre the first
+   controls of an arm use the degree-elevated centre controls.
+   Evaluating the centre at control abscissas changes the curvature.
+2. **Check a change of speed.** A fractional-linear substitution
+   can turn the polynomial centre into a rational one. If the
+   original solve fails, prove the complete Bezier net has weights
+   proportional to rⁱsʲ and the height field has the same weights.
+   [Lift in the polynomial chart](../../cad/brep/tangent_graph.mbt).
+   The inverse trims still belong to the source sheets.
+3. **Keep a point separate from area.** When tracing a crossing
+   spline face, use the existing definite Hessian bounds, residual
+   and normal checks for an isolated extremum. Retain witnesses
+   only after the trace succeeds. [Body::section_with_contacts](../../cad/brep/plane_section.mbt)
+   returns loops and isolated contacts. The original section
+   function continues to return loops. [The report](../../cad/scene/boundary_sections.mbt)
+   adds `contacts` only when present. An isolated point contributes
+   no edge, hatch crossing or area. This does not enumerate all
+   vertex, rim or coplanar contacts of a solid.
+4. **Rebuild the same assembly.** Use a new output directory
+   for each run. The second command reads the results of the first.
 
-At z = 1.99, 1.9999 and 1.999999 mm the bent panel gave one
-boundary loop. At 2.000001 and 2.0001 mm it gave three. At
-2.01 and 2.1 mm two outer loops remained. For these seven regular
-cuts the largest area difference from integration was below
-1.87 × 10⁻⁷ mm². For offset Δ above 2, integrate only where
-|X² − 1/4| ≥ (2Δ)^(1/4). Use squared distance to the endpoint
-when integrating each half of a lobe.
+```sh
+moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/bent" --bent
+moon run scripts/verify_ridge.mbtx "$run/package/bin" "$run/bent" "$run/levels"
+```
 
-At exactly 2 + 1/512 mm, the centre lobe contracts to an isolated
-point while two outer loops survive. The boundary solver also
-refused this height. The two outer regions should total
-5.753771012 mm². Preserve the isolated point as contact evidence
-without creating a third material loop.
+For D = X² − a² replace Y with W = Y − D/8 in the previous height
+equation. At a = 0.5 and s = 0.125 the flat area between contacts
+remains 1.333463484 mm². The normal surface area changes to
+1.333498960 mm². The roof integral includes the derivative of W
+at fixed Y. The volume changes to 147.554903545 mm³.
+
+| Offset in mm | Material loops | Isolated contacts | Reference area in mm² |
+| --- | ---: | ---: | ---: |
+| 1.99 | 1 | 0 | 15.384083654 |
+| 1.9999 | 1 | 0 | 8.020025911 |
+| 1.999999 | 1 | 0 | 7.709852337 |
+| 2 | 3 | 0 | 7.699395754 |
+| 2.000001 | 3 | 0 | 7.692012268 |
+| 2.0001 | 3 | 0 | 7.472923355 |
+| 2.001953125 | 2 | 1 | 5.753771012 |
+| 2.01 | 2 | 0 | 4.668523310 |
+| 2.1 | 2 | 0 | 0.727225832 |
+
+At a positive offset Δ from 2, integrate only where
+|X² − 1/4| ≥ (2Δ)^(1/4). Use squared distance to each square-root
+end. All nine cuts passed on the source and STEP import. The
+largest area difference divided by the 10 mm footprint was
+1.89 × 10⁻⁸ mm or less. This mean width error does not bound
+pointwise position. At the peak the point was (5, 3.875,
+2.001953125) mm, with source `double/top` on the authored part
+and `step/261` on this import. Both lost middle picks required
+reselection. The remaining flat regions totalled 5.753771064 mm².
+
+Across six bent panels the area checks at 2 mm differed from
+integration by less than 5.91 × 10⁻¹⁰ mm². Open CASCADE read six
+valid solids with adaptive volume differences below 1.28 × 10⁻¹²
+mm³. Rebuilding 31 drawing plans reproduced 465 files. For the
+13 previous two-contact plans, nine JSON reports had numeric
+differences below 4.82 × 10⁻¹⁴. The other 186 files matched.
+For the 64 earlier plans the same 14 reports as before differed
+from `b95305b`. The PDFs, DXFs and SVGs all matched.
+
+#### A varying transverse scale
+
+In [the next panel](../../fixtures/kernel/splay-cut.drawings.json)
+use W = (1 + D/8)Y − D/8. The stationary centre D/(8 + D)
+is rational. Removing a fractional change of parameter on
+the original control net does not recover a polynomial centre.
+At 2 mm strict preview refuses the cut. Automatic mode marks
+the panel as sampled. Moving to 2.1 mm restores a strict section
+of 0.667 mm². Resolve the rational centre, check each width
+against the translated example divided by 1 + D/8, and verify
+the three lobes independently before accepting this geometry.
 
 ### Check the roof against its floor
 

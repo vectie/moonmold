@@ -558,7 +558,29 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
             diagram_number(dist) +
             " mm</b></p>",
           )
-          if hit is False {
+          if row is { "section": { "contacts": Array(points), .. }, .. } {
+            for contact in points {
+              if contact
+                is {
+                  "point": {
+                    "x": Number(x, ..),
+                    "y": Number(y, ..),
+                    "z": Number(z, ..),
+                    ..
+                  },
+                  ..
+                } {
+                put(
+                  "<div class=hint>" +
+                  l(
+                    "Isolated contact · XYZ ≈ ", "孤立接触点 · XYZ ≈ ",
+                  ) +
+                  [x, y, z].map(diagram_number).join(", ") +
+                  " mm</div>",
+                )
+              }
+            }
+          } else if hit is False {
             put(
               "<div role=alert>" +
               l(

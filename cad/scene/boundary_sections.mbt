@@ -3,6 +3,7 @@ priv struct SectionPath {
   cut : DrawingSection
   lines : Array[(Vec, Vec)]
   loops : Array[@brep.SectionLoop]?
+  contacts : Array[@brep.SectionContact]
   reason : String?
 }
 
@@ -17,12 +18,18 @@ fn DrawingSection::path(
   policy : String,
 ) -> SectionPath raise {
   fn sampled(reason : String?) -> SectionPath {
-    { cut, lines: cut_view(display.mesh, cut), loops: None, reason, }
+    {
+      cut,
+      lines: cut_view(display.mesh, cut),
+      loops: None,
+      contacts: [],
+      reason,
+    }
   }
   if policy == "mesh" {
     return sampled(None)
   }
-  let loops = body.section(cut.normal, cut.offset) catch {
+  let (loops, contacts) = body.section_with_contacts(cut.normal, cut.offset) catch {
     err => {
       let why = detail(err)
       if policy == "boundary" {
@@ -63,7 +70,7 @@ fn DrawingSection::path(
       }
     }
   }
-  { cut, lines, loops: Some(loops), reason: None, }
+  { cut, lines, loops: Some(loops), contacts, reason: None, }
 }
 
 ///|
@@ -78,6 +85,9 @@ fn SectionPath::record(path : SectionPath) -> Json {
   }
   if path.loops is Some(loops) {
     fields["method"] = "boundary"
+    if !path.contacts.is_empty() {
+      fields["contacts"] = Json(path.contacts)
+    }
     fields["loops"] = Json(loops)
     fields["area_mm2"] = Json(
       loops.fold(init=0.0, (a, w) => a + w.signed_area_mm2),

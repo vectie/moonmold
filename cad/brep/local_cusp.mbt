@@ -227,13 +227,17 @@ fn coupled_paths(s : @nurbs.Surface) -> (Array[@nurbs.Curve], Bool)? raise {
       guard g.touch_tip(v(seed, 0.5, 0), k) is Some(tip) else { continue }
       // A second zero can be lifted just above zero by rounding
       // during translation. Test the unshifted ridge first.
-      if s.u.degree + s.v.degree >= 8 && g.contacts(tip) is Some(charts) {
+      if s.u.degree + s.v.degree >= 8 &&
+        g.contacts(Poly([tip.y - tip.z * tip.x, tip.z])) is Some(charts) {
         return Some((touch_paths(charts, s), true))
       }
       if g.recognise(tip, contact=k) is Some(c) {
         return Some((touch_paths([c], s), true))
       }
     }
+  }
+  if g.curved_contacts() is Some(charts) {
+    return Some((touch_paths(charts, s), true))
   }
   guard s.v.degree >= 3 else { return None }
   for seed in [0.5, 0.2, 0.8] {

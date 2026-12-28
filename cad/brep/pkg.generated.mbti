@@ -82,6 +82,7 @@ pub fn Body::rolling_midline(Self, Int32) -> Curve raise
 pub fn Body::rolling_station(Self, Reference) -> (Int32, @solid.Vec) raise
 pub fn Body::seam_report(Self, Reference, Reference) -> Seam raise
 pub fn Body::section(Self, @solid.Vec, Double) -> Array[SectionLoop] raise
+pub fn Body::section_with_contacts(Self, @solid.Vec, Double) -> (Array[SectionLoop], Array[SectionContact]) raise
 pub fn Body::sheet_correspondence(Self, Self) -> Array[(Int32, Int32)] raise
 pub fn Body::solids(Self) -> Array[Array[Int32]] raise
 pub fn Body::transform(Self, @solid.Frame) -> Self raise
@@ -386,6 +387,14 @@ pub struct Seam {
   reference : @nurbs.Side
   reversed : Bool
   residual : @nurbs.Continuity
+}
+
+#derive(@json.ToJson)
+pub struct SectionContact {
+  face : Int32
+  sources : Array[String]
+  point : @solid.Vec
+  normal : @solid.Vec
 }
 
 #derive(@json.ToJson)

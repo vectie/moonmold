@@ -85,8 +85,22 @@
   trim may appear at the join. At weight ratio 1.25 the right-view
   determinant loses repeated roots in power form. Keep the original
   Bernstein coefficients when isolating complete stationary lines.
-  Keep the [different-tangent refusal](../../fixtures/kernel/bent-cut.drawings.json)
-  separate from these cases.
+
+- At the [curved ridge](FREEFORM_TO_DELIVERY.md#follow-a-curved-ridge)
+  the two tangents differ. Constrain the end controls using the
+  degree-elevated centre polynomial. Sampling the centre at control
+  abscissas changes the second derivative. Geometric column weights
+  turn that polynomial into a rational function. Only strip the
+  substitution when the complete Bezier net and height field agree.
+
+- The bent panel has two ordinary outer cuts and one isolated
+  point at 2.001953125 mm. The sheet solver already found this
+  point. Plane tracing used to disable its definiteness test by
+  omitting the contact output. Collect contacts locally until the
+  trace succeeds. A point can retain lineage without entering
+  the hatch or outline. Never copy the old face number to STEP.
+  The [varying-scale panel](../../fixtures/kernel/splay-cut.drawings.json)
+  remains a separate test of refusal and recovery.
 
 - A drawing with a high-degree rational edge once emitted over
   60,000 SVG lines for one section. Extract the directed knot

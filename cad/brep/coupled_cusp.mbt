@@ -190,9 +190,10 @@ fn GapPolynomial::recognise(
   tip : Vec,
   contact~ : Int32 = 0,
   window~ : (Double, Double) = (0, 1),
+  ridge? : Poly,
 ) -> CoupledCusp? {
   let h = tip.x
-  let centre = Poly([tip.y - h * tip.z, tip.z])
+  let centre = ridge.unwrap_or(Poly([tip.y - h * tip.z, tip.z]))
   guard centre.controls().all(y => y > 0 && y < 1) else { return None }
   let shifted = shift_columns(g.cols, centre)
   let sign = if shifted[2].value(h) > 0 { 1.0 } else { -1.0 }
@@ -357,6 +358,9 @@ fn CoupledCusp::span(
   if lo == 0 || hi == 0 {
     let start = if lo == 0 { 0 } else { 5 }
     let step = if lo == 0 { 1 } else { -1 }
+    // The first controls of a curved centre are its endpoint
+    // Taylor coefficients in Bernstein form, not point samples.
+    let baseline = Poly(centre.0 + Array::make(6 - centre.0.length(), 0.0)).controls()
     let jet = c.contact.max(2)
     for i in 0..<=jet {
       let k = start + step * i
@@ -374,7 +378,12 @@ fn CoupledCusp::span(
       } else {
         0.0
       }
-      row[k] = v(a, c.centre.value(a) + displacement, row[k].z)
+      let y = if c.centre.0.length() > 2 {
+        baseline[k]
+      } else {
+        c.centre.value(a)
+      }
+      row[k] = v(a, y + displacement, row[k].z)
     }
   }
   // A regular join between contact charts has one position and

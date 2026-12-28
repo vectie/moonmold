@@ -642,7 +642,23 @@ run. B3 grows from 1.333 to 4.070 mm². Undo and add regions 2
 and 4 to each selection. Each sheet should retain three separate
 interiors. The total flat area matches the original solid section.
 
-For a failure case, open [different tangents](../../fixtures/kernel/bent-cut.drawings.json).
+Open [different tangents](../../fixtures/kernel/bent-cut.drawings.json).
+Select panel and preview 2 mm with **Boundary only** for both
+visibility and sections. Check three regions on the second page.
+Enter 2.001953125 mm. The centre contracts to a point, leaving
+two regions with a combined area of 5.754 mm². The position
+panel shows rounded coordinates. Use the downloaded
+`parts[0].section.contacts` in `drawings.json` for the original
+coordinates, face index, source names and contact normal.
+
+Run [the height sweep](FREEFORM_TO_DELIVERY.md#follow-a-curved-ridge).
+In the sheet editor open `bent/0.sheet-pair.json` and replace
+the source with `levels/peak.sheet-pair.json`. Check that each
+side shows one missing pick. Select regions 2 and 3 on each
+sheet to retain the two outer pieces. Undo five times to
+recover the original middle region.
+
+For a failure case, open [varying transverse scale](../../fixtures/kernel/splay-cut.drawings.json).
 Keep **Boundary only** and preview 2 mm. The applied plan remains
 available when this cut fails. Choose **Automatic** to see the
 sampled panel or move to 2.1 mm for a regular boundary cut.

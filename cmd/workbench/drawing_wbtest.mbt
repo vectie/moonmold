@@ -319,13 +319,13 @@ test "a legacy drawing can preview boundary sections independently of its views"
 }
 
 ///|
-test "a cut with differing tangents at its junctions names the sampled part only in automatic mode" {
+test "a cut with a rational ridge names the sampled part only in automatic mode" {
   let raw = read_source(
-    @fs.read_file_to_string("fixtures/kernel/bent-cut.drawings.json"),
+    @fs.read_file_to_string("fixtures/kernel/splay-cut.drawings.json"),
   )
   let d = Desk::open(raw)
   guard d.book is Some(book) else { fail("Expected a drawing") }
-  let args = "action=preview&number=MM-BENT&revision=B&position=fixed&detail=keep&nx=0&ny=0&nz=1&offset=2&visibility=mesh&section_method="
+  let args = "action=preview&number=MM-SPLAY&revision=B&position=fixed&detail=keep&nx=0&ny=0&nz=1&offset=2&visibility=mesh&section_method="
   let refused = try {
     revision(d, args + "boundary")
     false
@@ -369,6 +369,69 @@ test "equal curvature lobes survive preview, apply, reopen and undo" {
 ///|
 test "two tangent junctions preserve all three lobes on reopening" {
   check_cusp_revision("double", "MM-DOUBLE", 7.69939575404)
+}
+
+///|
+test "a curved ridge has three lobes with different tangents" {
+  check_cusp_revision("bent", "MM-BENT", 7.69939575404)
+}
+
+///|
+test "a vanishing island reports one isolated contact and two material loops" {
+  let raw = read_source(
+    @fs.read_file_to_string("fixtures/kernel/bent-cut.drawings.json"),
+  )
+  let d = Desk::open(raw)
+  guard d.book is Some(book) else { fail("Expected a drawing") }
+  let args = "action=preview&number=MM-BENT&revision=B&position=fixed&detail=keep&nx=0&ny=0&nz=1&offset=2.001953125&visibility=mesh&section_method=boundary"
+  revision(d, args)
+  guard book.view().report
+    is Some(
+      {
+        "sections": { "sampled_parts": 0, .. },
+        "parts": [
+          {
+            "section": {
+              "loops": [_, _],
+              "contacts": [
+                {
+                  "point": {
+                    "x": Number(x, ..),
+                    "y": Number(y, ..),
+                    "z": Number(z, ..),
+                    ..
+                  },
+                  "sources": ["double/top"],
+                  ..
+                },
+              ],
+              "area_mm2": Number(area, ..),
+              ..
+            },
+            ..
+          },
+          _,
+        ],
+        ..
+      },
+    ) else {
+    fail("Missing isolated contact")
+  }
+  assert_true((area - 5.753771012489).abs() < 1.0e-7)
+  assert_true(
+    (x - 5).abs() + (y - 3.875).abs() + (z - 2.001953125).abs() < 1.0e-11,
+  )
+  assert_true(d.page(None).contains("Isolated contact"))
+  revision(d, "action=language")
+  assert_true(d.page(None).contains("孤立接触点"))
+  revision(d, "action=apply")
+  guard Desk::open(book.current.source).book is Some(copy) else {
+    fail("Missing applied cut")
+  }
+  assert_eq(copy.current.report, book.current.report)
+  revision(d, "action=undo")
+  assert_eq(book.current.source, raw)
+  assert_false(d.page(None).contains("孤立接触点"))
 }
 
 ///|
