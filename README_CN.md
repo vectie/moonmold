@@ -34,6 +34,8 @@ moon run --target native cmd/workbench
 
 10. 打开[曲面斜剖示例](fixtures/kernel/oblique.drawings.json)，查看第 2 页。将 **剖切法向量** 从 1、1、1 改成 0、0、1 并预览，观察水平截面。右侧辅助图显示切面和观察方向。
 
+11. 打开[装配剖面与尺寸公差](fixtures/kernel/limits.drawings.json)。在第 2 页把共用平面的偏移从 15 mm 改为 35 mm，预览时只有两根导轨被切到。将支架孔 `mount-b` 的下偏差和上偏差分别改为 −0.01 和 +0.03 mm，检查第 5 页的极限尺寸 5.99 至 6.03 mm。
+
 打开已有文件或批量构建两个示例时，分别运行下面的命令。构建输出目录必须尚不存在。
 
 ```sh
@@ -44,6 +46,7 @@ moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/o
 moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/linked-handle.configurations.json
 moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/missing-detail.drawings.json
 moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/oblique.drawings.json
+moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/limits.drawings.json
 moon run --target native cmd/workbench -- build fixtures/habitat-a.json out-habitat
 moon run --target native cmd/workbench -- build fixtures/tower-b.json out-tower
 ```

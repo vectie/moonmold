@@ -1,0 +1,238 @@
+{
+  "schema": "vectie.moonmold.drawing-plan.v4",
+  "number": "MM-FIT",
+  "revision": "A",
+  "scene": {
+    "schema": "vectie.moonmold.native-scene.v3",
+    "units": "mm",
+    "coordinate_frame": "z-up-right-handed",
+    "objects": [
+      {
+        "id": "bracket",
+        "material": "steel",
+        "rgb": 6535866,
+        "presentation_only": false,
+        "shape": [
+          "Dimensioned",
+          [
+            [
+              "Diameter",
+              "mount-b",
+              {
+                "occurrence": "part",
+                "kind": "Face",
+                "owners": [
+                  [
+                    "b/barrel/0"
+                  ]
+                ],
+                "seams": []
+              }
+            ]
+          ],
+          [
+            "Feature",
+            "bend",
+            [
+              "BentSheet",
+              {
+                "first": 40,
+                "second": 24,
+                "width": 20,
+                "thickness": 2,
+                "radius": 4,
+                "k": 0.5,
+                "holes": [
+                  {
+                    "id": "a",
+                    "leg": 1,
+                    "along": 15,
+                    "across": 10,
+                    "diameter": 4
+                  },
+                  {
+                    "id": "b",
+                    "leg": 2,
+                    "along": 12,
+                    "across": 10,
+                    "diameter": 6
+                  }
+                ]
+              },
+              false
+            ]
+          ]
+        ]
+      },
+      {
+        "id": "left",
+        "material": "steel",
+        "rgb": 6535866,
+        "presentation_only": false,
+        "shape": [
+          "Dimensioned",
+          [
+            [
+              "Length",
+              "stock-length",
+              {
+                "occurrence": "part",
+                "kind": "Edge",
+                "owners": [
+                  [
+                    "rail/front"
+                  ],
+                  [
+                    "rail/right"
+                  ]
+                ],
+                "seams": []
+              }
+            ]
+          ],
+          [
+            "Feature",
+            "rail",
+            [
+              "FrameMember",
+              {
+                "start": {
+                  "x": -15,
+                  "y": 4,
+                  "z": 0
+                },
+                "end": {
+                  "x": -15,
+                  "y": 4,
+                  "z": 60
+                },
+                "up": {
+                  "x": 0,
+                  "y": 1,
+                  "z": 0
+                },
+                "width": 12,
+                "depth": 8,
+                "wall": 1
+              }
+            ]
+          ]
+        ]
+      },
+      {
+        "id": "right",
+        "material": "steel",
+        "rgb": 6535866,
+        "presentation_only": false,
+        "shape": [
+          "Dimensioned",
+          [
+            [
+              "Length",
+              "stock-length",
+              {
+                "occurrence": "part",
+                "kind": "Edge",
+                "owners": [
+                  [
+                    "rail/front"
+                  ],
+                  [
+                    "rail/right"
+                  ]
+                ],
+                "seams": []
+              }
+            ]
+          ],
+          [
+            "Feature",
+            "rail",
+            [
+              "FrameMember",
+              {
+                "start": {
+                  "x": 60,
+                  "y": 4,
+                  "z": 0
+                },
+                "end": {
+                  "x": 60,
+                  "y": 4,
+                  "z": 60
+                },
+                "up": {
+                  "x": 0,
+                  "y": 1,
+                  "z": 0
+                },
+                "width": 12,
+                "depth": 8,
+                "wall": 1
+              }
+            ]
+          ]
+        ]
+      }
+    ],
+    "views": [
+      {
+        "name": "render",
+        "width": 800,
+        "height": 560,
+        "eye": {
+          "x": 1.2,
+          "y": -1.5,
+          "z": 0.9
+        },
+        "up": {
+          "x": 0,
+          "y": 0,
+          "z": 1
+        },
+        "hide": []
+      }
+    ]
+  },
+  "details": [
+    {
+      "object": "bracket",
+      "reference": {
+        "occurrence": "part",
+        "kind": "Face",
+        "owners": [
+          [
+            "b/barrel/0"
+          ]
+        ],
+        "seams": []
+      }
+    }
+  ],
+  "section_normal": {
+    "x": 0,
+    "y": 0,
+    "z": 1
+  },
+  "section_offset_mm": 15,
+  "tolerances": [
+    {
+      "object": "bracket",
+      "dimension": "Diameter:mount-b",
+      "lower_mm": 0,
+      "upper_mm": 0.025
+    },
+    {
+      "object": "left",
+      "dimension": "Length:stock-length",
+      "lower_mm": -0.2,
+      "upper_mm": 0.1
+    },
+    {
+      "object": "right",
+      "dimension": "Z",
+      "lower_mm": -0.05,
+      "upper_mm": 0.05
+    }
+  ]
+}

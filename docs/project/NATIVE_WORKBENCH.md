@@ -507,6 +507,37 @@ material. For example, try 0.995 on the initial crown. Move the plane
 back towards the centre to recover a visible section. On an assembly
 the same fraction may put each part's cut at a different offset.
 
+### Cut an assembly and check dimension limits
+
+Open the [bracket and rails](../../fixtures/kernel/limits.drawings.json).
+
+```sh
+moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/limits.drawings.json
+```
+
+1. Choose **Assembly section** on sheet 2. The plane at Z = 15 mm
+   cuts all three parts. Match the leader numbers to the list. Both
+   rails have open centres. Set **Offset** to 35 mm and preview.
+   The bracket drops out and the rails remain. **Shared plane** keeps
+   the signed distance from the world origin along the unit normal.
+   Choose **Per part** to revert to a fractional cut.
+2. Inspect `bracket` and expand **Tolerances**. The lower and upper
+   entries are signed deviations in mm. The 6 mm diameter `mount-b`
+   starts at 0 and +0.025. Enter −0.01 and +0.03 and preview. Its T1
+   row now permits 5.99 through 6.03 mm. The panel shows the limits
+   and page number. Clear both fields to remove the allowance.
+3. Apply the revision and download the set. Reopen the plan to change
+   the plane or individual allowances. An edit to the nominal dimension
+   recalculates both limits. A missing part or named dimension blocks
+   delivery. Restore the source or use **Remove missing tolerances** to
+   clear only the unresolved entries on the indicated part.
+
+Overall X, Y and Z are measured on the placed part's world bounds.
+Named lengths, distances and diameters use the model's measurement
+references. T1, T2 and subsequent identifiers are local to one part
+and revision. The table is a design annotation. It does not inspect a
+physical part or assign a tolerance grade.
+
 ## Build and verify
 
 From the repository root, choose a fresh directory under the suite root.

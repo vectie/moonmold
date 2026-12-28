@@ -154,3 +154,87 @@ test "a custom section follows linked sizes and can return to the original Y pla
   )
   assert_true(book.view().report != proof.report)
 }
+
+///|
+test "shared sections and signed limits rebase on a guided size with independent undo" {
+  let d = sizes_demo("linked-handle")
+  revision(d, "action=drawings")
+  guard d.book is Some(book) else { fail("Missing drawings") }
+  revision(d, "action=part&object=plate")
+  let options = "action=preview&number=MM-PLATE&revision=R&detail=keep&nx=0&ny=0&nz=1&position=fixed&offset=97"
+  revision(d, options + "&lower2=-0.2&upper2=0.1")
+  assert_eq(book.page, 1)
+  assert_true(
+    book.view().report
+    is Some(
+      {
+        "assembly_section": { "cut": ["grip", "plate"], .. },
+        "parts": [
+          _,
+          {
+            "tolerances": [{ "minimum_mm": 99.8, "maximum_mm": 100.1, .. }],
+            ..
+          },
+        ],
+        ..
+      },
+    ),
+  )
+  revision(d, "action=apply")
+  revision(d, "action=close")
+  revision(d, "action=sizes&show=2&n1=95")
+  revision(d, "action=drawings")
+  assert_true(
+    book.view().source
+    is { "section_offset_mm": 97, "scene": { "links": [_, _], .. }, .. },
+  )
+  assert_true(
+    book.view().report
+    is Some(
+      {
+        "assembly_section": { "missed": ["grip", "plate"], .. },
+        "parts": [
+          _,
+          { "tolerances": [{ "minimum_mm": 94.8, "maximum_mm": 95.1, .. }], .. },
+        ],
+        ..
+      },
+    ),
+  )
+  revision(d, "action=apply")
+  let saved = book.current.source
+  revision(d, options + "&lower2=&upper2=")
+  assert_true(book.view().source is { "tolerances": [], .. })
+  assert_eq(book.current.source, saved)
+  revision(d, "action=apply")
+  revision(d, "action=undo")
+  assert_eq(book.current.source, saved)
+}
+
+///|
+test "removing a stale tolerance only clears the absent measurement" {
+  let raw = read_source(
+    @fs.read_file_to_string("fixtures/kernel/limits.drawings.json"),
+  )
+  guard raw is { "tolerances": [Object(t), ..], .. } else {
+    fail("Expected limits")
+  }
+  t["dimension"] = "Length:removed"
+  let d = Desk::open(raw)
+  guard d.book is Some(book) else { fail("No limit repair") }
+  assert_true(d.page(None).contains("Length:removed"))
+  assert_eq(book.file("/review.pdf", 0), None)
+  revision(d, "action=clear-missing")
+  assert_true(
+    book.view().source
+    is {
+      "tolerances": [{ "object": "left", .. }, { "object": "right", .. }],
+      ..
+    },
+  )
+  assert_eq(book.current.source, raw)
+  revision(d, "action=apply")
+  assert_true(book.current.pages() == 10)
+  revision(d, "action=undo")
+  assert_true(book.current.report is None)
+}

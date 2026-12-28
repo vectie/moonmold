@@ -91,6 +91,18 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
         l(
           "Check the number, revision and section position.", "请检查图号、修订号和剖切位置。",
         )
+      "Invalid section offset" =>
+        l(
+          "Enter the signed offset in mm.", "请填写带正负号的偏移量，单位为毫米。",
+        )
+      "Invalid drawing tolerance" =>
+        l(
+          "Enter both deviations. Lower must be less than upper.", "请填写两项偏差，下偏差必须小于上偏差。",
+        )
+      "Invalid dimension limits" =>
+        l(
+          "Check the dimension limits. The minimum cannot be negative.", "请检查公差范围，最小尺寸不能为负。",
+        )
       "Invalid section normal" =>
         l(
           "Enter a nonzero direction for the section.", "剖切法向量不能为零，请修改方向。",
@@ -110,16 +122,37 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
   }
   let object = safe(book.part)
   let index = review.objects.search_by(id => id == book.part)
+  let stale = review.missing_limits.contains(book.part)
   if ready {
     form()
     put("<select name=page aria-label='" + l("Sheet", "图纸页") + "'>")
     for i in 0..<review.pages() {
       let mut name = l("Parts list", "零件清单")
+      if review.report
+        is Some(
+          {
+            "assembly_section": {
+              "first_page": Number(first, ..),
+              "last_page": Number(last, ..),
+              ..
+            },
+            ..
+          },
+        ) &&
+        i + 1 >= first.to_int() &&
+        i + 1 <= last.to_int() {
+        name = l("Assembly section", "装配剖视图")
+      }
       if review.report is Some({ "parts": Array(parts), .. }) {
         for part in parts {
           if part is { "object": String(key), "page": Number(n, ..), .. } &&
             n.to_int() <= i + 1 {
-            name = if n.to_int() == i + 1 {
+            name = if part is { "tolerances": Array(rows), .. } &&
+              rows.any(r => {
+                r is { "page": Number(page, ..), .. } && page.to_int() == i + 1
+              }) {
+              key + l(" · Limits", " · 公差")
+            } else if n.to_int() == i + 1 {
               key
             } else {
               key + l(" · Dimensions", " · 尺寸")
@@ -151,6 +184,23 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
       "</div><div class=proof tabindex=0><img src='/proof.svg?v=\{d.version}' alt='" +
       l("A3 sheet", "A3 图纸") +
       " \{book.page+1}'></div>",
+    )
+  } else if stale {
+    put(
+      "</div><div class=issue role=alert><strong>" +
+      l("Missing tolerance target", "公差目标已失效") +
+      "</strong>",
+    )
+    for row in book.tolerance_rows() {
+      if book.missing(row) && row is { "dimension": String(key), .. } {
+        put("<div>" + object + " · " + safe(key) + "</div>")
+      }
+    }
+    put(
+      l(
+        "Restore the source or remove these allowances before delivery.", "交付前请恢复原模型，或移除上述失效公差。",
+      ) +
+      "</div>",
     )
   } else {
     put(
@@ -193,7 +243,11 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
   if !ready {
     put(
       "<h1>" +
-      l("Repair detail", "修复详图") +
+      (if stale {
+        l("Repair tolerances", "修复公差")
+      } else {
+        l("Repair detail", "修复详图")
+      }) +
       "</h1><p>" +
       l("Unresolved", "待处理") +
       "<b>\{review.unresolved.length()}</b></p>",
@@ -212,144 +266,279 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
     put("</form>")
   }
   form()
-  put("<h2>" + l("Detail · 3×", "详图 · 3 倍") + " · \{object}</h2>")
-  if review.details.get(book.part) is Some(key) {
-    put("<div class=target>" + safe(detail_label(key)) + "</div>")
-  }
-  put(
-    "<select name=detail required aria-label='" +
-    l("Detail reference", "详图参考") +
-    "'>",
-  )
-  if ready {
-    put(
-      "<option value=keep>" +
-      (if review.details.contains(book.part) {
-        l("Keep current reference", "保留当前参考")
-      } else {
-        l("Automatic framing", "自动取景")
-      }) +
-      "</option>",
+  if stale {
+    button(
+      "clear-missing",
+      l("Remove missing tolerances", "移除失效公差"),
+      false,
     )
   } else {
-    put(
-      "<option value='' disabled selected>" +
-      l("Choose a replacement", "选择替代参考") +
-      "</option>",
-    )
-  }
-  if review.details.contains(book.part) {
-    put(
-      "<option value=auto>" +
-      (if index is None {
-        l("Clear deleted part", "清除已删除的零件")
-      } else {
-        l("Use automatic framing", "改用自动取景")
-      }) +
-      "</option>",
-    )
-  }
-  if index is Some(i) {
-    let names = review.bodies[i].catalog("part")
-    for
-      (tag, kind, keys) in [
-        ("f", l("Faces", "面"), names.faces),
-        ("e", l("Edges", "边"), names.edges),
-        ("v", l("Vertices", "顶点"), names.vertices),
-      ] {
-      put("<optgroup label='\{kind}'>")
-      for k, key in keys {
-        let label = safe(detail_label(key))
-        put("<option value='\{tag}-\{k}'>\{kind} \{k+1} · \{label}</option>")
-      }
-      put("</optgroup>")
+    put("<h2>" + l("Detail · 3×", "详图 · 3 倍") + " · \{object}</h2>")
+    if review.details.get(book.part) is Some(key) {
+      put("<div class=target>" + safe(detail_label(key)) + "</div>")
     }
-  }
-  put("</select><h2>" + l("Title block", "标题栏") + "</h2>")
-  put(
-    "<label>" +
-    l("Number", "图号") +
-    "<input name=number required maxlength=52 value='\{review.number}'></label>",
-  )
-  put(
-    "<label>" +
-    l("Revision", "修订号") +
-    "<input name=revision required maxlength=25 value='\{review.revision}'></label>",
-  )
-  let (nx, ny, nz) = match review.source {
-    {
-      "section_normal": {
-        "x": Number(x, ..),
-        "y": Number(y, ..),
-        "z": Number(z, ..),
-        ..
-      },
-      ..
-    } => (x, y, z)
-    _ => (0.0, 1.0, 0.0)
-  }
-  put(
-    "<h2>" +
-    l("Section normal", "剖切法向量") +
-    "</h2><div class=direction>",
-  )
-  for (axis, key, value) in [("X", "nx", nx), ("Y", "ny", ny), ("Z", "nz", nz)] {
     put(
-      "<label>\{axis}<input type=number required step=any name=\{key} value='\{value}'></label>",
+      "<select name=detail required aria-label='" +
+      l("Detail reference", "详图参考") +
+      "'>",
     )
-  }
-  put(
-    "</div><label>" +
-    l("Position", "剖切位置") +
-    "<input name=section type=number step=any min=0 max=1 required value='\{review.section_fraction}'></label>",
-  )
-  put(
-    "<div class=hint>" +
-    l(
-      "Between 0 and 1 along the normal across each part’s bounding box. Use 0, 1, 0 for Y.",
-      "沿法向量取各零件包围盒的比例，须大于 0 且小于 1。沿 Y 剖切时填 0、1、0。",
-    ) +
-    "</div>",
-  )
-  if review.report is Some({ "parts": Array(rows), .. }) {
-    for row in rows {
-      if row
-        is {
-          "object": String(name),
-          "section": { "offset_mm": Number(dist, ..), "intersects": hit, .. },
+    if ready {
+      put(
+        "<option value=keep>" +
+        (if review.details.contains(book.part) {
+          l("Keep current reference", "保留当前参考")
+        } else {
+          l("Automatic framing", "自动取景")
+        }) +
+        "</option>",
+      )
+    } else {
+      put(
+        "<option value='' disabled selected>" +
+        l("Choose a replacement", "选择替代参考") +
+        "</option>",
+      )
+    }
+    if review.details.contains(book.part) {
+      put(
+        "<option value=auto>" +
+        (if index is None {
+          l("Clear deleted part", "清除已删除的零件")
+        } else {
+          l("Use automatic framing", "改用自动取景")
+        }) +
+        "</option>",
+      )
+    }
+    if index is Some(i) {
+      let names = review.bodies[i].catalog("part")
+      for
+        (tag, kind, keys) in [
+          ("f", l("Faces", "面"), names.faces),
+          ("e", l("Edges", "边"), names.edges),
+          ("v", l("Vertices", "顶点"), names.vertices),
+        ] {
+        put("<optgroup label='\{kind}'>")
+        for k, key in keys {
+          let label = safe(detail_label(key))
+          put("<option value='\{tag}-\{k}'>\{kind} \{k+1} · \{label}</option>")
+        }
+        put("</optgroup>")
+      }
+    }
+    put("</select><h2>" + l("Title block", "标题栏") + "</h2>")
+    put(
+      "<label>" +
+      l("Number", "图号") +
+      "<input name=number required maxlength=52 value='\{review.number}'></label>",
+    )
+    put(
+      "<label>" +
+      l("Revision", "修订号") +
+      "<input name=revision required maxlength=25 value='\{review.revision}'></label>",
+    )
+    let (nx, ny, nz) = match review.source {
+      {
+        "section_normal": {
+          "x": Number(x, ..),
+          "y": Number(y, ..),
+          "z": Number(z, ..),
           ..
-        } &&
-        name == book.part {
-        put(
-          "<p>" +
-          l("Plane offset", "平面偏移") +
-          "<b>" +
-          diagram_number(dist) +
-          " mm</b></p>",
-        )
-        if hit is False {
+        },
+        ..
+      } => (x, y, z)
+      _ => (0.0, 1.0, 0.0)
+    }
+    put(
+      "<h2>" +
+      l("Section normal", "剖切法向量") +
+      "</h2><div class=direction>",
+    )
+    for
+      (axis, key, value) in [("X", "nx", nx), ("Y", "ny", ny), ("Z", "nz", nz)] {
+      put(
+        "<label>\{axis}<input type=number required step=any name=\{key} value='\{value}'></label>",
+      )
+    }
+    let fixed = review.section_offset_mm is Some(_)
+    put(
+      "</div><label>" +
+      l("Position", "剖切方式") +
+      "<select name=position><option value=fraction" +
+      selected(!fixed) +
+      ">" +
+      l("Per part", "按零件比例") +
+      "</option><option value=fixed" +
+      selected(fixed) +
+      ">" +
+      l("Shared plane", "共用平面") +
+      "</option></select></label>",
+    )
+    put(
+      "<div class=absolute><label>" +
+      l("Offset · mm", "偏移 · mm") +
+      "<input name=offset type=number step=any value='" +
+      review.section_offset_mm.unwrap_or(0.0).to_string() +
+      "'></label><div class=hint>" +
+      l(
+        "Signed distance from the origin along the normal. All parts use this plane.",
+        "从原点沿法向量的有符号距离。所有零件共用该平面。",
+      ) +
+      "</div></div>",
+    )
+    put(
+      "<div class=relative><label>" +
+      l("Fraction", "剖切比例") +
+      "<input name=section type=number step=any value='\{review.section_fraction}'></label>",
+    )
+    put(
+      "<div class=hint>" +
+      l(
+        "Between 0 and 1 along the normal across each part’s bounding box. Use 0, 1, 0 for Y.",
+        "沿法向量取各零件包围盒的比例，须大于 0 且小于 1。沿 Y 剖切时填 0、1、0。",
+      ) +
+      "</div></div>",
+    )
+    if review.report is Some({ "parts": Array(rows), .. }) {
+      for row in rows {
+        if row
+          is {
+            "object": String(name),
+            "section": { "offset_mm": Number(dist, ..), "intersects": hit, .. },
+            ..
+          } &&
+          name == book.part {
           put(
-            "<div role=alert>" +
-            l(
-              "This plane misses the material. Change the position.", "剖切面未穿过材料，请调整位置。",
-            ) +
-            "</div>",
+            "<p>" +
+            l("Plane offset", "平面偏移") +
+            "<b>" +
+            diagram_number(dist) +
+            " mm</b></p>",
+          )
+          if hit is False {
+            put(
+              "<div role=alert>" +
+              l(
+                "This plane misses the material. Change the position.", "剖切面未穿过材料，请调整位置。",
+              ) +
+              "</div>",
+            )
+          }
+        }
+        if row is { "object": String(name), "section_y_mm": Number(y, ..), .. } &&
+          name == book.part {
+          put(
+            "<p>" +
+            l("Current section", "当前剖切面") +
+            "<b>Y = " +
+            diagram_number(y) +
+            " mm</b></p>",
           )
         }
       }
-      if row is { "object": String(name), "section_y_mm": Number(y, ..), .. } &&
-        name == book.part {
-        put(
-          "<p>" +
-          l("Current section", "当前剖切面") +
-          "<b>Y = " +
-          diagram_number(y) +
-          " mm</b></p>",
-        )
-      }
     }
+    if review.measures.get(book.part) is Some(measures) {
+      let rows = book
+        .tolerance_rows()
+        .filter(r => r is { "object": String(id), .. } && id == book.part)
+      let opened = if rows.is_empty() { "" } else { " open" }
+      put(
+        "<details class=limits" +
+        opened +
+        "><summary>" +
+        l("Tolerances", "尺寸公差") +
+        " · " +
+        rows.length().to_string() +
+        "</summary><div class=hint>" +
+        l(
+          "Signed deviations in mm. Clear both values to remove a tolerance.", "填写带正负号的偏差，单位为毫米。清空两项可移除公差。",
+        ) +
+        "</div>",
+      )
+      for i, m in measures {
+        let key = match m.dimension.split_once(":") {
+          Some(("Diameter", name)) =>
+            l("Diameter", "直径") + " · " + safe(name.to_owned())
+          Some(("Distance", name)) =>
+            l("Distance", "距离") + " · " + safe(name.to_owned())
+          Some(("Length", name)) =>
+            l("Length", "长度") + " · " + safe(name.to_owned())
+          _ => safe(m.dimension)
+        }
+        let mut lower = ""
+        let mut upper = ""
+        for row in rows {
+          if row
+            is {
+              "dimension": String(dim),
+              "lower_mm": Number(lo, ..),
+              "upper_mm": Number(hi, ..),
+              ..
+            } &&
+            dim == m.dimension {
+            lower = lo.to_string()
+            upper = hi.to_string()
+          }
+        }
+        put(
+          "<fieldset><legend>" +
+          key +
+          " · " +
+          @scene.limit_text(m.nominal_mm) +
+          " mm</legend><div class=pair>",
+        )
+        for
+          (field, title, value) in [
+            ("lower", l("Lower", "下偏差"), lower),
+            ("upper", l("Upper", "上偏差"), upper),
+          ] {
+          put(
+            "<label>" +
+            title +
+            "<input type=number step=any name=" +
+            field +
+            i.to_string() +
+            " value='" +
+            value +
+            "'></label>",
+          )
+        }
+        put("</div>")
+        if review.report is Some({ "parts": Array(parts), .. }) {
+          for part in parts {
+            if part is { "object": String(id), "tolerances": Array(items), .. } &&
+              id == book.part {
+              for item in items {
+                if item
+                  is {
+                    "dimension": String(k),
+                    "minimum_mm": Number(low, ..),
+                    "maximum_mm": Number(high, ..),
+                    "page": Number(page, ..),
+                    ..
+                  } &&
+                  k == m.dimension {
+                  put(
+                    "<div class=hint>" +
+                    l("Sheet ", "图纸页 ") +
+                    page.to_int().to_string() +
+                    " · " +
+                    @scene.limit_text(low) +
+                    " – " +
+                    @scene.limit_text(high) +
+                    " mm</div>",
+                  )
+                }
+              }
+            }
+          }
+        }
+        put("</fieldset>")
+      }
+      put("</details>")
+    }
+    button("preview", l("Preview changes", "预览修改"), false)
   }
-  button("preview", l("Preview changes", "预览修改"), false)
   put(
     "</form><details><summary>" +
     l("Use a revised scene", "换用修订场景") +
@@ -373,6 +562,7 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
 ///|
 let paper_style : String =
   #|.paper main{grid-template-columns:minmax(0,1fr) 296px;min-height:calc(100dvh - 64px)}.paper section{grid-column:1;height:calc(100dvh - 64px);background:#273440}.paper article{max-height:calc(100dvh - 64px);overflow:auto}.paper article>h1{margin-bottom:18px}.paper article form+form,.paper details{border-top:1px solid var(--line);margin-top:18px}.paper .paperbar{display:flex;align-items:center;flex-wrap:wrap;padding:12px 18px;gap:8px;background:#151e28}.paperbar form{margin-left:auto;padding:0}.paperbar strong,.paper h2,.paper .target,.paper .issue{overflow-wrap:anywhere}.paperbar select{width:auto;max-width:min(260px,35vw)}.paperbar a{padding:7px 10px}.paper .draft{color:#ffd289}.paper .proof{flex:1;min-height:0;display:grid;place-items:center;padding:18px;overflow:auto}.paper .proof img{width:100%;height:100%;min-height:0;object-fit:contain}.paper footer{color:var(--sub);padding:0 18px 14px;font-size:12px}.paper .issue{background:#40332c;color:#ffe3c3;line-height:1.7}.paper article select[name=detail]{width:100%}.paper .target,.paper .hint{color:var(--sub);font-size:13px;margin:8px 0}.paper textarea{height:18vh}.paper .paperbar form{min-width:0;flex-wrap:nowrap}.paper article input{width:55%}.paper .proof{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  #|.paper article form:has([value=fraction]:checked) .absolute,.paper article form:has([value=fixed]:checked) .relative{display:none}.paper .limits{margin:14px 0}.paper .limits fieldset{border:0;margin:14px 0;padding:0;min-width:0}.paper .limits legend{font-size:13px;overflow-wrap:anywhere;padding:0}.paper .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.paper .pair label{display:block;font-size:12px}.paper .pair input{width:100%;margin-top:4px}
   #|.paper .zoom{margin:0;padding:7px 8px;cursor:pointer}.zoom input{width:16px;height:16px;margin:0;accent-color:var(--a)}.paper section:has(.zoom input:checked) .proof{place-items:start;display:block;overflow:auto;max-height:calc(100dvh - 165px)}.paper section:has(.zoom input:checked) img{display:block;width:max(1588px,155%);height:auto}
   #|.paper .direction{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.paper .direction label{gap:4px}.paper .direction input{width:100%;min-width:0}
   #|@media(max-width:860px){.paper main{display:flex;flex-direction:column}.paper section{position:static;width:100%;height:auto;min-height:0}.paper .proof{padding:8px;display:block;max-width:100vw}.paper .proof img{display:block;height:auto}.paper .paperbar{padding:10px}.paper .paperbar select{max-width:52vw}.paper article{max-height:none}.paper footer{padding:4px 10px 12px}.paper nav{flex-wrap:wrap}}

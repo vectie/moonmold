@@ -87,6 +87,8 @@ fn Viewport::hatch(
   f : Viewport,
   s : Sheet,
   sections : Array[(Vec, Vec)],
+  reverse~ : Bool = false,
+  radius~ : Int32 = 44,
 ) -> Unit raise {
   let rows = sections.map(e => (f.map(e.0), f.map(e.1)))
   if rows.is_empty() {
@@ -94,12 +96,13 @@ fn Viewport::hatch(
     return
   }
   // Parity along each diagonal leaves holes empty.
-  for i in -44..<=44 {
-    let k = f.x + f.y + 3 * i.to_double()
+  let sign = if reverse { -1.0 } else { 1.0 }
+  for i in -radius..<=radius {
+    let k = f.x + sign * f.y + 3 * i.to_double()
     let hits = []
     for (a, b) in rows {
-      let u = a.x + a.y - k
-      let w = b.x + b.y - k
+      let u = a.x + sign * a.y - k
+      let w = b.x + sign * b.y - k
       if (u < 0) != (w < 0) {
         hits.push(a.x + (b.x - a.x) * u / (u - w))
       }
@@ -110,7 +113,7 @@ fn Viewport::hatch(
       let x = hits[2 * j]
       let y = hits[2 * j + 1]
       if y - x > 0.001 {
-        s.line(x, k - x, y, k - y, Hatch)
+        s.line(x, sign * (k - x), y, sign * (k - y), Hatch)
       }
     }
   }
@@ -126,6 +129,7 @@ fn Sheet::dimension(
   b : Vec,
   offset : Vec,
   value : Double,
+  suffix~ : String = "",
 ) -> Unit {
   let p = a.add(offset)
   let q = b.add(offset)
@@ -144,7 +148,7 @@ fn Sheet::dimension(
     )
   }
   s.line(p.x, p.y, q.x, q.y, Measure)
-  let label = dimension_text(value)
+  let label = dimension_text(value) + suffix
   let width = label.length().to_double() * 1.92
   if offset.x == 0 {
     s.label((p.x + q.x - width) / 2, p.y + 5, label, 3.2, Measure)

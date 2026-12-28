@@ -917,4 +917,34 @@ async fn main {
     fail("Missing oblique section")
   }
   println("oblique drawing passed")
+  let fit = dir + "/limits"
+  run("moonmold-native-cad", [
+    "drawings", "fixtures/kernel/limits.drawings.json", fit,
+  ])
+  guard @json.parse(@fs.read_text(fit + "/drawings.json"))
+    is {
+      "schema": "vectie.moonmold.drawings.v3",
+      "assembly_section": {
+        "offset_mm": 15,
+        "cut": ["bracket", "left", "right"],
+        ..
+      },
+      "parts": [
+        {
+          "tolerances": [
+            { "minimum_mm": 6, "maximum_mm": 6.025, "page": 5, .. },
+          ],
+          ..
+        },
+        ..,
+      ],
+      "construction_release": false,
+      ..
+    } &&
+    @fs.read_text(fit + "/sheet-2.svg").contains("SHARED PLANE") &&
+    @fs.read_text(fit + "/sheet-5.dxf").contains("6.025") &&
+    @fs.read_text(fit + "/review.pdf").contains("59.8") else {
+    fail("Missing assembly section or dimension limits")
+  }
+  println("drawing limits passed")
 }

@@ -62,6 +62,8 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
 8. [Repair a drawing detail](docs/project/NATIVE_WORKBENCH.md#repair-a-drawing-detail).
    Replace a deleted wall, [cut an inclined section](docs/project/NATIVE_WORKBENCH.md#cut-an-inclined-section)
    and download the applied A3 sheets with their editable plan.
+   [Cut an assembly and check dimension limits](docs/project/NATIVE_WORKBENCH.md#cut-an-assembly-and-check-dimension-limits)
+   after changing the height of a linked part.
 
 Start on a specific model or compile a fresh output directory directly.
 

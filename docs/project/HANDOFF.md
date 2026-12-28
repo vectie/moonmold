@@ -2,6 +2,13 @@
 
 ## Native runtime
 
+- For [shared cuts and dimension limits](NATIVE_WORKBENCH.md#cut-an-assembly-and-check-dimension-limits)
+  keep one world-space offset and one scale on the assembly sheet.
+  Hatch each occurrence independently. A plane outside a part can be
+  valid for the assembly. Suppress the off-sheet trace on that part.
+  Persist signed deviations by occurrence, measurement kind and name.
+  A sheet number or a T index can change when another row is removed.
+
 - For an [inclined section](NATIVE_WORKBENCH.md#cut-an-inclined-section)
   label the unit normal with square brackets. Parentheses display in
   SVG but fail the literal-string rules of the PDF writer, which also

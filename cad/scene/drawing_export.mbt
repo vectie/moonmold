@@ -3,6 +3,7 @@ fn DrawingPlan::tables(
   plan : DrawingPlan,
   part : Component,
   readings : Array[Reading],
+  limits : Array[DrawingTolerance],
   sheets : Array[Sheet],
 ) -> Unit {
   for page in 0..<((readings.length() + 13) / 14) {
@@ -23,6 +24,9 @@ fn DrawingPlan::tables(
         Distance(_, _, _, _) => "DISTANCE"
       }
       s.label(20, y, r.name, 3.3, Object)
+      if limits.search_by(t => t.dimension == dimension_key(r)) is Some(j) {
+        s.label(277, y, "T" + (j + 1).to_string(), 3.1, Measure)
+      }
       s.label(288, y, kind, 3.3, Measure)
       s.label(346, y, dimension_text(r.mm), 3.3, Object)
       s.line(20, y + 4, 400, y + 4, Guide)
@@ -40,6 +44,9 @@ fn DrawingPlan::tables(
 
 ///|
 fn DrawingReview::deliver(proof : DrawingReview) -> (Array[Sheet], Json) raise {
+  guard proof.missing_limits.is_empty() else {
+    fail("Unresolved drawing tolerance for " + proof.missing_limits.join(", "))
+  }
   guard proof.report is Some(report) else {
     fail("Unresolved drawing detail for " + proof.unresolved.join(", "))
   }
@@ -71,6 +78,9 @@ pub struct DrawingReview {
   number : String
   revision : String
   section_fraction : Double
+  section_offset_mm : Double?
+  measures : Map[String, Array[DrawingMeasure]]
+  missing_limits : Array[String]
   objects : Array[String]
   bodies : Array[@brep.Body]
   details : Map[String, @brep.Reference]
@@ -85,7 +95,8 @@ pub struct DrawingReview {
 pub fn drawing_review(raw : Json) -> DrawingReview raise {
   if raw
     is {
-      "schema": "vectie.moonmold.drawing-plan.v3",
+      "schema": "vectie.moonmold.drawing-plan.v3"
+      | "vectie.moonmold.drawing-plan.v4",
       "section_normal": vector,
       "scene": scene,
       ..
@@ -96,15 +107,43 @@ pub fn drawing_review(raw : Json) -> DrawingReview raise {
     let normal = section_normal(direction)
     let values = fields.copy()
     values.remove("section_normal")
+    let advanced = raw is { "schema": "vectie.moonmold.drawing-plan.v4", .. }
+    let limits = if advanced {
+      guard values.get("tolerances") is Some(entries) else {
+        fail("Missing tolerances")
+      }
+      values.remove("tolerances")
+      read_deviations(entries)
+    } else {
+      []
+    }
+    let offset = if advanced && values.get("section_offset_mm") is Some(value) {
+      guard value is Number(d, ..) &&
+        d.is_finite() &&
+        !values.contains("section_fraction") else {
+        fail("Invalid section offset")
+      }
+      values.remove("section_offset_mm")
+      values["section_fraction"] = 0.5
+      Some(d)
+    } else {
+      None
+    }
     values["schema"] = if scene
       is { "schema": "vectie.moonmold.guided-assembly.v1", .. } {
       "vectie.moonmold.drawing-plan.v2"
     } else {
       "vectie.moonmold.drawing-plan.v1"
     }
-    read_drawing_plan(Json::object(values)).review(raw, Some(normal))
+    read_drawing_plan(Json::object(values)).review(
+      raw,
+      Some(normal),
+      offset,
+      limits,
+      advanced,
+    )
   } else {
-    read_drawing_plan(raw).review(raw, None)
+    read_drawing_plan(raw).review(raw, None, None, [], false)
   }
 }
 
@@ -134,6 +173,9 @@ fn DrawingPlan::review(
   plan : DrawingPlan,
   source : Json,
   direction : Vec?,
+  offset : Double?,
+  limits : Array[DrawingTolerance],
+  advanced : Bool,
 ) -> DrawingReview raise {
   guard plan.schema == "vectie.moonmold.drawing-plan.v1" &&
     valid_id(plan.number) &&
@@ -163,7 +205,31 @@ fn DrawingPlan::review(
       _ => unresolved.push(pick.object)
     }
   }
+  let readings = parts.mapi((i, p) => {
+    if p.shape is Dimensioned(d, _) {
+      measure_dimensions(bodies[i], d)
+    } else {
+      []
+    }
+  })
+  let measures = Map([])
+  for i, id in objects {
+    measures[id] = drawing_measures(bodies[i], readings[i])
+  }
+  let missing_limits = []
+  for t in limits {
+    if t.resolve(measures.get(t.object).unwrap_or([])) is None &&
+      !missing_limits.contains(t.object) {
+      missing_limits.push(t.object)
+      if !unresolved.contains(t.object) {
+        unresolved.push(t.object)
+      }
+    }
+  }
   let review : DrawingReview = {
+    measures,
+    missing_limits,
+    section_offset_mm: offset,
     source,
     number: plan.number,
     revision: plan.revision,
@@ -184,17 +250,25 @@ fn DrawingPlan::review(
   for i in 0..<((groups.length() + 13) / 14) {
     sheets.push(plan.overview(displays, groups, i))
   }
+  let cuts = bodies.map(b => {
+    let (lo, hi) = b.bounds()
+    drawing_section(lo, hi, plan.section_fraction, direction, offset?)
+  })
+  let paths = displays.mapi((i, display) => cut_view(display.mesh, cuts[i]))
+  let assembly = if offset is Some(_) {
+    Some(plan.assembly_sections(objects, cuts[0], paths, sheets))
+  } else {
+    None
+  }
   let items : Array[Json] = []
   for i, p in parts {
     let b = bodies[i]
-    let dims = if p.shape is Dimensioned(d, _) {
-      measure_dimensions(b, d)
-    } else {
-      []
-    }
+    let dims = readings[i]
     let (lo, hi) = b.bounds()
-    let cut = drawing_section(lo, hi, plan.section_fraction, direction)
-    guard plan.views(p, b, displays[i], cut) is Some(sheet) else {
+    let cut = cuts[i]
+    let tolerances = limits.filter(t => t.object == p.id)
+    guard plan.views(p, b, displays[i], cut, paths[i], tolerances)
+      is Some(sheet) else {
       unresolved.push(p.id)
       return review
     }
@@ -211,13 +285,18 @@ fn DrawingPlan::review(
         "offset_mm": cut.offset,
         "right": cut.right,
         "up": cut.up,
-        "intersects": sheet.lines.any(l => l.ink is CutLine),
+        "intersects": !paths[i].is_empty(),
       }
     } else {
       row["section_y_mm"] = Json(cut.offset)
     }
+    plan.tables(p, dims, tolerances, sheets)
+    if advanced {
+      row["tolerances"] = Json(
+        plan.limit_tables(p, measures[p.id], tolerances, sheets),
+      )
+    }
     items.push(Json::object(row))
-    plan.tables(p, dims, sheets)
   }
   let pages = sheets.mapi((i, s) => {
     let id = "sheet-" + (i + 1).to_string()
@@ -231,7 +310,9 @@ fn DrawingPlan::review(
     ({ "page": i + 1, "svg": id + ".svg", "dxf": id + ".dxf" } : Json)
   })
   let report : Json = {
-    "schema": if direction is Some(_) {
+    "schema": if advanced {
+      "vectie.moonmold.drawings.v3"
+    } else if direction is Some(_) {
       "vectie.moonmold.drawings.v2"
     } else {
       "vectie.moonmold.drawings.v1"
@@ -253,6 +334,9 @@ fn DrawingPlan::review(
     "projection": "derived-mesh",
     "dimension_source": "analytic-body",
     "construction_release": false,
+  }
+  if assembly is Some(info) && report is Object(fields) {
+    fields["assembly_section"] = info
   }
   { ..review, sheets, report: Some(report), }
 }

@@ -371,7 +371,7 @@ stated geometry and operation.
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
-| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail) and [cut an inclined section](#cut-an-inclined-section). | Deliver analytic hidden lines and dimension tolerances. |
+| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section) and [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits). | Resolve hidden lines on the analytic boundaries. Full geometric tolerancing remains open. |
 
 ## Priorities after the v37 pass
 
@@ -5119,6 +5119,53 @@ check repeats the rejection, replacement and replay from disk.
    through E sets, the Y-cut linked assembly and the seven-page workshop
    still match byte for byte.
 
+### Shared cuts and dimension limits
+
+The [v4 plan](../../fixtures/kernel/limits.drawings.json) contains
+`section_normal`, exactly one of `section_fraction` or `section_offset_mm`,
+and a `tolerances` array. It accepts native scenes and guided assemblies.
+Use the [workbench walkthrough](NATIVE_WORKBENCH.md#cut-an-assembly-and-check-dimension-limits)
+or compile with `moonmold-native-cad drawings`.
+
+1. **Place the plane.** Keep D constant for every component in the
+   equation N · P = D, with unit N. Project each cut into the same frame.
+   Fit one view to all the sections. The shared sheet keeps placement
+   and relative size. A part page still fits its own section. List misses
+   explicitly, including an empty assembly cut.
+2. **Preserve boundaries.** Run hatch parity separately on each body.
+   Alternate the slope, then join each numbered leader to a section
+   point. The v3 report's `assembly_section` records the page range,
+   frame, offset and occurrence lists. A fractional cut uses part pages
+   alone. The [geometry checks](../../cad/scene/drawing_wbtest.mbt)
+   inspect the two hollow rails at their projected locations.
+3. **Associate limits.** Each tolerance has an `object`, a `dimension`
+   and two signed deviations `lower_mm` and `upper_mm`. Select a world
+   extent X, Y or Z, or a named `Length:`, `Diameter:` or `Distance:`
+   reading. Apply deviations to its current unrounded nominal. Reject
+   duplicate targets, reversed or collapsed intervals and negative
+   minimum lengths. Include nominal, deviations, limits and sheet
+   reference in the report. Changes to the type or name require repair.
+4. **Rebuild and deliver.** Check the applied bytes while a target is
+   missing. The CLI refused a diameter changed to a length under the
+   same name before opening the directory. In the workbench a renamed
+   hole blocked the draft. B remained downloadable and unchanged.
+   Discarding the draft and editing the original hole led to C.
+
+| Applied set | Shared Z mm | Cut occurrences | Dimension | Limits mm |
+| --- | ---: | --- | --- | --- |
+| Bracket A | 15 | bracket, left, right | mount-b, 6 | 6 to 6.025 |
+| Bracket B | 35 | left, right | mount-b, 6 | 5.99 to 6.03 |
+| Bracket C | 15 | bracket, left, right | mount-b, 6.5 | 6.49 to 6.53 |
+| Handle at 100 mm | 97 | grip, plate | plate Z, 100 | 99.8 to 100.1 |
+| Handle at 95 mm | 97 | none | plate Z, 95 | 94.8 to 95.1 |
+
+Both handle plans retained their two guide links. For the five sets,
+the workbench ZIP contents matched fresh CLI recompilation. qpdf
+checked all five PDFs, xmllint parsed 43 SVGs and ezdxf reported
+no errors on 43 DXFs. The [workbench tests](../../cmd/workbench/drawing_wbtest.mbt)
+cover repair and undo. The [packaged check](../../scripts/verify_native.mbtx)
+reads the section and limits from the manifest and vector files.
+
 ### First contact inside a hollow handle
 
 Start with a 100 mm long handle and a 40 × 2 × 100 mm plate. A
@@ -5270,9 +5317,9 @@ and all four DXFs passed ezdxf audit without fixes.
 ### Limits
 
 Occlusion, hatching and outlines are derived from the sampled display
-at density 64. Each part has one section, positioned relative to that
-part's bounds. A shared absolute plane across an assembly, analytic
-hidden-line removal, GD&T and Unicode sheet text remain open. Named
-dimensions are tabulated. The sheets carry no fabrication authority.
+at density 64. Each plan has a single direction and either a shared
+offset or a fraction per part. Analytic hidden-line removal, GD&T and
+Unicode sheet text remain open. Named dimensions and signed limits are
+tabulated. The sheets carry no fabrication authority.
 Existing exchange callers retain their lightweight all-trim SVG.
 Use the separate drawings command when a paginated review is needed.

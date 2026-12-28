@@ -158,6 +158,8 @@ fn DrawingPlan::views(
   b : @brep.Body,
   display : @brep.Display,
   cut : DrawingSection,
+  sections : Array[(Vec, Vec)],
+  limits : Array[DrawingTolerance],
 ) -> Sheet? raise {
   let s = plan.sheet(
     "Part   /   " + short_label(p.id, 54),
@@ -173,7 +175,7 @@ fn DrawingPlan::views(
   let top_edges = visible_lines([display], top_view)
   top.paint(s, top_edges)
   front.paint(s, visible_lines([display], front_view))
-  let sections = cut_view(display.mesh, cut)
+
   let width = if cut.auxiliary { 100.0 } else { 136.0 }
   let mut section : Viewport = {
     ..front,
@@ -211,9 +213,21 @@ fn DrawingPlan::views(
   let magnification = 3.0
   let radius = detail_half / magnification
   let clearance = radius + 3
-  s.dimension(a, v(c.x, a.y, 0), v(0, clearance, 0), span.x)
-  s.dimension(v(c.x, a.y, 0), c, v(clearance, 0, 0), span.y)
-  s.dimension(v(upper.x, bottom.y, 0), upper, v(8, 0, 0), span.z)
+  fn tag(axis : String) {
+    match limits.search_by(t => t.dimension == axis) {
+      Some(i) => " T" + (i + 1).to_string()
+      None => ""
+    }
+  }
+  s.dimension(a, v(c.x, a.y, 0), v(0, clearance, 0), span.x, suffix=tag("X"))
+  s.dimension(v(c.x, a.y, 0), c, v(clearance, 0, 0), span.y, suffix=tag("Y"))
+  s.dimension(
+    v(upper.x, bottom.y, 0),
+    upper,
+    v(8, 0, 0),
+    span.z,
+    suffix=tag("Z"),
+  )
   if cut.auxiliary {
     cut.locator(s, display, lo, hi)
   } else {

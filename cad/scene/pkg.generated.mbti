@@ -48,6 +48,8 @@ pub fn inspect_material(String) -> @json.Json raise
 
 pub fn inspect_sheet(String) -> @json.Json raise
 
+pub fn limit_text(Double) -> String
+
 pub fn match_sheet(@json.Json, String) -> @json.Json raise
 
 pub fn material_regions(@json.Json) -> Array[@brep.MaterialRegion] raise
@@ -81,11 +83,19 @@ pub struct Compiler {
 pub fn Compiler::build(Self, String, String) -> @json.Json raise
 pub fn Compiler::new() -> Self
 
+pub struct DrawingMeasure {
+  dimension : String
+  nominal_mm : Double
+}
+
 pub struct DrawingReview {
   source : @json.Json
   number : String
   revision : String
   section_fraction : Double
+  section_offset_mm : Double?
+  measures : Map[String, Array[DrawingMeasure]]
+  missing_limits : Array[String]
   objects : Array[String]
   bodies : Array[@brep.Body]
   details : Map[String, @brep.Reference]

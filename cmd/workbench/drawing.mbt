@@ -18,7 +18,8 @@ fn is_drawing(source : Json) -> Bool {
   is {
     "schema": "vectie.moonmold.drawing-plan.v1"
     | "vectie.moonmold.drawing-plan.v2"
-    | "vectie.moonmold.drawing-plan.v3",
+    | "vectie.moonmold.drawing-plan.v3"
+    | "vectie.moonmold.drawing-plan.v4",
     ..
   }
 }
@@ -74,9 +75,42 @@ fn DrawingDesk::select_part(book : DrawingDesk, id : String) -> Unit {
 
 ///|
 fn DrawingDesk::preview(book : DrawingDesk, source : Json) -> Unit raise {
+  let before = book.view()
   let next = @scene.drawing_review(source)
+  let changed_limits = next.source is { "tolerances": Array(new_rows), .. } &&
+    new_rows != book.tolerance_rows()
+  let was_assembly = before.report
+    is Some(
+      {
+        "assembly_section": {
+          "first_page": Number(a, ..),
+          "last_page": Number(b, ..),
+          ..
+        },
+        ..
+      },
+    ) &&
+    book.page + 1 >= a.to_int() &&
+    book.page + 1 <= b.to_int()
   book.draft = Some(next)
   book.select_part(book.part)
+  if next.report
+    is Some({ "assembly_section": { "first_page": Number(n, ..), .. }, .. }) &&
+    (was_assembly || next.section_offset_mm != before.section_offset_mm) {
+    book.page = n.to_int() - 1
+  } else if changed_limits && next.report is Some({ "parts": Array(parts), .. }) {
+    for row in parts {
+      if row
+        is {
+          "object": String(id),
+          "tolerances": [{ "page": Number(n, ..), .. }, ..],
+          ..
+        } &&
+        id == book.part {
+        book.page = n.to_int() - 1
+      }
+    }
+  }
 }
 
 ///|
@@ -202,6 +236,17 @@ fn Desk::drawing_edit(
       guard review.objects.contains(id) else { fail("Unknown part") }
       book.select_part(id)
     }
+    "clear-missing" => {
+      guard review.missing_limits.contains(book.part) &&
+        review.source is Object(values) else {
+        fail("No missing tolerance")
+      }
+      let next = values.copy()
+      next["tolerances"] = Json(
+        book.tolerance_rows().filter(row => !book.missing(row)),
+      )
+      book.preview(Json::object(next))
+    }
     "drawing-input" => book.rebase(read_source(field("text")))
     "preview" => {
       let choice = field("detail")
@@ -214,22 +259,7 @@ fn Desk::drawing_edit(
       let next = values.copy()
       next["number"] = Json(field("number"))
       next["revision"] = Json(field("revision"))
-      next["section_fraction"] = Json(@string.parse_double(field("section")))
-      if fields.contains("nx") || fields.contains("ny") || fields.contains("nz") {
-        fn number(key : String) -> Double raise {
-          @string.parse_double(field(key)) catch {
-            _ => fail("Invalid section normal")
-          }
-        }
-        let direction = @solid.v(number("nx"), number("ny"), number("nz"))
-        if direction == @solid.v(0, 1, 0) && next.get("scene") is Some(scene) {
-          next.remove("section_normal")
-          next["schema"] = Json(drawing_schema(scene))
-        } else {
-          next["schema"] = "vectie.moonmold.drawing-plan.v3"
-          next["section_normal"] = Json(direction)
-        }
-      }
+      book.settings(next, fields)
       book.preview(Json::object(next))
     }
     "apply" => {
@@ -312,4 +342,104 @@ fn DrawingDesk::bundle(book : DrawingDesk) -> Bytes raise {
     files.push(("sheet-\{i+1}.dxf", @utf8.encode(dxf)))
   }
   @format.zip(files)
+}
+
+///|
+fn DrawingDesk::tolerance_rows(book : DrawingDesk) -> Array[Json] {
+  match book.view().source {
+    { "tolerances": Array(rows), .. } => rows
+    _ => []
+  }
+}
+
+///|
+fn DrawingDesk::missing(book : DrawingDesk, row : Json) -> Bool {
+  row is { "object": String(id), "dimension": String(key), .. } &&
+  id == book.part &&
+  !book.view().measures.get(id).unwrap_or([]).any(m => m.dimension == key)
+}
+
+///|
+fn DrawingDesk::settings(
+  book : DrawingDesk,
+  next : Map[String, Json],
+  fields : Map[String, String],
+) -> Unit raise {
+  fn number(key : String, message : String) -> Double raise {
+    guard fields.get(key) is Some(value) else { fail(message) }
+    let x = @string.parse_double(value) catch { _ => fail(message) }
+    guard x.is_finite() else { fail(message) }
+    x
+  }
+  let review = book.view()
+  let fixed = match fields.get("position") {
+    Some("fixed") => true
+    Some("fraction") => false
+    None => review.section_offset_mm is Some(_)
+    _ => fail("Invalid section offset")
+  }
+  if fixed {
+    next.remove("section_fraction")
+    next["section_offset_mm"] = Json(number("offset", "Invalid section offset"))
+  } else {
+    next.remove("section_offset_mm")
+    next["section_fraction"] = Json(number("section", "Invalid drawing plan"))
+  }
+  let normal = if fields.contains("nx") ||
+    fields.contains("ny") ||
+    fields.contains("nz") {
+    let error = "Invalid section normal"
+    Json(
+      @solid.v(number("nx", error), number("ny", error), number("nz", error)),
+    )
+  } else {
+    next.get("section_normal").unwrap_or(Json(@solid.v(0, 1, 0)))
+  }
+  let mut limits = book.tolerance_rows()
+  for i, m in review.measures.get(book.part).unwrap_or([]) {
+    let lower = "lower" + i.to_string()
+    let upper = "upper" + i.to_string()
+    if !fields.contains(lower) && !fields.contains(upper) {
+      continue
+    }
+    let old = limits.search_by(row => {
+      row is { "object": String(id), "dimension": String(name), .. } &&
+      id == book.part &&
+      name == m.dimension
+    })
+    if fields.get(lower) == Some("") && fields.get(upper) == Some("") {
+      if old is Some(j) {
+        limits = limits.filter(item => item != limits[j])
+      }
+    } else {
+      let error = "Invalid drawing tolerance"
+      let item : Json = {
+        "object": book.part,
+        "dimension": m.dimension,
+        "lower_mm": number(lower, error),
+        "upper_mm": number(upper, error),
+      }
+      let copy = limits.copy()
+      if old is Some(j) {
+        copy[j] = item
+      } else {
+        copy.push(item)
+      }
+      limits = copy
+    }
+  }
+  if fixed || !limits.is_empty() {
+    next["schema"] = "vectie.moonmold.drawing-plan.v4"
+    next["section_normal"] = normal
+    next["tolerances"] = Json::array(limits)
+  } else {
+    next.remove("tolerances")
+    if normal == Json(@solid.v(0, 1, 0)) && next.get("scene") is Some(scene) {
+      next.remove("section_normal")
+      next["schema"] = Json(drawing_schema(scene))
+    } else {
+      next["schema"] = "vectie.moonmold.drawing-plan.v3"
+      next["section_normal"] = normal
+    }
+  }
 }

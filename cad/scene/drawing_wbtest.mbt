@@ -167,3 +167,124 @@ test "section directions require v3 and an exact nonzero vector" {
   fields["schema"] = "vectie.moonmold.drawing-plan.v1"
   assert_true(rejected())
 }
+
+///|
+test "one fixed plane preserves separation, misses, and linked signed allowances" {
+  let raw = @json.parse(
+    @fs.read_file_to_string("fixtures/kernel/limits.drawings.json"),
+  )
+  let review = drawing_review(raw)
+  assert_eq(review.pages(), 11)
+  assert_true(
+    review.report
+    is Some(
+      {
+        "assembly_section": {
+          "offset_mm": 15,
+          "cut": ["bracket", "left", "right"],
+          "missed": [],
+          ..
+        },
+        "parts": [
+          {
+            "tolerances": [
+              { "minimum_mm": 6, "maximum_mm": 6.025, "page": 5, .. },
+            ],
+            ..
+          },
+          ..,
+        ],
+        ..
+      },
+    ),
+  )
+  let overview = review.sheets[1]
+  // The 87 mm outer span occupies 232 mm. Two hollow rails have
+  // 12 x 8 mm shells and a 10 x 6 mm void, kept in assembly coordinates.
+  let scale = 232.0 / 87.0
+  for center in [-15.0, 60.0] {
+    let x = 142.0 + (22.5 - center) * scale
+    let y = 145.0 + 11.0 * scale
+    let mut hatched = false
+    for l in overview.lines {
+      if l.ink is Hatch {
+        let m = l.a.add(l.b).scale(0.5)
+        let dx = (m.x - x).abs() / scale
+        let dy = (m.y - y).abs() / scale
+        if dx < 6 && dy < 4 {
+          assert_true(dx >= 5 - 1.0e-8 || dy >= 3 - 1.0e-8)
+          hatched = true
+        }
+      }
+    }
+    assert_true(hatched)
+  }
+  assert_true(review.pdf().contains("6.025"))
+  assert_true(review.dxf(7).unwrap().contains("59.8"))
+  assert_true(review.svg(8).unwrap().contains("60 T1"))
+  guard raw is Object(values) else { fail("Missing plan") }
+  values["section_offset_mm"] = 35
+  let high = drawing_review(raw)
+  assert_true(
+    high.report
+    is Some(
+      {
+        "assembly_section": {
+          "missed": ["bracket"],
+          "cut": ["left", "right"],
+          ..
+        },
+        ..
+      },
+    ),
+  )
+  values["section_offset_mm"] = -10000
+  let missed = drawing_review(raw)
+  assert_true(missed.svg(1).unwrap().contains("NO MATERIAL AT CUT"))
+  assert_true(missed.svg(2).unwrap().contains("OUTSIDE THIS PART"))
+  for sheet in missed.sheets {
+    assert_true(
+      sheet.lines.all(l => {
+        l.a.y >= 0 && l.a.y <= 297 && l.b.y >= 0 && l.b.y <= 297
+      }),
+    )
+  }
+}
+
+///|
+test "a dimension limit must identify one live reading and a usable interval" {
+  let raw = @json.parse(
+    @fs.read_file_to_string("fixtures/kernel/limits.drawings.json"),
+  )
+  guard raw is Object(fields) &&
+    fields.get("tolerances") is Some([Object(t), ..]) else {
+    fail("Bad plan")
+  }
+  fn rejected() -> Bool {
+    try {
+      ignore(drawing_review(raw).deliver())
+      false
+    } catch {
+      _ => true
+    }
+  }
+  fields["section_fraction"] = 0.5
+  assert_true(rejected())
+  fields.remove("section_offset_mm")
+  assert_true(drawing_review(raw).pages() == 10)
+  fields["tolerances"] = [Json::object(t), Json::object(t)]
+  assert_true(rejected())
+  fields["tolerances"] = [Json::object(t)]
+  t["dimension"] = "Distance:mount-b"
+  assert_eq(drawing_review(raw).missing_limits, ["bracket"])
+  assert_true(rejected())
+  t["dimension"] = "Diameter:mount-b"
+  t["lower_mm"] = 0.026
+  assert_true(rejected())
+  t["lower_mm"] = -7
+  assert_true(rejected())
+  t["lower_mm"] = -0.00001
+  assert_true(drawing_review(raw).pdf().contains("5.99999"))
+  t["extra"] = 0
+  assert_true(rejected())
+}
