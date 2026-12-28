@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1184" height="538" viewBox="0 0 1184 538">
+<title>Ownership of the projected roof in two different STEP partitions</title>
+<rect width="1184" height="538" rx="16" fill="#f7f8f6"/>
+<g font-family="Helvetica Neue, Arial, sans-serif" fill="#122834">
+<text x="42" y="48" font-size="15" font-weight="bold" letter-spacing="2.1" fill="#177667">MOONMOLD  /  STEP  ·  04</text>
+<text x="40" y="94" font-size="35" font-weight="bold">One roof, two ways to split it</text>
+<text x="42" y="132" font-size="19" fill="#3d5265">The seams cross twice. Eleven pairs of faces share material on this roof.</text>
+<g font-size="18" font-weight="bold">
+<text x="42" y="196" fill="#116f65">A    First partition</text>
+<text x="410" y="196" fill="#3059ad">B    Second partition</text>
+<text x="797" y="196">Overlaps after STEP exchange</text></g>
+<g transform="translate(42 218)">
+<rect width="330" height="264" fill="#d7eee7" stroke="#116f65" stroke-width="2"/>
+<path d="M138.6 0 Q217.8 132 138.6 264 M0 182.16H330" stroke="#116f65" stroke-width="3" fill="none"/>
+<g font-size="19" font-weight="bold" fill="#116f65" text-anchor="middle">
+<text x="81" y="99">A1</text><text x="251" y="99">A2</text>
+<text x="81" y="230">A3</text><text x="251" y="230">A4</text></g></g>
+<g transform="translate(410 218)">
+<rect width="330" height="264" fill="#e0e9fb" stroke="#3059ad" stroke-width="2"/>
+<path d="M165 0 Q132 132 165 264 M0 87.12H330" stroke="#3059ad" stroke-width="3" fill="none"/>
+<g font-size="19" font-weight="bold" fill="#3059ad" text-anchor="middle">
+<text x="76" y="51">B1</text><text x="245" y="51">B2</text>
+<text x="76" y="184">B3</text><text x="245" y="184">B4</text></g></g>
+<g font-size="17" font-weight="bold" text-anchor="middle">
+<text x="812" y="288" fill="#116f65">A1</text><text x="876" y="238" fill="#3059ad">B1</text>
+<rect x="843" y="260" width="66" height="47" rx="6" fill="#21485c"/>
+<circle cx="876" cy="283" r="6" fill="#fff"/>
+<rect x="917" y="260" width="66" height="47" rx="6" fill="#21485c"/>
+<circle cx="950" cy="283" r="6" fill="#fff"/>
+<rect x="991" y="260" width="66" height="47" rx="6" fill="#21485c"/>
+<circle cx="1024" cy="283" r="6" fill="#fff"/>
+<rect x="1065" y="260" width="66" height="47" rx="6" fill="#21485c"/>
+<circle cx="1098" cy="283" r="6" fill="#fff"/>
+<text x="812" y="344" fill="#116f65">A2</text><text x="950" y="238" fill="#3059ad">B2</text>
+<rect x="843" y="316" width="66" height="47" rx="6" fill="#21485c"/>
+<circle cx="876" cy="339" r="6" fill="#fff"/>
+<rect x="917" y="316" width="66" height="47" rx="6" fill="#21485c"/>
+<circle cx="950" cy="339" r="6" fill="#fff"/>
+<rect x="991" y="316" width="66" height="47" rx="6" fill="#e3e7e8"/>
+<rect x="1065" y="316" width="66" height="47" rx="6" fill="#21485c"/>
+<circle cx="1098" cy="339" r="6" fill="#fff"/>
+<text x="812" y="400" fill="#116f65">A3</text><text x="1024" y="238" fill="#3059ad">B3</text>
+<rect x="843" y="372" width="66" height="47" rx="6" fill="#e3e7e8"/>
+<rect x="917" y="372" width="66" height="47" rx="6" fill="#e3e7e8"/>
+<rect x="991" y="372" width="66" height="47" rx="6" fill="#21485c"/>
+<circle cx="1024" cy="395" r="6" fill="#fff"/>
+<rect x="1065" y="372" width="66" height="47" rx="6" fill="#21485c"/>
+<circle cx="1098" cy="395" r="6" fill="#fff"/>
+<text x="812" y="456" fill="#116f65">A4</text><text x="1098" y="238" fill="#3059ad">B4</text>
+<rect x="843" y="428" width="66" height="47" rx="6" fill="#e3e7e8"/>
+<rect x="917" y="428" width="66" height="47" rx="6" fill="#e3e7e8"/>
+<rect x="991" y="428" width="66" height="47" rx="6" fill="#21485c"/>
+<circle cx="1024" cy="451" r="6" fill="#fff"/>
+<rect x="1065" y="428" width="66" height="47" rx="6" fill="#21485c"/>
+<circle cx="1098" cy="451" r="6" fill="#fff"/>
+</g><g font-size="15" fill="#466070">
+<text x="42" y="511">Cross cut at 31% of the depth</text>
+<text x="410" y="511">Cross cut at 67% of the depth</text>
+<text x="797" y="511">11 roof + 11 base + 12 wall pairs = 34</text>
+</g></g></svg>

@@ -97,6 +97,128 @@ fn straight_events(a : Divider, b : Divider) -> Bool {
 }
 
 ///|
+// If both curves have an affine coordinate in the same direction,
+// every intersection has the same station on that axis. Solve the
+// remaining separation on the common interval. Spatial boxes alone
+// can stay in contact along an entire neighbourhood of a double root.
+fn aligned_divider_events(a : Divider, b : Divider) -> Bool raise {
+  fn single(c : Curve) -> @nurbs.Curve? raise {
+    guard c is (Bezier(_, _, _, _) | Rational(_, _, _)) &&
+      recovery_spans(c) is [path] &&
+      path.basis.degree <= 3 &&
+      path.poles.length() == path.basis.degree + 1 &&
+      path.poles.all(p => p.weight == path.poles[0].weight) else {
+      return None
+    }
+    Some(path)
+  }
+  guard single(a.curve) is Some(c) && single(b.curve) is Some(d) else {
+    return false
+  }
+  // An affine coordinate is perpendicular to each control point's
+  // deviation from its station on the chord. Work in the local frame.
+  let precision = EPS / 1024
+  let basis : Array[Vec] = []
+  fn residual(p : Vec) -> Vec {
+    basis.fold(init=p, (q, n) => q.sub(n.scale(q.dot(n))))
+  }
+  for path in [c, d] {
+    let n = path.basis.degree
+    let o = path.poles[0].point
+    let chord = path.poles[n].point.sub(o)
+    for i in 1..<n {
+      let delta = path.poles[i].point
+        .sub(o)
+        .sub(chord.scale(i.to_double() / n.to_double()))
+      let off = residual(delta)
+      if off.length() > precision {
+        if basis.length() == 2 {
+          return false
+        }
+        basis.push(off.unit())
+      }
+    }
+  }
+  let origin = a.curve.at(0)
+  let dir = residual(a.curve.at(1).sub(origin))
+  guard dir.length() > EPS else { return false }
+  let axis = dir.unit()
+  // Verify the proposed projection on every pole, also when the
+  // two deviations used for the basis were almost parallel.
+  for path in [c, d] {
+    let n = path.basis.degree
+    let o = path.poles[0].point
+    let h = path.poles[n].point.sub(o).dot(axis)
+    guard h.abs() > EPS else { return false }
+    for i in 1..<n {
+      let station = path.poles[i].point.sub(o).dot(axis)
+      guard (station - h * i.to_double() / n.to_double()).abs() <= precision else {
+        return false
+      }
+    }
+  }
+  let u = b.curve.at(0).sub(origin).dot(axis)
+  let w = b.curve.at(1).sub(origin).dot(axis)
+  guard (w - u).abs() > EPS else { return false }
+  let lo = u.min(w).max(0)
+  let hi = u.max(w).min(dir.length())
+  guard hi - lo > EPS else { return false }
+  let l = lo / dir.length()
+  let r = hi / dir.length()
+  let s = (lo - u) / (w - u)
+  let t = (hi - u) / (w - u)
+  fn local_path(path : @nurbs.Curve, x : Double, y : Double) -> Path {
+    homogeneous_span(
+      path.spans(x, y)[0].2.map(p => { point: p.point.sub(origin), weight: 1, }),
+    )
+  }
+  let p = local_path(c, l, r)
+  let q = local_path(d, s, t)
+  let components = []
+  let mut largest = EPS
+  let mut gap = Poly([])
+  for n in [v(1, 0, 0), v(0, 1, 0), v(0, 0, 1)] {
+    let diff = p.dot(n).plus(q.dot(n).scale(-1))
+    components.push(diff)
+    for coeff in diff.0 {
+      if coeff.abs() > largest {
+        largest = coeff.abs()
+        gap = diff
+      }
+    }
+  }
+  if gap.0.is_empty() {
+    return false
+  }
+  // Decimal STEP coordinates can split a double root. Collapse the
+  // interval only if *each* component stays within roundoff throughout,
+  // including its interior extrema. A thin lens still has two events.
+  fn same_contact(lo : Double, hi : Double) -> Bool {
+    components.all(f => {
+      (f.diff().roots() + [lo, hi]).all(x => {
+        x < lo || x > hi || f.value(x).abs() <= precision
+      })
+    })
+  }
+  let candidates = gap.roots() + gap.diff().roots()
+  candidates.sort()
+  let mut previous = None
+  for x in candidates {
+    let i = l + x * (r - l)
+    let j = s + x * (t - s)
+    if near(a.curve.at(i), b.curve.at(j)) {
+      if previous is Some(y) && same_contact(y, x) {
+        continue
+      }
+      previous = Some(x)
+      a.cuts.push(i)
+      b.cuts.push(j)
+    }
+  }
+  true
+}
+
+///|
 fn divider_events(
   a : Divider,
   b : Divider,
@@ -128,7 +250,9 @@ fn divider_events(
     b.shared.push((s.min(w), s.max(w)))
     return
   }
-  if straight_events(a, b) || straight_events(b, a) {
+  if straight_events(a, b) ||
+    straight_events(b, a) ||
+    aligned_divider_events(a, b) {
     return
   }
   let mut budget = 12000

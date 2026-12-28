@@ -2,6 +2,21 @@
 
 ## Exact geometry
 
+- A face split can remove the parent net from both STEP files. Even
+  the opposite rails can acquire different vertices. Recover their
+  parameter widths from one-sided speeds and try the widest span.
+  This proposes a common chart. Only accept after testing every
+  child against it and matching all directed wires. A pole can move
+  without changing the seam or its tangent. Check the [two-way
+  grid replay](FREEFORM_TO_DELIVERY.md#recovering-faces-after-the-parent-surface-disappears)
+  before relying on a recovered opening.
+- Two cubic dividers can share thousands of tiny bounding boxes at
+  tangency. Increasing the subdivision budget only moves the failure.
+  Check for a common affine coordinate on all poles. Isolate the
+  separation roots and stationary points in that coordinate, then
+  check both 3D points. Exercise the two sides of contact as well as
+  exact tangency. Only one side has an extra pair of material owners.
+
 - A knot crossing can be invisible on a straight 3D trim. After a
   chart speed change, repeatedly halving the edge missed the derivative
   break in both integration and STEP parameter fitting. Use the same

@@ -39,8 +39,8 @@ distinguishes an engine operation from a browser control. Apply the
 same distinction here. Rank the next work by the cost of a wrong
 result, the frequency of a revision and the difficulty of recovery.
 
-The [command inventory](https://github.com/bobzhang/solidcraft.mbt/blob/ca2ba91e57ea9e16237c374edf1b4f38e388f3f8/PARITY.md#L279-L316)
-at commit `ca2ba91` lists 20 surface commands in the browser, four in the
+The [command inventory](https://github.com/bobzhang/solidcraft.mbt/blob/2dd829f56cfd5947f6a2e3c0d088f31465e0d8ca/PARITY.md#L279-L308)
+at commit `2dd829f` lists 20 surface commands in the browser, four in the
 engine alone and nine absent. Compare a user's next edit in each
 application. The SolidCraft column records published scope. MoonMold
 observations refer to the paths exercised in this repository.
@@ -110,7 +110,7 @@ Three other differences guide the ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations. [Periodic sheets](#moving-an-opening-across-a-periodic-seam) retain named openings through [changes of parameter speed](#recovering-an-opening-after-a-face-split), [different trimmed partitions](#changing-the-partition-on-both-sides) and [extensions outside the trim](#changing-the-support-beyond-the-trim). [Slanted crowns](#recovering-a-curved-trim-on-a-coupled-surface) match across four changed margins. [Refitted space curves](#recovering-independently-fitted-edges) keep their references through retiming and new vertices. [Two fitted STEP copies](#comparing-two-fitted-step-bodies) can recover references without an analytic trim on either side. [Two named openings](#changing-both-surface-coordinates) survive coupled changes of coordinates, wall splits and an independent STEP rewrite. [Curved knot lines](#crossing-an-interior-knot-in-another-chart) can cross a second grid without changing the selected region. | Recover an actual face split along a curved interior path when the child carries only the restricted support. Check competing owners and a material change inside the child. |
+| 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations. [Periodic sheets](#moving-an-opening-across-a-periodic-seam) retain named openings through [changes of parameter speed](#recovering-an-opening-after-a-face-split), [different trimmed partitions](#changing-the-partition-on-both-sides) and [extensions outside the trim](#changing-the-support-beyond-the-trim). [Slanted crowns](#recovering-a-curved-trim-on-a-coupled-surface) match across four changed margins. [Refitted space curves](#recovering-independently-fitted-edges) keep their references through retiming and new vertices. [Two fitted STEP copies](#comparing-two-fitted-step-bodies) can recover references without an analytic trim on either side. [Two named openings](#changing-both-surface-coordinates) survive coupled changes of coordinates, wall splits and an independent STEP rewrite. [Curved knot lines](#crossing-an-interior-knot-in-another-chart) can cross a second grid without changing the selected region. [Curved face divisions](#recovering-faces-after-the-parent-surface-disappears) keep positive-area owners even if both files divide the two rails at different stations. | Recover ownership on a doubly curved patch with a non-ruled interior and no remaining parent. Keep separate lobes distinct when projection folds. |
 | 2 | Keep design intent editable. Both ends of a [transition between open sheets](#blend-independent-trim-edges) retain G2 when one trim moves. A [linked solid](#following-a-cut-on-a-solid) follows an opening and [recovers a split interval](#following-a-trim-through-a-split) through exchange and drawing updates. [A revised bend](#changing-the-bend-and-the-partition-together) can gain stations and change its weights in one edit. | Follow a changed trim across independently parameterized supports. Recover when original interpolation points also move or disappear, with explicit repair on competing matches. |
 | 3 | Make composed features survive a change. [Three variable fillets](#revising-a-rounded-corner-after-a-cut) retain a shared corner and its drawing detail after a bore and stock change. | Move a cut into a blend and rebuild the interrupted strips. Preserve each surviving interval and require a choice if the original reference splits. |
 | 4 | Exchange other people's designs. Rational trims, plane and [spline p-curves](#recovering-a-curved-trim-on-a-coupled-surface), repeated products and two independent readers are covered. | Preserve periodic seams, analytic p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
@@ -1381,11 +1381,112 @@ The maximum differences were 2.32 × 10⁻¹⁰ mm³ in volume,
 2.20 × 10⁻¹⁰ mm² in area and 8.31 × 10⁻¹² mm in any centroid
 component. The other 41 reports matched byte for byte.
 
-The current maps are piecewise biquadratic or bicubic. They require a
-verified common chart or compatible rectangular subpatches. A trim that
-splits ownership across separate faces can also remove part of a support.
-When no complete map or unique assignment can be established, recovery
-still requires a decision.
+These whole-chart maps are piecewise biquadratic or bicubic. When a cut
+changes the boundary of the support itself, compare partial maps instead.
+
+### Recovering faces after the parent surface disappears
+
+A replacement file can describe the same solid with only the restricted
+nets on either side of a curved cut. Extending a parameter grid to the
+other side of the cut misses material. A nearest face can silently
+transfer a hole to a neighbour. The goal is to recover every actual
+overlap while keeping a changed interior visible as a repair.
+
+| Phase | Decision and acceptance check |
+| --- | --- |
+| 1. Find the material | Try existing one-to-one and rectangular matches first. On remaining faces use shared edges and consistent normals to propose groups. Cancel paired uses of internal edges. Match the complete directed rim, including every hole, to exactly one group on the other solid. |
+| 2. Recover the geometry | Try a complete support from either file, then opposite rails and the four corners. Adjacent edge speeds propose the original span widths when a rail is also split. Continue its widest span in homogeneous coordinates. |
+| 3. Verify every patch | Require a common one-to-one projection and outward orientation. Fit partial UV maps of degrees one through three. Adjacent spans share a control row. Check the composed surfaces against all original coefficients with half the distance budget per side. Only the whole-chart path pins the four exterior sides. |
+| 4. Resolve owners | Intersect actual dividers, follow shared intervals and classify their sides on the trimmed faces. Emit only positive-area pairs. A shared point alone grants no ownership. Require coverage on both sides. Keep the existing recovery schema and original edit recipe. |
+| 5. Replay the edit | Write STEP in both directions. Compare volumes and centroids with integration, replay the two possible opening edits after independent exchange and refuse a changed interior before writing a result. |
+
+Implementation and [regression cases](../../cad/scene/curved_partition_wbtest.mbt)
+share the existing [chart verification](../../cad/brep/chart_transfer.mbt)
+and [ownership rules](../../cad/brep/partition_owners.mbt). The
+[recovered support](../../cad/brep/curved_partition.mbt) is temporary.
+The source surfaces, directed edges and edit history remain authoritative.
+
+The [independent generator](../../scripts/verify_sheet_divisions.mbtx)
+sets `x = 10u`, `y = 8v` and `z = d + uv + 0.6v(1-v)` above a flat base.
+The 10 × 8 mm footprint has volume `80(d + 0.35)` mm³. The first
+and second copies cut at `u = 0.42 + 0.48v(1-v)` and
+`u = 0.50 − 0.20v(1-v)`. Their paths cross twice. The second copy
+also reverses face order and swaps parameters. With `--grid`, one
+writer splits across the rails at 0.31 and the other at 0.67. The
+inputs use only endpoint positions and derivatives on each interval.
+
+![Projection of the two roofs and their eleven observed face pairs](curved-partition.svg)
+
+For the 1.5 mm grid sample, A1 reaches all four B faces. A2 misses B3
+even though their bounding rectangles overlap. The matrix uses the
+STEP indices from `4-first-second.map` with labels from
+`4-second-second.map`.
+
+```sh
+moon build cmd/native_cad --target native --release --strip
+cad="$PWD/_build/native/release/build/cmd/native_cad/native_cad.exe"
+out=$(mktemp -d .tmp/divisions-XXXXXX)
+moon run scripts/verify_sheet_divisions.mbtx "$cad" "$out/strips"
+moon run scripts/verify_sheet_divisions.mbtx "$cad" "$out/grid" --grid
+```
+
+| Revision | Required correspondence |
+| --- | --- |
+| Six original faces and one or two curved cuts | 10 or 14 pairs, in either direction |
+| Two 10-face copies | 16 pairs for crossing cuts, 12 for shared endpoints with nested interiors, 14 for disjoint cuts |
+| Two 16-face grids | 34 pairs. Each skin contributes 4 + 3 + 4, and each wall contributes three. |
+| Unchanged seam, first derivative and perimeter, with one interior pole raised 0.02 mm | Explicit repair, no mapping file |
+| A round vent and a polygonal drain on separate subfaces | 14 original faces, 22 received faces and 22 overlaps. Restore either opening independently. Reject a moved hole or duplicate body. |
+
+The generator tests nine thicknesses from 0.9 to 2.1 mm in each
+mode, followed by three contact cases at 1.5 mm.
+Self-comparisons recover the writer's face numbering. The known
+crossings and cut stations divide the footprint into open intervals
+with constant ownership. The script enumerates the expected pairs in
+these intervals and removes each observed pair exactly once.
+
+For cases 9–11 replace 0.50 in the second cut by `p`. Their crossings
+satisfy `0.68(v − 0.5)² = 0.59 − p`. At tangency the two bounding
+boxes can continue to overlap through thousands of subdivisions.
+For polynomial Bézier dividers up to degree three, look for a common
+direction in which both coordinates are affine. Check the projected
+stations of every pole and solve the separation polynomial over the
+shared interval in that direction. Confirm candidates on both 3D curves.
+The general subdivision path remains available for other curves.
+
+STEP rounding at a double root can create two apparent crossings.
+Collapse them only when all three separation components stay within
+`EPS / 1024` at both ends and every internal extremum. This retains a
+real sliver while excluding a numerical one.
+
+| Second cut | Physical effect | Strip pairs | Grid pairs |
+| --- | --- | ---: | ---: |
+| 0.5899 | 0.001 mm wide overlap at the centre | 16 | 32 |
+| 0.5900 | One point of contact | 14 | 30 |
+| 0.5901 | 0.001 mm minimum separation along x | 14 | 30 |
+
+| Evidence | Result |
+| --- | --- |
+| Strips and grids, including contact | 72 volume and centroid checks, 72 self-matches, 144 directed comparisons and six refusals of a changed interior |
+| Open CASCADE via opencascade.js 1.1.1, including the two changed controls | One valid root in each of 56 files. Maximum absolute volume difference below 9 × 10⁻¹⁴ mm³. All 56 rewrites reopened within 7 × 10⁻¹² mm³. All 108 sorted pair lists were unchanged and all six conflicts still required repair. |
+| Contact and placement replay, including controls | 28 more single valid roots, with volume differences below 2.3 × 10⁻¹³ mm³. All 32 directed comparisons preserved the expected owner names after rewriting. All four changed interiors required repair. |
+| Independent STEP rewrite of nine split panels, 18 first edits and a solid control | 28 valid single roots. Maximum volume difference below 2 × 10⁻⁹ mm³. All nine panels kept 22 pairs. Both edit orders reproduced the 36 reference scenes byte for byte. Nine wrong-thickness attempts produced no scene. |
+| Existing kernel fixtures compared with `44cac09` | All 43 STEP files and exchange reports were byte-identical. |
+
+The placement replay uses each mode at 1.5 mm, with the original,
+both crossing cuts, three near-contact positions and a changed control.
+Run once in part coordinates and again after the rigid transformation
+`(31, 53, −8) + (x + 2y + 2z, 2x + y − 2z, −2x + 2y − z) / 3`.
+On each rewrite, use the destination's self-match to translate its STEP
+indices to names. Compare both directions against the first cut. Before
+checking projection and double-root rounding, nine of these 32 comparisons
+requested repair despite all files passing solid validation.
+
+A common injective projection and a verifiable parent are still required.
+If both files drop a general non-ruled parent that cannot be recovered
+from the rails or corners, the comparison can still require repair.
+Restoring a named opening also requires the authored thickness recipe.
+A standalone import supports inspection.
 
 ### Independent example
 

@@ -1,0 +1,334 @@
+----
+import {
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/async@0.22.11/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+// Graph over a rectangle. x = 10u, y = 8v, z = d + uv + 0.6v(1-v).
+// Substitute u = p + h v(1-v) directly into the cubic Bernstein basis.
+// No parent surface, knots or IDs are copied from another STEP file.
+fn cover(
+  d : Double,
+  seam : (Double, Double)?,
+  reverse : Bool,
+  changed : Bool,
+  grid : Bool,
+) -> Json {
+  let stations = [(0.0, 0.0)]
+  if seam is Some(split) {
+    stations.push(split)
+  }
+  stations.push((1, 0))
+  fn basis(n : Int32) -> Json {
+    if n == 2 {
+      { "degree": 1, "knots": [0, 0, 1, 1] }
+    } else {
+      { "degree": 3, "knots": [0, 0, 0, 0, 1, 1, 1, 1] }
+    }
+  }
+  let faces : Array[Json] = []
+  fn add(name : String, rows : Array[Array[Json]], outward : Bool) {
+    let net = if reverse {
+      Array::makei(rows[0].length(), j => rows.map(row => row[j]))
+    } else {
+      rows
+    }
+    faces.push([
+      name,
+      [
+        "Net",
+        { "u": basis(net.length()), "v": basis(net[0].length()), "net": net },
+      ],
+      outward != reverse,
+    ])
+  }
+  let stops = if grid && seam is Some(_) {
+    [0.0, if reverse { 0.67 } else { 0.31 }, 1]
+  } else {
+    [0.0, 1]
+  }
+  for t in 1..<stops.length() {
+    let lo = stops[t - 1]
+    let hi = stops[t]
+    let third = (hi - lo) / 3
+    // A cubic rail on this interval is fixed by the two end points
+    // and derivatives. The inner poles move one third of a tangent.
+    fn rail(
+      p : Double,
+      h : Double,
+      upper : Bool,
+      bump : Double,
+    ) -> Array[Json] {
+      [(lo, 0.0), (lo, third), (hi, -third), (hi, 0.0)].mapi((j, pair) => {
+        let (v, r) = pair
+        let u = p + h * v * (1 - v)
+        let du = h * (1 - 2 * v)
+        let z = d + u * v + 0.6 * v * (1 - v)
+        let dz = u + v * du + 0.6 * (1 - 2 * v)
+        let pole : Json = {
+          "point": {
+            "x": 10.0 * (u + r * du),
+            "y": 8.0 * (v + r),
+            "z": if upper {
+              z + r * dz + (if j == 1 { bump } else { 0.0 })
+            } else {
+              0.0
+            },
+          },
+          "weight": 1,
+        }
+        pole
+      })
+    }
+    for i in 1..<stations.length() {
+      let (p, h) = stations[i - 1]
+      let (q, k) = stations[i]
+      let a = rail(p, h, false, 0)
+      let b = rail(q, k, false, 0)
+      let c = rail(p, h, true, 0)
+      let e = rail(q, k, true, 0)
+      let id = i.to_string() + "-" + t.to_string()
+      add("base" + id, [a, b], false)
+      let top = [c]
+      if changed && i == 1 && t == 1 {
+        top.push(rail(q / 3, k / 3, true, 0.02))
+        top.push(rail(2 * q / 3, 2 * k / 3, true, 0))
+      }
+      top.push(e)
+      add("roof" + id, top, true)
+      for j in [0, 3] {
+        if (j == 0 && lo != 0) || (j == 3 && hi != 1) {
+          continue
+        }
+        add(
+          (if j == 0 { "front" } else { "back" }) + id,
+          [[a[j], c[j]], [b[j], e[j]]],
+          j == 0,
+        )
+      }
+      if i == 1 {
+        add("west" + id, Array::makei(4, j => [a[j], c[j]]), false)
+      }
+      if i == stations.length() - 1 {
+        add("east" + id, Array::makei(4, j => [b[j], e[j]]), true)
+      }
+    }
+  }
+  {
+    "schema": "vectie.moonmold.native-scene.v3",
+    "units": "mm",
+    "coordinate_frame": "z-up-right-handed",
+    "objects": [
+      {
+        "id": "part0",
+        "material": "unspecified",
+        "rgb": 7972269,
+        "presentation_only": false,
+        "shape": [
+          "Feature",
+          "cover",
+          ["Freeform", ["Sewn", if reverse { faces.rev() } else { faces }]],
+        ],
+      },
+    ],
+    "views": [
+      {
+        "name": "iso",
+        "width": 960,
+        "height": 720,
+        "eye": { "x": 1, "y": -1, "z": 1 },
+        "up": { "x": 0, "y": 0, "z": 1 },
+        "hide": [],
+      },
+    ],
+  }
+}
+
+///|
+// The dividers meet where 0.68(v-0.5)^2 = 0.59-p. Split there and
+// at both cross cuts. Every open interval on each band supplies
+// exactly one owner pair per skin. Include both end walls separately.
+fn owners(
+  src : String,
+  dst : String,
+  grid : Bool,
+  p : Double,
+) -> Array[(String, String)] {
+  let stops = if grid { [0.0, 0.31, 0.67, 1] } else { [0.0, 1] }
+  if p <= 0.59 {
+    let delta = ((0.59 - p) / 0.68).sqrt()
+    stops.push(0.5 - delta)
+    if delta > 0 {
+      stops.push(0.5 + delta)
+    }
+    stops.sort()
+  }
+  let stations = [0.0, 1.0]
+  for i in 1..<stops.length() {
+    stations.push((stops[i - 1] + stops[i]) / 2)
+  }
+  let pairs = []
+  for v in stations {
+    let a = 0.42 + 0.48 * v * (1 - v)
+    let b = p - 0.2 * v * (1 - v)
+    fn label(side : String, design : String, u : Double) {
+      let x = if design == "whole" ||
+        u < (if design == "first" { a } else { b }) {
+        "1"
+      } else {
+        "2"
+      }
+      let y = if !grid ||
+        design == "whole" ||
+        v < (if design == "first" { 0.31 } else { 0.67 }) {
+        "1"
+      } else {
+        "2"
+      }
+      "cover/" + side + x + "-" + y
+    }
+    fn record(side : String, u : Double) {
+      let pair = (label(side, src, u), label(side, dst, u))
+      if !pairs.contains(pair) {
+        pairs.push(pair)
+      }
+    }
+    if v > 0 && v < 1 {
+      record("west", 0)
+      record("east", 1)
+    }
+    for u in [0.1, (a + b) / 2, 0.9] {
+      if v == 0 {
+        record("front", u)
+      } else if v == 1 {
+        record("back", u)
+      } else {
+        record("base", u)
+        record("roof", u)
+      }
+    }
+  }
+  pairs
+}
+
+///|
+async fn main {
+  let (exe, dir, grid) = match @env.args() {
+    [_, exe, dir] => (exe, dir, false)
+    [_, exe, dir, "--grid"] => (exe, dir, true)
+    _ => fail("verify_sheet_divisions NATIVE_CAD NEW_DIRECTORY [--grid]")
+  }
+  guard !@fs.exists(dir) else { fail("Choose a new result directory") }
+  @fs.mkdir(dir)
+  async fn run(args : Array[String]) -> Unit {
+    guard @process.run(exe, args) == 0 else { fail(args.join(" ")) }
+  }
+  async fn emit(base : String, shape : Json) -> Unit {
+    @fs.write_file(base + ".json", shape.stringify())
+    run(["exchange", base + ".json", base])
+  }
+  for i in 0..<12 {
+    let d = if i < 9 { (9.0 + 1.5 * i.to_double()) / 10 } else { 1.5 }
+    let p = match i {
+      9 => 0.5899
+      10 => 0.59
+      11 => 0.5901
+      _ => 0.5
+    }
+    let prefix = dir + "/" + i.to_string()
+    let cases = [
+      ("whole", None),
+      ("first", Some((0.42, 0.48))),
+      ("second", Some((p, -0.2))),
+    ]
+    for (name, seam) in cases {
+      let path = prefix + "-" + name
+      emit(path, cover(d, seam, name == "second", false, grid))
+      let m = d + 0.35
+      let horizontal = (d / 2 + 13.0 / 60) / m
+      let vertical = (d * d + 0.7 * d + 1.0 / 9 + 0.062) / (2.0 * m)
+      guard @json.parse(@fs.read_file(path + "/exchange.json").text())
+        is {
+          "objects": [
+            {
+              "volume_mm3": Number(vol, ..),
+              "properties": {
+                "centroid_mm": {
+                  "x": Number(x, ..),
+                  "y": Number(y, ..),
+                  "z": Number(z, ..),
+                  ..
+                },
+                ..
+              },
+              ..
+            },
+          ],
+          ..
+        } &&
+        (vol - 80.0 * m).abs() < 1.0e-8 &&
+        (x - 10.0 * horizontal).abs() < 1.0e-9 &&
+        (y - 8.0 * horizontal).abs() < 1.0e-9 &&
+        (z - vertical).abs() < 1.0e-9 else {
+        fail("Unexpected volume or centroid in " + path)
+      }
+    }
+    for (dst, _) in cases {
+      // Calibrate the STEP writer's numbering from a self-comparison.
+      let names : Map[Int32, String] = Map([])
+      for src in [dst] + cases.map(pair => pair.0).filter(name => name != dst) {
+        let report = prefix + "-" + src + "-" + dst + ".map"
+        run([
+          "recover-sheet",
+          prefix + "-" + src + ".json",
+          prefix + "-" + dst + "/model.step",
+          report,
+        ])
+        let expected = owners(src, dst, grid, p)
+        guard @json.parse(@fs.read_file(report).text())
+          is { "faces": Array(rows), .. } &&
+          rows.length() == expected.length() else {
+          fail("Incorrect face count in " + report)
+        }
+        for row in rows {
+          guard row
+            is { "step_face": Number(id, ..), "sources": [String(a)], .. } else {
+            fail("Missing owner")
+          }
+          let k = id.to_int()
+          if src == dst {
+            guard !names.contains(k) else { fail("Duplicate STEP index") }
+            names[k] = a
+          }
+          guard names.get(k) is Some(b) &&
+            expected.search_by(x => x == (a, b)) is Some(j) else {
+            fail("Wrong owner in " + report + " " + row.stringify())
+          }
+          ignore(expected.remove(j))
+        }
+      }
+    }
+  }
+  emit(dir + "/changed", cover(1.5, Some((0.42, 0.48)), false, true, grid))
+  for src in ["whole", "first", "second"] {
+    let report = dir + "/rejected-" + src + ".map"
+    let (code, reason) = @process.collect_output_merged(exe, [
+      "recover-sheet",
+      dir + "/4-" + src + ".json",
+      dir + "/changed/model.step",
+      report,
+    ])
+    guard code != 0 &&
+      !@fs.exists(report) &&
+      reason.text().contains("Repair unmatched or ambiguous sheet faces") else {
+      fail("Expected a repair request for " + src)
+    }
+  }
+  println(
+    "Checked 36 solids, 72 mappings, 36 self-matches and 3 changed interiors",
+  )
+}

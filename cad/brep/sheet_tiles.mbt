@@ -138,7 +138,7 @@ fn sheet_grid(
     Some(pairs) => pairs
     None => {
       guard compare(true) is Some(pairs) else {
-        fail("Unmatched sheet support")
+        return curved_partitions(before, after, left, right)
       }
       pairs
     }

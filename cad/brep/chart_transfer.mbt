@@ -129,6 +129,13 @@ fn chart_candidate(
   let map = @nurbs.surface(basis, basis, cols).transpose()
   // Interpolation in homogeneous coordinates can round 1 away from
   // the side. The fit below must use the actual pinned coefficients.
+  fn snap(t : Double) -> Double {
+    if t >= -1.0e-11 && t <= 1 + 1.0e-11 {
+      t.max(0).min(1)
+    } else {
+      t
+    }
+  }
   for i, row in map.net {
     for j, p in row {
       let x = if lo_u && i == 0 {
@@ -136,14 +143,14 @@ fn chart_candidate(
       } else if hi_u && i == degree {
         1.0
       } else {
-        p.point.x
+        snap(p.point.x)
       }
       let y = if lo_v && j == 0 {
         0.0
       } else if hi_v && j == degree {
         1.0
       } else {
-        p.point.y
+        snap(p.point.y)
       }
       row[j] = { ..p, point: v(x, y, 0), }
     }
@@ -152,15 +159,16 @@ fn chart_candidate(
 }
 
 ///|
-// Use the same homogeneous seam on its two sides. The exterior runs
-// once around the square. Positive Jacobians in all cells then give
-// degree one everywhere inside, with internal edges cancelling.
+// Use the same homogeneous seam on its two sides. For a whole chart
+// the pinned exterior and positive Jacobians give degree one inside.
+// For partial charts the caller checks the combined directed rim.
 fn chart_grid(
   a : @nurbs.Surface,
   b : @nurbs.Surface,
   degree : Int32,
   weighted : Bool,
   tolerance : Double,
+  whole : Bool,
 ) -> Bool raise {
   let us = a.u.breaks()
   let vs = a.v.breaks()
@@ -179,10 +187,10 @@ fn chart_grid(
         b,
         degree,
         weighted,
-        lo_u=i == 1,
-        hi_u=i == us.length() - 1,
-        lo_v=j == 1,
-        hi_v=j == vs.length() - 1,
+        lo_u=whole && i == 1,
+        hi_u=whole && i == us.length() - 1,
+        lo_v=whole && j == 1,
+        hi_v=whole && j == vs.length() - 1,
       )
       if i > 1 {
         map.net[0] = previous[j - 1]
@@ -226,20 +234,23 @@ fn transferred_cell(
   a : @nurbs.Surface,
   b : @nurbs.Surface,
   tolerance : Double,
+  whole~ : Bool = true,
 ) -> Bool {
   guard b.net.length() == b.u.degree + 1 && b.net[0].length() == b.v.degree + 1 else {
     return false
   }
   for x in [0.0, 1] {
     for y in [0.0, 1] {
-      if !near(a.at(x, y).point, b.at(x, y).point) {
+      let p = a.at(x, y).point
+      let (r, s) = if whole { (x, y) } else { b.project(p) }
+      if !near(p, b.at(r, s).point) {
         return false
       }
     }
   }
   let power = b.u.degree + b.v.degree
   let rational = a.net.any(row => row.any(p => p.weight != a.net[0][0].weight))
-  for degree in [2, 3] {
+  for degree in (if whole { [2, 3] } else { [1, 2, 3] }) {
     for weighted in [false, true] {
       if weighted &&
         (
@@ -249,12 +260,50 @@ fn transferred_cell(
         ) {
         continue
       }
-      if (chart_grid(a, b, degree, weighted, tolerance) catch { _ => false }) {
+      if (chart_grid(a, b, degree, weighted, tolerance, whole) catch {
+          _ => false
+        }) {
         return true
       }
     }
   }
   false
+}
+
+///|
+// Local unit intervals scale one-sided speeds by the original
+// widths. This only proposes a domain for the full surface check.
+fn chart_widths(paths : Array[@nurbs.Curve]) -> Array[Double] raise {
+  let widths = [0.0]
+  let mut h = 1.0
+  let mut prior = 0.0
+  for i, path in paths {
+    if i > 0 {
+      let tangent = path.at(0).tangent.length()
+      guard prior > 0 && tangent > 0 else { fail("Stationary chart rim") }
+      h *= tangent / prior
+    }
+    prior = path.at(1).tangent.length()
+    widths.push(widths[i] + h)
+  }
+  let total = widths[widths.length() - 1]
+  guard total > 0 && total.is_finite() else { fail("Unresolved chart width") }
+  widths.map(t => t / total)
+}
+
+///|
+// Extrapolate the widest piece to reduce roundoff. The returned
+// index names its upper station.
+fn chart_span(ts : Array[Double]) -> (Int32, Double, Double) {
+  let mut k = 1
+  for i in 2..<ts.length() {
+    if ts[i] - ts[i - 1] > ts[k] - ts[k - 1] {
+      k = i
+    }
+  }
+  let start = ts[k - 1]
+  let length = ts[k] - start
+  (k, -start / length, (1 - start) / length)
 }
 
 ///|
@@ -271,40 +320,15 @@ fn chart_continuation(
   let knots = s.v.breaks()
   let basis = @nurbs.bezier(s.v.degree)
   let ts = if retime {
-    // A full-multiplicity knot may have moved. For a smooth original,
-    // the ratio of one-sided speeds in local unit intervals is exactly
-    // the ratio of their original widths. This only proposes a domain.
     let pieces = s.iso(0).spans(0, 1)
-    let widths = [0.0]
-    let mut h = 1.0
-    let mut prior = 0.0
-    for i, piece in pieces {
-      let path = @nurbs.curve(basis, piece.2)
-      if i > 0 {
-        let tangent = path.at(0).tangent.length()
-        guard prior > 0 && tangent > 0 else { fail("Stationary chart rim") }
-        h *= tangent / prior
-      }
-      prior = path.at(1).tangent.length()
-      widths.push(widths[i] + h)
-    }
-    let total = widths[widths.length() - 1]
-    guard total > 0 && total.is_finite() else { fail("Unresolved chart width") }
-    widths.map(t => t / total)
+    chart_widths(pieces.map(piece => @nurbs.curve(basis, piece.2)))
   } else {
     knots
   }
-  let mut k = 1
-  for i in 2..<ts.length() {
-    if ts[i] - ts[i - 1] > ts[k] - ts[k - 1] {
-      k = i
-    }
-  }
-  let start = ts[k - 1]
-  let length = ts[k] - start
+  let (k, lo, hi) = chart_span(ts)
   let rows = s.net.map(row => {
     let span = @nurbs.curve(s.v, row).spans(knots[k - 1], knots[k])[0].2
-    @nurbs.curve(basis, span).spans(-start / length, (1 - start) / length)[0].2
+    @nurbs.curve(basis, span).spans(lo, hi)[0].2
   })
   @nurbs.surface(s.u, basis, rows)
 }
