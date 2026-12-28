@@ -208,7 +208,7 @@ fn Pair::plane_profiles(
   let field = SectionField::new(net, pair.b.patch.surface, common=true)
   orient(pair.clip_traces(field, None)) catch {
     err => {
-      guard pair.grid_section(net) is Some(lines) else { raise err }
+      guard pair.singular_section(net) is Some(lines) else { raise err }
       lines.filter(c => !shared(c))
     }
   }

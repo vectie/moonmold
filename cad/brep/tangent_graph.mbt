@@ -79,27 +79,9 @@ fn SectionField::tangent_graph(field : SectionField) -> Array[Curve]? raise {
         complete = false
         break
       }
-      let graph = Curve::Rational(path, 0, 1)
-      let y = v(0, 1, 0)
-      let stops = [0.0, 1.0]
-      for t in [0.0, 1] {
-        stops.append(graph.pierce(Plane(y.scale(t), y)))
-      }
-      stops.sort()
-      for k in 1..<stops.length() {
-        let start = stops[k - 1]
-        let end = stops[k]
-        if end - start <= 1.0e-12 {
-          continue
-        }
-        let z = graph.at((start + end) / 2).y
-        if z <= 0 || z >= 1 {
-          continue
-        }
-        let uv = subcurve_uv(path, start, end)
-        lines.push(
-          Curve::Rational(lift_trim(base.trim(lo, hi, 0, 1), uv), 0, 1),
-        )
+      let support = base.trim(lo, hi, 0, 1)
+      for uv in clip_v_domain(path) {
+        lines.push(Curve::Rational(lift_trim(support, uv), 0, 1))
       }
     }
     if complete && !lines.is_empty() {
@@ -107,4 +89,30 @@ fn SectionField::tangent_graph(field : SectionField) -> Array[Curve]? raise {
     }
   }
   None
+}
+
+///|
+// The path already lies in the U interval. Split at both V walls
+// before lifting, keeping only open spans inside the support.
+fn clip_v_domain(path : @nurbs.Curve) -> Array[@nurbs.Curve] raise {
+  let graph = Curve::Rational(path, 0, 1)
+  let y = v(0, 1, 0)
+  let stops = [0.0, 1.0]
+  for t in [0.0, 1] {
+    stops.append(graph.pierce(Plane(y.scale(t), y)))
+  }
+  stops.sort()
+  let paths = []
+  for i in 1..<stops.length() {
+    let a = stops[i - 1]
+    let b = stops[i]
+    if b - a <= 1.0e-12 {
+      continue
+    }
+    let t = graph.at((a + b) / 2).y
+    if t > 0 && t < 1 {
+      paths.push(subcurve_uv(path, a, b))
+    }
+  }
+  paths
 }

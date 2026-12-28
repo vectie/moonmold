@@ -73,10 +73,36 @@ fn sign_grid(
 }
 
 ///|
+fn Pair::clip_separator(
+  pair : Pair,
+  curves : Array[Curve],
+  c : Curve,
+  forward : Bool,
+) -> Unit raise {
+  let stops = []
+  for p in pair.events {
+    if c.parameter(p) is Some(t) {
+      stops.push(t)
+    }
+  }
+  for piece in c.pieces(stops) {
+    if pair.within(piece.at(0.5)) {
+      guard pair.within(piece.at(0)) && pair.within(piece.at(1)) else {
+        fail("Unresolved section trim")
+      }
+      curves.push(if forward { piece } else { piece.reverse() })
+    }
+  }
+}
+
+///|
 // An odd-order zero separates two signs even when the gradient
 // vanishes. An even-order touch adds no material boundary. Orient
 // the retained isocurves with material on the left before clipping.
-fn Pair::grid_section(pair : Pair, net : @nurbs.Surface) -> Array[Curve]? raise {
+fn Pair::singular_section(
+  pair : Pair,
+  net : @nurbs.Surface,
+) -> Array[Curve]? raise {
   guard pair.b.patch.surface is Plane(o, n) else { return None }
   // Keep the original weights so the zero tests are in model units
   // even when every weight is rescaled by the same factor.
@@ -87,33 +113,41 @@ fn Pair::grid_section(pair : Pair, net : @nurbs.Surface) -> Array[Curve]? raise 
       row.map(p => { ..p, point: v(0, 0, p.point.sub(o).dot(n)), })
     }),
   )
-  guard sign_grid(s) is Some((us, vs, signs)) else { return None }
-  let curves = []
-  fn emit(c : Curve, forward : Bool) -> Unit raise {
-    let stops = []
-    for p in pair.events {
-      if c.parameter(p) is Some(t) {
-        stops.push(t)
-      }
-    }
-    for piece in c.pieces(stops) {
-      if pair.within(piece.at(0.5)) {
-        guard pair.within(piece.at(0)) && pair.within(piece.at(1)) else {
-          fail("Unresolved isocurve trim")
+  guard sign_grid(s) is Some((us, vs, signs)) else {
+    for flip in [false, true] {
+      let gap = if flip { s.transpose() } else { s }
+      if cusp_path(gap) is Some((uv, forward)) {
+        let support = if flip { net.transpose() } else { net }
+        // Keep the stationary point inside one directed edge.
+        let curves = []
+        for path in clip_v_domain(uv) {
+          let space = lift_trim(support, path)
+          pair.clip_separator(
+            curves,
+            Rational(space, 0, 1),
+            (forward != flip) == pair.a.patch.positive,
+          )
         }
-        curves.push(if forward { piece } else { piece.reverse() })
+        return Some(curves)
       }
     }
+    return None
   }
+  let curves = []
   let positive = pair.a.patch.positive
   let transposed = net.transpose()
   for i, row in signs {
     for j, above in row {
       if i > 0 && above != signs[i - 1][j] {
-        emit(Rational(net.iso(us[i]), vs[j], vs[j + 1]), positive != above)
+        pair.clip_separator(
+          curves,
+          Rational(net.iso(us[i]), vs[j], vs[j + 1]),
+          positive != above,
+        )
       }
       if j > 0 && above != row[j - 1] {
-        emit(
+        pair.clip_separator(
+          curves,
           Rational(transposed.iso(vs[j]), us[i], us[i + 1]),
           positive == above,
         )

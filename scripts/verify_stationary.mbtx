@@ -256,4 +256,103 @@ async fn main {
       fail("Wrong shifted section at " + path)
     }
   }
+
+  let pointed = @json.parse(
+    @fs.read_text("fixtures/kernel/cusp-cut.drawings.json"),
+  )
+  guard pointed
+    is {
+      "scene": {
+        "objects": [
+          {
+            "shape": ["Feature", _, ["SplinePad", { "net": Array(rows), .. }]],
+            ..
+          },
+          _,
+        ],
+        ..
+      },
+      "section_normal": Object(axis),
+      ..
+    } &&
+    pointed is Object(fields) else {
+    fail("Expected cusp plan")
+  }
+  // In the 10 x 8 rectangle the two arms extend sqrt(k x³)
+  // either side of the tip. Cap each arm at its nearest side wall.
+  for a in [0.27, 0.5, 0.68] {
+    for b in [0.35, 0.6] {
+      for k in [-1.75, 1.75] {
+        let span = if k > 0 { 1.0 - a } else { a }
+        fn strip(cap : Double) {
+          let t = span.min(@math.pow(cap * cap / k.abs(), 1.0 / 3))
+          0.4 * t * (k.abs() * t * t * t).sqrt() + (span - t) * cap
+        }
+        let target = 80.0 * (strip(b) + strip(1.0 - b))
+        let cube = factors(a)
+        let square = [b * b, b * (b - 1), (1.0 - b) * (1.0 - b)]
+        for i, column in rows {
+          guard column is Array(row) else { fail("Missing row") }
+          for j, p in row {
+            guard p is { "point": Object(point), .. } else {
+              fail("Missing pole")
+            }
+            point["z"] = Json(2.0 + k * cube[i] - square[j])
+          }
+        }
+        for sign in [1, -1] {
+          id += 1
+          let path = dir + "/" + id.to_string()
+          axis["z"] = Json(sign)
+          fields["section_offset_mm"] = Json(2 * sign)
+          @fs.write_text(path + ".json", pointed.stringify())
+          ignore(
+            @process.run(bin + "/moonmold-native-cad", [
+              "drawings",
+              path + ".json",
+              path,
+            ]),
+          )
+          guard @json.parse(@fs.read_text(path + "/drawings.json"))
+            is {
+              "construction_release": false,
+              "visibility": { "sampled_views": 0, .. },
+              "sections": { "sampled_parts": 0, .. },
+              "parts": [
+                {
+                  "section": {
+                    "area_mm2": Number(area, ..),
+                    "loops": [{ "edges": Array(edges), .. }],
+                    ..
+                  },
+                  ..
+                },
+                { "section": { "intersects": false, .. }, .. },
+              ],
+              ..
+            } &&
+            edges
+            .filter(e => {
+              e is { "curve": ["Rational", ..], "sources": ["cusp/top"], .. }
+            })
+            .length() ==
+            1 else {
+            fail("Missing cusp at " + path)
+          }
+          let diff = (area - target).abs()
+          let report : Json = {
+            "tip_u": a,
+            "tip_v": b,
+            "k": k,
+            "normal_z": sign,
+            "expected_mm2": target,
+            "area_mm2": area,
+            "difference_mm2": diff,
+          }
+          println(report.stringify())
+          guard diff < 1.0e-8 else { fail("Wrong cusp area at " + path) }
+        }
+      }
+    }
+  }
 }

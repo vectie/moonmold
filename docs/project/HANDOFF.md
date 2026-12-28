@@ -2,6 +2,13 @@
 
 ## Native runtime
 
+- [A cusp](FREEFORM_TO_DELIVERY.md#cut-through-a-cusp) has zero
+  speed at its tip. Preserve it inside one edge and obtain orientation
+  from the signed equation. The control polygon can leave the UV box
+  while the actual path stays inside. Clip using curve extrema and
+  wall crossings. The flare fixture varies the quadratic coefficient
+  and still exercises strict failure and per-part sampled recovery.
+
 - [Stationary sections](FREEFORM_TO_DELIVERY.md#follow-a-stationary-line)
   can enclose area with parallel surface normals. Check the signed
   gap on each side. In a view, use the projected Jacobian instead.
@@ -21,8 +28,7 @@
   blind floor or the base of a boss. Classify the whole edge and
   compare both face uses. At an isolated saddle, fix all successors
   before walking loops. Stopping on the first return to the start
-  point can join opposite material sectors. Keep the cusp
-  example for strict failure and per-part sampled recovery.
+  point can join opposite material sectors.
 
 - [Boundary sections](FREEFORM_TO_DELIVERY.md#section-a-trimmed-solid)
   use signed areas about the positive cutting normal. Paper Y is

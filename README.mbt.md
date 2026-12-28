@@ -97,6 +97,10 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
     Raise the section from 2 to 2.125 mm. Two touching rectangles
     separate and their straight inner edges become curves.
 
+15. [Cut through a cusp](fixtures/kernel/cusp-cut.drawings.json).
+    On sheet 2, raise the plane from 2 to 2.1 mm. The tip rounds
+    and the panel area falls from 13.064 to 7.199 mm².
+
 Start on a specific model or compile a fresh output directory directly.
 
 ```sh

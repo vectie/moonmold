@@ -309,3 +309,94 @@ test "a bore interrupts a stationary boundary at the two chord ends" {
     close(ys[2], 4 + 3.0.sqrt() / 2)
   }
 }
+
+///|
+// Start from power coefficients independently of the cusp recognizer.
+// The height uses (u-h)^3 and a tilted centre line in v.
+fn pointed_roof(
+  h : Double,
+  k : Double,
+  slope : Double,
+  sign : Double,
+) -> @nurbs.Surface raise {
+  let u = Poly([-h, 1])
+  let y = Poly([0.5]).plus(u.scale(slope))
+  let low = u.square().times(u).scale(k).plus(y.square().scale(-1))
+  let mid = y.scale(2).0 + [0.0, 0]
+  let rows = Net::from_power(Poly(low.0 + mid + [-1.0, 0, 0, 0]), 4).transpose()
+  @nurbs.surface(
+    @nurbs.bezier(3),
+    @nurbs.bezier(2),
+    rows.0.mapi((i, row) => {
+      row.mapi((j, z) => {
+        point: v(10 * i.to_double() / 3, 4 * j.to_double(), 5 + sign * z),
+        weight: 3,
+      })
+    }),
+  )
+}
+
+///|
+test "a pointed section keeps a single return through the tip in both directions" {
+  for (h, k) in [(0.3, 0.25), (0.7, -0.25)] {
+    let length = if k > 0 { 1.0 - h } else { h }
+    let area = 64.0 * length * (k.abs() * length * length * length).sqrt()
+    for sign in [1.0, -1] {
+      let net = pointed_roof(h, k, 0.125, sign)
+      let t = net
+        .transpose()
+        .refine(along_u=true, knot=0.42)
+        .refine(along_u=false, knot=h)
+      let swapped = @nurbs.surface(
+        t.u,
+        t.v,
+        t.net.map(row => {
+          row.map(p => { ..p, point: v(p.point.y, p.point.x, p.point.z), })
+        }),
+      )
+      for s in [net, swapped] {
+        let f = @solid.rx(29)
+          .then(@solid.ry(-17))
+          .then(@solid.translation(v(-8, 7, 19)))
+        let body = spline_pad("roof", s).transform(f).body()
+        for dir in [1.0, -1] {
+          let loops = body.section(
+            f.z.scale(dir),
+            dir * (f.origin.dot(f.z) + 5),
+          )
+          assert_eq(loops.length(), 1)
+          close(cut_area(loops), if sign > 0 { area } else { 80.0 - area })
+          assert_eq(
+            loops[0].edges.filter(e => e.sources.contains("roof/top")).length(),
+            1,
+          )
+        }
+      }
+    }
+  }
+}
+
+///|
+test "a wide cusp exits both side walls and bounds a hatch through its centre" {
+  let b = spline_pad("wide", pointed_roof(0.5, 4, 0, 1)).body()
+  let loops = b.section(v(0, 0, 1), 5)
+  let end = @math.pow(1.0 / 16, 1.0 / 3)
+  close(cut_area(loops), 40 - 48 * end)
+  let hits = loops[0].crossings(v(0, 1, 0), 4).map(p => p.x)
+  hits.sort()
+  assert_eq(hits.length(), 2)
+  close(hits[0], 5)
+  close(hits[1], 10)
+}
+
+///|
+test "matching end rows cannot certify an interior perturbation" {
+  let s = pointed_roof(0.5, 1, 0, 1)
+  let gap = s.net.mapi((i, row) => {
+    row.mapi((j, p) => {
+      let delta = if i == 1 && j == 1 { 1.0e-7 } else { 0.0 }
+      { ..p, point: v(0, 0, p.point.z - 5 + delta), }
+    })
+  })
+  assert_true(cusp_path(@nurbs.surface(s.u, s.v, gap)) is None)
+}

@@ -371,7 +371,7 @@ stated geometry and operation.
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
-| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle) and [follow a stationary line](#follow-a-stationary-line). | Resolve curved stationary loci, cusps and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Full geometric tolerancing remains open. |
+| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). | Resolve curved stationary loci, varying-coefficient cusps and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Full geometric tolerancing remains open. |
 
 ## Priorities after the v37 pass
 
@@ -5635,11 +5635,42 @@ midpoint samples were below 1.1 × 10⁻⁸ mm² in these cases.
 
 The workbench downloads at 2 and 2.125 mm replayed byte for byte,
 including the report and all sheets. Undo restored the first archive.
-The [cusp](../../fixtures/kernel/cusp-cut.drawings.json) at 2 mm
-still requires an explicit choice. Its boundary turns along a
-non-isoparametric branch. Strict preview preserves the applied set.
-Automatic lists the sampled panel and keeps the rail's resolved
-miss. Raising the plane to 2.1 mm restores both boundary results.
+
+### Cut through a cusp
+
+On the [pointed roof](../../fixtures/kernel/cusp-cut.drawings.json)
+the gap above 2 mm is ½(2u − 1)³ − ¾(2v − 1)². The tangent vanishes
+at the tip. Both sides return to the same end wall. The area of the
+material is 16√(2/3) mm². Keep the plane fixed to recover this shape.
+
+1. **Recover the equation.** For each axis order try the
+   [homogeneous form](../../cad/brep/section_cusp.mbt)
+   A[(v − f(u))² − k(u − h)³] with constant A and affine f.
+   The end rows propose a centre line and a tip. Verify every
+   coefficient against the local knots, including internal spans.
+   A changed interior coefficient can preserve both end rows.
+2. **Keep the return intact.** Let d point from h to the end wall
+   on the side where k(u − h)³ is positive. Set u = h + dt² and
+   v = f(u) + √(kd³)t³ for −1 ≤ t ≤ 1. The sign of Ad determines
+   direction in the chart before accounting for face orientation
+   and exchanged axes. Clip at the V walls, lift onto the source
+   surface and clip to the original face wires. A single rational
+   edge traverses the tip without a zero-speed junction.
+3. **Measure each arm.** Run the same
+   [stationary checks](../../scripts/verify_stationary.mbtx) as above.
+   The last 24 plans move the tip to three horizontal and two vertical
+   positions, open left or right and reverse the plane normal. Integrate
+   each half width √(|k|x³) up to its own side wall and add the capped
+   remainder. Maximum difference was below 3 × 10⁻¹⁴ mm² on these plans.
+   Each retained the source edge, ten boundary views and the rail miss.
+4. **Edit and recover.** Raise the offset from 2 to 2.1 mm on sheet 2.
+   The tip rounds and the panel area falls from 13.064 to 7.199 mm².
+   Both downloads replayed byte for byte. Undo restored the original ZIP.
+   The [varying coefficient](../../fixtures/kernel/flare-cut.drawings.json)
+   multiplies the squared term by 1 + ½(2u − 1). At 2 mm strict preview
+   rejects this unresolved case. Automatic identifies the sampled panel
+   and keeps the rail miss. The original download stays at 0.5 mm.
+   Moving to 2.1 mm restores both boundary results (panel 6.041 mm²).
 
 ### First contact inside a hollow handle
 

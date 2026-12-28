@@ -1215,7 +1215,12 @@ async fn main {
     fail("Wrong material sector at saddle")
   }
   println("blind floor and saddle sectors passed")
-  for (name, count) in [("tangent", 1), ("cross", 2)] {
+  for
+    (name, count, expected) in [
+      ("tangent", 1, 40.0),
+      ("cross", 2, 20),
+      ("cusp", 1, 16.0 * (2.0 / 3).sqrt()),
+    ] {
     let path = dir + "/" + name + "-cut"
     run("moonmold-native-cad", [
       "drawings",
@@ -1236,7 +1241,7 @@ async fn main {
       rings.length() == count &&
       rings.all(w => {
         w is { "signed_area_mm2": Number(area, ..), "edges": Array(edges), .. } &&
-        (area - 40.0 / count.to_double()).abs() < 1.0e-8 &&
+        (area - expected).abs() < 1.0e-8 &&
         edges.filter(e => e is { "curve": ["Rational", ..], .. }).length() ==
         count
       }) else {

@@ -543,7 +543,15 @@ shrink to two separate areas with curved boundaries, 5.664 mm²
 in total. Apply to download that revision. Undo restores both
 rectangles and the original set.
 
-For a failure case, open the [cusp](../../fixtures/kernel/cusp-cut.drawings.json).
+### Cut through a pointed section
+
+Open the [cusp](../../fixtures/kernel/cusp-cut.drawings.json) and
+choose sheet 2. At 2 mm the two curved sides meet at a sharp tip.
+The area reads 13.064 mm². Set revision B and offset 2.1 mm.
+Preview the rounded end and check the new area of 7.199 mm².
+Apply to download B or undo after applying to restore A.
+
+For a failure case, open the [flared roof](../../fixtures/kernel/flare-cut.drawings.json).
 Keep **Boundary only** and preview 2 mm. The applied plan remains
 available when this cut fails. Choose **Automatic** to see the
 sampled panel or move to 2.1 mm for a regular boundary cut.
