@@ -158,6 +158,12 @@ fn Body::sleeve(
     nets.push(s)
   }
   let offsets = @nurbs.parallel_strips(nets, d, tol)
+  // Distance to the parent cannot distinguish a positive gap from
+  // two opposite offsets touching at the same distance. Check the
+  // entire fitted ring, including pairs from different axial spans.
+  let prefix = id + (if d > 0 { "/inner/" } else { "/outer/" })
+  let owners = walls.map(p => p.sources.map(k => prefix + k))
+  check_surface_cells(offsets, false, true, [], owners~)
   let out = []
   for i, p in walls {
     check_gap(nets, offsets[i], d, tol)
@@ -165,10 +171,7 @@ fn Body::sleeve(
     let source = spline_wire(a)
     let moved = spline_wire(c)
     out.push(skin(a, source, d < 0, p.sources))
-    let names = p.sources.map(k => {
-      id + (if d > 0 { "/inner/" } else { "/outer/" }) + k
-    })
-    out.push(skin(c, moved, d > 0, names))
+    out.push(skin(c, moved, d > 0, owners[i]))
     for u in [0.0, 1] {
       let end = @nurbs.ruled(a.iso(u), c.iso(u)).transpose()
       let side = if u == 0 { "/start/" } else { "/end/" }

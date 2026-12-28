@@ -239,7 +239,15 @@ fn check_surface_cells(
   swept : Bool,
   closed : Bool,
   caps : Array[EndPlane],
+  owners~ : Array[Array[String]] = [],
 ) -> Unit raise {
+  fn label(i : Int32) -> String {
+    if i < owners.length() && !owners[i].is_empty() {
+      owners[i].join(", ")
+    } else {
+      (i + 1).to_string()
+    }
+  }
   let end = walls.length().to_double()
   let mut remaining = 32768
   fn clear(a : WallCell, b : WallCell, depth : Int32) -> Bool raise {
@@ -347,8 +355,9 @@ fn check_surface_cells(
         )
         guard regular(cell, 0) else {
           fail(
-            "Wall clearance unresolved on profile edge " +
-            (j + 1).to_string() +
+            "Wall clearance unresolved on " +
+            (if owners.is_empty() { "profile edge " } else { "" }) +
+            label(j) +
             ". Check section alignment and curve handles",
           )
         }
@@ -366,11 +375,16 @@ fn check_surface_cells(
         for (index, other) in previous {
           guard clear(other, cell, 0) else {
             fail(
-              "Wall clearance unresolved between profile edges " +
-              (index + 1).to_string() +
+              "Wall clearance unresolved between " +
+              (if owners.is_empty() { "profile edges " } else { "" }) +
+              label(index) +
               " and " +
-              (j + 1).to_string() +
-              ". Move the sections or adjust the guides",
+              label(j) +
+              (if owners.is_empty() {
+                ". Move the sections or adjust the guides"
+              } else {
+                ". Reduce the wall thickness or adjust the guides"
+              }),
             )
           }
         }

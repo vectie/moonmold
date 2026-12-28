@@ -115,3 +115,74 @@ test "parallel sleeve reuses two named ends and preserves the bore on edit" {
     old = Some(live)
   }
 }
+
+///|
+// Each half of the top is a cubic with a horizontal tangent at
+// the recess. The bottom stays at y=-8. At z=50 the facing normals
+// meet at half the gap, away from the radius-eight end arcs.
+test "guided sleeve detects first contact and recomputes after moving the guide" {
+  fn section(z : Double, y : Double) -> Array[@nurbs.Curve] raise {
+    let arcs = oval_section(z, 8)
+    fn side(i : Int32, x : Double) -> @nurbs.Curve raise {
+      let c = arcs[i]
+      @nurbs.curve(
+        c.basis,
+        c.poles.map(p => { ..p, point: p.point.add(v(x, 0, 0)), }),
+      )
+    }
+    fn top(x : Double) -> @nurbs.Curve raise {
+      let points = [v(x, 8, z), v(2 * x / 3, 8, z), v(x / 3, y, z), v(0, y, z)]
+      let row = if x < 0 { points.rev() } else { points }
+      @nurbs.curve(@nurbs.bezier(3), row.map(point => { point, weight: 1, }))
+    }
+    [
+      side(3, 20),
+      side(0, 20),
+      top(20),
+      top(-20),
+      side(1, -20),
+      side(2, -20),
+      sheet_line(v(-20, -8, z), v(20, -8, z)),
+    ]
+  }
+  fn handle(y : Double, d : Double) -> Form raise {
+    let ts = [0.0, 0.5, 1]
+    let rows = [section(0, 8), section(50, y), section(100, 8)]
+    let guides = rows[0].mapi((i, c) => {
+      if i == 3 {
+        @nurbs.spline(ts, rows.map(r => r[i].at(0).point))
+      } else {
+        sheet_line(c.at(0).point, rows[2][i].at(0).point)
+      }
+    })
+    let stock = Form::Feature("handle", Freeform(Through(ts, rows, guides)))
+    let body = boundary_for(stock)
+    let names = body.catalog("part")
+    fn cap(id : String) -> @brep.Reference {
+      names.faces[body.faces
+      .search_by(f => f.sources.contains("handle/" + id))
+      .unwrap()]
+    }
+    Finish("hollow", cap("start"), ThroughShell(cap("end"), d, 0.005), stock)
+  }
+  let prior = compiled([handle(2, 4.99)], None)
+  for d in [5.0, 5.001, 5.01] {
+    let message = try {
+      ignore(boundary_for(handle(2, d)))
+      "accepted touching inner walls"
+    } catch {
+      e => e.to_string()
+    }
+    assert_true(
+      message.contains("hollow/inner/handle/wall/2") &&
+      message.contains("hollow/inner/handle/wall/6"),
+      msg=message,
+    )
+  }
+  let repaired = handle(3, 5.01)
+  let next = compiled([repaired], Some(prior))
+  let fresh = boundary_for(repaired)
+  fresh.validate()
+  assert_eq(Json(next.exact.boundary(0)), Json(fresh))
+  assert_eq(fresh.faces.length(), 28)
+}

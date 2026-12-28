@@ -53,6 +53,7 @@ observations refer to the paths exercised in this repository.
 | Extend one edge to a neighbour | The page offers a distance. [Engine tests](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/surfaces/extend_test.mbt#L175-L218) also exercise a tangent extension to a plane and a flat sheet reaching a block. | [Extend](../../cad/nurbs/extension.mbt) continues end spans in both parameters. [STEP comparison](#changing-the-support-beyond-the-trim) accepts verified changes outside the material. | Keep the selected edge and stop face as references. Move the stop and check that only the selected boundary follows. |
 | Restore one opening on a trimmed sheet | [Untrim](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/surfaces/untrim.mbt#L24-L36) can choose holes separately from the outer boundary. | [Named loops](#restoring-a-single-sheet-loop) survive height and thickness changes. A [wrapped sleeve](#moving-an-opening-across-a-periodic-seam) keeps one loop through the seam. A matching STEP copy can identify its faces. | Reconstruct an editable opening on imported sheets without the original recipe. |
 | Move a cut through a curved face | Trim accepts a plane, face, sheet, sketch lines or a second sheet for mutual trimming. The page lists restrictions on angled lines, line subsets and keeping several pieces. | [Boundary choices](#following-a-moving-boundary) track a moving lobe. [Selective cuts](#selecting-material-on-a-folded-wall) distinguish two returns of one wall. The panel editor keeps active openings attached when changing a height. | Share a boundary between two independently editable sheets and rebuild both sides after moving the intersection. |
+| Hollow a recessed handle | [Shell](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L246) and [interference inspection](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L480) have page controls. The inventory gives no first-contact threshold for this shape. | [Two-end sleeve](#first-contact-inside-a-hollow-handle) refuses a touching pair of fitted inner walls and names both. One guide edit restores the part and its drawing. | Check the closing ribbons against distant walls. Highlight an unresolved pair in the editor. |
 | Switch part sizes | The [configuration table](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L420-L429) is available in the browser. | Typed configuration rows run natively. A failed row identifies its producer. | Use the same row selection for the preview, assembly, bill of materials and drawings. |
 
 The ranking also includes engineering risks shared by both products.
@@ -107,14 +108,12 @@ exercise a nine-height network. Expose the quartic control net in
 that same editor. Extend the two-chart references on closed solids
 to independently editable open sheets.
 
-The next end-to-end case is a hollow handle with a thumb recess.
-Change only its middle contour, hold a guide against a neighbouring
-part, then adjust thickness until the inner walls first interfere.
-Record the last accepted dimensions and the offending faces. Change
-the guide, recover the solid, reopen STEP in a second reader and
-check that the section and parts list show the recovered revision.
-This is a proposed gate. Today's grip example exercises a smaller
-set of edits.
+The [hollow handle with a thumb recess](#first-contact-inside-a-hollow-handle)
+exercises construction, failure, repair and delivery together.
+Its lower guides use the top of a neighbouring plate as a shared
+datum in the fixture. The next edit is to move the plate in the
+assembly and drive those guides from references to its live edges.
+An ambiguous edge after a split should stop that update.
 
 ## v31 construction record
 
@@ -1727,7 +1726,11 @@ saved revision rebuilds offline without the language model.
    directional and normal thickness respectively. Test both signs,
    off-grid samples, curvature limits, tube volume after a radius edit,
    manifold incidence, STEP and the original one-opening box. Probe
-   shorter distances to other patches at a 7 × 7 grid.
+   shorter distances to other patches at a 7 × 7 grid. For a
+   two-end spline sleeve, also check every fitted offset wall
+   against itself and the rest of its ring before stitching.
+   Keep the closing seam adjacent and compare distant axial
+   spans even when the original sweep could separate them.
 
 ### Independent readback
 
@@ -1749,8 +1752,11 @@ returns 63.9388707034 mm³. Each STEP produced one valid root.
 
 ### Limits
 
-The clearance probes and fit residuals are sampled. They do not prove
-global separation. The curved cell path requires a transverse chart
+The offset-to-parent clearance probes and fit residuals are sampled.
+The [cell checks](#wall-and-cap-clearance) on the fitted sleeve
+can reject a contact or an inconclusive subdivision. They cannot
+certify the ideal offset or all rim-to-wall clearances.
+The curved cell path requires a transverse chart
 and planar limits. Continuation can fail on a fold or a nonpositive
 weight. Two-end sleeves with curved walls require smooth wall joins.
 The multi-roof solver needs a common transverse direction and a
@@ -3286,6 +3292,93 @@ the section at Y = 5.615922565 mm remain. Setting the detail to
 `panel/loop/round/0` in B reports a deleted reference and creates no
 package. Both two-page PDFs passed qpdf and rendered with Poppler.
 All four SVGs parsed and the four DXFs passed ezdxf audit.
+
+### First contact inside a hollow handle
+
+Start with a 100 mm long handle and a 40 × 2 × 100 mm plate. A
+section through the two ends looks identical before and after
+the edit. The change that closes the bore occurs in the middle.
+Run the [five revisions](../../scripts/verify_handle_clearance.mbtx)
+with a fresh output directory.
+
+```sh
+moon build cmd/native_cad --target native --release
+cad=_build/native/release/build/cmd/native_cad/native_cad.exe
+mkdir -p .tmp
+out=$(mktemp -d .tmp/handle-XXXXXX)
+moon run scripts/verify_handle_clearance.mbtx "$cad" "$out/handle"
+```
+
+1. **Constrain the shape.** Loft three seven-edge sections at
+   Z = 0, 50 and 100 mm. Four rational arcs have radius 8 mm.
+   The two cubic shoulders meet horizontally at the thumb guide.
+   The bottom follows the plate at Y = −8 mm. Build the seven
+   longitudinal guides from the same datums. The script encodes
+   those relationships in the fixture generator. The serialized
+   assembly contains two independent solids.
+2. **Find first contact.** Lower the middle point of the thumb
+   guide from Y = 4 to 2 mm and update its incident curves.
+   At X = 0, Z = 50 both normals are parallel to Y, so the
+   remaining gap there is `10 − 2d` mm. At `d=5` the old
+   check against the parent skin accepted both offsets, even
+   though they meet at Y = −3 mm. At 5.001 mm the overlap is
+   smaller than the 0.005 mm fitting tolerance.
+3. **Check the fitted walls.** Apply [wall separation](../../cad/brep/wall_contact.mbt)
+   to the entire offset ring in [the sleeve operation](../../cad/brep/normal_skin.mbt).
+   The adjacent pieces of a smooth join can share their rail.
+   Other cells need positive separation. Report the first
+   unresolved pair with generated names. Both failed revisions
+   identify `hollow/inner/handle/wall/2` and
+   `hollow/inner/handle/wall/6`. Neither writes a STEP solid.
+   The [regression](../../cad/scene/parallel_wbtest.mbt) also checks
+   5.001 mm and compares the repaired warm and fresh bodies.
+4. **Recover and deliver.** Lift the guide 1 mm and keep the
+   requested thickness. Reuse wall 2 for the drawing detail.
+   Compare history from A to B and from B to E. All 28 faces,
+   56 edges and 28 vertices retain references. The first edit
+   modifies 28 entities and the second modifies 78. All 26 plate
+   entities remain unchanged. Each materials table has one resin
+   handle and one steel plate of 8,000 mm³.
+
+| Revision | Guide Y mm | Wall mm | Centre gap mm | Grip mm³ | Assembly mm³ in Open CASCADE |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| A | 4 | 4.99 | 2.02 | 57500.8905770 | 65500.8905770 |
+| B | 2 | 4.99 | 0.02 | 57849.3636732 | 65849.3636682 |
+| C | 2 | 5.00 | 0 | Contact | — |
+| D | 2 | 5.01 | −0.02 | Overlap | — |
+| E | 3 | 5.01 | 0.98 | 57860.5349941 | 65860.5349938 |
+
+Each accepted assembly reopened as two objects in MoonMold and
+one valid root in Open CASCADE. The largest grip volume difference
+on native STEP import was below 2 × 10⁻¹⁰ mm³. The largest assembly
+difference with the external reader was below 5.03 × 10⁻⁶ mm³.
+Inspect sheet 2 at Y = −2.5 mm. B cuts material at the centre of
+the recess. E shows the clear centre again. At Y = −3 mm the
+bottom wall alone fills E's section. The three PDFs passed qpdf
+and rendered in Poppler. Nine SVGs parsed and nine DXFs passed
+ezdxf audit. The sections are sampled review views.
+
+#### Move the recess between the sample rows
+
+Run the isolated handle series in a second directory. The script
+checks the reported wall names on every refusal and requires a
+STEP solid for every successful edit.
+
+```sh
+moon run scripts/verify_handle_clearance.mbtx "$cad" "$out/stations" --stations
+```
+
+Move the middle station to 40, 43.5, 47.9, 50, 55.1, 56.4 and
+60 percent of the length. For fractional station `t` and minimum
+height `y`, set the two end heights to `y+4(8−y)t²` and
+`y+4(8−y)(1−t)²`. The natural cubic guide keeps its minimum and
+horizontal tangent at the new station. Repeat A, B, E and the
+2 µm clearance case at 4.999 mm. All 28 isolated handles passed
+independent STEP validation and rewrite. The largest volume
+difference was 0.000151 mm³ rounded up. At each station the
+5, 5.001 and 5.01 mm cases with Y = 2 required repair at the same
+pair of walls. These checks address the fitted ring. The
+[remaining offset limits](#limits) still apply.
 
 ### Grip revision across the pipeline
 

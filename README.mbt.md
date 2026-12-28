@@ -136,7 +136,10 @@ bore in g2 touches both branches where the two cubic lofts meet. Edit
 arcs. See the [volumes and limits](docs/project/FREEFORM_TO_DELIVERY.md#one-bore-touching-two-branches).
 
 The native [five-section grip](fixtures/kernel/grip.scene.json)
-uses rational profiles along a spatial curve. The
+uses rational profiles along a spatial curve. On the
+[hollow handle](docs/project/FREEFORM_TO_DELIVERY.md#first-contact-inside-a-hollow-handle),
+deepen the recess until two inner faces touch. Move the guide
+to recover the section and its detail drawing. The
 [elbow](fixtures/kernel/sector.scene.json) sews six named sheets,
 and the [trimmed sheet](fixtures/kernel/sheet-skin.scene.json)
 retains its original support under a thickness edit. See the

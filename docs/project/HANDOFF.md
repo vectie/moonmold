@@ -2,6 +2,14 @@
 
 ## Exact geometry
 
+- In a [hollow handle](FREEFORM_TO_DELIVERY.md#first-contact-inside-a-hollow-handle),
+  two inner walls can touch while both pass the distance check
+  against the outer skin. Compare the complete ring of fitted
+  offsets before sewing. Preserve the generated face owners in the
+  diagnostic. To see the effect of the recess in a section, use
+  Y = −2.5 mm. At −3 mm a change in bottom wall thickness alone
+  can fill the cutting plane.
+
 - When [both STEP copies have fitted edges](FREEFORM_TO_DELIVERY.md#comparing-two-fitted-step-bodies),
   one file may have no reusable analytic trim for the other. Keep each
   inverse local to its own support. Split the spatial span at the same
