@@ -2,6 +2,12 @@
 
 ## Exact geometry
 
+- A knot crossing can be invisible on a straight 3D trim. After a
+  chart speed change, repeatedly halving the edge missed the derivative
+  break in both integration and STEP parameter fitting. Use the same
+  [spatial split station](FREEFORM_TO_DELIVERY.md#crossing-an-interior-knot-in-another-chart)
+  and verify the two pieces. On a grid, pin only exterior boundaries.
+  The same internal control row must serve both adjacent maps.
 - Keep the longitude seam and both poles outside a spherical corner.
   A pole inside the trimmed triangle caused Open CASCADE to insert
   an approximate seam on rewrite. All 19 such solids passed its

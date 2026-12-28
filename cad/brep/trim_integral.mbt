@@ -41,6 +41,63 @@ fn complete_tensor(s : @nurbs.Surface, patch : Patch) -> Bool {
 }
 
 ///|
+// A straight edge in space can change speed abruptly in the UV chart.
+// Locate a bracketed crossing in the original edge parameter. The
+// station only guides subdivision. Each resulting interval still has
+// to pass the same quadrature or full curve bound.
+fn chart_cut(
+  s : @nurbs.Surface,
+  point : (Double) -> Vec,
+  us : Array[Double],
+  vs : Array[Double],
+) -> Double {
+  if us.length() == 2 && vs.length() == 2 {
+    return 0.5
+  }
+  fn uv(t : Double) {
+    let (x, y) = pullback(s, point(t))
+    v(x, y, 0)
+  }
+  let a = uv(0)
+  let b = uv(1)
+  let mut best = 0.5
+  let mut split = None
+  for (axis, knots) in [(v(1, 0, 0), us), (v(0, 1, 0), vs)] {
+    let x = a.dot(axis)
+    let y = b.dot(axis)
+    for i in 1..<(knots.length() - 1) {
+      let k = knots[i]
+      if (x - k) * (y - k) < 0 &&
+        (x - k).abs() > 1.0e-12 &&
+        (y - k).abs() > 1.0e-12 {
+        let distance = ((k - x) / (y - x) - 0.5).abs()
+        if distance < best {
+          best = distance
+          split = Some((axis, k, x < k))
+        }
+      }
+    }
+  }
+  guard split is Some((axis, k, rising)) else { return 0.5 }
+  let mut lo = 0.0
+  let mut hi = 1.0
+  for _ in 0..<50 {
+    let t = (lo + hi) / 2
+    if (uv(t).dot(axis) < k) == rising {
+      lo = t
+    } else {
+      hi = t
+    }
+  }
+  let t = (lo + hi) / 2
+  if t > 1.0e-12 && t < 1 - 1.0e-12 {
+    t
+  } else {
+    0.5
+  }
+}
+
+///|
 // Sweep each oriented p-curve from the chart centre. The signed
 // Jacobian cancels overlaps and subtracts holes even for concave wires.
 // Each cubic has its own integration interval, independent of display.
@@ -141,8 +198,9 @@ fn Integral::trimmed(
         if radial && !tangent {
           return integrate(c, a, w, next, depth + 1)
         }
-        return integrate(c, a, w / 2, next, depth + 1) +
-          integrate(c, a + w / 2, w / 2, next, depth + 1)
+        let cut = w * chart_cut(s, t => c.at(a + w * t), us, vs)
+        return integrate(c, a, cut, next, depth + 1) +
+          integrate(c, a + cut, w - cut, next, depth + 1)
       }
     }
     for i in 0..<10 {

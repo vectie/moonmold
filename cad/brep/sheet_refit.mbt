@@ -118,6 +118,8 @@ fn fitted_pullback(
 ) -> Array[(Double, @nurbs.Curve)] raise {
   let parts = []
   let cubic = @nurbs.bezier(3)
+  let us = s.u.breaks()
+  let vs = s.v.breaks()
   fn recover(
     span : @nurbs.Curve,
     lo : Double,
@@ -147,8 +149,9 @@ fn fitted_pullback(
       return
     }
     guard depth > 0 else { fail("Cannot bound the fitted trim") }
-    let (a, b) = span.split(0.5)
-    let mid = (lo + hi) / 2
+    let t = chart_cut(s, u => span.at(u).point, us, vs)
+    let (a, b) = span.split(t)
+    let mid = lo + (hi - lo) * t
     recover(a, lo, mid, depth - 1)
     recover(b, mid, hi, depth - 1)
   }

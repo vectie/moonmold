@@ -98,8 +98,8 @@ fn panel(thickness : Double, split : Bool) -> Json {
 
 ///|
 // Preserve every trim of the imported skin. Only the two caps
-// change coordinates. At (1,1) the quadratic coefficient of F is 1/4.
-fn warp(scene : Json, h : Double) -> Unit raise {
+// change coordinates. The grid has interior knots in both axes.
+fn warp(scene : Json, h : Double, grid : Bool) -> Unit raise {
   guard scene is { "objects": [{ "shape": Array(form), .. }], .. } &&
     form[1] is Array(faces) else {
     fail("Missing imported sheet")
@@ -111,17 +111,25 @@ fn warp(scene : Json, h : Double) -> Unit raise {
       is Some([[{ "point": { "z": Number(z, ..), .. }, .. }, _], _]) else {
       continue
     }
-    let basis : Json = { "degree": 2, "knots": [0, 0, 0, 1, 1, 1] }
-    s["u"] = basis
-    s["v"] = basis
+    fn basis(t : Double) -> Json {
+      if grid {
+        { "degree": 2, "knots": [0, 0, 0, t, t, 1, 1, 1] }
+      } else {
+        { "degree": 2, "knots": [0, 0, 0, 1, 1, 1] }
+      }
+    }
+    s["u"] = basis(0.45)
+    s["v"] = basis(0.56)
+    let n = if grid { 4 } else { 2 }
+    let offsets = if grid { [0.0, 0.17, 0.25, 0.12, 0] } else { [0.0, 0.5, 0] }
     s["net"] = Json(
-      Array::makei(3, i => {
-        Array::makei(3, j => {
-          let f = if i == 1 && j == 1 { 0.25 } else { 0.0 }
+      Array::makei(n + 1, i => {
+        Array::makei(n + 1, j => {
+          let f = offsets[i] * offsets[j]
           let p : Json = {
             "point": {
-              "x": 10.0 * (i.to_double() / 2 + h * f),
-              "y": 8.0 * (j.to_double() / 2 - 0.4 * f),
+              "x": 10.0 * (i.to_double() / n.to_double() + h * f),
+              "y": 8.0 * (j.to_double() / n.to_double() - 0.4 * f),
               "z": z,
             },
             "weight": 1,
@@ -137,9 +145,114 @@ fn warp(scene : Json, h : Double) -> Unit raise {
 }
 
 ///|
+// For F=f(u)f(v) expand (u+hF)(v-kF)=uv+h vF-k uF-hk F².
+// Elevate each axis separately, preserving a shared knot pole.
+fn chart_row(i : Int32) -> (Double, Double, Double, Double) {
+  let q = [0.0, 0.17, 0.25, 0.12, 0]
+  let a = if i < 4 { 0 } else { 2 }
+  let n = i - 2 * a
+  let u = i.to_double() / 8
+  let b = [1.0, 2.0, 1.0]
+  let d = [1.0, 4.0, 6.0, 4.0, 1.0]
+  let mut f = 0.0
+  let mut uf = 0.0
+  let mut f2 = 0.0
+  for p in 0..<=2 {
+    let j = n - p
+    if j >= 0 && j <= 2 {
+      let scale = b[p] * b[j] / d[n] * q[a + p]
+      f += scale
+      uf += scale * (a + j).to_double() / 4
+      f2 += scale * q[a + j]
+    }
+  }
+  (u, f, uf, f2)
+}
+
+///|
+// Raise the top of the restored 10 × 8 × 1.5 slab to 1.5 + xy/80.
+// The four side profiles remain straight. Keep every original 3D pick.
+fn saddle(scene : Json, h : Double, bump : Double) -> Json raise {
+  guard scene
+    is { "objects": [{ "shape": ["Imported", Array(faces)], .. }], .. } else {
+    fail("missing shell")
+  }
+  fn raise_point(p : Json) -> Unit raise {
+    guard p is Object(m) &&
+      p is { "x": Number(x, ..), "y": Number(y, ..), "z": Number(z, ..), .. } else {
+      fail("point")
+    }
+    m["z"] = Json(z * (1 + x * y / 120))
+  }
+  let mut count = 0
+  for f in faces {
+    guard f is { "surface": ["Spline", Object(s)], "loops": [Array(wire)], .. } &&
+      s.get("net") is Some(Array(rows)) else {
+      fail("face")
+    }
+    let cap = rows.all(row => {
+      row is Array(poles) &&
+      poles.all(p => p is { "point": { "z": 1.5, .. }, .. })
+    })
+    for row in rows {
+      guard row is Array(poles) else { fail("row") }
+      for p in poles {
+        guard p is { "point": pos, .. } else { fail("pole") }
+        raise_point(pos)
+      }
+    }
+    for edge in wire {
+      guard edge is ["Line", a, b] else { fail("wire") }
+      raise_point(a)
+      raise_point(b)
+    }
+    if cap {
+      count += 1
+    }
+    if !cap || h == 0 {
+      continue
+    }
+    fn basis(t : Double) -> Json {
+      { "degree": 4, "knots": [0, 0, 0, 0, 0, t, t, t, t, 1, 1, 1, 1, 1] }
+    }
+    s["u"] = basis(if h > 0 { 0.45 } else { 0.63 })
+    s["v"] = basis(if h > 0 { 0.56 } else { 0.38 })
+    let k = if h > 0 { 0.4 } else { -0.35 }
+    s["net"] = Json(
+      Array::makei(9, i => {
+        let (x, f, xf, ff) = chart_row(i)
+        Array::makei(9, j => {
+          let (y, g, yg, gg) = chart_row(j)
+          let drift = if i == 6 && j == 2 { bump } else { 0.0 }
+          let z = 1.5 +
+            x * y +
+            h * f * yg -
+            k * xf * g -
+            h * k * ff * gg +
+            drift
+          let pole : Json = {
+            "point": {
+              "x": 10.0 * (x + h * f * g),
+              "y": 8.0 * (y - k * f * g),
+              "z": z,
+            },
+            "weight": 1,
+          }
+          pole
+        })
+      }),
+    )
+  }
+  guard count == 1 else { fail("Expected one top face") }
+  scene
+}
+
+///|
 async fn main {
-  guard @env.args() is [_, exe, dir] else {
-    fail("verify_sheet_revisions NATIVE_CAD NEW_DIRECTORY")
+  let (exe, dir, grid) = match @env.args() {
+    [_, exe, dir] => (exe, dir, false)
+    [_, exe, dir, "--grid"] => (exe, dir, true)
+    _ => fail("verify_sheet_revisions NATIVE_CAD NEW_DIRECTORY [--grid]")
   }
   guard !@fs.exists(dir) else { fail("Choose a new result directory") }
   @fs.mkdir(dir)
@@ -167,7 +280,7 @@ async fn main {
     let copy = @json.parse(
       @fs.read_file(base + "-copy/model.scene.json").text(),
     )
-    warp(copy, h)
+    warp(copy, h, grid)
     @fs.write_file(base + "-warped.json", copy.stringify())
     run(["exchange", base + "-warped.json", base + "-warped"])
     volume(base + "-warped/exchange.json", slab * (1 - vent - drain))
@@ -270,5 +383,105 @@ async fn main {
     }
     plan = @json.parse(@fs.read_file(saved).text())
     println("Reopened drawing revision " + rev)
+  }
+  if grid {
+    // A crash or an unrelated reader error must not pass a refusal.
+    async fn require_repair(args : Array[String], owner : String) -> Unit {
+      let (code, reason) = @process.collect_output_merged(exe, args)
+      let message = reason.text()
+      guard code != 0 &&
+        !@fs.exists(args[args.length() - 1]) &&
+        message.contains("Repair unmatched or ambiguous sheet faces") &&
+        message.contains(owner) else {
+        fail(
+          "Expected an explicit face repair in " +
+          args.join(" ") +
+          " " +
+          message,
+        )
+      }
+    }
+    for i in 0..<9 {
+      let base = dir + "/" + i.to_string()
+      let next = dir + "/" + ((i + 1) % 9).to_string() + "-warped/model.step"
+      require_repair(
+        ["restore-sheet", base + ".json", next, "vent", base + "-wrong.json"],
+        "panel/offset",
+      )
+    }
+    println("Refused nine mismatched thicknesses")
+    let path = dir + "/saddle"
+    @fs.mkdir(path)
+    run(["import-step", dir + "/4-vent-filled/model.step", path + "/plain"])
+    let raw = @fs.read_file(path + "/plain/model.scene.json").text()
+    let tags = ["roof", "raised", "opposite"]
+    for
+      (tag, h, bump) in [
+        ("roof", 0.0, 0.0),
+        ("raised", 0.65, 0.0),
+        ("opposite", -0.7, 0.0),
+        ("altered", 0.65, 0.02),
+      ] {
+      let target = path + "/" + tag
+      let shape = saddle(@json.parse(raw), h, bump)
+      @fs.write_file(target + ".json", shape.stringify())
+      run(["exchange", target + ".json", target])
+      if bump == 0 {
+        volume(target + "/exchange.json", 140)
+        guard @json.parse(@fs.read_file(target + "/exchange.json").text())
+          is {
+            "objects": [
+              {
+                "properties": {
+                  "centroid_mm": {
+                    "x": Number(x, ..),
+                    "y": Number(y, ..),
+                    "z": Number(z, ..),
+                    ..
+                  },
+                  ..
+                },
+                ..
+              },
+            ],
+            ..
+          } &&
+          (x - 110.0 / 21).abs() < 1.0e-9 &&
+          (y - 88.0 / 21).abs() < 1.0e-9 &&
+          (z - 8.0 / 9).abs() < 1.0e-9 else {
+          fail("Incorrect saddle centroid")
+        }
+      }
+    }
+    for src in tags {
+      for dst in tags {
+        if src == dst {
+          continue
+        }
+        let report = path + "/" + src + "-" + dst + ".map"
+        run([
+          "recover-sheet",
+          path + "/" + src + ".json",
+          path + "/" + dst + "/model.step",
+          report,
+        ])
+        guard @json.parse(@fs.read_file(report).text())
+          is { "faces": Array(rows), .. } &&
+          rows.length() == 6 else {
+          fail("Expected six matched faces")
+        }
+      }
+      let conflict = path + "/" + src + "-altered.map"
+      require_repair(
+        [
+          "recover-sheet",
+          path + "/" + src + ".json",
+          path + "/altered/model.step",
+          conflict,
+        ],
+        "step/",
+      )
+    }
+    println("Matched all six saddle pairs and refused three changed interiors")
   }
 }

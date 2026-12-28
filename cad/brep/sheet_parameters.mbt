@@ -102,5 +102,6 @@ fn equivalent_patch(a : @nurbs.Surface, b : @nurbs.Surface) -> Bool raise {
     (a, b)
   }
   (transferred_patch(x, y) catch { _ => false }) ||
-  (transferred_patch(y, x) catch { _ => false })
+  (transferred_patch(y, x) catch { _ => false }) ||
+  (common_chart_fit(x, y) catch { _ => false })
 }

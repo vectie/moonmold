@@ -1,7 +1,11 @@
 ///|
-// Substitute U=u+h u(1-u)v(1-v), V=v-0.4 u(1-u)v(1-v) on both
-// planar caps. Leave every 3D trim and all wall surfaces intact.
-fn warped_apertures(parent : Form, h : Double) -> Form raise {
+// Retain all 3D trims and walls. Change both cap coordinates with a
+// single polynomial or a grid of four independently timed spans.
+fn warped_apertures(
+  parent : Form,
+  h : Double,
+  grid~ : Bool = false,
+) -> Form raise {
   let raw = decode_scene(import_step(exported([parent])).stringify())
   guard raw.objects[0].shape is Imported(faces) else { fail("missing cover") }
   let basis = @nurbs.bezier(2)
@@ -9,14 +13,26 @@ fn warped_apertures(parent : Form, h : Double) -> Form raise {
   let revised = faces.map(f => {
     guard f.surface is Spline(s) && f.loops.length() == 3 else { return f }
     caps += 1
-    let net = Array::makei(3, i => {
-      Array::makei(3, j => {
-        let r = if i == 1 && j == 1 { 0.25 } else { 0.0 }
-        let point = s.at(i.to_double() / 2 + h * r, j.to_double() / 2 - 0.4 * r).point
+    let n = if grid { 4 } else { 2 }
+    let offsets = if grid { [0.0, 0.17, 0.25, 0.12, 0] } else { [0.0, 0.5, 0] }
+    let net = Array::makei(n + 1, i => {
+      Array::makei(n + 1, j => {
+        let r = offsets[i] * offsets[j]
+        let point = s.at(
+            i.to_double() / n.to_double() + h * r,
+            j.to_double() / n.to_double() - 0.4 * r,
+          ).point
         @nurbs.Pole::{ point, weight: 1, }
       })
     })
-    let cap = @nurbs.surface(basis, basis, net)
+    fn axis(t : Double) -> @nurbs.Basis raise {
+      if grid {
+        @nurbs.basis(2, [0, 0, 0, t, t, 1, 1, 1])
+      } else {
+        basis
+      }
+    }
+    let cap = @nurbs.surface(axis(0.45), axis(0.56), net)
     { ..f, surface: Spline(cap), }
   })
   guard caps == 2 else { fail("missing both caps") }
@@ -24,9 +40,19 @@ fn warped_apertures(parent : Form, h : Double) -> Form raise {
 }
 
 ///|
+test "a vent and drain cross real parameter seams on a reordered panel" {
+  check_apertures(true)
+}
+
+///|
 test "restore either opening after nonlinear UV transfer, wall splits and a change of face order" {
+  check_apertures(false)
+}
+
+///|
+fn check_apertures(grid : Bool) -> Unit raise {
   let original = partition_sheet([])
-  let revised = warped_apertures(partition_sheet([0.27, 0.68]), 0.6)
+  let revised = warped_apertures(partition_sheet([0.27, 0.68]), 0.6, grid~)
   let step = exported([revised])
   let db = read_exchange(step)
   let count = db.rows.values().filter(rows => rows is [("PCURVE", _)]).count()
@@ -75,7 +101,11 @@ test "restore either opening after nonlinear UV transfer, wall splits and a chan
       part.faces.any(f => f.sources.contains("panel/loop/" + name + "/0")),
     )
   }
-  let moved = warped_apertures(partition_sheet([0.27, 0.68], delta=0.005), 0.6)
+  let moved = warped_apertures(
+    partition_sheet([0.27, 0.68], delta=0.005),
+    0.6,
+    grid~,
+  )
   for stale in [exported([moved]), exported([revised, revised])] {
     assert_true(
       (Some(recover_sheet(source, stale, Some("drain"))) catch { _ => None })

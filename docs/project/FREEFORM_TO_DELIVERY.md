@@ -110,7 +110,7 @@ Three other differences guide the ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations. [Periodic sheets](#moving-an-opening-across-a-periodic-seam) retain named openings through [changes of parameter speed](#recovering-an-opening-after-a-face-split), [different trimmed partitions](#changing-the-partition-on-both-sides) and [extensions outside the trim](#changing-the-support-beyond-the-trim). [Slanted crowns](#recovering-a-curved-trim-on-a-coupled-surface) match across four changed margins. [Refitted space curves](#recovering-independently-fitted-edges) keep their references through retiming and new vertices. [Two fitted STEP copies](#comparing-two-fitted-step-bodies) can recover references without an analytic trim on either side. [Two named openings](#changing-both-surface-coordinates) survive coupled changes of coordinates, wall splits and an independent STEP rewrite. | Match a retained region when an interior knot line becomes a curved path on the opposite support. Reject competing owners and changed interiors. |
+| 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations. [Periodic sheets](#moving-an-opening-across-a-periodic-seam) retain named openings through [changes of parameter speed](#recovering-an-opening-after-a-face-split), [different trimmed partitions](#changing-the-partition-on-both-sides) and [extensions outside the trim](#changing-the-support-beyond-the-trim). [Slanted crowns](#recovering-a-curved-trim-on-a-coupled-surface) match across four changed margins. [Refitted space curves](#recovering-independently-fitted-edges) keep their references through retiming and new vertices. [Two fitted STEP copies](#comparing-two-fitted-step-bodies) can recover references without an analytic trim on either side. [Two named openings](#changing-both-surface-coordinates) survive coupled changes of coordinates, wall splits and an independent STEP rewrite. [Curved knot lines](#crossing-an-interior-knot-in-another-chart) can cross a second grid without changing the selected region. | Recover an actual face split along a curved interior path when the child carries only the restricted support. Check competing owners and a material change inside the child. |
 | 2 | Keep design intent editable. Both ends of a [transition between open sheets](#blend-independent-trim-edges) retain G2 when one trim moves. A [linked solid](#following-a-cut-on-a-solid) follows an opening and [recovers a split interval](#following-a-trim-through-a-split) through exchange and drawing updates. [A revised bend](#changing-the-bend-and-the-partition-together) can gain stations and change its weights in one edit. | Follow a changed trim across independently parameterized supports. Recover when original interpolation points also move or disappear, with explicit repair on competing matches. |
 | 3 | Make composed features survive a change. [Three variable fillets](#revising-a-rounded-corner-after-a-cut) retain a shared corner and its drawing detail after a bore and stock change. | Move a cut into a blend and rebuild the interrupted strips. Preserve each surviving interval and require a choice if the original reference splits. |
 | 4 | Exchange other people's designs. Rational trims, plane and [spline p-curves](#recovering-a-curved-trim-on-a-coupled-surface), repeated products and two independent readers are covered. | Preserve periodic seams, analytic p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
@@ -1311,9 +1311,81 @@ parameterization of the stock and raise the coefficient to 0.24. Each
 choice removes only its own integrated volume within 2 × 10⁻¹⁰ mm³.
 Deleting a pocket or duplicating a key requires reselection.
 
-These are controlled edits and rewrites of known parts. General
-nonrectangular knot correspondence, singular maps and competing
-owners still need an explicit repair path.
+### Crossing an interior knot in another chart
+
+An interior knot separates parameter spans of a single support. A
+writer can put a different grid on that same face. Requiring the
+opposing knot lines to bound corresponding rectangles lost the face
+on a tilted saddle and a rational crown. At `d659e51`, matching the
+two saddle rewrites below requested repair on the unchanged top face.
+Reading the first gridded panel also failed during integration.
+
+1. **Cover the retained surface.** [Find a map](../../cad/brep/chart_transfer.mbt)
+   for each source span into the full target chart. Pin the four
+   exterior sides. Use the identical rational control row on both
+   sides of an interior edge. Require positive orientation in every
+   cell. The inside edges cancel, the outer boundary traverses the
+   square once and no reversed cell can fill a missing region.
+   Check the composed rational net over every cell.
+2. **Compare two changed grids.** Try the bilinear support of the
+   corners. For a smooth original with retimed knots, estimate
+   original interval lengths from consecutive one-sided speeds on
+   the rim. Continue the widest span. A proposal succeeds only if
+   both whole maps fit the common support, each with half the
+   10⁻⁷ mm budget. The [kernel tests](../../cad/brep/chart_spans_wbtest.mbt)
+   include a reversed strip and a small interior change on one cell.
+3. **Cross a seam.** A straight spatial trim can have different
+   parameter speeds on either side of a knot. If a quadrature or a
+   cubic fit needs refinement, bracket the crossing on the original
+   edge and split there. Apply the existing integration and lift
+   checks to the subintervals. The model retains its original edges.
+4. **Edit and deliver.** Repeat the [nine-panel run](#changing-both-surface-coordinates)
+   with `--grid` after the output directory. The two quadratic axes
+   have double knots at 0.45 and 0.56. Replace F by the tensor
+   product of two splines with coefficients [0, 0.17, 0.25, 0.12, 0].
+   Restore both openings in each order, verify the five drawing
+   packages and pair each original with an adjacent thickness.
+   The script requires an explicit repair naming the offset face
+   and no output scene for each wrong thickness.
+5. **Check a curved solid.** Start from the closed 10 × 8 × 1.5 mm
+   panel. Raise its top to z = 1.5 + xy/80. Direct integration gives
+   140 mm³ and centroid (110/21, 88/21, 8/9) mm. Use the original
+   chart and two independent grids. The second grid moves the knots
+   to 0.63 and 0.38 and reverses both interior displacements.
+   Require all six directed matches. Raise only pole (6,2) of one
+   quartic net by 0.02 mm. The same perimeter now encloses a changed
+   surface. All three original scenes must request a face repair.
+
+Run in a fresh directory with the native executable from the preceding
+section.
+
+```sh
+out=$(mktemp -d .tmp/chart-grid-XXXXXX)
+moon run scripts/verify_sheet_revisions.mbtx "$cad" "$out/panels" --grid
+```
+
+The independent Open CASCADE run used opencascade.js 1.1.1. Each of
+the 28 panel files and four saddle files produced one valid root.
+
+| Independent replay | Observed result |
+| --- | --- |
+| Nine gridded panels, 18 first edits and one control | Maximum volume errors against integration below 4.48 × 10⁻¹⁰ mm³ in MoonMold and 3.81 × 10⁻⁸ mm³ in Open CASCADE |
+| Read back those 28 rewrites | Maximum drift below 2 × 10⁻¹³ mm³. All nine mappings retain 18 overlaps. Both orders reproduce the original 36 first and second edit scene files byte for byte. |
+| Wrong thickness after rewriting | Nine refusals, no replacement scene |
+| Three saddle representations and a changed interior | Nine valid source and rewrite pairs including self-matches. All three comparisons to the changed top request repair. Its new volume is 140.0148565714 mm³. |
+
+Compared with `d659e51`, all 43 existing kernel scenes produced
+byte-identical STEP files. The exchange reports for `crown-open`
+and `crown-shell` changed when quadrature split at knot crossings.
+The maximum differences were 2.32 × 10⁻¹⁰ mm³ in volume,
+2.20 × 10⁻¹⁰ mm² in area and 8.31 × 10⁻¹² mm in any centroid
+component. The other 41 reports matched byte for byte.
+
+The current maps are piecewise biquadratic or bicubic. They require a
+verified common chart or compatible rectangular subpatches. A trim that
+splits ownership across separate faces can also remove part of a support.
+When no complete map or unique assignment can be established, recovery
+still requires a decision.
 
 ### Independent example
 

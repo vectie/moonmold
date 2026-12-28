@@ -84,13 +84,17 @@ fn lift_chart(s : @nurbs.Surface, map : @nurbs.Surface) -> @nurbs.Surface raise 
 
 ///|
 // Project a grid only to propose a change of chart. Interpolate both
-// coordinates together with their homogeneous denominator. Pin each
-// boundary to the corresponding side of the unit square.
+// coordinates together with their homogeneous denominator. Pin only
+// exterior sides. A knot inside the patch can map to a curved path.
 fn chart_candidate(
   a : @nurbs.Surface,
   b : @nurbs.Surface,
   degree : Int32,
   weighted : Bool,
+  lo_u~ : Bool,
+  hi_u~ : Bool,
+  lo_v~ : Bool,
+  hi_v~ : Bool,
 ) -> @nurbs.Surface raise {
   let exponent = 1.0 / (b.u.degree + b.v.degree).to_double()
   let values = Array::makei(degree + 1, i => {
@@ -101,8 +105,8 @@ fn chart_candidate(
         let t = j.to_double() / degree.to_double()
         let p = row.at(t).point
         let (x, y) = b.project(p)
-        let r = if i == 0 || i == degree { u } else { x }
-        let s = if j == 0 || j == degree { t } else { y }
+        let r = if (lo_u && i == 0) || (hi_u && i == degree) { u } else { x }
+        let s = if (lo_v && j == 0) || (hi_v && j == degree) { t } else { y }
         guard near(p, b.at(r, s).point) else { fail("Sheet misses chart") }
         let w = if weighted {
           @math.pow(path_weight(row, t) / path_weight(b.iso(r), s), exponent)
@@ -122,18 +126,107 @@ fn chart_candidate(
       }),
     )
   })
-  @nurbs.surface(basis, basis, cols).transpose()
+  let map = @nurbs.surface(basis, basis, cols).transpose()
+  // Interpolation in homogeneous coordinates can round 1 away from
+  // the side. The fit below must use the actual pinned coefficients.
+  for i, row in map.net {
+    for j, p in row {
+      let x = if lo_u && i == 0 {
+        0.0
+      } else if hi_u && i == degree {
+        1.0
+      } else {
+        p.point.x
+      }
+      let y = if lo_v && j == 0 {
+        0.0
+      } else if hi_v && j == degree {
+        1.0
+      } else {
+        p.point.y
+      }
+      row[j] = { ..p, point: v(x, y, 0), }
+    }
+  }
+  map
 }
 
 ///|
-// A positive determinant everywhere and fixed oriented sides give a
-// one-to-one map onto the entire rectangle. Lifting that map lets the
-// ordinary control bounds check every point, including between probes.
+// Use the same homogeneous seam on its two sides. The exterior runs
+// once around the square. Positive Jacobians in all cells then give
+// degree one everywhere inside, with internal edges cancelling.
+fn chart_grid(
+  a : @nurbs.Surface,
+  b : @nurbs.Surface,
+  degree : Int32,
+  weighted : Bool,
+  tolerance : Double,
+) -> Bool raise {
+  let us = a.u.breaks()
+  let vs = a.v.breaks()
+  let previous : Array[Array[@nurbs.Pole]] = []
+  let up = v(0, 0, 1)
+  for i in 1..<us.length() {
+    let mut bottom = []
+    for j in 1..<vs.length() {
+      let cell = if us.length() == 2 && vs.length() == 2 {
+        a
+      } else {
+        a.trim(us[i - 1], us[i], vs[j - 1], vs[j])
+      }
+      let map = chart_candidate(
+        cell,
+        b,
+        degree,
+        weighted,
+        lo_u=i == 1,
+        hi_u=i == us.length() - 1,
+        lo_v=j == 1,
+        hi_v=j == vs.length() - 1,
+      )
+      if i > 1 {
+        map.net[0] = previous[j - 1]
+      }
+      if j > 1 {
+        for k, row in map.net {
+          row[0] = bottom[k]
+        }
+      }
+      guard map.net.all(row => {
+          row.all(p => {
+            p.point.x >= 0 && p.point.x <= 1 && p.point.y >= 0 && p.point.y <= 1
+          })
+        }) &&
+        map.at(0, 0).normal().dot(up) > 0 &&
+        injective_projection(map, up) else {
+        return false
+      }
+      // Reject a poor interpolant before multiplying high-degree nets.
+      for t in [0.19, 0.71] {
+        let q = map.at(t, 1 - t).point
+        guard near(cell.at(t, 1 - t).point, b.at(q.x, q.y).point) else {
+          return false
+        }
+      }
+      let (x, y) = cell.aligned(lift_chart(b, map))
+      guard fitted_patch(x, y, tolerance~) else { return false }
+      if i == 1 {
+        previous.push(map.net[degree])
+      } else {
+        previous[j - 1] = map.net[degree]
+      }
+      bottom = map.net.map(row => row[degree])
+    }
+  }
+  true
+}
+
+///|
 fn transferred_cell(
   a : @nurbs.Surface,
   b : @nurbs.Surface,
   tolerance : Double,
-) -> Bool raise {
+) -> Bool {
   guard b.net.length() == b.u.degree + 1 && b.net[0].length() == b.v.degree + 1 else {
     return false
   }
@@ -156,25 +249,7 @@ fn transferred_cell(
         ) {
         continue
       }
-      let map = chart_candidate(a, b, degree, weighted) catch { _ => continue }
-      guard map.net.all(row => {
-          row.all(p => {
-            p.point.x >= 0 && p.point.x <= 1 && p.point.y >= 0 && p.point.y <= 1
-          })
-        }) &&
-        injective_projection(map, v(0, 0, 1)) else {
-        continue
-      }
-      // Reject a poor interpolant before multiplying high-degree nets.
-      if ![0.19, 0.71].all(t => {
-          let q = map.at(t, 1 - t).point
-          near(a.at(t, 1 - t).point, b.at(q.x, q.y).point)
-        }) {
-        continue
-      }
-      let lifted = lift_chart(b, map) catch { _ => continue }
-      let (x, y) = a.aligned(lifted)
-      if fitted_patch(x, y, tolerance~) {
+      if (chart_grid(a, b, degree, weighted, tolerance) catch { _ => false }) {
         return true
       }
     }
@@ -186,11 +261,39 @@ fn transferred_cell(
 // A writer may insert knots on both sides of the comparison. Continue
 // the widest span in homogeneous coordinates to propose a single net.
 // The check against every original span below pays for this reduction.
-fn chart_continuation(s : @nurbs.Surface) -> @nurbs.Surface raise {
+fn chart_continuation(
+  s : @nurbs.Surface,
+  retime~ : Bool = false,
+) -> @nurbs.Surface raise {
   if s.net[0].length() == s.v.degree + 1 {
     return s
   }
-  let ts = s.v.breaks()
+  let knots = s.v.breaks()
+  let basis = @nurbs.bezier(s.v.degree)
+  let ts = if retime {
+    // A full-multiplicity knot may have moved. For a smooth original,
+    // the ratio of one-sided speeds in local unit intervals is exactly
+    // the ratio of their original widths. This only proposes a domain.
+    let pieces = s.iso(0).spans(0, 1)
+    let widths = [0.0]
+    let mut h = 1.0
+    let mut prior = 0.0
+    for i, piece in pieces {
+      let path = @nurbs.curve(basis, piece.2)
+      if i > 0 {
+        let tangent = path.at(0).tangent.length()
+        guard prior > 0 && tangent > 0 else { fail("Stationary chart rim") }
+        h *= tangent / prior
+      }
+      prior = path.at(1).tangent.length()
+      widths.push(widths[i] + h)
+    }
+    let total = widths[widths.length() - 1]
+    guard total > 0 && total.is_finite() else { fail("Unresolved chart width") }
+    widths.map(t => t / total)
+  } else {
+    knots
+  }
   let mut k = 1
   for i in 2..<ts.length() {
     if ts[i] - ts[i - 1] > ts[k] - ts[k - 1] {
@@ -199,12 +302,44 @@ fn chart_continuation(s : @nurbs.Surface) -> @nurbs.Surface raise {
   }
   let start = ts[k - 1]
   let length = ts[k] - start
-  let basis = @nurbs.bezier(s.v.degree)
   let rows = s.net.map(row => {
-    let span = @nurbs.curve(s.v, row).spans(start, ts[k])[0].2
+    let span = @nurbs.curve(s.v, row).spans(knots[k - 1], knots[k])[0].2
     @nurbs.curve(basis, span).spans(-start / length, (1 - start) / length)[0].2
   })
   @nurbs.surface(s.u, basis, rows)
+}
+
+///|
+// Independently curved grids need not admit a low-degree substitution
+// into each other. Prove both maps onto the same complete support.
+fn common_chart_fit(a : @nurbs.Surface, b : @nurbs.Surface) -> Bool raise {
+  let d = @nurbs.bezier(1)
+  let corners = @nurbs.surface(
+    d,
+    d,
+    [0.0, 1].map(u => [0.0, 1].map(t => { point: a.at(u, t).point, weight: 1, })),
+  )
+  fn fits(c : @nurbs.Surface) {
+    transferred_cell(a, c, EPS / 2) && transferred_cell(b, c, EPS / 2)
+  }
+  if fits(corners) {
+    return true
+  }
+  for s in [a, b] {
+    if s.net.length() == s.u.degree + 1 && s.net[0].length() == s.v.degree + 1 {
+      continue
+    }
+    let c = try {
+      let t = chart_continuation(s, retime=true)
+      chart_continuation(t.transpose(), retime=true).transpose()
+    } catch {
+      _ => continue
+    }
+    if fits(c) {
+      return true
+    }
+  }
+  false
 }
 
 ///|
