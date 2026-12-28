@@ -135,6 +135,44 @@ fn isolated_fold(s : @nurbs.Surface, p : Vec, n : Vec, eye : Vec) -> Bool {
 }
 
 ///|
+// A strictly monotone coordinate perpendicular to the ray fixes
+// one isocurve. Near a straight rim the rest of the control hull
+// can overlap the ray long after this profile has cleared it.
+fn clear_profile(
+  s : @nurbs.Surface,
+  p : Vec,
+  eye : Vec,
+  source : (Double, Vec)?,
+) -> Bool {
+  guard sheet_coordinate(s) is Some(axis) && axis.dot(eye).abs() < 1.0e-14 else {
+    return false
+  }
+  guard source is Some((u, n)) else {
+    let path = Curve::Rational(s.transpose().iso(0), 0, 1)
+    let t = path.root(0, 1, axis, p.dot(axis))
+    let profile = Curve::Rational(s.iso(t), 0, 1)
+    let (low, high) = profile.cut_range(p, eye.cross(axis))
+    return low > EPS || high < -EPS
+  }
+  // At the originating fold, tangency gives a double root of
+  // the homogeneous normal gap. A strictly signed second
+  // difference rules out any other root, even close to a rim
+  // where the curvature of neighbouring profiles vanishes.
+  guard s.v.degree >= 2 && s.net[0].length() == s.v.degree + 1 else {
+    return false
+  }
+  let gap = s.iso(u).poles.map(q => q.point.sub(p).dot(n) * q.weight)
+  let mut positive = true
+  let mut negative = true
+  for i in 2..<gap.length() {
+    let h = gap[i] - 2 * gap[i - 1] + gap[i - 2]
+    positive = positive && h > 1.0e-12
+    negative = negative && h < -1.0e-12
+  }
+  positive || negative
+}
+
+///|
 // A drawing ray needs only one forward witness. Clip the surface
 // directly against the ray in the image plane, without subdividing
 // the empty interval between the source and a remote patch.
@@ -177,7 +215,18 @@ fn Domain::spline_blocks(
     }
   }
   let mut excluded = None
+  if !source &&
+    (
+      clear_profile(net, p, eye, None) ||
+      clear_profile(net.transpose(), p, eye, None)
+    ) {
+    return false
+  }
   if origin is Some((i, j, n)) && n.dot(eye).abs() < 1.0e-11 {
+    if clear_profile(net, p, eye, Some((i, n))) ||
+      clear_profile(net.transpose(), p, eye, Some((j, n))) {
+      return false
+    }
     let (l, r) = trim_cell(net.u.breaks(), i)
     let (b, t) = trim_cell(net.v.breaks(), j)
     let mut step = 1.0

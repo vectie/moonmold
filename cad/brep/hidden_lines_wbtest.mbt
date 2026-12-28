@@ -376,3 +376,47 @@ test "two trimmed ends keep the original station on every surviving cubic" {
     }
   }
 }
+
+///|
+test "nearby rational silhouettes change depth order at the analytic stations" {
+  fn roof(z : Double) -> Body raise {
+    let net = @nurbs.surface(
+      @nurbs.bezier(2),
+      @nurbs.bezier(2),
+      [0.0, 5, 10].map(x => {
+        [0.0, 4, 8].map(y => {
+          point: v(x, y, if x == 5 && y == 4 { z } else { 2 }),
+          weight: if x == 5 {
+            0.6
+          } else {
+            1
+          },
+        })
+      }),
+    )
+    spline_pad("roof", net).body()
+  }
+  let front = roof(17)
+  // With s=u(1-u), the difference of the two front profiles
+  // is gap*(1-7.2s)/(1-0.8s). The roots are 1/6 and 5/6,
+  // at X=1.25 and 8.75 mm, independent of the separation.
+  for gap in [0.01, 0.0001, 0.00001, 0.000001] {
+    let back = roof(17 - 32 * gap / 3).transform(
+      @solid.translation(v(0, 12, gap)),
+    )
+    for i in [0, 1] {
+      let bodies = if i == 0 { [front, back] } else { [back, front] }
+      let spans = visibility(bodies, v(0, -1, 0)).filter(s => s.face is Some(_))
+      let near = spans.filter(s => s.body == i)
+      assert_eq(near.length(), 1)
+      assert_false(near[0].hidden)
+      let far = spans.filter(s => s.body != i)
+      assert_eq(far.map(s => s.hidden), [false, true, false])
+      let mid = far[1]
+      let x = mid.curve.at(mid.start).x
+      let y = mid.curve.at(mid.end).x
+      close(x.min(y), 1.25)
+      close(x.max(y), 8.75)
+    }
+  }
+}

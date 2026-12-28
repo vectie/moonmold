@@ -2,6 +2,13 @@
 
 ## Native runtime
 
+- [Two close profiles](FREEFORM_TO_DELIVERY.md#separate-two-close-silhouettes)
+  can exhaust two different searches. After solving the projected
+  crossing, a sightline near a straight rim can still overlap many
+  surface boxes. Use the monotone profile only when its coordinate
+  is fixed along the ray. Check the full interval list. The plotted
+  strokes may be much wider than the geometric separation.
+
 - [Cuts through a floor or saddle](FREEFORM_TO_DELIVERY.md#cut-through-a-floor-or-saddle)
   use the closed solid. Nudging the plane changes the answer at a
   blind floor or the base of a boss. Classify the whole edge and

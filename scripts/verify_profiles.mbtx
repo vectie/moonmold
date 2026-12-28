@@ -1,0 +1,131 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+// The front profile has y=4. With s=u(1-u), its height is
+// 2+0.6(h-2)s/(1-0.8s) for centre pole height h. Shift the
+// rear roof vertically by g and choose its pole for equality
+// at r and 1-r. Check the published stations in millimetres.
+async fn main {
+  guard @env.args() is [_, bin, dir] && !@fs.exists(dir) else {
+    fail("Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY")
+  }
+  let plan = @json.parse(
+    @fs.read_text("fixtures/kernel/profiles.drawings.json"),
+  )
+  guard plan
+    is {
+      "scene": {
+        "objects": [
+          _,
+          {
+            "shape": [
+              "Move",
+              Object(shift),
+              [
+                "Feature",
+                _,
+                [
+                  "SplinePad",
+                  { "net": [_, [_, { "point": Object(pole), .. }, _], _], .. },
+                ],
+              ],
+            ],
+            ..
+          },
+        ],
+        ..
+      },
+      ..
+    } else {
+    fail("Expected the two crowns")
+  }
+  @fs.mkdir(dir)
+  let mut id = 0
+  for r in [1.0 / 6, 0.075, 0.33] {
+    let s = r * (1.0 - r)
+    let start = (6.0 * r + 4.0 * r * r) / (1.0 - 0.8 * s)
+    for
+      g in [
+        0.01, -0.01, 0.0001, -0.0001, 0.00001, -0.00001, 0.000001, -0.000001,
+      ] {
+      id += 1
+      let path = dir + "/" + id.to_string()
+      shift["z"] = Json(g)
+      pole["z"] = Json(17.0 - g * (1.0 - 0.8 * s) / (0.6 * s))
+      @fs.write_text(path + ".json", plan.stringify())
+      ignore(
+        @process.run(bin + "/moonmold-native-cad", [
+          "drawings",
+          path + ".json",
+          path,
+        ]),
+      )
+      guard @json.parse(@fs.read_text(path + "/drawings.json"))
+        is {
+          "visibility": {
+            "sampled_views": 0,
+            "policy": "boundary",
+            "views": Array(views),
+            ..
+          },
+          "sections": { "sampled_parts": 0, .. },
+          "construction_release": false,
+          ..
+        } &&
+        views.filter(v => v is { "view": "assembly-front", .. }).get(0)
+        is Some({ "intervals": Array(rows), .. }) else {
+        fail("Missing front projection at " + path)
+      }
+      let expected = [
+        ("crown", 0.0, 10.0, false),
+        ("back", 0.0, start, g < 0),
+        ("back", start, 10.0 - start, g > 0),
+        ("back", 10.0 - start, 10.0, g < 0),
+      ]
+      let mut largest = 0.0
+      for row in rows {
+        guard row is { "contour": _, .. } else { continue }
+        guard row
+          is {
+            "contour": ["Rational", ..],
+            "object": String(name),
+            "hidden": hidden,
+            "from_mm": { "x": Number(x, ..), .. },
+            "to_mm": { "x": Number(y, ..), .. },
+            ..
+          } else {
+          fail("Unexpected contour at " + path)
+        }
+        let a = x.min(y)
+        let b = x.max(y)
+        guard expected.search_by(e => {
+            e.0 == name &&
+            hidden == Json(e.3) &&
+            (a - e.1).abs() < 1.0e-7 &&
+            (b - e.2).abs() < 1.0e-7
+          })
+          is Some(i) else {
+          fail("Incorrect interval at " + path)
+        }
+        let (_, lo, hi, _) = expected.remove(i)
+        largest = largest.max((a - lo).abs()).max((b - hi).abs())
+      }
+      guard expected.is_empty() else { fail("Missing contour at " + path) }
+      let result : Json = {
+        "gap_mm": g,
+        "crossings_mm": [start, 10.0 - start],
+        "max_error_mm": largest,
+        "intervals": 4,
+        "rear_middle_hidden": g > 0,
+      }
+      println(result.stringify())
+    }
+  }
+}

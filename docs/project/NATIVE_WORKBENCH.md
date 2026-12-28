@@ -537,6 +537,13 @@ sampled panel, or move the plane to 1.5 mm for a regular cut.
 
 ### Inspect hidden lines
 
+For a close pair, open [two crowns](../../fixtures/kernel/profiles.drawings.json).
+Sheet 3 shows both parts in plan. In front they appear to share
+one outline at paper scale. Download the set. In `drawings.json`,
+look under `visibility.views` for `assembly-front`. The three
+contour intervals of `back` change visibility at X = 1.25 and
+8.75 mm. The middle interval is hidden.
+
 Open the [plate and rail](../../fixtures/kernel/boundary.drawings.json)
 and choose **Assembly views** on page 3. The dashed rear edge becomes
 solid inside the circular opening. The plan, front and right views
@@ -650,6 +657,7 @@ moon run scripts/package_native_scene.mbtx "$run/package"
 moon run scripts/verify_native.mbtx "$run/package/bin" "$run/checks"
 moon run scripts/verify_fold.mbtx "$run/package/bin" "$run/folds"
 moon run scripts/verify_sections.mbtx "$run/package/bin" "$run/sections"
+moon run scripts/verify_profiles.mbtx "$run/package/bin" "$run/profiles"
 "$run/package/bin/moonmold" serve 8080
 ```
 
@@ -663,6 +671,10 @@ can be checked directly from the two surface equations.
 The [section check](../../scripts/verify_sections.mbtx) integrates
 the crown at twelve cutting planes independently of the geometry kernel.
 It checks hatch segments at the base, inside the part and on the roof rim.
+
+The [profile check](../../scripts/verify_profiles.mbtx) moves one
+roof above and below the other and checks its hidden intervals at
+three pairs of analytically chosen crossing positions.
 
 The package includes the three executables and their digests. The verifier
 checks the checkout, compiles both building fixtures, the Gordon crown,

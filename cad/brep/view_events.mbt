@@ -128,6 +128,35 @@ fn ImageSpan::intersections(
 }
 
 ///|
+// The barycentric coordinates of a rational quadratic in its
+// control triangle are proportional to w0(1-t)², 2w1 t(1-t), w2 t².
+// Eliminate t before substituting the other projected path. Nearly
+// parallel outlines can otherwise keep overlapping boxes for their
+// entire length. The caller checks both bounded parameter ranges.
+fn Curve::conic_hits(c : Curve, other : Curve) -> Array[Double]? raise {
+  guard c is Rational(net, a, b) && net.basis.degree == 2 else { return None }
+  let hits = []
+  for (_, _, poles) in net.spans(a, b) {
+    guard poles is [p, q, r] else { return None }
+    let x = q.point.sub(p.point)
+    let y = r.point.sub(p.point)
+    let d = x.cross(y).z
+    guard d.abs() > 1.0e-13 * x.length() * y.length() else { return None }
+    let roots = other.polynomial_roots(path => {
+      let u = path.relative(p.point, v(y.y, -y.x, 0))
+      let w = path.relative(p.point, v(-x.y, x.x, 0))
+      let t = path.weight.scale(d).plus(u.plus(w).scale(-1))
+      u
+      .square()
+      .scale(p.weight * r.weight)
+      .plus(t.times(w).scale(-4 * q.weight * q.weight))
+    })
+    hits.append(roots)
+  }
+  Some(hits)
+}
+
+///|
 fn ImageSpan::split_pair(
   a : ImageSpan,
   b : ImageSpan,
@@ -167,6 +196,14 @@ fn ImageSpan::split_pair(
     }
   } else if a.c is Bezier(_, _, _, _) {
     for t in b.c.pierce(Extrusion(a.c, v(0, 0, 1))) {
+      add(b.c.at(t))
+    }
+  } else if b.c.conic_hits(a.c) is Some(roots) {
+    for t in roots {
+      add(a.c.at(t))
+    }
+  } else if a.c.conic_hits(b.c) is Some(roots) {
+    for t in roots {
       add(b.c.at(t))
     }
   } else {

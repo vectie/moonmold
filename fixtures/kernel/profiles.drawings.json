@@ -1,0 +1,282 @@
+{
+  "schema": "vectie.moonmold.drawing-plan.v6",
+  "number": "MM-PROFILES",
+  "revision": "A",
+  "section_normal": {
+    "x": 0,
+    "y": 0,
+    "z": 1
+  },
+  "details": [],
+  "scene": {
+    "schema": "vectie.moonmold.native-scene.v3",
+    "units": "mm",
+    "coordinate_frame": "z-up-right-handed",
+    "objects": [
+      {
+        "id": "crown",
+        "material": "porcelain",
+        "rgb": 9157061,
+        "presentation_only": false,
+        "shape": [
+          "Feature",
+          "roof",
+          [
+            "SplinePad",
+            {
+              "u": {
+                "degree": 2,
+                "knots": [
+                  0,
+                  0,
+                  0,
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "v": {
+                "degree": 2,
+                "knots": [
+                  0,
+                  0,
+                  0,
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "net": [
+                [
+                  {
+                    "point": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 2
+                    },
+                    "weight": 1
+                  },
+                  {
+                    "point": {
+                      "x": 0,
+                      "y": 4,
+                      "z": 2
+                    },
+                    "weight": 1
+                  },
+                  {
+                    "point": {
+                      "x": 0,
+                      "y": 8,
+                      "z": 2
+                    },
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "point": {
+                      "x": 5,
+                      "y": 0,
+                      "z": 2
+                    },
+                    "weight": 0.6
+                  },
+                  {
+                    "point": {
+                      "x": 5,
+                      "y": 4,
+                      "z": 17
+                    },
+                    "weight": 0.6
+                  },
+                  {
+                    "point": {
+                      "x": 5,
+                      "y": 8,
+                      "z": 2
+                    },
+                    "weight": 0.6
+                  }
+                ],
+                [
+                  {
+                    "point": {
+                      "x": 10,
+                      "y": 0,
+                      "z": 2
+                    },
+                    "weight": 1
+                  },
+                  {
+                    "point": {
+                      "x": 10,
+                      "y": 4,
+                      "z": 2
+                    },
+                    "weight": 1
+                  },
+                  {
+                    "point": {
+                      "x": 10,
+                      "y": 8,
+                      "z": 2
+                    },
+                    "weight": 1
+                  }
+                ]
+              ]
+            }
+          ]
+        ]
+      },
+      {
+        "id": "back",
+        "material": "porcelain",
+        "rgb": 9157061,
+        "presentation_only": false,
+        "shape": [
+          "Move",
+          {
+            "x": 0,
+            "y": 12,
+            "z": 0.0001
+          },
+          [
+            "Feature",
+            "backroof",
+            [
+              "SplinePad",
+              {
+                "u": {
+                  "degree": 2,
+                  "knots": [
+                    0,
+                    0,
+                    0,
+                    1,
+                    1,
+                    1
+                  ]
+                },
+                "v": {
+                  "degree": 2,
+                  "knots": [
+                    0,
+                    0,
+                    0,
+                    1,
+                    1,
+                    1
+                  ]
+                },
+                "net": [
+                  [
+                    {
+                      "point": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 2
+                      },
+                      "weight": 1
+                    },
+                    {
+                      "point": {
+                        "x": 0,
+                        "y": 4,
+                        "z": 2
+                      },
+                      "weight": 1
+                    },
+                    {
+                      "point": {
+                        "x": 0,
+                        "y": 8,
+                        "z": 2
+                      },
+                      "weight": 1
+                    }
+                  ],
+                  [
+                    {
+                      "point": {
+                        "x": 5,
+                        "y": 0,
+                        "z": 2
+                      },
+                      "weight": 0.6
+                    },
+                    {
+                      "point": {
+                        "x": 5,
+                        "y": 4,
+                        "z": 16.998933333333333
+                      },
+                      "weight": 0.6
+                    },
+                    {
+                      "point": {
+                        "x": 5,
+                        "y": 8,
+                        "z": 2
+                      },
+                      "weight": 0.6
+                    }
+                  ],
+                  [
+                    {
+                      "point": {
+                        "x": 10,
+                        "y": 0,
+                        "z": 2
+                      },
+                      "weight": 1
+                    },
+                    {
+                      "point": {
+                        "x": 10,
+                        "y": 4,
+                        "z": 2
+                      },
+                      "weight": 1
+                    },
+                    {
+                      "point": {
+                        "x": 10,
+                        "y": 8,
+                        "z": 2
+                      },
+                      "weight": 1
+                    }
+                  ]
+                ]
+              }
+            ]
+          ]
+        ]
+      }
+    ],
+    "views": [
+      {
+        "name": "render",
+        "width": 640,
+        "height": 480,
+        "eye": {
+          "x": 1.2,
+          "y": -1.5,
+          "z": 0.9
+        },
+        "up": {
+          "x": 0,
+          "y": 0,
+          "z": 1
+        },
+        "hide": []
+      }
+    ]
+  },
+  "tolerances": [],
+  "visibility": "boundary",
+  "section_method": "boundary",
+  "section_offset_mm": 1
+}

@@ -371,7 +371,7 @@ stated geometry and operation.
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
-| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [section a trimmed solid](#section-a-trimmed-solid) and [cut through a floor or saddle](#cut-through-a-floor-or-saddle). | Resolve stationary lines, higher-order branches and extended contact between contours and trim wires. Check near-coincident silhouettes independently. Full geometric tolerancing remains open. |
+| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid) and [cut through a floor or saddle](#cut-through-a-floor-or-saddle). | Resolve stationary lines, higher-order branches and extended contact between contours and trim wires. Check higher-degree and coupled silhouettes at small separations. Full geometric tolerancing remains open. |
 
 ## Priorities after the v37 pass
 
@@ -5425,6 +5425,48 @@ Singular branches, long nearly coincident curves and unresolved
 subdivisions can still require a fallback in automatic mode.
 Strict mode refuses an unresolved view. The v5 plan uses the display
 mesh for sections. No drawing grants construction release.
+
+### Separate two close silhouettes
+
+In the [paired crowns](../../fixtures/kernel/profiles.drawings.json)
+the back part stands 12 mm farther along Y. Its base is 0.0001 mm
+higher. The centre pole is slightly lower. On sheet 3 the two
+front profiles are closer than the plotted stroke width. Check
+`assembly-front` in `drawings.json` for the actual intervals.
+The front crown remains visible across 10 mm. The back contour
+is hidden only between X = 1.25 and X = 8.75 mm.
+
+1. **Find both crossings.** Subdivision spent its budget on almost
+   parallel curves, even for a 0.01 mm shift. For a rational
+   quadratic in its control triangle the barycentric coordinates
+   are proportional to `w₀(1−t)², 2w₁t(1−t), w₂t²`. Eliminate
+   the parameter and [substitute the other curve](../../cad/brep/view_events.mbt).
+   Test every candidate against both bounded spans. Keep overlap
+   endpoints and use the existing solver for degenerate triangles.
+2. **Decide which curve is hidden.** Near the rim of the crown
+   the curvature approaches zero. When a monotone chart coordinate
+   is perpendicular to the ray, it fixes a single
+   [profile](../../cad/brep/view_rays.mbt). Its extrema can exclude
+   a remote blocker. On the source profile a tangent supplies a
+   double root. A strictly signed second difference of the gap
+   numerator excludes any additional hit. Otherwise continue
+   testing the surface, including its other folds.
+3. **Check against the design equation.** At `s = u(1−u)` and
+   centre height h, the upper profile has
+   `X = (6u + 4u²)/(1 − 0.8s)` and
+   `Z = 2 + 0.6(h − 2)s/(1 − 0.8s)` before placement.
+   Choose a shift g and a crossing r. Lower the rear centre pole
+   by `g(1 − 0.8s)/(0.6s)` evaluated at r. The crossings are at
+   r and 1−r. Reversing the shift exchanges the visible and
+   hidden portions of the rear profile.
+
+The [independent check](../../scripts/verify_profiles.mbtx) exercised
+r = 1/6, 0.075 and 0.33 and both signs of 0.01, 0.0001, 0.00001
+and 0.000001 mm. All 24 reports retained four expected contour
+intervals with the correct visibility. The largest endpoint error
+was below 4.46 × 10⁻⁹ mm. This measures these weighted quadratic
+profiles. It provides no general accuracy bound for higher degrees,
+coupled charts or long intervals of exact coincidence.
 
 ### Section a trimmed solid
 
