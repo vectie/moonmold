@@ -1,4 +1,43 @@
 ///|
+// High-degree projected determinants lose repeated roots on
+// conversion to powers. Isolate derivative roots recursively in
+// Bernstein form and evaluate each bracket on the original row.
+fn station_roots(row : Array[Double]) -> Array[Double] {
+  let scale = row.fold(init=0.0, (m, v) => m.max(v.abs()))
+  if row.length() < 2 ||
+    scale == 0 ||
+    row.all(x => x > 0) ||
+    row.all(x => x < 0) {
+    return []
+  }
+  let diff = Array::makei(row.length() - 1, i => row[i + 1] - row[i])
+  let stops = [0.0] + station_roots(diff) + [1.0]
+  let tol = scale * 2.0e-14
+  let roots = []
+  let mut left = row[0]
+  for i in 1..<stops.length() {
+    let mut lo = stops[i - 1]
+    let mut hi = stops[i]
+    let right = view_value(row, hi)
+    if left.abs() > tol && right.abs() > tol && (left < 0) != (right < 0) {
+      for _ in 0..<52 {
+        let mid = (lo + hi) / 2
+        if (view_value(row, mid) < 0) == (left < 0) {
+          lo = mid
+        } else {
+          hi = mid
+        }
+      }
+      roots.push((lo + hi) / 2)
+    } else if right.abs() <= tol && hi < 1 {
+      roots.push(hi)
+    }
+    left = right
+  }
+  roots
+}
+
+///|
 // A plane can meet a spline along an entire stationary isocurve.
 // Work on the signed homogeneous numerator. Each full zero at fixed
 // u is a root of every coefficient curve in u. Choose the strongest
@@ -17,7 +56,7 @@ fn section_stations(s : @nurbs.Surface) -> Array[Double] raise {
   let path = @nurbs.curve(s.u, s.net.map(row => row[col]))
   let cuts = s.u.breaks()
   for (a, b, poles) in path.spans(0, 1) {
-    for root in homogeneous_span(poles).dot(v(0, 0, 1)).roots() {
+    for root in station_roots(poles.map(p => p.point.z * p.weight)) {
       let t = a + (b - a) * root
       if !cuts.any(x => (x - t).abs() < 1.0e-12) &&
         s.iso(t).poles.all(p => p.point.z.abs() < 1.0e-12) {

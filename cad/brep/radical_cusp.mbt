@@ -221,11 +221,12 @@ fn fit_quintics(
   a : Double,
   b : Double,
   fit : (Double, Double) -> Array[Vec]?,
+  split~ : Double = 0,
 ) -> @nurbs.Curve raise {
   let knots = [0.0]
   let poles : Array[@nurbs.Pole] = []
   fn add(lo : Double, hi : Double, depth : Int32) -> Unit raise {
-    if lo >= 0 || hi <= 0 {
+    if lo >= split || hi <= split {
       if fit(lo, hi) is Some(row) {
         for i, p in row {
           if i > 0 || poles.is_empty() {
@@ -237,7 +238,7 @@ fn fit_quintics(
       }
     }
     guard depth > 0 else { fail("Cannot bound the fitted trim") }
-    let mid = if lo < 0 && hi > 0 { 0.0 } else { (lo + hi) / 2 }
+    let mid = if lo < split && hi > split { split } else { (lo + hi) / 2 }
     add(lo, mid, depth - 1)
     add(mid, hi, depth - 1)
   }

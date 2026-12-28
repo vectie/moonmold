@@ -319,13 +319,13 @@ test "a legacy drawing can preview boundary sections independently of its views"
 }
 
 ///|
-test "a cut with two tangent junctions names the sampled part only in automatic mode" {
+test "a cut with differing tangents at its junctions names the sampled part only in automatic mode" {
   let raw = read_source(
-    @fs.read_file_to_string("fixtures/kernel/double-cut.drawings.json"),
+    @fs.read_file_to_string("fixtures/kernel/bent-cut.drawings.json"),
   )
   let d = Desk::open(raw)
   guard d.book is Some(book) else { fail("Expected a drawing") }
-  let args = "action=preview&number=MM-DOUBLE&revision=B&position=fixed&detail=keep&nx=0&ny=0&nz=1&offset=2&visibility=mesh&section_method="
+  let args = "action=preview&number=MM-BENT&revision=B&position=fixed&detail=keep&nx=0&ny=0&nz=1&offset=2&visibility=mesh&section_method="
   let refused = try {
     revision(d, args + "boundary")
     false
@@ -364,6 +364,11 @@ test "two tangent lobes survive preview, apply, reopen and undo" {
 ///|
 test "equal curvature lobes survive preview, apply, reopen and undo" {
   check_cusp_revision("osculating", "MM-OSCULATING", 14.259482619432475)
+}
+
+///|
+test "two tangent junctions preserve all three lobes on reopening" {
+  check_cusp_revision("double", "MM-DOUBLE", 7.69939575404)
 }
 
 ///|

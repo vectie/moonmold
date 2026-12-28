@@ -73,8 +73,20 @@
   end spans. The coefficient tolerance alone cannot do that.
   At r = 0.8, summing translated power coefficients without their
   domain factors overestimates the omitted terms. Use the actual
-  distance to each end. Keep the off-level regression and the
-  [two-contact refusal](../../fixtures/kernel/double-cut.drawings.json).
+  distance to each end. Keep the off-level regression.
+
+- The [middle region](FREEFORM_TO_DELIVERY.md#keep-the-region-between-two-contacts)
+  has an empty rim key. A missing rim here is valid when incidence
+  distinguishes exactly one island. With half-spacing 0.375 a
+  translated polynomial gave a tiny positive minimum at the second
+  contact. Check the unshifted tangent before accepting a single
+  tip. Join the two local fits at a regular point using the implicit
+  slope, including when the slope is zero. Otherwise a short extra
+  trim may appear at the join. At weight ratio 1.25 the right-view
+  determinant loses repeated roots in power form. Keep the original
+  Bernstein coefficients when isolating complete stationary lines.
+  Keep the [different-tangent refusal](../../fixtures/kernel/bent-cut.drawings.json)
+  separate from these cases.
 
 - A drawing with a high-degree rational edge once emitted over
   60,000 SVG lines for one section. Extract the directed knot

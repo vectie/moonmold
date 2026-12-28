@@ -167,6 +167,7 @@ fn chart_lower_bound(cols : Array[Poly]) -> Double {
 
 ///|
 priv struct CoupledCusp {
+  limit : Double
   contact : Int32
   tip : Vec
   centre : Poly
@@ -188,6 +189,7 @@ fn GapPolynomial::recognise(
   g : GapPolynomial,
   tip : Vec,
   contact~ : Int32 = 0,
+  window~ : (Double, Double) = (0, 1),
 ) -> CoupledCusp? {
   let h = tip.x
   let centre = Poly([tip.y - h * tip.z, tip.z])
@@ -204,9 +206,9 @@ fn GapPolynomial::recognise(
   let linear = if touch { contact } else { 2 }
   guard f.length() > order && b.length() >= linear else { return None }
   // Bound the dropped terms on the *actual* translated domain.
-  // Here |x| <= max(h, 1-h) and |w| <= 1. The homogeneous
+  // Use the furthest strip endpoint and |w| <= 1. The homogeneous
   // tolerance already accounts for the smallest weight.
-  let radius = h.max(1 - h)
+  let radius = (h - window.0).max(window.1 - h)
   let mut residual = 0.0
   for i = order - 1; i >= 0; i = i - 1 {
     let constant = f[i].abs()
@@ -232,7 +234,8 @@ fn GapPolynomial::recognise(
     return None
   }
   let left = if direction > 0 { -h } else { 1 - h }
-  guard positive_controls(p.substitute(Poly([-h, 1])).controls(), 12) &&
+  let domain = Poly([window.0 - h, window.1 - window.0])
+  guard positive_controls(p.substitute(domain).controls(), 12) &&
     (
       touch ||
       positive_controls(
@@ -248,6 +251,7 @@ fn GapPolynomial::recognise(
   }
   let walls = [g.cols[0], g.cols.fold(init=Poly([0.0]), (a, b) => a.plus(b))]
   Some({
+    limit: window.1,
     contact,
     tip,
     centre,
@@ -325,6 +329,7 @@ fn CoupledCusp::span(
   lo : Double,
   hi : Double,
   side~ : Double = 0,
+  join~ : (Bool, Vec)? = None,
 ) -> Array[Vec]? {
   let dt = hi - lo
   let samples = Array::makei(6, i => {
@@ -371,6 +376,16 @@ fn CoupledCusp::span(
       }
       row[k] = v(a, c.centre.value(a) + displacement, row[k].z)
     }
+  }
+  // A regular join between contact charts has one position and
+  // one implicit slope. Include both in the whole-span bound.
+  if join is Some((start, point)) {
+    // A fourth-order tip and a regular end need seven poles.
+    guard c.contact < 4 || (lo != 0 && hi != 0) else { return None }
+    let i = if start { 0 } else { 5 }
+    let j = if start { 1 } else { 4 }
+    row[i] = v(point.x, point.y, row[i].z)
+    row[j] = v(row[j].x, point.y + (row[j].x - point.x) * point.z, row[j].z)
   }
   let r = power(row.map(p => p.z))
   let y = power(row.map(p => p.y))

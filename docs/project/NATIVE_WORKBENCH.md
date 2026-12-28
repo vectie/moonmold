@@ -633,7 +633,16 @@ from the same verification run. These plans use the imported
 STEP solid. Check the same section areas and two loops without
 sampling. The original control net remains in the source scene.
 
-For a failure case, open [two contacts](../../fixtures/kernel/double-cut.drawings.json).
+Open [two contacts](../../fixtures/kernel/double-cut.drawings.json) and
+preview 2 mm with **Boundary only**. Check three loops on sheet 2
+and 7.699 mm². In [the two sheets](../../fixtures/kernel/double.sheet-pair.json)
+the middle region is selected on both sides. Keep the picks while
+replacing the source with `2.sheet-pair.json` from the `--double`
+run. B3 grows from 1.333 to 4.070 mm². Undo and add regions 2
+and 4 to each selection. Each sheet should retain three separate
+interiors. The total flat area matches the original solid section.
+
+For a failure case, open [different tangents](../../fixtures/kernel/bent-cut.drawings.json).
 Keep **Boundary only** and preview 2 mm. The applied plan remains
 available when this cut fails. Choose **Automatic** to see the
 sampled panel or move to 2.1 mm for a regular boundary cut.

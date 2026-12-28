@@ -58,18 +58,53 @@ fn GapPolynomial::touch_tip(g : GapPolynomial, seed : Vec, k : Int32) -> Vec? {
 }
 
 ///|
+// Zeros on the common tangent propose a partition only. Each
+// strip must prove its own factorization and positivity up to the
+// shared endpoint. No zero may be skipped between certificates.
+fn GapPolynomial::contacts(
+  g : GapPolynomial,
+  seed : Vec,
+) -> Array[CoupledCusp]? {
+  let centre = Poly([seed.y - seed.z * seed.x, seed.z])
+  let roots = shift_columns(g.cols, centre)[0].roots()
+  guard roots.length() >= 2 else { return None }
+  let contacts : Array[CoupledCusp] = []
+  for i, h in roots {
+    let a = if i == 0 { 0.0 } else { (roots[i - 1] + h) / 2 }
+    let b = if i + 1 == roots.length() { 1.0 } else { (h + roots[i + 1]) / 2 }
+    for k in 2..<=4 {
+      if g.touch_tip(v(h, centre.value(h), 0), k) is Some(tip) &&
+        tip.x > a &&
+        tip.x < b &&
+        (tip.y - centre.value(tip.x)).abs() < 1.0e-10 &&
+        (tip.z - seed.z).abs() < 1.0e-10 &&
+        g.recognise(tip, contact=k, window=(a, b)) is Some(c) {
+        contacts.push(c)
+        break
+      }
+    }
+    guard contacts.length() == i + 1 &&
+      contacts[i].positive == contacts[0].positive else {
+      return None
+    }
+  }
+  Some(contacts)
+}
+
+///|
 // Keep four directed half-edges at the double point. Each arm
 // has w = side*|x|^k*r with r positive. F/w is strictly increasing
 // on either side of the tangent, so the rim polynomial decides
 // the complete set of intervals for that arm.
-fn CoupledCusp::touch_paths(
-  c : CoupledCusp,
+fn touch_paths(
+  contacts : Array[CoupledCusp],
   gap : @nurbs.Surface,
 ) -> Array[@nurbs.Curve] raise {
   let paths = []
+  let c = contacts[0]
   for i, wall in c.walls {
     let side = if i == 0 { -1.0 } else { 1.0 }
-    let stops = [0.0, c.tip.x, 1.0]
+    let stops = [0.0, 1.0] + contacts.map(t => t.tip.x)
     for u in wall.roots() {
       if !stops.any(x => (x - u).abs() < 1.0e-12) {
         stops.push(u)
@@ -80,11 +115,7 @@ fn CoupledCusp::touch_paths(
       let a = stops[j - 1]
       let b = stops[j]
       guard (wall.value((a + b) / 2) > 0) == c.positive else { continue }
-      // For odd order, x^k reverses sign on the left arm.
-      let sign = if c.contact % 2 == 1 && b <= c.tip.x { -side } else { side }
-      let path = fit_quintics(a - c.tip.x, b - c.tip.x, (lo, hi) => {
-        c.span(lo, hi, side=sign)
-      })
+      let path = contact_arm(contacts, gap, a, b, side)
       guard lift_trim(gap, path).poles.all(p => p.point.z.abs() < EPS / 8) else {
         fail("Unresolved tangential trim")
       }
@@ -98,6 +129,59 @@ fn CoupledCusp::touch_paths(
     }
   }
   paths
+}
+
+///|
+fn contact_arm(
+  contacts : Array[CoupledCusp],
+  gap : @nurbs.Surface,
+  a : Double,
+  b : Double,
+  side : Double,
+) -> @nurbs.Curve raise {
+  fn sign(c : CoupledCusp, u : Double) {
+    if c.contact % 2 == 1 && u <= c.tip.x {
+      -side
+    } else {
+      side
+    }
+  }
+  // The interval contains no contact in its interior. It can
+  // cross at most one boundary between neighbouring charts.
+  for i, c in contacts {
+    let split = c.limit
+    guard a < split else { continue }
+    if b <= split {
+      return fit_quintics(a - c.tip.x, b - c.tip.x, (lo, hi) => {
+        c.span(lo, hi, side=sign(c, b))
+      })
+    }
+    let next = contacts[i + 1]
+    let y = c.sample(split - c.tip.x, side).y
+    let jet = gap.at(split, y)
+    guard jet.dv.z.abs() > EPS else { fail("Singular contact join") }
+    let join = v(split, y, -jet.du.z / jet.dv.z)
+    return fit_quintics(
+      a,
+      b,
+      (lo, hi) => {
+        let chart = if hi <= split { c } else { next }
+        let seam = if lo == split || hi == split {
+          Some((lo == split, join))
+        } else {
+          None
+        }
+        chart.span(
+          lo - chart.tip.x,
+          hi - chart.tip.x,
+          side=sign(chart, hi),
+          join=seam,
+        )
+      },
+      split~,
+    )
+  }
+  fail("Uncovered contact interval")
 }
 
 ///|

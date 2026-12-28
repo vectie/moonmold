@@ -6,6 +6,7 @@ fn tangent_roof(
   k : Double,
   skew : Double,
   m : Int32,
+  other~ : (Double, Int32)? = None,
 ) -> @nurbs.Surface raise {
   let x = Poly([-h, 1])
   let y = Poly([-0.5]).plus(x.scale(-0.125))
@@ -14,8 +15,15 @@ fn tangent_roof(
   for _ in 2..<m {
     factor = factor.times(x)
   }
+  let degree = if other is Some((u, n)) {
+    for _ in 0..<n {
+      factor = factor.times(Poly([-u, 1]))
+    }
+    2 * (m + n)
+  } else {
+    2 * m
+  }
   let b = factor.scale(0.125)
-  let degree = 2 * m
   let rows = [
     factor
     .square()
@@ -209,5 +217,55 @@ test "reweighted fourth-order separation rejects an off-level near miss" {
     let moved = { ..g, cols: g.cols.copy(), }
     moved.cols[0] = moved.cols[0].plus(Poly([1.0e-8]))
     assert_true(moved.recognise(tip, contact=4) is None)
+  }
+}
+
+///|
+// The interior lobe has no original rim. The artificial join must
+// remain inside its two edges, also when the plane chart is reversed.
+test "two contacts on a sloping line enclose an interior region" {
+  let roof = tangent_roof(0.25, 8, 0.125, 2, other=Some((0.75, 2)))
+  let plane = @nurbs.surface(
+    roof.u,
+    roof.v,
+    roof.net.map(row => {
+      row.map(p => { ..p, point: v(p.point.x, p.point.y, 4), })
+    }),
+  )
+  let split = Sheet::Net(plane.transpose()).divide(Net(roof))
+  assert_eq(split.seams.length(), 6)
+  for seam in split.seams {
+    assert_true(seam.edge.matches_pcurve(plane.transpose(), seam.first))
+    assert_true(seam.edge.matches_pcurve(roof, seam.second))
+  }
+  for pieces in [split.first, split.second] {
+    assert_eq(pieces.length(), 5)
+    let central = pieces.filter(p => p.key.rim.is_empty())
+    guard central is [island] else { fail("Expected one central region") }
+    assert_eq(island.loops[0].edges.length(), 2)
+    assert_true(island.area_mm2 > 0)
+  }
+}
+
+///|
+test "stationary side views recover repeated roots after rational reparameterization" {
+  // Homogeneous derivative with two triple zeros and a simple
+  // turning point. Elevate to the projected determinant degree.
+  for ratio in [0.8, 1.0, 1.25] {
+    let row = Poly([-0.25, 1]).times(Poly([-0.75, 1]))
+    let field = row.square().times(row).times(Poly([-0.5, 1]))
+    let elevated = Poly(field.0 + Array::make(16, 0.0)).controls()
+    let mut w = 1.0
+    let roots = station_roots(
+      elevated.map(x => {
+        let z = w * x
+        w *= ratio
+        z
+      }),
+    )
+    assert_eq(roots.length(), 3)
+    for i, x in [0.25, 0.5, 0.75] {
+      close(roots[i], x / (ratio + (1 - ratio) * x))
+    }
   }
 }

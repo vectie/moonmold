@@ -8,6 +8,25 @@ import {
 ----
 
 ///|
+// Degree-eight Bernstein coefficients of (X²-a²)^power,
+// X=2u-1. Multiply one linear factor at a time, then elevate.
+fn raised_pair(a : Double, power : Int32) -> Array[Double] {
+  let mut row = [1.0]
+  for i in 0..<8 {
+    let shift = if i % 2 == 0 { a } else { -a }
+    let left = if i < 2 * power { -1.0 + shift } else { 1.0 }
+    let right = if i < 2 * power { 1.0 + shift } else { 1.0 }
+    let n = i + 1
+    row = Array::makei(n + 1, j => {
+      let t = j.to_double() / n.to_double()
+      (1 - t) * left * row.get(j).unwrap_or(0) +
+      t * right * (if j > 0 { row[j - 1] } else { 0.0 })
+    })
+  }
+  row
+}
+
+///|
 // With weights (1,r,r²,r³), q=1+(r-1)u and gap=x³/2-3(1+gx)y²/4,
 // physical coordinates are (10ru/q,4+4y,2+gap/q³).
 // With --quadratic replace gx by gx². With --coupled also add
@@ -25,6 +44,7 @@ fn integral(
   skew : Double,
   lobe~ : Double = 0,
   degree~ : Int32 = 0,
+  multiple~ : Bool = false,
 ) -> (Double, Double) {
   let touch = lobe != 0
   fn factor(i : Int32) {
@@ -41,7 +61,29 @@ fn integral(
   let mut roof = 0.0
   for i in 0..<=n {
     let t = i.to_double() * h
-    let x = if touch { lobe * t } else { t * t }
+    // For two contacts integrate the middle, then both symmetric
+    // outer lobes. g is the half-distance in physical X units.
+    let x = if multiple {
+      if lobe < 0 {
+        g * t
+      } else {
+        g + (1 - g) * t
+      }
+    } else if touch {
+      lobe * t
+    } else {
+      t * t
+    }
+    let span = if multiple {
+      if lobe < 0 {
+        2.0 * g
+      } else {
+        2.0 * (1.0 - g)
+      }
+    } else {
+      1.0
+    }
+    let d = x * x - g * g
     let f = if quadratic { x * x } else { x }
     let derivative = if quadratic { 2.0 * x } else { 1.0 }
     let mut power = 1.0
@@ -56,7 +98,9 @@ fn integral(
       let mut hi = 1.0
       for _ in 0..<55 {
         let y = (lo + hi) / 2
-        let inside = if degree > 0 {
+        let inside = if multiple {
+          y * y * (0.5 - sign * skew * y) < 0.5 * d * d * d * d
+        } else if degree > 0 {
           y * y * (0.5 - sign * skew * y) < g * power
         } else if touch {
           y * y * (0.5 * (1 + g * f) - sign * skew * y) < 0.25 * f * f
@@ -74,7 +118,8 @@ fn integral(
     let low = arm(-1)
     let width = low + arm(1)
     let q = 1.0 + (r - 1) * (1 + x) / 2
-    let measure = (if touch { 20.0 } else { 40.0 * t }) *
+    let measure = span *
+      (if touch { 20.0 } else { 40.0 * t }) *
       width *
       factor(i) *
       h *
@@ -85,7 +130,9 @@ fn integral(
     for j in 0..<=n {
       let y = j.to_double() * h * width - low
       if degree > 0 {
-        let dx = if x == 0 {
+        let dx = if multiple {
+          4.0 * x * d * d * d / 5
+        } else if x == 0 {
           0.0
         } else {
           degree.to_double() * g * power / (5 * x)
@@ -309,17 +356,19 @@ fn nearby_area(
 // Keep the saved rim picks unchanged while moving the control net.
 // Reopen both returned sheet recipes and compare to a solid cut.
 async fn main {
+  let multiple = @env.args() is [_, _, _, "--double"]
   let (bin, dir, name) = match @env.args() {
     [_, bin, dir] => (bin, dir, "flare")
     [_, bin, dir, "--quadratic"] => (bin, dir, "quartic")
     [_, bin, dir, "--returning"] => (bin, dir, "third")
-    [_, bin, dir, "--eighth"] => (bin, dir, "double")
+    [_, bin, dir, "--double"] | [_, bin, dir, "--eighth"] =>
+      (bin, dir, "double")
     [_, bin, dir, "--osculating"] => (bin, dir, "osculating")
     [_, bin, dir, "--touch"] => (bin, dir, "touch")
     [_, bin, dir, "--coupled"] => (bin, dir, "coupled")
     _ =>
       fail(
-        "Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY [--quadratic|--coupled|--returning|--touch|--osculating|--eighth]",
+        "Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY [--quadratic|--coupled|--returning|--touch|--osculating|--eighth|--double]",
       )
   }
   guard !@fs.exists(dir) else { fail("Expected a new directory") }
@@ -341,7 +390,9 @@ async fn main {
   }
   let touch = name == "touch" || degree > 0
   let coupled = name == "coupled" || returning || touch
-  let fixture = if degree > 0 {
+  let fixture = if multiple {
+    name
+  } else if degree > 0 {
     "osculating"
   } else if name == "touch" {
     "tacnode"
@@ -393,7 +444,16 @@ async fn main {
     } else {
     fail("Expected flared surfaces")
   }
-  let cases = if degree > 0 {
+  let cases = if multiple {
+    [
+      (0.5, 1.0, 0.125),
+      (0.375, 1, -0.125),
+      (0.625, 1, 0.0625),
+      (0.5, 1, -0.1875),
+      (0.5, 1.25, 0.125),
+      (0.5, 0.8, 0.125),
+    ]
+  } else if degree > 0 {
     [
       (0.25, 1.0, 0.125),
       (0.125, 1, -0.125),
@@ -448,6 +508,7 @@ async fn main {
   }
   for index, (g, r, skew) in cases {
     let base = dir + "/" + index.to_string()
+    let heights = if multiple { raised_pair(g, 4) } else { [] }
     for i, col in poles {
       guard col is Array(row) && bottom[i] is Array(flat_row) else {
         fail("Expected control row")
@@ -496,7 +557,8 @@ async fn main {
             fail("Missing plane pole")
           }
           flat["z"] = 2
-          point["z"] = Json(2.0 - g * cube - 0.5 * square + skew * cube_y)
+          let height = if multiple { 0.5 * heights[i] } else { -g * cube }
+          point["z"] = Json(2.0 + height - 0.5 * square + skew * cube_y)
           continue
         }
         let gap = if touch {
@@ -561,7 +623,15 @@ async fn main {
     }
     run("exchange", file, solid)
     run("import-step", solid + "/model.step", base + "-read")
-    let volume = if degree > 0 {
+    let volume = if multiple {
+      let h = g * g
+      let mean = 1.0 / 9 -
+        4 * h / 7 +
+        6 * h * h / 5 -
+        4 * h * h * h / 3 +
+        h * h * h * h
+      80.0 * (2.0 + 0.5 * mean - 1.0 / 6)
+    } else if degree > 0 {
       80.0 * (2 + g / (degree + 1).to_double() - 1.0 / 6)
     } else {
       pad_volume(g, r, quadratic, returning, touch)
@@ -593,6 +663,7 @@ async fn main {
     @fs.write_text(base + ".drawings.json", plan.stringify())
     run("sheet-divide", base + ".sheet-pair.json", base + ".json")
     run("drawings", base + ".drawings.json", base)
+    let lobe_count = if multiple { 3 } else if touch { 2 } else { 1 }
     guard @json.parse(@fs.read_text(base + ".json"))
       is {
         "division": {
@@ -607,9 +678,9 @@ async fn main {
         "second": { "recipes": [plane], "area_mm2": Number(plane_area, ..), .. },
         ..
       } &&
-      seams.length() == (if touch { 4 } else { 1 }) &&
+      seams.length() == (if touch { 2 * lobe_count } else { 1 }) &&
       seams.all(s => s is { "edge": ["Rational", ..], .. }) &&
-      first.length() == (if touch { 4 } else { 2 }) &&
+      first.length() == (if touch { lobe_count + 2 } else { 2 }) &&
       second.length() == first.length() &&
       @json.parse(@fs.read_text(base + "/drawings.json"))
       is {
@@ -629,7 +700,7 @@ async fn main {
         ],
         ..
       } &&
-      loops.length() == (if touch { 2 } else { 1 }) &&
+      loops.length() == lobe_count &&
       loops.all(loop_ => {
         loop_ is { "edges": Array(edges), .. } &&
         edges
@@ -667,7 +738,7 @@ async fn main {
               "section": {
                 "method": "boundary",
                 "area_mm2": Number(recut, ..),
-                "loops": [_, _],
+                "loops": Array(reopened_loops),
                 ..
               },
               ..
@@ -676,6 +747,7 @@ async fn main {
           ],
           ..
         } &&
+        reopened_loops.length() == lobe_count &&
         (recut - area).abs() < 1.0e-7 else {
         fail("Lost tangent section after STEP import at " + base)
       }
@@ -694,6 +766,7 @@ async fn main {
           skew,
           lobe=-1,
           degree~,
+          multiple~,
         )
       } else if returning {
         returning_integral(g, r, n)
@@ -717,43 +790,77 @@ async fn main {
         skew,
         lobe=1,
         degree~,
+        multiple~,
       )
     } else {
       (0.0, 0.0)
     }
     let mut error = (flat + other - area).abs()
+    if multiple {
+      // A correct total could still hide a lost or swapped island.
+      for
+        (regions, middle, outside) in [
+          (first, roof, other_roof),
+          (second, flat, other),
+        ] {
+        let mut islands = 0
+        for region in regions {
+          if region
+            is {
+              "key": { "side": 2, "rim": Array(rim), .. },
+              "area_mm2": Number(actual, ..),
+              ..
+            } {
+            let target = if rim.is_empty() {
+              islands += 1
+              middle
+            } else {
+              outside / 2
+            }
+            error = error.max((actual - target).abs())
+          }
+        }
+        guard islands == 1 else { fail("Missing interior region at " + base) }
+      }
+    }
     if touch {
-      // The two components have a single shared point, never a
-      // shared segment. Selecting both must preserve two recipes.
-      fn both(regions : Array[Json]) -> Json raise {
+      // Consecutive lobes share a point, never a segment.
+      // Preserve one recipe for each selected interior.
+      fn all_lobes(regions : Array[Json]) -> Json raise {
         let keys = []
         for region in regions {
           if region is { "key": key, .. } && key is { "side": 2, .. } {
             keys.push(key)
           }
         }
-        guard keys.length() == 2 else { fail("Expected two lobe keys") }
+        guard keys.length() == lobe_count else { fail("Missing lobe key") }
         Json::array(keys)
       }
       guard pair is Object(original) else { fail("Missing sheet pair") }
       let picks = original.copy()
-      picks["keep_first"] = both(first)
-      picks["keep_second"] = both(second)
-      let path = base + ".both"
+      picks["keep_first"] = all_lobes(first)
+      picks["keep_second"] = all_lobes(second)
+      let path = base + (if multiple { ".all" } else { ".both" })
       @fs.write_text(path + ".sheet-pair.json", Json::object(picks).stringify())
       run("sheet-divide", path + ".sheet-pair.json", path + ".json")
       guard @json.parse(@fs.read_text(path + ".json"))
         is {
-          "first": { "recipes": [_, _], "area_mm2": Number(total_roof, ..), .. },
+          "first": {
+            "recipes": Array(tops),
+            "area_mm2": Number(total_roof, ..),
+            ..
+          },
           "second": {
-            "recipes": [_, _],
+            "recipes": Array(flats),
             "area_mm2": Number(total_flat, ..),
             ..
           },
           "repair_first": false,
           "repair_second": false,
           ..
-        } else {
+        } &&
+        tops.length() == lobe_count &&
+        flats.length() == lobe_count else {
         fail("Joined tangent interiors at " + base)
       }
       error = error
