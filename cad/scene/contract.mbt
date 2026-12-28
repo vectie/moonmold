@@ -195,9 +195,17 @@ fn Scene::within_budget(scene : Scene, length : Int32) -> Bool {
 fn decode_scene(text : String) -> Scene raise {
   guard text.length() <= EXCHANGE_LIMIT else { fail("oversize scene") }
   let value = @json.parse(text, reject_duplicate_keys=true)
+  if value is { "schema": "vectie.moonmold.guided-assembly.v1", .. } {
+    return resolve_guides(value, text.length())
+  }
   let scene : Scene = @json.from_json(value)
-  guard value == @json.ToJson::to_json(scene) &&
-    (
+  guard value == Json(scene) else { fail("invalid native scene contract") }
+  scene.checked_scene(text.length())
+}
+
+///|
+fn Scene::checked_scene(scene : Scene, size : Int32) -> Scene raise {
+  guard (
       scene.schema == "vectie.moonmold.native-scene.v3" ||
       (
         (
@@ -218,7 +226,7 @@ fn decode_scene(text : String) -> Scene raise {
     scene.views.length() <= 4 else {
     fail("invalid native scene contract")
   }
-  guard scene.within_budget(text.length()) else { fail("oversize scene") }
+  guard scene.within_budget(size) else { fail("oversize scene") }
   let ids : Map[String, Bool] = Map([])
   for item in scene.objects {
     guard valid_id(item.id) &&

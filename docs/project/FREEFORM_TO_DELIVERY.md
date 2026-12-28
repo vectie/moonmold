@@ -47,7 +47,7 @@ observations refer to the paths exercised in this repository.
 
 | Task | SolidCraft.mbt | MoonMold | Consequence |
 | --- | --- | --- | --- |
-| Change only the middle contour | Surface Loft can use lines from separate sketches. The page omits rails and centrelines. | Guided loft accepts independent outlines or previous sketch references, seam choices and draggable guide points. Path loft carries these sections around a spline with twist. | Allow independently oriented planes and references to neighbouring edges. |
+| Change only the middle contour | Surface Loft can use lines from separate sketches. The page omits rails and centrelines. | Guided loft accepts independent outlines or previous sketch references, seam choices and draggable guide points. Path loft carries these sections around a spline with twist. A [native through loft](#follow-an-edge-on-another-part) follows directed edges of other parts. | Pick and rebind those links in the workbench. Allow independently oriented planes. |
 | Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#L474) is available on the page. | Pick trims on independent open sheets or [link to solid faces](#following-a-cut-on-a-solid). Edit either G0/G1/G2 condition manually or by AI. Inspect gap, angle and curvature. [Named intervals](#following-a-trim-through-a-split) follow a split or merge, including [changes to a bend](#changing-the-bend-and-the-partition-together). | Transfer a changed interval between independent charts. Solve shared corners. |
 | Change a crossing height | Surface from Net is marked engine-only. | Drag the centre crossing or revise any of nine heights numerically. Inspect points and curves of contact with another network before trimming. | Preserve direct editing as the network grows. Show which contacts survive a trim. |
 | Extend one edge to a neighbour | The page offers a distance. [Engine tests](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/surfaces/extend_test.mbt#L175-L218) also exercise a tangent extension to a plane and a flat sheet reaching a block. | [Extend](../../cad/nurbs/extension.mbt) continues end spans in both parameters. [STEP comparison](#changing-the-support-beyond-the-trim) accepts verified changes outside the material. | Keep the selected edge and stop face as references. Move the stop and check that only the selected boundary follows. |
@@ -110,10 +110,11 @@ to independently editable open sheets.
 
 The [hollow handle with a thumb recess](#first-contact-inside-a-hollow-handle)
 exercises construction, failure, repair and delivery together.
-Its lower guides use the top of a neighbouring plate as a shared
-datum in the fixture. The next edit is to move the plate in the
-assembly and drive those guides from references to its live edges.
-An ambiguous edge after a split should stop that update.
+The [linked version](#follow-an-edge-on-another-part) keeps the lower
+guides on the plate through position and length changes. A notch
+splits one guide and stops the update. Next, let a designer inspect
+the two fragments in context, revise the plate or select a new
+directed edge, preview the result and cancel without changing the model.
 
 ## v31 construction record
 
@@ -164,6 +165,83 @@ two derivatives. This supplies a parametric form of G0/G1/G2.
 Retain rational weights when lofting. Preserve lines, quarter arcs
 and polynomial cubic spans. Keep other weighted and higher degree
 boundaries as rational B-Rep edges, including through STEP.
+
+### Follow an edge on another part
+
+In the [linked handle](../../fixtures/kernel/linked-handle.scene.json)
+the designer owns the cross section. The plate determines where the
+handle sits and how far it extends. Editing the two parts separately
+would leave two copies of each seating edge to keep aligned.
+
+1. **Keep the source.** A `vectie.moonmold.guided-assembly.v1`
+   document contains `schema`, an unchanged native v3 scene in
+   `source` and a nonempty `links` array. Each link names a target
+   occurrence, a feature and a one-based guide in its authored
+   `Through` list. Choose two persistent references on the driver,
+   an `edge` and its incident `start` vertex. Both require unique
+   ownership. An edge slot alone specifies neither identity nor
+   direction. The original scene and drawing-plan v1 retain their
+   existing contracts.
+2. **Resolve the dependency.** [Scene lowering](../../cad/scene/guide_link.mbt)
+   visits driver occurrences first and caches their engineering
+   boundaries for the current resolution. Map the directed curve
+   into the loft frame. Resolve before applying a shell or detail
+   downstream. Refuse cycles, duplicate bindings, presentation
+   drivers and missing or ambiguous topology. Do not silently pick
+   one fragment, reverse an edge or use the previous body.
+3. **Preserve the profile.** At parameter t the displacement is
+   the new anchor point minus the authored point. Use the lowest
+   linked guide number as anchor. Translate each profile at its
+   station. Apply the [same displacement](../../cad/nurbs/follow.mbt)
+   to the full rational curves on a common denominator. Check
+   all additional links over every knot span. This rule keeps
+   profile dimensions and orientation. Widening the plate so
+   the anchors disagree requires a profile edit.
+4. **Rebuild and deliver.** Exchange retains the unresolved input
+   in `model.scene.json`. For drawings put that same document in
+   `scene` of `vectie.moonmold.drawing-plan.v2`. The saved plan
+   keeps both links. A STEP reader gets the resulting geometry.
+   Reopen the native source to edit its relationships.
+
+Run with a fresh parent directory and the release executable.
+
+```sh
+moon build cmd/native_cad --target native --release --strip
+cad="$PWD/_build/native/release/build/cmd/native_cad/native_cad.exe"
+mkdir -p .tmp
+out=$(mktemp -d .tmp/linked-XXXXXX)
+moon run scripts/verify_handle_clearance.mbtx "$cad" "$out/check" --linked
+```
+
+Only the plate changes in these four revisions. Guides 1 and 7
+run from bottom to top on its back face. The middle profile stays
+at half length. Rebuild the recess and 5.01 mm shell each time.
+
+| Revision | Plate shift Y (mm) | Length (mm) | Handle centroid Z (mm) | Handle volume (mm³) | Plate volume (mm³) | Drawing section Y (mm) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| F | 0 | 100 | 50 | 57860.534994 | 8000 | −2.5 |
+| G | 3 | 100 | 50 | 57860.534994 | 8000 | 0.5 |
+| H | −3 | 120 | 60 | 69387.702837 | 9600 | −5.5 |
+| I | 0 | 100 | 50 | 57860.534994 | 8000 | −2.5 |
+
+In each revision check the 40 × 2 mm stock section, centroid by
+symmetry, both BOM rows, the named detail and the three drawing
+pages. Reopen the STEP and compare both volumes. Returning to F
+restored the identical STEP bytes. Open CASCADE independently
+read and rewrote each assembly as one valid root. Maximum absolute
+volume difference from the sum of both parts was below 0.0000003 mm³.
+Cut a notch from Z = 45 to 55 mm through the right seating edge.
+The split identifies `grip/handle guide 1 from plate` before export.
+
+The [scene tests](../../cad/scene/guide_link_wbtest.mbt) also drive
+two successive lofts from a bowed edge through a 35° frame and
+a translation. Check positions between stations, reverse component
+order and reject incompatible anchors. The [curve tests](../../cad/nurbs/follow_test.mbt)
+check positions and tangents with different weights and nearby
+knots. Parameters follow the directed source curve. There is no
+arc-length remapping, frame transport, automatic resizing of a
+profile or implicit attachment to a spine. This is a native scene
+operation. Workbench and AI authoring of these links remain open.
 
 ### Editable sheets
 
@@ -3413,8 +3491,8 @@ At the start alternate homogeneous scales 4 and ¼. At the end
 reverse the taper. All 42 positive cases exported, including an
 extra 0.000001 mm in h. At contact and below, all 28 refused
 before STEP, naming inner wall 6 and closing wall 2 at the
-correct end. Open CASCADE read and rewrote 28 of the 42 positive
-cases, including every smallest gap, with one valid root each.
+correct end. Open CASCADE read and rewrote all 42 positive
+cases with one valid root each.
 Maximum absolute volume difference was below 0.000184 mm³.
 The stock sleeve exchange stayed byte-identical.
 

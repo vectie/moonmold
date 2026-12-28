@@ -2,6 +2,13 @@
 
 ## Exact geometry
 
+- For [assembly guide links](FREEFORM_TO_DELIVERY.md#follow-an-edge-on-another-part)
+  compose transforms from the outside in. Here `a.then(b).point(p)`
+  means `a.point(b.point(p))`. Translation-only tests cannot detect
+  the reversed order. Retain a nested rotation and a nonzero offset
+  in the regression. Rebuild from the unmodified source, otherwise
+  an edit can compound displacement or erase the link from drawings.
+
 - Check [both closing ribbons](FREEFORM_TO_DELIVERY.md#contact-at-a-sleeve-opening)
   in the same pass as the fitted walls. At a radial join, changing
   every weight of one profile by a common factor can change the

@@ -139,7 +139,10 @@ The native [five-section grip](fixtures/kernel/grip.scene.json)
 uses rational profiles along a spatial curve. On the
 [hollow handle](docs/project/FREEFORM_TO_DELIVERY.md#first-contact-inside-a-hollow-handle),
 deepen the recess until two inner faces touch. Move the guide
-to recover the section and its detail drawing. The
+to recover the section and its detail drawing. In the native
+[linked handle](fixtures/kernel/linked-handle.scene.json), change
+the plate length from 100 to 120 mm. [Two attached guides](docs/project/FREEFORM_TO_DELIVERY.md#follow-an-edge-on-another-part)
+move the recess to midspan and update the shell and drawing. The
 [elbow](fixtures/kernel/sector.scene.json) sews six named sheets,
 and the [trimmed sheet](fixtures/kernel/sheet-skin.scene.json)
 retains its original support under a thickness edit. See the

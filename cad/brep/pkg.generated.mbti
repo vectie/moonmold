@@ -66,6 +66,7 @@ pub fn Body::datum(Self, String, Reference) -> Datum raise
 pub fn Body::display(Self, density? : Int32) -> Display raise
 pub fn Body::face_at_xy(Self, String, Reference) -> (Int32, @solid.Vec)?
 pub fn Body::face_hint(Self, Array[@solid.Vec]) -> Int32?
+pub fn Body::guide_edge(Self, Reference, Reference) -> @nurbs.Curve raise
 pub fn Body::history(Self, Self, String) -> Array[Evolution]
 pub fn Body::locate(Self, String, Reference) -> Int32 raise
 pub fn Body::material_regions(Self, Self, previous? : Array[MaterialChoice]) -> Array[MaterialRegion] raise
@@ -156,6 +157,7 @@ pub(all) enum Construction {
   Spine(Array[Double], Array[Array[@nurbs.Curve]], @nurbs.Curve, @solid.Vec, Double, Double)
   NetworkPad(Array[Double], Array[@nurbs.Curve], Array[Double], Array[@nurbs.Curve])
 }
+pub fn Construction::follow_rails(Self, Array[(Int32, @nurbs.Curve)]) -> Self raise
 
 #derive(Eq, @json.ToJson)
 pub(all) enum Contact {

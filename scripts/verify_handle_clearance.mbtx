@@ -61,6 +61,7 @@ fn part(
   d : Double,
   t~ : Double = 0.5,
   plate~ : Bool = true,
+  link? : (Double, Double),
 ) -> Json raise {
   let plate_y = -10.0
   let thickness = 2.0
@@ -109,18 +110,51 @@ fn part(
     "handle",
     ["Freeform", ["Through", [0, t, 1], rows, rails]],
   ]
+  let stock : Json = if link is Some((rise, length)) {
+    [
+      "Move",
+      { "x": -20, "y": plate_y + rise, "z": 0 },
+      ["Feature", "base", ["Box", 40, thickness, length]],
+    ]
+  } else {
+    ["Move", { "x": -20, "y": plate_y, "z": 0 }, ["Box", 40, thickness, 100]]
+  }
   let base : Json = {
     "id": "plate",
     "material": "steel",
     "rgb": 9138834,
     "presentation_only": false,
-    "shape": [
-      "Move",
-      { "x": -20, "y": plate_y, "z": 0 },
-      ["Box", 40, thickness, 100],
-    ],
+    "shape": stock,
   }
-  grip(shape, d, 0.005, if plate { [base] } else { [] })
+  let source = grip(shape, d, 0.005, if plate { [base] } else { [] })
+  if link is None {
+    return source
+  }
+  fn seat_edge(index : Int32, side : String) -> Json {
+    let owners : Json = [["base/back"], [side]]
+    {
+      "target": "grip",
+      "feature": "handle",
+      "guide": index,
+      "edge": {
+        "occurrence": "plate",
+        "kind": "Edge",
+        "owners": owners,
+        "seams": [],
+      },
+      "start": {
+        "occurrence": "plate",
+        "kind": "Vertex",
+        "owners": [["base/back"], [side], ["base/bottom"]],
+        "seams": [],
+      },
+    }
+  }
+  {
+    "schema": "vectie.moonmold.guided-assembly.v1",
+    "source": source,
+    "links": [seat_edge(1, "base/right"), seat_edge(7, "base/left")],
+  }
 }
 
 ///|
@@ -167,7 +201,12 @@ async fn read(path : String) -> Json {
 }
 
 ///|
-async fn check_pair(exe : String, a : String, b : String) -> Unit {
+async fn check_pair(
+  exe : String,
+  a : String,
+  b : String,
+  linked : Bool,
+) -> Unit {
   let report = b + ".history.json"
   guard @process.run(exe, ["history", a + ".json", b + ".json", report]) == 0 &&
     read(report)
@@ -180,7 +219,11 @@ async fn check_pair(exe : String, a : String, b : String) -> Unit {
     } &&
     changes.length() == 112 &&
     plate.length() == 26 &&
-    plate.all(e => e is { "change": "Preserved", .. }) &&
+    plate.all(e => {
+      e is { "change": "Preserved", .. } ||
+      (linked && e is { "change": "Modified", .. })
+    }) &&
+    (!linked || plate.any(e => e is { "change": "Modified", .. })) &&
     changes.all(e => e is { "change": "Preserved" | "Modified", .. }) &&
     changes.any(e => {
       e
@@ -190,7 +233,7 @@ async fn check_pair(exe : String, a : String, b : String) -> Unit {
         ..
       }
     }) else {
-    fail("Unresolved detail or changed plate in " + report)
+    fail("Unresolved detail or unexpected plate history in " + report)
   }
 }
 
@@ -302,10 +345,46 @@ async fn rims(exe : String, out : String) -> Unit {
 }
 
 ///|
+async fn split_seat(exe : String, out : String) -> Unit {
+  let scene = read(out + "/I.json")
+  guard scene
+    is {
+      "source": { "objects": [_, { "shape": Array(placement), .. }], .. },
+      ..
+    } else {
+    fail("Missing plate")
+  }
+  let notch : Json = [
+    "Move",
+    { "x": 37, "y": -1, "z": 45 },
+    ["Feature", "notch", ["Box", 6, 4, 10]],
+  ]
+  placement[2] = ["Cut", placement[2], [notch]]
+  let base = out + "/split"
+  @fs.write_file(base + ".json", scene.stringify())
+  let (code, message) = @process.collect_output_merged(exe, [
+    "exchange",
+    base + ".json",
+    base,
+  ])
+  guard code != 0 &&
+    !@fs.exists(base + "/model.step") &&
+    message
+    .text()
+    .contains("grip/handle guide 1 from plate: Split or ambiguous") else {
+    fail(
+      "Expected a split at the first guide in " + base + " " + message.text(),
+    )
+  }
+  println("Split seat stopped before STEP at grip/handle guide 1")
+}
+
+///|
 async fn main {
   let (exe, out, mode) = match @env.args() {
     [_, exe, out] => (exe, out, "")
-    [_, exe, out, "--stations" | "--rims" as mode] => (exe, out, mode)
+    [_, exe, out, "--stations" | "--rims" | "--linked" as mode] =>
+      (exe, out, mode)
     _ => fail("Pass the native CAD executable and a new output directory")
   }
   guard !@fs.exists(out) else { fail("Use a new output directory") }
@@ -316,16 +395,30 @@ async fn main {
   if mode == "--stations" {
     return stations(exe, out)
   }
+  let linked = mode == "--linked"
+  let cases = if linked {
+    [
+      ("F", 3.0, 5.01, 0.0, 100.0),
+      ("G", 3, 5.01, 3, 100),
+      ("H", 3, 5.01, -3, 120),
+      ("I", 3, 5.01, 0, 100),
+    ]
+  } else {
+    [
+      ("A", 4.0, 4.99, 0.0, 100.0),
+      ("B", 2, 4.99, 0, 100),
+      ("C", 2, 5, 0, 100),
+      ("D", 2, 5.01, 0, 100),
+      ("E", 3, 5.01, 0, 100),
+    ]
+  }
   let mut previous = None
-  for
-    (name, y, d) in [
-      ("A", 4.0, 4.99),
-      ("B", 2, 4.99),
-      ("C", 2, 5),
-      ("D", 2, 5.01),
-      ("E", 3, 5.01),
-    ] {
-    let scene = part(y, d)
+  for (name, y, d, rise, length) in cases {
+    let scene = if linked {
+      part(y, d, link=(rise, length))
+    } else {
+      part(y, d)
+    }
     let base = out + "/" + name
     let contact = name == "C" || name == "D"
     exchange(exe, base, scene, contact)
@@ -334,8 +427,13 @@ async fn main {
     }
     let drawing = base + "-art"
     let back = base + "-back"
+    let version = if linked {
+      "vectie.moonmold.drawing-plan.v2"
+    } else {
+      "vectie.moonmold.drawing-plan.v1"
+    }
     let plan : Json = {
-      "schema": "vectie.moonmold.drawing-plan.v1",
+      "schema": version,
       "number": "MM-GRIP",
       "revision": name,
       "scene": scene,
@@ -350,8 +448,20 @@ async fn main {
       @process.run(exe, ["import-step", base + "/model.step", back]) == 0 else {
       fail("Missing delivery for " + name)
     }
-    guard read(base + "/exchange.json")
-      is { "objects": [{ "volume_mm3": Number(volume, ..), .. }, _], .. } &&
+    guard read(base + "/model.scene.json") == scene &&
+      read(drawing + "/drawing-plan.json") == plan &&
+      read(base + "/exchange.json")
+      is {
+        "objects": [
+          {
+            "volume_mm3": Number(volume, ..),
+            "properties": { "centroid_mm": { "z": Number(z, ..), .. }, .. },
+            ..
+          },
+          _,
+        ],
+        ..
+      } &&
       read(back + "/scene-manifest.json")
       is {
         "objects": [
@@ -361,7 +471,8 @@ async fn main {
         ..
       } &&
       (reopened - volume).abs() < 1.0e-6 &&
-      (plate - 8000).abs() < 1.0e-6 else {
+      (z - length / 2).abs() < 1.0e-6 &&
+      (plate - 80 * length).abs() < 1.0e-6 else {
       fail("Incorrect STEP volume in " + name)
     }
     guard read(drawing + "/drawings.json")
@@ -390,17 +501,26 @@ async fn main {
         ..
       } &&
       rev == name &&
-      (section + 2.5).abs() < 1.0e-8 &&
+      (section + 2.5 - rise).abs() < 1.0e-8 &&
       (grip - volume).abs() < 1.0e-6 &&
       (plate - stock).abs() < 1.0e-6 else {
       fail("Stale drawing in " + name)
     }
     if previous is Some(a) {
-      check_pair(exe, a, base)
+      check_pair(exe, a, base, linked)
+    }
+    if linked && name == "I" {
+      guard @fs.read_file(out + "/F/model.step").text() ==
+        @fs.read_file(base + "/model.step").text() else {
+        fail("Changed STEP after restoring the plate")
+      }
     }
     previous = Some(base)
     println(
       "\{name} grip \{volume} reopened \{reopened} plate \{plate} section \{section}",
     )
+  }
+  if linked {
+    split_seat(exe, out)
   }
 }

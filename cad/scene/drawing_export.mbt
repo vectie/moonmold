@@ -130,8 +130,18 @@ fn DrawingPlan::compile(plan : DrawingPlan) -> (Array[Sheet], Json) raise {
 pub fn export_drawings(input : String, output : String) -> Unit raise {
   let text = @fs.read_file_to_string(input)
   let raw = @json.parse(text, reject_duplicate_keys=true)
-  let plan : DrawingPlan = @json.from_json(raw)
-  guard raw == Json(plan) else { fail("Unexpected drawing fields") }
+  let prepared = if raw
+    is { "schema": "vectie.moonmold.drawing-plan.v2", "scene": scene, .. } &&
+    raw is Object(fields) {
+    let values = fields.copy()
+    values["scene"] = Json(resolve_guides(scene, scene.stringify().length()))
+    values["schema"] = "vectie.moonmold.drawing-plan.v1"
+    Json::object(values)
+  } else {
+    raw
+  }
+  let plan : DrawingPlan = @json.from_json(prepared)
+  guard prepared == Json(plan) else { fail("Unexpected drawing fields") }
   let (sheets, report) = plan.compile()
   let pdf = drawing_pdf(sheets)
   prepare_directory(output)
