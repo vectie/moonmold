@@ -13,6 +13,22 @@ priv struct ImageSpan {
 
 ///|
 fn image_spans(c : Curve) -> Array[ImageSpan] {
+  // A Trace assigns each cubic one equal interval. Keep those
+  // addresses when splitting at extrema, including shortened ends.
+  if c is Trace(poles) {
+    let n = poles.length() / 3
+    let spans = []
+    for i in 0..<n {
+      for s in image_spans(span_at(poles, i)) {
+        spans.push(ImageSpan::{
+          ..s,
+          start: (i.to_double() + s.start) / n.to_double(),
+          end: (i.to_double() + s.end) / n.to_double(),
+        })
+      }
+    }
+    return spans
+  }
   let x = v(1, 0, 0)
   let y = v(0, 1, 0)
   let cuts = c.extrema(x) + c.extrema(y)

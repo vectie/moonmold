@@ -2,6 +2,14 @@
 
 ## Native runtime
 
+- On an [inclined ring](FREEFORM_TO_DELIVERY.md#visibility-through-an-inclined-ring)
+  classify from the analytic tangent point and factor the known double
+  root out of the ray equation on every matching torus chart. Sending
+  adjacent fitted branches through generic curve intersection at a cusp
+  can exhaust subdivision. Keep the cusp and double tangent as separate
+  events. Each Trace cubic occupies an equal parameter interval even
+  when the generating angles differ.
+
 - [Boundary visibility](NATIVE_WORKBENCH.md#inspect-hidden-lines)
   uses a vector pointing towards the viewer. Split at projected
   silhouettes, trims and changes in depth order before outlining a

@@ -498,6 +498,12 @@ solid inside the circular opening. The plan, front and right views
 share one scale. Check the method beside each view and the boundary
 count in the workbench footer.
 
+For a curved opening, try the [inclined ring](../../fixtures/kernel/ring.drawings.json).
+On page 3 the rail reappears through the ring for 2 mm in plan.
+Compare the dashed portions with the front view, where the ring sits
+above the rail. The [calculation record](FREEFORM_TO_DELIVERY.md#visibility-through-an-inclined-ring)
+explains the fitted face contours in the downloaded report.
+
 ```sh
 moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/boundary.drawings.json
 ```

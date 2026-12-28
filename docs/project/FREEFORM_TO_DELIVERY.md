@@ -371,7 +371,7 @@ stated geometry and operation.
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
-| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits) and [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries). | Resolve general folded spline silhouettes and oblique torus contours. Full geometric tolerancing remains open. |
+| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries) and [tilt a ring](#visibility-through-an-inclined-ring). | Resolve general folded spline silhouettes. Full geometric tolerancing remains open. |
 
 ## Priorities after the v37 pass
 
@@ -5178,7 +5178,8 @@ choice. Earlier formats retain the sampled path and report schema.
    clips tangent generators and circular silhouettes against the face
    loops. Planes have no interior contour. Cylinder and cone generators
    depend on the eye vector. Spheres contribute great circles. Ring
-   tori support the axial and transverse cases. A cubic extrusion uses
+   tori use circles in axial and transverse views and signed offsets
+   in [oblique views](#visibility-through-an-inclined-ring). A cubic extrusion uses
    the stationary parameters of its transverse projection. On splines,
    bound the projected derivative directions. Subdivide wide cones.
    For a fold along a constant parameter on a complete tensor, require
@@ -5233,6 +5234,48 @@ needs the mesh. On the linked handle, the three plate views resolve
 directly. Switching to strict mode refused the unresolved assembly
 and the applied ZIP stayed byte-identical. All five PDFs passed qpdf,
 28 SVGs parsed and ezdxf reported no errors on 28 DXFs.
+
+### Visibility through an inclined ring
+
+Open the [ring and rail](../../fixtures/kernel/ring.drawings.json)
+on sheet 3. The centre circle has radius 6 mm and the tube has radius
+2 mm. With a 60° tilt the plan shows a 2 mm opening on the horizontal
+centreline. The rail is visible between X = −1 and X = 1 mm. The two
+hidden intervals extend from there to X = ±5 mm.
+
+1. **Construct both branches.** Orient the axis Z towards the viewer E.
+   For radial unit vector U, let k = E·Z, d = E·U and h² = k² + d².
+   The [ring solver](../../cad/brep/torus_view.mbt) uses the two points
+   O + R U ± r (k U − d Z) / h. Their normals lie in the meridian
+   and are perpendicular to E. Solve the directional derivative of
+   the torus equation on the actual trim curves. Test each open
+   interval against the trimmed face.
+2. **Resolve self-occlusion.** A tangent ray has a double root at the
+   source point. Remove that factor from the quartic. The remaining
+   roots can meet at a double tangent (h = r / (R k)) or pass through
+   zero at a cusp (h³ = r k / R). Split at both events before checking
+   which forward hits lie on a retained patch. Adjacent charts of
+   the same ring share this calculation.
+3. **Transfer to paper.** Evaluate classification rays on the analytic
+   locus. Projected crossings and reported face curves use a `Trace`
+   of cubic Hermite spans. Subdivide with a fourth-derivative bound
+   on each quadrant until the interpolation remainder is at most
+   0.000000025 mm. This bound applies to the space curve. Printed
+   chords, event parameters and section sampling have separate errors.
+   The trace stays in the drawing and never replaces a model edge.
+4. **Check the transition.** [Kernel tests](../../cad/brep/hidden_lines_wbtest.mbt)
+   measure both complete sweeps, hidden angular extent, reversed
+   placement and a ring sliced at Z = 0.7 mm. The [package test](../../scripts/verify_native.mbtx)
+   checks a hidden face trace and both endpoints of the opening.
+   Across 13 placements with signed axial components from −0.9 to
+   0.99999, all 130 projections used boundaries. For k = 0.33334,
+   1/3 and 0.33333 the centreline gaps measured 0.00008, 0 and 0 mm,
+   matching 2 max(0, 6 k − 2). The five-sheet download reproduced
+   byte for byte from its saved plan. qpdf checked the PDF, all five
+   SVGs parsed and ezdxf found no errors on the five DXFs.
+
+The supported surface is a ring torus with R &gt; r. Spindle and horn
+tori stay outside the supported revolution profiles.
 
 ### First contact inside a hollow handle
 

@@ -1,0 +1,34 @@
+{
+  "schema": "vectie.moonmold.drawing-plan.v5",
+  "number": "MM-RING",
+  "revision": "A",
+  "scene": {
+    "schema": "vectie.moonmold.native-scene.v3",
+    "units": "mm",
+    "coordinate_frame": "z-up-right-handed",
+    "objects": [
+      {
+        "id": "ring", "material": "steel", "rgb": 6535866, "presentation_only": false,
+        "shape": ["Transform", {
+          "origin": {"x":0,"y":0,"z":10},
+          "x": {"x":0.5,"y":0,"z":-0.8660254037844386},
+          "y": {"x":0,"y":1,"z":0},
+          "z": {"x":0.8660254037844386,"y":0,"z":0.5}
+        }, ["Feature","ring",["Revolved",[
+          ["top",["Arc",{"x":6,"y":0,"z":0},{"x":2,"y":0,"z":0},{"x":0,"y":2,"z":0},3.141592653589793]],
+          ["bottom",["Arc",{"x":6,"y":0,"z":0},{"x":-2,"y":0,"z":0},{"x":0,"y":-2,"z":0},3.141592653589793]]
+        ],360,48]]]
+      },
+      {
+        "id": "rail", "material": "steel", "rgb": 9145220, "presentation_only": false,
+        "shape": ["Move",{"x":-10,"y":0,"z":-2},["Feature","rail",["Box",20,1,1]]]
+      }
+    ],
+    "views": [{"name":"render","width":800,"height":560,"eye":{"x":1.2,"y":-1.5,"z":0.9},"up":{"x":0,"y":0,"z":1},"hide":[]}]
+  },
+  "details": [],
+  "section_normal": {"x":0,"y":1,"z":0},
+  "section_offset_mm": 0.5,
+  "tolerances": [],
+  "visibility": "boundary"
+}

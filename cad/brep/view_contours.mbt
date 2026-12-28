@@ -181,7 +181,12 @@ fn tensor_contours(
 ///|
 // Return whether this support can occlude in the requested direction.
 // An unresolved fold rejects the boundary view before any output.
-fn Domain::contours(d : Domain, eye : Vec, out : Array[Curve]) -> Bool raise {
+fn Domain::contours(
+  d : Domain,
+  eye : Vec,
+  out : Array[Curve],
+  fit : (Curve, (Double) -> Vec) -> Unit,
+) -> Bool raise {
   match d.patch.surface {
     Plane(_, n) => return n.dot(eye).abs() > 1.0e-12
     Sphere(f, r) => d.view_circle(f.origin, eye, r, out)
@@ -228,7 +233,7 @@ fn Domain::contours(d : Domain, eye : Vec, out : Array[Curve]) -> Bool raise {
           d.view_circle(f.origin, f.z, radius, out)
         }
       } else {
-        fail("Oblique torus contour")
+        d.ring_contours(f, r, t, eye, fit)
       }
     }
     Extrusion(c, z) => {

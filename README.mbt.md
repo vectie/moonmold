@@ -67,7 +67,9 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
 
 9. [Inspect hidden lines](docs/project/NATIVE_WORKBENCH.md#inspect-hidden-lines).
    Trace the edge of a rail through a hole on the assembly plan and check
-   the visible interval against the engineering curve.
+   the visible interval against the engineering curve. On the
+   [inclined ring](fixtures/kernel/ring.drawings.json), the rail
+   reappears for 2 mm in the plan on sheet 3.
 
 Start on a specific model or compile a fresh output directory directly.
 

@@ -17,6 +17,7 @@ priv struct ViewPath {
   edge : Int32?
   face : Int32?
   curve : Curve
+  sample : (Double) -> Vec
   spans : Array[ImageSpan]
   cuts : Array[Double]
 }
@@ -43,6 +44,11 @@ fn ViewSupport::blocks(
     return false
   }
   let support = s.domain.patch.surface
+  if support is Torus(f, major, _) &&
+    path.face is Some(i) &&
+    same_view_surface(support, bodies[path.body].faces[i].surface) {
+    return s.domain.ring_blocks(f, major, p, eye)
+  }
   if s.owner == path.body {
     if path.face == Some(s.face) && !(support is Torus(_, _, _)) {
       return false
@@ -71,8 +77,11 @@ fn ViewSupport::blocks(
 // crease. If it falls on the apparent contour that contour owns the ink.
 fn Body::view_seam(body : Body, index : Int32) -> Bool {
   guard body.edges[index].faces is [i, j] else { return false }
-  let a = body.faces[i].surface
-  let b = body.faces[j].surface
+  same_view_surface(body.faces[i].surface, body.faces[j].surface)
+}
+
+///|
+fn same_view_surface(a : Surface, b : Surface) -> Bool {
   match (a, b) {
     (Plane(p, n), Plane(q, m)) =>
       n.cross(m).length() < 1.0e-12 && p.sub(q).dot(n).abs() < EPS
@@ -121,7 +130,7 @@ pub fn visibility(
   for owner, body in bodies {
     let (lo, hi) = body.bounds()
     let far = lo.add(hi).dot(eye) * 0.5 + hi.sub(lo).length() * 0.5
-    fn add(c : Curve, edge : Int32?, face : Int32?) {
+    fn add(c : Curve, edge : Int32?, face : Int32?, sample : (Double) -> Vec) {
       let spans = image_spans(c.placed(image))
       if spans.is_empty() {
         return
@@ -131,15 +140,15 @@ pub fn visibility(
         cuts.push(span.start)
         cuts.push(span.end)
       }
-      paths.push({ body: owner, curve: c, edge, face, spans, cuts, })
+      paths.push({ body: owner, curve: c, edge, face, sample, spans, cuts, })
     }
     for i, e in body.edges {
-      add(e.curve, Some(i), None)
+      add(e.curve, Some(i), None, t => e.curve.at(t))
     }
     for i, f in body.faces {
       let d = body.patch(f).domain()
       let contours = []
-      if d.contours(eye, contours) {
+      if d.contours(eye, contours, (c, sample) => add(c, None, Some(i), sample)) {
         let single = f.surface is Plane(_, _) ||
           (
             f.surface is Spline(net) &&
@@ -154,7 +163,7 @@ pub fn visibility(
             p.face is Some(_) &&
             (p.curve.same(c) || p.curve.same(c.reverse()))
           }) {
-          add(c, None, Some(i))
+          add(c, None, Some(i), t => c.at(t))
         }
       }
     }
@@ -164,6 +173,21 @@ pub fn visibility(
   for i, a in paths {
     for j in 0..<=i {
       let b = paths[j]
+      // On a ring the only distinct silhouettes sharing a ray are
+      // double tangencies. Their parameters and cusps are already
+      // explicit stops. Intersecting the two fitted sides at a cusp
+      // would try to isolate coincident curves to roundoff.
+      if a.curve is Trace(_) &&
+        b.curve is Trace(_) &&
+        a.face is Some(f) &&
+        b.face is Some(g) &&
+        bodies[a.body].faces[f].surface is Torus(_, _, _) &&
+        same_view_surface(
+          bodies[a.body].faces[f].surface,
+          bodies[b.body].faces[g].surface,
+        ) {
+        continue
+      }
       for k, u in a.spans {
         for m, w in b.spans {
           if j == i && m >= k {
@@ -203,7 +227,7 @@ pub fn visibility(
       if t - last <= 1.0e-12 {
         continue
       }
-      let p = path.curve.at((last + t) / 2)
+      let p = (path.sample)((last + t) / 2)
       let mut hidden = false
       for s in surfaces {
         if s.blocks(path, p, eye, bodies) {

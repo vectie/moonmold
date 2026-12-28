@@ -994,4 +994,41 @@ async fn main {
     fail("Expected a visible chord across the opening")
   }
   println("boundary visibility passed")
+  let ring = dir + "/ring-views"
+  run("moonmold-native-cad", [
+    "drawings", "fixtures/kernel/ring.drawings.json", ring,
+  ])
+  guard @json.parse(@fs.read_text(ring + "/drawings.json"))
+    is {
+      "construction_release": false,
+      "visibility": {
+        "policy": "boundary",
+        "sampled_views": 0,
+        "views": Array(projections),
+        ..
+      },
+      ..
+    } &&
+    projections.length() == 10 &&
+    projections[1] is { "view": "assembly-plan", "intervals": Array(rows), .. } &&
+    rows.any(row => {
+      row is { "object": "ring", "hidden": true, "contour": ["Trace", _], .. }
+    }) &&
+    rows.any(row => {
+      row
+      is {
+        "object": "rail",
+        "hidden": false,
+        "from_mm": { "x": Number(a, ..), "y": 0, "z": -1, .. },
+        "to_mm": { "x": Number(b, ..), "y": 0, "z": -1, .. },
+        ..
+      } &&
+      (a.min(b) + 1).abs() < 1.0e-8 &&
+      (a.max(b) - 1).abs() < 1.0e-8
+    }) else {
+    fail(
+      "Expected a hidden inner contour and a 2 mm gap through the tilted ring",
+    )
+  }
+  println("inclined ring visibility passed")
 }

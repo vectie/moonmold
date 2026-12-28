@@ -131,3 +131,103 @@ test "an off-centre freeform silhouette is certified over the entire transverse 
     close(p.z, 0.9 * (1 + y))
   }
 }
+
+///|
+test "an inclined ring opens and closes the view of a rail on its minor axis" {
+  for angle in [30.0, 60, 80, 120] {
+    let placement = @solid.translation(v(0, 0, 10)).then(@solid.ry(angle))
+    let rows = sightline(0, donut().transform(placement).body())
+    let half = 6.0 * placement.z.z.abs()
+    if half > 2 {
+      assert_eq(rows.map(r => r.2), [false, true, false, true, false])
+      close(rows[2].0, 2 - half)
+      close(rows[2].1, half - 2)
+    } else {
+      assert_eq(rows.map(r => r.2), [false, true, false])
+    }
+    close(rows[0].1, -half - 2)
+    close(rows.last().unwrap().0, half + 2)
+  }
+}
+
+///|
+test "ring contours stay tangent across a cusp and only the inner branch can be hidden" {
+  let body = donut().body()
+  for angle in [20.0, 60, 80, 89.9, 120] {
+    let eye = @solid.ry(angle).z
+    let spans = visibility([body], eye)
+    assert_true(!spans.is_empty())
+    let mut outer = 0.0
+    let mut inner = 0.0
+    for s in spans {
+      let surface = body.faces[s.face.unwrap()].surface
+      let a = s.curve.at(s.start)
+      let b = s.curve.at(s.end)
+      let width = unwrap(@math.atan2(b.y, b.x) - @math.atan2(a.y, a.x)).abs()
+      for u in [0.07, 0.5, 0.93] {
+        let p = s.curve.at(s.start + (s.end - s.start) * u)
+        let radius = (p.x * p.x + p.y * p.y).sqrt()
+        let gap = radius - 6
+        assert_true(((gap * gap + p.z * p.z).sqrt() - 2).abs() < EPS / 4)
+        assert_true(surface.normal(p).dot(eye).abs() < EPS)
+        if u == 0.5 {
+          if gap > 0 {
+            assert_false(s.hidden)
+            outer += width
+          } else {
+            inner += width
+          }
+        }
+      }
+    }
+    close(inner, 2 * @math.PI)
+    close(outer, 2 * @math.PI)
+    assert_eq(spans.any(s => s.hidden), angle != 20)
+  }
+}
+
+///|
+test "the hidden sweep ends at both the inner cusp and the double tangent" {
+  let spans = visibility([donut().body()], @solid.ry(60).z)
+  let mut sweep = 0.0
+  for s in spans {
+    if s.hidden {
+      let a = s.curve.at(s.start)
+      let b = s.curve.at(s.end)
+      sweep += unwrap(@math.atan2(b.y, b.x) - @math.atan2(a.y, a.x)).abs()
+    }
+  }
+  // The projected centre ellipse has radii 6 and 3. Its inward
+  // offset cusps at curvature radius 2 and crosses the major axis
+  // again when the minor coordinate of the offset is zero.
+  let cusp = @math.asin(((@math.pow(18.0 * 2, 2.0 / 3) - 9) / 27).sqrt())
+  let crossing = @math.asin((7.0 / 27).sqrt())
+  close(sweep, 2 * (cusp + crossing))
+}
+
+///|
+test "a sliced ring clips the two tangent branches at the cut plane" {
+  let tool = block("tool", 24, 24, 12).transform(
+    @solid.translation(v(-12, -12, 0.7)),
+  )
+  let body = donut().combine(tool, Cut).body()
+  let spans = visibility([body], v(0.8, 0, 0.6))
+  let mut hits = 0
+  let mut sweep = 0.0
+  for s in spans {
+    if s.face is Some(_) {
+      let a = s.curve.at(s.start)
+      let b = s.curve.at(s.end)
+      for p in [a, b] {
+        if (p.z - 0.7).abs() < EPS {
+          hits += 1
+        }
+      }
+      assert_true(s.curve.at((s.start + s.end) / 2).z <= 0.7 + EPS)
+      sweep += unwrap(@math.atan2(b.y, b.x) - @math.atan2(a.y, a.x)).abs()
+    }
+  }
+  assert_eq(hits, 4)
+  let limit = 0.7 * 0.6 / (0.8 * (4.0 - 0.7 * 0.7).sqrt())
+  close(sweep, 4 * (@math.PI - @math.acos(limit)))
+}

@@ -135,49 +135,66 @@ fn Surface::implicit(s : Surface, p : Path) -> Poly raise {
 
 ///|
 fn Curve::pierce(c : Curve, s : Surface) -> Array[Double] raise {
-  if s is Spline(net) && !(c is Trace(_)) {
+  if s is Spline(net) {
+    if c is Trace(poles) {
+      return trace_roots(poles, piece => piece.spline_hits(net))
+    }
     return c.spline_hits(net)
   }
+  c.polynomial_roots(p => s.implicit(p))
+}
+
+///|
+fn trace_roots(
+  poles : Array[Vec],
+  solve : (Curve) -> Array[Double] raise,
+) -> Array[Double] raise {
+  let ts = []
+  let n = poles.length() / 3
+  for i in 0..<n {
+    for t in solve(span_at(poles, i)) {
+      ts.push((t + i.to_double()) / n.to_double())
+    }
+  }
+  ts
+}
+
+///|
+// Use the same bounded parameter maps for incidence and tangency.
+fn Curve::polynomial_roots(
+  c : Curve,
+  equation : (Path) -> Poly raise,
+) -> Array[Double] raise {
   match c {
     Rational(net, a, b) => {
       let out = []
       for (u, w, poles) in net.spans(a, b) {
-        for t in s.implicit(homogeneous_span(poles)).roots() {
+        for t in equation(homogeneous_span(poles)).roots() {
           out.push(u + t * (w - u))
         }
       }
       out
     }
-    Trace(poles) => {
-      let ts = []
-      let n = poles.length() / 3
-      for i in 0..<n {
-        for t in span_at(poles, i).pierce(s) {
-          ts.push((t + i.to_double()) / n.to_double())
-        }
-      }
-      ts
-    }
+    Trace(poles) =>
+      trace_roots(poles, piece => piece.polynomial_roots(equation))
     Arc(o, x, y, a) => {
       if a > @math.PI * 0.6 {
-        return c.trim(0, 0.5).pierce(s).map(t => t / 2) +
-          c.trim(0.5, 1).pierce(s).map(t => (1 + t) / 2)
+        return c.trim(0, 0.5).polynomial_roots(equation).map(t => t / 2) +
+          c.trim(0.5, 1).polynomial_roots(equation).map(t => (1 + t) / 2)
       }
       let k = @math.tan(a / 2)
       let p : Path = {
         coeff: [o.add(x), y.scale(2 * k), o.sub(x).scale(k * k)],
         weight: Poly([1, 0, k * k]),
       }
-      s.implicit(p).roots().map(t => 2 * @math.atan(k * t) / a)
+      equation(p).roots().map(t => 2 * @math.atan(k * t) / a)
     }
-    Line(a, b) =>
-      s.implicit({ coeff: [a, b.sub(a)], weight: Poly([1]), }).roots()
+    Line(a, b) => equation({ coeff: [a, b.sub(a)], weight: Poly([1]), }).roots()
     Bezier(a, b, d, e) => {
       let v0 = b.sub(a)
       let v1 = d.sub(b)
       let v2 = e.sub(d)
-      s
-      .implicit({
+      equation({
         coeff: [
           a,
           v0.scale(3),
@@ -185,8 +202,7 @@ fn Curve::pierce(c : Curve, s : Surface) -> Array[Double] raise {
           v2.add(v0).sub(v1.scale(2)),
         ],
         weight: Poly([1]),
-      })
-      .roots()
+      }).roots()
     }
   }
 }

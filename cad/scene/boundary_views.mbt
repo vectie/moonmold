@@ -18,15 +18,34 @@ fn stroke_intervals(
       Line(_, _) => 1
       Arc(_, _, _, angle) => (angle * 64).ceil().to_int().max(8)
       Rational(net, _, _) => (net.poles.length() * 8).max(128)
-      Trace(points) => (points.length() * 4).max(128)
+      // The fitted ring contour already has tightly spaced knots.
+      // Keep them in the stroke, even on a clipped interval.
+      Trace(points) =>
+        if span.face is Some(_) {
+          points.length() / 3
+        } else {
+          (points.length() * 4).max(128)
+        }
       Bezier(_, _, _, _) => 128
     }
     let range = span.end - span.start
-    let n = (range * count.to_double()).ceil().to_int().max(1)
+    let knots = span.face is Some(_) && span.curve is Trace(_)
+    let first = (span.start * count.to_double()).floor()
+    let n = if knots {
+      (span.end * count.to_double()).ceil().to_int() - first.to_int()
+    } else {
+      (range * count.to_double()).ceil().to_int().max(1)
+    }
     let mut a = project(span.curve.at(span.start))
     for i in 1..<=n {
       let b = project(
-        span.curve.at(span.start + range * i.to_double() / n.to_double()),
+        span.curve.at(
+          if knots {
+            ((first + i.to_double()) / count.to_double()).min(span.end)
+          } else {
+            span.start + range * i.to_double() / n.to_double()
+          },
+        ),
       )
       if (a.x - b.x).abs() + (a.y - b.y).abs() > 1.0e-10 {
         lines.push({ a, b, hidden: span.hidden, })

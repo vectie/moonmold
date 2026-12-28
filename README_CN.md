@@ -37,6 +37,7 @@ moon run --target native cmd/workbench
 11. 打开[装配剖面与尺寸公差](fixtures/kernel/limits.drawings.json)。在第 2 页把共用平面的偏移从 15 mm 改为 35 mm，预览时只有两根导轨被切到。将支架孔 `mount-b` 的下偏差和上偏差分别改为 −0.01 和 +0.03 mm，检查第 5 页的极限尺寸 5.99 至 6.03 mm。
 
 12. 打开[边界消隐示例](fixtures/kernel/boundary.drawings.json)，在第 3 页「装配三视图」查看钢板背后的导轨。孔内的可见段是实线。新图纸默认逐视图自动计算，页脚会列出边界消隐的视图数。选「仅边界」可拒绝需要显示网格的投影。剖面和填充仍使用采样数据。
+13. 打开[倾斜圆环](fixtures/kernel/ring.drawings.json)，在第 3 页对比俯视图和主视图。圆环倾斜 60°，俯视图中导轨沿孔中心线露出 2 毫米。[计算记录](docs/project/FREEFORM_TO_DELIVERY.md#visibility-through-an-inclined-ring)说明了如何判断内圈自身的遮挡。
 
 打开已有文件或批量构建两个示例时，分别运行下面的命令。构建输出目录必须尚不存在。
 
