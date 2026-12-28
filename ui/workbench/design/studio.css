@@ -38,6 +38,23 @@
   border-bottom: 1px solid var(--line);
   min-width: 0;
 }
+.design .d-section[data-jump] {
+  scroll-margin-block-start: 60px;
+}
+.design .d-guide-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.design .d-guide-fields small {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.design .d-guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .design p,
 .design output {
   font-size: var(--text-control);
@@ -841,6 +858,12 @@
     border-width: 0 0 1px;
     background: var(--surface);
     font-size: 12px;
+  }
+  .design .wb-inspector:has([data-jump]) .d-modes {
+    top: 32px;
+  }
+  .design .d-section[data-jump] {
+    scroll-margin-block-start: 96px;
   }
   .design[data-expanded="true"] .wb-main {
     display: block;

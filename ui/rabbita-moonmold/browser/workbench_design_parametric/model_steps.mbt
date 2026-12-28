@@ -110,6 +110,7 @@ fn action_label(a : V, prev : V) -> String {
 ///|
 fn action_description(a : V, prev : V) -> String raise {
   match text(a, "kind") {
+    "guideEdit" => guide_label(prop(a, "edit"))
     "geometry" => {
       let g = geometry_record(a) catch { _ => return "" }
       let old = if exists(prev) {

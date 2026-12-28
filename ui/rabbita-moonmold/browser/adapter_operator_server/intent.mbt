@@ -368,6 +368,7 @@ async fn plan_freeform(input : V, signal : V) -> V {
       same(surface, v("sweep")) ||
       same(surface, v("loft")) ||
       same(surface, v("guided")) ||
+      same(surface, v("guide_edge")) ||
       same(surface, v("path_loft")) ||
       same(surface, v("network")) ||
       same(surface, v("trim_bridge")) ||
@@ -396,12 +397,18 @@ async fn plan_freeform(input : V, signal : V) -> V {
       ["keep_region", "cut_region"]
     } else if same(surface, v("guided")) {
       ["station_height", "guide"]
+    } else if same(surface, v("guide_edge")) {
+      ["guide_edge"]
     } else if same(surface, v("path_loft")) {
       ["position", "point", "twist", "guide"]
     } else {
       ["section"]
     },
-    4,
+    if same(surface, v("guide_edge")) {
+      6
+    } else {
+      4
+    },
   )
   put(@host.get(format, "properties.steps"), "maxItems", v(1)) |> ignore
   let instructions =
@@ -428,7 +435,12 @@ async fn plan_freeform(input : V, signal : V) -> V {
     #|Example 切除区域 2 => {"steps":[{"op":"cut_region","args":[2]}],"question":""}
     #|Example Keep region 3 => {"steps":[{"op":"keep_region","args":[3]}],"question":""}
   infer_plan(
-    if same(surface, v("trim_bridge")) {
+    if same(surface, v("guide_edge")) {
+      let guide =
+        #|Copy two explicit XYZ triples in mm in the requested order. Use guide_edge[start_x,start_y,start_z,end_x,end_y,end_z]. Preserve signs. If either point is incomplete or the request is ambiguous, return empty steps and ask for both endpoints in the user's language. Never infer coordinates.
+        #|From (3,-1,0) to (3,-1,24) => {"steps":[{"op":"guide_edge","args":[3,-1,0,3,-1,24]}],"question":""}
+      guide
+    } else if same(surface, v("trim_bridge")) {
       let instructions =
         #|Translate one explicit numeric change to a trim blend. End number is 1 for start or 2 for finish. For continuity AND tangent scale use trim_join[end,order,scale] with G0=0, G1=1, G2=2. Other operations are trim_interval[end,from_percent,to_percent], trim_bow[end,percent], sheet_rise[end,z_mm], thickness[mm]. If any needed number is missing ask a question in the user's language with empty steps.
         #|Set end 2 to G2 with scale 0.8 => {"steps":[{"op":"trim_join","args":[2,2,0.8]}],"question":""}

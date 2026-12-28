@@ -357,6 +357,12 @@ fn message(e : Error) -> String {
     | "Invalid sheet region" => "无法确定区域边界，请调整曲面。"
     "Expected ordered XY grid and separable weights" =>
       "请将网格与 X、Y 轴对齐。"
+    "Specify both guide endpoints in millimetres" =>
+      "请用毫米指定导轨的两个端点。"
+    "Several edges match. Pick an edge in the view" =>
+      "找到多条边，请在视图中选择。"
+    "No matching edge. Check the two XYZ points" =>
+      "找不到对应的边，请检查两个端点的 XYZ 坐标。"
     "Invalid freeform suggestion" =>
       "建议与当前曲面操作不符，请检查序号和尺寸。"
     "Set outline offset to zero for a spline feature" =>
@@ -781,6 +787,17 @@ pub fn initialize(bindings : V) -> V {
   obj([
     ("reviseGeometry", v(revise_geometry)),
     ("mountSteps", v(mount_steps)),
+    ("guideView", v(guide_view)),
+    ("guidePanel", v(guide_panel)),
+    ("canGuide", v(can_guide)),
+    (
+      "guideHint",
+      v(fn() {
+        l(
+          "Edit the linked dimensions or the guide in Changes.", "请在修改面板编辑关联尺寸或导轨。",
+        )
+      }),
+    ),
     ("importStep", v(import_step)),
     (
       "exportStep",

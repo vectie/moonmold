@@ -248,6 +248,15 @@ fn preview_panel(arg_0 : V) -> V {
     }
     let ghost : V = sequence([])
     if truthy(v(same(key, v("overlay")))) {
+      if same(opt(change, "kind"), v("guideEdit")) {
+        let drawing = prop(api_bindings, "dependency_4")
+        for id in entries(@host.get(doc, "state.ids")) {
+          let prior = call(prop(projection, "world"), "get", [id])
+          let bounds = invoke(prop(drawing, "boundsShape"), [prior])
+          call(ghost, "push", [invoke(prop(drawing, "outline"), [bounds])])
+          |> ignore
+        }
+      }
       for
         a in entries(
           prop(

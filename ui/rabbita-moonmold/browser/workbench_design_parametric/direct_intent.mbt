@@ -184,7 +184,54 @@ fn SectionEditor::edit_assistant(
   schema : String,
   apply : (Section, String, Json) -> Section raise,
 ) -> Unit {
-  let box = el(e.fields, "details", "", "geo-datum")
+  edit_assistant_form(
+    e.fields,
+    surface,
+    title,
+    example,
+    route,
+    schema,
+    e.current().suggestion,
+    fn() {
+      (surface != "regions" && surface != "material") ||
+      !truthy(prop(e.submit, "disabled"))
+    },
+    fn() { e.current().freeze() },
+    fn(s, request, reply) raise {
+      let next = apply(s, request, reply)
+      e.g.layers[e.index] = next
+      if next.form.loft_data() is Some(_) && next.suggestion is Some(note) {
+        match (note.step.op, note.step.args) {
+          ("guide", [vertex, span, _, _]) => {
+            e.guide = vertex.to_int()
+            e.span = span.to_int()
+          }
+          ("station_height", [i, _]) | ("position", [i, _]) => {
+            e.station = i.to_int() - 1
+            e.active = 0
+          }
+          _ => ()
+        }
+      }
+      e.render()
+    },
+  )
+}
+
+///|
+fn[T : Eq] edit_assistant_form(
+  fields : V,
+  surface : String,
+  title : String,
+  example : String,
+  route : String,
+  schema : String,
+  previous : FaceNote?,
+  ready : () -> Bool,
+  snapshot : () -> T,
+  apply : (T, String, Json) -> Unit raise,
+) -> Unit {
+  let box = el(fields, "details", "", "geo-datum")
   el(box, "summary", title, "") |> ignore
   let panel = el(box, "div", "", "geo-stack direct-panel")
   let label = l("Describe one change", "描述一项修改")
@@ -203,8 +250,8 @@ fn SectionEditor::edit_assistant(
     "",
   )
   set(status, "role", v("status"))
-  if e.current().suggestion is Some(r) {
-    el(e.fields, "small", r.model + " · " + r.request, "direct-note") |> ignore
+  if previous is Some(r) {
+    el(fields, "small", r.model + " · " + r.request, "direct-note") |> ignore
     set(prompt, "value", v(r.request))
   }
   set(
@@ -212,8 +259,7 @@ fn SectionEditor::edit_assistant(
     "onclick",
     v(fn() {
       let request = face_request(value(prompt))
-      if (surface == "regions" || surface == "material") &&
-        truthy(prop(e.submit, "disabled")) {
+      if !ready() {
         set(
           status,
           "textContent",
@@ -229,7 +275,7 @@ fn SectionEditor::edit_assistant(
         set(status, "textContent", v(label))
         return
       }
-      let s = e.current().freeze()
+      let s = snapshot()
       let controller = create("AbortController", [])
       let input = obj([("request", v(request)), ("surface", v(surface))])
       set(ask, "disabled", v(true))
@@ -244,33 +290,26 @@ fn SectionEditor::edit_assistant(
           return undef()
         }
         set(ask, "disabled", v(false))
-        let error = if s != e.current() ||
-          request != face_request(value(prompt)) {
+        let error = if s != snapshot() || request != face_request(value(prompt)) {
           l(
             "The edit changed. Try again.", "编辑已改变，请重新生成。",
           )
         } else if result is Ok(reply) && text(reply, "schema") == schema {
-          let next = apply(s, request, parsed(reply)) catch {
+          apply(s, request, parsed(reply)) catch {
             err => {
               set(status, "textContent", v(message(err)))
               return undef()
             }
           }
-          e.g.layers[e.index] = next
-          if next.form.loft_data() is Some(_) && next.suggestion is Some(note) {
-            match (note.step.op, note.step.args) {
-              ("guide", [vertex, span, _, _]) => {
-                e.guide = vertex.to_int()
-                e.span = span.to_int()
-              }
-              ("station_height", [i, _]) | ("position", [i, _]) => {
-                e.station = i.to_int() - 1
-                e.active = 0
-              }
-              _ => ()
-            }
-          }
-          e.render()
+          set(
+            status,
+            "textContent",
+            v(
+              l(
+                "Review the selection before previewing.", "预览前请确认选择。",
+              ),
+            ),
+          )
           return undef()
         } else {
           l(

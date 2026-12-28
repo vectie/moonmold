@@ -494,6 +494,19 @@ fn action_list(block : V, doc : V, next : V, preview : V) -> V {
     a in entries(
       prop(call(prop(prop(next, "log"), "changes"), "at", [v(-1.0)]), "actions"),
     ) {
+    if same(prop(a, "kind"), v("guideEdit")) {
+      let label = invoke(
+        prop(prop(api_bindings, "dependency_7"), "actionLabel"),
+        [a, undef()],
+      )
+      invoke(prop(prop(api_bindings, "dependency_6"), "element"), [
+        block,
+        v("p"),
+        label,
+      ])
+      |> ignore
+      continue
+    }
     if same(prop(a, "kind"), v("geometry")) {
       invoke(prop(prop(api_bindings, "dependency_7"), "describeGeometry"), [
         block, a,

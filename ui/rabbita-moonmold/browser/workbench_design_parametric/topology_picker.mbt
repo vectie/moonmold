@@ -31,6 +31,10 @@ fn pick_support(
   faces_only~ : Bool = false,
   trim_face~ : Bool = false,
   edges_only~ : Bool = false,
+  directed? : (@brep.Reference, @brep.Reference) -> Unit,
+  guide_name~ : String = "",
+  detail_name? : String,
+  bound? : (@brep.Reference, @brep.Reference),
 ) -> Unit {
   let dlg = el(
     prop(global_value("document"), "body"),
@@ -38,11 +42,27 @@ fn pick_support(
     "",
     "design ft topo",
   )
-  let title = l("Pick geometry", "选择几何")
+  let title = if directed is Some(_) {
+    l("Pick guide edge", "选择导轨边")
+  } else if detail_name is Some(_) {
+    l("Pick detail face", "选择详图面")
+  } else {
+    l("Pick geometry", "选择几何")
+  }
   set(dlg, "ariaLabel", v(title))
   let head = el(dlg, "div", "", "geo-head")
   el(head, "strong", title, "") |> ignore
-  el(head, "small", id + l(" · Part coordinates", " · 零件坐标"), "")
+  el(
+    head,
+    "small",
+    detail_name.unwrap_or(id) +
+    (if directed is Some(_) {
+      l(" · Assembly coordinates", " · 装配坐标")
+    } else {
+      l(" · Part coordinates", " · 零件坐标")
+    }),
+    "",
+  )
   |> ignore
   let bar = el(dlg, "div", "", "ft-bar")
   let main = el(dlg, "div", "", "ft-main")
@@ -52,9 +72,19 @@ fn pick_support(
   el(
     stage,
     "p",
-    l(
-      "Drag to rotate · Tap a face or pick through edges and vertices", "拖动旋转 · 点选可见面，边和顶点可穿透选择",
-    ),
+    if directed is Some(_) {
+      l(
+        "Drag to rotate · Pick an edge and check its start", "拖动旋转 · 选择边并确认起点",
+      )
+    } else if detail_name is Some(_) {
+      l(
+        "Drag to rotate · Pick the face to enlarge", "拖动旋转 · 选择要放大的面",
+      )
+    } else {
+      l(
+        "Drag to rotate · Tap a face or pick through edges and vertices", "拖动旋转 · 点选可见面，边和顶点可穿透选择",
+      )
+    },
     "ft-hint",
   )
   |> ignore
@@ -65,12 +95,28 @@ fn pick_support(
   let status = el(foot, "span", "", "")
   set(status, "role", v("status"))
   let mut key = ""
-  let confirm = button(foot, l("Use datum", "使用基准"), fn() {
-    if key != "" {
-      call_void(dlg, "close", [])
-      accept(key)
-    }
-  })
+  let mut direction : (@brep.Reference, @brep.Reference)? = None
+  let confirm = button(
+    foot,
+    if directed is Some(_) {
+      l("Preview guide", "预览导轨")
+    } else if detail_name is Some(_) {
+      l("Use detail face", "采用详图面")
+    } else {
+      l("Use datum", "使用基准")
+    },
+    fn() {
+      if directed is Some(send) && direction is Some((edge, start)) {
+        call_void(dlg, "close", [])
+        send(edge, start)
+        return
+      }
+      if key != "" {
+        call_void(dlg, "close", [])
+        accept(key)
+      }
+    },
+  )
   set(confirm, "className", v("primary"))
   set(confirm, "disabled", v(true))
   set(dlg, "onclose", v(fn() { call_void(dlg, "remove", []) }))
@@ -124,6 +170,7 @@ fn pick_support(
   }
   let list = choice(fields, l("Entity", "几何元素"), [], "")
   let info = el(fields, "div", "", "geo-stack")
+  let mut suggested : (Int32, Bool)? = None
   set(info, "ariaLive", v("polite"))
   let buttons = []
   fn refs() -> Array[@brep.Reference] {
@@ -135,6 +182,7 @@ fn pick_support(
   }
   fn select(i : Int32, hint : @solid.Vec?) {
     key = ""
+    direction = None
     set(confirm, "disabled", v(true))
     set(status, "textContent", v(""))
     set(list, "value", v(i.to_string()))
@@ -152,6 +200,64 @@ fn pick_support(
         "",
       )
       |> ignore
+    } else if directed is Some(_) {
+      let edge = catalog.edges[i]
+      let line = body.edges[i]
+      el(info, "strong", owner_label(edge), "") |> ignore
+      fn endpoint(index : Int32) -> String {
+        let p = body.vertices[index]
+        [p.x, p.y, p.z].map(n => snap(n).to_string()).join(", ") + " mm"
+      }
+      let initial = if suggested is Some((index, reverse)) && index == i {
+        if reverse {
+          "b"
+        } else {
+          "a"
+        }
+      } else if bound is Some((prior, start)) &&
+        prior == edge &&
+        start == catalog.vertices[line.end] {
+        "b"
+      } else {
+        "a"
+      }
+      let from = choice(
+        info,
+        l("Start vertex", "起点"),
+        [("a", endpoint(line.start)), ("b", endpoint(line.end))],
+        initial,
+      )
+      fn orient() {
+        let k = if value(from) == "b" { line.end } else { line.start }
+        let start = catalog.vertices[k]
+        view.pick = Some(body.vertices[k])
+        direction = None
+        set(confirm, "disabled", v(true))
+        try {
+          ignore(body.guide_edge(edge, start))
+          direction = Some((edge, start))
+          set(confirm, "disabled", v(false))
+          set(
+            status,
+            "textContent",
+            v(l("Start at ", "从此处开始 ") + endpoint(k)),
+          )
+        } catch {
+          _ =>
+            set(
+              status,
+              "textContent",
+              v(
+                l(
+                  "Choose an edge with unique ends and owners.", "请选择归属和端点都明确的边。",
+                ),
+              ),
+            )
+        }
+        view.draw()
+      }
+      set(from, "onchange", v(orient))
+      orient()
     } else {
       let reference = body.bind(id, view.kind, i, hint?) catch {
         err => {
@@ -216,7 +322,13 @@ fn pick_support(
         el(
           info,
           "small",
-          l("Repair point  ", "修复点  ") + triple(w.point) + " mm",
+          (if detail_name is Some(_) {
+            l("Detail point  ", "详图选点  ")
+          } else {
+            l("Repair point  ", "修复点  ")
+          }) +
+          triple(w.point) +
+          " mm",
           "geo-uses repair-point",
         )
         |> ignore
@@ -329,6 +441,9 @@ fn pick_support(
     (Vertex, l("Vertex", "顶点")),
   ]
   for (k, label) in kinds {
+    if directed is Some(_) || detail_name is Some(_) {
+      break
+    }
     if ((faces_only || trim_face) && !(k is Face)) ||
       (edges_only && !(k is Edge)) {
       continue
@@ -352,7 +467,49 @@ fn pick_support(
       call_void(dlg, "remove", [])
     }),
   )
-  if edges_only && !current.has_prefix("topo:") {
+  if detail_name is Some(_) {
+    el(
+      bar,
+      "small",
+      l(
+        "Select a face for the enlarged view.", "选择要放大显示的面。",
+      ),
+      "",
+    )
+    |> ignore
+  }
+  if directed is Some(_) {
+    el(bar, "small", guide_name, "") |> ignore
+    let k = if bound is Some((prior, _)) {
+      catalog.resolve(prior) catch {
+        _ => -1
+      }
+    } else {
+      -1
+    }
+    mode(Edge, k)
+    edit_assistant_form(
+      fields,
+      "guide_edge",
+      l("Ask AI to find an edge", "让 AI 查找边"),
+      l(
+        "From (20, -8, 0) to (20, -8, 100) mm", "从 (20, -8, 0) 到 (20, -8, 100) mm",
+      ),
+      "/api/design/freeform",
+      "moonmold.freeform-plan.v1",
+      None,
+      fn() { true },
+      fn() { (view.selected, direction) },
+      fn(_, _, raw) raise {
+        let edge = guide_endpoints(body, freeform_instruction(raw))
+        suggested = Some(edge)
+        select(edge.0, None)
+        suggested = None
+        call_void(list, "focus", [])
+        set(fields, "scrollTop", v(0))
+      },
+    )
+  } else if edges_only && !current.has_prefix("topo:") {
     mode(Edge, -1)
   } else if current.has_prefix("topo:") {
     let saved = support(current) catch {

@@ -2390,7 +2390,9 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
           |> ignore
         }
         let state = prop(doc, "state")
-        if same(prop(state, "type"), v("scene")) && !truthy(selection) {
+        if same(prop(state, "type"), v("scene")) &&
+          !truthy(selection) &&
+          !truthy(prop(state, "guided")) {
           let id = invoke(prop(prop(api_bindings, "dependency_1"), "nextId"), [
             state,
           ])
@@ -2405,7 +2407,8 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
             id,
           ])
           |> ignore
-        } else if same(prop(state, "type"), v("scene")) {
+        } else if same(prop(state, "type"), v("scene")) &&
+          !truthy(prop(state, "guided")) {
           let model = prop(api_bindings, "dependency_7")
           let item = invoke(prop(model, "occurrence"), [state, selection])
           let def = call(invoke(prop(model, "definitions"), [state]), "get", [
@@ -2699,6 +2702,29 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
               compare_options,
             ],
           )
+          if truthy(@host.get(doc, "state.guided")) {
+            let rail = invoke(get_value, [v("tools")])
+            for
+              section in entries(
+                call(panel, "querySelectorAll", [v("[data-jump]")]),
+              ) {
+              let label = prop(prop(section, "dataset"), "jump")
+              invoke(prop(prop(api_bindings, "dependency_9"), "button"), [
+                rail,
+                label,
+                v(fn() {
+                  if same(prop(section, "tagName"), v("DETAILS")) {
+                    put(section, "open", v(true)) |> ignore
+                  }
+                  call(section, "scrollIntoView", [obj([("block", v("start"))])])
+                  |> ignore
+                  call(section, "focus", [obj([("preventScroll", v(true))])])
+                  |> ignore
+                }),
+              ])
+              |> ignore
+            }
+          }
           pending
         })
         |> ignore

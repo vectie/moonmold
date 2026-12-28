@@ -63,6 +63,9 @@ fn apply_group(state : V, actions : V, parent : V) -> V {
       fail("Preview one complete design at a time")
     }
     let group = entries(actions).iter().to_array()
+    if contains_action(actions, "guideEdit") && group.length() != 1 {
+      fail("Preview one guide change at a time")
+    }
     let first_mate = group
       .search_by(a => @host.text(a, "kind") == "mate")
       .unwrap_or(group.length())
@@ -143,6 +146,7 @@ fn feature_version(actions : V) -> Int32 {
   let mut required = 0
   for a in entries(actions) {
     let n = match @host.text(a, "kind") {
+      "guideEdit" => 23
       "geometry" => {
         let mut level = 13
         for layer in entries(opt(a, "layers")) {
@@ -337,14 +341,30 @@ fn open_design(text : V) -> V {
     let hash : V = wait(() => {
       invoke(prop(prop(api_bindings, "dependency_2"), "digest"), [source])
     })
+    let state : V = @host.checked(() => {
+      invoke(prop(prop(api_bindings, "dependency_2"), "initial"), [source, hash])
+    })
+    let guided = truthy(prop(state, "guided"))
+    if truthy(wrapped) && guided && version < 23 {
+      fail("Guided source requires editable design v23")
+    }
     let log : V = if truthy(wrapped) {
       raw_value
     } else {
       merge([
         obj([]),
-        if step {
+        if guided || step {
           obj([
-            ("schema", v("moonmold.editable-design.v21")),
+            (
+              "schema",
+              v(
+                if guided {
+                  "moonmold.editable-design.v23"
+                } else {
+                  "moonmold.editable-design.v21"
+                },
+              ),
+            ),
             ("observations", sequence([])),
             ("chapters", sequence([])),
           ])
@@ -377,9 +397,6 @@ fn open_design(text : V) -> V {
       ])
     })
     |> ignore
-    let state : V = @host.checked(() => {
-      invoke(prop(prop(api_bindings, "dependency_2"), "initial"), [source, hash])
-    })
     let heads : V = @host.checked(() => make(global_value("Set"), []))
     let mut head : V = hash
     for

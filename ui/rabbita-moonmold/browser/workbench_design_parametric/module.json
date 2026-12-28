@@ -3,6 +3,10 @@
   "exports": [
     "reviseGeometry",
     "mountSteps",
+    "guideView",
+    "guidePanel",
+    "canGuide",
+    "guideHint",
     "importStep",
     "exportStep",
     "actionLabel",

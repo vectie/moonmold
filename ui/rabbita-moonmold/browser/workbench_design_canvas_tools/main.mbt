@@ -358,6 +358,9 @@ fn canvas_tools(arg_0 : V) -> V {
         ]).cast(),
       )
       for name in entries(names) {
+        if truthy(prop(state, "guided")) && !same(name, v("measure")) {
+          continue
+        }
         let el : V = invoke(
           prop(prop(api_bindings, "dependency_2"), "button"),
           [
@@ -410,6 +413,9 @@ fn canvas_tools(arg_0 : V) -> V {
     undef()
   }
   begin = v(fn(name : V) -> V {
+    if truthy(opt(state, "guided")) && !same(name, v("measure")) {
+      return v(false)
+    }
     if truthy(
         fallback(disabled, () => {
           v(!truthy(invoke(allowed, [v(!truthy(v(!truthy(tool))))])))

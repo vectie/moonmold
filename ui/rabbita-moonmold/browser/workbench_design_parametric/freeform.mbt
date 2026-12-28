@@ -219,6 +219,15 @@ fn freeform_suggestion(
   request : String,
   raw : Json,
 ) -> Section raise {
+  let step = freeform_instruction(raw)
+  {
+    ..s.with_freeform_step(step),
+    suggestion: Some({ request, model: "qwen3:4b-instruct", step, }),
+  }
+}
+
+///|
+fn freeform_instruction(raw : Json) -> Instruction raise {
   guard raw is { "plan": plan, .. } &&
     raw ==
     (
@@ -236,8 +245,5 @@ fn freeform_suggestion(
   guard p.question.is_empty() && p.steps is [step] else {
     fail("Invalid freeform suggestion")
   }
-  {
-    ..s.with_freeform_step(step),
-    suggestion: Some({ request, model: "qwen3:4b-instruct", step, }),
-  }
+  step
 }

@@ -258,6 +258,29 @@ fn edit_panel(
     ])
     |> ignore
   }
+  let ops = prop(api_bindings, "dependency_9")
+  if truthy(prop(state, "guided")) ||
+    truthy(invoke(prop(ops, "canGuide"), [state])) {
+    let pending = invoke(prop(ops, "guidePanel"), [
+      panel,
+      state,
+      prop(instance, "part"),
+      preview,
+      alert,
+    ])
+    if truthy(prop(state, "guided")) {
+      native_files(
+        panel,
+        doc,
+        view,
+        prop(prop(item, "local"), "file"),
+        pending,
+        alert,
+      )
+      |> ignore
+      return pending
+    }
+  }
   let form : V = invoke(prop(prop(api_bindings, "dependency_8"), "element"), [
     panel,
     v("form"),
@@ -989,8 +1012,16 @@ fn native_files(
           sequence([
             v("model.scene.json"),
             invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
-              v("Editable scene"),
-              v("可编辑场景"),
+              if truthy(prop(state, "guided")) {
+                v("Evaluated geometry · without links")
+              } else {
+                v("Editable scene")
+              },
+              if truthy(prop(state, "guided")) {
+                v("求值后几何 · 不含关联")
+              } else {
+                v("可编辑场景")
+              },
             ]),
           ]),
         ]),
@@ -1076,6 +1107,33 @@ fn native_files(
   )
   if same(prop(state, "type"), v("scene")) &&
     truthy(call(prop(view, "files"), "has", [v("model.scene.json")])) {
+    if truthy(prop(state, "guided")) {
+      call(rows, "unshift", [
+        sequence([
+          v("active.scene.json"),
+          invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
+            v("Editable scene · active size"),
+            v("可编辑场景 · 当前规格"),
+          ]),
+        ]),
+      ])
+      |> ignore
+    }
+    if truthy(prop(state, "guided")) &&
+      @host.text(state, "guided.document.schema")
+      is ("vectie.moonmold.configurations.v1"
+      | "vectie.moonmold.configurations.v2") {
+      call(rows, "push", [
+        sequence([
+          v("sizes.configurations.json"),
+          invoke(prop(prop(api_bindings, "dependency_8"), "local"), [
+            v("All configurations"),
+            v("全部配置"),
+          ]),
+        ]),
+      ])
+      |> ignore
+    }
     call(rows, "splice", [
       v(1),
       v(0),
@@ -1143,7 +1201,12 @@ fn native_files(
         }
         invoke(prop(prop(api_bindings, "dependency_8"), "download"), [
           name,
-          if truthy(v(same(name, v("lineage.json")))) {
+          if same(name, v("sizes.configurations.json")) {
+            prop(prop(state, "guided"), "document")
+          } else if truthy(prop(state, "guided")) &&
+            same(name, v("active.scene.json")) {
+            prop(prop(state, "guided"), "active")
+          } else if truthy(v(same(name, v("lineage.json")))) {
             merge([
               obj([]),
               prop(view, "lineage"),

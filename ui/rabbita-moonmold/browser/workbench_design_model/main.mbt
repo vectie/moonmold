@@ -137,7 +137,18 @@ fn keys(value : V, names : V) -> V {
 }
 
 ///|
+fn linked_document(doc : V) -> Bool {
+  @host.text(doc, "schema")
+  is ("vectie.moonmold.guided-assembly.v1"
+  | "vectie.moonmold.configurations.v1"
+  | "vectie.moonmold.configurations.v2")
+}
+
+///|
 fn kind(doc : V) -> V {
+  if linked_document(doc) {
+    return v("scene")
+  }
   if truthy(v(same(opt(doc, "contract_id"), v("moonmold.reference-layout.v1")))) {
     return v("reference")
   }
@@ -198,6 +209,20 @@ fn initial(text : V, source_hash : V) -> V {
       ]),
     ])
   }
+  if linked_document(raw_value) {
+    let session = invoke(
+      prop(prop(api_bindings, "dependency_2"), "guideView"),
+      [raw_value, v(""), v("Inspect")],
+    )
+    let state = from_source(prop(session, "scene"), source_hash, text)
+    put(state, "guided", session) |> ignore
+    return state
+  }
+  from_source(raw_value, source_hash, text)
+}
+
+///|
+fn from_source(raw_value : V, source_hash : V, text : V) -> V {
   let type_value : V = kind(raw_value)
   if truthy(v(same(type_value, v("snapshot")))) {
     let names : V = sequence(
@@ -833,6 +858,44 @@ let legacy : Ref[V] = Ref(undef())
 ///|
 fn apply_value(state : V, action : V) -> V {
   let op = string(prop(action, "kind"))
+  let guided = prop(state, "guided")
+  if op == "guideEdit" {
+    keys(action, sequence([v("kind"), v("edit")])) |> ignore
+    let ops = prop(api_bindings, "dependency_2")
+    let (source, selected) = if truthy(guided) {
+      (prop(guided, "document"), prop(guided, "selected"))
+    } else {
+      expect(
+        invoke(prop(ops, "canGuide"), [state]),
+        v("Open the native through loft to attach a guide"),
+      )
+      |> ignore
+      (prop(state, "nativeSource"), v(""))
+    }
+    let next = invoke(prop(ops, "guideView"), [
+      source,
+      selected,
+      prop(action, "edit"),
+    ])
+    let updated = from_source(
+      prop(next, "scene"),
+      prop(state, "sourceHash"),
+      undef(),
+    )
+    for name in ["request", "nativeSource"] {
+      put(state, name, prop(updated, name)) |> ignore
+    }
+    put(state, "guided", next) |> ignore
+    return undef()
+  }
+  if truthy(guided) &&
+    !(op is ("measure" | "retire" | "role" | "decision" | "datum" | "feature")) {
+    return @host.throw_value(
+      invoke(global_value("Error"), [
+        invoke(prop(prop(api_bindings, "dependency_2"), "guideHint"), []),
+      ]),
+    )
+  }
   if op == "designPlan" {
     let changes = invoke(
       prop(prop(api_bindings, "dependency_2"), "expandDesign"),
