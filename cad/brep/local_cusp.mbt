@@ -219,10 +219,15 @@ fn coupled_paths(s : @nurbs.Surface) -> (Array[@nurbs.Curve], Bool)? raise {
   guard s.v.degree >= 2 && s.u.degree >= 2 && gap_polynomial(s) is Some(g) else {
     return None
   }
-  for seed in [0.5, 0.2, 0.8] {
-    if g.touch_tip(v(seed, 0.5, 0)) is Some(tip) &&
-      g.recognise(tip, touch=true) is Some(c) {
-      return Some((c.touch_paths(s), true))
+  // A quintic must keep one pole free beyond the contact jet
+  // to interpolate the far endpoint of the span.
+  for k in 2..<=4 {
+    guard 2 * k <= s.u.degree + s.v.degree else { break }
+    for seed in [0.5, 0.2, 0.8] {
+      if g.touch_tip(v(seed, 0.5, 0), k) is Some(tip) &&
+        g.recognise(tip, contact=k) is Some(c) {
+        return Some((c.touch_paths(s), true))
+      }
     }
   }
   guard s.v.degree >= 3 else { return None }

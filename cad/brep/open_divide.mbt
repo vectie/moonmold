@@ -424,7 +424,7 @@ fn sheet_walks(
     let back = tip.tangent.scale(-1).unit()
     let mut selected = -1
     let mut twin = -1
-    let origin = junction_bend(tip, v(0, 0, 1), true)
+    let origin = junction_bend(e.curve, v(0, 0, 1), 1, 0)
     let mut best = (10.0, None)
     for j, c in edges {
       if e.seam != 0 && e.seam == -c.seam {
@@ -443,7 +443,7 @@ fn sheet_walks(
         continue
       }
       let forward = start.tangent.unit()
-      let bend = junction_bend(start, v(0, 0, 1), false)
+      let bend = junction_bend(c.curve, v(0, 0, 1), 0, 1)
       if clockwise_before(back, forward, v(0, 0, 1), origin, bend, best)
         is Some(turn) {
         best = turn

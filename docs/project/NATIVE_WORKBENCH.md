@@ -619,7 +619,21 @@ changes the weights and preserves the selected side. To check
 both lobes, open `touch/0.both.sheet-pair.json`. Each side keeps
 two separate sheets. The flat areas add to the solid section.
 
-For a failure case, open [equal curvature](../../fixtures/kernel/osculating-cut.drawings.json).
+Open [equal curvature](../../fixtures/kernel/osculating-cut.drawings.json)
+and preview 2 mm with **Boundary only**. Check the two loops
+and 14.259 mm² on sheet 2. In the [matching pair](../../fixtures/kernel/osculating.sheet-pair.json)
+check A2 at 7.235 mm² and B2 at 7.130 mm². Change the source to
+`higher/2.sheet-pair.json` to widen the section to 15.851 mm².
+Undo, then use `higher/4.sheet-pair.json`. The point of contact
+moves in the parameter charts. The physical areas stay unchanged.
+For fourth-order separation, open `eighth/0.both.sheet-pair.json`
+and check two sheets per side and 11.404 mm² in total on B.
+Open `higher/0-step.drawings.json` or `eighth/0-step.drawings.json`
+from the same verification run. These plans use the imported
+STEP solid. Check the same section areas and two loops without
+sampling. The original control net remains in the source scene.
+
+For a failure case, open [two contacts](../../fixtures/kernel/double-cut.drawings.json).
 Keep **Boundary only** and preview 2 mm. The applied plan remains
 available when this cut fails. Choose **Automatic** to see the
 sampled panel or move to 2.1 mm for a regular boundary cut.
@@ -753,6 +767,8 @@ moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/quadratic" --quad
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/coupled" --coupled
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/third" --returning
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/touch" --touch
+moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/higher" --osculating
+moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/eighth" --eighth
 "$run/package/bin/moonmold" serve 8080
 ```
 

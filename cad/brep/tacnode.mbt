@@ -1,9 +1,10 @@
 ///|
-// At a tacnode the two regular curves have a common tangent.
-// Along the ridge F_v=0 the value of F vanishes through order
-// three. Its third derivative has a simple zero even when the
-// gradient and the Hessian determinant both have repeated roots.
-fn GapPolynomial::touch_tip(g : GapPolynomial, seed : Vec) -> Vec? {
+// On F_v=0, a contact with separation O(x^k) gives a ridge
+// value vanishing to order 2k. Solve for its (2k-1)st derivative,
+// whose zero is simple. Taylor coefficients through k of the
+// stationary ordinate suffice: its error enters F quadratically.
+fn GapPolynomial::touch_tip(g : GapPolynomial, seed : Vec, k : Int32) -> Vec? {
+  let order = 2 * k
   let mut u = seed.x
   let mut y = seed.y
   for _ in 0..<16 {
@@ -19,43 +20,36 @@ fn GapPolynomial::touch_tip(g : GapPolynomial, seed : Vec) -> Vec? {
     })
     let c = row.diff().diff().value(y)
     guard c.abs() > g.tolerance else { return None }
-    fn partial(i : Int32, j : Int32) {
-      let mut p = Poly(
-        g.cols.map(col => {
-          let mut q = col
-          for _ in 0..<i {
-            if q.0.length() <= 1 {
-              return 0.0
-            }
-            q = q.diff()
+    let cols = g.cols.map(p => p.substitute(Poly([u, 1])))
+    let ridge = Array::make(k + 1, 0.0)
+    ridge[0] = y
+    fn coefficient(n : Int32, derivative : Bool) {
+      // Horner composition truncated after the requested term.
+      let series = Array::make(n + 1, 0.0)
+      let stop = if derivative { 1 } else { 0 }
+      for i = cols.length() - 1; i >= stop; i = i - 1 {
+        let scale = if derivative { i.to_double() } else { 1.0 }
+        for j = n; j >= 0; j = j - 1 {
+          let mut a = scale * cols[i].0.get(j).unwrap_or(0.0)
+          for r in 0..<=j.min(k) {
+            a += ridge[r] * series[j - r]
           }
-          q.value(u)
-        }),
-      )
-      for _ in 0..<j {
-        if p.0.length() <= 1 {
-          return 0.0
+          series[j] = a
         }
-        p = p.diff()
       }
-      p.value(y)
+      series[n]
     }
-    let m = -partial(1, 1) / c
-    let a = partial(2, 1)
-    let b = partial(1, 2)
-    let d = partial(0, 3)
-    let third = partial(3, 0) + m * (3 * a + m * (3 * b + m * d))
-    let cross = a + m * (2 * b + m * d)
-    let fourth = partial(4, 0) +
-      m *
-      (
-        4 * partial(3, 1) +
-        m * (6 * partial(2, 2) + m * (4 * partial(1, 3) + m * partial(0, 4)))
-      ) -
-      3 * cross * cross / c
-    guard fourth.abs() > g.tolerance else { return None }
-    let step = third / fourth
-    if step.abs() < 1.0e-12 && u > 0 && u < 1 && y > 0 && y < 1 {
+    for i in 1..<=k {
+      ridge[i] = -coefficient(i, true) / c
+    }
+    let m = ridge[1]
+    let lead = coefficient(order, false)
+    guard lead.abs() > g.tolerance else { return None }
+    let step = coefficient(order - 1, false) / (order.to_double() * lead)
+    // Resolve the tip more tightly than the coefficient tolerance.
+    // Stopping one Newton update early can put the two end jets
+    // on different spans of a knot inserted at the contact.
+    if step.abs() < 1.0e-14 && u > 0 && u < 1 && y > 0 && y < 1 {
       return Some(v(u, y, m))
     }
     u = (u - step).clamp(min=0, max=1)
@@ -65,7 +59,7 @@ fn GapPolynomial::touch_tip(g : GapPolynomial, seed : Vec) -> Vec? {
 
 ///|
 // Keep four directed half-edges at the double point. Each arm
-// has w = side*x²*r with r positive. F/w is strictly increasing
+// has w = side*|x|^k*r with r positive. F/w is strictly increasing
 // on either side of the tangent, so the rim polynomial decides
 // the complete set of intervals for that arm.
 fn CoupledCusp::touch_paths(
@@ -86,8 +80,10 @@ fn CoupledCusp::touch_paths(
       let a = stops[j - 1]
       let b = stops[j]
       guard (wall.value((a + b) / 2) > 0) == c.positive else { continue }
+      // For odd order, x^k reverses sign on the left arm.
+      let sign = if c.contact % 2 == 1 && b <= c.tip.x { -side } else { side }
       let path = fit_quintics(a - c.tip.x, b - c.tip.x, (lo, hi) => {
-        c.span(lo, hi, side~)
+        c.span(lo, hi, side=sign)
       })
       guard lift_trim(gap, path).poles.all(p => p.point.z.abs() < EPS / 8) else {
         fail("Unresolved tangential trim")
@@ -105,30 +101,88 @@ fn CoupledCusp::touch_paths(
 }
 
 ///|
+// For equal curvature use a separating tangent, with no choice
+// of sampling distance. Positive Bernstein weights make every
+// interior point lie strictly on the side of the nonzero poles.
+// Permit roundoff only in the initial collinear run.
+fn departure_side(row : Array[@nurbs.Pole], origin : Vec, axis : Vec) -> Int32 {
+  let mut side = 0
+  for p in row {
+    let d = p.point.sub(origin).dot(axis)
+    if side == 0 && d.abs() <= 1.0e-13 * (1 + origin.length()) {
+      continue
+    }
+    let sign = if d > 0 { 1 } else if d < 0 { -1 } else { 0 }
+    if side != 0 && sign * side < 0 {
+      return 0
+    }
+    if sign != 0 {
+      side = sign
+    }
+  }
+  side
+}
+
+///|
+priv struct JunctionBend {
+  curvature : Double
+  departure : () -> Int32
+}
+
+///|
 // At distance d along an outgoing branch its polar angle is
 // tangent_angle + signed_curvature*d/2 + O(d²). This orders
 // regular arms independently of the curve parameter speed.
-fn junction_bend(j : @nurbs.Jet, n : Vec, reverse : Bool) -> Double? {
+fn junction_bend(
+  net : @nurbs.Curve,
+  n : Vec,
+  a : Double,
+  b : Double,
+) -> JunctionBend? {
+  let j = net.at(a)
+  let reverse = a > b
   let h = j.tangent.length()
   guard h > EPS else { return None }
   let k = j.tangent.cross(j.acceleration).dot(n) / (h * h * h)
-  Some(if reverse { -k } else { k })
+  Some({
+    curvature: if reverse {
+      -k
+    } else {
+      k
+    },
+    departure: () => {
+      let axis = n
+        .cross(j.tangent)
+        .scale(if reverse { -1.0 / h } else { 1.0 / h })
+      guard net.spans(a, b) is [(_, _, row), ..] else { return 0 }
+      departure_side(row, j.point, axis)
+    },
+  })
 }
 
 ///|
-fn Curve::section_bend(c : Curve, n : Vec, end : Bool) -> Double? {
+fn Curve::section_bend(c : Curve, n : Vec, end : Bool) -> JunctionBend? {
   guard c is Rational(net, a, b) else { return None }
-  junction_bend(net.at(if end { b } else { a }), n, end == (b > a))
+  if end {
+    junction_bend(net, n, b, a)
+  } else {
+    junction_bend(net, n, a, b)
+  }
 }
 
 ///|
-fn greater_bend(a : Double?, b : Double?) -> Bool raise {
-  guard a is Some(x) &&
-    b is Some(y) &&
-    (x - y).abs() > 1.0e-9 * (1 + x.abs() + y.abs()) else {
+fn greater_bend(a : JunctionBend?, b : JunctionBend?) -> Bool raise {
+  guard a is Some(x) && b is Some(y) else { fail("Missing regular tangent") }
+  let delta = x.curvature - y.curvature
+  if delta.abs() > 1.0e-9 * (1 + x.curvature.abs() + y.curvature.abs()) {
+    return delta > 0
+  }
+  let first = (x.departure)()
+  let second = (y.departure)()
+  guard first * second < 0 else {
     fail("Ambiguous tangent at contour junction")
   }
-  x > y
+  first > 0
 }
 
 ///|
@@ -136,10 +190,10 @@ fn clockwise_before(
   back : Vec,
   forward : Vec,
   n : Vec,
-  origin : Double?,
-  bend : Double?,
-  best : (Double, Double?),
-) -> (Double, Double?)? raise {
+  origin : JunctionBend?,
+  bend : JunctionBend?,
+  best : (Double, JunctionBend?),
+) -> (Double, JunctionBend?)? raise {
   let a = @math.atan2(forward.cross(back).dot(n), forward.dot(back))
   let angle = if a.abs() <= 1.0e-10 {
     if greater_bend(origin, bend) {

@@ -167,6 +167,7 @@ fn chart_lower_bound(cols : Array[Poly]) -> Double {
 
 ///|
 priv struct CoupledCusp {
+  contact : Int32
   tip : Vec
   centre : Poly
   direction : Double
@@ -186,7 +187,7 @@ priv struct CoupledCusp {
 fn GapPolynomial::recognise(
   g : GapPolynomial,
   tip : Vec,
-  touch~ : Bool = false,
+  contact~ : Int32 = 0,
 ) -> CoupledCusp? {
   let h = tip.x
   let centre = Poly([tip.y - h * tip.z, tip.z])
@@ -196,20 +197,27 @@ fn GapPolynomial::recognise(
   let cols = shifted.map(c => c.scale(sign))
   let f = cols[0].substitute(Poly([h, 1])).0
   let b = cols[1].substitute(Poly([h, 1])).0
-  guard f[0].abs() + f[1].abs() + f[2].abs() + b[0].abs() + b[1].abs() <
-    g.tolerance else {
-    return None
+  // In a two-sided contact F = -x^(2k) P + x^k Q w + w² R.
+  // Check the cancelled coefficients before dividing by x.
+  let touch = contact > 0
+  let order = if touch { 2 * contact } else { 3 }
+  let linear = if touch { contact } else { 2 }
+  guard f.length() > order && b.length() >= linear else { return None }
+  // Bound the dropped terms on the *actual* translated domain.
+  // Here |x| <= max(h, 1-h) and |w| <= 1. The homogeneous
+  // tolerance already accounts for the smallest weight.
+  let radius = h.max(1 - h)
+  let mut residual = 0.0
+  for i = order - 1; i >= 0; i = i - 1 {
+    let constant = f[i].abs()
+    let transverse = if i < linear { b[i].abs() } else { 0.0 }
+    residual = radius * residual + constant + transverse
   }
-  // A fourth order zero opens on both sides. At an ordinary
-  // cusp only one longitudinal side has real branches.
-  let order = if touch { 4 } else { 3 }
-  guard f.length() > order && (!touch || f[3].abs() < g.tolerance) else {
-    return None
-  }
+  guard residual < g.tolerance else { return None }
   let direction = if f[order] < 0 { 1.0 } else { -1.0 }
   guard !touch || direction > 0 else { return None }
   let p = Poly(f[order:].to_owned()).scale(-direction)
-  let q = Poly(b[2:].to_owned())
+  let q = Poly(b[linear:].to_owned())
   let rest = cols[2:].to_owned()
   let translated = centre.scale(-1)
   let low = chart_lower_bound(shift_columns(rest, translated))
@@ -239,7 +247,17 @@ fn GapPolynomial::recognise(
     return None
   }
   let walls = [g.cols[0], g.cols.fold(init=Poly([0.0]), (a, b) => a.plus(b))]
-  Some({ tip, centre, direction, positive: sign > 0, p, q, rest, walls, })
+  Some({
+    contact,
+    tip,
+    centre,
+    direction,
+    positive: sign > 0,
+    p,
+    q,
+    rest,
+    walls,
+  })
 }
 
 ///|
@@ -257,13 +275,16 @@ fn coupled_cusp(s : @nurbs.Surface) -> CoupledCusp? raise {
 
 ///|
 // For a cusp put x=d t², w=t³ r. For two tangent branches use
-// x=t, w=±t² r. Removing the common power leaves a regular
+// x=t, w=±t^k r. Removing the common power leaves a regular
 // equation for the positive distance factor on both arms.
 fn CoupledCusp::sample(c : CoupledCusp, t : Double, side : Double) -> Vec {
   let x = if side == 0 { c.direction * t * t } else { t }
   let u = c.tip.x + x
   let centre = c.centre.value(u)
-  let factor = if side == 0 { t * t * t } else { side * t * t }
+  let mut factor = if side == 0 { t * t * t } else { side * t * t }
+  for _ in 2..<c.contact {
+    factor *= t
+  }
   let p = c.p.value(x)
   let q = (if side == 0 { t } else { side }) * c.q.value(x)
   let coeff = Poly(c.rest.map(a => a.value(u)))
@@ -316,7 +337,11 @@ fn CoupledCusp::span(
   let factor = if side == 0 {
     t.square().times(t)
   } else {
-    t.square().scale(side)
+    let mut z = t.square().scale(side)
+    for _ in 2..<c.contact {
+      z = z.times(t)
+    }
+    z
   }
   let centre = c.centre.substitute(u)
   let xs = u.0 + Array::make(6 - u.0.length(), 0.0)
@@ -327,15 +352,20 @@ fn CoupledCusp::span(
   if lo == 0 || hi == 0 {
     let start = if lo == 0 { 0 } else { 5 }
     let step = if lo == 0 { 1 } else { -1 }
-    for i in 0..<=2 {
+    let jet = c.contact.max(2)
+    for i in 0..<=jet {
       let k = start + step * i
       let a = if side != 0 {
         c.tip.x + step.to_double() * dt * i.to_double() / 5
       } else {
         c.tip.x + (if i == 2 { c.direction * dt * dt / 10 } else { 0.0 })
       }
-      let displacement = if i == 2 {
-        side * dt * dt * row[start].z / 10
+      let displacement = if i == jet {
+        let mut d = side * dt * dt
+        for _ in 2..<jet {
+          d *= step.to_double() * dt
+        }
+        d * row[start].z / choose(5, jet)
       } else {
         0.0
       }
@@ -350,9 +380,11 @@ fn CoupledCusp::span(
     return None
   }
   let scale = lo.abs().max(hi.abs())
-  let delta = (4.0e-11 / (scale * scale * (if side == 0 { scale } else { 1.0 }))).min(
-    1.0e-4,
-  )
+  let mut size = scale * scale
+  for _ in 2..<(if side == 0 { 3 } else { c.contact }) {
+    size *= scale
+  }
+  let delta = (4.0e-11 / size).min(1.0e-4)
   let p = c.p.substitute(x)
   let q = c.q.substitute(x).times(if side == 0 { t } else { Poly([side]) })
   let rest = c.rest.map(col => col.substitute(u))

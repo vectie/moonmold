@@ -57,8 +57,24 @@
   have four regions **each**. Never double one lobe's area after
   changing column weights. At weight ratio 1.5 the side view has
   a cusp. Regular subdivision alone can exhaust the silhouette
-  solver, even with a valid section. Check the determinant's whole
-  zero set first. Exercise strict refusal on [equal curvature](../../fixtures/kernel/osculating-cut.drawings.json).
+  solver, even with a valid section. If it stalls, discard the
+  partial traces and check the determinant's whole zero set.
+
+- [Equal-curvature branches](FREEFORM_TO_DELIVERY.md#separate-branches-with-equal-curvature)
+  can separate at third or fourth order. A 4 × 10⁻¹⁵ perturbation
+  in the third UV pole created a false extremum at t ≈ 4.2 × 10⁻¹¹.
+  Restore consecutive runs per coordinate before checking the
+  complete lift. On tilted arms, nonadjacent knot spans can have
+  overlapping boxes long after leaving the contact. Check the
+  entire pair against the tangent, including the interior knots.
+  On the tilted third-order example, stopping Newton iteration at
+  a step below 10⁻¹² left the tip about 9 × 10⁻¹³ from the inserted
+  knot at u = 0.375. Finish locating the tip before choosing the
+  end spans. The coefficient tolerance alone cannot do that.
+  At r = 0.8, summing translated power coefficients without their
+  domain factors overestimates the omitted terms. Use the actual
+  distance to each end. Keep the off-level regression and the
+  [two-contact refusal](../../fixtures/kernel/double-cut.drawings.json).
 
 - A drawing with a high-degree rational edge once emitted over
   60,000 SVG lines for one section. Extract the directed knot

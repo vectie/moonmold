@@ -49,7 +49,8 @@ fn SheetLoop::check(
   let parts = []
   let edges = []
   let name = loop_.name
-  for uv in loop_.edges {
+  let owners = []
+  for id, uv in loop_.edges {
     uv.validate()
     guard uv.poles.all(p => p.point.z == 0) else {
       fail("Expected UV poles for " + name)
@@ -88,6 +89,7 @@ fn SheetLoop::check(
       } else {
         c.trim(a, b)
       }
+      owners.push(id)
       parts.push(Side::{ curve, sources: [name], })
       a = b
     }
@@ -100,6 +102,13 @@ fn SheetLoop::check(
     let b = e.curve.at(1)
     (a.x.min(b.x), a.x.max(b.x), a.y.min(b.y), a.y.max(b.y))
   })
+  // A single pair of nearly tangent edges can give many
+  // overlapping boxes after splitting at knots. Carry a proven
+  // separation across the whole pair, including non-tip spans.
+  let count = loop_.edges.length()
+  let separated = loop_.edges.mapi((i, path) => {
+    separate_arms(path, loop_.edges[(i + count - 1) % count])
+  })
   for i, part in parts {
     let c = part.curve
     guard c.at(1).sub(parts[(i + 1) % parts.length()].curve.at(0)).length() <=
@@ -110,6 +119,15 @@ fn SheetLoop::check(
       let (l, r, b, t) = limits[i]
       let (x, y, u, w) = limits[j]
       if l > y + EPS || x > r + EPS || b > w + EPS || u > t + EPS {
+        continue
+      }
+      let u_id = owners[i]
+      let v_id = owners[j]
+      if u_id != v_id &&
+        (
+          (separated[u_id] && u_id == (v_id + 1) % count) ||
+          (separated[v_id] && v_id == (u_id + 1) % count)
+        ) {
         continue
       }
       let other = parts[j].curve
@@ -430,4 +448,39 @@ fn separate_returns(a : Curve, b : Curve) -> Bool raise {
     crossings(a, b.trim(0, t), _ => clear = false)
   }
   clear
+}
+
+///|
+// A whole Bezier span lying on the tangent is not a departure.
+// Require each span to have an interior strictly in its half-plane.
+fn separate_arms(p : @nurbs.Curve, q : @nurbs.Curve) -> Bool {
+  guard p.basis.degree >= 3 && q.basis.degree >= 3 else { return false }
+  let tip = p.at(0)
+  let last = q.at(1)
+  guard near(tip.point, last.point) &&
+    tip.tangent.length() > EPS &&
+    last.tangent.length() > EPS &&
+    tip.tangent.unit().dot(last.tangent.unit()) < -1 + 1.0e-10 else {
+    return false
+  }
+  let axis = v(-tip.tangent.y, tip.tangent.x, 0).unit()
+  fn side(c : @nurbs.Curve, start : Double) {
+    let mut sign = 0
+    for (_, _, row) in c.spans(start, 1 - start) {
+      let s = departure_side(row, tip.point, axis)
+      // Every interior join must be off the tangent as well.
+      // Two spans could otherwise meet the other arm a second time.
+      if s == 0 ||
+        s * sign < 0 ||
+        (
+          sign != 0 &&
+          row[0].point.sub(tip.point).dot(axis) * sign.to_double() <= 1.0e-13
+        ) {
+        return 0
+      }
+      sign = s
+    }
+    sign
+  }
+  side(p, 0) * side(q, 1) < 0
 }

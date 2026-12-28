@@ -1,14 +1,23 @@
 ///|
 // With x=u-h and w=v-1/2-x/8, the cut is
-// k x^4 + x²w/8 - (1+x²) w² + skew w³ = 0.
-fn tangent_roof(h : Double, k : Double, skew : Double) -> @nurbs.Surface raise {
+// k x^(2m) + x^m w/8 - (1+x²) w² + skew w³ = 0.
+fn tangent_roof(
+  h : Double,
+  k : Double,
+  skew : Double,
+  m : Int32,
+) -> @nurbs.Surface raise {
   let x = Poly([-h, 1])
   let y = Poly([-0.5]).plus(x.scale(-0.125))
   let a = Poly([1.0]).plus(x.square())
-  let b = x.square().scale(0.125)
+  let mut factor = x.square()
+  for _ in 2..<m {
+    factor = factor.times(x)
+  }
+  let b = factor.scale(0.125)
+  let degree = 2 * m
   let rows = [
-    x
-    .square()
+    factor
     .square()
     .scale(k)
     .plus(b.times(y))
@@ -21,15 +30,19 @@ fn tangent_roof(h : Double, k : Double, skew : Double) -> @nurbs.Surface raise {
   let coeff = []
   for r in rows {
     coeff.append(r.0)
-    coeff.append(Array::make(5 - r.0.length(), 0.0))
+    coeff.append(Array::make(degree + 1 - r.0.length(), 0.0))
   }
-  let net = Net::from_power(Poly(coeff), 5).transpose()
+  let net = Net::from_power(Poly(coeff), degree + 1).transpose()
   @nurbs.surface(
-    @nurbs.bezier(4),
+    @nurbs.bezier(degree),
     @nurbs.bezier(3),
     net.0.mapi((i, row) => {
       row.mapi((j, z) => {
-        point: v(10 * i.to_double() / 4, 8 * j.to_double() / 3, 4 + z),
+        point: v(
+          10 * i.to_double() / degree.to_double(),
+          8 * j.to_double() / 3,
+          4 + z,
+        ),
         weight: 0.75,
       })
     }),
@@ -38,8 +51,14 @@ fn tangent_roof(h : Double, k : Double, skew : Double) -> @nurbs.Surface raise {
 
 ///|
 test "two tangent lobes stay separate on a tilted, refined chart" {
-  for (h, k, skew) in [(0.375, 0.375, 0.25), (0.625, 0.5, -0.375)] {
-    let roof = tangent_roof(h, k, skew).refine(along_u=true, knot=h)
+  for
+    (h, k, skew, m) in [
+      (0.375, 0.375, 0.25, 2),
+      (0.625, 0.5, -0.375, 2),
+      (0.375, 0.625, 0.25, 3),
+      (0.625, 1.0, -0.25, 4),
+    ] {
+    let roof = tangent_roof(h, k, skew, m).refine(along_u=true, knot=h)
     let plane = @nurbs.surface(
       roof.u,
       roof.v,
@@ -83,8 +102,9 @@ test "two tangent lobes stay separate on a tilted, refined chart" {
 
 ///|
 test "equal curvature has no second order arm ordering" {
+  let bend = Some(JunctionBend::{ curvature: 0.125, departure: () => 1, })
   let refused = try {
-    ignore(greater_bend(Some(0.125), Some(0.125)))
+    ignore(greater_bend(bend, bend))
     false
   } catch {
     _ => true
@@ -137,5 +157,57 @@ test "a weighted quartic roof carries the entire side silhouette through its cus
       close((x * x * x - 0.5 * x * y * y) * q - 2 * (r - 1) * f, 0)
       close(p.z, 2 + f / (q * q * q * q))
     }
+  }
+}
+
+///|
+test "a second contact at a knot cannot be discarded with the initial one" {
+  fn arm(sign : Double, middle : Double) -> @nurbs.Curve raise {
+    let basis = @nurbs.basis(3, [0, 0, 0, 0, 0.5, 0.5, 0.5, 1, 1, 1, 1])
+    @nurbs.curve(
+      basis,
+      [0.0, 0, 0.1, middle, 0.1, 0.125, 0.25].mapi((i, y) => {
+        point: v(i.to_double() / 6, 0.5 + sign * y, 0),
+        weight: 1,
+      }),
+    )
+  }
+  for mid in [0.0, 0.05] {
+    let upper = arm(1, mid)
+    assert_eq(separate_arms(upper, reversed_uv(arm(-1, mid))), mid > 0)
+    assert_false(separate_arms(upper, reversed_uv(upper)))
+  }
+}
+
+///|
+// The same degree-eight roof under a fractional-linear change
+// of parameter. The contact moves in UV, but remains at X=0.
+test "reweighted fourth-order separation rejects an off-level near miss" {
+  for ratio in [0.8, 1.0, 1.25] {
+    let mut weight = 1.0
+    let gap = @nurbs.surface(
+      @nurbs.bezier(8),
+      @nurbs.bezier(3),
+      Array::makei(9, i => {
+        if i > 0 {
+          weight *= ratio
+        }
+        let high = if i % 2 == 0 { 0.25 } else { -0.25 }
+        [-0.625, 1.0 / 6 + 0.125, 1.0 / 6 - 0.125, -0.375].map(z => {
+          point: v(0, 0, high + z),
+          weight,
+        })
+      }),
+    )
+    guard gap_polynomial(gap) is Some(g) &&
+      g.touch_tip(v(0.5, 0.5, 0), 4) is Some(tip) else {
+      fail("Missing ridge")
+    }
+    close(tip.x, 1 / (1 + ratio))
+    close(tip.y, 0.5)
+    assert_true(g.recognise(tip, contact=4) is Some(_))
+    let moved = { ..g, cols: g.cols.copy(), }
+    moved.cols[0] = moved.cols[0].plus(Poly([1.0e-8]))
+    assert_true(moved.recognise(tip, contact=4) is None)
   }
 }

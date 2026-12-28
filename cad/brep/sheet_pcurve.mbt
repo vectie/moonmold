@@ -107,12 +107,13 @@ fn invert_trim(s : @nurbs.Surface, path : @nurbs.Curve) -> @nurbs.Curve raise {
         let end = segment[k].point
         fn align(j : Int32) {
           let q = segment[j]
-          let x = if (q.point.x - end.x).abs() < 1.0e-12 {
+          let prev = segment[j - step].point
+          let x = if prev.x == end.x && (q.point.x - end.x).abs() < 1.0e-12 {
             end.x
           } else {
             q.point.x
           }
-          let y = if (q.point.y - end.y).abs() < 1.0e-12 {
+          let y = if prev.y == end.y && (q.point.y - end.y).abs() < 1.0e-12 {
             end.y
           } else {
             q.point.y
@@ -123,9 +124,15 @@ fn invert_trim(s : @nurbs.Surface, path : @nurbs.Curve) -> @nurbs.Curve raise {
         if near(row[index].point, row[index + step].point) &&
           segment[k + step].point.sub(end).length() < 1.0e-11 {
           segment[k + step] = { ..segment[k + step], point: end, }
-          align(k + 2 * step)
-        } else {
-          align(k + step)
+        }
+        // An osculating pair shares more than its first derivative.
+        // Snap each coordinate only through its initial constant run.
+        for i in 1..<degree {
+          align(k + i * step)
+          let p = segment[k + i * step].point
+          if p.x != end.x && p.y != end.y {
+            break
+          }
         }
       }
     }
