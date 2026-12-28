@@ -110,6 +110,11 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
       "Stale revision" => l(message, "页面已过期，请刷新。")
       "Repair all details first" => l(message, "请先修复所有详图。")
       "Choose a drawing reference" => l(message, "请选择详图参考。")
+      _ if message.has_prefix("Boundary visibility unavailable") =>
+        l(
+          message + ". Try Automatic.",
+          "该视图无法完成边界消隐。请改用自动模式。",
+        )
       _ => message
     }
     put("<div role=alert>" + safe(note) + "</div>")
@@ -128,6 +133,10 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
     put("<select name=page aria-label='" + l("Sheet", "图纸页") + "'>")
     for i in 0..<review.pages() {
       let mut name = l("Parts list", "零件清单")
+      if review.report is Some({ "orthographic_page": Number(n, ..), .. }) &&
+        i + 1 == n.to_int() {
+        name = l("Assembly views", "装配三视图")
+      }
       if review.report
         is Some(
           {
@@ -233,13 +242,35 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
       )
     }
   }
-  put(
-    "<footer>" +
-    l(
-      "A3 · Review only · Sampled views · Dimensions from model", "A3 · 仅供审阅 · 视图基于采样 · 尺寸来自模型",
-    ) +
-    "</footer></section><article>",
-  )
+  put("<footer>" + l("A3 · Review only", "A3 · 仅供审阅"))
+  if review.report
+    is Some(
+      {
+        "visibility": {
+          "views": Array(views),
+          "sampled_views": Number(count, ..),
+          ..
+        },
+        ..
+      },
+    ) {
+    let total = views.length().to_string()
+    let used = (views.length() - count.to_int()).to_string()
+    put(
+      l(" · Boundary visibility ", " · 边界消隐 ") +
+      used +
+      "/" +
+      total +
+      l(" · Sampled sections", " · 剖面基于采样"),
+    )
+  } else {
+    put(
+      l(
+        " · Sampled views · Dimensions from model", " · 视图基于采样 · 尺寸来自模型",
+      ),
+    )
+  }
+  put("</footer></section><article>")
   if !ready {
     put(
       "<h1>" +
@@ -326,7 +357,66 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
         put("</optgroup>")
       }
     }
-    put("</select><h2>" + l("Title block", "标题栏") + "</h2>")
+    put(
+      "</select><label>" +
+      l("Visibility", "消隐方式") +
+      "<select name=visibility>",
+    )
+    let mode = match review.source {
+      { "visibility": String(value), .. } => value
+      _ => "mesh"
+    }
+    for
+      (value, text) in [
+        ("auto", l("Automatic", "自动")),
+        ("boundary", l("Boundary only", "仅边界")),
+        ("mesh", l("Display mesh", "显示网格")),
+      ] {
+      put(
+        "<option value=" +
+        value +
+        selected(mode == value) +
+        ">" +
+        text +
+        "</option>",
+      )
+    }
+    put("</select></label>")
+    if review.report
+      is Some({ "visibility": { "views": Array(views), .. }, .. }) {
+      let sampled = []
+      for row in views {
+        if row
+          is {
+            "view": String(name),
+            "method": "display",
+            "objects": Array(ids),
+            ..
+          } &&
+          (name == "assembly" || ids.contains(Json(book.part))) {
+          sampled.push(
+            match name {
+              "assembly" => l("Isometric", "等轴测")
+              "assembly-plan" => l("Assembly plan", "装配俯视")
+              "assembly-front" => l("Assembly front", "装配正视")
+              "assembly-right" => l("Assembly right", "装配右视")
+              "plan" => l("Plan", "俯视")
+              "front" => l("Front", "正视")
+              _ => l("Cut location", "剖切位置")
+            },
+          )
+        }
+      }
+      if !sampled.is_empty() {
+        put(
+          "<div class=hint>" +
+          l("Display mesh · ", "显示网格 · ") +
+          sampled.join(" · ") +
+          "</div>",
+        )
+      }
+    }
+    put("<h2>" + l("Title block", "标题栏") + "</h2>")
     put(
       "<label>" +
       l("Number", "图号") +

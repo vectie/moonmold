@@ -88,12 +88,11 @@ fn bill(
 ///|
 fn DrawingPlan::overview(
   plan : DrawingPlan,
-  displays : Array[@brep.Display],
+  lines : Array[ViewLine],
   groups : Array[Item],
   page : Int32,
 ) -> Sheet raise {
   let s = plan.sheet("Assembly   /   Parts list", "ASSEMBLY")
-  let lines = visible_lines(displays, iso_view)
   guard !lines.is_empty() else { fail("No visible assembly edges") }
   let mut low = lines[0].a
   let mut high = low
@@ -160,6 +159,7 @@ fn DrawingPlan::views(
   cut : DrawingSection,
   sections : Array[(Vec, Vec)],
   limits : Array[DrawingTolerance],
+  job : DrawingProjection,
 ) -> Sheet? raise {
   let s = plan.sheet(
     "Part   /   " + short_label(p.id, 54),
@@ -172,9 +172,14 @@ fn DrawingPlan::views(
   let top : Viewport = { x: 102, y: 80, u: mid.x, w: mid.y, scale, }
   let front : Viewport = { ..top, y: 188, w: mid.z, }
   let at = cut.offset
-  let top_edges = visible_lines([display], top_view)
-  top.paint(s, top_edges)
-  front.paint(s, visible_lines([display], front_view))
+  let before = job.sampled
+  let top_edges = job.lines("plan", [p.id], [b], [display], top_view)
+  top.paint(s, top_edges, dashed=job.mode != "mesh")
+  front.paint(
+    s,
+    job.lines("front", [p.id], [b], [display], front_view),
+    dashed=job.mode != "mesh",
+  )
 
   let width = if cut.auxiliary { 100.0 } else { 136.0 }
   let mut section : Viewport = {
@@ -229,7 +234,12 @@ fn DrawingPlan::views(
     suffix=tag("Z"),
   )
   if cut.auxiliary {
-    cut.locator(s, display, lo, hi)
+    cut.locator(
+      s,
+      job.lines("locator", [p.id], [b], [display], point => cut.project(point)),
+      lo,
+      hi,
+    )
   } else {
     let y = top.map(v(0, at, 0)).y
     s.line(a.x - 5, y, c.x + 5, y, Measure)
@@ -299,7 +309,7 @@ fn DrawingPlan::views(
     w: focus.y,
     scale: scale * magnification,
   }
-  zoom.paint(s, top_edges, half=detail_half)
+  zoom.paint(s, top_edges, half=detail_half, dashed=job.mode != "mesh")
   if !s.lines.any(l => {
       l.ink is Object &&
       (l.a.x - zoom.x).abs() <= detail_half + 0.01 &&
@@ -340,7 +350,13 @@ fn DrawingPlan::views(
   s.label(
     218,
     244,
-    "REVIEW ONLY   /   Sampled views   /   Dimensions from model",
+    if job.mode == "mesh" {
+      "REVIEW ONLY   /   Sampled views   /   Dimensions from model"
+    } else if before == job.sampled {
+      "REVIEW ONLY   /   Boundary visibility   /   Sampled section"
+    } else {
+      "REVIEW ONLY   /   Includes display visibility   /   Sampled section"
+    },
     3.2,
     Border,
   )

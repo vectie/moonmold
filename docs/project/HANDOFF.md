@@ -2,6 +2,14 @@
 
 ## Native runtime
 
+- [Boundary visibility](NATIVE_WORKBENCH.md#inspect-hidden-lines)
+  uses a vector pointing towards the viewer. Split at projected
+  silhouettes, trims and changes in depth order before outlining a
+  curve. Internal seams can be events without being drawn. Carry
+  dash phase across paper chords. Restarting it at every chord makes
+  small hidden arcs look solid. Keep section sampling separate from
+  the visibility policy and preserve per-view fallback reasons.
+
 - For [shared cuts and dimension limits](NATIVE_WORKBENCH.md#cut-an-assembly-and-check-dimension-limits)
   keep one world-space offset and one scale on the assembly sheet.
   Hatch each occurrence independently. A plane outside a part can be

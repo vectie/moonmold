@@ -19,7 +19,8 @@ fn is_drawing(source : Json) -> Bool {
     "schema": "vectie.moonmold.drawing-plan.v1"
     | "vectie.moonmold.drawing-plan.v2"
     | "vectie.moonmold.drawing-plan.v3"
-    | "vectie.moonmold.drawing-plan.v4",
+    | "vectie.moonmold.drawing-plan.v4"
+    | "vectie.moonmold.drawing-plan.v5",
     ..
   }
 }
@@ -141,7 +142,10 @@ fn Desk::drawings(d : Desk) -> Unit raise {
     book.active = true
   } else {
     let plan : Json = {
-      "schema": drawing_schema(scene),
+      "schema": "vectie.moonmold.drawing-plan.v5",
+      "visibility": "auto",
+      "section_normal": Json(@solid.v(0, 1, 0)),
+      "tolerances": [],
       "number": "MM-001",
       "revision": "A",
       "section_fraction": 0.5,
@@ -428,8 +432,22 @@ fn DrawingDesk::settings(
       limits = copy
     }
   }
-  if fixed || !limits.is_empty() {
-    next["schema"] = "vectie.moonmold.drawing-plan.v4"
+  let policy = fields
+    .get("visibility")
+    .unwrap_or(
+      match review.source {
+        { "visibility": String(mode), .. } => mode
+        _ => "mesh"
+      },
+    )
+  next.remove("visibility")
+  if fixed || !limits.is_empty() || policy != "mesh" {
+    if policy == "mesh" {
+      next["schema"] = "vectie.moonmold.drawing-plan.v4"
+    } else {
+      next["schema"] = "vectie.moonmold.drawing-plan.v5"
+      next["visibility"] = Json(policy)
+    }
     next["section_normal"] = normal
     next["tolerances"] = Json::array(limits)
   } else {

@@ -65,6 +65,10 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    [Cut an assembly and check dimension limits](docs/project/NATIVE_WORKBENCH.md#cut-an-assembly-and-check-dimension-limits)
    after changing the height of a linked part.
 
+9. [Inspect hidden lines](docs/project/NATIVE_WORKBENCH.md#inspect-hidden-lines).
+   Trace the edge of a rail through a hole on the assembly plan and check
+   the visible interval against the engineering curve.
+
 Start on a specific model or compile a fresh output directory directly.
 
 ```sh

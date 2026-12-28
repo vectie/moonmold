@@ -371,7 +371,7 @@ stated geometry and operation.
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
-| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section) and [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits). | Resolve hidden lines on the analytic boundaries. Full geometric tolerancing remains open. |
+| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits) and [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries). | Resolve general folded spline silhouettes and oblique torus contours. Full geometric tolerancing remains open. |
 
 ## Priorities after the v37 pass
 
@@ -5166,6 +5166,74 @@ no errors on 43 DXFs. The [workbench tests](../../cmd/workbench/drawing_wbtest.m
 cover repair and undo. The [packaged check](../../scripts/verify_native.mbtx)
 reads the section and limits from the manifest and vector files.
 
+### Visibility on trimmed boundaries
+
+Start with the [plate and rail](../../fixtures/kernel/boundary.drawings.json).
+The [native workbench](NATIVE_WORKBENCH.md#inspect-hidden-lines) reads
+v5 plans with the v4 fields and a required `visibility` policy. The
+compiler treats `boundary` as a requirement and `auto` as a per-view
+choice. Earlier formats retain the sampled path and report schema.
+
+1. **Find apparent contours.** The [kernel](../../cad/brep/view_contours.mbt)
+   clips tangent generators and circular silhouettes against the face
+   loops. Planes have no interior contour. Cylinder and cone generators
+   depend on the eye vector. Spheres contribute great circles. Ring
+   tori support the axial and transverse cases. A cubic extrusion uses
+   the stationary parameters of its transverse projection. On splines,
+   bound the projected derivative directions. Subdivide wide cones.
+   For a fold along a constant parameter on a complete tensor, require
+   opposite one-sided signs before using the rational isocurve.
+2. **Split in parameter space.** Use [monotone image spans](../../cad/brep/view_events.mbt)
+   to handle a projection that doubles back. Invert the conjugate
+   radii for a projected ellipse and solve the circle equation. Intersect
+   source curves with other bodies' supports to catch depth changes
+   inside a projected face. Keep coincident endpoints and remove
+   same-support seams from the output strokes.
+3. **Classify and record.** The [visibility pass](../../cad/brep/hidden_lines.mbt)
+   tests an interior point of each interval along the direction towards
+   the viewer. Verify each forward hit in the trimmed domain, including
+   holes. Merge adjacent intervals with the same visibility. The v4
+   drawing report stores the view, method, occurrence, curve parameters
+   and world endpoints in mm. Edge and face indices address the current
+   rebuilt body only. A face silhouette includes its generating curve.
+   A failed automatic view records a reason and uses the display mesh
+   for that whole projection. Strict mode fails before opening a directory.
+4. **Deliver and check.** [Paper strokes](../../cad/scene/boundary_views.mbt)
+   sample the classified intervals. The three assembly views use the
+   same scale. The hidden dash pattern advances in paper millimetres.
+   The test for the assembly plan passes no display mesh into the
+   boundary calculation and compares all intervals to the delivered set.
+
+In the assembly plan, the aperture has centre X = 6.173 mm, radius
+2 mm and transverse distance 1.131 mm to the upper rail edge. The
+visible chord runs from 6.173 − √(4 − 1.131²) to 6.173 + √(4 − 1.131²),
+or 4.5235034101 through 7.8224965899 mm. The [package check](../../scripts/verify_native.mbtx)
+compares both ends within 10⁻⁸ mm. [Kernel cases](../../cad/brep/hidden_lines_wbtest.mbt)
+include a gap 0.00001 mm from tangency, exact tangency, the sphere,
+a transverse cylinder, ellipse intersections, an interior depth swap
+and a tensor silhouette at parameter 0.3.
+
+Move the rear rail's lower Y edge from 5 through 6.2, 6.99, 6.99999,
+7 and 7.00001 mm. The packaged CLI returned visible lengths of
+4, 3.2, 0.3994996871, 0.0126490948, 0 and 0 mm within the aperture.
+Each matched the analytic chord or the empty interval within 10⁻⁸ mm.
+These numbers test the recorded intervals. A short interval may be
+too small to distinguish at the printed scale.
+
+| Packaged v5 drawing | Boundary views | Display views |
+| --- | ---: | ---: |
+| Plate and rail | 10 | 0 |
+| Bracket and two rails | 13 | 0 |
+| Weighted crown | 3 | 1 |
+| Linked handle at 100 mm | 3 | 7 |
+| Linked handle at 95 mm | 3 | 7 |
+
+The crown front view uses a rational contour. Its isometric view still
+needs the mesh. On the linked handle, the three plate views resolve
+directly. Switching to strict mode refused the unresolved assembly
+and the applied ZIP stayed byte-identical. All five PDFs passed qpdf,
+28 SVGs parsed and ezdxf reported no errors on 28 DXFs.
+
 ### First contact inside a hollow handle
 
 Start with a 100 mm long handle and a 40 × 2 × 100 mm plate. A
@@ -5316,10 +5384,10 @@ and all four DXFs passed ezdxf audit without fixes.
 
 ### Limits
 
-Occlusion, hatching and outlines are derived from the sampled display
-at density 64. Each plan has a single direction and either a shared
-offset or a fraction per part. Analytic hidden-line removal, GD&T and
-Unicode sheet text remain open. Named dimensions and signed limits are
+Section cuts, hatching and fallback projections use the display at
+density 64. Each plan has a single section direction and either a shared
+offset or a fraction per part. General non-isoparametric silhouette
+tracing, GD&T and Unicode sheet text remain open. Named dimensions and signed limits are
 tabulated. The sheets carry no fabrication authority.
 Existing exchange callers retain their lightweight all-trim SVG.
 Use the separate drawings command when a paginated review is needed.

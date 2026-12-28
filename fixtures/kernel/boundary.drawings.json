@@ -1,0 +1,110 @@
+{
+  "schema": "vectie.moonmold.drawing-plan.v5",
+  "number": "MM-SIGHT",
+  "revision": "A",
+  "scene": {
+    "schema": "vectie.moonmold.native-scene.v3",
+    "units": "mm",
+    "coordinate_frame": "z-up-right-handed",
+    "objects": [
+      {
+        "id": "panel",
+        "material": "steel",
+        "rgb": 6535866,
+        "presentation_only": false,
+        "shape": [
+          "Cut",
+          [
+            "Feature",
+            "plate",
+            [
+              "Box",
+              12,
+              10,
+              2
+            ]
+          ],
+          [
+            [
+              "Move",
+              {
+                "x": 6.173,
+                "y": 5,
+                "z": -1
+              },
+              [
+                "Feature",
+                "opening",
+                [
+                  "Cylinder",
+                  4,
+                  4,
+                  4,
+                  32
+                ]
+              ]
+            ]
+          ]
+        ]
+      },
+      {
+        "id": "rail",
+        "material": "steel",
+        "rgb": 6535866,
+        "presentation_only": false,
+        "shape": [
+          "Move",
+          {
+            "x": -4,
+            "y": 6.131,
+            "z": -2
+          },
+          [
+            "Feature",
+            "rail",
+            [
+              "Box",
+              20,
+              1,
+              1
+            ]
+          ]
+        ]
+      }
+    ],
+    "views": [
+      {
+        "name": "render",
+        "width": 800,
+        "height": 560,
+        "eye": {
+          "x": 1.2,
+          "y": -1.5,
+          "z": 0.9
+        },
+        "up": {
+          "x": 0,
+          "y": 0,
+          "z": 1
+        },
+        "hide": []
+      }
+    ]
+  },
+  "details": [],
+  "section_normal": {
+    "x": 0,
+    "y": 1,
+    "z": 0
+  },
+  "section_offset_mm": 6.5,
+  "tolerances": [
+    {
+      "object": "rail",
+      "dimension": "X",
+      "lower_mm": -0.15,
+      "upper_mm": 0.15
+    }
+  ],
+  "visibility": "boundary"
+}

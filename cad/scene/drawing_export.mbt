@@ -96,7 +96,8 @@ pub fn drawing_review(raw : Json) -> DrawingReview raise {
   if raw
     is {
       "schema": "vectie.moonmold.drawing-plan.v3"
-      | "vectie.moonmold.drawing-plan.v4",
+      | "vectie.moonmold.drawing-plan.v4"
+      | "vectie.moonmold.drawing-plan.v5",
       "section_normal": vector,
       "scene": scene,
       ..
@@ -107,7 +108,18 @@ pub fn drawing_review(raw : Json) -> DrawingReview raise {
     let normal = section_normal(direction)
     let values = fields.copy()
     values.remove("section_normal")
-    let advanced = raw is { "schema": "vectie.moonmold.drawing-plan.v4", .. }
+    let mode = if raw is { "schema": "vectie.moonmold.drawing-plan.v5", .. } {
+      guard values.get("visibility") is Some(String(value)) &&
+        (value == "boundary" || value == "auto") else {
+        fail("Invalid drawing visibility")
+      }
+      values.remove("visibility")
+      value
+    } else {
+      "mesh"
+    }
+    let advanced = mode != "mesh" ||
+      raw is { "schema": "vectie.moonmold.drawing-plan.v4", .. }
     let limits = if advanced {
       guard values.get("tolerances") is Some(entries) else {
         fail("Missing tolerances")
@@ -141,9 +153,10 @@ pub fn drawing_review(raw : Json) -> DrawingReview raise {
       offset,
       limits,
       advanced,
+      mode,
     )
   } else {
-    read_drawing_plan(raw).review(raw, None, None, [], false)
+    read_drawing_plan(raw).review(raw, None, None, [], false, "mesh")
   }
 }
 
@@ -176,6 +189,7 @@ fn DrawingPlan::review(
   offset : Double?,
   limits : Array[DrawingTolerance],
   advanced : Bool,
+  mode : String,
 ) -> DrawingReview raise {
   guard plan.schema == "vectie.moonmold.drawing-plan.v1" &&
     valid_id(plan.number) &&
@@ -247,8 +261,10 @@ fn DrawingPlan::review(
   let displays = bodies.map(b => b.display(density=64))
   let groups = bill(parts, bodies)
   let sheets = []
+  let job : DrawingProjection = { mode, views: [], sampled: 0, }
+  let overview = job.lines("assembly", objects, bodies, displays, iso_view)
   for i in 0..<((groups.length() + 13) / 14) {
-    sheets.push(plan.overview(displays, groups, i))
+    sheets.push(plan.overview(overview, groups, i))
   }
   let cuts = bodies.map(b => {
     let (lo, hi) = b.bounds()
@@ -260,6 +276,11 @@ fn DrawingPlan::review(
   } else {
     None
   }
+  let joint = mode != "mesh" && objects.length() > 1
+  let ortho_page = sheets.length() + 1
+  if joint {
+    sheets.push(plan.orthographic(job, objects, bodies, displays))
+  }
   let items : Array[Json] = []
   for i, p in parts {
     let b = bodies[i]
@@ -267,7 +288,7 @@ fn DrawingPlan::review(
     let (lo, hi) = b.bounds()
     let cut = cuts[i]
     let tolerances = limits.filter(t => t.object == p.id)
-    guard plan.views(p, b, displays[i], cut, paths[i], tolerances)
+    guard plan.views(p, b, displays[i], cut, paths[i], tolerances, job)
       is Some(sheet) else {
       unresolved.push(p.id)
       return review
@@ -310,7 +331,9 @@ fn DrawingPlan::review(
     ({ "page": i + 1, "svg": id + ".svg", "dxf": id + ".dxf" } : Json)
   })
   let report : Json = {
-    "schema": if advanced {
+    "schema": if mode != "mesh" {
+      "vectie.moonmold.drawings.v4"
+    } else if advanced {
       "vectie.moonmold.drawings.v3"
     } else if direction is Some(_) {
       "vectie.moonmold.drawings.v2"
@@ -334,6 +357,18 @@ fn DrawingPlan::review(
     "projection": "derived-mesh",
     "dimension_source": "analytic-body",
     "construction_release": false,
+  }
+  if mode != "mesh" && report is Object(entries) {
+    if joint {
+      entries["orthographic_page"] = Json(ortho_page)
+    }
+    entries["projection"] = "per-view"
+    entries["sections"] = "derived-mesh"
+    entries["visibility"] = {
+      "policy": mode,
+      "sampled_views": job.sampled,
+      "views": job.views,
+    }
   }
   if assembly is Some(info) && report is Object(fields) {
     fields["assembly_section"] = info

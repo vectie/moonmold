@@ -47,6 +47,8 @@ pub fn sweep(String, Array[@solid.Vec], Array[@solid.Vec]) -> Part raise
 
 pub fn thicken(String, @nurbs.Surface, Double) -> Part raise
 
+pub fn visibility(Array[Body], @solid.Vec) -> Array[VisibilitySpan] raise
+
 // Errors
 
 // Types and methods
@@ -581,6 +583,16 @@ pub fn TrimSource::track(Self, String, Int32) -> TrimPath raise
 pub struct Use {
   edge : Int32
   forward : Bool
+}
+
+pub struct VisibilitySpan {
+  body : Int32
+  edge : Int32?
+  face : Int32?
+  curve : Curve
+  start : Double
+  end : Double
+  hidden : Bool
 }
 
 #derive(Eq, Hash, @json.FromJson, @json.ToJson)

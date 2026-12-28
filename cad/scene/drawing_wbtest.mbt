@@ -288,3 +288,95 @@ test "a dimension limit must identify one live reading and a usable interval" {
   t["extra"] = 0
   assert_true(rejected())
 }
+
+///|
+test "boundary visibility records the actual aperture and does not consume a display" {
+  let raw = @json.parse(
+    @fs.read_file_to_string("fixtures/kernel/boundary.drawings.json"),
+  )
+  let proof = drawing_review(raw)
+  guard proof.report
+    is Some(
+      {
+        "orthographic_page": 3,
+        "visibility": { "sampled_views": 0, "views": Array(views), .. },
+        ..
+      },
+    ) &&
+    views[1] is { "view": "assembly-plan", "intervals": Array(intervals), .. } else {
+    fail("Missing assembly projection")
+  }
+  assert_eq(views.length(), 10)
+  let mut found = false
+  for row in intervals {
+    if row
+      is {
+        "object": "rail",
+        "hidden": false,
+        "from_mm": { "x": Number(x, ..), "y": Number(y, ..), .. },
+        "to_mm": { "x": Number(w, ..), .. },
+        ..
+      } &&
+      (y - 6.131).abs() < 1.0e-8 &&
+      x.min(w) > 0 &&
+      x.max(w) < 12 {
+      let half = (4.0 - 1.131 * 1.131).sqrt()
+      assert_true((x.max(w) - 6.173 - half).abs() < 1.0e-9)
+      assert_true((x.min(w) - 6.173 + half).abs() < 1.0e-9)
+      found = true
+    }
+  }
+  assert_true(found)
+  let job : DrawingProjection = { mode: "boundary", views: [], sampled: 0, }
+  ignore(job.lines("assembly-plan", proof.objects, proof.bodies, [], top_view))
+  assert_eq(job.views[0], views[1])
+  assert_true(proof.svg(2).unwrap().contains("TRIMMED BOUNDARIES"))
+  assert_true(proof.pdf().contains("Orthographic views"))
+  assert_true(proof.dxf(2).unwrap().contains("DASHED"))
+}
+
+///|
+test "a folded rational crown has a true front contour and discloses unresolved views" {
+  let raw = @json.parse(
+    @fs.read_file_to_string("fixtures/kernel/oblique.drawings.json"),
+  )
+  guard raw is Object(plan) else { fail("Missing drawing") }
+  plan["schema"] = "vectie.moonmold.drawing-plan.v5"
+  plan["tolerances"] = []
+  plan["visibility"] = "auto"
+  let proof = drawing_review(raw)
+  guard proof.report
+    is Some({ "visibility": { "views": Array(views), .. }, .. }) else {
+    fail("No report")
+  }
+  assert_true(
+    views[0]
+    is { "method": "display", "reason": "Unresolved spline silhouette", .. },
+  )
+  guard views[2]
+    is { "view": "front", "method": "boundary", "intervals": Array(spans), .. } else {
+    fail("Missing front view")
+  }
+  assert_true(
+    spans.any(s => s is { "hidden": false, "contour": ["Rational", ..], .. }),
+  )
+  plan["visibility"] = "boundary"
+  let strict = Some(drawing_review(raw)) catch { _ => None }
+  assert_true(strict is None)
+}
+
+///|
+test "hidden curves keep the dash phase across short chords" {
+  let sheet : Sheet = { lines: [], labels: [], }
+  let frame : Viewport = { x: 0, y: 0, u: 0, w: 0, scale: 1, }
+  let lines = Array::makei(64, i => {
+    let t = i.to_double() / 10
+    ViewLine::{ a: v(t, 0, 0), b: v(t + 0.1, 0, 0), hidden: true, }
+  })
+  frame.paint(sheet, lines, dashed=true)
+  let mut length = 0.0
+  for line in sheet.lines {
+    length += line.a.sub(line.b).length()
+  }
+  assert_true((length - 4).abs() < 1.0e-9)
+}

@@ -1,0 +1,226 @@
+///|
+/// An interval of an engineering edge or a view-dependent face contour.
+/// Parameters address the unprojected curve, before paper scaling.
+pub struct VisibilitySpan {
+  body : Int32
+  edge : Int32?
+  face : Int32?
+  curve : Curve
+  start : Double
+  end : Double
+  hidden : Bool
+}
+
+///|
+priv struct ViewPath {
+  body : Int32
+  edge : Int32?
+  face : Int32?
+  curve : Curve
+  spans : Array[ImageSpan]
+  cuts : Array[Double]
+}
+
+///|
+priv struct ViewSupport {
+  owner : Int32
+  face : Int32
+  domain : Domain
+  far : Double
+  single : Bool
+}
+
+///|
+fn ViewSupport::blocks(
+  s : ViewSupport,
+  path : ViewPath,
+  p : Vec,
+  eye : Vec,
+  bodies : Array[Body],
+) -> Bool raise {
+  let depth = s.far - p.dot(eye)
+  if depth <= EPS {
+    return false
+  }
+  let support = s.domain.patch.surface
+  if s.owner == path.body {
+    if path.face == Some(s.face) && !(support is Torus(_, _, _)) {
+      return false
+    }
+    if s.single &&
+      path.edge is Some(i) &&
+      bodies[s.owner].edges[i].faces.contains(s.face) {
+      return false
+    }
+  }
+  let ray = Curve::Line(p, p.add(eye.scale(depth + 1.0)))
+  for t in ray.pierce(support) {
+    if t * (depth + 1.0) <= EPS {
+      continue
+    }
+    let q = ray.at(t)
+    if s.domain.contains(q) || s.domain.border(q) {
+      return true
+    }
+  }
+  false
+}
+
+///|
+// A chart seam is still a trim event for other curves, but is not a
+// crease. If it falls on the apparent contour that contour owns the ink.
+fn Body::view_seam(body : Body, index : Int32) -> Bool {
+  guard body.edges[index].faces is [i, j] else { return false }
+  let a = body.faces[i].surface
+  let b = body.faces[j].surface
+  match (a, b) {
+    (Plane(p, n), Plane(q, m)) =>
+      n.cross(m).length() < 1.0e-12 && p.sub(q).dot(n).abs() < EPS
+    (Cylinder(f, r), Cylinder(g, t)) =>
+      f.z.cross(g.z).length() < 1.0e-12 &&
+      f.origin.sub(g.origin).cross(f.z).length() < EPS &&
+      (r - t).abs() < EPS
+    (Sphere(f, r), Sphere(g, t)) =>
+      near(f.origin, g.origin) && (r - t).abs() < EPS
+    (Cone(f, r, k), Cone(g, t, l)) =>
+      f.z.cross(g.z).length() < 1.0e-12 &&
+      f.origin.sub(g.origin).cross(f.z).length() < EPS &&
+      (k - l * f.z.dot(g.z)).abs() < 1.0e-12 &&
+      (r - t - f.origin.sub(g.origin).dot(g.z) * l).abs() < EPS
+    (Torus(f, r, t), Torus(g, s, u)) =>
+      near(f.origin, g.origin) &&
+      f.z.cross(g.z).length() < 1.0e-12 &&
+      (r - s).abs() < EPS &&
+      (t - u).abs() < EPS
+    _ => same_support(a, b)
+  }
+}
+
+///|
+/// Find visible and occluded intervals directly on the trimmed bodies.
+/// The eye vector points towards the viewer. A direction whose silhouettes
+/// or trim events cannot be resolved raises an error for the whole view.
+pub fn visibility(
+  bodies : Array[Body],
+  toward : Vec,
+) -> Array[VisibilitySpan] raise {
+  guard toward.length().is_finite() && toward.length() > 1.0e-12 else {
+    fail("Invalid view direction")
+  }
+  let eye = toward.unit()
+  let x = perpendicular(eye)
+  let y = eye.cross(x)
+  let image : Frame = {
+    origin: v(0, 0, 0),
+    x: v(x.x, y.x, 0),
+    y: v(x.y, y.y, 0),
+    z: v(x.z, y.z, 0),
+  }
+  let paths : Array[ViewPath] = []
+  let surfaces : Array[ViewSupport] = []
+  for owner, body in bodies {
+    let (lo, hi) = body.bounds()
+    let far = lo.add(hi).dot(eye) * 0.5 + hi.sub(lo).length() * 0.5
+    fn add(c : Curve, edge : Int32?, face : Int32?) {
+      let spans = image_spans(c.placed(image))
+      if spans.is_empty() {
+        return
+      }
+      let cuts = [0.0, 1.0]
+      for span in spans {
+        cuts.push(span.start)
+        cuts.push(span.end)
+      }
+      paths.push({ body: owner, curve: c, edge, face, spans, cuts, })
+    }
+    for i, e in body.edges {
+      add(e.curve, Some(i), None)
+    }
+    for i, f in body.faces {
+      let d = body.patch(f).domain()
+      let contours = []
+      if d.contours(eye, contours) {
+        let single = f.surface is Plane(_, _) ||
+          (
+            f.surface is Spline(net) &&
+            contours.is_empty() &&
+            view_sign(net, eye) != 2
+          )
+        surfaces.push({ owner, face: i, domain: d, far, single, })
+      }
+      for c in contours {
+        if !paths.any(p => {
+            p.body == owner &&
+            p.face is Some(_) &&
+            (p.curve.same(c) || p.curve.same(c.reverse()))
+          }) {
+          add(c, None, Some(i))
+        }
+      }
+    }
+  }
+  // All changes in visibility are projected trim or silhouette
+  // crossings, or a change of depth order at a surface intersection.
+  for i, a in paths {
+    for j in 0..<=i {
+      let b = paths[j]
+      for k, u in a.spans {
+        for m, w in b.spans {
+          if j == i && m >= k {
+            continue
+          }
+          u.split_pair(w, a.cuts, b.cuts)
+        }
+      }
+    }
+    for s in surfaces {
+      if s.owner != a.body {
+        a.cuts.append(a.curve.pierce(s.domain.patch.surface))
+      }
+    }
+  }
+  let result : Array[VisibilitySpan] = []
+  for path in paths {
+    if path.edge is Some(i) && bodies[path.body].view_seam(i) {
+      continue
+    }
+    path.cuts.sort()
+    let mut start = 0.0
+    let mut last = 0.0
+    let mut state : Bool? = None
+    fn emit(end : Double, hidden : Bool) {
+      result.push({
+        body: path.body,
+        edge: path.edge,
+        face: path.face,
+        curve: path.curve,
+        start,
+        end,
+        hidden,
+      })
+    }
+    for t in path.cuts {
+      if t - last <= 1.0e-12 {
+        continue
+      }
+      let p = path.curve.at((last + t) / 2)
+      let mut hidden = false
+      for s in surfaces {
+        if s.blocks(path, p, eye, bodies) {
+          hidden = true
+          break
+        }
+      }
+      if state is Some(previous) && previous != hidden {
+        emit(last, previous)
+        start = last
+      }
+      state = Some(hidden)
+      last = t
+    }
+    if state is Some(hidden) {
+      emit(1.0, hidden)
+    }
+  }
+  result
+}

@@ -79,7 +79,8 @@ test "size revisions keep both live guide links and the previous sheets until ac
   assert_true(
     before
     is {
-      "schema": "vectie.moonmold.drawing-plan.v2",
+      "schema": "vectie.moonmold.drawing-plan.v5",
+      "visibility": "auto",
       "scene": { "links": [_, _], .. },
       ..
     },
@@ -131,7 +132,9 @@ test "a custom section follows linked sizes and can return to the original Y pla
   assert_true(
     proof.source
     is {
-      "schema": "vectie.moonmold.drawing-plan.v3",
+      "schema": "vectie.moonmold.drawing-plan.v5",
+      "visibility": "auto",
+      "section_normal": { "x": 1, "y": 0, "z": 1, .. },
       "scene": { "links": [_, _], .. },
       ..
     },
@@ -237,4 +240,33 @@ test "removing a stale tolerance only clears the absent measurement" {
   assert_true(book.current.pages() == 10)
   revision(d, "action=undo")
   assert_true(book.current.report is None)
+}
+
+///|
+test "drawing visibility can be changed without losing a linked plan or applying an unresolved view" {
+  let d = sizes_demo("linked-handle")
+  revision(d, "action=drawings")
+  guard d.book is Some(book) else { fail("Missing drawing") }
+  let original = book.current.source
+  assert_true(d.page(None).contains("Assembly views"))
+  let args = "action=preview&number=MM-001&revision=A&detail=keep&section=0.5&nx=0&ny=1&nz=0&visibility="
+  let refused = try {
+    revision(d, args + "boundary")
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(refused && book.draft is None)
+  revision(d, args + "mesh")
+  assert_true(
+    book.view().source
+    is {
+      "schema": "vectie.moonmold.drawing-plan.v2",
+      "scene": { "links": [_, _], .. },
+      ..
+    },
+  )
+  revision(d, "action=apply")
+  revision(d, "action=undo")
+  assert_eq(book.current.source, original)
 }

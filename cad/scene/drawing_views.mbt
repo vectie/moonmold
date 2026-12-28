@@ -18,7 +18,10 @@ fn Viewport::paint(
   s : Sheet,
   lines : Array[ViewLine],
   half? : Double,
+  dashed~ : Bool = false,
 ) -> Unit {
+  let mut tip : Vec? = None
+  let mut phase = 0.0
   for hidden in [true, false] {
     for l in lines {
       if l.hidden != hidden {
@@ -48,7 +51,36 @@ fn Viewport::paint(
       }
       let p = a.add(b.sub(a).scale(lo))
       let q = a.add(b.sub(a).scale(hi))
-      if p.sub(q).length() > 0.001 {
+      if hidden && dashed {
+        // Keep dash phase in paper millimetres. Otherwise each short
+        // chord of a hidden arc restarts a dash and appears solid.
+        if !(tip is Some(last) && last.sub(p).length() < 1.0e-7) {
+          phase = 0
+        }
+        let length = q.sub(p).length()
+        let mut at = 0.0
+        while at < length - 1.0e-9 {
+          let on = phase < 2
+          let stop = if on { 2.0 } else { 3.2 }
+          let step = (stop - phase).min(length - at)
+          if on && step > 0.001 {
+            let a = p.add(q.sub(p).scale(at / length))
+            let b = p.add(q.sub(p).scale((at + step) / length))
+            s.line(a.x, a.y, b.x, b.y, Hidden)
+          }
+          at += step
+          phase = if phase + step >= stop - 1.0e-10 {
+            if on {
+              2.0
+            } else {
+              0.0
+            }
+          } else {
+            phase + step
+          }
+        }
+        tip = Some(q)
+      } else if p.sub(q).length() > 0.001 {
         s.line(p.x, p.y, q.x, q.y, if hidden { Hidden } else { Object })
       }
     }

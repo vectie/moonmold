@@ -65,7 +65,7 @@ fn DrawingSection::project(cut : DrawingSection, p : Vec) -> Vec {
 fn DrawingSection::locator(
   cut : DrawingSection,
   s : Sheet,
-  display : @brep.Display,
+  lines : Array[ViewLine],
   lo : Vec,
   hi : Vec,
 ) -> Unit {
@@ -78,10 +78,7 @@ fn DrawingSection::locator(
     w: (c + d) / 2,
     scale: (46.0 / (b - a)).min(52.0 / (d - c)),
   }
-  view.paint(
-    s,
-    visible_lines([display], p => cut.project(p)).filter(l => !l.hidden),
-  )
+  view.paint(s, lines.filter(l => !l.hidden))
   let y = view.map(v(0, cut.offset, 0)).y
   if cut.offset < c || cut.offset > d {
     s.label(341, 122, "OUTSIDE THIS PART", 3, Measure)

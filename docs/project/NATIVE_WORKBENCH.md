@@ -463,8 +463,8 @@ lists the current limits on winding cuts and additional trims.
 Choose **Drawings** on a scene or a successful size. The first plan
 starts at MM-001, revision A, halfway along each part's Y extent.
 Change a size and return to **Drawings** to review it as a draft.
-The guided assembly in a v2 plan retains its links. A v1 plan carries
-the native scene. To open a saved plan directly, try this example.
+New plans use v5 and keep either a native scene or a guided assembly
+with its links. To open an earlier plan directly, try this example.
 
 ```sh
 moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/missing-detail.drawings.json
@@ -488,7 +488,31 @@ moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/m
 one SVG and DXF per page. An unresolved initial plan has no downloadable
 set. During subsequent edits the last applied set stays available at
 `/drawings.zip`. Reopen the plan to continue in a new session.
-Sections and hidden lines use sampled geometry for review.
+Sections and hatching use sampled geometry for review.
+
+### Inspect hidden lines
+
+Open the [plate and rail](../../fixtures/kernel/boundary.drawings.json)
+and choose **Assembly views** on page 3. The dashed rear edge becomes
+solid inside the circular opening. The plan, front and right views
+share one scale. Check the method beside each view and the boundary
+count in the workbench footer.
+
+```sh
+moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/boundary.drawings.json
+```
+
+- **Automatic** is the default for new drawings. It attempts each
+  projection from trimmed faces and edges. The panel names any views
+  that needed a display mesh. Check `visibility.views` in the downloaded
+  report for the method and any reason for fallback.
+- **Boundary only** requires every projection to resolve. A failure
+  keeps the last applied drawing. Choose **Automatic** to review the
+  available views. This setting affects visibility. Section geometry
+  and paper strokes still use samples.
+- **Display mesh** preserves the v1–v4 workflow. These plans include
+  the isometric and individual parts. Switch to **Automatic** and
+  preview to include the combined three-view sheet on assemblies.
 
 ### Cut an inclined section
 
@@ -498,8 +522,7 @@ X, Y and Z components of a nonzero direction. Try 1, 1, 1 through the
 middle at 0.5, then 0, 0, 1 for a horizontal cut. **Preview changes**
 shows the signed plane offset in millimetres. The arrows in **Cut
 location** indicate the viewing direction. **Apply revision** keeps
-the direction when you change size. Use 0, 1, 0 to restore the
-standard Y layout.
+the direction when you change size. Use 0, 1, 0 for a Y cut.
 
 The position runs from the low to the high end of each part's bounding
 box projected along the normal. A plane near an extreme can miss the

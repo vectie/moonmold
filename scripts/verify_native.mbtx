@@ -947,4 +947,51 @@ async fn main {
     fail("Missing assembly section or dimension limits")
   }
   println("drawing limits passed")
+  let sight = dir + "/sight"
+  run("moonmold-native-cad", [
+    "drawings", "fixtures/kernel/boundary.drawings.json", sight,
+  ])
+  guard @json.parse(@fs.read_text(sight + "/drawings.json"))
+    is {
+      "schema": "vectie.moonmold.drawings.v4",
+      "construction_release": false,
+      "orthographic_page": 3,
+      "visibility": {
+        "policy": "boundary",
+        "sampled_views": 0,
+        "views": Array(views),
+        ..
+      },
+      ..
+    } &&
+    views.length() == 10 &&
+    views[1]
+    is {
+      "view": "assembly-plan",
+      "method": "boundary",
+      "intervals": Array(intervals),
+      ..
+    } else {
+    fail("Expected 10 boundary projections")
+  }
+  let half = (4.0 - 1.131 * 1.131).sqrt()
+  guard intervals.any(row => {
+      row
+      is {
+        "object": "rail",
+        "hidden": false,
+        "from_mm": { "x": Number(a, ..), "y": Number(y, ..), .. },
+        "to_mm": { "x": Number(b, ..), .. },
+        ..
+      } &&
+      (a.min(b) - 6.173 + half).abs() < 1.0e-8 &&
+      (a.max(b) - 6.173 - half).abs() < 1.0e-8 &&
+      (y - 6.131).abs() < 1.0e-8
+    }) &&
+    @fs.read_text(sight + "/sheet-3.svg").contains("TRIMMED BOUNDARIES") &&
+    @fs.read_text(sight + "/sheet-3.dxf").contains("DASHED") &&
+    @fs.read_text(sight + "/review.pdf").contains("Orthographic views") else {
+    fail("Expected a visible chord across the opening")
+  }
+  println("boundary visibility passed")
 }
