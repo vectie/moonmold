@@ -40,6 +40,79 @@ fn DrawingPlan::tables(
 
 ///|
 fn DrawingPlan::compile(plan : DrawingPlan) -> (Array[Sheet], Json) raise {
+  let proof = plan.review(Json(plan))
+  guard proof.report is Some(report) else {
+    fail("Unresolved drawing detail for " + proof.unresolved.join(", "))
+  }
+  (proof.sheets, report)
+}
+
+///|
+fn read_drawing_plan(raw : Json) -> DrawingPlan raise {
+  let prepared = if raw
+    is { "schema": "vectie.moonmold.drawing-plan.v2", "scene": scene, .. } &&
+    raw is Object(fields) {
+    let values = fields.copy()
+    values["scene"] = Json(resolve_guides(scene, scene.stringify().length()))
+    values["schema"] = "vectie.moonmold.drawing-plan.v1"
+    Json::object(values)
+  } else {
+    raw
+  }
+  let plan : DrawingPlan = @json.from_json(prepared)
+  guard prepared == Json(plan) else { fail("Unexpected drawing fields") }
+  plan
+}
+
+///|
+/// A checked drawing revision. A missing reference is recoverable but
+/// no sheet or report from that revision is available for delivery.
+pub struct DrawingReview {
+  source : Json
+  number : String
+  revision : String
+  section_fraction : Double
+  objects : Array[String]
+  bodies : Array[@brep.Body]
+  details : Map[String, @brep.Reference]
+  unresolved : Array[String]
+  report : Json?
+  priv sheets : Array[Sheet]
+}
+
+///|
+/// Keep the original linked assembly in the plan while evaluating the
+/// same engineering bodies and pages as the file exporter.
+pub fn drawing_review(raw : Json) -> DrawingReview raise {
+  read_drawing_plan(raw).review(raw)
+}
+
+///|
+pub fn DrawingReview::pages(r : DrawingReview) -> Int32 {
+  r.sheets.length()
+}
+
+///|
+pub fn DrawingReview::svg(r : DrawingReview, index : Int32) -> String? {
+  r.sheets.get(index).map(sheet => sheet.svg())
+}
+
+///|
+pub fn DrawingReview::dxf(r : DrawingReview, index : Int32) -> String? {
+  r.sheets.get(index).map(sheet => sheet.dxf())
+}
+
+///|
+pub fn DrawingReview::pdf(r : DrawingReview) -> String raise {
+  guard r.report is Some(_) else { fail("Repair the drawing details first") }
+  drawing_pdf(r.sheets)
+}
+
+///|
+fn DrawingPlan::review(
+  plan : DrawingPlan,
+  source : Json,
+) -> DrawingReview raise {
   guard plan.schema == "vectie.moonmold.drawing-plan.v1" &&
     valid_id(plan.number) &&
     plan.number.length() <= 52 &&
@@ -51,12 +124,37 @@ fn DrawingPlan::compile(plan : DrawingPlan) -> (Array[Sheet], Json) raise {
   }
   let scene = decode_scene(Json(plan.scene).stringify())
   let (parts, bodies) = exchange_geometry(scene)
-  let used = Map([])
+  guard !parts.is_empty() else { fail("No engineering parts for drawings") }
+  let details = Map([])
+  let unresolved = []
+  let objects = parts.map(p => p.id)
   for pick in plan.details {
-    guard !used.contains(pick.object) && parts.any(p => p.id == pick.object) else {
-      fail("Unresolved detail occurrence")
+    guard valid_id(pick.object) && !details.contains(pick.object) else {
+      fail("Invalid or duplicate detail occurrence")
     }
-    used[pick.object] = true
+    details[pick.object] = pick.reference
+    guard objects.search_by(id => id == pick.object) is Some(i) else {
+      unresolved.push(pick.object)
+      continue
+    }
+    ignore(bodies[i].datum("part", pick.reference)) catch {
+      _ => unresolved.push(pick.object)
+    }
+  }
+  let review : DrawingReview = {
+    source,
+    number: plan.number,
+    revision: plan.revision,
+    section_fraction: plan.section_fraction,
+    objects,
+    bodies,
+    details,
+    unresolved,
+    report: None,
+    sheets: [],
+  }
+  if !unresolved.is_empty() {
+    return review
   }
   let displays = bodies.map(b => b.display(density=64))
   let groups = bill(parts, bodies)
@@ -72,7 +170,11 @@ fn DrawingPlan::compile(plan : DrawingPlan) -> (Array[Sheet], Json) raise {
     } else {
       []
     }
-    sheets.push(plan.views(p, b, displays[i]))
+    guard plan.views(p, b, displays[i]) is Some(sheet) else {
+      unresolved.push(p.id)
+      return review
+    }
+    sheets.push(sheet)
     let (lo, hi) = b.bounds()
     items.push({
       "object": p.id,
@@ -114,7 +216,7 @@ fn DrawingPlan::compile(plan : DrawingPlan) -> (Array[Sheet], Json) raise {
     "dimension_source": "analytic-body",
     "construction_release": false,
   }
-  (sheets, report)
+  { ..review, sheets, report: Some(report), }
 }
 
 ///|
@@ -130,18 +232,7 @@ fn DrawingPlan::compile(plan : DrawingPlan) -> (Array[Sheet], Json) raise {
 pub fn export_drawings(input : String, output : String) -> Unit raise {
   let text = @fs.read_file_to_string(input)
   let raw = @json.parse(text, reject_duplicate_keys=true)
-  let prepared = if raw
-    is { "schema": "vectie.moonmold.drawing-plan.v2", "scene": scene, .. } &&
-    raw is Object(fields) {
-    let values = fields.copy()
-    values["scene"] = Json(resolve_guides(scene, scene.stringify().length()))
-    values["schema"] = "vectie.moonmold.drawing-plan.v1"
-    Json::object(values)
-  } else {
-    raw
-  }
-  let plan : DrawingPlan = @json.from_json(prepared)
-  guard prepared == Json(plan) else { fail("Unexpected drawing fields") }
+  let plan = read_drawing_plan(raw)
   let (sheets, report) = plan.compile()
   let pdf = drawing_pdf(sheets)
   prepare_directory(output)

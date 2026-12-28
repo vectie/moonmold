@@ -157,7 +157,7 @@ fn DrawingPlan::views(
   p : Component,
   b : @brep.Body,
   display : @brep.Display,
-) -> Sheet raise {
+) -> Sheet? raise {
   let s = plan.sheet(
     "Part   /   " + short_label(p.id, 54),
     short_label(p.material, 40),
@@ -275,6 +275,9 @@ fn DrawingPlan::views(
       (l.a.x - zoom.x).abs() <= detail_half + 0.01 &&
       (l.a.y - zoom.y).abs() <= detail_half + 0.01
     }) {
+    if label == "REFERENCE" {
+      return None
+    }
     fail("Detail lies outside the visible outline of " + p.id)
   }
   s.box(
@@ -311,5 +314,5 @@ fn DrawingPlan::views(
     3.2,
     Border,
   )
-  s
+  Some(s)
 }

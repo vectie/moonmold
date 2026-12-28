@@ -16,6 +16,9 @@ fn Desk::page(d : Desk, error : String?) -> String {
       en
     }
   }
+  if d.book is Some(book) && book.active {
+    return d.drawing_page(book, error)
+  }
   if d.sizes is Some(s) {
     return d.sizes_page(s, error)
   }
@@ -116,6 +119,7 @@ fn Desk::page(d : Desk, error : String?) -> String {
     },
   )
   button("language", l("中文", "English"), "")
+  button("drawings", l("Drawings", "工程图"), "")
   put(
     "</form><nav><a download href=/model.scene.json>" +
     l("Save scene", "保存场景") +

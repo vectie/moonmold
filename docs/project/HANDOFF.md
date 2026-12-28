@@ -2,6 +2,14 @@
 
 ## Native runtime
 
+- [Drawing repair](NATIVE_WORKBENCH.md#repair-a-drawing-detail) needs a
+  valid plan with a missing pick to open. Keep the failing owner visible
+  until the user replaces or removes the pick. Only serve a draft SVG at
+  the versioned proof URL. A stable download must use the applied plan
+  or return 404. Carry the authored guided assembly into v2 plans.
+  On narrow screens align an enlarged sheet to the start of the scroll
+  area. Centering can put the left margin beyond scroll reach.
+
 - [Size tables](NATIVE_WORKBENCH.md#edit-a-size-table) can contain
   failed rows. Never serve the underlying desk model for an invalid
   selection. Use the compiled row for display and its authored document

@@ -371,7 +371,7 @@ stated geometry and operation.
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
-| v37 · [Rebuild the drawing after a size change](#a-second-size-change-and-a-deleted-detail) and reject a missing wall. | Recover the lost detail interactively, cut an arbitrary section and deliver analytic hidden lines with tolerances. |
+| v37 · [Rebuild the drawing after a size change](#a-second-size-change-and-a-deleted-detail) and [repair a missing drawing detail](#repair-a-missing-drawing-detail) in the workbench. | Cut an arbitrary section and deliver analytic hidden lines with tolerances. |
 
 ## Priorities after the v37 pass
 
@@ -407,7 +407,9 @@ independent acceptance case. The previous workbench could
 [export a drawing plan](../EDITABLE_DESIGN.md#hand-off-a-drawing-for-the-active-size)
 for one applied row. The native [size table](NATIVE_WORKBENCH.md#edit-a-size-table)
 now compares multiple rows, shows failures and applies coordinated
-numeric edits. The port also lists commands for columns and rules.
+numeric edits. [Drawings](NATIVE_WORKBENCH.md#repair-a-drawing-detail)
+checks the applied size against existing detail references. The port
+also lists commands for columns and rules.
 
 The command inventory was unchanged between `927a2c7` and `ca2ba91`.
 The [updated limits](https://github.com/bobzhang/solidcraft.mbt/blob/ca2ba91e57ea9e16237c374edf1b4f38e388f3f8/README.md#L439-L458)
@@ -4920,7 +4922,7 @@ reports and patterns are derived review evidence.
 
 For a configured assembly, [export the applied size](../EDITABLE_DESIGN.md#hand-off-a-drawing-for-the-active-size)
 and compare the [J and K revisions](#edit-guides-and-configurations-in-the-workbench).
-The workbench exports the plan. The native compiler generates the sheets.
+The workbench and the CLI share a native compiler for the plan and sheets.
 
 Run the native CLI with
 `drawings fixtures/kernel/workshop.drawings.json review`. The
@@ -5052,6 +5054,39 @@ in E. After a second build from the saved plan, all five manifests
 and PDFs and all ten SVG and DXF pairs matched the first build byte
 for byte. qpdf checked the PDFs, Poppler rendered them, xmllint
 parsed the SVGs and ezdxf 1.4.2 reported no errors.
+
+### Repair a missing drawing detail
+
+Keep the reference until a designer decides what should replace it.
+The [workbench exercise](NATIVE_WORKBENCH.md#repair-a-drawing-detail)
+starts with revision D above and the drain reference from C.
+
+1. **Detect.** Open the [broken plan](../../fixtures/kernel/missing-detail.drawings.json).
+   Resolve occurrences and named geometry against the rebuilt bodies.
+   Keep the failed owner visible. A new CLI build must fail before
+   creating a directory. The workbench must have no set to download.
+2. **Repair.** Pick the vent wall in the current revision. Store the
+   producer name when unique and preserve a witness when it is needed
+   to distinguish fragments. Preview the cut and detail before applying D.
+3. **Revise.** Load the filled scene from E. Both walls have gone.
+   Explicitly clear the target with automatic framing. Check the ZIP
+   while previewing E, after applying E and after undoing the change.
+   Keep the applied source and the delivered sheets together.
+4. **Replay.** Unpack each set, rebuild from its saved plan with
+   `moonmold-native-cad drawings` and compare every file. Repeat with
+   a linked assembly to catch accidental flattening of the guides.
+
+In the packaged workbench the initial download returned 404. D stayed
+available during the E preview. Both revisions matched the earlier
+manifests, PDFs and both pairs of SVG and DXF sheets byte for byte.
+The [linked handle](../../fixtures/kernel/linked-handle.configurations.json)
+kept both links. Changing the height from 100 to 95 mm reduced the
+plate from 8,000 to 7,600 mm³. Changing the section fraction from
+0.5 to 0.35 moved the grip cut from 0 to −2.4 mm and the plate cut
+from −9 to −9.3 mm. Both three-page sets matched their CLI rebuilds.
+The [workbench tests](../../cmd/workbench/drawing_wbtest.mbt) cover
+discard, undo, redo and an invalid configuration. The native package
+check repeats the rejection, replacement and replay from disk.
 
 ### First contact inside a hollow handle
 

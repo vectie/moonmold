@@ -10,7 +10,7 @@ that implementation. Keep old journals and their source files intact.
 
 | Program | Input | Output |
 | --- | --- | --- |
-| [moonmold](../../cmd/workbench) | An exact scene, supported STEP part or building plan. The workbench also opens sheet pairs and configuration tables. | Local workbench or a new directory of digital artifacts |
+| [moonmold](../../cmd/workbench) | An exact scene, supported STEP part or building plan. The workbench also opens sheet pairs, configuration tables and drawing plans. | Local workbench or a new directory of digital artifacts |
 | [moonmold-native-cad](../../cmd/native_cad) | Native scenes, recipes, assemblies, tables and drawing plans | Native scene, exchange and analysis results |
 | [moonmold-moonflow](../../cmd/moonflow_adapter) | Versioned MoonFlow requests | Capability, health, invocation and reconciliation receipts |
 
@@ -457,6 +457,38 @@ Save the pair before switching to the new scene. The selected open
 sheet can also be inspected using `sheet-face` and `sheet-charts`.
 The [construction record](FREEFORM_TO_DELIVERY.md#follow-a-cut-through-a-periodic-seam)
 lists the current limits on winding cuts and additional trims.
+
+## Repair a drawing detail
+
+Choose **Drawings** on a scene or a successful size. The first plan
+starts at MM-001, revision A, halfway along each part's Y extent.
+Change a size and return to **Drawings** to review it as a draft.
+The guided assembly in a v2 plan retains its links. A v1 plan carries
+the native scene. To open a saved plan directly, try this example.
+
+```sh
+moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/missing-detail.drawings.json
+```
+
+1. The drain has been filled. **Repair detail** shows the old owner
+   `panel/loop/drain/0` and a projection of the revised part.
+   Choose the face `panel/loop/vent/0` and **Preview changes**.
+   Inspect the 3× detail on sheet 2. Select **Enlarge** to scroll
+   through the dimensions. You can also pick an edge or vertex.
+2. Set the number, revision and section fraction. The fraction must
+   lie strictly between 0 and 1. At 0.5 the cut crosses this part at
+   Y = 4 mm. Preview again, then **Apply revision**. Use **Undo** and
+   **Redo** to move between applied plans.
+3. To compare another model, paste its native scene or guided assembly
+   under **Use a revised scene** and choose **Check references**.
+   Resolve each missing pick. Choose **Use automatic framing** to
+   remove an explicit target. Discard the draft to keep the old set.
+
+**Download set** includes the applied drawing plan, report, A3 PDF and
+one SVG and DXF per page. An unresolved initial plan has no downloadable
+set. During subsequent edits the last applied set stays available at
+`/drawings.zip`. Reopen the plan to continue in a new session.
+Sections and hidden lines use sampled geometry for review.
 
 ## Build and verify
 

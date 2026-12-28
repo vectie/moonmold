@@ -1,0 +1,326 @@
+///|
+fn detail_label(key : @brep.Reference) -> String {
+  key.owners.map(a => a.join("+")).join(" × ")
+}
+
+///|
+fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
+  let review = book.view()
+  let draft = book.draft is Some(_)
+  let ready = review.report is Some(_)
+  let html = StringBuilder()
+  fn l(en : String, zh : String) {
+    if d.zh {
+      zh
+    } else {
+      en
+    }
+  }
+  fn put(s : String) {
+    html.write_string(s)
+  }
+  fn form() {
+    put(
+      "<form method=post action=/edit><input type=hidden name=version value='\{d.version}'>",
+    )
+  }
+  fn button(action : String, text : String, disabled : Bool) {
+    let state = if disabled { " disabled" } else { "" }
+    let style = if action == "apply" || action == "preview" {
+      " class=primary"
+    } else {
+      ""
+    }
+    put(
+      "<button name=action value='\{action}'\{state}\{style}>\{text}</button>",
+    )
+  }
+  fn link(path : String, name : String) {
+    put("<a download href='/\{path}'>\{name}</a>")
+  }
+  fn selected(flag : Bool) {
+    if flag {
+      " selected"
+    } else {
+      ""
+    }
+  }
+  let title = l("Drawings", "工程图")
+  let lang = l("en", "zh-CN")
+  put(
+    "<!doctype html><html lang='\{lang}'><head><meta charset=utf-8><meta name=viewport content='width=device-width, initial-scale=1'><title>\{review.number} · \{title} · MoonMold</title><style>" +
+    style +
+    paper_style +
+    "</style></head><body class=paper>",
+  )
+  put("<header><strong>MoonMold</strong><span class=unit>\{title}</span>")
+  form()
+  if !book.standalone {
+    button(
+      "close",
+      if d.sizes is Some(_) {
+        l("Sizes", "配置表")
+      } else {
+        l("Scene", "场景")
+      },
+      draft,
+    )
+  }
+  button("undo", l("Undo", "撤销"), draft || book.undo.is_empty())
+  button("redo", l("Redo", "重做"), draft || book.redo.is_empty())
+  button("language", l("中文", "English"), false)
+  put("</form><nav>")
+  if draft {
+    form()
+    button("discard", l("Discard draft", "放弃草稿"), false)
+    button("apply", l("Apply revision", "应用修订"), !ready)
+    put("</form>")
+  } else if ready {
+    link("drawing-plan.json", l("Save plan", "保存计划"))
+    link("review.pdf", "PDF")
+    put(
+      "<a class=primary download href=/drawings.zip>" +
+      l("Download set", "下载全套图纸") +
+      "</a>",
+    )
+  }
+  put("</nav></header>")
+  if error is Some(message) {
+    let note = match message {
+      "Invalid drawing plan" =>
+        l(
+          "Check the number, revision and section position.", "请检查图号、修订号和剖切位置。",
+        )
+      "Stale revision" => l(message, "页面已过期，请刷新。")
+      "Repair all details first" => l(message, "请先修复所有详图。")
+      "Choose a drawing reference" => l(message, "请选择详图参考。")
+      _ => message
+    }
+    put("<div role=alert>" + safe(note) + "</div>")
+  }
+  put(
+    "<main><section><div class=paperbar><strong>\{review.number} · \{review.revision}</strong>",
+  )
+  if draft {
+    put("<span class=draft>" + l("Preview", "草稿预览") + "</span>")
+  }
+  let object = safe(book.part)
+  let index = review.objects.search_by(id => id == book.part)
+  if ready {
+    form()
+    put("<select name=page aria-label='" + l("Sheet", "图纸页") + "'>")
+    for i in 0..<review.pages() {
+      let mut name = l("Parts list", "零件清单")
+      if review.report is Some({ "parts": Array(parts), .. }) {
+        for part in parts {
+          if part is { "object": String(key), "page": Number(n, ..), .. } &&
+            n.to_int() <= i + 1 {
+            name = if n.to_int() == i + 1 {
+              key
+            } else {
+              key + l(" · Dimensions", " · 尺寸")
+            }
+          }
+        }
+      }
+      put(
+        "<option value='\{i}'" +
+        selected(i == book.page) +
+        ">\{i+1} / \{review.pages()} · " +
+        safe(name) +
+        "</option>",
+      )
+    }
+    put("</select>")
+    button("paper", l("View", "查看"), false)
+    put("</form>")
+    put(
+      "<label class=zoom><input type=checkbox>" +
+      l("Enlarge", "放大") +
+      "</label>",
+    )
+    if !draft {
+      link("sheet-\{book.page+1}.svg", "SVG")
+      link("sheet-\{book.page+1}.dxf", "DXF")
+    }
+    put(
+      "</div><div class=proof tabindex=0><img src='/proof.svg?v=\{d.version}' alt='" +
+      l("A3 sheet", "A3 图纸") +
+      " \{book.page+1}'></div>",
+    )
+  } else {
+    put(
+      "</div><div class=issue role=alert><strong>" +
+      l("Detail needs a new reference", "详图参考需要修复") +
+      "</strong>",
+    )
+    if review.details.get(book.part) is Some(old) {
+      put("<div>\{object} · " + safe(detail_label(old)) + "</div>")
+    }
+    if index is Some(_) {
+      put(
+        l(
+          "Choose a replacement or switch to automatic framing. The model below shows the revised part.",
+          "选择替代参考或改用自动取景。下方为修订后的零件。",
+        ) +
+        "</div>",
+      )
+      put(
+        "<div class=proof><img src='/detail.png?v=\{d.version}' alt='" +
+        l("Revised part", "修订后的零件") +
+        " · \{object}'></div>",
+      )
+    } else {
+      put(
+        l(
+          "This part was removed. Clear its detail before continuing.", "零件已删除。请先清除对应详图。",
+        ) +
+        "</div>",
+      )
+    }
+  }
+  put(
+    "<footer>" +
+    l(
+      "A3 · Review only · Sampled views · Dimensions from model", "A3 · 仅供审阅 · 视图基于采样 · 尺寸来自模型",
+    ) +
+    "</footer></section><article>",
+  )
+  if !ready {
+    put(
+      "<h1>" +
+      l("Repair detail", "修复详图") +
+      "</h1><p>" +
+      l("Unresolved", "待处理") +
+      "<b>\{review.unresolved.length()}</b></p>",
+    )
+  } else {
+    put("<h1>" + l("Drawing settings", "图纸设置") + "</h1>")
+  }
+  if review.objects.length() > 1 && ready {
+    form()
+    put("<label>" + l("Part", "零件") + "<select name=object>")
+    for id in review.objects {
+      put("<option" + selected(id == book.part) + ">" + safe(id) + "</option>")
+    }
+    put("</select></label>")
+    button("part", l("Inspect part", "查看零件"), false)
+    put("</form>")
+  }
+  form()
+  put("<h2>" + l("Detail · 3×", "详图 · 3 倍") + " · \{object}</h2>")
+  if review.details.get(book.part) is Some(key) {
+    put("<div class=target>" + safe(detail_label(key)) + "</div>")
+  }
+  put(
+    "<select name=detail required aria-label='" +
+    l("Detail reference", "详图参考") +
+    "'>",
+  )
+  if ready {
+    put(
+      "<option value=keep>" +
+      (if review.details.contains(book.part) {
+        l("Keep current reference", "保留当前参考")
+      } else {
+        l("Automatic framing", "自动取景")
+      }) +
+      "</option>",
+    )
+  } else {
+    put(
+      "<option value='' disabled selected>" +
+      l("Choose a replacement", "选择替代参考") +
+      "</option>",
+    )
+  }
+  if review.details.contains(book.part) {
+    put(
+      "<option value=auto>" +
+      (if index is None {
+        l("Clear deleted part", "清除已删除的零件")
+      } else {
+        l("Use automatic framing", "改用自动取景")
+      }) +
+      "</option>",
+    )
+  }
+  if index is Some(i) {
+    let names = review.bodies[i].catalog("part")
+    for
+      (tag, kind, keys) in [
+        ("f", l("Faces", "面"), names.faces),
+        ("e", l("Edges", "边"), names.edges),
+        ("v", l("Vertices", "顶点"), names.vertices),
+      ] {
+      put("<optgroup label='\{kind}'>")
+      for k, key in keys {
+        let label = safe(detail_label(key))
+        put("<option value='\{tag}-\{k}'>\{kind} \{k+1} · \{label}</option>")
+      }
+      put("</optgroup>")
+    }
+  }
+  put("</select><h2>" + l("Title block", "标题栏") + "</h2>")
+  put(
+    "<label>" +
+    l("Number", "图号") +
+    "<input name=number required maxlength=52 value='\{review.number}'></label>",
+  )
+  put(
+    "<label>" +
+    l("Revision", "修订号") +
+    "<input name=revision required maxlength=25 value='\{review.revision}'></label>",
+  )
+  put(
+    "<label>" +
+    l("Section Y", "剖切位置 Y") +
+    "<input name=section type=number step=any min=0 max=1 required value='\{review.section_fraction}'></label>",
+  )
+  put(
+    "<div class=hint>" +
+    l(
+      "Fraction of each part’s depth, between 0 and 1.", "取各零件深度的比例，须大于 0 且小于 1。",
+    ) +
+    "</div>",
+  )
+  if review.report is Some({ "parts": Array(rows), .. }) {
+    for row in rows {
+      if row is { "object": String(name), "section_y_mm": Number(y, ..), .. } &&
+        name == book.part {
+        put(
+          "<p>" +
+          l("Current section", "当前剖切面") +
+          "<b>Y = " +
+          diagram_number(y) +
+          " mm</b></p>",
+        )
+      }
+    }
+  }
+  button("preview", l("Preview changes", "预览修改"), false)
+  put(
+    "</form><details><summary>" +
+    l("Use a revised scene", "换用修订场景") +
+    "</summary>",
+  )
+  form()
+  put(
+    "<label>" +
+    l(
+      "Paste a native scene or guided assembly", "粘贴原生场景或导向装配",
+    ) +
+    "</label><textarea name=text required aria-label='" +
+    l("Revised scene", "修订场景") +
+    "'></textarea>",
+  )
+  button("drawing-input", l("Check references", "检查参考"), false)
+  put("</form></details></article></main></body></html>")
+  html.to_string()
+}
+
+///|
+let paper_style : String =
+  #|.paper main{grid-template-columns:minmax(0,1fr) 296px;min-height:calc(100dvh - 64px)}.paper section{grid-column:1;height:calc(100dvh - 64px);background:#273440}.paper article{max-height:calc(100dvh - 64px);overflow:auto}.paper article>h1{margin-bottom:18px}.paper article form+form,.paper details{border-top:1px solid var(--line);margin-top:18px}.paper .paperbar{display:flex;align-items:center;flex-wrap:wrap;padding:12px 18px;gap:8px;background:#151e28}.paperbar form{margin-left:auto;padding:0}.paperbar strong,.paper h2,.paper .target,.paper .issue{overflow-wrap:anywhere}.paperbar select{width:auto;max-width:min(260px,35vw)}.paperbar a{padding:7px 10px}.paper .draft{color:#ffd289}.paper .proof{flex:1;min-height:0;display:grid;place-items:center;padding:18px;overflow:auto}.paper .proof img{width:100%;height:100%;min-height:0;object-fit:contain}.paper footer{color:var(--sub);padding:0 18px 14px;font-size:12px}.paper .issue{background:#40332c;color:#ffe3c3;line-height:1.7}.paper article select[name=detail]{width:100%}.paper .target,.paper .hint{color:var(--sub);font-size:13px;margin:8px 0}.paper textarea{height:18vh}.paper .paperbar form{min-width:0;flex-wrap:nowrap}.paper article input{width:55%}.paper .proof{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  #|.paper .zoom{margin:0;padding:7px 8px;cursor:pointer}.zoom input{width:16px;height:16px;margin:0;accent-color:var(--a)}.paper section:has(.zoom input:checked) .proof{place-items:start;display:block;overflow:auto;max-height:calc(100dvh - 165px)}.paper section:has(.zoom input:checked) img{display:block;width:max(1588px,155%);height:auto}
+  #|@media(max-width:860px){.paper main{display:flex;flex-direction:column}.paper section{position:static;width:100%;height:auto;min-height:0}.paper .proof{padding:8px;display:block;max-width:100vw}.paper .proof img{display:block;height:auto}.paper .paperbar{padding:10px}.paper .paperbar select{max-width:52vw}.paper article{max-height:none}.paper footer{padding:4px 10px 12px}.paper nav{flex-wrap:wrap}}

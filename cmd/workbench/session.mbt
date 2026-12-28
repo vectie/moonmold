@@ -6,6 +6,7 @@ priv enum Draft {
 
 ///|
 priv struct Desk {
+  mut book : DrawingDesk?
   mut sizes : Sizes?
   mut study : Study?
   mut pending : Draft?
@@ -23,14 +24,20 @@ priv struct Desk {
 
 ///|
 fn Desk::open(source : Json) -> Desk raise {
+  let book = if is_drawing(source) {
+    Some(DrawingDesk::open(source, standalone=true))
+  } else {
+    None
+  }
   let study = read_study(source)
   let sizes = read_sizes(source)
   {
     sizes,
     study,
+    book,
     pending: None,
     model: compile_model(
-      if study is Some(_) || sizes is Some(_) {
+      if study is Some(_) || sizes is Some(_) || book is Some(_) {
         sample()
       } else {
         source
@@ -126,6 +133,16 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
     fail("Stale revision")
   }
   let action = field("action")
+  if d.book is Some(book) && book.active {
+    d.drawing_edit(book, action, fields)
+    d.version += 1
+    return
+  }
+  if action == "drawings" && d.study is None && d.pending is None {
+    d.drawings()
+    d.version += 1
+    return
+  }
   if d.sizes is Some(s) {
     d.size_edit(s, action, fields)
     d.version += 1
@@ -215,7 +232,9 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
       )
     "source" => {
       let value = read_source(field("text"))
-      if read_sizes(value) is Some(grid) {
+      if is_drawing(value) {
+        d.book = Some(DrawingDesk::open(value))
+      } else if read_sizes(value) is Some(grid) {
         d.sizes = Some(grid)
       } else if read_study(value) is Some(study) {
         d.study = Some(study)

@@ -59,6 +59,10 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    Compare parts, fix failing dimensions together and save a linked
    assembly or export a single rebuilt variant as STEP.
 
+8. [Repair a drawing detail](docs/project/NATIVE_WORKBENCH.md#repair-a-drawing-detail).
+   Replace a deleted wall, preview the section and download the applied
+   A3 sheets with their editable plan.
+
 Start on a specific model or compile a fresh output directory directly.
 
 ```sh

@@ -63,6 +63,26 @@ async fn serve(d : Desk, port : String) -> Unit {
     }
     match (req.meth, req.path) {
       (Get, "/") => send(200, html, @utf8.encode(d.page(None)))
+      (Get, path) if d.book is Some(book) && book.active => {
+        let review = book.view()
+        if path == "/drawings.zip" && book.current.report is Some(_) {
+          send(200, "application/zip", book.bundle())
+        } else if path == "/detail.png?v=\{d.version}" &&
+          review.report is None &&
+          review.objects.search_by(id => id == book.part) is Some(i) {
+          let (eye, up) = camera_at("top")
+          let mesh = review.bodies[i].mesh(density=48)
+          send(
+            200,
+            "image/png",
+            @format.viewport([(mesh, 0x3c9688)], 896, 672, eye, up).png(),
+          )
+        } else if book.file(path, d.version) is Some((kind, value)) {
+          send(200, kind, @utf8.encode(value))
+        } else {
+          send(404, "text/plain", b"No such drawing in the applied revision")
+        }
+      }
       (Get, path) if path == "/pair.json" ||
         path == "/a.sheets.json" ||
         path == "/b.sheets.json" ||

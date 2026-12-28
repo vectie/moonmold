@@ -852,4 +852,54 @@ async fn main {
     )
   }
   println("translated cut across a round passed")
+  // Revision D kept C's drain reference after the drain was filled.
+  // The file compiler must refuse it before creating a partial set.
+  let stale = "fixtures/kernel/missing-detail.drawings.json"
+  let bad = dir + "/lost-detail"
+  let refusal = @process.run(
+    bin + "/moonmold-native-cad",
+    ["drawings", stale, bad],
+    stdout=Collect,
+    stderr=DuplicateStdout,
+    accepted_exit_code=_ => true,
+  )
+  guard refusal.exit_code != 0 &&
+    !@fs.exists(bad) &&
+    refusal.stdout_text().contains("Unresolved drawing detail for part0") else {
+    fail("Expected a missing detail on part0")
+  }
+  guard @json.parse(@fs.read_text(stale)) is Object(plan) &&
+    plan.get("details") is Some([{ "reference": Object(key), .. }]) else {
+    fail("Missing panel reference")
+  }
+  key["owners"] = [["panel/loop/vent/0"]]
+  let fixed = dir + "/rebound"
+  @fs.write_text(fixed + ".json", Json::object(plan).stringify())
+  run("moonmold-native-cad", ["drawings", fixed + ".json", fixed])
+  run("moonmold-native-cad", [
+    "drawings",
+    fixed + "/drawing-plan.json",
+    fixed + "-again",
+  ])
+  for
+    name in [
+      "drawing-plan.json", "drawings.json", "review.pdf", "sheet-1.svg", "sheet-1.dxf",
+      "sheet-2.svg", "sheet-2.dxf",
+    ] {
+    guard @fs.read_binary(fixed + "/" + name) ==
+      @fs.read_binary(fixed + "-again/" + name) else {
+      fail("Changed drawing file " + name)
+    }
+  }
+  guard @fs.read_text(fixed + "/sheet-2.svg").contains("REFERENCE") &&
+    @json.parse(@fs.read_text(fixed + "/drawings.json"))
+    is {
+      "revision": "D",
+      "construction_release": false,
+      "parts": [{ "section_y_mm": 4, .. }],
+      ..
+    } else {
+    fail("Invalid repaired sheet")
+  }
+  println("rebound drawing passed")
 }

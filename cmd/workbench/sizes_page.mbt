@@ -56,6 +56,7 @@ fn Desk::sizes_page(d : Desk, s : Sizes, error : String?) -> String {
   put("</form><nav>")
   form()
   action("close", l("Back to scene", "返回场景"), false)
+  action("drawings", l("Drawings", "工程图"), s.selected() is None)
   put(
     "</form><a download href=/results.json>" +
     l("Report", "下载报告") +

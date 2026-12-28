@@ -18,6 +18,8 @@ pub fn boundary(@json.Json) -> @brep.Body raise
 
 pub fn configure(String) -> @json.Json raise
 
+pub fn drawing_review(@json.Json) -> DrawingReview raise
+
 pub fn edit_guides(@json.Json, String, @json.Json) -> @json.Json raise
 
 pub fn export_assembly(String, String) -> Unit raise
@@ -78,6 +80,23 @@ pub struct Compiler {
 }
 pub fn Compiler::build(Self, String, String) -> @json.Json raise
 pub fn Compiler::new() -> Self
+
+pub struct DrawingReview {
+  source : @json.Json
+  number : String
+  revision : String
+  section_fraction : Double
+  objects : Array[String]
+  bodies : Array[@brep.Body]
+  details : Map[String, @brep.Reference]
+  unresolved : Array[String]
+  report : @json.Json?
+  // private fields
+}
+pub fn DrawingReview::dxf(Self, Int32) -> String?
+pub fn DrawingReview::pages(Self) -> Int32
+pub fn DrawingReview::pdf(Self) -> String raise
+pub fn DrawingReview::svg(Self, Int32) -> String?
 
 #derive(@json.FromJson, @json.ToJson)
 pub(all) struct SheetPair {
