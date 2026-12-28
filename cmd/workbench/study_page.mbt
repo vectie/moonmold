@@ -7,18 +7,28 @@ fn diagram_number(x : Double) -> String {
 fn sheet_outline(
   piece : @brep.SheetPiece,
   project : (@solid.Vec) -> (Double, Double),
+  spatial~ : Bool = false,
 ) -> String {
   let path = StringBuilder()
   for w in piece.loops {
     for j, c in w.edges {
-      let steps = (c.poles.length() * 3).clamp(min=24, max=512)
+      let band = spatial && w.name == "/band"
+      if band && (c.at(0).point.x - c.at(1).point.x).abs() < 1.0e-12 {
+        continue
+      }
+      let steps = (c.poles.length() * 3).clamp(
+        min=if spatial { 72 } else { 24 },
+        max=512,
+      )
       for k in 0..<=steps {
         let (x, y) = project(c.at(k.to_double() / steps.to_double()).point)
-        path.write_string(if j == 0 && k == 0 { "M" } else { "L" })
+        path.write_string(if (band || j == 0) && k == 0 { "M" } else { "L" })
         path.write_string(diagram_number(x) + " " + diagram_number(y))
       }
     }
-    path.write_string("Z")
+    if !spatial || w.name != "/band" {
+      path.write_string("Z")
+    }
   }
   path.to_string()
 }
@@ -28,8 +38,8 @@ fn sheet_outline(
 // section, independent of any offset or downstream solid.
 fn Desk::sheet_view(d : Desk, s : Study) -> String raise {
   let (eye, up) = d.camera()
-  let a = s.source.first.face().support
-  let b = s.source.second.face().support
+  let a = s.division.support(false)
+  let b = s.division.support(true)
   let ps = []
   for net in [a, b] {
     for row in net.net {
@@ -44,18 +54,36 @@ fn Desk::sheet_view(d : Desk, s : Study) -> String raise {
     "<svg viewBox='0 0 720 620' aria-hidden=true fill-rule='evenodd'>",
   )
   for
-    (net, pieces, key, color) in [
-      (a, s.division.first, s.source.keep_first, "#087961"),
-      (b, s.division.second, s.source.keep_second, "#315d9b"),
+    (net, pieces, key, color, second) in [
+      (a, s.division.first, s.source.keep_first, "#087961", false),
+      (b, s.division.second, s.source.keep_second, "#315d9b", true),
     ] {
     fn xy(p : @solid.Vec) {
-      camera.project(net.at(p.x, p.y).point)
+      let u = if s.division.axis(second) == 0 { p.x } else { p.x - p.x.floor() }
+      camera.project(net.at(u, p.y).point)
     }
     for piece in pieces {
       let fill = if key.contains(piece.key) { "0.48" } else { "0.12" }
-      let path = sheet_outline(piece, xy)
+      let path = sheet_outline(piece, xy, spatial=true)
+      let paint = if s.division.axis(second) != 0 {
+        let cover = wrapped_projection(
+          piece,
+          xy,
+          if net.v.degree == 1 {
+            1
+          } else {
+            8
+          },
+        )
+        svg.write_string(
+          "<path fill='\{color}' fill-rule='nonzero' fill-opacity='\{fill}' d='\{cover}'/>",
+        )
+        "none"
+      } else {
+        color
+      }
       svg.write_string(
-        "<path fill='\{color}' fill-opacity='\{fill}' stroke='\{color}' stroke-width='2' d='\{path}'/>",
+        "<path fill='\{paint}' fill-opacity='\{fill}' stroke='\{color}' stroke-width='2' d='\{path}'/>",
       )
     }
   }
@@ -165,12 +193,17 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
       ("a", "A", s.source.first, s.division.first, s.source.keep_first),
       ("b", "B", s.source.second, s.division.second, s.source.keep_second),
     ] {
+    let periodic = s.division.axis(key == "b") != 0
     put(
       "<article class='\{key}'><h1>" +
       l("Sheet ", "曲面 ") +
       name +
       "</h1><p>" +
-      l("Select regions", "选择保留区域") +
+      (if periodic {
+        l("Edges wrap", "左右边相接")
+      } else {
+        l("Select regions", "选择保留区域")
+      }) +
       "<b>mm²</b></p>",
     )
     let selection = s.selection(key == "b")
@@ -184,9 +217,17 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
     for piece in cells {
       let path = sheet_outline(piece, p => (p.x, 1 - p.y))
       let alpha = if choice.contains(piece.key) { "0.68" } else { "0.14" }
-      put(
-        "<path fill='currentColor' fill-opacity='\{alpha}' stroke='currentColor' stroke-width='.006' d='\{path}'/>",
-      )
+      let start = piece.loops[0].edges[0].at(0).point.x.floor()
+      let shifts = if periodic {
+        [-1.0 - start, -start, 1.0 - start]
+      } else {
+        [0.0]
+      }
+      for x in shifts {
+        put(
+          "<path transform='translate(\{x} 0)' fill='currentColor' fill-opacity='\{alpha}' stroke='currentColor' stroke-width='.006' d='\{path}'/>",
+        )
+      }
     }
     put("</svg>")
     for i, piece in cells {
@@ -350,6 +391,6 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
 
 ///|
 let study_style : String =
-  #|.study main{grid-template-columns:270px minmax(0,1fr) 270px}.study h1{border-left:4px solid var(--accent);padding-left:9px}.study .a{--accent:#8cd6c3}.study .b{--accent:#99c6f6}.chart{position:relative;aspect-ratio:1;margin:16px 4px 12px;color:var(--accent);background:#0e1822}.chart svg{width:100%;height:100%;overflow:visible}.chart button{position:absolute;transform:translate(-50%,-50%);padding:0;border-radius:50%;background:#dae7ef;color:#10202f;width:29px;height:29px;margin:0;border-color:#132430;font-weight:600}.chart button[aria-pressed=true]{color:#fff;background:#0c2636;border:2px solid white}.study article a{display:block;margin:12px 0;color:var(--accent);text-align:center}.area{margin:4px 0;text-align:left}.study .area[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}.study details{border-top:1px solid var(--line);margin-top:6px}.study .view svg{width:100%;max-height:calc(100dvh - 220px)}.shift{display:flex;gap:6px}.shift label{display:block;min-width:0}.shift input{width:100%;margin-top:6px;padding:7px}.lost{color:#ffcc93}.study section p{padding:0 16px;justify-content:start;gap:10px}.study i{display:inline-block;background:#e1803c;width:24px;height:3px}
+  #|.study main{grid-template-columns:270px minmax(0,1fr) 270px}.study h1{border-left:4px solid var(--accent);padding-left:9px}.study .a{--accent:#8cd6c3}.study .b{--accent:#99c6f6}.chart{position:relative;aspect-ratio:1;margin:16px 4px 12px;color:var(--accent);background:#0e1822}.chart svg{width:100%;height:100%;overflow:hidden}.chart button{position:absolute;transform:translate(-50%,-50%);padding:0;border-radius:50%;background:#dae7ef;color:#10202f;width:29px;height:29px;margin:0;border-color:#132430;font-weight:600}.chart button[aria-pressed=true]{color:#fff;background:#0c2636;border:2px solid white}.study article a{display:block;margin:12px 0;color:var(--accent);text-align:center}.area{margin:4px 0;text-align:left}.study .area[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}.study details{border-top:1px solid var(--line);margin-top:6px}.study .view svg{width:100%;max-height:calc(100dvh - 220px)}.shift{display:flex;gap:6px}.shift label{display:block;min-width:0}.shift input{width:100%;margin-top:6px;padding:7px}.lost{color:#ffcc93}.study section p{padding:0 16px;justify-content:start;gap:10px}.study i{display:inline-block;background:#e1803c;width:24px;height:3px}
   #|.pick{display:flex;gap:6px;margin-top:5px}.pick button{flex:1;margin:0}.study .total{color:var(--accent);flex-wrap:wrap;gap:4px;font-variant-numeric:tabular-nums}.study .lost{line-height:1.5}
   #|@media(max-width:930px){.study main{display:grid;grid-template-columns:1fr 1fr}.study section{grid-column:1/-1;grid-row:1;position:static;height:auto}.study .view svg{max-height:36vh}.study article{overflow:visible;max-height:none}}@media(max-width:530px){.study article{padding:10px}.study .area{padding:8px}.study article a{padding:8px 4px}.study input{padding:6px 3px}.chart button{width:25px;height:25px}.study article form label{display:block}.study article input{width:100%}.study section p{margin:7px 0}.study header form{margin:0}.study header{justify-content:space-between}}

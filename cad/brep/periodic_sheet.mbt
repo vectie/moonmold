@@ -69,6 +69,12 @@ fn periodic_layout(
   input : Array[SheetLoop],
 ) -> PeriodicLayout? raise {
   let axis = periodic_axis(s)
+  if input.any(w => w.name == "/band") {
+    guard axis == 1 && input is [band] else {
+      fail("Use a single winding band")
+    }
+    return Some(winding_layout(s, band))
+  }
   if axis == 0 || input.any(w => w.outer) {
     return None
   }
@@ -148,11 +154,24 @@ fn periodic_layout(
 
 ///|
 fn subcurve_uv(c : @nurbs.Curve, a : Double, b : Double) -> @nurbs.Curve raise {
-  let first = if b == 1 { c } else { c.split(b).0 }
-  if a == 0 {
+  // Isolating a crossing at a reparameterized knot should not add a
+  // second, microscopic span on the same side of that knot.
+  fn station(curve : @nurbs.Curve, t : Double) {
+    for k in curve.basis.knots {
+      if (t - k).abs() < 1.0e-13 {
+        return k
+      }
+    }
+    t
+  }
+  let end = station(c, b)
+  guard end > a else { fail("Collapsed parameter interval") }
+  let first = if end == 1 { c } else { c.split(end).0 }
+  let start = station(first, a / end)
+  if start == 0 {
     first
   } else {
-    first.split(a / b).1
+    first.split(start).1
   }
 }
 
@@ -238,13 +257,24 @@ fn PeriodicBand::support(
   band : PeriodicBand,
   s : @nurbs.Surface,
 ) -> @nurbs.Surface raise {
-  let start = band.start
-  if start <= 0.5 {
-    return s.trim(start, start + 0.5, 0, 1)
+  periodic_window(s, band.start, 0.5)
+}
+
+///|
+// Keep the original speed across any connected interval of a turn.
+fn periodic_window(
+  s : @nurbs.Surface,
+  origin : Double,
+  width : Double,
+) -> @nurbs.Surface raise {
+  guard width > 0 && width < 1 else { fail("Expected less than a turn") }
+  let start = origin - origin.floor()
+  if start + width <= 1 {
+    return s.trim(start, start + width, 0, 1)
   }
   let a = s.trim(start, 1, 0, 1)
-  let b = s.trim(0, start - 0.5, 0, 1)
-  let t = (1.0 - start) * 2
+  let b = s.trim(0, start + width - 1, 0, 1)
+  let t = (1.0 - start) / width
   let n = a.u.degree
   let knots = a.u.knots[:a.u.knots.length() - 1].to_owned().map(u => u * t)
   knots.append(b.u.knots[n + 1:].to_owned().map(u => t + (1 - t) * u))

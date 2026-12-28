@@ -241,4 +241,120 @@ async fn main {
     fail("Expected one rectangle without internal edges")
   }
   println("adjacent and separated sheet regions passed")
+
+  // A 10 mm cylinder of height 8. The axial plane is y=2. The oblique
+  // plane z=3+0.12x integrates to a mean height of 3 over a full turn.
+  for
+    (name, expected) in [
+      ("sector", 219.1101449607305),
+      ("sleeve", 188.49555921538757),
+    ] {
+    let original = "fixtures/kernel/" + name + ".sheet-pair.json"
+    let prefix = dir + "/" + name
+    run("moonmold-native-cad", ["sheet-divide", original, prefix + ".json"])
+    guard @json.parse(@fs.read_text(prefix + ".json"))
+      is {
+        "division": {
+          "first_axis": 1,
+          "second_axis": 0,
+          "first": Array(parts),
+          "second": Array(plane),
+          ..
+        },
+        ..
+      } &&
+      parts.length() == 2 &&
+      plane.length() == (if name == "sector" { 3 } else { 2 }) &&
+      parts.filter(p => {
+        p is { "area_mm2": Number(n, ..), .. } && (n - expected).abs() < 1.0e-6
+      })
+      is [{ "key": choice, .. }] &&
+      @json.parse(@fs.read_text(original)) is Object(source) else {
+      fail("Unexpected periodic partition " + name)
+    }
+    source["keep_first"] = [choice]
+    let selected = prefix + ".sheet-pair.json"
+    @fs.write_text(selected, Json::object(source).stringify())
+    run("moonmold-native-cad", [
+      "sheet-divide",
+      selected,
+      prefix + ".replay.json",
+    ])
+    guard @json.parse(@fs.read_text(prefix + ".replay.json"))
+      is { "first": { "recipes": [recipe], .. }, "repair_first": false, .. } else {
+      fail("Lost periodic selection")
+    }
+    @fs.write_text(prefix + ".sheet.json", recipe.stringify())
+    run("moonmold-native-cad", [
+      "sheet-face",
+      prefix + ".sheet.json",
+      prefix + ".face.json",
+    ])
+    let value = @json.parse(@fs.read_text(prefix + ".face.json"))
+    if name == "sector" {
+      guard value
+        is {
+          "face": {
+            "area_mm2": Number(n, ..),
+            "loops": [{ "edges": [_, _, _, _], .. }],
+            ..
+          },
+          ..
+        } &&
+        (n - expected).abs() < 1.0e-6 else {
+        fail("Wrong sector")
+      }
+    } else {
+      guard value is { "faces": [_, _], "area_mm2": Number(n, ..), .. } &&
+        (n - expected).abs() < 1.0e-6 else {
+        fail("Wrong winding band")
+      }
+    }
+    println(name + " passed")
+  }
+
+  // Check a changing ruling direction. Keep the same profile height
+  // and taper the radius from 10 to 6. At z=3 the radius is 8.5.
+  guard @json.parse(@fs.read_text("fixtures/kernel/sleeve.sheet-pair.json"))
+    is Object(cone) &&
+    cone["first"]
+    is ["Turn", { "poles": [_, { "point": Object(end), .. }], .. }, ..] &&
+    cone["second"] is ["Net", { "net": Array(net), .. }] else {
+    fail("Expected the sleeve construction")
+  }
+  end["x"] = 6
+  for row in net {
+    guard row is Array(poles) else { fail("Expected a row") }
+    for p in poles {
+      guard p is { "point": Object(position), .. } else {
+        fail("Expected a control point")
+      }
+      position["z"] = 3
+    }
+  }
+  let tapered = dir + "/taper.sheet-pair.json"
+  @fs.write_text(tapered, Json::object(cone).stringify())
+  let split = dir + "/taper.json"
+  run("moonmold-native-cad", ["sheet-divide", tapered, split])
+  guard @json.parse(@fs.read_text(split))
+    is { "division": { "first": Array(skin), "second": Array(tool), .. }, .. } else {
+    fail("Expected a tapered sleeve")
+  }
+  let pi = 3.141592653589793
+  let disk = pi * 8.5 * 8.5
+  for
+    (pieces, values) in [
+      (skin, [pi * 18.5 * 11.25.sqrt(), pi * 14.5 * 31.25.sqrt()]),
+      (tool, [disk, 900.0 - disk]),
+    ] {
+    guard pieces.length() == 2 &&
+      values.all(v => {
+        pieces.any(p => {
+          p is { "area_mm2": Number(a, ..), .. } && (a - v).abs() < 1.0e-6
+        })
+      }) else {
+      fail("Incorrect frustum areas")
+    }
+  }
+  println("tapered sleeve passed")
 }

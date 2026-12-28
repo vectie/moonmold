@@ -408,6 +408,7 @@ pub fn Sheet::charts(Self) -> Array[SheetChart] raise
 pub fn Sheet::check_trims(Self) -> Unit raise
 pub fn Sheet::divide(Self, Self) -> SheetDivision raise
 pub fn Sheet::face(Self) -> SheetFace raise
+pub fn Sheet::open_faces(Self) -> Array[SheetFace] raise
 pub fn Sheet::trim_joins(Self) -> Array[@nurbs.Continuity] raise
 
 #derive(@json.ToJson)
@@ -434,8 +435,10 @@ pub struct SheetDivision {
   second : Array[SheetPiece]
   // private fields
 }
+pub fn SheetDivision::axis(Self, Bool) -> Int32
 pub fn SheetDivision::retain(Self, Bool, Array[SheetPieceKey]) -> Array[SheetComponent] raise
 pub fn SheetDivision::retained_faces(Self, Bool, Array[SheetPieceKey]) -> Array[SheetFace] raise
+pub fn SheetDivision::support(Self, Bool) -> @nurbs.Surface
 pub impl @json.ToJson for SheetDivision
 
 #derive(@json.ToJson)

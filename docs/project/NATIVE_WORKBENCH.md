@@ -166,6 +166,21 @@ the open faces. A branch ending inside the opposite chart cannot
 separate that sheet. The editor rejects this case.
 See [the exchange contract](../NATIVE_SCENE.md#open-sheet-pairs).
 
+### Cut a closed sleeve
+
+Open either example using the same native server. The two ends of
+the horizontal scale on sheet A meet at the same meridian.
+
+| File | Try | Expected result |
+| --- | --- | --- |
+| [sector.sheet-pair.json](../../fixtures/kernel/sector.sheet-pair.json) | Choose A1 and move B by −4 mm in Y. | The area grows from 219.110 to 283.545 mm². A highlight can extend across both edges of the diagram. The region stays connected. |
+| [sleeve.sheet-pair.json](../../fixtures/kernel/sleeve.sheet-pair.json) | Choose A1 and move B by 1 mm in Z. Undo and thicken A by 1 mm at a fit of 0.001 mm. | The area changes from 188.496 to 251.327 mm². Undo restores the shorter band. Its solid has approximately 197.92 mm³ of material and open ends. |
+
+Save the pair before switching to the new scene. The selected open
+sheet can also be inspected using `sheet-face` and `sheet-charts`.
+The [construction record](FREEFORM_TO_DELIVERY.md#follow-a-cut-through-a-periodic-seam)
+lists the current limits on winding cuts and additional trims.
+
 ## Build and verify
 
 From the repository root, choose a fresh directory under the suite root.

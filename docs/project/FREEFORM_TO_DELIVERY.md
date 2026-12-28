@@ -98,11 +98,48 @@ Y. Its intersection with z = (x² − 16)/10 lies at x = ±4 mm.
 | 3. Rebuild choices | [Save references](../../cad/scene/sheet_plan.mbt) to each selected region. Resolve the entire side before publishing any of its results. | Translating the cutter 1 mm in X grows the left and middle area from 280 to 300 mm². Undo restores 280. A lost reference leaves the partition available for reselection. |
 | 4. Deliver components | Save one open sheet or a set, or explicitly thicken each component in one scene revision. | [Reopen STEP](../../cmd/workbench/study_wbtest.mbt) at 0.25 mm thickness. Expect 70 mm³ for the rectangle and 30 mm³ apiece for the two detached outer strips. [Replay both selections](../../scripts/verify_native.mbtx) through the packaged reader. |
 
-**Still open.** Permit one-sided slits ending in a face, cross periodic
-seams between charts, and represent coincident patches and tangent
-intervals. A single unambiguous transverse partition on two regular
-charts does not establish those capabilities. The panel projects
-outlines for display and uses the original charts for selection.
+### Follow a cut through a periodic seam
+
+Keep the same physical material when a cut crosses a parameter seam.
+The [workbench examples](NATIVE_WORKBENCH.md#cut-a-closed-sleeve)
+start from a complete turn of a 10 mm radius, 8 mm high sleeve.
+
+1. **Trace on regular patches.** [Divide the cover](../../cad/brep/wrap_divide.mbt)
+   into bounded charts and lift their parameter curves back into one
+   continuous coordinate system. Use the signed distances of homogeneous
+   rail controls for [a transverse plane across a ruled net](../../cad/brep/ruling_section.mbt)
+   when every ruling hits inside the plane. Otherwise use the ordinary
+   surface intersector. Verify the spatial and UV images on both sides.
+2. **Walk across the seam.** Compare endpoints modulo one turn, translate
+   whole directed curves and recover the original rim. For a bounded
+   sector, rejoin the support in homogeneous coordinates at the old
+   meridian. A named hole crossing that meridian stays with its sector.
+   With y = 2 mm, the smaller sector has area 80(π − 2 asin(0.2)) mm².
+   Move the plane through y = 0 to −2. The same key now owns the larger
+   sector. A sloping axial plane through the centre divides both U and V
+   versions into equal areas.
+3. **Pair winding rims.** [Match opposite turns](../../cad/brep/winding_band.mbt)
+   on a common meridian. In the chart display two connectors close the
+   boundary. Neither connector produces a radial wall. For z = 3 + 0.12x
+   integrate over the turn. The cosine term cancels. The lower and upper
+   areas are 60π and 100π mm², and the 1 mm outward skin volumes are
+   63π and 105π mm³ within 0.05 mm³ of the fitted result.
+4. **Replay and deliver.** [Kernel checks](../../cad/brep/wrap_divide_wbtest.mbt)
+   cover both solids, the tilted cut, seam motion and a restored hole.
+   [Workbench tests](../../cmd/workbench/study_wbtest.mbt) move the
+   cutter, undo, reopen the pair and compare volume after STEP import.
+   [Package checks](../../scripts/verify_native.mbtx) inspect both
+   saved selections through independent command invocations. Taper
+   the upper radius to 6 mm and cut at z = 3 mm to check varying
+   ruling directions. The new radius is 8.5 mm. Compare the two
+   frustum areas using π(R + r) times the slant height. Compare the
+   disc to π × 8.5² and the remainder to 900 mm² minus that disc.
+
+**Still open.** A bounded sector must fit within one turn. A winding
+band requires two monotone rims and cannot yet carry additional holes
+or serve as the input to another division. Folded winding rims,
+ambiguous repeated sectors, partial slits ending inside one face,
+coincident patches and tangent intervals remain outside these checks.
 
 ## Execution order
 
@@ -137,7 +174,7 @@ stated geometry and operation.
 
 | Passing case | Remaining limit |
 | --- | --- |
-| v31 · [Rebuild a guided part](#v31-construction-record) and [revise two open sheets](#follow-an-intersection-on-two-open-sheets) on either side of a moving intersection. | Retain pieces across periodic charts and partial cuts with interior ends. |
+| v31 · [Rebuild a guided part](#v31-construction-record), [revise two open sheets](#follow-an-intersection-on-two-open-sheets) and [cross a periodic seam](#follow-a-cut-through-a-periodic-seam). | Handle folded winding cuts, perforated bands and partial cuts with interior ends. |
 | v32 · [Detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle) and recover by editing a guide. | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut) on right-angle stock after changing a bore. | [Follow and round a moving spatial intersection](#two-curves-between-the-same-faces). Both trial rounds were refused. |
 | v34 · [Compile a set of sizes](#v34-spatial-sketches-and-batch-compilation) and preview a selected row. | Review all failed rows and change linked settings across sizes in one edit. |

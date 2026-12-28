@@ -1,0 +1,206 @@
+///|
+// The logical chart is a cover. Only bounded tiles are passed to the
+// surface intersector. An artificial tile rim never becomes a wall.
+priv struct SheetDomain {
+  axis : Int32
+  support : @nurbs.Surface
+  loops : Array[SheetLoop]
+  area_mm2 : Double
+}
+
+///|
+fn align_turn(p : Vec, q : Vec) -> Vec {
+  v(p.x + (q.x - p.x).round(), p.y, p.z)
+}
+
+///|
+fn wrap_point(p : Vec) -> Vec {
+  v(p.x - p.x.floor(), p.y, p.z)
+}
+
+///|
+fn remap_u(
+  c : @nurbs.Curve,
+  origin : Double,
+  scale : Double,
+) -> @nurbs.Curve raise {
+  @nurbs.curve(
+    c.basis,
+    c.poles.map(p => {
+      ..p,
+      point: v(origin + scale * p.point.x, p.point.y, p.point.z),
+    }),
+  )
+}
+
+///|
+fn SheetUse::translate_u(e : SheetUse, dx : Double) -> SheetUse raise {
+  if dx == 0 {
+    e
+  } else {
+    { ..e, curve: remap_u(e.curve, dx, 1), }
+  }
+}
+
+///|
+fn SheetDomain::lift_uv(
+  f : SheetDomain,
+  c : @nurbs.Curve,
+  start : Double,
+) -> @nurbs.Curve raise {
+  if f.axis == 0 {
+    c
+  } else {
+    remap_u(c, start, 0.5)
+  }
+}
+
+///|
+fn division_tiles(
+  s : @nurbs.Surface,
+  input : Array[SheetLoop],
+  tool : @nurbs.Surface,
+) -> (SheetDomain, Array[(SheetFace, Double)]) raise {
+  guard periodic_layout(s, input) is Some(layout) else {
+    let f = open_sheet_face(s, verify_sheet_loops(input))
+    return (
+      { axis: 0, support: s, loops: f.loops, area_mm2: f.area_mm2, },
+      [(f, 0)],
+    )
+  }
+  // Avoid placing the chart cuts on the source meridian itself.
+  // Trimmed layouts already place them between trim events.
+  let cover = if input.is_empty() {
+    let mut start = 0.125
+    if spline_plane(tool) is Some(Plane(p, n)) {
+      for candidate in [0.125, 0.0, 0.25, 0.0625] {
+        if [candidate, candidate + 0.5].all(u => {
+            layout.surface.iso(u).poles.any(q => {
+              q.point.sub(p).dot(n).abs() > EPS
+            })
+          }) {
+          start = candidate
+          break
+        }
+      }
+    }
+    { ..layout, bands: [cut_band(start, []), cut_band(start + 0.5, [])], }
+  } else {
+    layout
+  }
+  let mut area = 0.0
+  let tiles = cover
+    .charts()
+    .map(chart => {
+      area += chart.area_mm2
+      (chart.as_face(), chart.start)
+    })
+  let loops = [natural_perimeter()]
+  for w in input {
+    guard w.name != "/band" else {
+      fail("Divide the original periodic support before trimming a band")
+    }
+    let planar = if layout.axis == 1 {
+      w
+    } else {
+      {
+        ..w,
+        edges: w.edges.map(c => {
+          @nurbs.curve(
+            c.basis,
+            c.poles.map(p => { ..p, point: v(p.point.y, 1 - p.point.x, 0), }),
+          )
+        }),
+      }
+    }
+    loops.push(planar.check(wrap=true).0)
+  }
+  (
+    { axis: layout.axis, support: layout.surface, loops, area_mm2: area, },
+    tiles,
+  )
+}
+
+///|
+fn SheetDomain::localize(
+  f : SheetDomain,
+  loops : Array[SheetLoop],
+) -> (@nurbs.Surface, Array[SheetLoop]) raise {
+  if f.axis == 0 || loops[0].name == "" || loops[0].name == "/band" {
+    return (f.support, loops)
+  }
+  let mut lo = loops[0].edges[0].at(0).point.x
+  let mut hi = lo
+  for c in loops[0].edges {
+    let path = Curve::Rational(c, 0, 1)
+    for t in path.extrema(v(1, 0, 0)) {
+      let u = path.at(t).x
+      lo = lo.min(u)
+      hi = hi.max(u)
+    }
+  }
+  let width = hi - lo
+  guard width < 1 - EPS && width > EPS else {
+    fail("Expected a bounded sheet sector")
+  }
+  let support = periodic_window(f.support, lo, width)
+  let active = loops.map(w => {
+    ..w,
+    edges: w.edges.map(c => remap_u(c, -lo / width, 1 / width)),
+  })
+  (support, verify_sheet_loops(active))
+}
+
+///|
+fn SheetDomain::measure(
+  f : SheetDomain,
+  loops : Array[SheetLoop],
+) -> (Array[SheetLoop], Double) raise {
+  let checked = if f.axis == 0 { verify_sheet_loops(loops) } else { loops }
+  let (support, active) = f.localize(checked)
+  if f.axis != 0 && loops[0].name == "/band" {
+    guard periodic_layout(support, active) is Some(layout) else {
+      fail("Expected a periodic band")
+    }
+    let mut area = 0.0
+    for chart in layout.charts() {
+      area += chart.area_mm2
+    }
+    return (checked, area)
+  }
+  (checked, open_sheet_face(support, active).area_mm2)
+}
+
+///|
+fn SheetChart::as_face(chart : SheetChart) -> SheetFace {
+  let loops = chart.uv.mapi((k, edges) => SheetLoop::{
+    name: "chart-" + k.to_string(),
+    outer: k == 0,
+    edges,
+  })
+  {
+    support: chart.support,
+    loops,
+    wires: chart.wires,
+    area_mm2: chart.area_mm2,
+  }
+}
+
+///|
+fn regular_faces(
+  s : @nurbs.Surface,
+  input : Array[SheetLoop],
+) -> Array[SheetFace] raise {
+  if periodic_layout(s, input) is Some(layout) {
+    layout.charts().map(chart => chart.as_face())
+  } else {
+    [open_sheet_face(s, verify_sheet_loops(input))]
+  }
+}
+
+///|
+/// Inspect every regular face of a sheet, including periodic results.
+pub fn Sheet::open_faces(recipe : Sheet) -> Array[SheetFace] raise {
+  let (s, input) = recipe.sheet_input()
+  regular_faces(s, input)
+}

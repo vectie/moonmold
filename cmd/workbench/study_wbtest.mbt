@@ -177,3 +177,51 @@ test "saving a second region upgrades v1 without mutating undo history" {
   revision(d, "action=undo")
   assert_eq(Json(s.source), old)
 }
+
+///|
+test "periodic cuts reopen with the same region, projection and solid volume" {
+  for name in ["sector", "sleeve"] {
+    let doc = read_source(
+      @fs.read_file_to_string("fixtures/kernel/" + name + ".sheet-pair.json"),
+    )
+    let d = Desk::open(doc)
+    guard d.study is Some(s) else { fail("Missing periodic study") }
+    let html = d.page(None)
+    assert_true(
+      html.contains("Edges wrap") &&
+      html.contains("fill-rule='nonzero'") &&
+      !html.contains("View unavailable"),
+    )
+    // Looking straight down an open cylinder cannot produce filled discs.
+    let support = s.division.support(false)
+    for piece in s.division.first {
+      let cover = wrapped_projection(
+        piece,
+        p => {
+          let q = support.at(p.x - p.x.floor(), p.y).point
+          (q.x, q.y)
+        },
+        1,
+      )
+      assert_eq(cover, "")
+    }
+    guard s.division.first.search_by(p => p.area_mm2 < 250) is Some(k) else {
+      fail("Missing smaller region")
+    }
+    revision(d, "action=toggle&sheet=a&index=" + k.to_string())
+    let area = s.first.area_mm2
+    if name == "sleeve" {
+      revision(d, "action=offset&sheet=b&dx=0&dy=0&dz=1")
+      assert_true((s.first.area_mm2 - area - 62.8318530718).abs() < 1.0e-5)
+    } else {
+      revision(d, "action=offset&sheet=b&dx=0&dy=-4&dz=0")
+      assert_true((s.first.area_mm2 + area - 502.654824574).abs() < 1.0e-5)
+    }
+    revision(d, "action=undo")
+    let copy = Desk::open(Json(s.source))
+    revision(copy, "action=solid&sheet=a&distance=1&tol=0.001")
+    let volume = copy.model.parts[0].volume
+    assert_true((volume - area * 1.05).abs() < 0.05)
+    round_trip_volume(copy, volume)
+  }
+}

@@ -147,6 +147,11 @@ pub fn Sheet::charts(recipe : Sheet) -> Array[SheetChart] raise {
       },
     ]
   }
+  layout.charts()
+}
+
+///|
+fn PeriodicLayout::charts(layout : PeriodicLayout) -> Array[SheetChart] raise {
   let result = []
   for band in layout.bands {
     let support = band.support(layout.surface)

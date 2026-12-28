@@ -41,6 +41,16 @@
   interval, even across the starting point of the walk. A full selection
   restores the unnamed natural perimeter implicitly. Passing that loop
   back as a named trim can duplicate the rim or invalidate a later restore.
+- For [periodic sections](FREEFORM_TO_DELIVERY.md#follow-a-cut-through-a-periodic-seam)
+  translate whole parameter curves across the seam. Keep section IDs
+  paired after splitting at integer turns. Two meridian connectors
+  close the diagram of a winding band but must generate no wall.
+  Filling the projected outline alone can make a sleeve look capped.
+  Project the occupied UV strips and draw only the physical outlines.
+- A normalized knot can fall within rounding distance of a subdivision
+  point. Reinserting a nearly coincident knot can leave zero control
+  directions in the curve hit test or split a trim into microscopic
+  spans. Reuse the existing knot and verify both lifted images.
 
 - A seam can become a knot inside a STEP face without moving any
   material. If a whole-face comparison fails, [compare knot cells](FREEFORM_TO_DELIVERY.md#recovering-a-join-inside-a-face)

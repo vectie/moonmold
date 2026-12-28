@@ -1,0 +1,94 @@
+///|
+// The projected end rings of an open sleeve can look like filled caps.
+// Fill the projection of the material between them. This UV scan is
+// display-only and uses the same source as the two chart outlines.
+fn wrapped_projection(
+  piece : @brep.SheetPiece,
+  project : (@solid.Vec) -> (Double, Double),
+  rows : Int32,
+) -> String {
+  let xs = []
+  let edges : Array[(@solid.Vec, @solid.Vec)] = []
+  for loop_ in piece.loops {
+    for curve in loop_.edges {
+      let count = (curve.poles.length() * 3).clamp(min=24, max=512)
+      let mut p = curve.at(0).point
+      xs.push(p.x)
+      for i in 1..<=count {
+        let q = curve.at(i.to_double() / count.to_double()).point
+        if p.x != q.x {
+          edges.push(if p.x < q.x { (p, q) } else { (q, p) })
+        }
+        xs.push(q.x)
+        p = q
+      }
+    }
+  }
+  xs.sort()
+  let path = StringBuilder()
+  fn point(p : (Double, Double)) {
+    diagram_number(p.0) + " " + diagram_number(p.1)
+  }
+  fn triangle(
+    a : (Double, Double),
+    b : (Double, Double),
+    c : (Double, Double),
+  ) {
+    let cross = (b.0 - a.0) * (c.1 - a.1) - (b.1 - a.1) * (c.0 - a.0)
+    if cross.abs() < 1.0e-9 {
+      return
+    }
+    let (p, q) = if cross > 0 { (b, c) } else { (c, b) }
+    path.write_string("M" + point(a) + "L" + point(p) + "L" + point(q) + "Z")
+  }
+  let mut lo = xs[0]
+  for hi in xs {
+    if hi - lo < 1.0e-9 {
+      continue
+    }
+    let u = (lo + hi) / 2
+    let stops : Array[(Double, Double)] = []
+    for (a, b) in edges {
+      if u < a.x || u >= b.x {
+        continue
+      }
+      let slope = (b.y - a.y) / (b.x - a.x)
+      stops.push((a.y + slope * (lo - a.x), a.y + slope * (hi - a.x)))
+    }
+    stops.sort_by((a, b) => (a.0 + a.1).compare(b.0 + b.1))
+    let steps = ((hi - lo) * 96).ceil().to_int().max(1)
+    for j in 0..<(stops.length() / 2) {
+      let a = stops[2 * j]
+      let b = stops[2 * j + 1]
+      fn station(i : Int32) {
+        let t = i.to_double() / steps.to_double()
+        let x = lo + (hi - lo) * t
+        let y = a.0 + (a.1 - a.0) * t
+        let z = b.0 + (b.1 - b.0) * t
+        Array::makei(rows + 1, k => {
+          project(
+            @solid.v(
+              x,
+              (y + (z - y) * k.to_double() / rows.to_double()).clamp(
+                min=0,
+                max=1,
+              ),
+              0,
+            ),
+          )
+        })
+      }
+      let mut prev = station(0)
+      for i in 1..<=steps {
+        let next = station(i)
+        for k in 0..<rows {
+          triangle(prev[k], next[k], next[k + 1])
+          triangle(prev[k], next[k + 1], prev[k + 1])
+        }
+        prev = next
+      }
+    }
+    lo = hi
+  }
+  path.to_string()
+}

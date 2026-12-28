@@ -42,12 +42,46 @@ pub struct SheetDivision {
 // Incidence belongs to the compiled partition. The wire format stays
 // independent of traversal order, internal seam IDs and cached inputs.
 pub impl ToJson for SheetDivision with fn to_json(d) {
-  { "seams": d.seams, "first": d.first, "second": d.second }
+  if d.axis(false) == 0 && d.axis(true) == 0 {
+    { "seams": d.seams, "first": d.first, "second": d.second }
+  } else {
+    {
+      "seams": d.seams,
+      "first": d.first,
+      "second": d.second,
+      "first_axis": d.axis(false),
+      "second_axis": d.axis(true),
+    }
+  }
+}
+
+///|
+/// 0 is an ordinary chart. Axis 1 or 2 follows SheetChart's oriented
+/// coordinates, with one turn per unit of U on the continuous cover.
+pub fn SheetDivision::axis(d : SheetDivision, second : Bool) -> Int32 {
+  if second {
+    d.right.original.axis
+  } else {
+    d.left.original.axis
+  }
+}
+
+///|
+/// Support for the division diagram. Reduce U modulo one for a closed chart.
+pub fn SheetDivision::support(
+  d : SheetDivision,
+  second : Bool,
+) -> @nurbs.Surface {
+  if second {
+    d.right.original.support
+  } else {
+    d.left.original.support
+  }
 }
 
 ///|
 priv struct DividedChart {
-  original : SheetFace
+  original : SheetDomain
   cells : Array[Array[Array[SheetUse]]]
 }
 
@@ -116,20 +150,45 @@ fn SheetFace::pull_section(f : SheetFace, c : Curve) -> @nurbs.Curve raise {
 /// Imprint one shared spatial intersection on both original open sheets.
 /// No datum, offset, tessellated proxy or closed body participates.
 pub fn Sheet::divide(first : Sheet, second : Sheet) -> SheetDivision raise {
-  let a = first.face()
-  let b = second.face()
-  a.divide_faces(b)
+  let (sa, la) = first.sheet_input()
+  let (sb, lb) = second.sheet_input()
+  let (a, ac) = division_tiles(sa, la, sb)
+  let (b, bc) = division_tiles(sb, lb, sa)
+  let seams = []
+  for (f, start) in ac {
+    for (g, next) in bc {
+      for seam in f.intersection(g) {
+        seams.push({
+          ..seam,
+          first: a.lift_uv(seam.first, start),
+          second: b.lift_uv(seam.second, next),
+        })
+      }
+    }
+  }
+  guard !seams.is_empty() else { fail("No separating sheet intersection") }
+  let (one, left) = a.divide_at(seams.map(e => e.first))
+  let (two, right) = b.divide_at(seams.map(e => e.second))
+  { seams, first: one, second: two, left, right, }
 }
 
 ///|
-fn SheetFace::divide_faces(a : SheetFace, b : SheetFace) -> SheetDivision raise {
+fn SheetFace::intersection(
+  a : SheetFace,
+  b : SheetFace,
+) -> Array[SheetSeam] raise {
+  if a.ruling_section(b, false) is Some(c) {
+    return [c]
+  }
+  if b.ruling_section(a, true) is Some(c) {
+    return [c]
+  }
   let pair = Pair::new(a.domain(), b.domain())
   let curves = match section_chart(a.support, b.support) {
     Some(field) => pair.clip_traces(field, None)
     None => pair.sections()
   }
-  guard !curves.is_empty() else { fail("No separating sheet intersection") }
-  let seams = curves.map(edge => {
+  curves.map(edge => {
     let t = pair.station(edge)
     let p = edge.at(t)
     let d = pair.a.patch.outward(p).cross(pair.b.patch.outward(p))
@@ -143,11 +202,8 @@ fn SheetFace::divide_faces(a : SheetFace, b : SheetFace) -> SheetDivision raise 
         edge.reverse()
       },
     )
-    SheetSeam::{ edge: c, first: a.pull_section(c), second: b.pull_section(c), }
+    { edge: c, first: a.pull_section(c), second: b.pull_section(c), }
   })
-  let (first, left) = a.divide_at(seams.map(e => e.first))
-  let (second, right) = b.divide_at(seams.map(e => e.second))
-  { seams, first, second, left, right, }
 }
 
 ///|
@@ -166,21 +222,38 @@ fn SheetUse::side(e : SheetUse) -> Side {
 }
 
 ///|
-fn SheetFace::uses(
-  f : SheetFace,
+fn SheetDomain::uses(
+  f : SheetDomain,
   cuts : Array[@nurbs.Curve],
 ) -> Array[SheetUse] raise {
   let all : Array[SheetUse] = []
   let ends = []
-  for i, c in cuts {
+  let fragments = if f.axis == 0 {
+    cuts
+  } else {
+    let out = []
+    for c in cuts {
+      out.append(split_turns(c))
+    }
+    out
+  }
+  for i, c in fragments {
     ends.append([c.at(0).point, c.at(1).point])
     all.push({ curve: c, seam: i + 1, rim: None, span: (0, 1), })
     all.push({ curve: reversed_uv(c), seam: -1 - i, rim: None, span: (0, 1), })
   }
   for w in f.loops {
     for j, c in w.edges {
+      if f.axis != 0 && w.name == "" && j % 2 == 1 {
+        continue
+      }
       let stations = [0.0, 1.0]
-      for p in ends {
+      for point in ends {
+        let p = if f.axis == 0 {
+          point
+        } else {
+          align_turn(point, c.at(0.5).point)
+        }
         if Curve::Rational(c, 0, 1).parameter(p) is Some(t) &&
           !stations.any(u => (u - t).abs() < 1.0e-11) {
           stations.push(t)
@@ -205,7 +278,10 @@ fn SheetFace::uses(
 // Keep the incident face to the left. At a junction take the first
 // outgoing half edge clockwise from the reversed incoming tangent.
 // An interior loose end cannot divide a sheet.
-fn sheet_cycles(edges : Array[SheetUse]) -> Array[Array[SheetUse]] raise {
+fn sheet_cycles(
+  edges : Array[SheetUse],
+  wrap~ : Bool = false,
+) -> Array[Array[SheetUse]] raise {
   let next = edges.map(e => {
     let tip = e.curve.at(1)
     let back = tip.tangent.scale(-1).unit()
@@ -216,7 +292,14 @@ fn sheet_cycles(edges : Array[SheetUse]) -> Array[Array[SheetUse]] raise {
         continue
       }
       let start = c.curve.at(0)
-      if !near(tip.point, start.point) {
+      if !near(
+          tip.point,
+          if wrap {
+            align_turn(start.point, tip.point)
+          } else {
+            start.point
+          },
+        ) {
         continue
       }
       let forward = start.tangent.unit()
@@ -240,28 +323,38 @@ fn sheet_cycles(edges : Array[SheetUse]) -> Array[Array[SheetUse]] raise {
       continue
     }
     let mut i = start
-    let ring = []
+    let ring : Array[SheetUse] = []
     while !used[i] {
       used[i] = true
-      ring.push(edges[i])
+      let edge = edges[i]
+      if wrap && ring.last() is Some(prev) {
+        let dx = (prev.curve.at(1).point.x - edge.curve.at(0).point.x).round()
+        ring.push(edge.translate_u(dx))
+      } else {
+        ring.push(edge)
+      }
       i = next[i]
     }
     guard i == start else { fail("Nonmanifold sheet division") }
     rings.push(ring)
   }
-  rings
+  if wrap {
+    band_cycles(rings)
+  } else {
+    rings
+  }
 }
 
 ///|
-fn SheetFace::divide_at(
-  f : SheetFace,
+fn SheetDomain::divide_at(
+  f : SheetDomain,
   cuts : Array[@nurbs.Curve],
 ) -> (Array[SheetPiece], DividedChart) raise {
   let edges = f.uses(cuts)
   let cells : Array[Array[Array[SheetUse]]] = []
   let holes = []
   let areas = []
-  for ring in sheet_cycles(edges) {
+  for ring in sheet_cycles(edges, wrap=f.axis != 0) {
     let area = winding(ring.map(e => e.side()))
     guard area.abs() > 1.0e-14 else { fail("Collapsed sheet cell") }
     if area > 0 {
@@ -281,15 +374,29 @@ fn SheetFace::divide_at(
   for ring in holes {
     let p = ring[0].curve.at(0.5).point
     let mut best = -1
+    let mut offset = 0.0
     for i, cell in cells {
+      let boundary = cell[0].map(e => e.side())
+      let shift = if f.axis == 0 {
+        0.0
+      } else {
+        (boundary[0].curve.at(0).x - p.x).round()
+      }
+      let candidates = if f.axis == 0 {
+        [0.0]
+      } else {
+        [shift, shift - 1, shift + 1]
+      }
       if (best < 0 || areas[i] < areas[best]) &&
         !cell[0].any(e => e.seam != 0 && ring.any(h => h.seam == -e.seam)) &&
-        inside(cell[0].map(e => e.side()), p) {
+        candidates.search_by(dx => inside(boundary, v(p.x + dx, p.y, p.z)))
+        is Some(k) {
         best = i
+        offset = candidates[k]
       }
     }
     guard best >= 0 else { fail("Detached inner sheet boundary") }
-    cells[best].push(ring)
+    cells[best].push(ring.map(e => e.translate_u(offset)))
     for i, cell in cells {
       if cell[0].any(e => e.seam != 0 && ring.any(h => h.seam == -e.seam)) {
         guard parent[i] < 0 && i != best else {
@@ -309,7 +416,15 @@ fn SheetFace::divide_at(
     let rim = []
     for edge in edges {
       if edge.rim is Some(key) && cells[root][0].any(e => e.rim == Some(key)) {
-        rim.push(key)
+        if f.axis == 0 {
+          rim.push(key)
+        } else {
+          let (name, j, _, _) = key
+          let token = ("periodic/" + f.axis.to_string() + "/" + name, j, 0, 0)
+          if !rim.contains(token) {
+            rim.push(token)
+          }
+        }
       }
     }
     let mut side = 0
@@ -333,8 +448,7 @@ fn SheetFace::divide_at(
     }
     guard !seen.contains(key) else { fail("Ambiguous sheet pieces") }
     seen[key] = true
-    let checked = verify_sheet_loops(loops)
-    let value = open_sheet_face(f.support, checked).area_mm2
+    let (checked, value) = f.measure(loops)
     guard value > 0 else { fail("Empty sheet piece") }
     area += value
     let diagram = footprint_patch(
@@ -343,7 +457,16 @@ fn SheetFace::divide_at(
     guard diagram.domain().sample(None) is Some(label_uv) else {
       fail("No interior point on the sheet piece")
     }
-    SheetPiece::{ key, loops: checked, area_mm2: value, label_uv, }
+    SheetPiece::{
+      key,
+      loops: checked,
+      area_mm2: value,
+      label_uv: if f.axis == 0 {
+        label_uv
+      } else {
+        wrap_point(label_uv)
+      },
+    }
   })
   guard (area - f.area_mm2).abs() <= EPS * f.area_mm2.max(1) else {
     fail("Sheet area changed during division")

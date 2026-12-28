@@ -124,7 +124,11 @@ fn inspect_sheet_set(value : Json) -> Json raise {
   let split = pair.first.divide(pair.second)
   let keys = if second { pair.keep_second } else { pair.keep_first }
   guard !keys.is_empty() else { fail("Select sheet regions again") }
-  let faces = split.retained_faces(second, keys)
+  sheet_faces_report(split.retained_faces(second, keys))
+}
+
+///|
+fn sheet_faces_report(faces : Array[@brep.SheetFace]) -> Json {
   let mut area = 0.0
   for f in faces {
     area += f.area_mm2

@@ -242,7 +242,12 @@ pub fn inspect_sheet(text : String) -> Json raise {
   }
   let recipe : @brep.Sheet = @json.from_json(source)
   guard source == Json(recipe) else { fail("Expected a sheet recipe") }
-  { "schema": "moonmold.sheet-face.v1", "face": recipe.face() }
+  let faces = recipe.open_faces()
+  if faces is [face] {
+    { "schema": "moonmold.sheet-face.v1", "face": face }
+  } else {
+    sheet_faces_report(faces)
+  }
 }
 
 ///|

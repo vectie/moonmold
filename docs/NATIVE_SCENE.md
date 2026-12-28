@@ -73,6 +73,26 @@ flag. The opposite side can still resolve.
   `moonmold.sheet-faces.v1` with `faces` and total `area_mm2`. Empty or
   unresolved selections cannot supply a face set.
 
+### Periodic sheet results
+
+For a pair involving a periodic support the division includes
+`first_axis` and `second_axis`. Zero means ordinary UV. With axis 1,
+reduce the reported U modulo one and keep V. With axis 2, a reported
+point (u, v) maps to original parameters (1 − v, u modulo one).
+Apply the same mapping to each evaluated point of a section or loop.
+Keep rational controls on the continuous cover. Wrapping each control
+individually would change the curve. Label points are already in the
+unit square.
+
+The [sector](../fixtures/kernel/sector.sheet-pair.json) reconstructs
+a bounded support in local coordinates. The [sloped ring](../fixtures/kernel/sleeve.sheet-pair.json)
+stays closed around the axis. `sheet-face` reports an ordinary face for
+a sector and `moonmold.sheet-faces.v1` for a ring. Its two regular
+faces belong to one connected sheet. Use `sheet-charts` to inspect
+which edges belong to the chart cut. Only physical rims generate
+thickness walls. The label `/band` in a division diagram identifies a
+generated winding boundary. Rebuild it from the reported recipe.
+
 ## Analytic exchange
 
 Use the [example scene](../fixtures/compiler.scene.json) or download

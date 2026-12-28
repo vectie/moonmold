@@ -21,10 +21,37 @@ fn SheetUse::continues(a : SheetUse, b : SheetUse) -> Bool {
 // Removing a seam also removes its endpoints on an unbroken rim.
 // Recover the complete original interval once, preserving knots and
 // weights even when the run crosses the cyclic start of the walk.
-fn SheetFace::coalesce(
-  f : SheetFace,
+fn SheetDomain::coalesce(
+  f : SheetDomain,
   ring : Array[SheetUse],
 ) -> Array[@nurbs.Curve] raise {
+  if f.axis != 0 {
+    // Unrolling can put an artificial vertex in either natural end rim.
+    // Join those intervals in cover coordinates, including across U=0.
+    let first = ring.search_by(e => e.rim is None).unwrap_or(0)
+    let out = []
+    for k = 0; k < ring.length(); {
+      let edge = ring[(first + k) % ring.length()]
+      let mut j = k + 1
+      if edge.rim is Some(("", i, _, _)) {
+        while j < ring.length() &&
+              ring[(first + j) % ring.length()].rim is Some(("", h, _, _)) &&
+              i == h {
+          j += 1
+        }
+      }
+      if j == k + 1 {
+        out.push(edge.curve)
+      } else {
+        let end = ring[(first + j - 1) % ring.length()]
+        out.push(
+          sheet_link(edge.curve.at(0).point, end.curve.at(1).point).curve,
+        )
+      }
+      continue j
+    }
+    return out
+  }
   let n = ring.length()
   let mut start = 0
   while start < n && ring[(start + n - 1) % n].continues(ring[start]) {
@@ -60,12 +87,14 @@ fn SheetFace::coalesce(
 }
 
 ///|
-fn SheetFace::piece_loops(
-  f : SheetFace,
+fn SheetDomain::piece_loops(
+  f : SheetDomain,
   cell : Array[Array[SheetUse]],
 ) -> Array[SheetLoop] raise {
   cell.mapi((k, ring) => {
-    let name = if ring.all(e => e.seam == 0) &&
+    let name = if ring.any(e => e.seam == 0 && e.rim is None) {
+      "/band"
+    } else if ring.all(e => e.seam == 0) &&
       ring[0].rim is Some((label, _, _, _)) &&
       label != "" {
       label
@@ -101,6 +130,9 @@ fn DividedChart::combine(
     expected += pieces[index].area_mm2
     for ring in chart.cells[index] {
       for e in ring {
+        if e.seam == 0 && e.rim is None {
+          continue
+        }
         if e.seam == 0 || !owner.contains(-e.seam) {
           edges.push(e)
         }
@@ -109,7 +141,7 @@ fn DividedChart::combine(
   }
   let outer = []
   let holes = []
-  for ring in sheet_cycles(edges) {
+  for ring in sheet_cycles(edges, wrap=face.axis != 0) {
     let area = winding(ring.map(e => e.side()))
     guard area.abs() > 1.0e-14 else { fail("Collapsed retained boundary") }
     if area > 0 {
@@ -121,8 +153,7 @@ fn DividedChart::combine(
   guard outer.length() == 1 else {
     fail("Expected one outer boundary per retained component")
   }
-  let loops = verify_sheet_loops(face.piece_loops(outer + holes))
-  let actual = open_sheet_face(face.support, loops).area_mm2
+  let (loops, actual) = face.measure(face.piece_loops(outer + holes))
   guard (actual - expected).abs() <= EPS * expected.max(1) else {
     fail("Area changed while joining selected sheet regions")
   }
@@ -191,5 +222,10 @@ pub fn SheetDivision::retained_faces(
   } else {
     division.left.original
   }
-  division.retain(second, keys).map(c => open_sheet_face(face.support, c.loops))
+  let faces = []
+  for c in division.retain(second, keys) {
+    let (s, loops) = face.localize(c.loops)
+    faces.append(regular_faces(s, loops.filter(w => w.name != "")))
+  }
+  faces
 }

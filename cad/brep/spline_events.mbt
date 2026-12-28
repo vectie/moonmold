@@ -43,6 +43,21 @@ fn single_hit(s : @nurbs.Surface, c : Curve) -> Bool raise {
 }
 
 ///|
+// A trim followed by renormalization can put an existing knot one
+// rounding step away from the midpoint. Inserting a second knot there
+// produces a zero control ray and defeats the single-hit test.
+fn split_hit_box(
+  net : @nurbs.Surface,
+) -> (@nurbs.Surface, @nurbs.Surface) raise {
+  for u in net.u.knots {
+    if (u - 0.5).abs() <= 2.0e-15 {
+      return net.split(u)
+    }
+  }
+  net.split(0.5)
+}
+
+///|
 // Curve and surface subdivisions have independent parameters. A
 // surviving hull pair seeds the three-variable coincidence solve.
 fn Curve::spline_hits(c : Curve, s : @nurbs.Surface) -> Array[Double] raise {
@@ -152,9 +167,9 @@ fn Curve::spline_hits(c : Curve, s : @nurbs.Surface) -> Array[Double] raise {
       return
     }
     guard depth < 20 else { fail("Unresolved spline trim contact") }
-    let (a, b) = net.split(0.5)
+    let (a, b) = split_hit_box(net)
     for i, col in [a, b] {
-      let (l, r) = col.transpose().split(0.5)
+      let (l, r) = split_hit_box(col.transpose())
       for j, row in [l, r] {
         let child = row.transpose()
         let x = u + i.to_double() * d

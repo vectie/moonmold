@@ -181,24 +181,20 @@ fn Sheet::sheet_input(
       Divide(first, second, use_second, key) =>
         resolve(Keep(first, second, use_second, [key]))
       Keep(first, second, use_second, keys) => {
-        let a = first.face()
-        let b = second.face()
-        let division = a.divide_faces(b)
+        let division = first.divide(second)
         guard division.retain(use_second, keys) is [piece] else {
           fail("A sheet recipe needs one connected component")
         }
-        for w in piece.loops {
+        let chart = if use_second { division.right } else { division.left }
+        let (support, active) = chart.original.localize(piece.loops)
+        for w in active {
           if w.name == "" {
             continue
           }
           names.push(w.name)
           loops.push(w)
         }
-        if use_second {
-          b.support
-        } else {
-          a.support
-        }
+        support
       }
       Bound(base, added) => {
         let s = resolve(base)
@@ -283,7 +279,8 @@ fn sheet_patch(
 /// ```
 pub fn Sheet::face(recipe : Sheet) -> SheetFace raise {
   let (support, input) = recipe.sheet_input()
-  if periodic_axis(support) != 0 && !input.any(w => w.outer) {
+  if periodic_axis(support) != 0 &&
+    !input.any(w => w.outer && w.name != "/band") {
     fail("Inspect a closed sheet with Sheet::charts")
   }
   let active = verify_sheet_loops(input)
