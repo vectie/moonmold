@@ -139,6 +139,32 @@ pub fn scene_png(
   eye : @solid.Vec,
   up : @solid.Vec,
 ) -> Bytes raise {
+  viewport(objects, width, height, eye, up).png()
+}
+
+///|
+/// Orthographic fit shared by the supersampled PNG and point handles.
+pub struct Viewport {
+  priv objects : Array[(@solid.Mesh, Int32)]
+  priv width : Int32
+  priv height : Int32
+  priv facing : @solid.Vec
+  priv right : @solid.Vec
+  priv vertical : @solid.Vec
+  priv cx : Double
+  priv cy : Double
+  priv scale : Double
+}
+
+///|
+pub fn viewport(
+  objects : Array[(@solid.Mesh, Int32)],
+  width : Int32,
+  height : Int32,
+  eye : @solid.Vec,
+  up : @solid.Vec,
+  handles~ : Array[@solid.Vec] = [],
+) -> Viewport raise {
   guard width >= 64 &&
     height >= 64 &&
     width <= 2048 &&
@@ -155,22 +181,56 @@ pub fn scene_png(
   let mut miny = 1.0e30
   let mut maxx = -1.0e30
   let mut maxy = -1.0e30
-  for (mesh, _) in objects {
-    for p in mesh.vertices {
-      let x = p.dot(right)
-      let y = -p.dot(vertical)
-      minx = Double::min(minx, x)
-      miny = Double::min(miny, y)
-      maxx = Double::max(maxx, x)
-      maxy = Double::max(maxy, y)
-    }
+  fn fit(p : @solid.Vec) {
+    let x = p.dot(right)
+    let y = -p.dot(vertical)
+    minx = Double::min(minx, x)
+    miny = Double::min(miny, y)
+    maxx = Double::max(maxx, x)
+    maxy = Double::max(maxy, y)
   }
+  for (mesh, _) in objects {
+    mesh.vertices.each(fit)
+  }
+  handles.each(fit)
   guard maxx > minx && maxy > miny else { fail("empty native projection") }
   let scale = 1.8 *
     Double::min(
       width.to_double() / (maxx - minx),
       height.to_double() / (maxy - miny),
     )
+  {
+    objects,
+    width,
+    height,
+    facing,
+    right,
+    vertical,
+    cx: (minx + maxx) / 2,
+    cy: (miny + maxy) / 2,
+    scale,
+  }
+}
+
+///|
+fn Viewport::sample(v : Viewport, p : @solid.Vec) -> @solid.Vec {
+  @solid.v(
+    v.width.to_double() + (p.dot(v.right) - v.cx) * v.scale,
+    v.height.to_double() + (-p.dot(v.vertical) - v.cy) * v.scale,
+    p.dot(v.facing) * v.scale,
+  )
+}
+
+///|
+/// Pixel position relative to the upper left corner.
+pub fn Viewport::project(v : Viewport, p : @solid.Vec) -> (Double, Double) {
+  let q = v.sample(p)
+  (q.x / 2, q.y / 2)
+}
+
+///|
+pub fn Viewport::png(v : Viewport) -> Bytes {
+  let { width, height, objects, right, vertical, facing, .. } = v
   let r : Raster = {
     width: width * 2,
     height: height * 2,
@@ -184,13 +244,7 @@ pub fn scene_png(
     .unit()
   let halfway = key.add(facing).unit()
   for (mesh, rgb) in objects {
-    let points = mesh.vertices.map(p => {
-      @solid.v(
-        width.to_double() + (p.dot(right) - (minx + maxx) / 2) * scale,
-        height.to_double() + (-p.dot(vertical) - (miny + maxy) / 2) * scale,
-        p.dot(facing) * scale,
-      )
-    })
+    let points = mesh.vertices.map(p => v.sample(p))
     for (i, j, k) in mesh.triangles {
       let normal = mesh.vertices[j]
         .sub(mesh.vertices[i])

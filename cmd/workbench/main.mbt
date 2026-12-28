@@ -76,7 +76,7 @@ async fn serve(d : Desk, port : String) -> Unit {
           @utf8.encode(d.model.source.stringify(indent=2)),
         )
       (Get, path) if path == "/view.png?v=" + d.version.to_string() =>
-        send(200, "image/png", d.model.view(d.angle, d.selected))
+        send(200, "image/png", d.viewport().png())
       (Post, "/edit") => {
         guard req.headers.get("Origin") == Some("http://" + host) &&
           req.headers.get("Content-Type") ==

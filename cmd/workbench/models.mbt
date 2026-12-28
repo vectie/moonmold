@@ -10,6 +10,7 @@ priv struct Model {
 priv struct Item {
   id : String
   shape : Json
+  surfaces : Array[Editor]
   mesh : @solid.Mesh
   max_x : Double
   volume : Double
@@ -20,9 +21,13 @@ priv struct Item {
 }
 
 ///|
-fn scene_of(items : Array[Json]) -> Json {
+fn scene_of(items : Array[Json], analytic~ : Bool = false) -> Json {
   {
-    "schema": "vectie.moonmold.native-scene.v1",
+    "schema": if analytic {
+      "vectie.moonmold.native-scene.v3"
+    } else {
+      @scene.PROTOCOL
+    },
     "units": "mm",
     "coordinate_frame": "z-up-right-handed",
     "objects": Json::array(items),
@@ -161,6 +166,7 @@ fn compile_model(source : Json) -> Model raise {
     Item::{
       id,
       shape,
+      surfaces: editors(shape),
       display: flag is True,
       color: rgb.to_int(),
       mesh: body.mesh(density=48),
@@ -174,16 +180,24 @@ fn compile_model(source : Json) -> Model raise {
 }
 
 ///|
-fn Model::view(m : Model, angle : String, selected : Int32) -> Bytes raise {
+fn Desk::points(d : Desk) -> Array[@solid.Vec] {
+  guard d.show && d.surface() is Some(e) else { return [] }
+  let (m, n) = e.grid.size()
+  guard m * n <= 400 else { return [] }
+  Array::makei(m * n, k => e.frame.point(e.grid.point(k / n, k % n)))
+}
+
+///|
+fn Desk::viewport(d : Desk) -> @format.Viewport raise {
   let z = @solid.v(0, 0, 1)
-  let (eye, up) = match angle {
+  let (eye, up) = match d.angle {
     "top" => (z, @solid.v(0, 1, 0))
     "front" => (@solid.v(0, -1, 0), z)
     "right" => (@solid.v(1, 0, 0), z)
     _ => (@solid.v(1.2, -1.5, 0.9), z)
   }
-  let meshes = m.parts.mapi((i, p) => {
-    (p.mesh, if i == selected { 0x3c9688 } else { p.color })
+  let meshes = d.model.parts.mapi((i, p) => {
+    (p.mesh, if i == d.selected { 0x3c9688 } else { p.color })
   })
-  @format.scene_png(meshes, 896, 672, eye, up)
+  @format.viewport(meshes, 896, 672, eye, up, handles=d.points())
 }

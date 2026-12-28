@@ -71,9 +71,10 @@ test "static page and projected views use the accepted model" {
   let zh = d.page(Some("<test>"))
   assert_true(zh.contains("导出 STEP") && zh.contains("&lt;test&gt;"))
   assert_eq(fields(b"text=%E6%9B%B2%E9%9D%A2+%2B")["text"], "曲面 +")
-  let mesh_preview = d.model.view("iso", 0)
+  let mesh_preview = d.viewport().png()
   assert_eq(mesh_preview[0], b'\x89')
-  assert_true(mesh_preview != d.model.view("top", 0))
+  d.angle = "top"
+  assert_true(mesh_preview != d.viewport().png())
 }
 
 ///|

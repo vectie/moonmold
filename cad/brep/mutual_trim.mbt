@@ -59,20 +59,33 @@ pub fn Part::follow_trim(
 }
 
 ///|
-fn sew_regions(
-  first : Part,
-  second : Part,
-  choose : (TrimMap) -> Array[SheetRegion] raise,
-) -> Part raise {
-  let left = first.body()
-  let right = second.body()
+fn Body::trim_roofs(left : Body, right : Body) -> (Roof, Roof) raise {
   let faces = left.faces + right.faces
   guard faces.search_by(f => f.surface is Spline(_)) is Some(k) &&
     faces[k].surface is Spline(net) else {
     fail("Select two graph pads")
   }
-  let a = left.roof(net)
-  let b = right.roof(net)
+  (left.roof(net), right.roof(net))
+}
+
+///|
+/// Preview the exact same supports and region identities as follow_trim,
+/// before a replacement choice has been made for every cell.
+pub fn Body::trim_tracks(
+  left : Body,
+  right : Body,
+) -> Array[(RegionKey, SheetRegion)] raise {
+  let (a, b) = left.trim_roofs(right)
+  sheet_tracks(a.net, b.net)
+}
+
+///|
+fn sew_regions(
+  first : Part,
+  second : Part,
+  choose : (TrimMap) -> Array[SheetRegion] raise,
+) -> Part raise {
+  let (a, b) = first.body().trim_roofs(second.body())
   let m = trim_map(a.net, b.net)
   let chosen = choose(m)
   let x = region_wires(chosen, false)

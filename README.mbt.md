@@ -28,6 +28,11 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    dimensions and translations or paste native scene JSON or STEP text
    under **Edit source**. A rejected change keeps the previous model.
 
+4. Open **+ Surface** and choose a NURBS net or Gordon network. Select
+   **Start new scene** or add the surface beside the active part. Click
+   a pole or crossing, change its local height and apply. See the
+   [surface and trim walkthrough](docs/project/NATIVE_WORKBENCH.md#edit-a-surface).
+
 Start on a specific model or compile a fresh output directory directly.
 
 ```sh

@@ -11,6 +11,43 @@ assembly without rebuilding the design in another application.
 is a reference for comparison. MoonMold owns its independent MoonBit
 implementation. Neither feature names nor passing counts establish parity.
 
+## Native construction phases
+
+The [workbench walkthrough](NATIVE_WORKBENCH.md#edit-a-surface) describes
+the current controls. Use this sequence to reproduce the native work
+independently of the historical client evidence below.
+
+| Phase | Delivered operation | Acceptance case |
+| --- | --- | --- |
+| 1 · Edit the construction | [Station displacements and homogeneous refinement](../../cad/nurbs/edit.mbt) | Move endpoints and internal stations of a nonuniform rational curve. Check support, position and both derivatives. Reverse the move. Sample a rational surface after insertion and elevation in both directions. |
+| 2 · Pick and revise | [Native selectors](../../cmd/workbench/handles.mbt) share the PNG viewport. [Source edits](../../cmd/workbench/surface.mbt) keep the feature, operands, trims and placement. | Add a 3 × 4 net to an existing part, lift a pole by 4 mm and refine. The 10 × 9 × 6 mm pad gains 30 mm³. Compare STEP and scene rebuilds after each edit. |
+| 3 · Interpolate and thicken | Move both authored curves at a Gordon crossing. Switch between an untrimmed pad and a fitted normal skin. | Move the centre of a 10 × 8 × 6 mm flat network up 4 mm. Measure 555 mm³. Reopen the inclined ramp at 160 mm³ for vertical thickness and 200 mm³ for normal thickness. Preserve rectangular trims on a separate independent XYZ and weight edit. |
+| 4 · Follow a moving boundary | [Review changed regions](../../cmd/workbench/regions.mbt) before accepting a changed graph pair. | Revise hill and basin independently. Change a column weight, reduce three regions to one, restore the three and explicitly reselect the two missing supports. Test incomplete submissions, cancellation and undo. |
+| 5 · Deliver | [Verify the native package](../../scripts/verify_native.mbtx) with both building plans and the [editable crown](../../fixtures/kernel/gordon-crown.scene.json). | Rebuild from saved source. Compare derived files byte for byte. Check exact volume on build, cold replay and STEP import. |
+
+For phase 1, raise the degree to at least five and isolate the adjacent
+spans at the nearest station or intervening knot. Translate the three
+Euclidean controls nearest the crossing on each side. This adds the
+translation times the local weight to the homogeneous numerator at
+those controls. The denominator stays fixed. The first two derivatives
+of the displacement vanish at each end. The spline representation can
+change while the rest of the curve stays in place.
+
+For phase 3, the natural cubic cardinal at the middle station integrates
+to 5/8 on the unit interval. A symmetric quintic station displacement
+integrates to 1/2. Gordon interpolation adds two families and subtracts
+their common crossing interpolant. Its mean change per millimetre lifted
+is 2 × (5/8) × (1/2) − (5/8)² = 15/64. The packaged 80 × 60 example
+begins with a 24 mm cubic rise and adds a 12 mm station displacement.
+Its analytic volume is 4,800 × (10 + 24 × 25/64 + 12 × 15/64) =
+106,500 mm³. Check the boundary volume independently of the render mesh.
+
+The [kernel tests](../../cad/nurbs/edit_wbtest.mbt) and
+[interaction tests](../../cmd/workbench/surface_wbtest.mbt) establish
+these cases. Open work includes arbitrary intersecting open sheets,
+repair beneath arbitrary nested features, drag gestures and native
+proposal review. Keep the larger release gates below open.
+
 ## Execution order
 
 | Release | Phases | Acceptance evidence |

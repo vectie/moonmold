@@ -14,6 +14,14 @@
 - Preserve the distinction between a centred building component and
   the base plane or lower corner of a scene primitive. Verify both
   the centres and the derived files when porting an import path.
+- A NURBS pole is generally off the surface. Use the same viewport fit
+  for its button and the PNG. Never write projected points back to the
+  scene. A graph pad or a vertical sheet needs separable weights.
+- In [follow-trim](../../fixtures/kernel/follow-trim.scene.json) the hill
+  centre weighs 2.25 and the basin centre weighs 1. Submitting a default
+  weight of 1 on both can delete two regions. Retain the authored values
+  and require review when boundary keys change. A rejected request keeps
+  the current revision, so retry with the same version.
 
 ## Exact geometry
 

@@ -37,9 +37,13 @@ async fn main {
   async fn run(exe : String, args : Array[String]) -> Unit {
     ignore(@process.run(bin + "/" + exe, args))
   }
-  for (name, count) in [("habitat-a", 3), ("tower-b", 4)] {
+  for (name, count) in [("habitat-a", 3), ("tower-b", 4), ("gordon-crown", 1)] {
     let base = dir + "/" + name
-    let input = "fixtures/" + name + ".json"
+    let input = if name == "gordon-crown" {
+      "fixtures/kernel/gordon-crown.scene.json"
+    } else {
+      "fixtures/" + name + ".json"
+    }
     run("moonmold", ["build", input, base])
     guard @fs.read_binary(input) == @fs.read_binary(base + "/source.txt") else {
       fail("Changed source")
@@ -61,10 +65,24 @@ async fn main {
       base + "-read",
     ])
     for path in [base, base + "-cold", base + "-read"] {
-      guard @json.parse(@fs.read_text(path + "/scene-manifest.json"))
-        is { "objects": Array(parts), .. } &&
+      let manifest = @json.parse(@fs.read_text(path + "/scene-manifest.json"))
+      guard manifest is { "objects": Array(parts), .. } &&
         parts.length() == count else {
         fail("Object count in " + path)
+      }
+      if name == "gordon-crown" {
+        // Independent integral over the original cubic crown and the
+        // two quintic station edits, in square and cubic millimetres.
+        let expected = 80.0 * 60 * (10 + 24 * 0.625 * 0.625 + 12 * 15 / 64)
+        guard parts[0]
+          is {
+            "volume_mm3": Number(volume, ..),
+            "geometry": { "kind": "brep", .. },
+            ..
+          } &&
+          (volume - expected).abs() < 1.0e-6 else {
+          fail("Crown volume in " + path)
+        }
       }
     }
     println(name + " passed")

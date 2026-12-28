@@ -56,6 +56,64 @@ browser tests are outside this build. The native CLI still provides
 configuration, drawing, assembly and motion operations. These do not imply
 equivalent interactive controls.
 
+## Edit a surface
+
+1. Open **+ Surface**. Pick a NURBS net or a Gordon network. Set the
+   width, depth, base and rise of the highest input point relative to
+   the base. A negative rise depresses the interior. Choose 2–8 points
+   on each axis. Two points give a ramp in that direction. **Add surface**
+   places a new part alongside the others. **Start new scene** replaces
+   the scene with one editable pad. Undo restores the old scene.
+2. Click a point or enter its one-based U and V indices and choose
+   **Select**. The latter also works for overlapping points and grids
+   above 400 points, where the overlay is omitted. Hide the overlay with
+   **Poles** or **Crossings**. It shows the source, including portions
+   removed later. Translation and rotation affect the projection. The
+   fields remain in source coordinates.
+3. NURBS poles steer the surface. The straight segments are the control
+   polygon. Moving a pole in Z changes that pole alone. On a graph pad
+   or vertical thickening, X moves a row and Y moves a column. Setting a
+   pole weight scales the selected row or column proportionally. **Refine
+   net** inserts an interior knot or raises a degree without moving the
+   surface. Select the desired pole again after refinement.
+4. Gordon crossings lie on both authored curves. Set the local height to
+   change both curves, leaving the other stations fixed. The curves
+   in the overlay are sampled for display. A change to one crossing
+   can affect the interior of the interpolated surface elsewhere.
+5. Under **Thickness**, choose closure to local Z = 0 or a signed normal
+   offset. The fitting tolerance applies to the latter. A normal skin
+   allows independent XYZ edits and individual NURBS weights. For a net
+   you may also specify positive vertical thickness. Switching back to
+   a pad requires compatible XY tracks and weights. The full body and
+   STEP writer must accept the edit. A trimmed sheet keeps its trim
+   operations and has no quick conversion that would erase them.
+
+For a reproducible example start a 3 × 3 Gordon network with width 80,
+depth 60, base 10 and rise 24. Change U2 V2 from 34 to 46 mm. Expect
+106,500 mm³. Compare the saved scene with the
+[Gordon crown](../../fixtures/kernel/gordon-crown.scene.json). Try a
+2 mm normal offset with a 0.01 mm fitting tolerance, then move the
+crossing to (41, 31, 43). The measured volume is about 13,806.34 mm³.
+
+### Repair a tracked trim
+
+Open [follow-trim](../../fixtures/kernel/follow-trim.scene.json). In
+**Source surfaces**, choose basin and set U3 V2 to Z = 7.4. Choose hill,
+set U3 V2 to Z = 6.6 and leave its weight at 2.25. Both edits retain the
+region choices. Change the weight to 1 with column scaling. The two
+inner regions disappear. Review the remaining region or discard the draft.
+After accepting A, restore the weight to 2.25. The two orange regions
+need explicit choices. Each number is tied to a local XY interior sample.
+The area is projected. The upper surface is indicated for each region.
+The figure shows choices at the start of review.
+
+**Review trim regions** also changes an existing choice. Applying
+recompiles the draft and stores one undo step. Until then, scene and STEP
+downloads still address the accepted model. A review covers one
+`FollowTrim` under optional placement, feature or dimension wrappers.
+Other unresolved references still reject the edit. Opening a STEP file
+recovers geometry without the original editable operator history.
+
 ## Build and verify
 
 From the repository root, choose a fresh directory under the suite root.
@@ -74,9 +132,9 @@ moon run scripts/verify_native.mbtx "$run/package/bin" "$run/checks"
 ```
 
 The package includes the three executables and their digests. The verifier
-checks the checkout, compiles both demo fixtures, compares four derived
+checks the checkout, compiles both building fixtures and the Gordon crown, compares four derived
 files to an independent cold rebuild from each saved scene, and reopens
-both STEP files to verify the object counts. The two original plans produce
+all three STEP files to verify counts and the analytic crown volume. The two original plans produce
 three and four objects respectively. The workbench tests check a hole edit,
 STEP reopening, rejection without mutation, undo and redo, translation,
 localized pages, projection changes and building placement.

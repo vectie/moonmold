@@ -20,17 +20,19 @@ moon run --target native cmd/workbench
 2. 切换俯视图，试用 **撤销** 和 **重做**。保存场景可继续编辑，导出 STEP 可交换工程几何。
 3. 也可以从 **新建场景** 创建长方体或圆柱，再添加零件、调整尺寸和位置。底部可粘贴原生场景 JSON 或 STEP 文本。重建失败时保留上一次成功的模型。
 
+4. 展开 **＋ 曲面**，选择 NURBS 控制网或 Gordon 曲线网。可新建曲面场景，也可添加到当前场景。点击控制点或交点，调整局部 Z 坐标。用 **厚度** 选择闭合方式，用 **保存场景** 保留可编辑的曲线。
+
 打开已有文件或批量构建两个示例时，分别运行下面的命令。构建输出目录必须尚不存在。
 
 ```sh
-moon run --target native cmd/workbench -- serve 8080 fixtures/kernel/weighted-pad.scene.json
+moon run --target native cmd/workbench -- serve 8080 fixtures/kernel/gordon-crown.scene.json
 moon run --target native cmd/workbench -- build fixtures/habitat-a.json out-habitat
 moon run --target native cmd/workbench -- build fixtures/tower-b.json out-tower
 ```
 
 ## 切换范围
 
-当前版本暂时没有旧版的画布拖拽与拾取、完整特征树、AI 工作台、力分析、参考文件转换工具和 Node 适配器。原有工作台日志仍需旧版读取。旧版实现和相应测试保存在 [c108707](https://github.com/vectie/moonmold/tree/c108707) 的 Git 历史中。
+当前版本暂时没有旧版的画布拖拽与通用面边拾取、完整特征树、AI 工作台、力分析、参考文件转换工具和 Node 适配器。原有工作台日志仍需旧版读取。旧版实现和相应测试保存在 [c108707](https://github.com/vectie/moonmold/tree/c108707) 的 Git 历史中。
 
 原生几何、装配、配置、运动、工程图和 MoonFlow 命令仍然可用。部分内核能力还没有工作台控件。
 

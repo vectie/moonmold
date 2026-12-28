@@ -8,6 +8,8 @@ import {
   "moonbitlang/x/fs",
   "moonbitlang/x/crypto",
   "vectie/moonmold/cad/scene",
+  "vectie/moonmold/cad/brep",
+  "vectie/moonmold/cad/nurbs",
   "vectie/moonmold/cad/solid",
   "vectie/moonmold/cad/format",
 }

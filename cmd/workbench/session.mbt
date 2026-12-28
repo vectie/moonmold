@@ -1,6 +1,10 @@
 ///|
 priv struct Desk {
+  mut pending : Review?
   mut model : Model
+  mut branch : Int32
+  mut focus : (Int32, Int32)?
+  mut show : Bool
   mut selected : Int32
   mut angle : String
   mut version : Int32
@@ -12,7 +16,11 @@ priv struct Desk {
 ///|
 fn Desk::open(source : Json) -> Desk raise {
   {
+    pending: None,
     model: compile_model(source),
+    branch: 0,
+    focus: None,
+    show: true,
     selected: 0,
     angle: "iso",
     version: 0,
@@ -71,6 +79,8 @@ fn Desk::commit(d : Desk, source : Json, index : Int32) -> Unit raise {
   }
   d.redo.clear()
   d.model = next
+  d.branch = 0
+  d.focus = None
   d.selected = index
 }
 
@@ -94,13 +104,52 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
     fail("Stale revision")
   }
   let action = field("action")
+  if d.pending is Some(r) {
+    match action {
+      "cancel" => ()
+      "resolve" => d.commit(r.resolve(fields), d.selected)
+      _ => fail("Apply or discard the draft first")
+    }
+    d.pending = None
+    d.version += 1
+    return
+  }
   match action {
+    "regions" => d.pending = Some(review(d.model.source, d.selected))
+    "handles" => d.show = !d.show
+    "branch" => {
+      let k = @string.parse_int(field("branch"))
+      guard k >= 0 && k < d.model.parts[d.selected].surfaces.length() else {
+        fail("Unknown surface")
+      }
+      d.branch = k
+      d.focus = None
+    }
+    "select" | "locate" => {
+      guard d.surface() is Some(e) else { fail("Select a surface") }
+      let (m, n) = e.grid.size()
+      if action == "locate" {
+        let i = @string.parse_int(field("u"))
+        let j = @string.parse_int(field("v"))
+        guard i >= 1 && i <= m && j >= 1 && j <= n else {
+          fail("Unknown point")
+        }
+        d.focus = Some((i - 1, j - 1))
+        d.version += 1
+        return
+      }
+      let k = @string.parse_int(field("index"))
+      guard k >= 0 && k < m * n else { fail("Unknown point") }
+      d.focus = Some((k / n, k % n))
+    }
     "language" => d.zh = !d.zh
     "top" | "front" | "right" | "iso" => d.angle = action
     "pick" => {
       let i = @string.parse_int(field("index"))
       guard i >= 0 && i < d.model.parts.length() else { fail("Unknown part") }
       d.selected = i
+      d.branch = 0
+      d.focus = None
     }
     "undo" | "redo" => {
       let (prev, next) = if action == "undo" {
@@ -114,6 +163,8 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
       ignore(prev.pop())
       d.model = restored
       d.selected = i
+      d.branch = 0
+      d.focus = None
     }
     "source" => d.commit(read_source(field("text")), 0)
     "sample" => d.commit(sample(), 0)
@@ -126,17 +177,42 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
       let i = d.selected
       let (_, _, _, base) = placement(d.model.parts[i].shape)
       let mut pick = i
+      let analytic = action == "surface" || action == "newsurface"
       match action {
-        "newbox" | "newcylinder" | "box" | "cylinder" => {
-          let box = action.has_suffix("box")
-          let kind = if box { "box" } else { "cylinder" }
-          let shape : Json = if box {
-            ["Box", 60, 40, 20]
+        "newbox"
+        | "newcylinder"
+        | "box"
+        | "cylinder"
+        | "surface"
+        | "newsurface" => {
+          let kind = if analytic {
+            field("kind")
+          } else if action.has_suffix("box") {
+            "box"
           } else {
-            ["Cylinder", 30, 30, 45, 64]
+            "cylinder"
+          }
+          let shape : Json = match kind {
+            "net" | "network" =>
+              new_surface(
+                kind == "network",
+                @string.parse_int(field("u")),
+                @string.parse_int(field("v")),
+                positive("width"),
+                positive("depth"),
+                positive("height"),
+                value("rise"),
+              )
+            "box" if !analytic => ["Box", 60, 40, 20]
+            "cylinder" if !analytic => ["Cylinder", 30, 30, 45, 64]
+            _ => fail("Unknown surface")
           }
           if action.has_prefix("new") {
-            d.commit(scene_of([part(kind + "-1", "alloy", 0x528092, shape)]), 0)
+            d.commit(
+              scene_of([part(kind + "-1", "alloy", 0x528092, shape)], analytic~),
+              0,
+            )
+            d.show = true
             d.version += 1
             return
           }
@@ -154,6 +230,53 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
               moved(dx + 24, 0, 0, shape),
             ),
           )
+        }
+        "skin" => {
+          guard d.surface() is Some(e) &&
+            e.body is Some(b) &&
+            rows[i] is Object(item) else {
+            fail("Select an untrimmed surface")
+          }
+          let mode = field("mode")
+          let thickness = if mode == "pad" { b.d } else { value("thickness") }
+          let tol = if mode == "normal" { value("tolerance") } else { b.tol }
+          let obj = item.copy()
+          obj["shape"] = b.build(e.grid, mode, thickness, tol)
+          rows[i] = Json::object(obj)
+        }
+        "point" | "insert" | "elevate" => {
+          guard d.surface() is Some(e) && rows[i] is Object(item) else {
+            fail("Select a surface")
+          }
+          let (a, b) = d.selected_point(e)
+          let next = if action == "point" {
+            let q = e.grid.point(a, b)
+            let locked = e.pad && e.grid is Crossing(_, _, _, _)
+            let x = if locked { q.x } else { value("px") }
+            let y = if locked { q.y } else { value("py") }
+            let w = if e.grid is Net(_) { value("weight") } else { 1.0 }
+            e.grid.replace(
+              a,
+              b,
+              @solid.v(x, y, value("pz")),
+              w,
+              e.pad,
+              fields.get("track") == Some("u"),
+            )
+          } else {
+            guard e.grid is Net(s) else { fail("Select a control net") }
+            let axis = field("axis")
+            guard axis == "u" || axis == "v" else { fail("Select U or V") }
+            let knot = if action == "insert" {
+              Some(value("knot"))
+            } else {
+              None
+            }
+            Net(s.refine(along_u=axis == "u", knot?))
+          }
+          let obj = item.copy()
+          obj["shape"] = e.build(next)
+          rows[i] = Json::object(obj)
         }
         "delete" => {
           guard rows.length() > 1 else { fail("Keep one part") }
@@ -198,8 +321,49 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
       }
       let doc = root.copy()
       doc["objects"] = Json::array(rows)
-      d.commit(Json::object(doc), pick)
+      if analytic {
+        doc["schema"] = "vectie.moonmold.native-scene.v3"
+      }
+      let branch = d.branch
+      let old_focus = d.focus
+      let draft = Json::object(doc)
+      d.commit(draft, pick) catch {
+        err => {
+          guard action == "point" || action == "insert" || action == "elevate" else {
+            raise err
+          }
+          let candidate = review(draft, pick) catch { _ => raise err }
+          guard candidate.changed() else { raise err }
+          d.pending = Some(candidate)
+          d.version += 1
+          return
+        }
+      }
+      if action == "point" ||
+        action == "skin" ||
+        action == "apply" ||
+        action == "insert" ||
+        action == "elevate" {
+        d.branch = branch
+      }
+      if action == "point" || action == "skin" || action == "apply" {
+        d.focus = old_focus
+      }
+      if analytic {
+        d.show = true
+      }
     }
   }
   d.version += 1
+}
+
+///|
+fn Desk::selected_point(d : Desk, e : Editor) -> (Int32, Int32) {
+  let (m, n) = e.grid.size()
+  d.focus.unwrap_or((m / 2, n / 2))
+}
+
+///|
+fn Desk::surface(d : Desk) -> Editor? {
+  d.model.parts[d.selected].surfaces.get(d.branch)
 }

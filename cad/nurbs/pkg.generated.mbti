@@ -61,6 +61,7 @@ pub fn Curve::at(Self, Double) -> Jet
 pub fn Curve::elevate(Self) -> Self raise
 pub fn Curve::follow(Self, Self, Self) -> Self raise
 pub fn Curve::insert(Self, Double) -> Self raise
+pub fn Curve::move_station(Self, Array[Double], Int32, @solid.Vec) -> Self raise
 pub fn Curve::placed(Self, @solid.Frame) -> Self
 pub fn Curve::project(Self, @solid.Vec) -> Double
 pub fn Curve::spans(Self, Double, Double) -> Array[(Double, Double, Array[Pole])]
@@ -130,6 +131,7 @@ pub fn Surface::oriented(Self, Side, Bool, Bool) -> Self raise
 pub fn Surface::placed(Self, @solid.Frame) -> Self
 pub fn Surface::plane_offset(Self, Double) -> Self raise
 pub fn Surface::project(Self, @solid.Vec) -> (Double, Double)
+pub fn Surface::refine(Self, along_u~ : Bool, knot? : Double) -> Self raise
 pub fn Surface::split(Self, Double) -> (Self, Self) raise
 pub fn Surface::tangent_strip(Self, Double) -> Self raise
 pub fn Surface::transpose(Self) -> Self

@@ -81,6 +81,7 @@ pub fn Body::transform(Self, @solid.Frame) -> Self raise
 pub fn Body::trim_material(Self, Self, Array[MaterialChoice]) -> Self raise
 pub fn Body::trim_sample(Self, Int32, Double) -> TrimSample raise
 pub fn Body::trim_source(Self, String, Reference, hint? : Sheet, place? : @solid.Frame) -> TrimSource raise
+pub fn Body::trim_tracks(Self, Self) -> Array[(RegionKey, SheetRegion)] raise
 pub fn Body::validate(Self) -> Unit raise
 
 #derive(Eq)
