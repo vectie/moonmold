@@ -2,6 +2,12 @@
 
 ## Native runtime
 
+- A low control point can sit below a [valid roof](FREEFORM_TO_DELIVERY.md#check-the-roof-against-its-floor).
+  Use the upper bound of the downward projection to approve clearance.
+  The witness alone can miss a narrow penetration. Keep the same
+  test for Boolean operands or the next operation can refuse a pad
+  that the editor just accepted.
+
 - [A cusp](FREEFORM_TO_DELIVERY.md#cut-through-a-cusp) has zero
   speed at its tip. Preserve it inside one edge and obtain orientation
   from the signed equation. The control polygon can leave the UV box

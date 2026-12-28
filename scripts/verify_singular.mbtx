@@ -46,6 +46,53 @@ fn integral(g : Double, r : Double, n : Int32) -> (Double, Double) {
 }
 
 ///|
+// The lowest point is on y=±1 for these positive width factors.
+// Along either wall q=a+bx. After clearing q^4 from the height
+// derivative, only a quadratic in x remains.
+fn minimum_height(g : Double, r : Double) -> Double {
+  let a = (1.0 + r) / 2
+  let b = (r - 1) / 2
+  fn height(x : Double) {
+    let q = a + b * x
+    2.0 + (0.5 * x * x * x - 0.75 * (1 + g * x)) / (q * q * q)
+  }
+  let mut low = height(-1).min(height(1))
+  let delta = g * g * b * b - 4 * a * (1.5 * b - 0.5 * g * a)
+  if delta >= 0 {
+    for root in [delta.sqrt(), -delta.sqrt()] {
+      let x = (root - g * b) / (2 * a)
+      if x > -1 && x < 1 {
+        low = low.min(height(x))
+      }
+    }
+  }
+  low
+}
+
+///|
+// Integrate over the full pad, including material below the
+// cutting plane. The average of y² across the width is 1/3.
+fn pad_volume(g : Double, r : Double) -> Double {
+  let n = 8192
+  let mut sum = 0.0
+  for i in 0..<=n {
+    let u = i.to_double() / n.to_double()
+    let x = 2.0 * u - 1
+    let q = 1.0 + (r - 1) * u
+    let z = 2.0 + (0.5 * x * x * x - 0.25 * (1 + g * x)) / (q * q * q)
+    let weight = if i == 0 || i == n {
+      1.0
+    } else if i % 2 == 0 {
+      2.0
+    } else {
+      4.0
+    }
+    sum += weight * 80 * r * z / (q * q)
+  }
+  sum / (3 * n.to_double())
+}
+
+///|
 // Keep the saved rim picks unchanged while moving the control net.
 // Reopen both returned sheet recipes and compare to a solid cut.
 async fn main {
@@ -54,7 +101,10 @@ async fn main {
   }
   @fs.mkdir(dir)
   async fn run(cmd : String, input : String, out : String) -> Unit {
-    ignore(@process.run(bin + "/moonmold-native-cad", [cmd, input, out]))
+    guard @process.run(bin + "/moonmold-native-cad", [cmd, input, out]).exit_code ==
+      0 else {
+      fail("Failed " + cmd + " at " + input)
+    }
   }
   let pair = @json.parse(@fs.read_text("fixtures/kernel/flare.sheet-pair.json"))
   let plan = @json.parse(
@@ -82,7 +132,13 @@ async fn main {
   let cases = [0.5, 0.25, 0.0, -0.125, -0.25, -0.3, 0.75, 0.875].map(g => {
     (g, 1.0)
   })
-  for r in [0.9, 1.2, 1.5, 2] {
+  guard plan is { "scene": Object(source), .. } &&
+    source["objects"] is [panel, _] else {
+    fail("Expected panel and rail")
+  }
+  let scene = source.copy()
+  scene["objects"] = [panel]
+  for r in [0.9, 1.2, 1.5, 2, 0.8, 0.69, 0.4] {
     cases.push((0.5, r))
   }
   for index, (g, r) in cases {
@@ -109,6 +165,60 @@ async fn main {
       }
     }
     pad["net"] = Json::array(poles)
+    let file = base + ".scene.json"
+    let solid = base + "-solid"
+    @fs.write_text(file, Json::object(scene).stringify())
+    let low = minimum_height(g, r)
+    guard (low < 0) == (r == 0.69 || r == 0.4) else {
+      fail("Unexpected clearance for " + file)
+    }
+    if low < 0 {
+      // At r=.69 all four corners clear the floor. The near
+      // edge is already below it at x=.75. At .4 a corner fails.
+      let refusal = @process.run(
+        bin + "/moonmold-native-cad",
+        ["exchange", file, solid],
+        stdout=Collect,
+        stderr=DuplicateStdout,
+        accepted_exit_code=_ => true,
+      )
+      guard refusal.exit_code != 0 &&
+        refusal.stdout_text().contains("Roof meets or crosses the datum") &&
+        !@fs.exists(solid + "/model.step") else {
+        fail("Expected datum refusal at " + file)
+      }
+      @fs.write_text(
+        base + ".refused.txt",
+        "Minimum height " + low.to_string() + " mm\n" + refusal.stdout_text(),
+      )
+      continue
+    }
+    run("exchange", file, solid)
+    run("import-step", solid + "/model.step", base + "-read")
+    let volume = pad_volume(g, r)
+    guard @json.parse(@fs.read_text(solid + "/exchange.json"))
+      is { "objects": [{ "volume_mm3": Number(native, ..), .. }], .. } &&
+      @json.parse(@fs.read_text(base + "-read/scene-manifest.json"))
+      is {
+        "objects": [
+          {
+            "volume_mm3": Number(reopened, ..),
+            "geometry": { "faces": 6, "edges": 12, .. },
+            "topology": {
+              "boundary_edges": 0,
+              "nonmanifold_edges": 0,
+              "orientation_errors": 0,
+              ..
+            },
+            ..
+          },
+        ],
+        ..
+      } &&
+      (native - volume).abs() < 1.0e-7 &&
+      (reopened - volume).abs() < 1.0e-7 else {
+      fail("STEP volume or topology mismatch at " + base)
+    }
     @fs.write_text(base + ".sheet-pair.json", pair.stringify())
     @fs.write_text(base + ".drawings.json", plan.stringify())
     run("sheet-divide", base + ".sheet-pair.json", base + ".json")
@@ -173,6 +283,10 @@ async fn main {
     let report : Json = {
       "coefficient": g,
       "weight_ratio": r,
+      "minimum_mm": low,
+      "volume_mm3": native,
+      "reopened_mm3": reopened,
+      "volume_integral_mm3": volume,
       "flat_mm2": plane_area,
       "roof_mm2": top_area,
       "section_mm2": area,

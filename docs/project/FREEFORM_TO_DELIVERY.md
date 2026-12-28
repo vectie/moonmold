@@ -365,7 +365,7 @@ stated geometry and operation.
 
 | Passing case | Remaining limit |
 | --- | --- |
-| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
+| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle) and recover by editing a guide. | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
@@ -5713,16 +5713,14 @@ the roof. The matching piece of the roof has a different surface area.
 | −0.3 | 15.131026 | 14.773282 | 14.773282 |
 | 0.875 | 10.575196 | 10.303932 | 10.303932 |
 
-Four additional revisions keep g = 0.5 and change the column
-weights to (1, r, r², r³) with r = 0.9, 1.2, 1.5 and 2.
+Five additional solids keep g = 0.5 and change the column
+weights to (1, r, r², r³) with r = 0.8, 0.9, 1.2, 1.5 and 2.
 With q = 1 + (r−1)u the physical X becomes 10ru/q and the height
 above 2 mm is divided by q³. Account for both derivatives. At
 r = 2 the curved sheet covers 6.627294 mm² and the flat piece and
-solid cut each cover 6.621438 mm². All 24 saved regions across
-the twelve revisions reopened within the same error bound.
-Exploratory r = 0.4 and 0.8 gave valid open sheets but failed the
-pad's positive control-height condition. They are outside this
-solid comparison.
+solid cut each cover 6.621438 mm². All 26 saved regions across
+the thirteen revisions reopened. Maximum difference from independent
+area integration across the expanded set was below 1.5 × 10⁻⁹ mm².
 
 In the packaged workbench, changing g from 0.5 to −0.3 preserved
 both picks and their downloaded recipes. Undo restored the source
@@ -5737,6 +5735,39 @@ keeps the rail miss. The applied download stays at 0.5 mm. Raising
 the cut to 2.1 mm restores both boundary sections (panel 6.181 mm²).
 General mixtures of distinct repeated factors, cusps outside the
 verified cubic form and singular seams on unrelated charts remain open.
+
+### Check the roof against its floor
+
+1. **Reproduce the lost edit.** At r = 0.8 the lowest height in
+   the control net is −0.1484375 mm. The roof itself clears the
+   datum by 0.527906 mm. In this family the minimum is on y = ±1.
+   Multiplying the height derivative by q⁴ leaves a quadratic.
+   The [independent check](../../scripts/verify_singular.mbtx)
+   evaluates its interior roots and both endpoints.
+2. **Bound the complete surface.** Keep the quick positive hull
+   test. If that fails, [subdivide the rational support](../../cad/nurbs/bounds.mbt)
+   in the direction of greatest height variation. A low sample rules
+   out a pad. Acceptance requires a lower bound above the modelling
+   tolerance. Unresolved clearance remains a refusal. Construction
+   and subsequent graph Booleans use the same decision. A
+   [dish test](../../cad/brep/datum_clearance_wbtest.mbt) checks the
+   volume, a common solid, an interior minimum and inserted knots.
+3. **Move the plane.** Open the generated plan
+   `singular/12.drawings.json`. The panel fills 80 mm² at 0.5 mm.
+   Two sides recede at 0.6 mm, leaving 79.739661 mm². At 2 mm the
+   section has a tip and covers 13.097857 mm². Undo restored the
+   previous downloads byte for byte. The case r = 0.69 clears all
+   four corners yet reaches −0.121120 mm between them. At r = 0.4
+   a corner reaches −7.765625 mm. Both failed before STEP output.
+4. **Reopen the solids.** All 13 positive cases reopened with six
+   faces, twelve edges and no topology errors. Integrate height over
+   the footprint using the average of y² across the width and 8192
+   Simpson intervals in u. At r = 0.8 native volume, STEP readback
+   and the integral all give 134.934896 mm³. Open CASCADE 7.9.3
+   read one valid solid per file. Sampling 4097 stations on each
+   oriented edge found a maximum gap below 1.8 × 10⁻¹⁴ mm. Its
+   Gauss–Kronrod volumes at requested tolerance 10⁻¹² differed from
+   the independent integrals by less than 6.3 × 10⁻¹³ mm³ on this set.
 
 ### First contact inside a hollow handle
 

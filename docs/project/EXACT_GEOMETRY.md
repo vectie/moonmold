@@ -104,8 +104,9 @@ middle row weight, preserving that weight across the row. Compile with
 `moon run --target native --release cmd/native_cad -- exchange fixtures/kernel/weighted-pad.scene.json .tmp/pad`.
 The `SplinePad` form in native scene v3 uses a normalized, clamped
 tensor surface. A roof over an ordered XY grid closes against Z = 0.
-Positive separable weights and positive heights keep the roof above
-the datum. The editable net stays in the scene. Workbench display
+Weights must be positive and separable. When the control hull reaches
+the datum, [check clearance by subdivision](FREEFORM_TO_DELIVERY.md#check-the-roof-against-its-floor)
+before closing the solid. The editable net stays in the scene. Workbench display
 triangles carry no control-point identity.
 
 - `cad/nurbs` evaluates rational basis functions through second order.

@@ -116,12 +116,25 @@ fn graph_grid(s : @nurbs.Surface) -> Unit raise {
 }
 
 ///|
+// The original control hull usually clears the floor. When it
+// straddles the datum, bound the actual surface by knot subdivision.
+// A sample can disprove clearance but cannot establish it.
+fn check_roof_clearance(s : @nurbs.Surface) -> Unit raise {
+  if s.net.all(row => row.all(p => p.point.z > EPS)) {
+    return
+  }
+  let (witness, upper) = s.maximum(v(0, 0, -1))
+  guard witness < -EPS else { fail("Roof meets or crosses the datum") }
+  guard upper < -EPS else {
+    fail("Cannot certify roof clearance above the datum")
+  }
+}
+
+///|
 /// Close a spline roof to the XY datum.
 pub fn spline_pad(id : String, s : @nurbs.Surface) -> Part raise {
   graph_grid(s)
-  guard s.net.all(row => row.all(p => p.point.z > EPS)) else {
-    fail("Roof crosses datum")
-  }
+  check_roof_clearance(s)
   let wire = spline_wire(s)
   let floor = wire.map(c => {
     let p = c.at(0)

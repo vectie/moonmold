@@ -76,9 +76,7 @@ fn Body::roof(b : Body, template : @nurbs.Surface) -> Roof raise {
       }
     }
   }
-  guard s.net.all(row => row.all(p => p.point.z > EPS)) else {
-    fail("Expected positive graph heights")
-  }
+  check_roof_clearance(s)
   { net: s, flat: net is None, owners, base, sides, }
 }
 

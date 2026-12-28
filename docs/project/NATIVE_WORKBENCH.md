@@ -715,8 +715,12 @@ nearby cuts independently of the kernel and checks 24 pointed sections.
 
 The [singular seam check](../../scripts/verify_singular.mbtx)
 varies the width and column weights of a cusp while keeping both
-region keys. It reopens 24 selected sheets, compares each flat region with the
+region keys. It reopens 26 selected sheets, compares each flat region with the
 corresponding solid cut and integrates both physical surface areas.
+It also checks thirteen STEP round trips and two refusals. Open
+`singular/12.drawings.json` to [move a cut through the weighted roof](FREEFORM_TO_DELIVERY.md#check-the-roof-against-its-floor).
+At 0.5 mm the full rectangle remains. At 0.6 mm two small
+indentations appear on opposite sides. At 2 mm a cusp remains.
 
 The package includes the three executables and their digests. The verifier
 checks the checkout, compiles both building fixtures, the Gordon crown,

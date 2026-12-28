@@ -84,7 +84,16 @@ test "spline pad preserves placement and rejects ambiguous controls" {
   ).properties()
   assert_true(a.centroid_mm.add(offset).sub(b.centroid_mm).length() < 1.0e-8)
   assert_true((a.volume_mm3 - b.volume_mm3).abs() < 1.0e-8)
-  for bad in [roof(-3, 1), roof(4, 0.8)] {
+  // The centre basis reaches only 1/4, so a pole at -1 mm leaves
+  // 1.25 mm of material. At h = -8 the surface touches the floor.
+  let dip = roof(-3, 1)
+  let volume = 80.0 * (2 - 3.0 / 9)
+  let valid = boundary_for(dip)
+  assert_true((valid.properties().volume_mm3 - volume).abs() < 1.0e-8)
+  let reopened = decode_scene(import_step(exported([dip])).stringify())
+  let restored = boundary_for(reopened.objects[0].shape)
+  assert_true((restored.properties().volume_mm3 - volume).abs() < 1.0e-8)
+  for bad in [roof(-8, 1), roof(-9, 1), roof(4, 0.8)] {
     guard bad is Feature(_, SplinePad(net)) else { fail("Expected spline") }
     let row = net.net[1]
     if row[1].point.z > 0 {
