@@ -6,6 +6,7 @@
 fn equivalent_weights(
   a : Array[Array[@nurbs.Pole]],
   b : Array[Array[@nurbs.Pole]],
+  tolerance~ : Double = EPS,
 ) -> Bool {
   if a.length() != b.length() || a[0].length() != b[0].length() {
     return false
@@ -23,8 +24,9 @@ fn equivalent_weights(
     for j, p in ps {
       let q = b[i][j]
       if !(factor > 0 && factor.is_finite()) ||
-        p.point.sub(q.point).length() > EPS ||
-        (p.weight - factor * q.weight).abs() > 1.0e-10 * p.weight {
+        p.point.sub(q.point).length() > tolerance ||
+        (p.weight - factor * q.weight).abs() >
+        (tolerance * 0.001).min(1.0e-10) * p.weight {
         return false
       }
       factor *= v
@@ -61,8 +63,12 @@ fn equivalent_path(a : @nurbs.Curve, b : @nurbs.Curve) -> Bool raise {
 }
 
 ///|
-fn equivalent_patch(a : @nurbs.Surface, b : @nurbs.Surface) -> Bool raise {
-  if same_support(Spline(a), Spline(b)) {
+fn equivalent_patch(
+  a : @nurbs.Surface,
+  b : @nurbs.Surface,
+  tolerance~ : Double = EPS,
+) -> Bool raise {
+  if tolerance == EPS && same_support(Spline(a), Spline(b)) {
     return true
   }
   if a.u.degree == b.u.degree && a.v.degree == b.v.degree {
@@ -79,7 +85,7 @@ fn equivalent_patch(a : @nurbs.Surface, b : @nurbs.Surface) -> Bool raise {
         for j in 1..<vs.length() {
           let l = a.trim(us[i - 1], us[i], vs[j - 1], vs[j])
           let r = b.trim(xs[i - 1], xs[i], ys[j - 1], ys[j])
-          if !equivalent_weights(l.net, r.net) {
+          if !equivalent_weights(l.net, r.net, tolerance~) {
             same = false
             break
           }
@@ -91,7 +97,8 @@ fn equivalent_patch(a : @nurbs.Surface, b : @nurbs.Surface) -> Bool raise {
     }
   }
   let (l, r) = a.aligned(b)
-  if same_support(Spline(l), Spline(r)) || fitted_patch(l, r) {
+  if (tolerance == EPS && same_support(Spline(l), Spline(r))) ||
+    fitted_patch(l, r, tolerance~) {
     return true
   }
   // Start with the smaller substitution. A map may be polynomial
@@ -101,7 +108,7 @@ fn equivalent_patch(a : @nurbs.Surface, b : @nurbs.Surface) -> Bool raise {
   } else {
     (a, b)
   }
-  (transferred_patch(x, y) catch { _ => false }) ||
-  (transferred_patch(y, x) catch { _ => false }) ||
-  (common_chart_fit(x, y) catch { _ => false })
+  (transferred_patch(x, y, tolerance) catch { _ => false }) ||
+  (transferred_patch(y, x, tolerance) catch { _ => false }) ||
+  (common_chart_fit(x, y, tolerance) catch { _ => false })
 }

@@ -66,6 +66,7 @@ async fn serve(d : Desk, port : String) -> Unit {
       (Get, path) if path == "/pair.json" ||
         path == "/a.sheets.json" ||
         path == "/b.sheets.json" ||
+        path == "/shared.sheet.json" ||
         path == "/a.sheet.json" ||
         path == "/b.sheet.json" => {
         guard d.study is Some(s) else {
@@ -74,6 +75,12 @@ async fn serve(d : Desk, port : String) -> Unit {
         }
         let value = if path == "/pair.json" {
           Json(s.source)
+        } else if path == "/shared.sheet.json" {
+          guard s.source.shared(s.division) is Some(patch) else {
+            send(404, "text/plain", b"No single open shared region")
+            return
+          }
+          Json(patch)
         } else {
           let second = path.has_prefix("/b.")
           let recipes = s.selection(second).recipes

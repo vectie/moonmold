@@ -616,4 +616,42 @@ async fn main {
     }
     println(name + " passed")
   }
+  // Equal parameter boxes on differently weighted sheets overlap in a
+  // 4/7 by 4/7 corner. Rebuild the recipe in a second process.
+  let retimed = dir + "/retimed.json"
+  run("moonmold-native-cad", [
+    "sheet-divide", "fixtures/kernel/retimed.sheet-pair.json", retimed,
+  ])
+  guard @json.parse(@fs.read_text(retimed))
+    is {
+      "shared": recipe,
+      "division": {
+        "overlaps": [{ "area_mm2": Number(measured, ..), "loops": [_, _], .. }],
+        "seams": [],
+        ..
+      },
+      ..
+    } else {
+    fail("Missing shared sheet")
+  }
+  let expected = 400.0 - 16 - (625.0 - 16) / 49
+  let linked = dir + "/shared.sheet.json"
+  @fs.write_text(linked, recipe.stringify())
+  let rebuilt = dir + "/shared.face.json"
+  run("moonmold-native-cad", ["sheet-face", linked, rebuilt])
+  guard @json.parse(@fs.read_text(rebuilt))
+    is {
+      "face": {
+        "area_mm2": Number(replayed, ..),
+        "loops": [_, { "edges": Array(edges), .. }],
+        ..
+      },
+      ..
+    } &&
+    edges.length() == 8 &&
+    (measured - expected).abs() < 1.0e-6 &&
+    (replayed - expected).abs() < 1.0e-6 else {
+    fail("Invalid common area or opening after rebuilding both parents")
+  }
+  println("shared sheet passed")
 }

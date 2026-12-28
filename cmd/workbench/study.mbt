@@ -144,7 +144,11 @@ fn Model::open_pair(m : Model, a : Int32, b : Int32) -> @scene.SheetPlan raise {
 // surface must not reset its limits or stack a second trim on it.
 fn sheet_extent(sheet : @brep.Sheet) -> (@brep.Sheet, Array[Double])? {
   match sheet {
-    Bound(_, _) | Restore(_, _) | Divide(_, _, _, _) | Keep(_, _, _, _) => None
+    Bound(_, _)
+    | Restore(_, _)
+    | Divide(_, _, _, _)
+    | Keep(_, _, _, _)
+    | Shared(_, _, _) => None
     Shift(s, d) => sheet_extent(s).map(pair => (Shift(pair.0, d), pair.1))
     Trim(s, u0, u1, v0, v1) => Some((s, [u0, u1, v0, v1]))
     _ => Some((sheet, [0, 1, 0, 1]))
@@ -208,7 +212,11 @@ fn Desk::study_edit(
     | "solid"
     | "adjust" => {
       let sheet = field("sheet")
-      guard sheet == "a" || sheet == "b" else { fail("Select a sheet") }
+      guard sheet == "a" ||
+        sheet == "b" ||
+        (action == "solid" && sheet == "shared") else {
+        fail("Select a sheet")
+      }
       let second = sheet == "b"
       let recipe = if second { pair.second } else { pair.first }
       match action {
@@ -329,7 +337,14 @@ fn Desk::study_edit(
           })
         }
         "solid" => {
-          let choices = s.selection(second).recipes
+          let choices = if sheet == "shared" {
+            guard pair.shared(s.division) is Some(patch) else {
+              fail("Select one shared region")
+            }
+            [patch]
+          } else {
+            s.selection(second).recipes
+          }
           guard !choices.is_empty() else { fail("Select sheet regions again") }
           let distance = number("distance")
           let tol = number("tol")

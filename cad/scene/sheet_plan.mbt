@@ -103,6 +103,14 @@ pub fn SheetPlan::selection(
 }
 
 ///|
+pub fn SheetPlan::shared(
+  p : SheetPlan,
+  split : @brep.SheetDivision,
+) -> @brep.Sheet? {
+  split.shared_holes().map(holes => Shared(p.first, p.second, holes))
+}
+
+///|
 pub fn SheetPlan::sheet_set(p : SheetPlan, second : Bool) -> Json {
   { "schema": "moonmold.sheet-set.v1", "pair": Json(p), "second": second }
 }

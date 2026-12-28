@@ -42,6 +42,8 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    to see a shared curve divide only one of the two surfaces.
    [Inspect surface contact](docs/project/NATIVE_WORKBENCH.md#inspect-surface-contact)
    at an isolated point, along a curved line or over a common area.
+   [Save and thicken the shared sheet](docs/project/NATIVE_WORKBENCH.md#use-the-shared-sheet)
+   even when the two surfaces use different parameter speeds.
    For a full turn, [cut a sleeve](docs/project/NATIVE_WORKBENCH.md#cut-a-closed-sleeve)
    lengthwise or keep a continuous band below an inclined plane.
    Add a named window across the seam, cut the retained band again

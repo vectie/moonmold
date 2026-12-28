@@ -194,6 +194,38 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
       "</button>",
     )
   }
+  fn thicken(key : String, n : Int32) {
+    put(
+      "<details><summary>" +
+      (if key == "shared" {
+        l("Thicken shared sheet", "加厚重合曲面")
+      } else {
+        l("Thicken in a new scene", "加厚并新建场景")
+      }) +
+      "</summary>",
+    )
+    form(key)
+    put(
+      "<label>" +
+      l("Normal", "法向厚度") +
+      "<input type=number required name=distance step=any value=0.25></label><label>" +
+      l("Fit", "拟合公差") +
+      "<input type=number required name=tol step=any value=0.001></label>",
+    )
+    button(
+      "solid",
+      if n == 1 {
+        l("Create solid", "创建实体")
+      } else {
+        l(
+          "Create " + n.to_string() + " solids",
+          "创建 " + n.to_string() + " 个实体",
+        )
+      },
+      "class=primary",
+    )
+    put("</form></details>")
+  }
   fn shift() {
     put("<div class=shift>")
     for (k, title) in [("dx", "ΔX"), ("dy", "ΔY"), ("dz", "ΔZ")] {
@@ -457,32 +489,7 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
         button("recut", l("Cut \{name} again", "再次切割 \{name}"), "")
         put("</form></details>")
       }
-      put(
-        "<details><summary>" +
-        l("Thicken in a new scene", "加厚并新建场景") +
-        "</summary>",
-      )
-      form(key)
-      put(
-        "<label>" +
-        l("Normal", "法向厚度") +
-        "<input type=number required name=distance step=any value=0.25></label><label>" +
-        l("Fit", "拟合公差") +
-        "<input type=number required name=tol step=any value=0.001></label>",
-      )
-      button(
-        "solid",
-        if n == 1 {
-          l("Create solid", "创建实体")
-        } else {
-          l(
-            "Create " + n.to_string() + " solids",
-            "创建 " + n.to_string() + " 个实体",
-          )
-        },
-        "class=primary",
-      )
-      put("</form></details>")
+      thicken(key, n)
     } else if lost > 0 {
       put(
         "<p class=lost>" +
@@ -658,7 +665,17 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
           "</span>",
         )
       }
-      put("</p></section>")
+      put("</p>")
+      if s.division.shared_holes() is Some(_) {
+        put(
+          "<div class=shared><a download href=/shared.sheet.json>" +
+          l("Save shared sheet", "保存重合曲面") +
+          "</a>",
+        )
+        thicken("shared", 1)
+        put("</div>")
+      }
+      put("</section>")
     }
   }
   put(
@@ -683,6 +700,7 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
 let study_style : String =
   #|.study main{grid-template-columns:270px minmax(0,1fr) 270px}.study h1{border-left:4px solid var(--accent);padding-left:9px}.study .a{--accent:#8cd6c3}.study .b{--accent:#99c6f6}.chart{position:relative;aspect-ratio:1;margin:16px 4px 12px;color:var(--accent);background:#0e1822}.chart svg{width:100%;height:100%;overflow:hidden}.chart button{position:absolute;transform:translate(-50%,-50%);padding:0;border-radius:50%;background:#dae7ef;color:#10202f;width:29px;height:29px;margin:0;border-color:#132430;font-weight:600}.chart button[aria-pressed=true]{color:#fff;background:#0c2636;border:2px solid white}.study article a{display:block;margin:12px 0;color:var(--accent);text-align:center}.area{margin:4px 0;text-align:left}.study .area[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}.study details{border-top:1px solid var(--line);margin-top:6px}.study .view svg{width:100%;max-height:calc(100dvh - 220px)}.shift{display:flex;gap:6px}.shift label{display:block;min-width:0}.shift input{width:100%;margin-top:6px;padding:7px}.lost{color:#ffcc93}.study section p{padding:0 16px;justify-content:start;gap:10px}.study i{display:inline-block;background:#e1803c;width:24px;height:3px}
   #|.study .meetings{flex-wrap:wrap;line-height:1.45}.meetings span{display:flex;align-items:center;gap:8px}.meetings .point{width:10px;height:10px;border-radius:50%;background:#88deeb}.meetings .tangent{background:none;border-top:3px dashed #88deeb}.meetings .patch{height:12px;background:#488490;border:1px solid #88deeb}
+  #|.study .shared{padding:4px 16px 10px;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 18px}.study .shared details{margin:0;border:0}.shared form{padding:0}.shared input{width:82px}.shared details[open]{flex-basis:100%}.shared summary{padding:6px 0}.shared a{color:var(--a)}.study .view{min-height:0}.study .view svg{height:100%;min-height:0}
   #|.study .imprint{display:block;color:#ffbf88;line-height:1.45;margin-bottom:10px}
   #|.fill-hole{overflow-wrap:anywhere;white-space:normal;height:auto}.recut p{display:block;line-height:1.45}.recut textarea{display:block;width:100%;height:92px;margin-top:5px}.recut label:has(textarea){display:block}.recut details summary{font-weight:400}
   #|.pick{display:flex;gap:6px;margin-top:5px}.pick button{flex:1;margin:0}.study .total{color:var(--accent);flex-wrap:wrap;gap:4px;font-variant-numeric:tabular-nums}.study .lost{line-height:1.5}

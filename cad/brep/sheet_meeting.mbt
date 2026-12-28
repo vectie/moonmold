@@ -23,6 +23,7 @@ fn SheetFace::common_patch(
   patch : SheetFace,
 ) -> SheetOverlap raise {
   {
+    face: patch,
     area_mm2: patch.area_mm2,
     loops: patch.wires.map(w => w.map(c => a.shared_edge(b, c))),
   }
@@ -54,6 +55,24 @@ fn aligned_patch(a : @nurbs.Surface, b : @nurbs.Surface) -> Bool raise {
 }
 
 ///|
+// A trim overlay needs stronger evidence than entity recovery from
+// a fitted STEP file. A nearby skin must still be allowed to cross.
+// Check corners cheaply before attempting whole-cell substitutions.
+fn recharted_patch(a : @nurbs.Surface, b : @nurbs.Surface) -> Bool {
+  let tol = 1.0e-11
+  for u in [0.0, 1] {
+    for t in [0.0, 1] {
+      if a.at(u, t).point.sub(b.at(u, t).point).length() > tol {
+        return false
+      }
+    }
+  }
+  equivalent_patch(a, b, tolerance=tol) catch {
+    _ => false
+  }
+}
+
+///|
 fn SheetFace::overlap_support(
   a : SheetFace,
   b : SheetFace,
@@ -72,12 +91,16 @@ fn SheetFace::overlap_support(
         V0 => (if flip { 1.0 } else { 0.0 }, 0.0)
         V1 => (if flip { 1.0 } else { 0.0 }, 1.0)
       }
-      if near(origin, t.at(i, j).point) &&
-        aligned_patch(s, t.oriented(side, true, flip)) {
+      guard near(origin, t.at(i, j).point) else { continue }
+      let other = t.oriented(side, true, flip)
+      let aligned = aligned_patch(s, other)
+      if aligned || recharted_patch(s, other) {
         if natural_a || natural_b {
           hit.patches.push(a.common_patch(b, if natural_a { b } else { a }))
-        } else {
+        } else if aligned {
           hit.patches.append(a.overlap_regions(b, s))
+        } else {
+          hit.patches.append(a.overlap_regions(b, s, transfer=other))
         }
         return true
       }

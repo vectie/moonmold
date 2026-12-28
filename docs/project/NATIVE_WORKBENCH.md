@@ -185,6 +185,26 @@ Each sheet retains 396 mm². Save the pair to keep both definitions.
 The [construction record](FREEFORM_TO_DELIVERY.md#distinguish-contact-from-a-cut)
 lists the covered surface types and the current limits.
 
+### Use the shared sheet
+
+Open [two differently weighted sheets](../../fixtures/kernel/retimed.sheet-pair.json).
+Both openings span 0.4–0.6 on each axis of their own diagram. Switch
+to **Top** to see where the openings really lie. They meet at one corner
+and leave 371.571 mm² of common material.
+
+1. Choose **Save shared sheet** below the centre view. The saved recipe
+   contains both sources. The A and B selections stay independent.
+2. Move B by 2 mm along X. The holes separate. The area changes to
+   331.245 mm². Save the pair to return to this editing state.
+3. Choose **Thicken shared sheet**, set the normal distance to 1 mm
+   and the fit to 0.001 mm. Create the solid in a new scene. Its
+   volume is 331.245 mm³. Save the scene or export STEP.
+
+Shared output requires a single connected patch on two open charts.
+If an edit changes the hole count, open the edited pair, review the
+new area and save a fresh recipe. A point or a curve has no area to
+thicken. For the wire format see [sheet division](../NATIVE_SCENE.md).
+
 ### Select multiple regions
 
 Open [the strips example](../../fixtures/kernel/strips.sheet-pair.json).

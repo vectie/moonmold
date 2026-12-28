@@ -94,6 +94,7 @@ pub(all) struct SheetPlan {
   keep_second : Array[@brep.SheetPieceKey]
 }
 pub fn SheetPlan::selection(Self, @brep.SheetDivision, Bool) -> SheetSelection raise
+pub fn SheetPlan::shared(Self, @brep.SheetDivision) -> @brep.Sheet?
 pub fn SheetPlan::sheet_set(Self, Bool) -> @json.Json
 pub impl @json.ToJson for SheetPlan
 

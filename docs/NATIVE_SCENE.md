@@ -85,6 +85,15 @@ are exported by `sheet-face`. Overlap area is reported separately and
 does not reduce either input's area. A disjoint pair still fails to
 divide. See [scope and checks](project/FREEFORM_TO_DELIVERY.md#distinguish-contact-from-a-cut).
 
+- The v2 report includes a top-level `shared` recipe only for a single
+  connected overlap between two nonperiodic charts. Its form is
+  `["Shared", first, second, holes]`. Both sources are complete sheet
+  recipes. The nonnegative integer counts interior loops. Rebuilding
+  the recipe recomputes the intersection and rejects a changed hole
+  count, independent islands or a lost patch. This selects all common
+  material, independently of `keep_first` and `keep_second`. Use it
+  with `sheet-face` or `SheetSkin`. The native workbench serves it at
+  `/shared.sheet.json` when available. See the [worked example](project/NATIVE_WORKBENCH.md#use-the-shared-sheet).
 - `["Keep", first, second, use_second, keys]` requires exactly one
   edge-connected component. It can drive a `SheetSkin`. A single region
   continues to use `Divide`.

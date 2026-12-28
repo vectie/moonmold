@@ -30,10 +30,27 @@ pub struct SheetPiece {
 }
 
 ///|
-#derive(ToJson)
 pub struct SheetOverlap {
   area_mm2 : Double
   loops : Array[Array[SheetSeam]]
+  priv face : SheetFace
+}
+
+///|
+// The compiled chart stays local. A saved sheet rebuilds both parents.
+pub impl ToJson for SheetOverlap with fn to_json(p) {
+  { "area_mm2": p.area_mm2, "loops": p.loops }
+}
+
+///|
+/// A unique open patch can be replayed without guessing an island or
+/// choosing a periodic tile. Record the number of interior boundaries.
+pub fn SheetDivision::shared_holes(d : SheetDivision) -> Int32? {
+  if d.axis(false) == 0 && d.axis(true) == 0 && d.overlaps is [p] {
+    Some(p.loops.length() - 1)
+  } else {
+    None
+  }
 }
 
 ///|
@@ -220,7 +237,7 @@ pub fn Sheet::divide(first : Sheet, second : Sheet) -> SheetDivision raise {
       tangencies.append(hit.lines.map(lift))
       for h in hit.patches {
         overlaps.push(SheetOverlap::{
-          area_mm2: h.area_mm2,
+          ..h,
           loops: h.loops.map(w => w.map(lift)),
         })
       }
@@ -271,6 +288,10 @@ fn SheetFace::intersection(
     (roof_overlap(a.support, b.support) catch { _ => None }) is Some((x, y)) {
     if aligned_patch(x.net, y.net) {
       hit.patches.append(a.overlap_regions(b, x.net))
+      return []
+    }
+    if recharted_patch(x.net, y.net) {
+      hit.patches.append(a.overlap_regions(b, x.net, transfer=y.net))
       return []
     }
     shared_chart(x.net, y.net, v(0, 0, 1))

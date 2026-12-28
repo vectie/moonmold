@@ -336,7 +336,11 @@ fn chart_continuation(
 ///|
 // Independently curved grids need not admit a low-degree substitution
 // into each other. Prove both maps onto the same complete support.
-fn common_chart_fit(a : @nurbs.Surface, b : @nurbs.Surface) -> Bool raise {
+fn common_chart_fit(
+  a : @nurbs.Surface,
+  b : @nurbs.Surface,
+  tolerance : Double,
+) -> Bool raise {
   let d = @nurbs.bezier(1)
   let corners = @nurbs.surface(
     d,
@@ -344,7 +348,8 @@ fn common_chart_fit(a : @nurbs.Surface, b : @nurbs.Surface) -> Bool raise {
     [0.0, 1].map(u => [0.0, 1].map(t => { point: a.at(u, t).point, weight: 1, })),
   )
   fn fits(c : @nurbs.Surface) {
-    transferred_cell(a, c, EPS / 2) && transferred_cell(b, c, EPS / 2)
+    transferred_cell(a, c, tolerance / 2) &&
+    transferred_cell(b, c, tolerance / 2)
   }
   if fits(corners) {
     return true
@@ -390,14 +395,19 @@ fn chart_stations(a : @nurbs.Surface, b : @nurbs.Surface) -> Array[Double]? {
 }
 
 ///|
-fn transferred_patch(a : @nurbs.Surface, b : @nurbs.Surface) -> Bool raise {
+fn transferred_patch(
+  a : @nurbs.Surface,
+  b : @nurbs.Surface,
+  tolerance : Double,
+) -> Bool raise {
   if b.net.length() == b.u.degree + 1 && b.net[0].length() == b.v.degree + 1 {
-    return transferred_cell(a, b, EPS)
+    return transferred_cell(a, b, tolerance)
   }
   let continued = try {
     let c = chart_continuation(chart_continuation(b).transpose()).transpose()
     let (l, r) = b.aligned(c)
-    fitted_patch(l, r, tolerance=EPS / 4) && transferred_cell(a, c, EPS * 0.75)
+    fitted_patch(l, r, tolerance=tolerance / 4) &&
+    transferred_cell(a, c, tolerance * 0.75)
   } catch {
     _ => false
   }
@@ -415,7 +425,8 @@ fn transferred_patch(a : @nurbs.Surface, b : @nurbs.Surface) -> Bool raise {
       let left = a.trim(us[i - 1], us[i], vs[j - 1], vs[j])
       let right = b.trim(xs[i - 1], xs[i], ys[j - 1], ys[j])
       let (l, r) = left.aligned(right)
-      guard fitted_patch(l, r) || transferred_cell(left, right, EPS) else {
+      guard fitted_patch(l, r, tolerance~) ||
+        transferred_cell(left, right, tolerance) else {
         return false
       }
     }

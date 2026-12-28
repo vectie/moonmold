@@ -176,6 +176,19 @@ fn Sheet::sheet_input(
 ) -> (@nurbs.Surface, Array[SheetLoop]) raise {
   let loops : Array[SheetLoop] = []
   let names = []
+  fn adopt(
+    support : @nurbs.Surface,
+    active : Array[SheetLoop],
+  ) -> @nurbs.Surface {
+    for w in active {
+      if w.name == "" {
+        continue
+      }
+      names.push(w.name)
+      loops.push(w)
+    }
+    support
+  }
   fn resolve(sheet : Sheet) -> @nurbs.Surface raise {
     match sheet {
       Divide(first, second, use_second, key) =>
@@ -187,14 +200,15 @@ fn Sheet::sheet_input(
         }
         let chart = if use_second { division.right } else { division.left }
         let (support, active) = chart.original.localize(piece.loops)
-        for w in active {
-          if w.name == "" {
-            continue
-          }
-          names.push(w.name)
-          loops.push(w)
+        adopt(support, active)
+      }
+      Shared(first, second, holes) => {
+        let division = first.divide(second)
+        guard division.shared_holes() == Some(holes) else {
+          fail("Review the shared region and its openings")
         }
-        support
+        let patch = division.overlaps[0].face
+        adopt(patch.support, patch.loops)
       }
       Bound(base, added) => {
         let s = resolve(base)

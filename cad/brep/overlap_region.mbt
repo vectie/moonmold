@@ -59,6 +59,40 @@ fn overlap_uv(c : Curve) -> @nurbs.Curve raise {
 }
 
 ///|
+// Clip in the source chart first. The outside part of a trim may
+// have no preimage at all on the other sheet. Map only the retained
+// curves via their spatial images, checking each complete lift.
+fn transferred_bounds(
+  face : SheetFace,
+  source : @nurbs.Surface,
+  target : @nurbs.Surface,
+) -> Array[Side] raise {
+  let box = natural_perimeter().edges.map(c => Side::{
+    curve: Line(c.at(0).point, c.at(1).point),
+    sources: [],
+  })
+  if face.loops is [{ name: "", .. }] {
+    return box
+  }
+  let bounded = section_boolean(face.contact_bounds(source), box, Common)
+  bounded.map(edge => {
+    let path = overlap_uv(edge.curve)
+    let space = Curve::Rational(lift_trim(source, path), 0, 1)
+    guard space.exchange_pcurve(target) is Some(uv) else {
+      fail("Cannot verify a trim in the common chart")
+    }
+    // Normalize a straight image before overlay. Coincident edges may
+    // traverse the same interval at unrelated rational speeds.
+    let curve = if uv.poles.length() == 2 {
+      Curve::Line(uv.at(0).point, uv.at(1).point)
+    } else {
+      Rational(uv, 0, 1)
+    }
+    { ..edge, curve, }
+  })
+}
+
+///|
 // Use the same split, material-side classification and island recovery
 // as planar sections. Integrate each retained region on the curved
 // support and lift every new edge back into both original charts.
@@ -66,13 +100,17 @@ fn SheetFace::overlap_regions(
   a : SheetFace,
   b : SheetFace,
   window : @nurbs.Surface,
+  transfer? : @nurbs.Surface,
 ) -> Array[SheetOverlap] raise {
   if a.loops is [{ name: "", .. }] && b.loops is [{ name: "", .. }] {
     return [a.common_patch(b, open_sheet_face(window, []))]
   }
   let sides = section_boolean(
     a.contact_bounds(window),
-    b.contact_bounds(window),
+    match transfer {
+      Some(other) => transferred_bounds(b, other, window)
+      None => b.contact_bounds(window)
+    },
     Common,
   )
   regions(sides).map(cell => {

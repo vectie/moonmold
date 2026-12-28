@@ -186,9 +186,49 @@ division. The solid Boolean contact rules and the stand-alone
 `sheet_intersection` contract have their own acceptance criteria.
 The repeated graph needs a common projection, one polynomial span
 in the dependent direction and a nonvanishing quadratic coefficient.
-General singular loci, partial coincident knot strips crossed by
-additional trim loops, and overlaps with unrelated nonlinear parameter
-maps are outside these checks.
+General singular loci and partial coincident knot strips crossed by
+additional trim loops are outside these checks.
+
+### Reuse a shared sheet
+
+The [weighted pair](../../fixtures/kernel/retimed.sheet-pair.json)
+has the same outline and the same UV openings on both diagrams. A
+common sheet must keep only the material present on both surfaces.
+
+1. **Verify the support.** Orient both nets and compare the complete
+   patches. Where direct alignment fails, reuse the [chart substitutions](../../cad/brep/chart_transfer.mbt)
+   with a coincidence tolerance of 10⁻¹¹ mm throughout the fit. The
+   [regressions](../../cad/brep/retime_overlap_wbtest.mbt) include
+   a turned saddle with coupled U and V coordinates, inserted knots,
+   and a perturbed interior with unchanged corners and centre.
+2. **Transfer boundaries.** Clip each emitting trim to its own
+   window. Lift the retained paths into space and verify their
+   [inverse curves](../../cad/brep/overlap_region.mbt) on the other
+   window. Intersect the active regions, integrate on the support
+   and check both parameter curves of each resulting edge. Swap
+   the sheets and repeat.
+3. **Save a construction.** The [Shared recipe](../NATIVE_SCENE.md)
+   retains both parents and the expected hole count. A change in
+   extent rebuilds the patch. A strip crossing a hole can have two
+   disconnected islands. In that case the report keeps both areas
+   and withholds the single-sheet recipe.
+4. **Check a physical result.** In the [workbench](NATIVE_WORKBENCH.md#use-the-shared-sheet)
+   the square openings span 0.4–0.6. The second net maps each
+   coordinate t to rt/(1−t+rt), with r = 2 for U and ½ for V.
+   On a 20 mm square this makes one opening 4 mm wide and the other
+   25/7 mm wide. They overlap by a 4/7 mm square. Expect
+   400 − 16 − (625 − 16)/49 = 371.571429 mm² and one eight-edge
+   opening. [Replay the saved recipe](../../scripts/verify_native.mbtx)
+   through a separate process. Move B by 2 mm along X. The two
+   holes now remove 16 + 625/49 mm² from 360 mm². A 1 mm skin
+   reopened from STEP at 331.244898 mm³ with zero boundary edges,
+   nonmanifold edges or orientation errors.
+
+**Limits.** Shared output currently requires a single nonperiodic
+region. It follows the entire common area. Individual generated
+hole numbers do not track named source features. Unverified maps,
+arbitrary changes of chart boundary and periodic island selection
+remain open.
 
 ### Keep several regions on the same sheet
 
@@ -325,7 +365,7 @@ stated geometry and operation.
 
 | Passing case | Remaining limit |
 | --- | --- |
-| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut) and [cut a perforated band twice](#cut-a-perforated-band-twice). | Resolve winding rims without a common single crossing, general singular loci and unrelated overlap parameterizations. |
+| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle) and recover by editing a guide. | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut) on right-angle stock after changing a bore. | [Follow and round a moving spatial intersection](#two-curves-between-the-same-faces). Both trial rounds were refused. |
 | v34 · [Compile a set of sizes](#v34-spatial-sketches-and-batch-compilation) and preview a selected row. | Review all failed rows and change linked settings across sizes in one edit. |

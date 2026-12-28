@@ -47,14 +47,18 @@ pub fn inspect_division(text : String) -> Json raise {
     let split = plan.first.divide(plan.second)
     let a = plan.selection(split, false)
     let b = plan.selection(split, true)
-    return {
+    let report : Map[String, Json] = {
       "schema": "moonmold.sheet-division.v2",
-      "division": split,
-      "first": a,
-      "second": b,
-      "repair_first": !a.missing.is_empty(),
-      "repair_second": !b.missing.is_empty(),
+      "division": Json(split),
+      "first": Json(a),
+      "second": Json(b),
+      "repair_first": Json(!a.missing.is_empty()),
+      "repair_second": Json(!b.missing.is_empty()),
     }
+    if plan.shared(split) is Some(sheet) {
+      report["shared"] = Json(sheet)
+    }
+    return Json::object(report)
   }
   let pair = sheet_pair(value)
   let split = pair.first.divide(pair.second)

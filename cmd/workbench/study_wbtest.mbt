@@ -483,3 +483,44 @@ test "contact reports preserve both sheets and switch to real cuts only on penet
     }
   }
 }
+
+///|
+test "save and thicken just the common material after changing parameter speed" {
+  let pair = read_source(
+    @fs.read_file_to_string("fixtures/kernel/retimed.sheet-pair.json"),
+  )
+  let d = Desk::open(pair)
+  guard d.study is Some(s) else { fail("Expected a pair") }
+  guard s.source.shared(s.division) is Some(original) else {
+    fail("Missing shared sheet")
+  }
+  let area = 400.0 - 16 - (625.0 - 16) / 49
+  assert_true((original.face().area_mm2 - area).abs() < 1.0e-6)
+  assert_true(original is Shared(_, _, 1))
+  assert_true(d.page(None).contains("/shared.sheet.json"))
+  revision(d, "action=language")
+  assert_true(d.page(None).contains("加厚重合曲面"))
+  revision(d, "action=offset&sheet=b&dx=2&dy=0&dz=0")
+  let moved = 360.0 - 16 - 625.0 / 49
+  guard s.source.shared(s.division) is Some(updated) else {
+    fail("Lost shared sheet")
+  }
+  assert_true(updated is Shared(_, _, 2))
+  assert_true((updated.face().area_mm2 - moved).abs() < 1.0e-6)
+  let stale = @brep.Sheet::Shared(s.source.first, s.source.second, 1)
+  assert_true(
+    try {
+      ignore(stale.face())
+      false
+    } catch {
+      _ => true
+    },
+  )
+  let copy = Desk::open(Json(s.source))
+  revision(copy, "action=solid&sheet=shared&distance=1&tol=0.001")
+  round_trip_volume(copy, moved)
+  revision(d, "action=undo")
+  assert_eq(Json(s.source), pair)
+  revision(d, "action=solid&sheet=shared&distance=1&tol=0.001")
+  round_trip_volume(d, area)
+}

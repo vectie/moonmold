@@ -25,6 +25,14 @@
 
 ## Exact geometry
 
+- [Shared sheets](FREEFORM_TO_DELIVERY.md#reuse-a-shared-sheet) need
+  two different checks. Use the stricter coincidence tolerance throughout
+  chart substitution. STEP association permits a larger error. Clip
+  trims in the emitting window before inversion. Even matching UV
+  rectangles on identical supports can cut two different holes.
+  Preserve both parents for replay and keep the compiled face private.
+  An island index cannot identify a patch across edits.
+
 - For [open-sheet contacts](FREEFORM_TO_DELIVERY.md#distinguish-contact-from-a-cut),
   keep point, tangent and area evidence separate from transverse cuts.
   A point and a transverse seam can coexist. Test active trim membership
