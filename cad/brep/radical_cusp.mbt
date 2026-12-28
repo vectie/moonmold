@@ -217,16 +217,16 @@ fn RadicalCusp::span(c : RadicalCusp, lo : Double, hi : Double) -> Array[Vec]? {
 }
 
 ///|
-fn RadicalCusp::path(
-  c : RadicalCusp,
+fn cusp_path(
   a : Double,
   b : Double,
+  fit : (Double, Double) -> Array[Vec]?,
 ) -> @nurbs.Curve raise {
   let knots = [0.0]
   let poles : Array[@nurbs.Pole] = []
   fn add(lo : Double, hi : Double, depth : Int32) -> Unit raise {
     if lo >= 0 || hi <= 0 {
-      if c.span(lo, hi) is Some(row) {
+      if fit(lo, hi) is Some(row) {
         for i, p in row {
           if i > 0 || poles.is_empty() {
             poles.push({ point: p, weight: 1.0, })
@@ -236,7 +236,7 @@ fn RadicalCusp::path(
         return
       }
     }
-    guard depth > 0 else { fail("Cannot bound the radical trim") }
+    guard depth > 0 else { fail("Cannot bound the cusp trim") }
     let mid = if lo < 0 && hi > 0 { 0.0 } else { (lo + hi) / 2 }
     add(lo, mid, depth - 1)
     add(mid, hi, depth - 1)
@@ -281,7 +281,7 @@ fn RadicalCusp::paths(
       ) /
       g.a.value(u)
     if y > 0 && y < 1 {
-      let path = c.path(stops[i - 1], stops[i])
+      let path = cusp_path(stops[i - 1], stops[i], (lo, hi) => c.span(lo, hi))
       guard lift_trim(gap, path).poles.all(p => p.point.z.abs() < EPS / 8) else {
         fail("Unresolved radical gap")
       }

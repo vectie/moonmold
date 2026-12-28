@@ -365,13 +365,13 @@ stated geometry and operation.
 
 | Passing case | Remaining limit |
 | --- | --- |
-| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
+| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle) and recover by editing a guide. | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Create a row, change its producers and bind shared guides](#author-a-size-in-the-native-table). | The table uses existing named producers. Create new sketches, loft guides and station positions in the source model. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
-| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). | Resolve mixtures of repeated branches, coupled cusps and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Full geometric tolerancing remains open. |
+| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). | Resolve mixtures of repeated branches, extra branches beside a cusp and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Full geometric tolerancing remains open. |
 
 ## Priorities after the v37 pass
 
@@ -5856,13 +5856,66 @@ revision replayed 405 files byte for byte. Across these 27 sets,
 270 views and all sections used boundaries. The file checks covered
 27 PDFs with qpdf, 162 SVGs with xmllint and 162 DXFs with ezdxf.
 
-The [coupled example](../../fixtures/kernel/coupled-cut.drawings.json)
-adds a cubic term in the transverse direction. At 2 mm strict
-preview still refuses it. Automatic identifies the sampled panel
-and keeps the rail miss. The saved download stays at 0.5 mm.
-At 2.1 mm both boundary sections resolve again. Several singular
-roots, changing leading sign and unrelated chart projections
-remain outside this construction.
+### Cut an asymmetric cusp
+
+On the [coupled roof](../../fixtures/kernel/coupled-cut.drawings.json)
+the numerator of the height above 2 mm is
+X³/2 − ¾(1 + gX²)Y² + sY³, with X = 2u−1, Y = 2v−1,
+g = ½ and s = 1/16. The positive and negative widths differ.
+The [solver](../../cad/brep/coupled_cusp.mbt) uses these phases
+for general polynomial gaps with an ordinary interior cusp.
+
+1. **Recover and locate.** Use the widest knot rectangle to
+   propose a homogeneous polynomial F. Evaluate its blossom at
+   every control address of the original weighted surface.
+   Newton iteration on Fᵥ and the Hessian determinant proposes
+   a tip. At this point the usual gradient solve is singular.
+2. **Count the branches.** Write x = u−h and measure w from
+   the tangent line through the tip. After normalizing sign,
+   check the coefficients of F = −dx³P + x²Qw + w²R within
+   the weight-scaled tolerance. Require P, R and R+wRᵥ positive.
+   With L a positive lower bound on R, require 4LP+dxQ² positive
+   where dx < 0. Completing the square then excludes roots on
+   that side. Where dx > 0, F/w increases on each side of the
+   tangent since wFᵥ−F = dx³P + w²(R+wRᵥ). Use the wall roots
+   to decide which arms are present. Test the whole chart before
+   accepting any part of a seam.
+3. **Bound the fit.** Substitute x = dt² and w = t³r. The
+   common factor t⁶ cancels. Interpolate the positive root r
+   and the ordinate separately on each quintic span. Require
+   opposite signs on two enclosing polynomials using Bernstein
+   coefficients. Bound the effect of the root bracket on w by
+   4 × 10⁻¹¹ and the reconstruction error by 5 × 10⁻¹¹ in the
+   normalized chart. Check the lifted gap against the original
+   poles. These bounds apply to the recovered factorization.
+4. **Follow a revision.** Run the [sweep](../../scripts/verify_singular.mbtx)
+   with `--coupled`. At unit weights the section and the flat
+   region of the [pair](../../fixtures/kernel/coupled.sheet-pair.json)
+   measure 11.615256 mm². The roof measures 11.888944 mm².
+   Replacing g with −⅛ gives 13.574075 and 13.905863 mm².
+   Both picks survive and undo recovers the original source.
+   Independent integration solves each arm by bisection before
+   integrating over the full width. The largest measured area
+   difference was below 1.29 × 10⁻⁹ mm² on thirteen valid cases.
+   The [biquartic cases](../../cad/brep/coupled_cusp_wbtest.mbt)
+   also tilt and translate the tip, insert knots, reverse the
+   normal, exchange axes and exit through different walls.
+
+The three sweeps reopened 78 regions and 39 STEP solids. All
+39 also passed Open CASCADE's single-solid check. Rebuilding
+those 39 drawing sets and the workbench download from their saved
+plans reproduced 600 files byte for byte. All 400 views and their
+sections used boundaries. The workbench restored the initial pair
+and downloaded drawing archive byte for byte after undo.
+
+The [third branch](../../fixtures/kernel/third-cut.drawings.json)
+has X³/4 − ¼(1+X²/2)Y² + Y³/2. At X = 0 both Y = 0 and
+Y = ½ are roots. Returning only the two arms at the tip would
+lose material. At 2 mm strict preview refuses this geometry.
+Automatic marks the panel as sampled. The saved plan stays at
+0.5 mm until applied. At 2.1 mm both sections resolve again.
+Additional branches, singularities on chart boundaries and
+piecewise gaps without a common polynomial remain open.
 
 ### Check the roof against its floor
 

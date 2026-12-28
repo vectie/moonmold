@@ -319,13 +319,13 @@ test "a legacy drawing can preview boundary sections independently of its views"
 }
 
 ///|
-test "an unresolved coupled cusp names the sampled part only in automatic mode" {
+test "a cut with a third branch names the sampled part only in automatic mode" {
   let raw = read_source(
-    @fs.read_file_to_string("fixtures/kernel/coupled-cut.drawings.json"),
+    @fs.read_file_to_string("fixtures/kernel/third-cut.drawings.json"),
   )
   let d = Desk::open(raw)
   guard d.book is Some(book) else { fail("Expected a drawing") }
-  let args = "action=preview&number=MM-COUPLED&revision=B&position=fixed&detail=keep&nx=0&ny=0&nz=1&offset=2&visibility=mesh&section_method="
+  let args = "action=preview&number=MM-THIRD&revision=B&position=fixed&detail=keep&nx=0&ny=0&nz=1&offset=2&visibility=mesh&section_method="
   let refused = try {
     revision(d, args + "boundary")
     false
@@ -343,12 +343,28 @@ test "an unresolved coupled cusp names the sampled part only in automatic mode" 
 
 ///|
 test "a fourth degree gap at the cusp previews and reopens without sampling" {
+  check_cusp_revision("quartic", "MM-QUARTIC", 11.609187668756874)
+}
+
+///|
+test "the coupled cusp previews and reopens without sampling" {
+  check_cusp_revision("coupled", "MM-COUPLED", 11.615256030654828)
+}
+
+///|
+fn check_cusp_revision(
+  file : String,
+  number : String,
+  expected : Double,
+) -> Unit raise {
   let raw = read_source(
-    @fs.read_file_to_string("fixtures/kernel/quartic-cut.drawings.json"),
+    @fs.read_file_to_string("fixtures/kernel/" + file + "-cut.drawings.json"),
   )
   let d = Desk::open(raw)
   guard d.book is Some(book) else { fail("Expected a drawing") }
-  let args = "action=preview&number=MM-QUARTIC&revision=B&position=fixed&detail=keep&nx=0&ny=0&nz=1&offset=2&visibility=mesh&section_method="
+  let args = "action=preview&number=" +
+    number +
+    "&revision=B&position=fixed&detail=keep&nx=0&ny=0&nz=1&offset=2&visibility=mesh&section_method="
   for policy in ["boundary", "auto"] {
     revision(d, args + policy)
     guard book.view().report
@@ -371,7 +387,7 @@ test "a fourth degree gap at the cusp previews and reopens without sampling" {
       ) else {
       fail("Expected a boundary section")
     }
-    assert_true((area - 11.609187668756874).abs() < 1.0e-7)
+    assert_true((area - expected).abs() < 1.0e-7)
     assert_eq(book.current.source, raw)
     revision(d, "action=apply")
     guard Desk::open(book.current.source).book is Some(copy) else {

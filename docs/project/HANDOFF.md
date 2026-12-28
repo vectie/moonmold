@@ -36,8 +36,14 @@
   lift after restoring the stationary endpoint. Two arms on opposite
   sides of a tangent can stay within tolerance after leaving the
   vertex. Test the control hulls before declaring a self-crossing.
-  Use the [coupled cut](../../fixtures/kernel/coupled-cut.drawings.json)
-  to reproduce strict refusal and per-part recovery.
+
+- The [coupled cut](FREEFORM_TO_DELIVERY.md#cut-an-asymmetric-cusp)
+  has different widths on either side of the tangent. Integrating
+  twice the upper width gives the wrong section even at unit weights.
+  Reversing the skew reflects the region without changing its area.
+  A local double point alone says nothing about other roots in the
+  chart. The [third branch](../../fixtures/kernel/third-cut.drawings.json)
+  exercises strict refusal and per-part recovery.
 
 - A shared projection may reverse one sheet's parameter axes. Orient
   a stationary cut using the signed gap and both original charts.

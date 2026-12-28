@@ -639,10 +639,10 @@ test "a strict shared plane preserves analytic area, holes and empty parts" {
   }
   assert_true((bottom - area).abs() < 1.0e-8)
   guard @json.parse(
-      @fs.read_file_to_string("fixtures/kernel/coupled-cut.drawings.json"),
+      @fs.read_file_to_string("fixtures/kernel/third-cut.drawings.json"),
     )
     is { "scene": scene, .. } else {
-    fail("Missing coupled cusp")
+    fail("Missing third branch")
   }
   plan["scene"] = scene
   plan["section_offset_mm"] = 2

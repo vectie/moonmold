@@ -593,7 +593,15 @@ give 11.883 mm² for A2 and 11.609 mm² for B2. Switch the source to
 `quadratic/5.sheet-pair.json` from the second check below. Confirm
 both selected regions survive, then undo to restore the first pair.
 
-For a failure case, open the [coupled roof](../../fixtures/kernel/coupled-cut.drawings.json).
+On the [coupled roof](../../fixtures/kernel/coupled-cut.drawings.json)
+preview 2 mm. The boundary area is 11.615 mm². In the
+[matching pair](../../fixtures/kernel/coupled.sheet-pair.json)
+A2 is 11.889 mm² and B2 is 11.615 mm². Change the source to
+`coupled/4.sheet-pair.json` from the third check below. Both
+selections widen to 13.906 mm² and 13.574 mm² respectively.
+Download each selection, then undo and compare the original pair.
+
+For a failure case, open the [third branch](../../fixtures/kernel/third-cut.drawings.json).
 Keep **Boundary only** and preview 2 mm. The applied plan remains
 available when this cut fails. Choose **Automatic** to see the
 sampled panel or move to 2.1 mm for a regular boundary cut.
@@ -724,6 +732,7 @@ moon run scripts/verify_profiles.mbtx "$run/package/bin" "$run/profiles"
 moon run scripts/verify_stationary.mbtx "$run/package/bin" "$run/stationary"
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/singular"
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/quadratic" --quadratic
+moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/coupled" --coupled
 "$run/package/bin/moonmold" serve 8080
 ```
 
@@ -753,7 +762,8 @@ region keys. It reopens 26 selected sheets, compares each flat region with the
 corresponding solid cut and integrates both physical surface areas.
 It also checks thirteen STEP round trips and two refusals per run.
 The second run changes the width factor from 1 + gx to 1 + gx².
-Both runs check the section and visibility policies independently. Open
+The third adds a transverse cubic. Its two arms have different widths
+and surface slopes. All runs check sections and visibility independently. Open
 `singular/12.drawings.json` to [move a cut through the weighted roof](FREEFORM_TO_DELIVERY.md#check-the-roof-against-its-floor).
 At 0.5 mm the full rectangle remains. At 0.6 mm two small
 indentations appear on opposite sides. At 2 mm a cusp remains.
