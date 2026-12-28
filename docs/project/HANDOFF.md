@@ -2,6 +2,16 @@
 
 ## Exact geometry
 
+- For [a divided wall](FREEFORM_TO_DELIVERY.md#recovering-an-opening-after-a-face-split),
+  the last edge in one perimeter can start in the middle of its
+  counterpart. Start at a shared vertex before splitting the longer
+  segment. Recover connected groups before comparing staggered grids.
+  A v2 row represents one pair, so count unique STEP indices per loop.
+  A projective change of speed can change every interior weight.
+  Check the full geometric progression in both directions, including
+  the interior of each span. Matching the four sides misses a moved
+  interior pole.
+
 - A [wrapped opening](FREEFORM_TO_DELIVERY.md#moving-an-opening-across-a-periodic-seam)
   may touch a chart cut at a vertex or extremum. Move the chart cut,
   keep the loop's unwrapped parameters and leave internal seams

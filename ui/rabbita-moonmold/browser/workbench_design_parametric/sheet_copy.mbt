@@ -63,7 +63,18 @@ fn SectionEditor::check_sheet_copy(e : SectionEditor, spec : PanelSpec) -> Unit 
           guard report is { "faces": Array(faces), .. } else {
             fail("Missing STEP faces")
           }
-          Ok(faces)
+          let counts = if report
+            is {
+              "schema": "moonmold.sheet-recovery.v2",
+              "source_count": Number(a, ..),
+              "step_count": Number(b, ..),
+              ..
+            } {
+            a.to_int().to_string() + " → " + b.to_int().to_string()
+          } else {
+            faces.length().to_string()
+          }
+          Ok((counts, faces))
         } catch {
           err => Err(err)
         }
@@ -85,12 +96,11 @@ fn SectionEditor::check_sheet_copy(e : SectionEditor, spec : PanelSpec) -> Unit 
             |> ignore
             el(output, "small", message(err), "") |> ignore
           }
-          Ok(faces) => {
+          Ok((counts, faces)) => {
             el(
               output,
               "strong",
-              l("Matched faces · ", "已匹配面 · ") +
-              faces.length().to_string(),
+              l("Matched faces · ", "已匹配面 · ") + counts,
               "sheet-matched",
             )
             |> ignore
@@ -107,7 +117,8 @@ fn SectionEditor::check_sheet_copy(e : SectionEditor, spec : PanelSpec) -> Unit 
                     "step_face": Number(index, ..),
                     ..
                   } &&
-                  key.contains("/loop/" + w.name() + "/") {
+                  key.contains("/loop/" + w.name() + "/") &&
+                  !ids.contains(index.to_int().to_string()) {
                   ids.push(index.to_int().to_string())
                 }
               }

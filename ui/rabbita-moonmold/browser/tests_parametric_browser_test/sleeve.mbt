@@ -108,6 +108,13 @@ async fn check_sleeve(
   ready(locate(edit, ".sheet-result small:has-text('L1')"))
   wait(() => call(matched, "scrollIntoViewIfNeeded", [])) |> ignore
   shot(page, path + "-copy")
+  let split = text(global_value("process"), "env.MOONMOLD_SPLIT_STEP")
+  if !split.is_empty() {
+    wait(() => call(picker, "setInputFiles", [v(split)])) |> ignore
+    ready(locate(edit, ".sheet-matched:has-text('14 → 15')"))
+    ready(locate(edit, ".sheet-result small:has-text('L1')"))
+    shot(page, path + "-partition")
+  }
   fill(edit, middle, "0")
   assert_true(@host.number(wait(() => call(matched, "count", []))) == 0)
   wait(() => call(picker, "setInputFiles", [v(file_name)])) |> ignore

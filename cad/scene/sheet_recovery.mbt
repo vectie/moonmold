@@ -1,7 +1,7 @@
 ///|
 // A STEP face number only identifies an entity in that particular file.
-// Reconnect the editable recipe only after matching the oriented patches
-// and all their ordered boundary curves, including internal seams.
+// Match unchanged faces directly. Only the remaining faces need
+// partition comparison and cancellation of internal seams.
 fn same_basis(a : @nurbs.Basis, b : @nurbs.Basis, flip~ : Bool = false) -> Bool {
   guard a.degree == b.degree && a.knots.length() == b.knots.length() else {
     return false
@@ -152,11 +152,66 @@ fn sheet_matches(
       matched.push((i, j))
       used[j] = true
     } else {
-      missing.append(f.sources)
+      missing.push(i)
     }
   }
-  guard missing.is_empty() else {
-    fail("Repair unmatched or ambiguous sheet faces · " + missing.join(", "))
+  if !missing.is_empty() {
+    let free = []
+    for j, taken in used {
+      if !taken {
+        free.push(j)
+      }
+    }
+    let splits = sheet_covers(before, after, missing, free)
+    let merges = sheet_covers(after, before, free, missing)
+    let assigned = []
+    fn assign(left : Array[Int32], right : Array[Int32]) -> Unit raise {
+      guard !left.any(i => assigned.contains(i)) && !right.any(j => used[j]) else {
+        fail("Repair ambiguous sheet partition")
+      }
+      for i in left {
+        assigned.push(i)
+        for j in right {
+          matched.push((i, j))
+          used[j] = true
+        }
+      }
+    }
+    for (i, ids) in splits {
+      assign([i], ids)
+    }
+    for (j, ids) in merges {
+      if ids is [i] && splits.contains((i, [j])) {
+        continue
+      }
+      assign(ids, [j])
+    }
+    let left = missing.filter(i => !assigned.contains(i))
+    if !left.is_empty() {
+      let right = free.filter(j => !used[j])
+      let grid = sheet_grid(before, after, left, right) catch {
+        _ => {
+          let labels = []
+          for i in left {
+            labels.append(before.faces[i].sources)
+          }
+          fail(
+            "Repair unmatched or ambiguous sheet faces · " + labels.join(", "),
+          )
+        }
+      }
+      for (i, j) in grid {
+        matched.push((i, j))
+        used[j] = true
+      }
+    }
+    matched.sort_by((l, r) => {
+      if l.0 == r.0 {
+        l.1.compare(r.1)
+      } else {
+        l.0.compare(r.0)
+      }
+    })
   }
   guard used.all(x => x) else {
     fail("Repair additional STEP faces before restoring a loop")
@@ -211,6 +266,8 @@ pub fn recover_sheet(
 
 ///|
 /// Match a compiled sheet in part coordinates to a single STEP copy.
+/// One-to-one correspondence preserves v1. A v2 row describes one
+/// overlap, so either face index can occur in more than one row.
 ///
 /// ```mbt check
 /// test {
@@ -236,5 +293,14 @@ pub fn match_sheet(shape : Json, step : String) -> Json raise {
     }
     row
   })
-  { "schema": "moonmold.sheet-recovery.v1", "faces": faces }
+  if pairs.length() == a.faces.length() && pairs.length() == b.faces.length() {
+    { "schema": "moonmold.sheet-recovery.v1", "faces": faces }
+  } else {
+    {
+      "schema": "moonmold.sheet-recovery.v2",
+      "source_count": a.faces.length(),
+      "step_count": b.faces.length(),
+      "faces": faces,
+    }
+  }
 }
