@@ -319,13 +319,13 @@ test "a legacy drawing can preview boundary sections independently of its views"
 }
 
 ///|
-test "a quartic cusp names the sampled part only in automatic mode" {
+test "an unresolved coupled cusp names the sampled part only in automatic mode" {
   let raw = read_source(
-    @fs.read_file_to_string("fixtures/kernel/quartic-cut.drawings.json"),
+    @fs.read_file_to_string("fixtures/kernel/coupled-cut.drawings.json"),
   )
   let d = Desk::open(raw)
   guard d.book is Some(book) else { fail("Expected a drawing") }
-  let args = "action=preview&number=MM-QUARTIC&revision=B&position=fixed&detail=keep&nx=0&ny=0&nz=1&offset=2&visibility=mesh&section_method="
+  let args = "action=preview&number=MM-COUPLED&revision=B&position=fixed&detail=keep&nx=0&ny=0&nz=1&offset=2&visibility=mesh&section_method="
   let refused = try {
     revision(d, args + "boundary")
     false
@@ -339,4 +339,46 @@ test "a quartic cusp names the sampled part only in automatic mode" {
   assert_true(d.page(None).contains("采样剖面 · panel"))
   revision(d, "action=discard")
   assert_eq(book.current.source, raw)
+}
+
+///|
+test "a fourth degree gap at the cusp previews and reopens without sampling" {
+  let raw = read_source(
+    @fs.read_file_to_string("fixtures/kernel/quartic-cut.drawings.json"),
+  )
+  let d = Desk::open(raw)
+  guard d.book is Some(book) else { fail("Expected a drawing") }
+  let args = "action=preview&number=MM-QUARTIC&revision=B&position=fixed&detail=keep&nx=0&ny=0&nz=1&offset=2&visibility=mesh&section_method="
+  for policy in ["boundary", "auto"] {
+    revision(d, args + policy)
+    guard book.view().report
+      is Some(
+        {
+          "sections": { "sampled_parts": 0, .. },
+          "parts": [
+            {
+              "section": {
+                "area_mm2": Number(area, ..),
+                "method": "boundary",
+                ..
+              },
+              ..
+            },
+            _,
+          ],
+          ..
+        },
+      ) else {
+      fail("Expected a boundary section")
+    }
+    assert_true((area - 11.609187668756874).abs() < 1.0e-7)
+    assert_eq(book.current.source, raw)
+    revision(d, "action=apply")
+    guard Desk::open(book.current.source).book is Some(copy) else {
+      fail("Missing drawing")
+    }
+    assert_eq(copy.current.report, book.current.report)
+    revision(d, "action=undo")
+    assert_eq(book.current.source, raw)
+  }
 }

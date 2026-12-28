@@ -97,6 +97,33 @@ fn invert_trim(s : @nurbs.Surface, path : @nurbs.Curve) -> @nurbs.Curve raise {
       v(uv.x, uv.y, 1).scale(factor)
     })
     let segment = uv_interpolant(values)
+    // Inverting a stationary endpoint may perturb identical UV
+    // coordinates by a few ulps. Recover the repeated end controls
+    // before checking the complete lift. A split near a double
+    // derivative root would otherwise create a microscopic return.
+    if degree >= 3 {
+      for k in [0, degree] {
+        let step = if k == 0 { 1 } else { -1 }
+        let end = segment[k].point
+        let index = if k == 0 { 0 } else { row.length() - 1 }
+        if near(row[index].point, row[index + step].point) &&
+          segment[k + step].point.sub(end).length() < 1.0e-11 {
+          segment[k + step] = { ..segment[k + step], point: end, }
+          let q = segment[k + 2 * step]
+          let x = if (q.point.x - end.x).abs() < 1.0e-12 {
+            end.x
+          } else {
+            q.point.x
+          }
+          let y = if (q.point.y - end.y).abs() < 1.0e-12 {
+            end.y
+          } else {
+            q.point.y
+          }
+          segment[k + 2 * step] = { ..q, point: v(x, y, 0), }
+        }
+      }
+    }
     if poles.is_empty() {
       poles.push(segment[0])
     }

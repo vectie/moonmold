@@ -10,8 +10,13 @@ import {
 ///|
 // With weights (1,r,r²,r³), q=1+(r-1)u and gap=x³/2-3(1+gx)y²/4,
 // physical coordinates are (10ru/q,4+4y,2+gap/q³).
-// Substitute x=t² to integrate through the cusp smoothly.
-fn integral(g : Double, r : Double, n : Int32) -> (Double, Double) {
+// With --quadratic replace gx by gx². Substitute x=t² to integrate through the cusp smoothly.
+fn integral(
+  g : Double,
+  r : Double,
+  n : Int32,
+  quadratic : Bool,
+) -> (Double, Double) {
   fn factor(i : Int32) {
     if i == 0 || i == n {
       1.0
@@ -27,17 +32,21 @@ fn integral(g : Double, r : Double, n : Int32) -> (Double, Double) {
   for i in 0..<=n {
     let t = i.to_double() * h
     let x = t * t
-    let width = t * x * (2.0 / (3.0 * (1.0 + g * x))).sqrt()
+    let f = if quadratic { x * x } else { x }
+    let derivative = if quadratic { 2.0 * x } else { 1.0 }
+    let width = t * x * (2.0 / (3.0 * (1.0 + g * f))).sqrt()
     let q = 1.0 + (r - 1) * (1 + x) / 2
     let measure = 80.0 * t * width * factor(i) * h * r / (3 * q * q)
     flat += measure
     let mut sum = 0.0
     for j in 0..<=n {
       let y = j.to_double() * h * width
-      let gap = x * x * x / 2 - 0.75 * (1 + g * x) * y * y
-      let dx = (1.5 * x * x - 0.75 * g * y * y - 1.5 * gap * (r - 1) / q) /
+      let gap = x * x * x / 2 - 0.75 * (1 + g * f) * y * y
+      let dx = (
+          1.5 * x * x - 0.75 * g * derivative * y * y - 1.5 * gap * (r - 1) / q
+        ) /
         (5 * r * q)
-      let dy = -1.5 * (1.0 + g * x) * y / (4 * q * q * q)
+      let dy = -1.5 * (1.0 + g * f) * y / (4 * q * q * q)
       sum += factor(j) * (1.0 + dx * dx + dy * dy).sqrt()
     }
     roof += measure * sum * h / 3
@@ -49,18 +58,24 @@ fn integral(g : Double, r : Double, n : Int32) -> (Double, Double) {
 // The lowest point is on y=±1 for these positive width factors.
 // Along either wall q=a+bx. After clearing q^4 from the height
 // derivative, only a quadratic in x remains.
-fn minimum_height(g : Double, r : Double) -> Double {
+fn minimum_height(g : Double, r : Double, quadratic : Bool) -> Double {
   let a = (1.0 + r) / 2
   let b = (r - 1) / 2
   fn height(x : Double) {
     let q = a + b * x
-    2.0 + (0.5 * x * x * x - 0.75 * (1 + g * x)) / (q * q * q)
+    let f = if quadratic { x * x } else { x }
+    2.0 + (0.5 * x * x * x - 0.75 * (1 + g * f)) / (q * q * q)
   }
   let mut low = height(-1).min(height(1))
-  let delta = g * g * b * b - 4 * a * (1.5 * b - 0.5 * g * a)
+  let (u, v, w) = if quadratic {
+    (a + 0.5 * g * b, -a * g, 1.5 * b)
+  } else {
+    (a, g * b, 1.5 * b - 0.5 * g * a)
+  }
+  let delta = v * v - 4 * u * w
   if delta >= 0 {
     for root in [delta.sqrt(), -delta.sqrt()] {
-      let x = (root - g * b) / (2 * a)
+      let x = (root - v) / (2 * u)
       if x > -1 && x < 1 {
         low = low.min(height(x))
       }
@@ -72,14 +87,15 @@ fn minimum_height(g : Double, r : Double) -> Double {
 ///|
 // Integrate over the full pad, including material below the
 // cutting plane. The average of y² across the width is 1/3.
-fn pad_volume(g : Double, r : Double) -> Double {
+fn pad_volume(g : Double, r : Double, quadratic : Bool) -> Double {
   let n = 8192
   let mut sum = 0.0
   for i in 0..<=n {
     let u = i.to_double() / n.to_double()
     let x = 2.0 * u - 1
     let q = 1.0 + (r - 1) * u
-    let z = 2.0 + (0.5 * x * x * x - 0.25 * (1 + g * x)) / (q * q * q)
+    let f = if quadratic { x * x } else { x }
+    let z = 2.0 + (0.5 * x * x * x - 0.25 * (1 + g * f)) / (q * q * q)
     let weight = if i == 0 || i == n {
       1.0
     } else if i % 2 == 0 {
@@ -96,9 +112,12 @@ fn pad_volume(g : Double, r : Double) -> Double {
 // Keep the saved rim picks unchanged while moving the control net.
 // Reopen both returned sheet recipes and compare to a solid cut.
 async fn main {
-  guard @env.args() is [_, bin, dir] && !@fs.exists(dir) else {
-    fail("Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY")
+  let (bin, dir, quadratic) = match @env.args() {
+    [_, bin, dir] => (bin, dir, false)
+    [_, bin, dir, "--quadratic"] => (bin, dir, true)
+    _ => fail("Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY [--quadratic]")
   }
+  guard !@fs.exists(dir) else { fail("Expected a new directory") }
   @fs.mkdir(dir)
   async fn run(cmd : String, input : String, out : String) -> Unit {
     guard @process.run(bin + "/moonmold-native-cad", [cmd, input, out]).exit_code ==
@@ -106,10 +125,16 @@ async fn main {
       fail("Failed " + cmd + " at " + input)
     }
   }
-  let pair = @json.parse(@fs.read_text("fixtures/kernel/flare.sheet-pair.json"))
-  let plan = @json.parse(
-    @fs.read_text("fixtures/kernel/flare-cut.drawings.json"),
+  let name = if quadratic { "quartic" } else { "flare" }
+  let pair = @json.parse(
+    @fs.read_text("fixtures/kernel/" + name + ".sheet-pair.json"),
   )
+  let plan = @json.parse(
+    @fs.read_text("fixtures/kernel/" + name + "-cut.drawings.json"),
+  )
+  guard plan is Object(options) else { fail("Expected a drawing plan") }
+  options["section_offset_mm"] = 2
+  options["visibility"] = "boundary"
   guard pair
     is {
       "first": ["Net", { "net": Array(poles), .. }],
@@ -138,7 +163,8 @@ async fn main {
   }
   let scene = source.copy()
   scene["objects"] = [panel]
-  for r in [0.9, 1.2, 1.5, 2, 0.8, 0.69, 0.4] {
+  let crossing = if quadratic { 0.68 } else { 0.69 }
+  for r in [0.9, 1.2, 1.5, 2, 0.8, crossing, 0.4] {
     cases.push((0.5, r))
   }
   for index, (g, r) in cases {
@@ -148,6 +174,15 @@ async fn main {
         fail("Expected control row")
       }
       let x = 2.0 * i.to_double() / 3 - 1
+      let f = if quadratic {
+        if i == 0 || i == 3 {
+          1.0
+        } else {
+          -1.0 / 3
+        }
+      } else {
+        x
+      }
       let cube = if i % 2 == 0 { -1.0 } else { 1.0 }
       for j, p in row {
         guard p is { "point": Object(point), .. } &&
@@ -160,7 +195,7 @@ async fn main {
         top["weight"] = Json(weight)
         base_pole["weight"] = Json(weight)
         point["z"] = Json(
-          2.0 + (cube / 2 - 0.75 * (1.0 + g * x) * square) / weight,
+          2.0 + (cube / 2 - 0.75 * (1.0 + g * f) * square) / weight,
         )
       }
     }
@@ -168,13 +203,13 @@ async fn main {
     let file = base + ".scene.json"
     let solid = base + "-solid"
     @fs.write_text(file, Json::object(scene).stringify())
-    let low = minimum_height(g, r)
-    guard (low < 0) == (r == 0.69 || r == 0.4) else {
+    let low = minimum_height(g, r, quadratic)
+    guard (low < 0) == (r == crossing || r == 0.4) else {
       fail("Unexpected clearance for " + file)
     }
     if low < 0 {
-      // At r=.69 all four corners clear the floor. The near
-      // edge is already below it at x=.75. At .4 a corner fails.
+      // At the first crossing all four corners clear the floor
+      // but a wall dips below it. At r=0.4 a corner fails.
       let refusal = @process.run(
         bin + "/moonmold-native-cad",
         ["exchange", file, solid],
@@ -195,7 +230,7 @@ async fn main {
     }
     run("exchange", file, solid)
     run("import-step", solid + "/model.step", base + "-read")
-    let volume = pad_volume(g, r)
+    let volume = pad_volume(g, r, quadratic)
     guard @json.parse(@fs.read_text(solid + "/exchange.json"))
       is { "objects": [{ "volume_mm3": Number(native, ..), .. }], .. } &&
       @json.parse(@fs.read_text(base + "-read/scene-manifest.json"))
@@ -256,12 +291,13 @@ async fn main {
         ..
       } &&
       edges.any(e => {
-        e is { "sources": ["flare/top"], "curve": ["Rational", ..], .. }
+        e is { "sources": [String(src)], "curve": ["Rational", ..], .. } &&
+        src == name + "/top"
       }) else {
       fail("Lost a seam or selection at " + base)
     }
-    let (flat, roof) = integral(g, r, 512)
-    let (a, b) = integral(g, r, 256)
+    let (flat, roof) = integral(g, r, 512, quadratic)
+    let (a, b) = integral(g, r, 256, quadratic)
     let change = (a - flat).abs().max((b - roof).abs())
     let mut error = (flat - area).abs()
     for

@@ -178,6 +178,8 @@ fn singular_branches(
       (c.paths(s), c.positive, true)
     } else if repeated_graph(s) is Some((path, positive, odd)) {
       (clip_v_domain(path), positive, odd)
+    } else if quadratic_gap(s) is Some(g) && g.cusp() is Some(c) {
+      (c.paths(s), g.positive == (c.direction > 0), true)
     } else {
       continue
     }

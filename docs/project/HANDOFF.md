@@ -27,8 +27,17 @@
   while the actual path stays inside. Clip using curve extrema and
   wall crossings. The [flared roof](FREEFORM_TO_DELIVERY.md#carry-a-singular-seam-between-two-sheets)
   crosses a flat sheet in a cusp. Check the flat area against a solid
-  section. The corresponding roof area includes slope. The quartic
-  fixture still exercises strict refusal and per-part recovery.
+  section. The corresponding roof area includes slope.
+
+- On the [quartic roof](FREEFORM_TO_DELIVERY.md#cut-a-variable-width-cusp),
+  a small height residual at the tip says little about the position
+  of the seam. Bound the ordinate separately. A repeated UV pole
+  can drift after inversion on a weighted chart. Check the whole
+  lift after restoring the stationary endpoint. Two arms on opposite
+  sides of a tangent can stay within tolerance after leaving the
+  vertex. Test the control hulls before declaring a self-crossing.
+  Use the [coupled cut](../../fixtures/kernel/coupled-cut.drawings.json)
+  to reproduce strict refusal and per-part recovery.
 
 - A shared projection may reverse one sheet's parameter axes. Orient
   a stationary cut using the signed gap and both original charts.

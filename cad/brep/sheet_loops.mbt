@@ -113,6 +113,10 @@ fn SheetLoop::check(
         continue
       }
       let other = parts[j].curve
+      if (j + 1 == i && separate_returns(c, other)) ||
+        (j == 0 && i == parts.length() - 1 && separate_returns(other, c)) {
+        continue
+      }
       let mut invalid = false
       crossings(c, other, p => {
         if !(j + 1 == i && near(p, c.at(0))) &&
@@ -352,4 +356,71 @@ pub fn Sheet::check_trims(sheet : Sheet) -> Unit raise {
   if periodic_layout(s, loops) is None {
     ignore(verify_sheet_loops(loops))
   }
+}
+
+///|
+// Near a stationary join, two distinct arms may be within EPS of
+// one another long after leaving the vertex. Separate their positive
+// weight hulls along the common tangent. Only omit a prefix whose
+// complete hull is inside the already accepted vertex ball.
+fn separate_returns(a : Curve, b : Curve) -> Bool raise {
+  guard a is Rational(p, 0, 1) &&
+    b is Rational(q, 0, 1) &&
+    p.basis.degree >= 3 &&
+    q.basis.degree >= 3 else {
+    return false
+  }
+  let tip = p.poles[0].point
+  let n = q.poles.length()
+  guard near(tip, q.poles[n - 1].point) &&
+    near(tip, p.poles[1].point) &&
+    near(tip, q.poles[n - 2].point) else {
+    return false
+  }
+  let d = p.poles[2].point.sub(tip)
+  guard d.length() > EPS else { return false }
+  let normal = v(-d.y, d.x, 0).unit()
+  fn side(
+    path : @nurbs.Curve,
+    start : Double,
+    end : Double,
+  ) -> (Double, Double) {
+    let mut t = start + (end - start) * 0.125
+    while !path
+          .spans(start, t)
+          .all(span => span.2.all(p => p.point.sub(tip).length() < EPS * 0.5)) {
+      t = 0.5 * (start + t)
+      if (t - start).abs() < 1.0e-8 {
+        return (0, 0)
+      }
+    }
+    // A curved centreline can bring an arm back across the tangent.
+    // Shorten the separated portion and check the tail normally.
+    let mut stop = end
+    while (stop - start).abs() > 2 * (t - start).abs() {
+      let sign = if path.at(stop).point.sub(tip).dot(normal) > 0 {
+        1.0
+      } else {
+        -1.0
+      }
+      if path
+        .spans(t, stop)
+        .all(span => span.2.all(p => sign * p.point.sub(tip).dot(normal) > 0)) {
+        return (sign, stop)
+      }
+      stop = 0.5 * (stop + start)
+    }
+    (0, 0)
+  }
+  let (u, s) = side(p, 0, 1)
+  let (w, t) = side(q, 1, 0)
+  guard u * w < 0 else { return false }
+  let mut clear = true
+  if s < 1 {
+    crossings(a.trim(s, 1), b, _ => clear = false)
+  }
+  if t > 0 {
+    crossings(a, b.trim(0, t), _ => clear = false)
+  }
+  clear
 }

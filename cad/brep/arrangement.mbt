@@ -44,6 +44,23 @@ fn Curve::extrema(c : Curve, d : Vec) -> Array[Double] {
     Rational(net, a, b) =>
       for (u, w, poles) in net.spans(a, b) {
         add(u)
+        // Positive weights preserve monotonicity of ordered scalar
+        // controls. This includes stationary span ends. Converting a
+        // repeated endpoint to powers can invent extra nearby roots.
+        let mut up = true
+        let mut down = true
+        for i in 1..<poles.length() {
+          let delta = poles[i].point.sub(poles[i - 1].point).dot(d)
+          if delta < 0 {
+            up = false
+          }
+          if delta > 0 {
+            down = false
+          }
+        }
+        if up || down {
+          continue
+        }
         let p = homogeneous_span(poles)
         let x = Poly(p.coeff.map(q => q.dot(d)))
         for
