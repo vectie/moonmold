@@ -513,6 +513,14 @@ has a contour, start, end and hidden flag. A `Trace` follows a fitted
 branch. The [calculation record](FREEFORM_TO_DELIVERY.md#visibility-on-folded-spline-faces)
 gives independent checks and the remaining limits.
 
+Open the [drilled crown](../../fixtures/kernel/port.drawings.json)
+with **Boundary only**. On sheet 2 compare the two circles in plan
+with the front view. The top outline dips between the two sides
+of the larger opening. The smaller opening lies behind the ridge.
+On sheet 1 its rim interrupts the oblique contour. The
+[inspection record](FREEFORM_TO_DELIVERY.md#clip-a-fold-at-an-opening)
+gives the positions of the four stops in model coordinates.
+
 To inspect a hollow part, open the [linked handle](../../fixtures/kernel/linked-handle.configurations.json)
 and create a drawing. Examine the right view on the assembly sheet.
 Switch to **Boundary only** and preview the drawing. Both the 100 mm
@@ -603,6 +611,9 @@ moon run scripts/verify_fold.mbtx "$run/package/bin" "$run/folds"
 The [fold check](../../scripts/verify_fold.mbtx) rebuilds a drawing
 at 13 pole heights. It compares reported cubic contours with a separate
 height calculation and tests occlusion along the eye direction.
+It repeats the check with two holes, then rebuilds ten other trimmed
+parts in boundary mode. Three have a common roof whose retained width
+can be checked directly from the two surface equations.
 
 The package includes the three executables and their digests. The verifier
 checks the checkout, compiles both building fixtures, the Gordon crown,

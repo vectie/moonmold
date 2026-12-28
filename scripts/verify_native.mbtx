@@ -1077,4 +1077,47 @@ async fn main {
     }
   }
   println("weighted fold visibility passed")
+  let port = dir + "/port"
+  run("moonmold-native-cad", [
+    "drawings", "fixtures/kernel/port.drawings.json", port,
+  ])
+  guard @json.parse(@fs.read_text(port + "/drawings.json"))
+    is {
+      "construction_release": false,
+      "visibility": {
+        "policy": "boundary",
+        "sampled_views": 0,
+        "views": [_, _, { "view": "front", "intervals": Array(front), .. }, _],
+        ..
+      },
+      ..
+    } else {
+    fail("Expected a trimmed boundary drawing")
+  }
+  // The front silhouette lies on y=4. Only x in [0,4] or [6,10]
+  // survives the central bore.
+  let ends = []
+  for row in front {
+    if row
+      is {
+        "contour": ["Rational", ..],
+        "hidden": false,
+        "from_mm": { "x": Number(x, ..), .. },
+        "to_mm": { "x": Number(y, ..), .. },
+        ..
+      } {
+      guard x.max(y) <= 4.0 + 1.0e-7 || x.min(y) >= 6.0 - 1.0e-7 else {
+        fail("Front contour spans the bore")
+      }
+      ends.append([x, y])
+    }
+  }
+  ends.sort()
+  guard ends.length() == 4 else { fail("Missing trimmed fold interval") }
+  for i, x in [0.0, 4, 6, 10] {
+    guard (ends[i] - x).abs() < 1.0e-7 else {
+      fail("Wrong fold stop at the bore")
+    }
+  }
+  println("trimmed spline visibility passed")
 }

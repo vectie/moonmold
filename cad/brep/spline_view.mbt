@@ -120,7 +120,7 @@ fn Net::fold_axis(net : Net, tol : Double) -> Bool {
 fn spline_folds(
   s : @nurbs.Surface,
   eye : Vec,
-  add : (Curve, (Double) -> Vec) -> Unit,
+  add : (Curve, (Double) -> Vec) -> Unit raise,
 ) -> Bool raise {
   let mut projects = false
   let us = s.u.breaks()

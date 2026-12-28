@@ -99,6 +99,18 @@ pub fn Curve::derivative(c : Curve, t : Double) -> Vec {
 ///|
 // Exact reparameterization, including reversed subintervals.
 fn Curve::trim(c : Curve, a : Double, b : Double) -> Curve {
+  c.trim_recorded(a, b, None)
+}
+
+///|
+// A clipped trace gives every remaining cubic equal time, including
+// shortened end spans. Record their source parameters for fold rays.
+fn Curve::trim_recorded(
+  c : Curve,
+  a : Double,
+  b : Double,
+  stations : Array[Double]?,
+) -> Curve {
   let p = c.at(a)
   let q = c.at(b)
   let k = (b - a) / 3
@@ -114,12 +126,18 @@ fn Curve::trim(c : Curve, a : Double, b : Double) -> Curve {
       }
       let n = poles.length() / 3
       let path = [p]
+      if stations is Some(ts) {
+        ts.push(a)
+      }
       for i in 0..<n {
         let lo = (a * n.to_double() - i.to_double()).max(0)
         let hi = (b * n.to_double() - i.to_double()).min(1)
         if hi > lo + 1.0e-12 &&
           span_at(poles, i).trim(lo, hi) is Bezier(_, m, r, end) {
           path.append([m, r, end])
+          if stations is Some(ts) {
+            ts.push((i.to_double() + hi) / n.to_double())
+          }
         }
       }
       if path.length() == 1 {

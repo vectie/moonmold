@@ -144,7 +144,7 @@ test "a returning sheet distinguishes the two branches but refuses self contact"
 // The projection onto Y has unit speed. X=p+h*t(1-t) and
 // Z=1/(1+t(1-t))+dz. The two curves belong to no common plane.
 test "quartic rational dividers retain a narrow lens but ignore a projected crossing" {
-  fn seam(p : Double, h : Double, dz : Double) -> Divider raise {
+  fn seam(p : Double, h : Double, dz : Double) -> CurveCuts raise {
     let w = [1.0, 1.5, 1]
     let weights = bernstein_product(w, [1, 1, 1])
     let xs = bernstein_product([p, p + h / 2, p], w)
@@ -156,13 +156,7 @@ test "quartic rational dividers retain a narrow lens but ignore a projected cros
         weight,
       }),
     )
-    {
-      curve: Rational(path, 0, 1),
-      forward: 0,
-      backward: 1,
-      cuts: [],
-      shared: [],
-    }
+    { curve: Rational(path, 0, 1), cuts: [], shared: [], }
   }
   for
     (p, dz, n) in [
@@ -188,7 +182,7 @@ test "quartic rational dividers retain a narrow lens but ignore a projected cros
 // contain almost no Z separation. A rounding error in Y should not
 // dominate the third deviation or create a second event at tangency.
 test "station selection is independent of nearly collinear leading poles" {
-  fn seam(first : Bool) -> Divider raise {
+  fn seam(first : Bool) -> CurveCuts raise {
     let u = [0.0, 0.25, 1.0 / 3, 0.25, 0.0]
     let z = [0.0, 0, 1.0e-8, 0.2, 0.0]
     let path = @nurbs.curve(
@@ -199,13 +193,7 @@ test "station selection is independent of nearly collinear leading poles" {
         { point: p, weight: 1.0, }
       }),
     )
-    {
-      curve: Rational(path, 0, 1),
-      forward: 0,
-      backward: 1,
-      cuts: [],
-      shared: [],
-    }
+    { curve: Rational(path, 0, 1), cuts: [], shared: [], }
   }
   for first in [true, false] {
     let a = seam(first)

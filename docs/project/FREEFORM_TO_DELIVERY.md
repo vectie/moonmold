@@ -371,7 +371,7 @@ stated geometry and operation.
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
-| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring) and [follow a fold on a weighted surface](#visibility-on-folded-spline-faces). | Resolve non-isoparametric folds across partial trims and singular branches. Check near-coincident silhouettes independently. Full geometric tolerancing remains open. |
+| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces) and [clip a fold at an opening](#clip-a-fold-at-an-opening). | Resolve singular branches and extended contact between contours and trim wires. Check near-coincident silhouettes independently. Full geometric tolerancing remains open. |
 
 ## Priorities after the v37 pass
 
@@ -5355,6 +5355,76 @@ subdivisions in both directions pending independent checks there.
 General folded partial faces and unresolved singularities can still
 require a whole-view display fallback in automatic mode. Sections
 remain sampled. All these drawings are for review.
+
+### Clip a fold at an opening
+
+Open the [drilled crown](../../fixtures/kernel/port.drawings.json) and
+compare it with the raised crown. Both use the same control net.
+The central bore has radius 1 mm. The smaller vent has radius 0.5 mm
+and centre (5, 6.844444444444445) mm. The vent sits on the oblique
+silhouette. In the front view it sits behind the ridge.
+
+1. **Intersect in space.** A transverse intersection of two curves
+   on the surface can look tangent when seen along the fold. Share
+   [spatial curve events](../../cad/brep/partition_owners.mbt) with
+   the face partitioner. Split at the trim wires, including inner
+   loops. Use a supporting plane where available and monotone spatial
+   spans otherwise. Test material between events on the original
+   surface. A touch that leaves both sides in material keeps one run.
+2. **Retain the source parameters.** [Clip the curve](../../cad/brep/view_contours.mbt)
+   before projection. A shortened cubic gets the same interval as
+   every other surviving cubic. Map each interval back through the
+   original fit to evaluate the ray origin. The new curves belong
+   only to the drawing. No face or edge is added to the solid.
+3. **Check which side survives.** Near a tangent ray the distance
+   to a wall trim can fall below the model tolerance even when the
+   wall ends below the ray. At a transverse shared edge, compare
+   the signed distance from the source with the inward direction
+   of the wall. When that gap rounds to zero, require membership
+   in the trimmed wall. The [sightline tests](../../cad/brep/hidden_lines_wbtest.mbt)
+   include a bore just short of tangency, a touch and a miss.
+4. **Measure the drawing.** Run the [native checks](NATIVE_WORKBENCH.md#build-and-verify).
+   On sheet 2 the two visible roof intervals at Y = 4 span X = 0–4
+   and 6–10 mm. In the oblique view the vent clips the fold at
+   X ≈ 4.51287090 and 5.48209442 mm. The [independent check](../../scripts/verify_fold.mbtx)
+   evaluates the vent radius at both ends and omits both holes from
+   the forward ray search. All 117 sampled visibility flags agreed.
+   The largest sampled height error was below 1.71 × 10⁻⁹ mm.
+
+The [straight bore](../../fixtures/kernel/recut-bore.scene.json),
+[tilted bore](../../fixtures/kernel/tilted-bore.scene.json) and
+[rotated slot](../../fixtures/kernel/recut-slot.scene.json) exercise
+a different intersection. With X = x − 5 and Y = y − 4, the roof
+is the lower of two quadratics. Their heights are 6 − 0.04(X² + Y²)
+and 5.92 + 0.04(X² + Y²), each plus 0.015XY. They meet on the unit
+circle. The dome maximum at Y = 3X/16 must be visible wherever
+retained. The bowl minimum at Y = −3X/16 is hidden. The dome spans
+7 − 2/√(1 + (3/16)²) mm along X before the slot removes another
+0.73/(cos 31° + (3/16) sin 31°) mm. All three reported widths agreed
+within 10⁻⁷ mm. This check caught a false hidden span about
+0.000019 mm long that a count of successful views missed.
+
+| Drawing plans | Views requiring display fallback at 68af760 | Boundary views after clipping |
+| --- | ---: | ---: |
+| Drilled crown | 2 | 4 of 4 |
+| Trimmed crown, independent pocket, mutual trim, saddle, follow trim | 10 | 20 of 20 |
+| Recut slot, recut bore, tilted bore, open rim | 4 | 16 of 16 |
+| Folded bore | 3 | 4 of 4 |
+
+The comparison used automatic visibility at 68af760 and strict
+boundary visibility on the same geometry after clipping. The two
+handle revisions and the original crown reproduced their previous
+drawing packages byte for byte. Replaying the drilled crown's saved
+plan with the command-line tool reproduced the workbench download
+byte for byte. The source fixture has one extra trailing newline
+in its input JSON. Across all 24 plans in the fold check, 48 SVGs
+parsed, qpdf checked 24 PDFs and ezdxf found no errors on 48 DXFs.
+
+These measurements cover regular folds and isolated contacts.
+Singular branches, long nearly coincident curves and unresolved
+subdivisions can still require a fallback in automatic mode.
+Strict mode refuses an unresolved view. The section and its hatch
+still use samples. No drawing grants construction release.
 
 ### First contact inside a hollow handle
 

@@ -4,11 +4,21 @@
 // events, the two incident owners are constant. Use this fact instead
 // of sampling the interior of a possibly narrow or perforated face.
 priv struct Divider {
-  curve : Curve
+  path : CurveCuts
   forward : Int32
   backward : Int32
+}
+
+///|
+priv struct CurveCuts {
+  curve : Curve
   cuts : Array[Double]
   shared : Array[(Double, Double)]
+}
+
+///|
+fn CurveCuts::new(curve : Curve) -> CurveCuts {
+  { curve, cuts: [0, 1], shared: [], }
 }
 
 ///|
@@ -20,15 +30,13 @@ fn dividers(body : Body, ids : Array[Int32]) -> Array[Divider] {
         let e = body.edges[u.edge]
         if u.forward && e.faces is [a, b] && ids.contains(a) && ids.contains(b) {
           out.push(Divider::{
-            curve: e.curve,
+            path: CurveCuts::new(e.curve),
             forward: i,
             backward: if i == a {
               b
             } else {
               a
             },
-            cuts: [0, 1],
-            shared: [],
           })
         }
       }
@@ -56,7 +64,7 @@ fn Curve::monotone_spans(c : Curve) -> Array[(Double, Double)] {
 // A straight divider can be a rational iso-curve. Bound both normal
 // projections at their extrema before using its supporting planes.
 // Roots at extrema include tangencies that never change sign.
-fn straight_events(a : Divider, b : Divider) -> Bool {
+fn straight_events(a : CurveCuts, b : CurveCuts) -> Bool {
   let origin = a.curve.at(0)
   let chord = a.curve.at(1).sub(origin)
   if chord.length() <= EPS {
@@ -78,8 +86,8 @@ fn straight_events(a : Divider, b : Divider) -> Bool {
 
 ///|
 fn projected_events(
-  a : Divider,
-  b : Divider,
+  a : CurveCuts,
+  b : CurveCuts,
   origin : Vec,
   directions : Array[Vec],
 ) -> Unit {
@@ -110,12 +118,7 @@ fn projected_events(
 // A return can have no affine coordinate along the cut. If the cut
 // lies in a plane and the other span crosses it, isolate the plane
 // roots first and keep only points on both spatial curves.
-fn planar_events(
-  a : Divider,
-  b : Divider,
-  c : @nurbs.Curve,
-  d : @nurbs.Curve,
-) -> Bool {
+fn planar_events(a : CurveCuts, b : CurveCuts, c : @nurbs.Curve) -> Bool {
   let origin = c.poles[0].point
   let axis = c.poles[c.basis.degree].point.sub(origin).unit()
   let mut normal = v(0, 0, 0)
@@ -127,9 +130,20 @@ fn planar_events(
   }
   guard normal.length() > EPS else { return false }
   let n = normal.unit()
+  // A fitted rim can cross a planar contour or just touch it. Each
+  // span must leave the plane or there could be an interval of contact.
   guard c.poles.all(p => p.point.sub(origin).dot(n).abs() <= EPS / 1024) &&
-    d.poles.any(p => p.point.sub(origin).dot(n).abs() > EPS) else {
+    b.curve.extrema(n).any(t => b.curve.at(t).sub(origin).dot(n).abs() > EPS) else {
     return false
+  }
+  if b.curve is Trace(poles) {
+    for i in 0..<(poles.length() / 3) {
+      if [0, 1, 2, 3].all(j => {
+          poles[3 * i + j].sub(origin).dot(n).abs() <= EPS / 32
+        }) {
+        return false
+      }
+    }
   }
   projected_events(a, b, origin, [n])
   true
@@ -218,7 +232,7 @@ fn contact_bands(
 // every intersection has the same station on that axis. Solve the
 // remaining separation on the common interval. Spatial boxes alone
 // can stay in contact along an entire neighbourhood of a double root.
-fn aligned_divider_events(a : Divider, b : Divider) -> Bool raise {
+fn aligned_divider_events(a : CurveCuts, b : CurveCuts) -> Bool raise {
   fn single(c : Curve) -> @nurbs.Curve? raise {
     guard c is (Bezier(_, _, _, _) | Rational(_, _, _)) &&
       recovery_spans(c) is [path] &&
@@ -227,12 +241,21 @@ fn aligned_divider_events(a : Divider, b : Divider) -> Bool raise {
     }
     Some(path)
   }
-  guard single(a.curve) is Some(c) && single(b.curve) is Some(d) else {
-    return false
-  }
-  if planar_events(a, b, c, d) || planar_events(b, a, d, c) {
+  let first = single(a.curve)
+  let second = single(b.curve)
+  if (
+      first is Some(c) &&
+      (second is Some(_) || b.curve is Trace(_)) &&
+      planar_events(a, b, c)
+    ) ||
+    (
+      second is Some(d) &&
+      (first is Some(_) || a.curve is Trace(_)) &&
+      planar_events(b, a, d)
+    ) {
     return true
   }
+  guard first is Some(c) && second is Some(d) else { return false }
   // An affine coordinate is perpendicular to each control point's
   // deviation from its station on the chord. Work in the local frame.
   let precision = EPS / 1024
@@ -299,10 +322,10 @@ fn aligned_divider_events(a : Divider, b : Divider) -> Bool raise {
 }
 
 ///|
-fn divider_events(
-  a : Divider,
-  b : Divider,
-  link : (Int32, Int32) -> Unit,
+fn curve_events(
+  a : CurveCuts,
+  b : CurveCuts,
+  share : (Bool) -> Unit,
 ) -> Unit raise {
   let c = a.curve
   let d = b.curve
@@ -323,9 +346,7 @@ fn divider_events(
     ) {
     // Match the same side of a shared directed interval, never the
     // opposite faces that merely meet there.
-    let same = (t < u) == (s < w)
-    link(a.forward, if same { b.forward } else { b.backward })
-    link(a.backward, if same { b.backward } else { b.forward })
+    share((t < u) == (s < w))
     a.shared.push((t.min(u), t.max(u)))
     b.shared.push((s.min(w), s.max(w)))
     return
@@ -335,23 +356,26 @@ fn divider_events(
     aligned_divider_events(a, b) {
     return
   }
+  // Two independently fitted traces can differ by 0.04 EPS at a
+  // common point. Allow both fitting errors when pruning boxes.
+  let gap = if c is Trace(_) && d is Trace(_) { EPS / 16 } else { EPS / 32 }
   let mut budget = 12000
   fn visit(t : Double, u : Double, s : Double, w : Double) -> Unit raise {
-    budget -= 1
-    guard budget >= 0 else {
-      fail("Unresolved intersection of dividing curves")
-    }
     let p = c.at(t)
     let q = c.at(u)
     let r = d.at(s)
     let h = d.at(w)
     fn separated(x : Double, y : Double, l : Double, k : Double) {
-      x.min(y) > l.max(k) + EPS / 32 || l.min(k) > x.max(y) + EPS / 32
+      x.min(y) > l.max(k) + gap || l.min(k) > x.max(y) + gap
     }
     if separated(p.x, q.x, r.x, h.x) ||
       separated(p.y, q.y, r.y, h.y) ||
       separated(p.z, q.z, r.z, h.z) {
       return
+    }
+    budget -= 1
+    guard budget >= 0 else {
+      fail("Unresolved intersection of dividing curves")
     }
     let x = p.sub(q).length()
     let y = r.sub(h).length()
@@ -384,7 +408,8 @@ fn divider_owners(
   link : (Int32, Int32) -> Unit,
 ) -> Unit raise {
   let domains = ids.map(i => body.patch(body.faces[i]).domain())
-  for e in seams {
+  for seam in seams {
+    let e = seam.path
     e.cuts.sort()
     let mut lo = 0.0
     for hi in e.cuts {
@@ -406,8 +431,8 @@ fn divider_owners(
       guard owners is [j] else {
         fail("Indeterminate owner on a dividing curve")
       }
-      link(e.forward, j)
-      link(e.backward, j)
+      link(seam.forward, j)
+      link(seam.backward, j)
     }
   }
 }
@@ -432,7 +457,10 @@ fn partition_owners(
   }
   for c in first {
     for d in second {
-      divider_events(c, d, link)
+      curve_events(c.path, d.path, same => {
+        link(c.forward, if same { d.forward } else { d.backward })
+        link(c.backward, if same { d.backward } else { d.forward })
+      })
     }
   }
   divider_owners(first, b, right, link)

@@ -76,6 +76,12 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
     The [visibility record](docs/project/FREEFORM_TO_DELIVERY.md#visibility-on-folded-spline-faces)
     explains how to check which portion of the roof hides the other.
 
+11. Open the [drilled crown](fixtures/kernel/port.drawings.json).
+    The 2 mm bore interrupts the front silhouette on sheet 2.
+    The smaller vent cuts the oblique contour on sheet 1.
+    [Check both gaps](docs/project/FREEFORM_TO_DELIVERY.md#clip-a-fold-at-an-opening)
+    against the drill positions.
+
 Start on a specific model or compile a fresh output directory directly.
 
 ```sh

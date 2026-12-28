@@ -68,93 +68,231 @@ async fn main {
   }
   @fs.mkdir(dir)
   for z in [8, 11, 12, 13, 14, 15, 16, 17, 18, 22, 24, 30, 44] {
-    let output = dir + "/" + z.to_string()
-    let input = output + ".json"
     pole["z"] = Json(z)
-    @fs.write_text(input, plan.stringify())
-    ignore(
-      @process.run(bin + "/moonmold-native-cad", ["drawings", input, output]),
+    check(bin, dir + "/" + z.to_string(), plan, z, false)
+  }
+  let drilled = @json.parse(@fs.read_text("fixtures/kernel/port.drawings.json"))
+  check(bin, dir + "/port", drilled, 17, true)
+  guard plan is Object(fields) else { fail("Expected a drawing plan") }
+  for
+    name in [
+      "trimmed-crown", "recut-slot", "recut-bore", "independent-pocket", "tilted-bore",
+      "mutual-trim", "saddle", "open-rim", "follow-trim", "folded-bore",
+    ] {
+    fields["scene"] = @json.parse(
+      @fs.read_text("fixtures/kernel/" + name + ".scene.json"),
     )
-    let raw = @json.parse(@fs.read_text(output + "/drawings.json"))
-    guard raw
-      is {
-        "visibility": {
-          "sampled_views": 0,
-          "policy": "boundary",
-          "views": [
-            { "view": "assembly", "intervals": Array(rows), .. },
-            _,
-            _,
-            _,
-          ],
-          ..
-        },
-        ..
-      } else {
-      fail("Missing report")
+    fields["number"] = Json("MM-" + name)
+    let (_, front) = draw(bin, dir + "/" + name, plan)
+    if name == "recut-bore" || name == "tilted-bore" || name == "recut-slot" {
+      check_common_roof(name, front)
     }
-    // Invert the rational X coordinate at each independent height
-    // query. Y varies linearly and the centre row has weight 0.6.
-    fn roof(x : Double, y : Double) -> Double {
-      let k = 6.0 + 0.8 * x
-      let u = 2.0 * x / (k + (k * k + 4 * x * (4 - 0.8 * x)).sqrt())
-      let v = y / 8
-      let w = 1.0 - 0.8 * u * (1 - u)
-      2 + 2.4 * (z.to_double() - 2) * u * (1 - u) * v * (1 - v) / w
-    }
-    let mut error = 0.0
-    let mut slope = 0.0
-    let mut cases = 0
-    let mut issues = 0
-    let mut margin = 1.0e30
-    for row in rows {
-      if row
-        is {
-          "contour": ["Trace", data],
-          "start": Number(a, ..),
-          "end": Number(b, ..),
-          "hidden": hidden,
-          ..
-        } {
-        let ps : Array[Point] = @json.from_json(data)
-        for i in 0..<9 {
-          let t = a + (b - a) * (i.to_double() + 0.5) / 9
-          let p = at(ps, t)
-          let h = 0.00001
-          let g = (roof(p.x + h, p.y - h) - roof(p.x - h, p.y + h)) / (2 * h)
-          slope = slope.max((g - 1).abs())
-          error = error.max((p.z - roof(p.x, p.y)).abs())
-          // Start on the actual roof. Starting from the fitted Z can
-          // shift the ray enough to flip the result near a cusp.
-          let actual = roof(p.x, p.y)
-          let mut height = -1.0e30
-          for j in 1..<=32768 {
-            let d = p.y.min(10 - p.x) * j.to_double() / 32768
-            height = height.max(roof(p.x + d, p.y - d) - actual - d)
-          }
-          if Json(height > 0.0) != hidden {
-            issues += 1
-            println("Mismatch " + Json([p.x, p.y, height]).stringify())
-          }
-          margin = margin.min(height.abs())
-          cases += 1
-        }
+    let mut folds = 0
+    for row in front {
+      if row is { "contour": ["Trace", _], .. } ||
+        row is { "contour": ["Rational", ..], .. } {
+        folds += 1
       }
     }
-    let report : Json = {
-      "pole_mm": z,
-      "samples": cases,
-      "disagreements": issues,
-      "max_height_error_mm": error,
-      "max_slope_error": slope,
+    let result : Json = {
+      "scene": name,
+      "boundary_views": 4,
+      "front_intervals": folds,
     }
-    println(report.stringify())
-    guard issues == 0 &&
-      (cases > 0) == (z >= 13) &&
-      margin > 1.0e-12 &&
-      error < 1.0e-8 &&
-      slope < 1.0e-7 else {
-      fail("Unexpected crown visibility at pole height " + z.to_string())
+    println(result.stringify())
+  }
+}
+
+///|
+// Use X = x-5, Y = y-4. The common roof is the lower of
+// 6 - 0.04(X²+Y²) + 0.015XY and 5.92 + 0.04(X²+Y²) + 0.015XY.
+// At fixed X the maximum of the dome is visible. The minimum of
+// the bowl is hidden by the rising roof immediately towards the eye.
+fn check_common_roof(name : String, rows : Array[Json]) -> Unit raise {
+  let k = 3.0 / 16
+  let stop = 1.0 / (1.0 + k * k).sqrt()
+  let mut width = 0.0
+  let mut bowl = false
+  for row in rows {
+    if row
+      is {
+        "contour": ["Trace", data],
+        "start": Number(a, ..),
+        "end": Number(b, ..),
+        "hidden": hidden,
+        ..
+      } {
+      let ps : Array[Point] = @json.from_json(data)
+      let mid = at(ps, (a + b) / 2)
+      let dome = (mid.x - 5).abs() > stop
+      guard hidden == Json(!dome) else {
+        fail("Wrong front visibility in " + name)
+      }
+      for i in 0..<=16 {
+        let p = at(ps, a + (b - a) * i.to_double() / 16)
+        let x = p.x - 5
+        let y = p.y - 4
+        let r2 = x * x + y * y
+        let base = if dome { 6.0 - 0.04 * r2 } else { 5.92 + 0.04 * r2 }
+        let direction = if dome { 1.0 } else { -1 }
+        guard (p.z - base - 0.015 * x * y).abs() < 1.0e-8 &&
+          (y - direction * k * x).abs() < 1.0e-8 &&
+          direction * (r2 - 1) > -1.0e-7 else {
+          fail("Off the retained fold in " + name)
+        }
+      }
+      if dome {
+        width += (at(ps, b).x - at(ps, a).x).abs()
+      } else {
+        bowl = true
+      }
     }
+  }
+  // The slot crosses Y=kX. Its normal makes 31 degrees with X.
+  let slot = if name == "recut-slot" {
+    0.73 / (0.8571673007021123 + k * 0.5150380749100542)
+  } else {
+    0.0
+  }
+  guard bowl && (width - (7.0 - 2 * stop - slot)).abs() < 1.0e-7 else {
+    fail("Wrong retained width in " + name)
+  }
+}
+
+///|
+async fn draw(
+  bin : String,
+  output : String,
+  plan : Json,
+) -> (Array[Json], Array[Json]) {
+  let input = output + ".json"
+  @fs.write_text(input, plan.stringify())
+  ignore(
+    @process.run(bin + "/moonmold-native-cad", ["drawings", input, output]),
+  )
+  let raw = @json.parse(@fs.read_text(output + "/drawings.json"))
+  guard raw
+    is {
+      "visibility": {
+        "sampled_views": 0,
+        "policy": "boundary",
+        "views": [
+          { "view": "assembly", "intervals": Array(rows), .. },
+          _,
+          { "view": "front", "intervals": Array(front), .. },
+          _,
+        ],
+        ..
+      },
+      ..
+    } else {
+    fail("Missing report")
+  }
+  (rows, front)
+}
+
+///|
+async fn check(
+  bin : String,
+  output : String,
+  plan : Json,
+  z : Int32,
+  drilled : Bool,
+) -> Unit {
+  let (rows, _) = draw(bin, output, plan)
+  // Invert the rational X coordinate at each independent height
+  // query. Y varies linearly and the centre row has weight 0.6.
+  fn roof(x : Double, y : Double) -> Double {
+    let k = 6.0 + 0.8 * x
+    let u = 2.0 * x / (k + (k * k + 4 * x * (4 - 0.8 * x)).sqrt())
+    let v = y / 8
+    let w = 1.0 - 0.8 * u * (1 - u)
+    2 + 2.4 * (z.to_double() - 2) * u * (1 - u) * v * (1 - v) / w
+  }
+  fn rim(x : Double, y : Double) {
+    let dx = x - 5
+    let dy = y - 6.844444444444445
+    (dx * dx + dy * dy).sqrt() - 0.5
+  }
+  fn hole(x : Double, y : Double) {
+    let dx = x - 5
+    let dy = y - 4
+    dx * dx + dy * dy < 1 || rim(x, y) < 0
+  }
+  let stops = []
+  let mut error = 0.0
+  let mut slope = 0.0
+  let mut cases = 0
+  let mut issues = 0
+  let mut margin = 1.0e30
+  for row in rows {
+    if row
+      is {
+        "contour": ["Trace", data],
+        "start": Number(a, ..),
+        "end": Number(b, ..),
+        "hidden": hidden,
+        ..
+      } {
+      let ps : Array[Point] = @json.from_json(data)
+      if drilled {
+        for t in [a, b] {
+          let p = at(ps, t)
+          if rim(p.x, p.y).abs() < 1.0e-7 {
+            stops.push(p.x)
+          }
+        }
+      }
+      for i in 0..<9 {
+        let t = a + (b - a) * (i.to_double() + 0.5) / 9
+        let p = at(ps, t)
+        guard !drilled || !hole(p.x, p.y) else {
+          fail("Fold enters an opening")
+        }
+        let h = 0.00001
+        let g = (roof(p.x + h, p.y - h) - roof(p.x - h, p.y + h)) / (2 * h)
+        slope = slope.max((g - 1).abs())
+        error = error.max((p.z - roof(p.x, p.y)).abs())
+        // Start on the actual roof. Starting from the fitted Z can
+        // shift the ray enough to flip the result near a cusp.
+        let actual = roof(p.x, p.y)
+        let mut height = -1.0e30
+        for j in 1..<=32768 {
+          let d = p.y.min(10 - p.x) * j.to_double() / 32768
+          if drilled && hole(p.x + d, p.y - d) {
+            continue
+          }
+          height = height.max(roof(p.x + d, p.y - d) - actual - d)
+        }
+        if Json(height > 0.0) != hidden {
+          issues += 1
+          println("Mismatch " + Json([p.x, p.y, height]).stringify())
+        }
+        margin = margin.min(height.abs())
+        cases += 1
+      }
+    }
+  }
+  if drilled {
+    stops.sort()
+    guard stops is [left, right] && left < 5 && right > 5 else {
+      fail("Missing vent crossings")
+    }
+  }
+  let report : Json = {
+    "rim_x_mm": stops,
+    "pole_mm": z,
+    "samples": cases,
+    "disagreements": issues,
+    "max_height_error_mm": error,
+    "max_slope_error": slope,
+  }
+  println(report.stringify())
+  guard issues == 0 &&
+    (cases > 0) == (z >= 13) &&
+    margin > 1.0e-12 &&
+    error < 1.0e-8 &&
+    slope < 1.0e-7 else {
+    fail("Unexpected crown visibility at pole height " + z.to_string())
   }
 }

@@ -301,10 +301,78 @@ test "a tangent ray can meet the same folded face again" {
     assert_true((p.x - 0.25).abs() < EPS || (p.x - 0.5).abs() < EPS)
     for dir in [1.0, -1] {
       assert_eq(
-        d.spline_blocks(s, p, v(dir, 0, 0), true, true),
+        d.spline_blocks(s, p, v(dir, 0, 0), true, _ => true),
         (dir > 0) == (p.x < 0.375),
       )
     }
   }
   close(width, 2)
+}
+
+///|
+test "a trimmed fold keeps the chord outside a bore, including a grazing cut" {
+  let s = @nurbs.surface(
+    @nurbs.bezier(2),
+    @nurbs.bezier(2),
+    [0.0, 5, 10].map(x => {
+      [0.0, 4, 8].map(y => {
+        point: v(x, y, if x == 5 && y == 4 { 17 } else { 2 }),
+        weight: if x == 5 {
+          0.6
+        } else {
+          1
+        },
+      })
+    }),
+  )
+  let roof = spline_pad("roof", s)
+  for offset in [0.0, 0.75, 0.99999, 1, 1.1] {
+    let tool = frustum("tool", 1, 1, 10).transform(
+      @solid.translation(v(5, 4 + offset, -1)),
+    )
+    let body = roof.combine(tool, Cut).body()
+    let curves = []
+    for f in body.faces {
+      if f.surface is Spline(_) {
+        assert_true(
+          body
+          .patch(f)
+          .domain()
+          .contours(v(0, -1, 0), curves, (c, _) => curves.push(c)),
+        )
+      }
+    }
+    assert_eq(curves.length(), if offset < 1 { 2 } else { 1 })
+    let xs = []
+    for c in curves {
+      for t in [0.0, 1] {
+        let p = c.at(t)
+        close(p.y, 4)
+        xs.push(p.x)
+      }
+    }
+    xs.sort()
+    close(xs[0], 0)
+    close(xs.last().unwrap(), 10)
+    if offset < 1 {
+      let half = (1.0 - offset * offset).sqrt()
+      assert_true((xs[1] - 5 + half).abs() < EPS)
+      assert_true((xs[2] - 5 - half).abs() < EPS)
+    }
+  }
+}
+
+///|
+test "two trimmed ends keep the original station on every surviving cubic" {
+  let c = Curve::Trace(
+    Array::makei(16, i => v(i.to_double(), (i * i).to_double(), 3)),
+  )
+  for (a, b) in [(0.18, 0.73), (0.2, 0.8), (0.83, 0.91)] {
+    let stations = []
+    let piece = c.trim_recorded(a, b, Some(stations))
+    for i in 0..<=77 {
+      let t = i.to_double() / 77
+      assert_true(near(piece.at(t), c.at(trace_station(stations, t))))
+    }
+  }
 }

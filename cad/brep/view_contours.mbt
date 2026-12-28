@@ -179,6 +179,57 @@ fn tensor_contours(
 }
 
 ///|
+// A silhouette is tangent in the drawing plane, so intersect it with
+// trim wires in space before projecting. Merge intervals at a touch.
+fn Domain::clip_fold(
+  d : Domain,
+  c : Curve,
+  sample : (Double) -> Vec,
+  fit : (Curve, (Double) -> Vec) -> Unit,
+) -> Unit raise {
+  let path = CurveCuts::new(c)
+  for wire in d.patch.loops {
+    for edge in wire {
+      curve_events(path, CurveCuts::new(edge), _ => ())
+    }
+  }
+  fn emit(a : Double, b : Double) {
+    if a == 0 && b == 1 {
+      fit(c, sample)
+      return
+    }
+    let ts = []
+    let part = c.trim_recorded(a, b, Some(ts))
+    if part is Trace(_) {
+      fit(part, t => sample(trace_station(ts, t)))
+    } else {
+      fit(part, t => part.at(t))
+    }
+  }
+  path.cuts.sort()
+  let mut start = None
+  let mut lo = 0.0
+  for hi in path.cuts {
+    if hi <= lo || (hi < 1 && near(c.at(lo), c.at(hi))) {
+      continue
+    }
+    let p = sample((lo + hi) / 2)
+    if d.contains(p) || d.border(p) {
+      if start is None {
+        start = Some(lo)
+      }
+    } else if start is Some(a) {
+      emit(a, lo)
+      start = None
+    }
+    lo = hi
+  }
+  if start is Some(a) {
+    emit(a, 1)
+  }
+}
+
+///|
 // Return whether this support can occlude in the requested direction.
 // An unresolved fold rejects the boundary view before any output.
 fn Domain::contours(
@@ -254,12 +305,22 @@ fn Domain::contours(
       match view_sign(s, eye) {
         0 => return false
         2 => {
-          guard (complete_tensor(s, d.patch) && tensor_contours(s, eye, out)) ||
-            uniform_view(s, eye, 6) != 2 else {
-            guard complete_tensor(s, d.patch) else {
-              fail("Unresolved trimmed spline silhouette")
+          let whole = complete_tensor(s, d.patch)
+          let iso = if whole { out } else { [] }
+          if tensor_contours(s, eye, iso) {
+            if !whole {
+              for c in iso {
+                d.clip_fold(c, t => c.at(t), fit)
+              }
             }
-            return spline_folds(s, eye, fit)
+          } else if uniform_view(s, eye, 6) == 2 {
+            return spline_folds(s, eye, (c, sample) => {
+              if whole {
+                fit(c, sample)
+              } else {
+                d.clip_fold(c, sample, fit)
+              }
+            })
           }
         }
         _ => ()

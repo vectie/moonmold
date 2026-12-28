@@ -475,3 +475,86 @@ test "hidden curves keep the dash phase across short chords" {
   }
   assert_true((length - 4).abs() < 1.0e-9)
 }
+
+///|
+test "a non-isoparametric silhouette stops on both sides of an opening" {
+  let sheet = drawing_review(
+    @json.parse(@fs.read_file_to_string("fixtures/kernel/port.drawings.json")),
+  )
+  guard sheet.report
+    is Some(
+      {
+        "visibility": {
+          "sampled_views": 0,
+          "views": [
+            { "intervals": Array(rows), .. },
+            _,
+            { "intervals": Array(front), .. },
+            _,
+          ],
+          ..
+        },
+        ..
+      },
+    ) else {
+    fail("Missing trimmed boundary views")
+  }
+  for (view, cy, r) in [(rows, 6.844444444444445, 0.5), (front, 4.0, 1.0)] {
+    let stops = []
+    for row in view {
+      if row
+        is {
+          "contour": c,
+          "hidden": hidden,
+          "start": Number(a, ..),
+          "end": Number(b, ..),
+          ..
+        } &&
+        c is (["Trace", ..] | ["Rational", ..]) {
+        let curve : @brep.Curve = @json.from_json(c)
+        for i in 0..<=32 {
+          let p = curve.at(a + (b - a) * i.to_double() / 32)
+          let dx = p.x - 5
+          let dy = p.y - cy
+          let gap = (dx * dx + dy * dy).sqrt() - r
+          assert_true(gap > -1.0e-7)
+          if gap.abs() < 1.0e-7 {
+            assert_true(i == 0 || i == 32)
+            assert_eq(hidden, Json(false))
+            stops.push(dx)
+          }
+        }
+      }
+    }
+    assert_eq(stops.length(), 2)
+    assert_true(stops[0] * stops[1] < 0)
+  }
+}
+
+///|
+test "the adjacent bowl cannot hide the maximum of the intersected dome" {
+  let scene : Scene = @json.from_json(
+    @json.parse(
+      @fs.read_file_to_string("fixtures/kernel/recut-bore.scene.json"),
+    ),
+  )
+  let body = boundary_for(scene.objects[0].shape)
+  // The common volume is everywhere below the dome. For fixed X
+  // the dome reaches its maximum at y=4+3(x-5)/16. Its retained
+  // front silhouette cannot be hidden, even next to the bowl rim.
+  let mut left = false
+  let mut right = false
+  for span in @brep.visibility([body], v(0, -1, 0)) {
+    if span.face is Some(_) && span.curve is Trace(_) {
+      let p = span.curve.at((span.start + span.end) / 2)
+      let x = p.x - 5
+      if (p.y - 4 - 3 * x / 16).abs() < 1.0e-7 {
+        assert_true((p.z - 6 + 0.03859375 * x * x).abs() < 1.0e-7)
+        assert_false(span.hidden)
+        left = left || x < 0
+        right = right || x > 0
+      }
+    }
+  }
+  assert_true(left && right)
+}

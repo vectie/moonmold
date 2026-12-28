@@ -2,6 +2,16 @@
 
 ## Native runtime
 
+- [Folds crossing trims](FREEFORM_TO_DELIVERY.md#clip-a-fold-at-an-opening)
+  meet the rim tangentially on paper even at a transverse spatial
+  crossing. Clip in space. Shortened first and last cubics still
+  occupy one interval each, so rescale each station separately.
+  Accepting any point in the edge tolerance as a wall hit hid
+  short visible spans beside the vent and at the dome–bowl seam.
+  Test the material side of the shared edge. At roundoff require
+  trim membership. Run both the vent and the recut cases in
+  `scripts/verify_fold.mbtx` after changing sightline decisions.
+
 - [Folded spline visibility](FREEFORM_TO_DELIVERY.md#visibility-on-folded-spline-faces)
   must test other parts of the source face. A tangent ray starts
   at a known root and can meet a second sheet of that face. Keep

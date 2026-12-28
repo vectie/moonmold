@@ -144,7 +144,7 @@ fn Domain::spline_blocks(
   p : Vec,
   eye : Vec,
   source : Bool,
-  complete : Bool,
+  accepts : (Vec) -> Bool,
 ) -> Bool raise {
   let x = perpendicular(eye)
   let y = eye.cross(x)
@@ -192,9 +192,6 @@ fn Domain::spline_blocks(
       }
       step *= 0.5
     }
-  }
-  fn accepts(q : Vec) -> Bool {
-    complete || d.contains(q) || d.border(q)
   }
   fn visit(
     s : @nurbs.Surface,

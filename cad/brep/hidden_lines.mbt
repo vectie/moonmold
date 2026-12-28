@@ -33,6 +33,52 @@ priv struct ViewSupport {
 }
 
 ///|
+// A tangent ray separates quadratically from the source. Just beyond
+// a trim it can still be within the edge tolerance of the adjacent
+// wall. Resolve the material side there using the two actual supports.
+// The cross product of the wall normal with its directed edge points
+// into the retained wall. Compare its sign with the signed gap at q.
+fn ViewSupport::accepts(
+  s : ViewSupport,
+  path : ViewPath,
+  q : Vec,
+  body : Body,
+) -> Bool {
+  if s.owner == path.body &&
+    path.face is Some(i) &&
+    i != s.face &&
+    body.faces[i].surface is Spline(net) {
+    for j, wire in body.faces[s.face].loops {
+      for k, trim in wire {
+        if !body.edges[trim.edge].faces.contains(i) {
+          continue
+        }
+        let edge = s.domain.patch.loops[j][k]
+        if edge.parameter(q) is Some(t) {
+          let (u, w) = pullback(net, q)
+          let (p, area) = net.area_sample(u, w)
+          let tangent = edge.derivative(t)
+          if near(q, p) && area.length() > 1.0e-14 && tangent.length() > 1.0e-14 {
+            let n = area.unit()
+            let side = s.domain.patch.outward(q).cross(tangent.unit()).dot(n)
+            let gap = q.sub(p).dot(n)
+            if side.abs() > EPS {
+              // At roundoff the border band alone cannot prove
+              // occlusion. Require a point in the wall's trim.
+              if gap.abs() <= 1.0e-13 {
+                return s.domain.contains(q)
+              }
+              return gap * side > 0
+            }
+          }
+        }
+      }
+    }
+  }
+  s.domain.contains(q) || s.domain.border(q)
+}
+
+///|
 fn ViewSupport::blocks(
   s : ViewSupport,
   path : ViewPath,
@@ -72,7 +118,9 @@ fn ViewSupport::blocks(
             bodies[s.owner].edges[e].faces.contains(s.face)
           )
         )
-      return s.domain.spline_blocks(net, p, eye, own, complete)
+      return s.domain.spline_blocks(net, p, eye, own, q => {
+        complete || s.accepts(path, q, bodies[path.body])
+      })
     }
     contacts
   } else {
@@ -82,8 +130,7 @@ fn ViewSupport::blocks(
     if t * (depth + 1.0) <= EPS {
       continue
     }
-    let q = ray.at(t)
-    if s.domain.contains(q) || s.domain.border(q) {
+    if s.accepts(path, ray.at(t), bodies[path.body]) {
       return true
     }
   }
