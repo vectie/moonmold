@@ -89,3 +89,33 @@ test "v3 producer scopes, strict nested schemas and occurrence history" {
     },
   )
 }
+
+///|
+test "dense imported faces use the STEP budget without enlarging the ordinary scene allowance" {
+  let scene = decode_scene(import_step(exported([Box(2, 3, 4)])).stringify())
+  let part = scene.objects[0]
+  guard part.shape is Imported(faces) else { fail("missing face data") }
+  let payload = Json(faces).stringify().length()
+  let plain = { ..scene, objects: [{ ..part, shape: Box(2, 3, 4), }], }
+  assert_true(plain.within_budget(SCENE_LIMIT))
+  assert_false(plain.within_budget(SCENE_LIMIT + 1))
+  let wrapped = {
+    ..part,
+    shape: Move(@solid.v(5, 0, 2), Feature("plate", part.shape)),
+  }
+  let mixed = {
+    ..scene,
+    objects: [
+      wrapped,
+      { ..part, id: "other", shape: Cut(part.shape, [Box(1, 1, 1)]), },
+    ],
+  }
+  assert_true(mixed.within_budget(SCENE_LIMIT + 2 * payload))
+  assert_false(mixed.within_budget(SCENE_LIMIT + 2 * payload + 1))
+  assert_false(mixed.within_budget(EXCHANGE_LIMIT + 1))
+  assert_false(
+    accepts(
+      Json(scene).stringify().replace_all(old="unspecified", new="bad/part"),
+    ),
+  )
+}

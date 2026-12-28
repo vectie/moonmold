@@ -2,12 +2,24 @@
 
 ## Exact geometry
 
+- A [dense STEP file](FREEFORM_TO_DELIVERY.md#reopening-a-dense-insert)
+  can parse and sew successfully, then fail at scene decoding or at
+  native review. Measure the original file, canonical face payload
+  and complete request separately. Preserve the ordinary scene limit
+  on commands surrounding an imported body, including nested edits.
+  Test a rewrite in the CLI and in the workbench.
+
 - A [linked transition](FREEFORM_TO_DELIVERY.md#following-a-cut-on-a-solid)
   can be the only relation in an assembly. Check both ends before
   skipping regeneration on a design with no mates. Use relative pose
   and the current producer shape for invalidation. A sheet rim ordinal
-  may resolve after a split but point at a different segment. Compare
-  wire size and require an explicit pick even if the key looks unchanged.
+  may resolve after a split but point at a different segment. For
+  [named sheet edges](FREEFORM_TO_DELIVERY.md#following-a-trim-through-a-split)
+  validate the current incident walls and resolve the directed UV path
+  before using any ordinal. Draw physical edges for picking even when
+  the solver uses a different segmentation. In legacy designs without
+  a path require explicit picks when wire size changes. Check numeric
+  index zero as a number, since host text defaults falsy values to "".
   When both ends use one face, their projected edges tie at every
   pointer position. Prioritize the active end and test a real tap.
 

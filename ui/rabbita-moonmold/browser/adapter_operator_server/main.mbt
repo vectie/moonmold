@@ -2983,7 +2983,9 @@ fn create_operator_server(arg_0 : V) -> V {
                   v(same(prop(url, "pathname"), v("/api/design/native")))
                 }),
               ) {
-              let input : V = wait(() => body_json(request, v(4100000)))
+              // Match the preview envelope. The native reader accounts
+              // for imported faces separately from the scene itself.
+              let input : V = wait(() => body_json(request, v(20100000)))
               @host.checked(() => {
                 exact_keys(input, sequence([v("source")]), v("native design"))
               })

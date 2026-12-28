@@ -138,7 +138,7 @@ fn Reader::fields(r : Reader, depth : Int32) -> Array[Field] raise {
 
 ///|
 fn read_exchange(text : String) -> Exchange raise {
-  guard text.length() <= 20000000 else { fail("STEP file too large") }
+  guard text.length() <= EXCHANGE_LIMIT else { fail("STEP file too large") }
   let r : Reader = { text, pos: 0, }
   ignore(r.take(65279))
   guard r.word() == "ISO-10303-21" &&

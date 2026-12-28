@@ -81,6 +81,8 @@ async fn check_live_trim(
   let spec = get(saved, "changes.1.actions.0.layers.0.form.1")
   assert_true(
     text(spec, "first.live.edge.occurrence") == "i1" &&
+    text(spec, "first.live.path.name") == "L1" &&
+    text(spec, "last.live.path.edge") == "2" &&
     text(spec, "last.live.face.occurrence") == "i1",
   )
   let files = label("Review file", "审查文件")
@@ -136,4 +138,62 @@ async fn check_live_trim(
   choose(studio, files, "model.scene.json")
   let reopened = download(page, studio, take, path + ".wide.replay.scene.json")
   call_void(prop(api, "dependency_1"), "deepEqual", [after, reopened])
+  // Insert a point on the first linked side after the design has
+  // been widened and reloaded. The other edge also changes ordinal.
+  wait(() => call(seat, "click", [])) |> ignore
+  click(studio, profile)
+  wait(() => {
+    call(locate(edit, "summary:has-text('" + change + "')"), "click", [])
+  })
+  |> ignore
+  click(edit, label("Add point", "添加点"))
+  ready(active)
+  ready(
+    locate(
+      edit,
+      ".geo-repair:has-text('" + label("Recovered", "已自动修复") + "')",
+    ),
+  )
+  shot(page, path + "-split")
+  click(edit, preview)
+  click(studio, apply)
+  let divided = path + ".split.design.json"
+  let journal = download(page, studio, save, divided)
+  call_void(prop(api, "dependency_1"), "deepEqual", [
+    spec,
+    get(journal, "changes.1.actions.0.layers.0.form.1"),
+  ])
+  choose(studio, files, "model.scene.json")
+  let split = download(page, studio, take, path + ".split.scene.json")
+  assert_true(@host.same(get(split, blend + ".4.edge"), v(3)))
+  assert_true(@host.same(get(split, blend + ".2.edge"), v(0)))
+  wait(() => call(page, "goto", [v(url)])) |> ignore
+  wait(() => call(locate(page, "#layout-file"), "setInputFiles", [v(divided)]))
+  |> ignore
+  ready(seat)
+  wait(() => call(locate(studio, "[data-instance=i2]"), "click", [])) |> ignore
+  click(studio, label("Model", "建模"))
+  choose(studio, files, "model.scene.json")
+  let again = download(page, studio, take, path + ".split.replay.scene.json")
+  call_void(prop(api, "dependency_1"), "deepEqual", [split, again])
+  click(studio, profile)
+  ready(active)
+  ready(locate(edit, ".bridge-join:has-text('2 G2')"))
+  let list = call(edit, "getByLabel", [v(edge), obj([("exact", v(true))])])
+  assert_true(string(wait(() => call(list, "inputValue", []))) == "9")
+  shot(page, path + "-interval")
+  click(edit, label("Cancel", "取消"))
+  wait(() => call(seat, "click", [])) |> ignore
+  click(studio, profile)
+  wait(() => {
+    call(locate(edit, "summary:has-text('" + change + "')"), "click", [])
+  })
+  |> ignore
+  click(edit, label("Remove last", "移除末点"))
+  ready(active)
+  click(edit, preview)
+  click(studio, apply)
+  choose(studio, files, "model.scene.json")
+  let merged = download(page, studio, take, path + ".merged.scene.json")
+  call_void(prop(api, "dependency_1"), "deepEqual", [after, merged])
 }

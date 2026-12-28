@@ -29,6 +29,13 @@ to move a closed trim. The [two-surface example](fixtures/kernel/trimmed-pair.sc
 uses different UV coordinates for the same edge. See the
 [intersection and STEP checks](docs/project/FREEFORM_TRIMMING.md).
 
+Open the [split insert](fixtures/geometry/split-insert.design.json).
+On the second part, **Model → Edit profile** shows one G2 join
+across two edges of L1. Select the first part, edit L1 and choose
+**Remove last**. Apply the revision to merge the two edges. The
+[linked interval](docs/project/FREEFORM_TO_DELIVERY.md#following-a-trim-through-a-split)
+still spans the same side. Use **Add point** to split it again.
+
 Open the [linked insert](fixtures/geometry/linked-insert.design.json).
 Select the first part and choose **Model → Edit profile → Edit L1**.
 Set both **L1 P1 X %** and **L1 P4 X %** to 12. Preview and apply.

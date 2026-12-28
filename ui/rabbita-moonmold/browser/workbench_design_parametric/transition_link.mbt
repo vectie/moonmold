@@ -1,11 +1,12 @@
 ///|
-// Only these two persistent references enter the journal. The edge is
-// absent while the user is picking a new support in the editor.
+// A named sheet wall also records the oriented interval. Older picks and
+// faces without a persistent UV chart keep the original incidence check.
 #derive(Eq, FromJson, ToJson)
 priv struct LiveTrim {
   face : @brep.Reference
   edge : @brep.Reference?
   edge_count : Int32
+  path : @brep.TrimPath?
 }
 
 ///|
@@ -74,12 +75,91 @@ fn LiveFace::edge_key(
   }
   let key = hit.body.bind(face.occurrence, Edge, slot)
   guard src.select(slot) == (name, index) else { fail("Ambiguous edge") }
-  { face, edge: Some(key), edge_count: src.slots[i].length(), }
+  let path = if named_wall(face, key, name, index) {
+    Some(src.track(name, index))
+  } else {
+    None
+  }
+  { face, edge: Some(key), edge_count: src.slots[i].length(), path, }
 }
 
 ///|
-// Sheet walls can carry an ordinal inside a named opening. Splitting a
-// segment reuses some ordinals. Require a re-pick on a changed wire.
+// A planar face's square chart can move as its bounds change. Only
+// sheet skins provide persistent, producer-owned loop coordinates.
+fn named_wall(
+  face : @brep.Reference,
+  key : @brep.Reference,
+  name : String,
+  index : Int32,
+) -> Bool {
+  guard !name.is_empty() &&
+    face.owners is [[f]] &&
+    (f.has_suffix("/source") || f.has_suffix("/offset")) else {
+    return false
+  }
+  let wall = f[:f.length() - 7].to_owned() +
+    "/loop/" +
+    name +
+    "/" +
+    index.to_string()
+  key.owners.length() == 2 &&
+  key.owners.contains([f]) &&
+  key.owners.contains([wall])
+}
+
+///|
+priv struct LinkedInterval {
+  sheet : @brep.Sheet
+  name : String
+  edge : Int32
+  first : Int32
+  recovered : Bool
+}
+
+///|
+fn LiveFace::follow(hit : LiveFace, link : LiveTrim) -> LinkedInterval raise {
+  guard link.edge is Some(key) &&
+    key.kind is Edge &&
+    key.occurrence == link.face.occurrence else {
+    fail("Pick a trim edge")
+  }
+  if link.path is Some(path) {
+    guard named_wall(link.face, key, path.name, path.edge) &&
+      link.edge_count == path.corners.length() else {
+      fail("Check the trim owner")
+    }
+    let route = hit.source.follow(path)
+    guard hit.source.loops.search_by(w => w.name == path.name) is Some(i) else {
+      fail("Missing trim")
+    }
+    let row = hit.source.slots[i]
+    let catalog = hit.body.catalog(key.occurrence)
+    for j in route.physical {
+      let edge = catalog.edges[row[j]]
+      guard named_wall(link.face, edge, path.name, j) &&
+        hit.source.select(row[j]) == (path.name, j) else {
+        fail("The trim changed owner")
+      }
+    }
+    return {
+      sheet: route.sheet,
+      name: path.name,
+      edge: route.edge,
+      first: row[route.physical[0]],
+      recovered: route.repartitioned ||
+      route.edge != path.edge ||
+      row.length() != link.edge_count,
+    }
+  }
+  guard link.wire_size(hit.body, key) == link.edge_count else {
+    fail("The loop changed. Pick the edge again")
+  }
+  let (first, recovered) = hit.body.binding(key.occurrence, key)
+  let (name, edge) = hit.source.select(first)
+  { sheet: hit.source.sheet, name, edge, first, recovered, }
+}
+
+///|
 fn LiveTrim::wire_size(
   link : LiveTrim,
   b : @brep.Body,
@@ -114,20 +194,13 @@ fn SectionCompiler::resolve_port(
     fail("A linked end uses the source placement and edge")
   }
   let hit = self.trim_face(link.face, frame)
-  let (name, index) = try {
-    guard link.edge is Some(edge) &&
-      edge.kind is Edge &&
-      edge.occurrence == link.face.occurrence else {
-      fail("Pick a trim edge")
-    }
-    guard link.wire_size(hit.body, edge) == link.edge_count else {
-      fail("The loop changed. Pick the edge again")
-    }
-    hit.source.select(hit.body.binding(link.face.occurrence, edge).0)
+  let (sheet, name, index) = try {
+    let pick = hit.follow(link)
+    (pick.sheet, pick.name, pick.edge)
   } catch {
     err =>
       if preview {
-        ("", -1)
+        (hit.source.sheet, "", -1)
       } else {
         fail(link.face.occurrence + " · " + message(err))
       }
@@ -135,7 +208,7 @@ fn SectionCompiler::resolve_port(
   {
     ..p,
     live: None,
-    parent: Some(hit.source.sheet),
+    parent: Some(sheet),
     join: { ..p.join, loop_name: name, edge: index, },
   }
 }
@@ -173,4 +246,19 @@ fn SectionEditor::display_port(e : SectionEditor, p : BridgeEnd) -> BridgeEnd {
   e.compiler.resolve_port(p, e.transition_frame(), preview=true) catch {
     _ => p
   }
+}
+
+///|
+// The preview may carry an equivalent, resegmented chart for a join.
+// Picking and edge numbers always belong to the real current face.
+fn SectionEditor::pick_port(
+  e : SectionEditor,
+  p : BridgeEnd,
+  display : BridgeEnd,
+) -> BridgeEnd {
+  guard p.live is Some(link) else { return display }
+  let hit = e.compiler.trim_face(link.face, e.transition_frame()) catch {
+    _ => return display
+  }
+  { ..display, parent: Some(hit.source.sheet), }
 }

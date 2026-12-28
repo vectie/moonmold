@@ -145,8 +145,55 @@ fn Form::analytic_form(f : Form) -> Bool {
 }
 
 ///|
+// A STEP face may expand into several full rational pole arrays in a
+// native document. Charge only those typed arrays to the exchange budget.
+const EXCHANGE_LIMIT : Int32 = 20000000
+
+///|
+const SCENE_LIMIT : Int32 = 4000000
+
+///|
+fn Form::import_size(f : Form) -> Int32 {
+  match f {
+    Imported(faces) =>
+      if faces.is_empty() {
+        0
+      } else {
+        Json(faces).stringify().length()
+      }
+    Transform(_, child)
+    | Move(_, child)
+    | Dimensioned(_, child)
+    | Feature(_, child)
+    | Finish(_, _, _, child)
+    | Direct(_, _, _, child) => child.import_size()
+    Cut(base, tools) =>
+      tools.fold(init=base.import_size(), fn(n, p) { n + p.import_size() })
+    Join(parts) => parts.fold(init=0, fn(n, p) { n + p.import_size() })
+    Common(a, b)
+    | MutualTrim(a, b, _)
+    | FollowTrim(a, b, _)
+    | TrimMaterial(a, b, _) => a.import_size() + b.import_size()
+    _ => 0
+  }
+}
+
+///|
+fn Scene::within_budget(scene : Scene, length : Int32) -> Bool {
+  if length <= SCENE_LIMIT {
+    return true
+  }
+  if length > EXCHANGE_LIMIT ||
+    scene.schema != "vectie.moonmold.native-scene.v3" {
+    return false
+  }
+  let extra = scene.objects.fold(init=0, fn(n, p) { n + p.shape.import_size() })
+  length - extra <= SCENE_LIMIT
+}
+
+///|
 fn decode_scene(text : String) -> Scene raise {
-  guard text.length() <= 4000000 else { fail("oversize scene") }
+  guard text.length() <= EXCHANGE_LIMIT else { fail("oversize scene") }
   let value = @json.parse(text, reject_duplicate_keys=true)
   let scene : Scene = @json.from_json(value)
   guard value == @json.ToJson::to_json(scene) &&
@@ -171,6 +218,7 @@ fn decode_scene(text : String) -> Scene raise {
     scene.views.length() <= 4 else {
     fail("invalid native scene contract")
   }
+  guard scene.within_budget(text.length()) else { fail("oversize scene") }
   let ids : Map[String, Bool] = Map([])
   for item in scene.objects {
     guard valid_id(item.id) &&

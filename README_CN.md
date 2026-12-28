@@ -4,6 +4,8 @@
 
 [English](README.md)
 
+打开[分段嵌件](fixtures/geometry/split-insert.design.json)，选择第二个零件，进入「建模 → 编辑轮廓」。第一端的 G2 接缝跨过 L1 上的两条边。回到第一个零件，编辑 L1，点「移除末点」并应用修订。两边合并后，[关联区间](docs/project/FREEFORM_TO_DELIVERY.md#following-a-trim-through-a-split)依然覆盖原来的整段。用「添加点」可以再次分段。
+
 打开[关联嵌件](fixtures/geometry/linked-insert.design.json)，选第一个零件，进入「建模 → 编辑轮廓 → 编辑 L1」。把「L1 P1 X %」和「L1 P4 X %」都改成 12，预览并应用修订。第二个零件会随开口变宽。试试「恢复 L1」，查看哪条边需要修复，再点「重新裁剪 L1」恢复关联。[查看重建过程和测量结果](docs/project/FREEFORM_TO_DELIVERY.md#following-a-cut-on-a-solid)。
 
 打开[裁剪边过渡](fixtures/geometry/transition.design.json)，选择「编辑轮廓」，点选父曲面 2 的接缝。把「裁剪弯度 %」从 −12 改为 −8，检查两端间隙、夹角和曲率差。点一次「反向区间」查看交错的起点，再点一次恢复。「来源曲面」可以载入从其他设计保存的开放曲面。只有[过渡面](docs/project/FREEFORM_TO_DELIVERY.md#blend-independent-trim-edges)会加厚。

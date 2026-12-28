@@ -3,6 +3,10 @@ fn housing_shape(
   x : Double,
   restore~ : Bool = false,
   split~ : Bool = false,
+  divide~ : Bool = false,
+  rotate~ : Int32 = 0,
+  kink~ : Bool = false,
+  lift~ : Double = 0,
 ) -> Json raise {
   let ps = [
     vec(x, 0.38, 0),
@@ -13,6 +17,12 @@ fn housing_shape(
   if split {
     ps.insert(1, vec(0.29, 0.33, 0))
   }
+  if divide || kink {
+    ps.push(vec(if kink { x - 0.01 } else { x }, 0.49, 0))
+  }
+  for _ in 0..<rotate {
+    ps.push(ps.remove(0))
+  }
   let spec = PanelSpec::{
     next: 2,
     thickness: 1.2,
@@ -22,7 +32,7 @@ fn housing_shape(
   }
   let s = {
     ..new_section(1, New),
-    form: Panel([6, 8, 6, 6, 9, 6, 6, 8, 6], 0.5, 0.5, spec),
+    form: Panel([6, 8, 6, 6, 9 + lift, 6, 6, 8, 6], 0.5, 0.5, spec),
   }
   compile_geometry(geom_fixture([s]), None, None).0
 }
@@ -115,11 +125,23 @@ test "a new part follows the exact two sides of an upstream cut in the owner fra
 }
 
 ///|
-test "reselect after a changed wire even when both side wall names are still present" {
+test "legacy links require explicit repair on changed wires and gain interval evidence when reselected" {
   let initial = housing_shape(0.18)
   let parent = Peer::{ shape: initial, pose: identity(), }
   let session = SectionCompiler::new(peers=Map([("i2", parent)]))
   let g = geom_fixture([insert_layer(session, "i2")])
+  guard g.layers[0].form is Transition(pair) else { fail("transition") }
+  fn legacy(p : BridgeEnd) -> BridgeEnd {
+    { ..p, live: p.live.map(link => { ..link, path: None, }), }
+  }
+  g.layers[0] = {
+    ..g.layers[0],
+    form: Transition({
+      ..pair,
+      first: legacy(pair.first),
+      last: legacy(pair.last),
+    }),
+  }
   let before = compile_geometry(g, None, None, session~).0
   let changed = housing_shape(0.18, split=true)
   session.peers["i2"] = { ..parent, shape: changed, }
@@ -154,6 +176,7 @@ test "reselect after a changed wire even when both side wall names are still pre
     1.0e-7,
   )
   assert_eq(draft.changed[0], "g:i1")
+  assert_true(g.layers[0].form.trim_links().all(link => link.path is Some(_)))
 }
 
 ///|
@@ -187,4 +210,66 @@ test "assembly traversal resolves a live bridge in either order and refuses a cy
     is None,
   )
   assert_true((Some(resolve_mates([part], [])) catch { _ => None }) is None)
+}
+
+///|
+test "a live join uses the current chart through splits, edits, cyclic changes and a bend requiring repair" {
+  let parent = Peer::{ shape: housing_shape(0.18), pose: identity(), }
+  let session = SectionCompiler::new(peers=Map([("i2", parent)]))
+  let g = geometry_record(
+    native(Json(geom_fixture([insert_layer(session, "i2")]))),
+  )
+  let saved = Json(g).stringify()
+  fn build(shape : Json) -> Json raise {
+    session.peers["i2"] = { ..parent, shape, }
+    let warm = compile_geometry(g, None, None, session~).0
+    let cold = compile_geometry(
+        geometry_record(native(Json(g))),
+        None,
+        None,
+        session=SectionCompiler::new(peers=session.peers),
+      ).0
+    assert_eq(warm, cold)
+    @scene.boundary(warm).validate()
+    warm
+  }
+  let original = build(parent.shape)
+  let draft = RepairDraft::new(undef(), "i2")
+  draft.peers.push(g)
+  for
+    shape in [
+      housing_shape(0.18, divide=true),
+      housing_shape(0.18, divide=true, rotate=2),
+      housing_shape(0.18, rotate=1),
+      housing_shape(0.18, split=true),
+    ] {
+    let now = build(shape)
+    let current = @scene.boundary(now).properties()
+    let before = @scene.boundary(original).properties()
+    assert_true((current.volume_mm3 - before.volume_mm3).abs() < 1.0e-7)
+    assert_true(current.centroid_mm.sub(before.centroid_mm).length() < 1.0e-7)
+    draft.first = None
+    draft.downstream("i2", shape)
+    assert_true(draft.first is Some(item) && item.recovered)
+    assert_true(draft.changed.is_empty())
+  }
+  let edited = build(housing_shape(0.12, divide=true, rotate=3, lift=0.8))
+  let expected = build(housing_shape(0.12, lift=0.8))
+  let props = @scene.boundary(edited).properties()
+  assert_true(
+    (props.volume_mm3 - @scene.boundary(expected).properties().volume_mm3).abs() <
+    1.0e-7,
+  )
+  assert_true(
+    props.volume_mm3 > @scene.boundary(original).properties().volume_mm3 + 1,
+  )
+  let kink = housing_shape(0.18, kink=true)
+  assert_true((Some(build(kink)) catch { _ => None }) is None)
+  draft.first = None
+  assert_true((Some(draft.downstream("i2", kink)) catch { _ => None }) is None)
+  assert_true(
+    draft.first is Some(item) && !item.recovered && item.key.kind is Edge,
+  )
+  assert_eq(build(parent.shape), original)
+  assert_eq(Json(g).stringify(), saved)
 }

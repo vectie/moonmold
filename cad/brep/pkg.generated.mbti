@@ -469,6 +469,22 @@ pub(all) struct TrimJoin {
   scale : Double
 }
 
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub struct TrimPath {
+  name : String
+  outer : Bool
+  corners : Array[@solid.Vec]
+  edge : Int32
+  curve : @nurbs.Curve
+}
+
+pub struct TrimRoute {
+  sheet : Sheet
+  edge : Int32
+  physical : Array[Int32]
+  repartitioned : Bool
+}
+
 #derive(@json.ToJson)
 pub struct TrimSample {
   parameter : Double
@@ -482,7 +498,9 @@ pub struct TrimSource {
   loops : Array[SheetLoop]
   slots : Array[Array[Int32]]
 }
+pub fn TrimSource::follow(Self, TrimPath) -> TrimRoute raise
 pub fn TrimSource::select(Self, Int32) -> (String, Int32) raise
+pub fn TrimSource::track(Self, String, Int32) -> TrimPath raise
 
 #derive(@json.ToJson)
 pub struct Use {

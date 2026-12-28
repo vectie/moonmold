@@ -230,7 +230,9 @@ fn SectionEditor::transition_fields(
     )
     |> ignore
   }
-  if displayed.parent is Some(sheet) {
+  let physical = e.pick_port(p, displayed)
+  let interval = physical.parent != displayed.parent
+  if physical.parent is Some(sheet) {
     try {
       for w in sheet.face().loops {
         for i in 0..<w.edges.length() {
@@ -253,11 +255,19 @@ fn SectionEditor::transition_fields(
     }
     name + " · " + l("edge ", "边 ") + (a.1 + 1).to_string()
   })
-  let current = edge_list
-    .search_by(pair => pair == (j.loop_name, j.edge))
-    .unwrap_or(-1)
+  let current = if interval {
+    -1
+  } else {
+    edge_list.search_by(pair => pair == (j.loop_name, j.edge)).unwrap_or(-1)
+  }
   if current < 0 {
-    names.push(l("Choose an edge", "选择边"))
+    names.push(
+      if interval {
+        j.loop_name + l(" · linked interval", " · 关联区间")
+      } else {
+        l("Choose an edge", "选择边")
+      },
+    )
   }
   let edge_row = el(e.fields, "div", "", "ft-pair")
   section_choices(
@@ -416,7 +426,7 @@ fn SectionEditor::live_parent(
                 parent: None,
                 shift: vec(0, 0, 0),
                 join: { ..parent.join, loop_name: "", edge: -1, },
-                live: Some({ face, edge: None, edge_count: 0, }),
+                live: Some({ face, edge: None, edge_count: 0, path: None, }),
               })
             },
             render=true,

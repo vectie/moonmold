@@ -60,6 +60,7 @@ priv struct RepairPick {
 // Only explicit re-picks generate new actions. A successful automatic
 // resolution always leaves the authored key intact.
 priv struct RepairDraft {
+  trims : SectionCompiler
   mut first : RepairPick?
   mates : Array[MateEdit]
   peers : Array[Geometry]
@@ -82,7 +83,26 @@ fn RepairDraft::new(state : V, id : String) -> RepairDraft {
       }
     }
   }
-  { first: None, mates, peers, changed: [], bodies: Map([]), }
+  {
+    first: None,
+    mates,
+    peers,
+    changed: [],
+    bodies: Map([]),
+    trims: SectionCompiler::new(),
+  }
+}
+
+///|
+fn RepairDraft::trim_face(
+  d : RepairDraft,
+  face : @brep.Reference,
+  shape : Json,
+) -> LiveFace raise {
+  d.trims.peers[face.occurrence] = { shape, pose: identity(), }
+  let hit = d.trims.trim_face(face, identity())
+  d.bodies[(face.occurrence, 0)] = (shape, hit.body)
+  hit
 }
 
 ///|
@@ -117,19 +137,30 @@ fn RepairDraft::inspect(
   // of the finished part share slot zero. Only the full input shape
   // can authorize a hit, and no cache survives closing this editor.
   let slot = (k.occurrence, prefix)
-  let b = match d.bodies.get(slot) {
-    Some((source, body)) if source == pick.shape => body
-    _ => {
-      let body = @scene.boundary(pick.shape)
-      d.bodies[slot] = (pick.shape, body)
-      body
-    }
-  }
   let result = try {
-    let binding = b.binding(k.occurrence, k)
-    if trim is Some(link) && link.wire_size(b, k) != link.edge_count {
-      fail("The boundary changed")
+    if trim is Some(link) {
+      let hit = d.trim_face(link.face, pick.shape)
+      if k.kind is Edge {
+        let selection = hit.follow(link)
+        if selection.recovered && d.first is None {
+          d.first = Some({
+            ..pick,
+            recovered: true,
+            key: hit.body.bind(k.occurrence, Edge, selection.first),
+          })
+        }
+        return
+      }
     }
+    let b = match d.bodies.get(slot) {
+      Some((source, body)) if source == pick.shape => body
+      _ => {
+        let body = @scene.boundary(pick.shape)
+        d.bodies[slot] = (pick.shape, body)
+        body
+      }
+    }
+    let binding = b.binding(k.occurrence, k)
     if pick.role is Some(role) &&
       (match k.witness {
         Some(w) => w.role
@@ -185,10 +216,13 @@ fn RepairDraft::layer(
           recovered: false,
           replace: fn(next) raise {
             let selected = if edge {
-              let b = d.bodies[(k.occurrence, 0)].1
-              { ..link, edge: Some(next), edge_count: link.wire_size(b, next), }
+              let hit = d.trim_face(link.face, shape)
+              let (name, index) = hit.source.select(
+                hit.body.binding(link.face.occurrence, next).0,
+              )
+              hit.edge_key(link.face, name, index)
             } else {
-              { ..link, face: next, }
+              { ..link, face: next, path: None, edge_count: 0, }
             }
             let i = g.layers.search_by(layer => layer.id == s.id).unwrap()
             g.layers[i] = {
@@ -203,11 +237,7 @@ fn RepairDraft::layer(
             }
           },
         }
-        if edge {
-          d.inspect(pick, trim=link)
-        } else {
-          d.inspect(pick)
-        }
+        d.inspect(pick, trim=link)
       }
     }
   }

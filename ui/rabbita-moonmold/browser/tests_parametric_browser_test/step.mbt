@@ -8,6 +8,52 @@ async fn check_step(
   wait(() => call(page, "goto", [v(url)])) |> ignore
   let input = locate(page, "#layout-file")
   let studio = locate(page, "dialog.design:not(.ft)")
+  let dense = text(global_value("process"), "env.MOONMOLD_DENSE_STEP")
+  if dense != "" {
+    let path = root + (if small { "/dense-touch" } else { "/dense" })
+    let save = if small { "保存设计" } else { "Save design" }
+    let files = if small { "审查文件" } else { "Review file" }
+    let take = if small { "下载文件" } else { "Download file" }
+    let model = if small { "建模" } else { "Model" }
+    let saved = path + ".design.json"
+    let mut volume = 0.0
+    for reopen in [false, true] {
+      wait(() => {
+        call(input, "setInputFiles", [v(if reopen { saved } else { dense })])
+      })
+      |> ignore
+      wait(() => {
+        call(locate(studio, "[data-instance=i1]"), "waitFor", [
+          obj([("timeout", v(60000))]),
+        ])
+      })
+      |> ignore
+      click(studio, model)
+      if !reopen {
+        let doc = download(page, studio, save, saved)
+        let source = wait(() => {
+          call(prop(api, "dependency_3"), "readFile", [v(dense), v("utf8")])
+        })
+        assert_true(text(doc, "source") == string(source))
+      }
+      choose(studio, files, "scene-manifest.json")
+      let result = download(
+        page,
+        studio,
+        take,
+        path + (if reopen { ".replay.json" } else { ".report.json" }),
+      )
+      let actual = scalar(get(result, "objects.0"), "volume_mm3")
+      if reopen {
+        assert_true((actual - volume).abs() < 1.0e-7)
+      } else {
+        assert_true(actual > 0)
+        volume = actual
+      }
+      shot(page, path + (if reopen { "-reopened" } else { "" }))
+      wait(() => call(page, "goto", [v(url)])) |> ignore
+    }
+  }
   wait(() => {
     call(input, "setInputFiles", [v("fixtures/geometry/plate-pair.stp")])
   })

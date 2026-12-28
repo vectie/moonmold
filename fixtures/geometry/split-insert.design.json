@@ -1,0 +1,727 @@
+{
+  "schema": "moonmold.editable-design.v22",
+  "observations": [],
+  "chapters": [],
+  "source": "{\"schema\":\"moonmold.blank.v1\",\"units\":\"mm\"}",
+  "source_sha256": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+  "changes": [
+    {
+      "parent": "f129aae5c2d81880529fa5f154c6fa03a76721321a32df07a22d94edf9f1ef4f",
+      "actions": [
+        {
+          "kind": "geometry",
+          "id": "i1",
+          "create": true,
+          "next": 2,
+          "layers": [
+            {
+              "id": 1,
+              "anchor": "origin",
+              "shift": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "angles": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "cursor": 5,
+              "nodes": [
+                {
+                  "id": 1,
+                  "u": 0,
+                  "v": 0,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 2,
+                  "u": 48,
+                  "v": 0,
+                  "from_u": 1,
+                  "from_v": 1,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 3,
+                  "u": 0,
+                  "v": 30,
+                  "from_u": 2,
+                  "from_v": 2,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 4,
+                  "u": 0,
+                  "v": 0,
+                  "from_u": 1,
+                  "from_v": 3,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                }
+              ],
+              "offset": 0,
+              "form": [
+                "Panel",
+                [
+                  6,
+                  8,
+                  6,
+                  6,
+                  9,
+                  6,
+                  6,
+                  8,
+                  6
+                ],
+                0.5,
+                0.5,
+                {
+                  "thickness": 1.2,
+                  "next": 2,
+                  "loops": [
+                    {
+                      "id": 1,
+                      "outer": false,
+                      "restored": false,
+                      "curve": [
+                        "Outline",
+                        [
+                          {
+                            "x": 0.18000000000000002,
+                            "y": 0.38,
+                            "z": 0
+                          },
+                          {
+                            "x": 0.38,
+                            "y": 0.4,
+                            "z": 0
+                          },
+                          {
+                            "x": 0.36000000000000004,
+                            "y": 0.62,
+                            "z": 0
+                          },
+                          {
+                            "x": 0.18000000000000002,
+                            "y": 0.6,
+                            "z": 0
+                          }
+                        ],
+                        false
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "combine": "New"
+            }
+          ]
+        }
+      ],
+      "digest": "7366ccdd29ea570523fd998dedf4e0505733b551b393023abcc5f31337b039ff"
+    },
+    {
+      "parent": "7366ccdd29ea570523fd998dedf4e0505733b551b393023abcc5f31337b039ff",
+      "actions": [
+        {
+          "kind": "geometry",
+          "id": "i2",
+          "create": true,
+          "next": 2,
+          "layers": [
+            {
+              "id": 1,
+              "anchor": "origin",
+              "shift": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "angles": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "cursor": 5,
+              "nodes": [
+                {
+                  "id": 1,
+                  "u": 0,
+                  "v": 0,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 2,
+                  "u": 48,
+                  "v": 0,
+                  "from_u": 1,
+                  "from_v": 1,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 3,
+                  "u": 0,
+                  "v": 30,
+                  "from_u": 2,
+                  "from_v": 2,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 4,
+                  "u": 0,
+                  "v": 0,
+                  "from_u": 1,
+                  "from_v": 3,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                }
+              ],
+              "offset": 0,
+              "form": [
+                "Transition",
+                {
+                  "first": {
+                    "live": {
+                      "face": {
+                        "occurrence": "i1",
+                        "kind": "Face",
+                        "owners": [
+                          [
+                            "g1/source"
+                          ]
+                        ],
+                        "seams": [],
+                        "witness": {
+                          "point": {
+                            "x": 24,
+                            "y": 15,
+                            "z": 9
+                          },
+                          "direction": {
+                            "x": 0,
+                            "y": 0,
+                            "z": -1
+                          },
+                          "role": "Swept",
+                          "restricted": false
+                        }
+                      },
+                      "edge": {
+                        "occurrence": "i1",
+                        "kind": "Edge",
+                        "owners": [
+                          [
+                            "g1/source"
+                          ],
+                          [
+                            "g1/loop/L1/0"
+                          ]
+                        ],
+                        "seams": [],
+                        "witness": {
+                          "point": {
+                            "x": 8.64,
+                            "y": 14.7,
+                            "z": 7.549708063488
+                          },
+                          "direction": {
+                            "x": 9.904514373405397E-16,
+                            "y": -0.9999979069053597,
+                            "z": -0.0020460168374841184
+                          },
+                          "role": "Tangent",
+                          "restricted": false
+                        }
+                      },
+                      "edge_count": 4,
+                      "path": {
+                        "name": "L1",
+                        "outer": false,
+                        "corners": [
+                          {
+                            "x": 0.18000000000000002,
+                            "y": 0.38,
+                            "z": 0
+                          },
+                          {
+                            "x": 0.18000000000000002,
+                            "y": 0.6,
+                            "z": 0
+                          },
+                          {
+                            "x": 0.36000000000000004,
+                            "y": 0.62,
+                            "z": 0
+                          },
+                          {
+                            "x": 0.38,
+                            "y": 0.4,
+                            "z": 0
+                          }
+                        ],
+                        "edge": 0,
+                        "curve": {
+                          "basis": {
+                            "degree": 1,
+                            "knots": [
+                              0,
+                              0,
+                              1,
+                              1
+                            ]
+                          },
+                          "poles": [
+                            {
+                              "point": {
+                                "x": 0.18000000000000002,
+                                "y": 0.38,
+                                "z": 0
+                              },
+                              "weight": 1
+                            },
+                            {
+                              "point": {
+                                "x": 0.18000000000000002,
+                                "y": 0.6,
+                                "z": 0
+                              },
+                              "weight": 1
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "shift": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    },
+                    "crown": 1.5,
+                    "bow": 0.18,
+                    "join": {
+                      "loop_name": "",
+                      "edge": -1,
+                      "from_t": 0,
+                      "to_t": 1,
+                      "order": 2,
+                      "scale": 0.08
+                    }
+                  },
+                  "last": {
+                    "live": {
+                      "face": {
+                        "occurrence": "i1",
+                        "kind": "Face",
+                        "owners": [
+                          [
+                            "g1/source"
+                          ]
+                        ],
+                        "seams": [],
+                        "witness": {
+                          "point": {
+                            "x": 24,
+                            "y": 15,
+                            "z": 9
+                          },
+                          "direction": {
+                            "x": 0,
+                            "y": 0,
+                            "z": -1
+                          },
+                          "role": "Swept",
+                          "restricted": false
+                        }
+                      },
+                      "edge": {
+                        "occurrence": "i1",
+                        "kind": "Edge",
+                        "owners": [
+                          [
+                            "g1/source"
+                          ],
+                          [
+                            "g1/loop/L1/2"
+                          ]
+                        ],
+                        "seams": [],
+                        "witness": {
+                          "point": {
+                            "x": 17.760000000000005,
+                            "y": 15.300000000000004,
+                            "z": 8.721623196752002
+                          },
+                          "direction": {
+                            "x": -0.1439219662743961,
+                            "y": 0.9894635181364911,
+                            "z": -0.015761151628911795
+                          },
+                          "role": "Tangent",
+                          "restricted": false
+                        }
+                      },
+                      "edge_count": 4,
+                      "path": {
+                        "name": "L1",
+                        "outer": false,
+                        "corners": [
+                          {
+                            "x": 0.18000000000000002,
+                            "y": 0.38,
+                            "z": 0
+                          },
+                          {
+                            "x": 0.18000000000000002,
+                            "y": 0.6,
+                            "z": 0
+                          },
+                          {
+                            "x": 0.36000000000000004,
+                            "y": 0.62,
+                            "z": 0
+                          },
+                          {
+                            "x": 0.38,
+                            "y": 0.4,
+                            "z": 0
+                          }
+                        ],
+                        "edge": 2,
+                        "curve": {
+                          "basis": {
+                            "degree": 1,
+                            "knots": [
+                              0,
+                              0,
+                              1,
+                              1
+                            ]
+                          },
+                          "poles": [
+                            {
+                              "point": {
+                                "x": 0.36000000000000004,
+                                "y": 0.62,
+                                "z": 0
+                              },
+                              "weight": 1
+                            },
+                            {
+                              "point": {
+                                "x": 0.38,
+                                "y": 0.4,
+                                "z": 0
+                              },
+                              "weight": 1
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "shift": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 0
+                    },
+                    "crown": -1.5,
+                    "bow": -0.12,
+                    "join": {
+                      "loop_name": "",
+                      "edge": -1,
+                      "from_t": 1,
+                      "to_t": 0,
+                      "order": 2,
+                      "scale": 0.08
+                    }
+                  },
+                  "thickness": 1
+                }
+              ],
+              "combine": "New"
+            }
+          ]
+        }
+      ],
+      "digest": "bdeac6e174cc5a19e39d489846377a70134868ab209b19de5c1bbc485e7b4a6b"
+    },
+    {
+      "parent": "bdeac6e174cc5a19e39d489846377a70134868ab209b19de5c1bbc485e7b4a6b",
+      "actions": [
+        {
+          "kind": "geometry",
+          "id": "i1",
+          "create": false,
+          "next": 2,
+          "layers": [
+            {
+              "id": 1,
+              "anchor": "origin",
+              "shift": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "angles": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "cursor": 5,
+              "nodes": [
+                {
+                  "id": 1,
+                  "u": 0,
+                  "v": 0,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 2,
+                  "u": 48,
+                  "v": 0,
+                  "from_u": 1,
+                  "from_v": 1,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 3,
+                  "u": 0,
+                  "v": 30,
+                  "from_u": 2,
+                  "from_v": 2,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 4,
+                  "u": 0,
+                  "v": 0,
+                  "from_u": 1,
+                  "from_v": 3,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                }
+              ],
+              "offset": 0,
+              "form": [
+                "Panel",
+                [
+                  6,
+                  8,
+                  6,
+                  6,
+                  9,
+                  6,
+                  6,
+                  8,
+                  6
+                ],
+                0.5,
+                0.5,
+                {
+                  "thickness": 1.2,
+                  "next": 2,
+                  "loops": [
+                    {
+                      "id": 1,
+                      "outer": false,
+                      "restored": false,
+                      "curve": [
+                        "Outline",
+                        [
+                          {
+                            "x": 0.12,
+                            "y": 0.38,
+                            "z": 0
+                          },
+                          {
+                            "x": 0.38,
+                            "y": 0.4,
+                            "z": 0
+                          },
+                          {
+                            "x": 0.36000000000000004,
+                            "y": 0.62,
+                            "z": 0
+                          },
+                          {
+                            "x": 0.12,
+                            "y": 0.6,
+                            "z": 0
+                          }
+                        ],
+                        false
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "combine": "New"
+            }
+          ]
+        }
+      ],
+      "digest": "9e43e20cd6cf1b72b1968793d4ca02fbdf9b68d1a47e4637079beb7a78ecb1f2"
+    },
+    {
+      "parent": "9e43e20cd6cf1b72b1968793d4ca02fbdf9b68d1a47e4637079beb7a78ecb1f2",
+      "actions": [
+        {
+          "kind": "geometry",
+          "id": "i1",
+          "create": false,
+          "next": 2,
+          "layers": [
+            {
+              "id": 1,
+              "anchor": "origin",
+              "shift": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "angles": {
+                "x": 0,
+                "y": 0,
+                "z": 0
+              },
+              "cursor": 5,
+              "nodes": [
+                {
+                  "id": 1,
+                  "u": 0,
+                  "v": 0,
+                  "from_u": 0,
+                  "from_v": 0,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 2,
+                  "u": 48,
+                  "v": 0,
+                  "from_u": 1,
+                  "from_v": 1,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 3,
+                  "u": 0,
+                  "v": 30,
+                  "from_u": 2,
+                  "from_v": 2,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                },
+                {
+                  "id": 4,
+                  "u": 0,
+                  "v": 0,
+                  "from_u": 1,
+                  "from_v": 3,
+                  "edge": "Line",
+                  "corner": 0,
+                  "rim": "Sharp"
+                }
+              ],
+              "offset": 0,
+              "form": [
+                "Panel",
+                [
+                  6,
+                  8,
+                  6,
+                  6,
+                  9,
+                  6,
+                  6,
+                  8,
+                  6
+                ],
+                0.5,
+                0.5,
+                {
+                  "thickness": 1.2,
+                  "next": 2,
+                  "loops": [
+                    {
+                      "id": 1,
+                      "outer": false,
+                      "restored": false,
+                      "curve": [
+                        "Outline",
+                        [
+                          {
+                            "x": 0.12,
+                            "y": 0.38,
+                            "z": 0
+                          },
+                          {
+                            "x": 0.38,
+                            "y": 0.4,
+                            "z": 0
+                          },
+                          {
+                            "x": 0.36000000000000004,
+                            "y": 0.62,
+                            "z": 0
+                          },
+                          {
+                            "x": 0.12,
+                            "y": 0.6,
+                            "z": 0
+                          },
+                          {
+                            "x": 0.12,
+                            "y": 0.49,
+                            "z": 0
+                          }
+                        ],
+                        false
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "combine": "New"
+            }
+          ]
+        }
+      ],
+      "digest": "695e0398e786becb37454e8e81960068560a1c2dd263ce994f894bb52bb72e46"
+    }
+  ],
+  "head": "695e0398e786becb37454e8e81960068560a1c2dd263ce994f894bb52bb72e46",
+  "construction_release": false
+}

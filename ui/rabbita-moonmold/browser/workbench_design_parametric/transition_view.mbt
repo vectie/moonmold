@@ -36,7 +36,12 @@ fn SectionEditor::paint_transition(
     vec(x, y, 0)
   }
   for end in [false, true] {
-    let face = s.port(end).sheet(end, trims).face() catch { _ => continue }
+    let face = e
+      .pick_port(author.port(end), s.port(end))
+      .sheet(end, trims)
+      .face() catch {
+        _ => continue
+      }
     for i, wire in face.wires {
       for k, curve in wire {
         let ps = Array::makei(41, j => project(curve.at(j.to_double() / 40)))
