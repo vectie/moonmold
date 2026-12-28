@@ -2,6 +2,13 @@
 
 ## Native runtime
 
+- [Size changes](FREEFORM_TO_DELIVERY.md#author-a-size-in-the-native-table)
+  must save the original producers. Using the selected, evaluated
+  scene here silently freezes every other size. Releasing the last
+  binding restores a v1 table. Keep the directed source edge and its
+  start vertex together when recreating a v2 table. A radius override
+  owns the whole station list even though it has several numeric cells.
+
 - A low control point can sit below a [valid roof](FREEFORM_TO_DELIVERY.md#check-the-roof-against-its-floor).
   Use the upper bound of the downward projection to approve clearance.
   The witness alone can miss a narrow penetration. Keep the same

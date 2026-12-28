@@ -132,3 +132,150 @@ test "change both spatial constraints across two sizes without shifting their ad
   revision(d, "action=close")
   assert_true(d.sizes is None)
 }
+
+///|
+test "duplicate a repaired size and suppress and restore its finish independently" {
+  let d = sizes_demo("corner")
+  guard d.sizes is Some(s) else { fail("Missing sizes") }
+  let source = s.grid.source
+  let page = d.page(None)
+  assert_true(page.contains("Duplicate") && page.contains("Suppress"))
+  revision(d, "action=sizes&show=3")
+  let version = d.version
+  for id in ["", "base", "bad%20name"] {
+    assert_true(
+      try {
+        revision(d, "action=sizes&structure=copy&variant=\{id}&n5=6")
+        false
+      } catch {
+        _ => true
+      },
+    )
+    assert_eq(s.grid.source, source)
+    assert_eq(d.version, version)
+  }
+  revision(d, "action=sizes&structure=copy&variant=spare&n5=6")
+  assert_eq(s.active, 7)
+  let rows = size_rows(s.grid)
+  guard rows[3] is { "scene": a, .. } &&
+    rows[7] is { "scene": b, "id": "spare", .. } else {
+    fail("No copied row")
+  }
+  assert_eq(a, b)
+  let copied = s.grid.source
+  revision(d, "action=undo")
+  assert_eq(s.grid.source, source)
+  assert_eq(s.active, 3)
+  assert_true(s.selected() is None)
+  revision(d, "action=redo")
+  guard s.grid.tools.features.search_by(f => f == ("plate", "along")) is Some(k) else {
+    fail("No finish")
+  }
+  revision(d, "action=sizes&structure=suppress&feature=\{k}")
+  assert_true(s.selected() is Some(c) && c != a)
+  assert_true(size_rows(s.grid)[3] is { "scene": other, .. } && other == a)
+  assert_true(d.page(None).contains("Restore"))
+  let saved = s.grid.source
+  let copy = Desk::open(saved)
+  guard copy.sizes is Some(r) else { fail("Missing saved table") }
+  assert_eq(r.grid.report, s.grid.report)
+  revision(d, "action=sizes&structure=restore&suppressed=\{k}")
+  assert_eq(s.grid.source, copied)
+  revision(d, "action=undo")
+  assert_eq(s.grid.source, saved)
+}
+
+///|
+test "release and recreate both oriented guides across the table schema boundary" {
+  let d = sizes_demo("linked-handle")
+  guard d.sizes is Some(s) else { fail("Missing guide table") }
+  let before = s.grid.source
+  let report = s.grid.report
+  let links = s.grid.tools.links
+  assert_eq(links.length(), 2)
+  assert_true(d.page(None).contains("base/bottom"))
+  assert_true(d.page(None).contains("name=release value='1'"))
+  revision(d, "action=sizes&release=0")
+  let once = s.grid.source
+  assert_eq(s.grid.tools.links.length(), 1)
+  revision(d, "action=sizes&release=0")
+  assert_true(
+    s.grid.source is { "schema": "vectie.moonmold.configurations.v1", .. },
+  )
+  assert_true(s.grid.tools.links.is_empty())
+  for i, (object, feature, n, edge, start) in links {
+    guard s.grid.tools.guides.search_by(g => g == (object, feature, n))
+      is Some(k) &&
+      s.grid.tools.edges.search_by(e => e == (edge, start)) is Some(j) else {
+      fail("Missing directed rail")
+    }
+    if i == 1 {
+      let prior = s.grid.source
+      let version = d.version
+      guard s.grid.tools.edges.search_by(e => e.0 == edge && e.1 != start)
+        is Some(wrong) else {
+        fail("Missing other direction")
+      }
+      for bad in [wrong, 999] {
+        assert_true(
+          try {
+            revision(
+              d,
+              "action=sizes&structure=bind&guide=\{k}&driver=\{bad}&n1=95",
+            )
+            false
+          } catch {
+            _ => true
+          },
+        )
+        assert_eq(s.grid.source, prior)
+        assert_eq(d.version, version)
+      }
+    }
+    revision(d, "action=sizes&structure=bind&guide=\{k}&driver=\{j}")
+  }
+  assert_eq(s.grid.source, before)
+  assert_eq(s.grid.report, report)
+  revision(d, "action=language")
+  assert_true(d.page(None).contains("绑定到所有配置"))
+  for _ in 0..<3 {
+    revision(d, "action=undo")
+  }
+  assert_eq(s.grid.source, once)
+}
+
+///|
+test "a new producer starts with its authored law and reset removes the whole law" {
+  let d = sizes_demo("corner")
+  guard d.sizes is Some(s) else { fail("No sizes") }
+  let before = s.grid.source
+  let model = s.selected()
+  let options = s.grid.parameters(0, reset=false)
+  guard options.search_by(p => p.2 == "along" && p.3 == "RadiusProfile")
+    is Some(i) else {
+    fail("Missing radius")
+  }
+  let k = options[i].0
+  revision(d, "action=sizes&structure=add&parameter=\{k}")
+  assert_eq(s.selected(), model)
+  assert_eq(s.grid.cells[0].length(), 3)
+  assert_eq(s.grid.cells[0][1].station, Some(0.5))
+  assert_false(s.grid.parameters(0, reset=false).any(p => p.0 == k))
+  let version = d.version
+  assert_true(
+    try {
+      revision(d, "action=sizes&structure=add&parameter=\{k}")
+      false
+    } catch {
+      _ => true
+    },
+  )
+  assert_eq(d.version, version)
+  revision(d, "action=sizes&n1=2.5")
+  assert_true(s.selected() is Some(_) && s.selected() != model)
+  revision(d, "action=sizes&structure=reset&override=0")
+  assert_eq(s.grid.source, before)
+  assert_eq(s.selected(), model)
+  revision(d, "action=undo")
+  assert_eq(s.grid.cells[0][1].value, Some(2.5))
+}

@@ -148,13 +148,34 @@ pub struct SizeCell {
   value : Double?
 }
 
+pub(all) enum SizeChange {
+  CopySize(String)
+  AddParameter(Int32)
+  ResetParameter(Int32)
+  SuppressFeature(Int32)
+  RestoreFeature(Int32)
+  BindGuide(Int32, Int32)
+  ReleaseGuide(Int32)
+}
+
 pub struct SizeGrid {
   source : @json.Json
   report : @json.Json
   cells : Array[Array[SizeCell]]
+  tools : SizeTools
   // private fields
 }
 pub fn SizeGrid::edit(Self, Map[Int32, Double]) -> Self raise
+pub fn SizeGrid::parameters(Self, Int32, reset~ : Bool) -> Array[(Int32, String, String, String)]
+pub fn SizeGrid::revise(Self, Int32, Map[Int32, Double], SizeChange) -> Self raise
+
+pub struct SizeTools {
+  features : Array[(String, String)]
+  guides : Array[(String, String, Int32)]
+  edges : Array[(@brep.Reference, @brep.Reference)]
+  links : Array[(String, String, Int32, @brep.Reference, @brep.Reference)]
+  // private fields
+}
 
 // Type aliases
 

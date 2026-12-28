@@ -38,9 +38,16 @@ priv struct Table[T] {
 }
 
 ///|
-fn Form::configured(form : Form, changes : Array[Override]) -> Form raise {
+fn Form::configured(
+  form : Form,
+  changes : Array[Override],
+  inspect? : (String, Form) -> Unit,
+) -> Form raise {
   let used = Array::make(changes.length(), false)
   fn apply(id : String, original : Form) -> Form raise {
+    if inspect is Some(f) {
+      f(id, original)
+    }
     let mut next = original
     for i, c in changes {
       if c.feature != id {
@@ -197,6 +204,11 @@ fn Configuration::instantiate(
 /// ```
 pub fn configure(text : String) -> Json raise {
   let raw = @json.parse(text, reject_duplicate_keys=true)
+  build_table(raw, None)
+}
+
+///|
+fn build_table(raw : Json, tools : SizeTools?) -> Json raise {
   if raw is { "schema": "vectie.moonmold.configurations.v2", .. } {
     let table : Table[GuidedAssembly] = @json.from_json(raw)
     guard raw == Json(table) && !table.variants.is_empty() else {
@@ -206,6 +218,7 @@ pub fn configure(text : String) -> Json raise {
       table.source.source,
       table.variants,
       Some(table.source),
+      tools,
     )
   }
   let table : Table[Scene] = @json.from_json(raw)
@@ -216,7 +229,7 @@ pub fn configure(text : String) -> Json raise {
     fail("Invalid configuration table")
   }
   let source = decode_scene(Json(table.source).stringify())
-  configure_rows(source, table.variants, None)
+  configure_rows(source, table.variants, None, tools)
 }
 
 ///|
@@ -224,6 +237,7 @@ fn configure_rows(
   source : Scene,
   variants : Array[Configuration],
   assembly : GuidedAssembly?,
+  tools : SizeTools?,
 ) -> Json raise {
   fn resolve(authored : Scene) -> (Scene, Json) raise {
     match assembly {
@@ -240,6 +254,9 @@ fn configure_rows(
     if !item.presentation_only {
       baseline.exact.boundary(i).validate()
     }
+  }
+  if tools is Some(menu) {
+    menu.collect(source, baseline, assembly)
   }
   let mut prior = Some(baseline)
   let ids = []

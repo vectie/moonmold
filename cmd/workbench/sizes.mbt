@@ -2,6 +2,7 @@
 priv struct Sizes {
   mut grid : @scene.SizeGrid
   mut active : Int32
+  mut panel : String
   undo : Array[(Json, Int32)]
   redo : Array[(Json, Int32)]
 }
@@ -20,7 +21,7 @@ fn read_sizes(source : Json) -> Sizes? raise {
   let active = size_rows(grid)
     .search_by(row => row is { "ok": true, .. })
     .unwrap_or(0)
-  Some({ grid, active, undo: [], redo: [], })
+  Some({ grid, active, panel: "", undo: [], redo: [], })
 }
 
 ///|
@@ -94,8 +95,29 @@ fn Desk::size_edit(
         }
       }
       guard checked || fill.is_empty() else { fail("Select values to replace") }
-      if !edits.is_empty() {
-        let next = s.grid.edit(edits)
+      fn pick(key : String) -> Int32 raise {
+        guard fields.get(key) is Some(text) && !text.is_empty() else {
+          fail("Choose an option")
+        }
+        @string.parse_int(text)
+      }
+      let change : @scene.SizeChange? = match fields.get("structure") {
+        None if fields.contains("release") =>
+          Some(ReleaseGuide(pick("release")))
+        None => None
+        Some("copy") => Some(CopySize(fields.get("variant").unwrap_or("")))
+        Some("add") => Some(AddParameter(pick("parameter")))
+        Some("reset") => Some(ResetParameter(pick("override")))
+        Some("suppress") => Some(SuppressFeature(pick("feature")))
+        Some("restore") => Some(RestoreFeature(pick("suppressed")))
+        Some("bind") => Some(BindGuide(pick("guide"), pick("driver")))
+        _ => fail("Unknown size action")
+      }
+      let next = match change {
+        Some(c) => s.grid.revise(s.active, edits, c)
+        None => s.grid.edit(edits)
+      }
+      if next.source != s.grid.source {
         s.undo.push(prior)
         if s.undo.length() > 40 {
           ignore(s.undo.remove(0))
@@ -103,7 +125,16 @@ fn Desk::size_edit(
         s.redo.clear()
         s.grid = next
       }
-      s.active = index
+      s.panel = match change {
+        Some(BindGuide(_, _) | ReleaseGuide(_)) => "guides"
+        Some(_) => "size"
+        None => ""
+      }
+      s.active = if change is Some(CopySize(_)) {
+        next.cells.length() - 1
+      } else {
+        index
+      }
     }
     _ => fail("Unknown size action")
   }

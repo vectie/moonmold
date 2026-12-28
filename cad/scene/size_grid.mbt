@@ -15,6 +15,7 @@ pub struct SizeGrid {
   source : Json
   report : Json
   cells : Array[Array[SizeCell]]
+  tools : SizeTools
   priv rows : Array[Configuration]
 }
 
@@ -81,13 +82,14 @@ fn size_values(
 
 ///|
 pub fn size_grid(source : Json) -> SizeGrid raise {
-  let report = configure(source.stringify())
+  let tools = SizeTools::new()
+  let report = build_table(source, Some(tools))
   guard source is { "variants": data, .. } else {
     fail("Expected a configuration table")
   }
   let rows : Array[Configuration] = @json.from_json(data)
   let (_, cells) = size_values(rows, Map([]))
-  { source, report, cells, rows, }
+  { source, report, cells, rows, tools, }
 }
 
 ///|
@@ -106,7 +108,7 @@ pub fn SizeGrid::edit(
   fields["variants"] = Json(rows)
   let source = Json::object(fields)
   let report = configure(source.stringify())
-  { source, report, cells, rows, }
+  { source, report, cells, rows, tools: g.tools, }
 }
 
 ///|

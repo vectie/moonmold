@@ -170,7 +170,20 @@ pub fn edit_guides(
   if id != "" && cmd is (Bind(_) | Release(_, _, _)) {
     ignore(decode_scene(base.stringify()))
   }
-  let document : Json = match d.rows {
+  let document = d.table_document(base)
+  {
+    "document": document,
+    "active": active,
+    "scene": Json(resolved),
+    "selected": id,
+    "rows": Json(d.rows.unwrap_or([]).map(r => r.id)),
+    "links": Json(d.links),
+  }
+}
+
+///|
+fn GuideSource::table_document(d : GuideSource, base : Json) -> Json {
+  match d.rows {
     None => base
     Some(rows) => {
       let schema = if d.links.is_empty() {
@@ -180,13 +193,5 @@ pub fn edit_guides(
       }
       Json(Table::{ schema, source: base, variants: rows, })
     }
-  }
-  {
-    "document": document,
-    "active": active,
-    "scene": Json(resolved),
-    "selected": id,
-    "rows": Json(d.rows.unwrap_or([]).map(r => r.id)),
-    "links": Json(d.links),
   }
 }

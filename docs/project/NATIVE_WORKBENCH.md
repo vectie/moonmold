@@ -83,9 +83,35 @@ It has no preview or geometry downloads.
 The checkbox fill applies once. It takes precedence over individual
 values in the checked cells. Enter values in the original units.
 Editing a path constraint changes its value and preserves its rule
-number. Radius station locations and feature suppression are read-only.
-To add rows or change features edit the source table. Tables with invalid
-geometry can be saved for repair. Invalid documents are rejected.
+number. Tables with invalid geometry can be saved for repair. Invalid
+documents are rejected.
+
+### Duplicate a size and change its dependencies
+
+1. Select a row, expand **Edit size** and enter a new ID. Use
+   **Duplicate**. The copy takes the source row's current values and
+   becomes the selection. Pending cell edits and the copy share one undo.
+   Use **Go to this row** for a size below the fold.
+2. In a copy of the corner table's base row, choose the radius profile
+   of `plate / along` and click **Add**. The three source radii appear
+   at their original stations. Edit the centre value. **Use source**
+   removes the whole override and follows the source values again.
+   For a dimensional path rule, the number refers to its source rule.
+3. **Suppress** a named direct edit or finish on this size. **Restore**
+   removes its suppression. Reset any overrides on the feature first.
+   Suppressing a producer can break a downstream pick. The failure
+   stays in its own row and can be undone.
+4. Expand **Shared guides** on the linked assembly. **Unlink** both
+   rails. The table now contains a plain scene. Bind `grip / handle`
+   guide 1 to the plate's back/right edge starting at the bottom,
+   then guide 7 to the back/left edge from the bottom. The two links
+   apply across the table. A conflicting direction fails before saving
+   any pending edits. To replace a binding, choose its marked target.
+   The guide menu lists edges with distinct endpoints and unambiguous
+   persistent names. The geometry compiler verifies each binding.
+
+The table editor uses the source's existing producers and station
+positions. It does not create a new source sketch or a new rail curve.
 
 ## Edit a surface
 
