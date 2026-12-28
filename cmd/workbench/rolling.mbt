@@ -18,32 +18,30 @@ fn rims(body : @brep.Body, id : String) -> Array[Rim] {
 
 ///|
 priv struct Rolling {
-  name : String
-  key : Json
-  radius : Double
-  stock : Json
+  step : RimStep
   paths : Array[@brep.Curve]
 }
 
 ///|
-// A regular planar fillet has the same typed operation. Only offer
-// controls for a freeform band produced by the outermost operation.
-fn rolling_feature(shape : Json, body : @brep.Body) -> Rolling? {
-  guard shape
-    is ["Direct", String(name), key, ["Fillet", Number(radius, ..), []], stock] else {
-    return None
-  }
-  let paths = []
-  for i, face in body.faces {
-    if face.sources is [label] &&
-      label.has_prefix(name + "/round/") &&
-      face.surface is Spline(_) {
-      let path = body.rolling_midline(i) catch { _ => continue }
-      paths.push(path)
+// Planar fillets share the typed operation. Only list bands with
+// an actual spline strip in the finished body.
+fn rolling_features(shape : Json, body : @brep.Body) -> Array[Rolling] raise {
+  let rounds = []
+  for step in rim_steps(shape) {
+    let paths = []
+    for i, face in body.faces {
+      if face.sources is [label] &&
+        label.has_prefix(step.name + "/round/") &&
+        face.surface is Spline(_) {
+        let path = body.rolling_midline(i) catch { _ => continue }
+        paths.push(path)
+      }
+    }
+    if !paths.is_empty() {
+      rounds.push(Rolling::{ step, paths, })
     }
   }
-  guard !paths.is_empty() else { return None }
-  Some({ name, key, radius, stock, paths, })
+  rounds
 }
 
 ///|
@@ -138,13 +136,13 @@ fn rim_markers(
 
 ///|
 fn Desk::rim_overlay(d : Desk, p : Item) -> String {
-  guard p.rolling is Some(_) || !p.rims.is_empty() else { return "" }
+  guard !p.rounds.is_empty() || !p.rims.is_empty() else { return "" }
   let view = d.viewport() catch { _ => return "" }
   let svg = StringBuilder()
   svg.write_string(
     "<svg aria-hidden=true viewBox='0 0 896 672' style='position:absolute;inset:0;width:100%;height:100%;pointer-events:none' fill=none>",
   )
-  fn draw(paths : Array[@brep.Curve], tint : String, label : Int32?) {
+  fn draw(paths : Array[@brep.Curve], tint : String, label : String?) {
     let (data, x, y) = project_rim(view, paths)
     svg.write_string(
       "<path d='\{data}' stroke='#28323d' stroke-width='6'/><path d='\{data}' stroke='\{tint}' stroke-width='3'/>",
@@ -157,11 +155,19 @@ fn Desk::rim_overlay(d : Desk, p : Item) -> String {
       )
     }
   }
-  if p.rolling is Some(f) {
-    draw(f.paths, "#ffd289", None)
+  for i, f in p.rounds {
+    draw(
+      f.paths,
+      "#ffd289",
+      if p.rounds.length() > 1 {
+        Some("#" + (i + 1).to_string())
+      } else {
+        None
+      },
+    )
   }
   for i, item in p.rims {
-    let numbered = p.rims.length() > 1 || p.rolling is Some(_)
+    let numbered = p.rims.length() > 1 || !p.rounds.is_empty()
     draw(
       item.paths,
       if numbered {
@@ -170,7 +176,7 @@ fn Desk::rim_overlay(d : Desk, p : Item) -> String {
         "#ffd289"
       },
       if numbered {
-        Some(i + 1)
+        Some((i + 1).to_string())
       } else {
         None
       },

@@ -222,10 +222,18 @@ fn Desk::page(d : Desk, error : String?) -> String {
     }) +
     "</div></div></section><article><h1>\{active.id}</h1>",
   )
-  if active.rolling is Some(f) {
-    put("<h2>" + l("Rounded intersection", "交线圆角") + "</h2>")
-    start()
-    field("radius", l("Radius · mm", "半径 · mm"), f.radius)
+  for i, f in active.rounds {
+    let title = if active.rounds.length() > 1 {
+      l("Round #\{i+1}", "圆角 #\{i+1}") + " · " + safe(f.step.name)
+    } else {
+      l("Rounded intersection", "交线圆角")
+    }
+    put("<h2 id='round-\{i}'>" + title + "</h2>")
+    put(
+      "<form method=post action=/edit aria-labelledby='round-\{i}'><input type=hidden name=version value='\{d.version}'>",
+    )
+    put("<input type=hidden name=band value='\{i}'>")
+    field("radius", l("Radius · mm", "半径 · mm"), f.step.radius)
     button("radius", l("Update radius", "修改半径"), "class=primary")
     button("sharp", l("Remove round", "移除圆角"), "formnovalidate")
     put("</form>")
@@ -260,7 +268,7 @@ fn Desk::page(d : Desk, error : String?) -> String {
       let owners = "<span style='overflow-wrap:anywhere;text-align:right'>" +
         safe(names) +
         "</span>"
-      if active.rims.length() > 1 || active.rolling is Some(_) {
+      if active.rims.length() > 1 || !active.rounds.is_empty() {
         put(
           "<p><b style='white-space:nowrap'>" +
           l("Path \{k+1}", "路径 \{k+1}") +

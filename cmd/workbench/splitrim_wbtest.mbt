@@ -29,7 +29,7 @@ test "preview both successors, cancel or apply once, reopen the chosen side and 
   }
   revision(d, "action=preview-sharp")
   guard r.preview is Some((-1, raw)) else { fail("No sharp preview") }
-  assert_true(raw.parts[0].rolling is None)
+  assert_true(raw.parts[0].rounds.last() is None)
   revision(d, "action=cancel")
   assert_eq(d.model.source, source)
   assert_true(d.pending is None && d.undo.is_empty())
@@ -40,7 +40,7 @@ test "preview both successors, cancel or apply once, reopen the chosen side and 
   for i in 0..<2 {
     revision(d, "action=preview-rim&rim=" + i.to_string())
     guard p.preview is Some((active, draft)) &&
-      draft.parts[0].rolling is Some(f) else {
+      draft.parts[0].rounds.last() is Some(f) else {
       fail("No preview")
     }
     assert_eq(active, i)
@@ -60,6 +60,27 @@ test "preview both successors, cancel or apply once, reopen the chosen side and 
   revision(reopened, "action=round&rim=0&radius=0.08")
   assert_eq(reopened.model.parts[0].rims.length(), 0)
   round_trip_volume(reopened, 61.42559178252315)
+  let both = reopened.model.source
+  revision(reopened, "action=point&px=2&py=2&pz=2.633333333333333&weight=1")
+  revision(reopened, "action=preview-sharp")
+  // The later pick can still be located on a single, larger loop.
+  // Its scope changed even though there is one path before and after.
+  revision(reopened, "action=next-rim")
+  guard reopened.pending is Some(Rims(later)) &&
+    later.previous_count == 1 &&
+    later.candidates is [loop_] &&
+    loop_.closed else {
+    fail("Review the merged extent")
+  }
+  revision(reopened, "action=preview-rim&rim=0")
+  assert_eq(reopened.model.source, both)
+  revision(reopened, "action=accept-rim")
+  guard reopened.model.parts[0].rounds is [remaining] else {
+    fail("Missing merged round")
+  }
+  assert_eq(remaining.step.name, later.name)
+  revision(reopened, "action=undo")
+  assert_eq(reopened.model.source, both)
   revision(reopened, "action=sharp")
   assert_eq(reopened.model.source, confirmed)
   revision(d, "action=undo")
@@ -71,7 +92,7 @@ test "preview both successors, cancel or apply once, reopen the chosen side and 
   assert_true(d.page(None).contains("2 → 1"))
   revision(d, "action=preview-sharp")
   revision(d, "action=accept-rim")
-  assert_true(d.model.parts[0].rolling is None)
+  assert_true(d.model.parts[0].rounds.last() is None)
   assert_eq(d.model.parts[0].rims.length(), 1)
 }
 

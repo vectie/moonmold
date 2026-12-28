@@ -12,7 +12,7 @@ priv struct Item {
   shape : Json
   surfaces : Array[Editor]
   rims : Array[Rim]
-  rolling : Rolling?
+  rounds : Array[Rolling]
   mesh : @solid.Mesh
   max_x : Double
   volume : Double
@@ -170,7 +170,7 @@ fn compile_model(source : Json) -> Model raise {
       shape,
       surfaces: editors(shape),
       rims: rims(body, id),
-      rolling: rolling_feature(shape, body),
+      rounds: rolling_features(shape, body),
       display: flag is True,
       color: rgb.to_int(),
       mesh: body.mesh(density=48),

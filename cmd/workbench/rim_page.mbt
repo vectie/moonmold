@@ -22,7 +22,10 @@ fn Desk::rim_page(d : Desk, r : RimReview, error : String?) -> String {
   }
   let part = d.model.parts[d.selected]
   let n = r.candidates.length()
-  let selected = r.preview.map(t => t.0)
+  let selected = match r.next {
+    Some((i, _)) => Some(i)
+    None => r.preview.map(t => t.0)
+  }
   fn title(i : Int32) -> String {
     l("Path \{i+1}", "路径 \{i+1}")
   }
@@ -142,7 +145,32 @@ fn Desk::rim_page(d : Desk, r : RimReview, error : String?) -> String {
     }) +
     "</p>",
   )
-  if r.cuts > 0 {
+  fn decision(i : Int32) {
+    if i < 0 {
+      l("Remove round", "移除圆角")
+    } else {
+      title(i)
+    }
+  }
+  if r.back is Some(prev) {
+    fn earlier(p : RimReview) -> Unit {
+      if p.back is Some(prior) {
+        earlier(prior)
+      }
+      if p.next is Some((i, _)) {
+        put("<p>" + safe(p.name) + "<b>" + decision(i) + "</b></p>")
+      }
+    }
+    earlier(prev)
+    form()
+    put(
+      "<button name=action value=back-rim>" +
+      l("Back to ", "返回 ") +
+      safe(prev.name) +
+      "</button></form>",
+    )
+  }
+  if r.cuts > 0 && r.next is None {
     put(
       "<p class=hint>" +
       l(
@@ -176,9 +204,27 @@ fn Desk::rim_page(d : Desk, r : RimReview, error : String?) -> String {
     diagram_number(part.volume) +
     " mm³</b></p>",
   )
-  if r.preview is Some((i, next)) {
+  if r.next is Some((i, step)) {
+    let choice = decision(i)
+    put("<p>" + l("Draft", "草稿") + "<b>" + choice + "</b></p>")
+    put(
+      "<p class=hint>" +
+      l(
+        "The preview stops before the next round. Review its path before applying the changes.",
+        "预览停在下一道圆角之前。请检查其路径后再一起应用。",
+      ) +
+      "</p>",
+    )
+    form()
+    put(
+      "<button class=primary name=action value=next-rim>" +
+      l("Review ", "检查 ") +
+      safe(step.name) +
+      "</button></form>",
+    )
+  } else if r.preview is Some((i, next)) {
     let candidate = next.parts[d.selected]
-    let label = if i < 0 { l("Remove round", "移除圆角") } else { title(i) }
+    let label = decision(i)
     put(
       "<p>" +
       l("Preview", "预览") +
@@ -191,9 +237,11 @@ fn Desk::rim_page(d : Desk, r : RimReview, error : String?) -> String {
     form()
     put(
       "<button class=primary name=action value=accept-rim>" +
-      l("Apply", "应用") +
-      " · " +
-      label +
+      (if r.back is Some(_) {
+        l("Apply all changes", "应用全部修改")
+      } else {
+        l("Apply", "应用") + " · " + label
+      }) +
       "</button></form>",
     )
   }

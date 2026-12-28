@@ -367,7 +367,7 @@ stated geometry and operation.
 | --- | --- |
 | v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle) and recover by editing a guide. | Isolate all self-contacts on folded, overhanging walls. |
-| v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection) or [an open chain](#round-an-open-chain-to-its-end-faces) and [repair a split round beneath a cut](#repair-a-split-spatial-round). [Check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve several dependent rounds, nonplanar end faces and a radius law along a spatial intersection. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
+| v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection) or [an open chain](#round-an-open-chain-to-its-end-faces) and [repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Follow rounds inside cutters, resolve nonplanar end faces and apply a radius law along a spatial intersection. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
@@ -720,11 +720,50 @@ establish reliable downstream Boolean partitioning.
    49.507396412456 mm³. The right choice intersects the tool and
    has 23 edges and 49.507491577364 mm³. Both have 10 faces.
    Check the right choice's cut plane at global x = 16.2 mm.
-   The review follows the nearest round through the stock side of
-   cuts, feature names and rigid placements. It does not resolve
-   simultaneous changes to several rounds or a round in the tool.
+   The review follows successive rounds on the stock side of cuts,
+   feature names and rigid placements.
 
 See the [workbench steps](NATIVE_WORKBENCH.md#repair-a-split-round).
+
+### Replay dependent rounds
+
+1. **Find the operation in the source.** Walk the stock from the
+   earliest round to the latest. For each named constant-radius
+   fillet, retain the placement, later cutters and a way to replace
+   just that operation. Draw the visible spline bands with the same
+   numbers as their radius controls. Keep IDs and picks in the
+   existing scene contract. Numbers are local to this revision.
+2. **Replay the changed stock.** Rebuild the sharp input for each
+   operation before resolving its pick. Start a draft on the first
+   changed path. A choice updates the stock for the next round.
+   Show this intermediate solid in the current operation's frame.
+   Revisit subsequent picks on the changed stock even if a point
+   survives on a loop whose extent has changed. Keep earlier choices
+   visible and discard downstream previews when a choice changes.
+3. **Commit one result.** Enable Apply only after compiling the
+   complete scene. During review and after one undo, the saved scene
+   and STEP matched the originals byte for byte on the two-loop
+   saddle. Cancel preserved redo in the [open-chain test](../../cmd/workbench/rounds_wbtest.mbt).
+4. **Check identity separately from material.** Use the
+   [workbench walkthrough](NATIVE_WORKBENCH.md#revise-two-rounds-together).
+   On the [two-cut crown](../../fixtures/kernel/both-open.scene.json),
+   changing the first radius to 0.16 mm kept the second at 0.3 mm.
+   STEP readback gave 10 faces, 24 edges and 20.338724324057 mm³.
+   Undo, remove the west cutter, preview each alternative and keep
+   `round-2`. The result had 8 faces, 18 edges and 90.829786759135 mm³.
+5. **Test the opposite history.** On the [saddle](../../cmd/workbench/splitrim_wbtest.mbt),
+   round both lobes and raise the middle pole to merge them. Keeping
+   `fillet` or `round-1` resulted in different native histories but
+   byte-identical STEP files with 9 faces, 18 edges and
+   61.866470001683 mm³. All four exports in steps 4 and 5 passed
+   Open CASCADE 7.9.3 geometric, short-edge and self-interference
+   checks on the unpartitioned solid.
+
+**Limits.** The walkthrough exercises two successive operations on
+one stock chain. It does not establish simultaneous blending where
+strips collide, review inside a cutting tool, or recovery across a
+renamed operation. New explicit picks in a source edit are validated
+by the normal scene compiler.
 
 ### Review every configuration
 

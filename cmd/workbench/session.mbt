@@ -295,17 +295,17 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
           let shape : Json = if action == "round" {
             p.rounded(@string.parse_int(field("rim")), positive("radius"))
           } else {
-            guard p.rolling is Some(f) else { fail("Select a rounded part") }
+            let band = match fields.get("band") {
+              Some(k) => @string.parse_int(k)
+              None => p.rounds.length() - 1
+            }
+            guard p.rounds.get(band) is Some(f) else {
+              fail("Select a rounded part")
+            }
             if action == "sharp" {
-              f.stock
+              f.step.replace(None, f.step.radius)
             } else {
-              [
-                "Direct",
-                f.name,
-                f.key,
-                ["Fillet", positive("radius"), []],
-                f.stock,
-              ]
+              f.step.replace(Some(f.step.key), positive("radius"))
             }
           }
           let obj = item.copy()
@@ -408,7 +408,14 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
       let branch = d.branch
       let old_focus = d.focus
       let draft = Json::object(doc)
-      if (action == "point" || action == "insert" || action == "elevate") &&
+      if (
+          action == "point" ||
+          action == "insert" ||
+          action == "elevate" ||
+          action == "radius" ||
+          action == "sharp" ||
+          action == "skin"
+        ) &&
         d.review_rim(draft) is Some(r) {
         d.pending = Some(Rims(r))
         d.version += 1

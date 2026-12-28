@@ -140,7 +140,7 @@ middle of the band after rounding.
    U = 2 and V = 2. Change the centre pole's Z to 7.65 mm, keep
    its weight of 1.125 and apply the edit. Export STEP.
 3. Undo twice to return to the saved radius and source heights.
-   **Remove round** unwraps the last round and preserves its
+   **Remove round** unwraps the selected round and preserves its
    underlying stock. Undo also restores a removed round.
 
 The [loop solver](FREEFORM_TO_DELIVERY.md#roll-a-ball-around-a-spatial-intersection)
@@ -202,10 +202,38 @@ right path to see what survives the cut. The outline extends beyond
 the remaining material. Apply it and check the STEP cut plane at
 global X = 16.2 mm. The 13 mm translation is still part of the scene.
 
-Review follows the stock of a cut through placements to the first
-round. A round on the cutting tool or beneath another round still
-needs a separate source edit. Unattended replay rejects a lost pick.
-See the [geometry and exchange checks](FREEFORM_TO_DELIVERY.md#repair-a-split-spatial-round).
+Review follows the stock of a cut through placements and successive
+rounds. A round on a cutter still needs a separate source edit.
+Unattended replay rejects a lost pick. See the
+[geometry and exchange checks](FREEFORM_TO_DELIVERY.md#repair-a-split-spatial-round).
+
+### Revise two rounds together
+
+Open [both-open.scene.json](../../fixtures/kernel/both-open.scene.json).
+Choose **Top** and hide **Poles**. Match the amber numbers to the
+two radius controls. Change **#1** to 0.16 mm. **#2** keeps its
+0.3 mm radius. Undo restores both.
+
+To see what happens when the paths merge, use **Edit source**.
+Remove the second tool from the cut's tool list, including the
+preceding comma. Its feature name is `cut-west`. Keep both rounds.
+
+1. Preview the surviving path for `round-1`. Continue to `round-2`.
+   The first round used the only available intersection. Preview
+   removing the second round.
+2. Choose **Back to round-1**. Preview removing the first round
+   instead. Continue to `round-2` and select the surviving path.
+   Check the earlier decision above the back button.
+3. **Apply all changes** saves the cut and the chosen round.
+   One **Undo** restores both cutters and both rounds. **Discard
+   draft** at any earlier step preserves the original model.
+
+To do this with a pole edit, follow [Repair a split round](#repair-a-split-round)
+and round both closed paths. Restore the middle pole to
+Z = 2.633333333333333 mm. The two lobes join again. Inspect the
+whole outline on the second step even when the path count reads
+**1 → 1**. The new loop can extend beyond the old one.
+See [dependent round checks](FREEFORM_TO_DELIVERY.md#replay-dependent-rounds).
 
 ### Repair a tracked trim
 

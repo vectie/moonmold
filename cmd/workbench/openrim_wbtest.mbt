@@ -14,7 +14,7 @@ test "start on an open intersection, change the radius and review the returning 
   assert_true(d.page(None).contains("倒圆至端面"))
   revision(d, "action=round&rim=0&radius=0.3")
   let applied = d.model.source
-  guard d.model.parts[0].rolling is Some(f) && f.paths is [line] else {
+  guard d.model.parts[0].rounds.last() is Some(f) && f.paths is [line] else {
     fail("Expected one rounded chain")
   }
   for t in [0.0, 1] {
@@ -97,7 +97,7 @@ test "a second cutter divides the selected open chain into named fragments" {
     assert_false(choice.closed)
     revision(d, "action=preview-rim&rim=" + i.to_string())
     guard r.preview is Some((_, preview)) &&
-      preview.parts[0].rolling is Some(band) &&
+      preview.parts[0].rounds.last() is Some(band) &&
       band.paths is [line] else {
       fail("Missing rounded interval")
     }

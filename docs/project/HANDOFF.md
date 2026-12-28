@@ -32,6 +32,15 @@
 
 ## Exact geometry
 
+- For [dependent rounds](FREEFORM_TO_DELIVERY.md#replay-dependent-rounds)
+  replay the stock in construction order. A second round may have
+  one path both before and after two loops merge. Its saved point
+  can still lie on the enlarged loop. The saddle's original pick
+  uses the local occurrence `part`, while a later workbench pick
+  uses `bridge`. Matching those names misses the dependency. Review
+  later changed rounds after the first repair. Removing a round
+  shifts its successor into the same slot.
+
 - For [open rounds](FREEFORM_TO_DELIVERY.md#round-an-open-chain-to-its-end-faces)
   use separate trim parameters for the two contacts at an oblique end.
   The strip's full middle isocurve can overshoot the wall. Clip its
