@@ -64,6 +64,17 @@ fn Section::freeze(s : Section) -> Section {
         points: route.points.copy(),
       })
     HeightGrid(h, u, w) => HeightGrid(h.copy(), u, w)
+    Panel(h, u, w, p) =>
+      Panel(h.copy(), u, w, {
+        ..p,
+        loops: p.loops.map(loop_ => {
+          match loop_.curve {
+            Outline(points, smooth) =>
+              { ..loop_, curve: Outline(points.copy(), smooth), }
+            _ => loop_
+          }
+        }),
+      })
     other => other
   }
   {

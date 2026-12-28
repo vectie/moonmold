@@ -1,0 +1,288 @@
+///|
+/// Directed rational curves in the support's normalized UV chart.
+/// Poles use (u, v, 0). The name survives reordering and edits.
+#derive(Eq, Hash, FromJson, ToJson)
+pub(all) struct SheetLoop {
+  name : String
+  outer : Bool
+  edges : Array[@nurbs.Curve]
+}
+
+///|
+/// The first wire bounds the face. An empty name identifies the
+/// natural perimeter of the support. A sheet has area and no volume.
+#derive(ToJson)
+pub struct SheetFace {
+  support : @nurbs.Surface
+  loops : Array[SheetLoop]
+  wires : Array[Array[Curve]]
+  area_mm2 : Double
+}
+
+///|
+fn natural_perimeter() -> SheetLoop raise {
+  let corners = [v(0, 0, 0), v(1, 0, 0), v(1, 1, 0), v(0, 1, 0)]
+  let edges = corners.mapi((i, p) => {
+    @nurbs.curve(@nurbs.bezier(1), [
+      { point: p, weight: 1, },
+      { point: corners[(i + 1) % 4], weight: 1, },
+    ])
+  })
+  { name: "", outer: true, edges, }
+}
+
+///|
+fn reversed_uv(curve : @nurbs.Curve) -> @nurbs.Curve raise {
+  @nurbs.curve(
+    @nurbs.basis(curve.basis.degree, curve.basis.knots.rev().map(t => 1 - t)),
+    curve.poles.rev(),
+  )
+}
+
+///|
+// Split into monotone pieces for intersection tests only. Otherwise
+// even a single Bezier can cross itself between its endpoints.
+fn SheetLoop::check(loop_ : SheetLoop) -> (SheetLoop, Array[Side]) raise {
+  let parts = []
+  let edges = []
+  let name = loop_.name
+  for uv in loop_.edges {
+    uv.validate()
+    guard uv.poles.all(p => p.point.z == 0) else {
+      fail("Expected UV poles for " + name)
+    }
+    let c = Curve::Rational(uv, 0, 1)
+    if near(c.at(0), c.at(1)) {
+      let (a, b) = uv.split(0.5)
+      edges.append([a, b])
+    } else {
+      edges.push(uv)
+    }
+    let ts = c.extrema(v(1, 0, 0)) + c.extrema(v(0, 1, 0))
+    ts.sort()
+    let mut a = 0.0
+    for b in ts {
+      if b <= a + 1.0e-12 {
+        continue
+      }
+      let p = c.at(a)
+      let q = c.at(b)
+      guard !near(p, q) else { fail("Collapsed trim in " + name) }
+      for point in [p, q] {
+        let margin = if loop_.outer { -1.0e-12 } else { EPS }
+        guard point.x >= margin &&
+          point.x <= 1 - margin &&
+          point.y >= margin &&
+          point.y <= 1 - margin else {
+          fail("Trim leaves or touches the support rim in " + name)
+        }
+      }
+      let curve = if uv.basis.degree == 1 {
+        Curve::Line(p, q)
+      } else {
+        c.trim(a, b)
+      }
+      parts.push(Side::{ curve, sources: [name], })
+      a = b
+    }
+  }
+  guard parts.length() >= 2 else { fail("Missing closed loop " + name) }
+  for i, part in parts {
+    let c = part.curve
+    guard c.at(1).sub(parts[(i + 1) % parts.length()].curve.at(0)).length() <=
+      1.0e-11 else {
+      fail("Open sheet trim " + name)
+    }
+    for j in 0..<i {
+      let other = parts[j].curve
+      let mut invalid = false
+      crossings(c, other, p => {
+        if !(j + 1 == i && near(p, c.at(0))) &&
+          !(j == 0 && i == parts.length() - 1 && near(p, c.at(1))) {
+          invalid = true
+        }
+      })
+      guard !invalid else { fail("Self-intersecting sheet trim " + name) }
+    }
+  }
+  let area = winding(parts)
+  guard area.abs() > 1.0e-14 else { fail("Empty sheet trim " + name) }
+  let oriented = if (area > 0) == loop_.outer {
+    edges
+  } else {
+    edges.rev().map(reversed_uv)
+  }
+  ({ ..loop_, edges: oriented, }, parts)
+}
+
+///|
+fn verify_sheet_loops(loops : Array[SheetLoop]) -> Array[SheetLoop] raise {
+  if loops.is_empty() {
+    return []
+  }
+  let outer = loops.filter(w => w.outer)
+  guard outer.length() <= 1 else { fail("Select one outer sheet boundary") }
+  if outer.is_empty() {
+    outer.push(natural_perimeter())
+  }
+  let checked : Array[SheetLoop] = []
+  let sides : Array[Array[Side]] = []
+  for w in outer + loops.filter(w => !w.outer) {
+    let (oriented, parts) = w.check()
+    for j, prev in sides {
+      let mut touch = false
+      for a in parts {
+        for b in prev {
+          crossings(a.curve, b.curve, _ => touch = true)
+        }
+      }
+      guard !touch &&
+        inside(prev, parts[0].curve.at(0)) == (j == 0) &&
+        !inside(parts, prev[0].curve.at(0)) else {
+        fail(
+          "Check crossing or nested trims " + checked[j].name + " and " + w.name,
+        )
+      }
+    }
+    checked.push(oriented)
+    sides.push(parts)
+  }
+  checked
+}
+
+///|
+// Resolve names before evaluating active wires. Restoring an opening
+// also works after an edit puts that former opening outside the sheet.
+fn Sheet::sheet_domain(
+  recipe : Sheet,
+) -> (@nurbs.Surface, Array[SheetLoop]) raise {
+  let loops : Array[SheetLoop] = []
+  let names = []
+  fn resolve(sheet : Sheet) -> @nurbs.Surface raise {
+    match sheet {
+      Bound(base, added) => {
+        let s = resolve(base)
+        guard !added.is_empty() else { fail("Provide a sheet boundary") }
+        for w in added {
+          guard !w.name.is_empty() &&
+            !w.name.contains("/") &&
+            !names.contains(w.name) else {
+            fail("Use distinct sheet loop names")
+          }
+          names.push(w.name)
+          loops.push(w)
+        }
+        s
+      }
+      Restore(base, key) => {
+        let s = resolve(base)
+        guard loops.search_by(w => w.name == key) is Some(i) else {
+          fail("Missing active sheet loop " + key)
+        }
+        ignore(loops.remove(i))
+        s
+      }
+      Offset(base, d, tol) => resolve(base).normal_offset(d, tol)
+      Swap(base) => {
+        let s = resolve(base)
+        for i, w in loops {
+          let edges = w.edges.map(c => {
+            @nurbs.curve(
+              c.basis,
+              c.poles.map(p => {
+                ..p,
+                point: v(p.point.y, p.point.x, p.point.z),
+              }),
+            )
+          })
+          loops[i] = { ..w, edges, }
+        }
+        s.transpose()
+      }
+      _ => sheet.build()
+    }
+  }
+  let s = resolve(recipe)
+  (s, verify_sheet_loops(loops))
+}
+
+///|
+fn sheet_patch(
+  s : @nurbs.Surface,
+  loops : Array[SheetLoop],
+  positive : Bool,
+  sources : Array[String],
+) -> Patch raise {
+  if loops.is_empty() {
+    return skin(s, spline_wire(s), positive, sources)
+  }
+  let wires = loops.map(w => {
+    let wire = if w.name.is_empty() {
+      spline_wire(s)
+    } else {
+      w.edges.map(uv => spline_edge(lift_trim(s, uv)))
+    }
+    if positive {
+      wire
+    } else {
+      wire.rev().map(c => c.reverse())
+    }
+  })
+  { surface: Spline(s), loops: wires, positive, sources, }
+}
+
+///|
+/// Evaluate the support and its active boundaries without adding caps.
+///
+/// ```mbt check
+/// test {
+///   let inspect : (@brep.Sheet) -> @brep.SheetFace raise = @brep.Sheet::face
+///   ignore(inspect)
+/// }
+/// ```
+pub fn Sheet::face(recipe : Sheet) -> SheetFace raise {
+  let (support, active) = recipe.sheet_domain()
+  let loops = if active.is_empty() { [natural_perimeter()] } else { active }
+  // A line or circular arc may have a different parameter speed.
+  // Expose paired curves at identical t even when the solid can
+  // simplify their geometric images to analytic edges.
+  let wires = loops.map(w => {
+    if w.name.is_empty() {
+      let t = support.transpose()
+      [
+        Curve::Rational(t.iso(0), 0, 1),
+        Rational(support.iso(1), 0, 1),
+        Rational(t.iso(1), 1, 0),
+        Rational(support.iso(0), 1, 0),
+      ]
+    } else {
+      w.edges.map(uv => Rational(lift_trim(support, uv), 0, 1))
+    }
+  })
+  let patch = Patch::{
+    surface: Spline(support),
+    loops: wires,
+    positive: true,
+    sources: [],
+  }
+  let acc : Integral = {
+    origin: support.net[0][0].point,
+    moments: Array::make(10, 0.0),
+  }
+  let area_mm2 = acc.spline(support, patch)
+  { support, loops, wires, area_mm2, }
+}
+
+///|
+/// Validate active UV loops for interactive edits without fitting an
+/// offset or integrating the sheet on every input event.
+///
+/// ```mbt check
+/// test {
+///   let check : (@brep.Sheet) -> Unit raise = @brep.Sheet::check_trims
+///   ignore(check)
+/// }
+/// ```
+pub fn Sheet::check_trims(sheet : Sheet) -> Unit raise {
+  ignore(sheet.sheet_domain())
+}

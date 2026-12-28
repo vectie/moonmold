@@ -277,7 +277,7 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
   set(ctx, "font", v("12px ui-monospace, monospace"))
   e.paint_regions(ctx, raw)
   if !e.tracing &&
-    s.form is HeightGrid(z, u, t) &&
+    s.form.grid_data() is Some((z, u, t)) &&
     z.length() == 9 &&
     grid_marks(raw, u, t) is Some(points) {
     let marks = points.map(q => e.position(q))
@@ -306,6 +306,9 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
         10.0
       }
       call_void(ctx, "fillText", [v(text), v(p.x + shift), v(p.y + 19.0)])
+    }
+    if s.form is Panel(_, _, _, spec) {
+      e.draw_panel(ctx, spec, points)
     }
   }
   if e.contact is Some(scan) {
@@ -514,6 +517,7 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
   let mut down = vec(0, 0, 0)
   let mut original = knot(1, 0, 0)
   let mut height_drag : Section? = None
+  let mut loop_drag : LoopDrag? = None
   set(
     c,
     "onpointerdown",
@@ -583,7 +587,37 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
         return
       }
       let raw = e.edit_points() catch { _ => return }
-      if e.current().form is HeightGrid(z, u, t) &&
+      if e.current().form is Panel(_, u, t, spec) &&
+        grid_marks(raw, u, t) is Some(points) {
+        let scale = points[8].minus(points[0]).times(e.view.z)
+        let mut best = 16.0
+        for i, w in spec.loops {
+          if w.restored {
+            continue
+          }
+          for j, p in w.curve.handles() {
+            let d = e
+              .position(panel_point(points, p))
+              .minus(vec(x, y, 0))
+              .norm()
+            if d < best {
+              best = d
+              loop_drag = Some({
+                start: e.current(),
+                index: i,
+                point: j,
+                scale,
+              })
+            }
+          }
+        }
+        if loop_drag is Some(_) {
+          down = vec(x, y, 0)
+          call_void(c, "setPointerCapture", [prop(event, "pointerId")])
+          return
+        }
+      }
+      if e.current().form.grid_data() is Some((z, u, t)) &&
         z.length() == 9 &&
         grid_marks(raw, u, t) is Some(points) &&
         e.position(points[4]).minus(vec(x, y, 0)).norm() < 18 {
@@ -627,7 +661,15 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
         state.drag(e, event)
         return
       }
-      if height_drag is Some(start) && start.form is HeightGrid(z, u, t) {
+      if loop_drag is Some(d) {
+        e.g.layers[e.index] = d.shift(
+          scalar(event, "offsetX") - down.x,
+          scalar(event, "offsetY") - down.y,
+        )
+        e.paint()
+        return
+      }
+      if height_drag is Some(start) && start.form.grid_data() is Some((z, u, t)) {
         let h = z.copy()
         h[4] = snap(
           (z[4] + (down.y - scalar(event, "offsetY")) / e.view.z).clamp(
@@ -637,7 +679,7 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
         )
         e.g.layers[e.index] = {
           ..start,
-          form: HeightGrid(h, u, t),
+          form: start.form.grid_edit(h, u, t),
           suggestion: None,
         }
         e.paint()
@@ -693,7 +735,8 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
       e.render()
       return
     }
-    if height_drag is Some(_) {
+    if height_drag is Some(_) || loop_drag is Some(_) {
+      loop_drag = None
       height_drag = None
       e.render()
       return
@@ -714,6 +757,11 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
     v(fn() {
       if e.guide_delta is Some(_) {
         e.guide_delta = Some(vec(0, 0, 0))
+        finish()
+        return
+      }
+      if loop_drag is Some(d) {
+        e.g.layers[e.index] = d.start
         finish()
         return
       }

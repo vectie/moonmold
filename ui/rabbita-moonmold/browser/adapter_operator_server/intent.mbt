@@ -370,6 +370,7 @@ async fn plan_freeform(input : V, signal : V) -> V {
       same(surface, v("guided")) ||
       same(surface, v("path_loft")) ||
       same(surface, v("network")) ||
+      same(surface, v("panel")) ||
       same(surface, v("regions")) ||
       same(surface, v("material"))
     ) else {
@@ -381,6 +382,8 @@ async fn plan_freeform(input : V, signal : V) -> V {
       ["twist", "end_scale", "point"]
     } else if same(surface, v("network")) {
       ["height"]
+    } else if same(surface, v("panel")) {
+      ["height", "restore_loop", "trim_loop", "thickness"]
     } else if same(surface, v("regions")) {
       ["height", "region"]
     } else if same(surface, v("material")) {
@@ -409,12 +412,19 @@ async fn plan_freeform(input : V, signal : V) -> V {
     #|Keep region 3 on g2 => {"steps":[{"op":"region","args":[3,2]}],"question":""}
     #|区域 4 保留 g1 => {"steps":[{"op":"region","args":[4,1]}],"question":""}
     #|Set X2 Y3 to 17 mm => {"steps":[{"op":"height","args":[2,3,17]}],"question":""}
+  let panel =
+    #|Translate one explicit edit on a trimmed sheet. Restore, fill or untrim a loop using restore_loop[id]. Use trim_loop[id] to trim it again. Copy the integer after L. Set signed thickness in mm using thickness[d]. For one grid crossing use height[x_index,y_index,height_mm]. Never guess a missing loop id or dimension. If ambiguous, return empty steps with a short question in the user's language.
+    #|Restore L2 => {"steps":[{"op":"restore_loop","args":[2]}],"question":""}
+    #|重新裁剪 L3 => {"steps":[{"op":"trim_loop","args":[3]}],"question":""}
+    #|厚度改为 2.5 mm => {"steps":[{"op":"thickness","args":[2.5]}],"question":""}
   let material =
     #|Translate one explicit selection for a selective cut. Use cut_region[region_number] to remove the indicated volume and keep_region[region_number] to preserve it. Require one explicit one-based integer. If missing or ambiguous, return empty steps and ask a short question in the user's language.
     #|Example 切除区域 2 => {"steps":[{"op":"cut_region","args":[2]}],"question":""}
     #|Example Keep region 3 => {"steps":[{"op":"keep_region","args":[3]}],"question":""}
   infer_plan(
-    if same(surface, v("material")) {
+    if same(surface, v("panel")) {
+      panel
+    } else if same(surface, v("material")) {
       material
     } else if same(surface, v("regions")) {
       regions

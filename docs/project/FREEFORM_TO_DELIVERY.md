@@ -50,8 +50,8 @@ observations refer to the paths exercised in this repository.
 | Change only the middle contour | Surface Loft can use lines from separate sketches. The page omits rails and centrelines. | Guided loft accepts independent outlines or previous sketch references, seam choices and draggable guide points. Path loft carries these sections around a spline with twist. | Allow independently oriented planes and references to neighbouring edges. |
 | Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#L474) is available on the page. | Workbench and AI can match a shared boundary or blend a panel into both neighbours. Inspect gap, angle and curvature before and after. | Select separate open sheets in the workbench. Preserve non-isoparametric trims and solve at shared corners. |
 | Change a crossing height | Surface from Net is marked engine-only. | Drag the centre crossing or revise any of nine heights numerically. Inspect points and curves of contact with another network before trimming. | Preserve direct editing as the network grows. Show which contacts survive a trim. |
-| Restore one opening on a trimmed sheet | [Untrim](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/surfaces/untrim.mbt#L24-L36) can choose holes separately from the outer boundary. | Selecting the same support on both sides removes that seam on a [pair of pads](#selecting-regions-on-two-sheets). The [open sheet recipe](../../cad/brep/sheet_recipe.mbt) restores its last rectangular crop. | Extend individual loop selection to open and imported sheets. |
-| Move a cut through a curved face | Trim accepts a plane, face, sheet, sketch lines or a second sheet for mutual trimming. The page lists restrictions on angled lines, line subsets and keeping several pieces. | [Boundary choices](#following-a-moving-boundary) track a moving lobe. [Selective cuts](#selecting-material-on-a-folded-wall) distinguish two returns of one wall. A cylindrical tool can [rotate its seam](#moving-a-cylindrical-seam) through a notch. | Let the user select an open trim loop and keep the same side through a change to its supporting surface. |
+| Restore one opening on a trimmed sheet | [Untrim](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/surfaces/untrim.mbt#L24-L36) can choose holes separately from the outer boundary. | [Named loops](#restoring-a-single-sheet-loop) can be restored individually on an open sheet. The workbench and AI can reopen the same cut after a change of height or thickness. | Recover a similar selection on imported sheets without the original recipe. |
+| Move a cut through a curved face | Trim accepts a plane, face, sheet, sketch lines or a second sheet for mutual trimming. The page lists restrictions on angled lines, line subsets and keeping several pieces. | [Boundary choices](#following-a-moving-boundary) track a moving lobe. [Selective cuts](#selecting-material-on-a-folded-wall) distinguish two returns of one wall. The panel editor keeps active openings attached when changing a height. | Share a boundary between two independently editable sheets and rebuild both sides after moving the intersection. |
 | Switch part sizes | The [configuration table](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L420-L429) is available in the browser. | Typed configuration rows run natively. A failed row identifies its producer. | Use the same row selection for the preview, assembly, bill of materials and drawings. |
 
 Three other differences guide the ordering.
@@ -181,9 +181,105 @@ boundaries as rational B-Rep edges, including through STEP.
    thickening it by 1.5 mm yielded 5.4 mm³ in both readers.
 
 An open sheet alone carries no solid volume. Sewing expects whole
-matching isocurves and one closed shell. Split a circular wrap into
-patches with distinct end vertices before sewing. Untrim requires
-the source recipe. It cannot recover a support discarded upstream.
+matching edges and one closed shell. Split a circular wrap into
+patches with distinct end vertices before sewing. Both forms of
+restoration require the source recipe.
+
+### Restoring a single sheet loop
+
+The test for this change is a cover with a vent and a drain. A designer
+needs to close the vent, raise the crown and reopen the vent. Repeating
+the original cut in world coordinates can put it in a different place
+on the revised cover. Store the loop in the surface coordinates and
+give it an identity independent of the wall faces it produces.
+
+1. **Capture the design.** [Bound](../../cad/brep/sheet_loops.mbt)
+   adds named wires to a sheet. Their rational curves have poles
+   (u, v, 0) in the normalized chart. One optional outer wire replaces
+   the natural perimeter. Restore takes a name. Restoring the rim
+   brings back the full perimeter and retains the holes. Resolve the
+   active set before validating containment. Reject a missing name,
+   open or crossing wires, touching holes and islands inside holes.
+2. **Construct the face.** For each [trim](../../cad/brep/lift_trim.mbt),
+   find the intersections with the knot lines. Substitute the weighted
+   UV coordinates into the tensor Bernstein basis on each span. Keep
+   the resulting pieces in one spatial spline. A knot crossing should
+   never renumber a wall. Compare the UV and 3D curves at the same
+   parameter, including on a 180° turn. Use `Sheet::face` for inspection.
+   `Sheet::build` refuses to discard a live trim.
+3. **Build the solid.** Lift each active wire onto both aligned
+   supports. Rule the walls between corresponding edges and orient
+   both caps for the sign of the normal thickness. Retain the opening
+   name in each wall source. [Sewing and replay tests](../../cad/scene/sheet_loops_wbtest.mbt)
+   also close a perforated box from separate sheets and compare STEP
+   bytes after undoing a network change.
+4. **Edit and replay.** On the [cover](../../fixtures/geometry/panel.design.json),
+   select **Edit profile**. Drag L1 or a vertex of L2. Edit width,
+   position or edge type in the corresponding drawer. Positions are
+   percentages from the lower left. The [editor](../../ui/rabbita-moonmold/browser/workbench_design_parametric/panel.mbt)
+   lowers ellipses, straight segments and smooth cubic outlines to the
+   same recipe. Restore preserves the inactive profile. Removing it
+   retires its number. The AI offers one typed height, thickness,
+   restore or re-trim edit for review. A conflict names both loops
+   and disables preview until corrected.
+5. **Verify independently.** The [sloped plate](../../cad/brep/sheet_loops_test.mbt)
+   has area 100 mm². An oblique rim leaves 64, the slot removes 4
+   and the circular UV opening removes π. Restoring just the slot
+   leaves 64 − π mm². The [half cylinder](../../fixtures/kernel/trimmed-sheet.scene.json)
+   uses a hole across the middle knot. Its two cutouts and the skew
+   outer boundary leave 144.93689287 mm². The signed −1.5 mm wall
+   yields 201.10586850 mm³.
+
+Run `native_cad sheet-face RECIPE OUTPUT.json` with the sheet argument
+of `SheetSkin`. The `moonmold.sheet-face.v1` report pairs each oriented UV
+loop with its space curves, includes the support and gives the remaining
+area in mm². The empty name denotes the natural perimeter. Pass the
+whole scene to `exchange` for the thickened solid.
+
+The independent trial used seven active sets on each of two sloped
+plates and 90° and 180° cylindrical panels. Integrate the retained
+angular width along the cylinder axis using the rational quarter-circle
+angle. For radius R, signed radial thickness d and area A the reference
+volume is A × |d| × (1 + d/(2R)). Maximum area error was below
+5 × 10⁻¹² mm². Maximum volume error on the plates was below 10⁻¹² mm³.
+Normal fitting at a 0.001 mm target gave a maximum cylinder volume
+error of 0.009894 mm³. Open CASCADE accepted all 28 solids with
+volume differences below 10⁻⁷ mm³ from MoonMold. All 56 original
+and rewritten STEP imports had zero boundary, nonmanifold and
+misoriented edges. These figures measure different error sources.
+
+The second trial started with the workbench cover and varied the
+horizontal placement and active set at four thicknesses, ±1.2 and
+±2 mm. For the 48 × 30 mm cover, write z = 6 + f(u)(2 + f(v)),
+where f(s) = (3t − t³)/2 and t = 2 min(s, 1 − s). Differentiate
+this graph independently. Integrate the normal Jacobian
+1 − 2Hh + Kh² from h = 0 to the signed thickness, taking the
+absolute volume. H and K are the mean and Gaussian curvatures.
+Integrate the graph area element times this result over the rectangle
+less the ellipse and four cubic segments. Doubling the boundary
+quadrature from 4,096 to 8,192 steps changed the volume estimates
+by less than 0.000001 mm³.
+
+| Fit target | Largest volume difference from ideal, 28 covers | Largest difference from Open CASCADE |
+| --- | ---: | ---: |
+| 0.005 mm | 1.429335 mm³ | 0.00000233 mm³ |
+| 0.001 mm | 0.087220 mm³ | 0.00000233 mm³ |
+
+The coarser fit missed the trial's 1 mm³ volume check despite
+passing exchange. The [panel editor](../../ui/rabbita-moonmold/browser/workbench_design_parametric/panel.mbt)
+now specifies 0.001 mm. The original cover at X = 32% has reference
+volume 1,586.768132 mm³. Its fitted volume is 1,586.815462 mm³.
+The [regression](../../ui/rabbita-moonmold/browser/workbench_design_parametric/panel_wbtest.mbt)
+checks this individual case to 0.1 mm³. All 56 covers passed in
+Open CASCADE. Both sets of original and rewritten files reopened
+with closed, consistently oriented meshes. The measurements apply
+to these inputs only.
+
+The native operation uses one regular chart with disjoint openings.
+The profile editor starts from a rectangular nine-height network.
+An arbitrary imported face lacks the original named recipes. Periodic
+seam recovery, disconnected regions and continuity constraints across
+several trimmed neighbours remain separate acceptance cases.
 
 ### Independent example
 

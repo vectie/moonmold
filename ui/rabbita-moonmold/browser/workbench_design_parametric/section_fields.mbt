@@ -10,6 +10,7 @@ fn shape_op_name(op : ShapeOp) -> String {
     GuidedLoft(_, _) => l("Guided loft", "导线放样")
     PathLoft(_, _, _) => l("Path loft", "路径放样")
     HeightGrid(_, _, _) => l("Network pad", "曲线网格凸台")
+    Panel(_, _, _, _) => l("Trimmed sheet", "裁剪曲面")
     Loft(_, _) => l("Loft", "放样")
     Rib(_, _) => l("Rib", "加强筋")
   }
@@ -493,6 +494,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
     SmoothLoft([vec(1, 1, 0), vec(1.2, 1.1, 24), vec(0.8, 0.8, 48)]),
     HeightGrid([6, 9, 6, 9, 14, 9, 6, 9, 6], 0.5, 0.5),
     GuidedLoft([], []),
+    Panel([6, 8, 6, 6, 9, 6, 6, 8, 6], 0.5, 0.5, PanelSpec::new()),
   ]
   let k = match s.form {
     Direct(_) => return
@@ -505,6 +507,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
     SmoothLoft(_) => 6
     HeightGrid(_, _, _) => 7
     GuidedLoft(_, _) | PathLoft(_, _, _) => 8
+    Panel(_, _, _, _) => 9
   }
   if s.form is PathLoft(_, _, _) {
     kinds[8] = s.form
@@ -518,7 +521,11 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
       k,
       fn(i) {
         let current = e.current()
-        let form = if i == 3 {
+        let form = if i == 9 && current.form is HeightGrid(h, u, w) {
+          ShapeOp::Panel(h, u, w, PanelSpec::new())
+        } else if i == 7 && current.form is Panel(h, u, w, _) {
+          HeightGrid(h, u, w)
+        } else if i == 3 {
           Loft(24, current.nodes.copy())
         } else if i == 8 {
           GuidedLoft(
@@ -613,19 +620,19 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
         return
       }
     }
-    HeightGrid(h, u, w) => {
+    HeightGrid(h, u, w) | Panel(h, u, w, _) => {
       if s.combine is (Regions(_, _) | Follow(_, _)) {
         let panel = el(e.fields, "div", "", "geo-stack sheet-regions")
         set(panel, "ariaLive", v("polite"))
       }
       section_num(pair, l("Middle X ratio", "中间 X 比例"), u, fn(n) {
-        if e.current().form is HeightGrid(z, _, y) {
-          change(HeightGrid(z, n, y))
+        if e.current().form.grid_data() is Some((z, _, y)) {
+          change(e.current().form.grid_edit(z, n, y))
         }
       })
       section_num(pair, l("Middle Y ratio", "中间 Y 比例"), w, fn(n) {
-        if e.current().form is HeightGrid(z, x, _) {
-          change(HeightGrid(z, x, n))
+        if e.current().form.grid_data() is Some((z, x, _)) {
+          change(e.current().form.grid_edit(z, x, n))
         }
       })
       el(
@@ -645,13 +652,18 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
           let index = j * 3 + col
           let name = "X" + (col + 1).to_string() + " Y" + (j + 1).to_string()
           section_num(row, name, h.get(index).unwrap_or(0), fn(n) {
-            if e.current().form is HeightGrid(z, x, y) && z.length() == 9 {
+            if e.current().form.grid_data() is Some((z, x, y)) &&
+              z.length() == 9 {
               let updated = z.copy()
               updated[index] = n
-              change(HeightGrid(updated, x, y))
+              change(e.current().form.grid_edit(updated, x, y))
             }
           })
         }
+      }
+      if s.form is Panel(_, _, _, p) {
+        e.panel_fields(p)
+        return
       }
       e.contact_controls()
       e.edit_assistant(

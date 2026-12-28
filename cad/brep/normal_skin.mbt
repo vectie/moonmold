@@ -39,6 +39,7 @@ fn normal_skin(
   s : @nurbs.Surface,
   d : Double,
   tol : Double,
+  loops~ : Array[SheetLoop] = [],
 ) -> Part raise {
   guard d.abs() > EPS && tol < d.abs() else {
     fail("Thickness must exceed fitting tolerance")
@@ -46,14 +47,62 @@ fn normal_skin(
   let other = s.normal_offset(d, tol)
   check_gap([s], other, d, tol)
   let (a, b) = if d > 0 { s.aligned(other) } else { other.aligned(s) }
+  let low : Array[Array[Curve]] = []
+  let high : Array[Array[Curve]] = []
+  let walls = []
+  for w in loops {
+    if w.name.is_empty() {
+      continue
+    }
+    let bottom = []
+    let top = []
+    for i, edge in w.edges {
+      let l = lift_trim(a, edge)
+      let h = lift_trim(b, edge)
+      bottom.push(spline_edge(l))
+      top.push(spline_edge(h))
+      let side = @nurbs.ruled(l, h).transpose()
+      walls.push(
+        skin(side, spline_wire(side), true, [
+          id + "/loop/" + w.name + "/" + i.to_string(),
+        ]),
+      )
+    }
+    low.push(bottom.rev().map(c => c.reverse()))
+    high.push(top)
+  }
+  if loops.is_empty() || loops[0].name.is_empty() {
+    low.insert(0, spline_wire(a).rev().map(c => c.reverse()))
+    high.insert(0, spline_wire(b))
+    walls.append(normal_rim(id, a, b))
+  }
   let patches = [
-    skin(a, spline_wire(a), false, [
-      id + (if d > 0 { "/source" } else { "/offset" }),
-    ]),
-    skin(b, spline_wire(b), true, [
-      id + (if d > 0 { "/offset" } else { "/source" }),
-    ]),
-  ]
+      Patch::{
+        surface: Spline(a),
+        positive: false,
+        loops: low,
+        sources: [id + (if d > 0 { "/source" } else { "/offset" })],
+      },
+      {
+        surface: Spline(b),
+        positive: true,
+        loops: high,
+        sources: [id + (if d > 0 { "/offset" } else { "/source" })],
+      },
+    ] +
+    walls
+  let body = stitch(patches)
+  ignore(body.properties())
+  { form: Boundary(body), }
+}
+
+///|
+fn normal_rim(
+  id : String,
+  a : @nurbs.Surface,
+  b : @nurbs.Surface,
+) -> Array[Patch] raise {
+  let patches = []
   let x = a.transpose()
   let y = b.transpose()
   for
@@ -68,9 +117,7 @@ fn normal_skin(
       skin(side, spline_wire(side), i < 2, [id + "/rim/" + i.to_string()]),
     )
   }
-  let body = stitch(patches)
-  ignore(body.properties())
-  { form: Boundary(body), }
+  patches
 }
 
 ///|

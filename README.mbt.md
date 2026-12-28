@@ -29,6 +29,13 @@ to move a closed trim. The [two-surface example](fixtures/kernel/trimmed-pair.sc
 uses different UV coordinates for the same edge. See the
 [intersection and STEP checks](docs/project/FREEFORM_TRIMMING.md).
 
+Open the [two-opening panel](fixtures/geometry/panel.design.json)
+and choose **Edit profile** → **Restore L1**. The smooth outline L2
+stays cut. Change X2 Y2 to 10 mm, then **Trim again L1**. Drag the
+oval by its centre. Use negative normal thickness to put the wall
+on the other side. For a new part, select **Trimmed sheet** on a
+rectangular profile. See the [sheet recipe and measured limits](docs/project/FREEFORM_TO_DELIVERY.md#restoring-a-single-sheet-loop).
+
 Open the [spline sweep](fixtures/geometry/spine.design.json),
 [multi-section loft](fixtures/geometry/stations.design.json) or
 [network pad](fixtures/geometry/network.design.json) in the profile

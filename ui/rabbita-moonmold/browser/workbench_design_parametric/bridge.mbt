@@ -204,6 +204,26 @@ fn message(e : Error) -> String {
   if sweep_recovery(s) is Some(zh) {
     return l(s, zh)
   }
+  for
+    (prefix, translation) in [
+      ("Collapsed trim in ", "请移开重合的顶点 · "),
+      (
+        "Trim leaves or touches the support rim in ", "请把裁剪环移到曲面边界以内 · ",
+      ),
+      ("Self-intersecting sheet trim ", "请移开相交的边 · "),
+      ("Empty sheet trim ", "裁剪环面积为零 · "),
+      ("Missing active sheet loop ", "找不到启用的裁剪环 · "),
+      (
+        "Check crossing or nested trims ", "请检查裁剪环的相交或包含关系 · ",
+      ),
+    ] {
+    if s.strip_prefix(prefix) is Some(rest) {
+      return l(
+        s,
+        translation + rest.to_owned().replace_all(old=" and ", new="、"),
+      )
+    }
+  }
   if wall_recovery(s) is Some(zh) {
     return l(s, zh)
   }
@@ -225,6 +245,17 @@ fn message(e : Error) -> String {
     s
   }
   let zh = match s {
+    "Use positive oval dimensions" => "椭圆宽高须大于零"
+    "Use 3–96 points in the sheet plane" =>
+      "请在曲面参数平面上指定 3–96 个点"
+    "Check the panel thickness" => "法向厚度的绝对值须大于 0.001 mm"
+    "Check sheet loop numbers" | "Use distinct sheet loop names" =>
+      "请检查裁剪环编号，编号须唯一"
+    "Check the loop number or panel thickness" =>
+      "请检查裁剪环编号或法向厚度"
+    "Select one outer sheet boundary" => "只可指定一个外边界"
+    "Trim leaves the sheet parameter domain" =>
+      "请将裁剪环移回曲面范围内"
     "Sheets need a shared regular projection and distinct supports" =>
       "请选择投影一致、互不重合的曲面"
     "Point contact would pinch the cut to zero thickness" =>

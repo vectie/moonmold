@@ -17,6 +17,8 @@ pub(all) enum Sheet {
     Array[@nurbs.Curve],
   )
   Trim(Sheet, Double, Double, Double, Double)
+  Bound(Sheet, Array[SheetLoop])
+  Restore(Sheet, String)
   Untrim(Sheet)
   Extend(Sheet, Double)
   Match(Sheet, Sheet, Int32)
@@ -91,6 +93,13 @@ pub fn Sheet::build(recipe : Sheet) -> @nurbs.Surface raise {
     Loft(ts, cs) => @nurbs.loft(ts, cs)
     Network(u, a, w, b) => @nurbs.network(u, a, w, b)
     Trim(base, a, b, x, y) => base.build().trim(a, b, x, y)
+    Bound(_, _) | Restore(_, _) => {
+      let (base, loops) = recipe.sheet_domain()
+      guard loops.is_empty() else {
+        fail("Use Sheet::face to retain the trim loops")
+      }
+      base
+    }
     Untrim(Trim(base, _, _, _, _)) => base.build()
     Untrim(_) => fail("Select a trimmed sheet with its original support")
     Extend(base, d) => base.build().extended(d)
@@ -112,8 +121,8 @@ fn sew_sheets(id : String, faces : Array[(String, Sheet, Bool)]) -> Part raise {
       fail("Give each sewn sheet a distinct face name")
     }
     names.push(key)
-    let s = recipe.build()
-    skin(s, spline_wire(s), positive, [id + "/" + key])
+    let (s, loops) = recipe.sheet_domain()
+    sheet_patch(s, loops, positive, [id + "/" + key])
   })
   let body = stitch(patches)
   guard body.shells.length() == 1 else {

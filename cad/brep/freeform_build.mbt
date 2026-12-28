@@ -171,8 +171,10 @@ fn close_loft(
 /// ```
 pub fn construct(id : String, input : Construction) -> Part raise {
   match input {
-    SheetSkin(recipe, d, tolerance) =>
-      normal_skin(id, recipe.build(), d, tolerance)
+    SheetSkin(recipe, d, tolerance) => {
+      let (s, loops) = recipe.sheet_domain()
+      normal_skin(id, s, d, tolerance, loops~)
+    }
     Sewn(faces) => sew_sheets(id, faces)
     NormalSkin(s, distance, tol) => normal_skin(id, s, distance, tol)
     NetworkPad(us, sections, vs, guides) =>

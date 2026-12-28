@@ -2,6 +2,16 @@
 
 ## Exact geometry
 
+- A valid STEP transfer can preserve the wrong offset to many digits.
+  The [two-opening cover](FREEFORM_TO_DELIVERY.md#restoring-a-single-sheet-loop)
+  differed from its ideal normal volume by up to 1.43 mm³ with a
+  0.005 mm fit. Compare against the independent graph integral when
+  changing the panel fit. Keep the UV curves in the editable recipe.
+  Simplifying their 3D images to lines or arcs can change parameter
+  speed. Use the paired curves in `Sheet::face` for same-parameter
+  evaluation. Draw handles last so that an overlapping opening cannot
+  hide the drag target needed to separate the two loops.
+
 - A cylindrical seam crossing an open notch can turn two barrel
   fragments into three at 90° or 270°. At 155° and 180° the count
   stays the same but rotating a half-barrel witness loses the cut.

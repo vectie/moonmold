@@ -380,6 +380,8 @@ pub(all) enum Sheet {
   Loft(Array[Double], Array[@nurbs.Curve])
   Network(Array[Double], Array[@nurbs.Curve], Array[Double], Array[@nurbs.Curve])
   Trim(Sheet, Double, Double, Double, Double)
+  Bound(Sheet, Array[SheetLoop])
+  Restore(Sheet, String)
   Untrim(Sheet)
   Extend(Sheet, Double)
   Match(Sheet, Sheet, Int32)
@@ -389,6 +391,16 @@ pub(all) enum Sheet {
   Swap(Sheet)
 }
 pub fn Sheet::build(Self) -> @nurbs.Surface raise
+pub fn Sheet::check_trims(Self) -> Unit raise
+pub fn Sheet::face(Self) -> SheetFace raise
+
+#derive(@json.ToJson)
+pub struct SheetFace {
+  support : @nurbs.Surface
+  loops : Array[SheetLoop]
+  wires : Array[Array[Curve]]
+  area_mm2 : Double
+}
 
 #derive(@json.ToJson)
 pub struct SheetIntersection {
@@ -397,6 +409,13 @@ pub struct SheetIntersection {
   boundary_points : Array[@solid.Vec]
 }
 pub fn SheetIntersection::junctions(Self) -> Array[@solid.Vec]
+
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub(all) struct SheetLoop {
+  name : String
+  outer : Bool
+  edges : Array[@nurbs.Curve]
+}
 
 pub struct SheetRegion {
   pick : RegionPick

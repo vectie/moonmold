@@ -4,6 +4,8 @@
 
 [English](README.md)
 
+打开[双开口曲面](fixtures/geometry/panel.design.json)，选择「编辑轮廓」→「恢复 L1」。椭圆孔消失，平滑轮廓 L2 仍然保留。把 X2 Y2 改为 10 mm，再点「重新裁剪 L1」，拖动椭圆中心调整孔位。法向厚度填负值即可反向加厚。从零开始时，在矩形轮廓的「操作」中选择「裁剪曲面」。[查看构造步骤与实测误差](docs/project/FREEFORM_TO_DELIVERY.md#restoring-a-single-sheet-loop)。
+
 打开[弹簧夹](fixtures/geometry/spring.design.json)，编辑 g2 的「分区切除」。在「工作平面」中把「平移 X」改为 0.5 mm。两端的选择都应保留，修改后体积约为 18,847.1888 mm³。
 
 打开 [U 形夹](fixtures/geometry/clip.design.json)，编辑 g2，在「结果」中选「分区切除」。两处材料在俯视图中重合。按列表中的 Z 值区分，切除 5 mm 处、保留 29 mm 处，点「确认区域」。把切除高度从 34 mm 降至 15 mm，确认后恢复 34 mm，只需补选重新出现的区域。[查看分阶段实现与验证](docs/project/FREEFORM_TO_DELIVERY.md#selecting-material-on-a-folded-wall)。

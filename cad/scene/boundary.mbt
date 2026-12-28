@@ -224,3 +224,20 @@ pub fn inspect_material(text : String) -> Json raise {
   })
   { "schema": "moonmold.material-regions.v1", "regions": regions }
 }
+
+///|
+/// Inspect one open sheet before assigning thickness or sewing.
+/// The report has a UV loop and a spatial wire for each boundary.
+///
+/// ```mbt check
+/// test {
+///   let inspect : (String) -> Json raise = @scene.inspect_sheet
+///   ignore(inspect)
+/// }
+/// ```
+pub fn inspect_sheet(text : String) -> Json raise {
+  let source = @json.parse(text)
+  let recipe : @brep.Sheet = @json.from_json(source)
+  guard source == Json(recipe) else { fail("Expected a sheet recipe") }
+  { "schema": "moonmold.sheet-face.v1", "face": recipe.face() }
+}
