@@ -9,15 +9,12 @@ priv struct SheetTile {
 
 ///|
 fn sheet_tiles(
-  body : Body,
-  ids : Array[Int32],
+  supports : Array[SheetTile],
   points : Array[(Vec, Vec)],
 ) -> Array[SheetTile] raise {
   let tiles = []
-  for i in ids {
-    let f = body.faces[i]
-    guard f.surface is Spline(net) else { fail("Expected a spline patch") }
-    let s = if f.positive { net } else { net.transpose() }
+  for tile in supports {
+    let s = tile.support
     let t = s.transpose()
     fn breaks(q : @nurbs.Surface) -> Array[Double] raise {
       let xs = [0.0, 1.0]
@@ -48,7 +45,7 @@ fn sheet_tiles(
     for j in 1..<us.length() {
       for k in 1..<vs.length() {
         tiles.push(SheetTile::{
-          owner: i,
+          owner: tile.owner,
           support: s.trim(us[j - 1], us[j], vs[k - 1], vs[k]),
         })
       }
@@ -82,18 +79,14 @@ fn same_tile(a : @nurbs.Surface, b : @nurbs.Surface) -> Bool raise {
 }
 
 ///|
-fn sheet_grid(
-  before : Body,
-  after : Body,
-  left : Array[Int32],
-  right : Array[Int32],
-) -> Array[(Int32, Int32)] raise {
+fn sheet_candidates(
+  left : Array[SheetTile],
+  right : Array[SheetTile],
+) -> Array[(Int32, Int32)]? raise {
   let points : Array[(Vec, Vec)] = []
-  for (body, ids) in [(before, left), (after, right)] {
-    for i in ids {
-      guard body.faces[i].surface is Spline(s) else {
-        fail("Expected a spline support")
-      }
+  for tiles in [left, right] {
+    for tile in tiles {
+      let s = tile.support
       for u in [0.0, 1.0] {
         for v in [0.0, 1.0] {
           let frame = s.at(u, v)
@@ -106,8 +99,8 @@ fn sheet_grid(
       }
     }
   }
-  let a = sheet_tiles(before, left, points)
-  let b = sheet_tiles(after, right, points)
+  let a = sheet_tiles(left, points)
+  let b = sheet_tiles(right, points)
   let candidates = []
   let used = Array::make(b.length(), false)
   for tile in a {
@@ -122,9 +115,34 @@ fn sheet_grid(
         }
       }
     }
-    guard found else { fail("Missing source surface cell") }
+    guard found else { return None }
   }
-  guard used.all(t => t) else { fail("Unexpected STEP surface cell") }
+  guard used.all(t => t) else { return None }
+  Some(candidates)
+}
+
+///|
+fn sheet_grid(
+  before : Body,
+  after : Body,
+  left : Array[Int32],
+  right : Array[Int32],
+) -> Array[(Int32, Int32)] raise {
+  fn compare(restrict : Bool) -> Array[(Int32, Int32)]? raise {
+    sheet_candidates(
+      sheet_supports(before, left, restrict),
+      sheet_supports(after, right, restrict),
+    )
+  }
+  let candidates = match compare(false) {
+    Some(pairs) => pairs
+    None => {
+      guard compare(true) is Some(pairs) else {
+        fail("Unmatched sheet support")
+      }
+      pairs
+    }
+  }
   let pairs = []
   // Connected components of the bipartite support graph separate
   // adjacent walls even when their boundary curves coincide.

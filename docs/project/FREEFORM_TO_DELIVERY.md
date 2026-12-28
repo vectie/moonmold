@@ -50,6 +50,7 @@ observations refer to the paths exercised in this repository.
 | Change only the middle contour | Surface Loft can use lines from separate sketches. The page omits rails and centrelines. | Guided loft accepts independent outlines or previous sketch references, seam choices and draggable guide points. Path loft carries these sections around a spline with twist. | Allow independently oriented planes and references to neighbouring edges. |
 | Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#L474) is available on the page. | Pick trims on independent open sheets or [link to solid faces](#following-a-cut-on-a-solid). Edit either G0/G1/G2 condition manually or by AI. Inspect gap, angle and curvature. [Named intervals](#following-a-trim-through-a-split) follow a split or merge, including [changes to a bend](#changing-the-bend-and-the-partition-together). | Transfer a changed interval between independent charts. Solve shared corners. |
 | Change a crossing height | Surface from Net is marked engine-only. | Drag the centre crossing or revise any of nine heights numerically. Inspect points and curves of contact with another network before trimming. | Preserve direct editing as the network grows. Show which contacts survive a trim. |
+| Extend one edge to a neighbour | The page offers a distance. [Engine tests](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/surfaces/extend_test.mbt#L175-L218) also exercise a tangent extension to a plane and a flat sheet reaching a block. | [Extend](../../cad/nurbs/extension.mbt) continues end spans in both parameters. [STEP comparison](#changing-the-support-beyond-the-trim) accepts verified changes outside the material. | Keep the selected edge and stop face as references. Move the stop and check that only the selected boundary follows. |
 | Restore one opening on a trimmed sheet | [Untrim](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/surfaces/untrim.mbt#L24-L36) can choose holes separately from the outer boundary. | [Named loops](#restoring-a-single-sheet-loop) survive height and thickness changes. A [wrapped sleeve](#moving-an-opening-across-a-periodic-seam) keeps one loop through the seam. A matching STEP copy can identify its faces. | Reconstruct an editable opening on imported sheets without the original recipe. |
 | Move a cut through a curved face | Trim accepts a plane, face, sheet, sketch lines or a second sheet for mutual trimming. The page lists restrictions on angled lines, line subsets and keeping several pieces. | [Boundary choices](#following-a-moving-boundary) track a moving lobe. [Selective cuts](#selecting-material-on-a-folded-wall) distinguish two returns of one wall. The panel editor keeps active openings attached when changing a height. | Share a boundary between two independently editable sheets and rebuild both sides after moving the intersection. |
 | Switch part sizes | The [configuration table](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L420-L429) is available in the browser. | Typed configuration rows run natively. A failed row identifies its producer. | Use the same row selection for the preview, assembly, bill of materials and drawings. |
@@ -89,7 +90,7 @@ Three other differences guide the ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations. [Periodic sheets](#moving-an-opening-across-a-periodic-seam) retain named openings through [changes of parameter speed](#recovering-an-opening-after-a-face-split) and [different trimmed partitions](#changing-the-partition-on-both-sides). | Match independently authored sheets where the supports extend by different amounts outside the same trim. Distinguish a changed hole from a changed chart. Refuse ambiguous ownership. |
+| 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations. [Periodic sheets](#moving-an-opening-across-a-periodic-seam) retain named openings through [changes of parameter speed](#recovering-an-opening-after-a-face-split), [different trimmed partitions](#changing-the-partition-on-both-sides) and [extensions outside the trim](#changing-the-support-beyond-the-trim). | Match an obliquely trimmed patch with coupled rational weights when its four sides have independent extensions. Refuse changed interiors and ambiguous owners. |
 | 2 | Keep design intent editable. Both ends of a [transition between open sheets](#blend-independent-trim-edges) retain G2 when one trim moves. A [linked solid](#following-a-cut-on-a-solid) follows an opening and [recovers a split interval](#following-a-trim-through-a-split) through exchange and drawing updates. [A revised bend](#changing-the-bend-and-the-partition-together) can gain stations and change its weights in one edit. | Follow a changed trim across independently parameterized supports. Recover when original interpolation points also move or disappear, with explicit repair on competing matches. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
@@ -610,13 +611,110 @@ to exercise this case in the desktop and touch browser test.
 
 **Limits.** Restricted supports must still agree after affine or
 supported projective changes of each parameter, chart reversal or
-transpose, and compatible basis refinement. Different extensions
-outside the trim or an undefined normal at a candidate support
-corner can prevent a match. A general nonlinear change,
+transpose, and compatible basis refinement. An undefined normal at
+a candidate support corner can prevent a match. A general nonlinear change,
 unresolved contacts between nearly coincident curves or ambiguous
 owners require repair. This comparison recovers correspondence to
 a known design. A STEP file alone does not identify the generating
 operations.
+
+### Changing the support beyond the trim
+
+An author can leave extra surface outside a finished part. Check the
+STEP copy against the original recipe before restoring a named opening.
+Keep the original control net, trim history and STEP file intact.
+
+Try the [curved panel](../../fixtures/kernel/trimmed-sheet.scene.json)
+and the [longer cylinder](../../fixtures/kernel/extended-sheet.scene.json).
+The generating line changes from Z = 0…8 to −2…10 mm. Map all trim
+poles by `v′ = (8v + 2) / 12`. The oblique rim, slot and oval stay put.
+
+```sh
+moon build cmd/native_cad --target native --release --strip
+cad=_build/native/release/build/cmd/native_cad/native_cad.exe
+original=fixtures/kernel/trimmed-sheet.scene.json
+copy=fixtures/kernel/extended-sheet.scene.json
+mkdir -p .tmp
+out=$(mktemp -d .tmp/panel-XXXXXX)
+"$cad" exchange "$copy" "$out/copy"
+"$cad" recover-sheet "$original" "$out/copy/model.step" "$out/map.json"
+"$cad" restore-sheet "$original" "$out/copy/model.step" round "$out/filled.json"
+"$cad" exchange "$out/filled.json" "$out/filled"
+```
+
+Swap the files and repeat. Both directions give 14 face pairs. Volume
+changes from 201.105868 to 211.631373 mm³. The slot remains open.
+
+#### Verification phases
+
+1. **Determine the retained range.** If whole support cells disagree,
+   [restrict the comparison](../../cad/brep/sheet_extent.mbt).
+   For a rectangular trim, invert the vertices and verify the entire
+   oriented wire against the four proposed isocurves. For an oblique
+   or curved trim, look for a direction in which projection varies
+   monotonically with just one parameter. Verify ordered rows and
+   separable weights. Include extrema inside each boundary span.
+   Keep the full interval on an axis without a verified restriction.
+2. **Verify the material.** Compare the complete restricted rational
+   nets, match each oriented perimeter including holes and resolve
+   positive-area owners. The [roof and crown tests](../../cad/brep/sheet_correspondence_test.mbt)
+   cover different failure modes. Independent margins on the divided
+   roof keep all eight top-face links. Shifting the window still fails.
+   On the crown, a mixed weight couples both parameters. Moving both
+   skins by a homogeneous displacement that vanishes on the four
+   retained edges preserves volume and every rim. Recovery rejects it.
+3. **Restore one opening.** The [STEP panel](../../cad/scene/sheet_partition_wbtest.mbt)
+   uses 10 × 8 × 1.5 mm stock. Filling the oval restores
+   `π × 1.1 × 0.88 × 1.5` mm³. The remaining drain leaves
+   113.184 mm³ of material. Moving the oval 0.125 mm or presenting
+   two coincident STEP bodies requires a new selection.
+4. **Check another writer.** On a sloped panel use the support ranges
+   `[-0.15, 1.04] × [-0.24, 1.09]` and
+   `[-0.03, 1.32] × [-0.06, 1.4]` in the original chart. Keep a
+   parallelogram of area fraction 0.64, a slot of fraction 0.04 and
+   a circle of radius 0.1 in that chart. For rise `h` over 10 mm,
+   width 8 mm and normal thickness `d`, the volume before restoration
+   is `8 √(100 + h²) |d| (0.60 − 0.01π)`.
+
+   For each (rise, thickness) in mm, test both supports, a shifted
+   slot and a filled circle. The seven pairs were (7.5, 1.25),
+   (0, 1.5), (−3, −1.2), (2.5, 0.9), (5, 2), (12, 1) and (−7.5, −1.5).
+   Open CASCADE validated and rewrote all 28 bodies. Maximum absolute
+   errors against the formula were 1.14 × 10⁻¹³ mm³ in MoonMold and
+   1.14 × 10⁻⁷ mm³ in the external reader. In each direction the
+   14-face report led to a restoration that matched the independent
+   ten-face copy. All 28 attempts with a shifted slot or the wrong
+   revision stopped without writing a scene.
+5. **Check the curved panel independently.** Extend both axial ends
+   by 2 mm. Use four versions per row as above. In the negative case
+   move the slot 0.125 mm along the axis.
+
+   | Turn | Radius, height and signed thickness in mm |
+   | --- | --- |
+   | 90° | (12, 8, 1), (9, 11, −0.8) |
+   | 180° | (10, 8, −1.5), (7.5, 9, 1.5), (14, 12, −1.25) |
+   | 270° | (10, 8, 1.25), (12, 6, −1) |
+
+   Open CASCADE validated and rewrote all 28. All 14 restorations
+   matched the corresponding filled STEP body. The maximum volume
+   difference from the separately built filled version was
+   6.83 × 10⁻¹³ mm³. All 28 wrong inputs were rejected.
+   The two readers agreed within 8.21 × 10⁻⁸ mm³. To measure the
+   offset approximation separately, integrate the retained angular
+   width over height using the rational quarter-circle parameter.
+   Multiply by `|d| (R + d/2)`. With 100,000 midpoint intervals,
+   the largest difference from that ideal was 0.02145 mm³.
+6. **Keep the same opening in the workbench.** Start with the rotated
+   sleeve above. Its four opening walls are rational patches of degree
+   (12, 1). Extend every linear row in homogeneous coordinates from
+   `[0, 1]` to `[−0.11, 1.18]`. Leave all edge curves in place. Pass
+   the revised file as `MOONMOLD_ROTATED_STEP`. The 22 pairs between
+   14 source and 12 STEP faces are byte-identical to the report before
+   extension. The workbench shows L1 on STEP slots 7, 10, 9 and 8.
+
+The envelope method still needs a verified projection for each
+changed axis on nonrectangular trims. A coupled chart without one
+can require repair even when the part looks unchanged.
 
 ### Independent example
 

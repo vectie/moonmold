@@ -72,6 +72,7 @@ fn cut_roof(
   cuts : Array[(Double, Double)],
   drift~ : Double = 0,
   bow? : Double,
+  bounds~ : (Double, Double, Double, Double) = (0, 1, 0, 1),
 ) -> @brep.Body raise {
   let faces : Array[(String, @brep.Sheet, Bool)] = []
   let z = @solid.v(0, 0, 2)
@@ -121,10 +122,26 @@ fn cut_roof(
     if i == 2 {
       loops.push(polygon_uv("window", false, hole))
     }
+    let (l, r, b, t) = bounds
+    for w in loops {
+      for j, edge in w.edges {
+        w.edges[j] = @nurbs.curve(
+          edge.basis,
+          edge.poles.map(p => {
+            let uv = @solid.v(
+              (p.point.x - l) / (r - l),
+              (p.point.y - b) / (t - b),
+              0,
+            )
+            { ..p, point: uv, }
+          }),
+        )
+      }
+    }
     for h in [0.0, 2] {
       let net = @brep.Sheet::Rule(
-        rail((0, 0), (1, 0), h),
-        rail((0, 1), (1, 1), h),
+        rail((l, b), (r, b), h),
+        rail((l, t), (r, t), h),
       )
       let label = (if h == 0 { "bottom" } else { "top" }) + i.to_string()
       faces.push((label, Bound(Swap(net), loops), h != 0))
@@ -151,6 +168,30 @@ fn cut_roof(
     )
   }
   @brep.construct("roof", Sewn(faces)).body()
+}
+
+///|
+test "independently extended supports retain exactly the roof overlaps and hole" {
+  let left = [(0.0, 0.0), (0.24, 0.24), (0.56, 0.56), (0.86, 0.86), (1, 1)]
+  let right = [(0.0, 0.0), (0.1, 0.42), (0.56, 0.56), (0.75, 0.91), (1, 1)]
+  let a = cut_roof(left, bounds=(-0.17, 1.07, -0.04, 1.1))
+  let bounds = (-0.03, 1.4, -0.25, 1.05)
+  let b = cut_roof(right, bounds~)
+  let expected = cut_roof(left).sheet_correspondence(cut_roof(right))
+  for body in [a, b] {
+    sheet_close(body.properties().volume_mm3, 158.4)
+  }
+  assert_eq(a.sheet_correspondence(b), expected)
+  let inverse = b.sheet_correspondence(a)
+  assert_eq(inverse.length(), expected.length())
+  for (i, j) in expected {
+    assert_true(inverse.contains((j, i)))
+  }
+  let changed = cut_roof(right, bounds~, drift=0.02)
+  sheet_close(changed.properties().volume_mm3, 158.4)
+  assert_true(
+    (Some(a.sheet_correspondence(changed)) catch { _ => None }) is None,
+  )
 }
 
 ///|
@@ -251,4 +292,65 @@ test "two curved seams cross inside the roof while the other pair stays apart" {
   assert_true(top.contains(("roof/top1", "roof/top2")))
   assert_true(top.contains(("roof/top4", "roof/top3")))
   assert_false(top.contains(("roof/top3", "roof/top4")))
+}
+
+///|
+// The weight at the centre couples u and v. Add a homogeneous
+// displacement proportional to (u-.2)(u-.8)(v-.25)(v-.75). It is
+// identically zero on every edge of the retained rectangle.
+fn extended_crown(
+  l : Double,
+  r : Double,
+  b : Double,
+  t : Double,
+  lift~ : Double = 0,
+) -> @brep.Body raise {
+  let a = [0.16, -0.34, 0.16]
+  let d = [0.1875, -0.3125, 0.1875]
+  let rows = a.mapi((i, x) => {
+    d.mapi((j, y) => {
+      let middle = i == 1 && j == 1
+      let w = if middle { 1.2 } else { 1.0 }
+      let z = (if middle { 2.0 } else { 0.0 }) + lift * x * y / w
+      @nurbs.Pole::{
+        point: @solid.v(i.to_double() * 5, j.to_double() * 4, z),
+        weight: w,
+      }
+    })
+  })
+  let full = @nurbs.surface(@nurbs.bezier(2), @nurbs.bezier(2), rows)
+  let p = full.trim(0.2, 0.8, 0.25, 0.75)
+  let u0 = (0.2 - l) / (r - l)
+  let u1 = (0.8 - l) / (r - l)
+  let v0 = (0.25 - b) / (t - b)
+  let v1 = (0.75 - b) / (t - b)
+  let loop_ = polygon_uv("rim", true, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+  let z = @solid.v(0, 0, 1)
+  let s = full.trim(l, r, b, t)
+  @brep.construct(
+    "crown",
+    Sewn([
+      ("bottom", Bound(Net(s), [loop_]), false),
+      ("top", Bound(Net(s.placed(@solid.translation(z))), [loop_]), true),
+      ("left", Extrude(p.iso(0), z), true),
+      ("right", Extrude(p.iso(1), z), false),
+      ("front", Extrude(p.transpose().iso(0), z), false),
+      ("back", Extrude(p.transpose().iso(1), z), true),
+    ]),
+  ).body()
+}
+
+///|
+test "different margins on a coupled rational crown require the entire retained net" {
+  let a = extended_crown(0, 0.9, 0.15, 1)
+  let b = extended_crown(0.1, 1, 0, 0.85)
+  let changed = extended_crown(0.1, 1, 0, 0.85, lift=3)
+  for copy in [b, changed] {
+    sheet_close(a.properties().volume_mm3, copy.properties().volume_mm3)
+  }
+  assert_eq(a.sheet_correspondence(b).length(), 6)
+  assert_eq(b.sheet_correspondence(a).length(), 6)
+  assert_true(
+    (Some(a.sheet_correspondence(changed)) catch { _ => None }) is None,
+  )
 }

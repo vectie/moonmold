@@ -184,3 +184,77 @@ test "a projective change of aperture speed preserves the hole but one changed w
     assert_true((Some(match_sheet(Json(a), wrong)) catch { _ => None }) is None)
   }
 }
+
+///|
+// Give the rectangular stock an explicit trim so that its supporting
+// plane can extend independently in all four directions.
+fn margin_panel(
+  l : Double,
+  b : Double,
+  r : Double,
+  t : Double,
+  shift~ : Double = 0,
+) -> Form raise {
+  let sheet = @brep.Sheet::Extrude(
+    sheet_line(v(l, b, 0), v(l, t, 0)),
+    v(r - l, 0, 0),
+  )
+  let corners = [v(0, 0, 0), v(1, 0, 0), v(1, 1, 0), v(0, 1, 0)]
+  let loops = named_apertures()
+  loops.push({
+    name: "stock",
+    outer: true,
+    edges: corners.mapi((i, p) => sheet_line(p, corners[(i + 1) % 4])),
+  })
+  for w in loops {
+    for i, edge in w.edges {
+      w.edges[i] = @nurbs.curve(
+        edge.basis,
+        edge.poles.map(p => {
+          let x = p.point.x * 10 + (if w.name == "vent" { shift } else { 0 })
+          {
+            ..p,
+            point: v((x - l) / (r - l), (8 * p.point.y - b) / (t - b), 0),
+          }
+        }),
+      )
+    }
+  }
+  Feature("panel", Freeform(SheetSkin(Bound(sheet, loops), 1.5, 0.001)))
+}
+
+///|
+test "recover just the vent on an independently trimmed STEP panel" {
+  let a = margin_panel(-2, -1, 11, 10)
+  let b = margin_panel(-1, -3, 14, 9)
+  for (parent, copy) in [(a, b), (b, a)] {
+    let step = exported([copy])
+    let from = decode_scene(import_step(step).stringify())
+    let source = Json(Scene::{
+      ..from,
+      objects: [{ ..from.objects[0], shape: parent, }],
+    }).stringify()
+    let changed = decode_scene(
+      recover_sheet(source, step, Some("vent")).stringify(),
+    )
+    let body = boundary_for(changed.objects[0].shape)
+    assert_true(body.faces.any(f => f.sources.contains("panel/loop/drain/1")))
+    assert_false(body.faces.any(f => f.sources.contains("panel/loop/vent/1")))
+    // Shoelace area of the drain is 0.0568 of the stock. The ellipse
+    // removes pi times its two physical radii times the thickness.
+    let filled = 10.0 * 8 * 1.5 * (1 - 0.0568)
+    let expected = filled - 3.141592653589793 * 1.1 * 0.88 * 1.5
+    assert_true(
+      (boundary_for(parent).properties().volume_mm3 - expected).abs() < 1.0e-6,
+    )
+    assert_true((body.properties().volume_mm3 - filled).abs() < 1.0e-6)
+  }
+  let moved = margin_panel(-1, -3, 14, 9, shift=0.125)
+  let duplicate = exported([b, b])
+  assert_true(
+    (Some(match_sheet(Json(a), duplicate)) catch { _ => None }) is None,
+  )
+  assert_true(
+    (Some(match_sheet(Json(a), exported([moved]))) catch { _ => None }) is None,
+  )
+}

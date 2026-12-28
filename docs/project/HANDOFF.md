@@ -2,6 +2,14 @@
 
 ## Exact geometry
 
+- On a [STEP copy with larger supports](FREEFORM_TO_DELIVERY.md#changing-the-support-beyond-the-trim),
+  keep adjacent trims on the same chart during correspondence.
+  Independent bounding boxes for oblique pieces can introduce false
+  boundaries. A planar projection needs ordered control rows and
+  separable weights. Use the complete oriented outer wire for a
+  rectangular restriction of a coupled surface. Equal volume and
+  even four identical edges can hide a changed interior.
+
 - For [changed and subdivided trims](FREEFORM_TO_DELIVERY.md#changing-the-bend-and-the-partition-together),
   matching endpoints and tangents can hide a different interior. Check
   the complete homogeneous rows across a suspected split. A common
