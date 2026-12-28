@@ -16,6 +16,9 @@ fn Desk::page(d : Desk, error : String?) -> String {
       en
     }
   }
+  if d.sizes is Some(s) {
+    return d.sizes_page(s, error)
+  }
   if d.study is Some(s) {
     return d.study_page(s, error)
   }

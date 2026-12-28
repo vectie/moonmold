@@ -368,7 +368,7 @@ stated geometry and operation.
 | v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle) and recover by editing a guide. | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut) on right-angle stock after changing a bore. | [Follow and round a moving spatial intersection](#two-curves-between-the-same-faces). Both trial rounds were refused. |
-| v34 · [Compile a set of sizes](#v34-spatial-sketches-and-batch-compilation) and preview a selected row. | Review all failed rows and change linked settings across sizes in one edit. |
+| v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
 | v37 · [Rebuild the drawing after a size change](#a-second-size-change-and-a-deleted-detail) and reject a missing wall. | Recover the lost detail interactively, cut an arbitrary section and deliver analytic hidden lines with tolerances. |
@@ -396,19 +396,18 @@ observations refer to the paths exercised in this repository.
 | Restore one opening on a trimmed sheet | [Untrim](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/surfaces/untrim.mbt#L24-L36) can choose holes separately from the outer boundary. | [Named loops](#restoring-a-single-sheet-loop) survive height and thickness changes. A [wrapped sleeve](#moving-an-opening-across-a-periodic-seam) keeps one loop through the seam. A matching STEP copy can identify its faces. | Reconstruct an editable opening on imported sheets without the original recipe. |
 | Move a cut through a curved face | Trim accepts a plane, face, sheet, sketch lines or a second sheet for mutual trimming. The page lists restrictions on angled lines, line subsets and keeping several pieces. | [Boundary choices](#following-a-moving-boundary) track a moving lobe. [Selective cuts](#selecting-material-on-a-folded-wall) distinguish two returns of one wall. The panel editor keeps active openings attached when changing a height. | Share a boundary between two independently editable sheets and rebuild both sides after moving the intersection. |
 | Hollow a recessed handle | [Shell](https://github.com/bobzhang/solidcraft.mbt/blob/927a2c7d66e1cba9c787db80b0d489b7da8a7e2b/PARITY.md#L261) and [interference inspection](https://github.com/bobzhang/solidcraft.mbt/blob/927a2c7d66e1cba9c787db80b0d489b7da8a7e2b/PARITY.md#L504) have page controls. The inventory gives no first-contact threshold for this shape. | [Two-end sleeve](#first-contact-inside-a-hollow-handle) refuses a touching pair of fitted inner walls and names both. One guide edit restores the part and its drawing. [Closing ribbons](#contact-at-a-sleeve-opening) are checked against distant walls. | Highlight an unresolved pair in the editor. |
-| Switch part sizes | The [configuration table](https://github.com/bobzhang/solidcraft.mbt/blob/927a2c7d66e1cba9c787db80b0d489b7da8a7e2b/PARITY.md#L445-L454) is available in the browser. | A [native configuration row](#size-a-linked-assembly) drives the assembly, exchange, parts list and detail sheets. The [workbench](#edit-guides-and-configurations-in-the-workbench) copies, edits and previews a row. | Compare failed rows with adjacent sizes. Edit several settings as a group. |
+| Switch part sizes | The [configuration table](https://github.com/bobzhang/solidcraft.mbt/blob/927a2c7d66e1cba9c787db80b0d489b7da8a7e2b/PARITY.md#L445-L454) is available in the browser. | A [native configuration row](#size-a-linked-assembly) drives the assembly, exchange, parts list and detail sheets. [Review failed rows](#review-a-whole-size-table), edit several settings and preview a size. | Add producers and rows in the table editor. |
 
 The ranking also includes engineering risks shared by both products.
 For example the [STEP inventory](https://github.com/bobzhang/solidcraft.mbt/blob/927a2c7d66e1cba9c787db80b0d489b7da8a7e2b/PARITY.md#L546-L552)
 describes opening a design. It gives no result for tracking an opening
 after a face split. The [solid fillet control](https://github.com/bobzhang/solidcraft.mbt/blob/927a2c7d66e1cba9c787db80b0d489b7da8a7e2b/PARITY.md#L244)
 uses a common radius. Treat a variable three-edge corner as an
-independent acceptance case. The workbench now covers individual
-configuration edits and [exports a drawing plan](../EDITABLE_DESIGN.md#hand-off-a-drawing-for-the-active-size)
-for the applied row. The port also lists browser commands for
-columns, rules and rebuilding all sizes. MoonMold still needs a
-table where a designer can compare several rows, see all conflicts
-and fix a dependent pair of settings together.
+independent acceptance case. The previous workbench could
+[export a drawing plan](../EDITABLE_DESIGN.md#hand-off-a-drawing-for-the-active-size)
+for one applied row. The native [size table](NATIVE_WORKBENCH.md#edit-a-size-table)
+now compares multiple rows, shows failures and applies coordinated
+numeric edits. The port also lists commands for columns and rules.
 
 The command inventory was unchanged between `927a2c7` and `ca2ba91`.
 The [updated limits](https://github.com/bobzhang/solidcraft.mbt/blob/ca2ba91e57ea9e16237c374edf1b4f38e388f3f8/README.md#L439-L458)
@@ -4267,7 +4266,37 @@ These native tables exercise individual parts. In the
 one override on the plate changes two linked rails and a second part.
 The spatial rail still needs a workbench editor. The solver reports
 local degrees of freedom at the selected seed. It does not enumerate
-all solution branches. Coordinated edits across several rows remain open.
+all solution branches.
+
+### Review a whole size table
+
+1. **Expose numeric inputs.** Use the [same typed traversal](../../cad/scene/size_grid.mbt)
+   for display and replacement. Preserve producer names, paths, rule
+   numbers, radius stations, operation types and guide links. Cell
+   positions expire with the form revision.
+2. **Review failures.** Reuse the batch compiler. The
+   [corner table](../../fixtures/kernel/corner.configurations.json)
+   shows two independent errors beside five valid sizes. Selecting
+   a failure removes the preview and both geometry downloads. The
+   [workbench tests](../../cmd/workbench/sizes_wbtest.mbt) repair the
+   corner radii and hole diameter together. Rebuild, undo, redo and
+   reopen the saved table. All seven rows must succeed after repair.
+3. **Edit related sizes together.** In the [linked grip](../../fixtures/kernel/linked-handle.configurations.json)
+   change the failed and tall rows to 95 mm with one fill. Verify
+   three unaffected inputs, the original source, its two guide links
+   and the 85 mm row. The two revised rows must give identical parts.
+   Repeat with both path constraints of two elbow sizes set to 12.
+4. **Verify delivery.** The packaged workbench returned 404 for the
+   failed size's PNG, scene and STEP. The revised assembly download
+   retained two guide links. STEP readback gave 54,980.066312 mm³
+   for the grip and 7,600 mm³ for the plate. Both parts had zero
+   boundary edges, nonmanifold edges and orientation errors.
+
+This covers the multi-row repair case. A fill writes the checked
+values once. Persistent formulas, new columns and editing the number
+of stations are outside this operation. The
+[native walkthrough](NATIVE_WORKBENCH.md#edit-a-size-table) uses
+the current zero-script workbench.
 
 ## v35 exchange record
 

@@ -95,18 +95,46 @@ async fn serve(d : Desk, port : String) -> Unit {
         }
         send(200, "application/json", @utf8.encode(value.stringify(indent=2)))
       }
-      (Get, "/model.step") =>
-        send(
-          200,
-          "application/step",
-          @utf8.encode(@scene.step_text(d.model.source.stringify())),
-        )
-      (Get, "/model.scene.json") =>
-        send(
-          200,
-          "application/json",
-          @utf8.encode(d.model.source.stringify(indent=2)),
-        )
+      (Get, path) if path == "/sizes.json" || path == "/results.json" => {
+        guard d.sizes is Some(s) else {
+          send(404, "text/plain", b"No size table")
+          return
+        }
+        let data = if path == "/sizes.json" {
+          s.grid.source
+        } else {
+          s.grid.report
+        }
+        send(200, "application/json", @utf8.encode(data.stringify(indent=2)))
+      }
+      (Get, path) if path == "/model.step" || path == "/model.scene.json" => {
+        let source = if d.sizes is Some(s) {
+          guard s.selected() is Some(source) else {
+            send(404, "text/plain", b"No valid size selected")
+            return
+          }
+          source
+        } else {
+          d.model.source
+        }
+        if path == "/model.step" {
+          send(
+            200,
+            "application/step",
+            @utf8.encode(@scene.step_text(source.stringify())),
+          )
+        } else {
+          send(
+            200,
+            "application/json",
+            @utf8.encode(source.stringify(indent=2)),
+          )
+        }
+      }
+      (Get, path) if path.has_prefix("/view.png") &&
+        d.sizes is Some(s) &&
+        s.selected() is None =>
+        send(404, "text/plain", b"No valid size selected")
       (Get, path) if path == "/view.png?v=" + d.version.to_string() =>
         send(200, "image/png", d.viewport().png())
       (Post, "/edit") => {

@@ -49,6 +49,10 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    Add a named window across the seam, cut the retained band again
    and reopen either the editable pair or the resulting sheet.
 
+6. [Review a family of sizes](docs/project/NATIVE_WORKBENCH.md#edit-a-size-table).
+   Compare parts, fix failing dimensions together and save a linked
+   assembly or export a single rebuilt variant as STEP.
+
 Start on a specific model or compile a fresh output directory directly.
 
 ```sh

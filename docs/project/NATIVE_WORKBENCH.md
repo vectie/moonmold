@@ -10,7 +10,7 @@ that implementation. Keep old journals and their source files intact.
 
 | Program | Input | Output |
 | --- | --- | --- |
-| [moonmold](../../cmd/workbench) | An exact scene, supported STEP part or building plan | Local workbench or a new directory of digital artifacts |
+| [moonmold](../../cmd/workbench) | An exact scene, supported STEP part or building plan. The workbench also opens sheet pairs and configuration tables. | Local workbench or a new directory of digital artifacts |
 | [moonmold-native-cad](../../cmd/native_cad) | Native scenes, recipes, assemblies, tables and drawing plans | Native scene, exchange and analysis results |
 | [moonmold-moonflow](../../cmd/moonflow_adapter) | Versioned MoonFlow requests | Capability, health, invocation and reconciliation receipts |
 
@@ -55,6 +55,37 @@ reference-layout and DXF conversion clients, Node MCP server and their
 browser tests are outside this build. The native CLI still provides
 configuration, drawing, assembly and motion operations. These do not imply
 equivalent interactive controls.
+
+## Edit a size table
+
+Run `moonmold serve 8080 fixtures/kernel/corner.configurations.json`
+or paste the table into the scene source editor. Each row starts with
+the original construction. The volume shown is the sum over engineering
+occurrences in that row. Click a row name to rebuild with the displayed
+values and show that size. A failed size keeps its inputs and diagnostic.
+It has no preview or geometry downloads.
+
+1. In the [corner table](../../fixtures/kernel/corner.configurations.json)
+   review the two failures. For `broken`, set the radii at 0, 0.5 and 1
+   to 1, 2.5 and 1 mm. For `crowded`, set the hole diameter to 6 mm.
+   Choose **Rebuild table**. All seven rows should build. Undo to review
+   both failures together. Redo and save the table.
+2. Open the [linked assembly](../../fixtures/kernel/linked-handle.configurations.json).
+   The `trial` height of zero makes the plate invalid. Check the heights
+   in `trial` and `tall`. Enter 95 in **Set checked values to** and
+   choose **Rebuild table**. Each plate now has 7,600 mm³ of material.
+   The grip follows both rails. The 85 mm plate remains at 6,800 mm³.
+3. Use **Save table** to continue editing all sizes. **Report** includes
+   diagnostics and editable successful builds. **Save variant** keeps the
+   selected row's source and guide links. **Export STEP** delivers the
+   selected geometry. Save before returning to the scene.
+
+The checkbox fill applies once. It takes precedence over individual
+values in the checked cells. Enter values in the original units.
+Editing a path constraint changes its value and preserves its rule
+number. Radius station locations and feature suppression are read-only.
+To add rows or change features edit the source table. Tables with invalid
+geometry can be saved for repair. Invalid documents are rejected.
 
 ## Edit a surface
 

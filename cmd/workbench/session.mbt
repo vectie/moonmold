@@ -1,5 +1,6 @@
 ///|
 priv struct Desk {
+  mut sizes : Sizes?
   mut study : Study?
   mut pending : Review?
   mut model : Model
@@ -17,10 +18,18 @@ priv struct Desk {
 ///|
 fn Desk::open(source : Json) -> Desk raise {
   let study = read_study(source)
+  let sizes = read_sizes(source)
   {
+    sizes,
     study,
     pending: None,
-    model: compile_model(if study is Some(_) { sample() } else { source }),
+    model: compile_model(
+      if study is Some(_) || sizes is Some(_) {
+        sample()
+      } else {
+        source
+      },
+    ),
     branch: 0,
     focus: None,
     show: true,
@@ -107,6 +116,11 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
     fail("Stale revision")
   }
   let action = field("action")
+  if d.sizes is Some(s) {
+    d.size_edit(s, action, fields)
+    d.version += 1
+    return
+  }
   if d.study is Some(s) {
     d.study_edit(s, action, fields)
     d.version += 1
@@ -186,7 +200,9 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
       )
     "source" => {
       let value = read_source(field("text"))
-      if read_study(value) is Some(study) {
+      if read_sizes(value) is Some(grid) {
+        d.sizes = Some(grid)
+      } else if read_study(value) is Some(study) {
         d.study = Some(study)
       } else {
         d.commit(value, 0)

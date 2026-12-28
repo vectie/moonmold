@@ -654,4 +654,40 @@ async fn main {
     fail("Invalid common area or opening after rebuilding both parents")
   }
   println("shared sheet passed")
+  let sizes = dir + "/linked-sizes.json"
+  run("moonmold-native-cad", [
+    "configure", "fixtures/kernel/linked-handle.configurations.json", sizes,
+  ])
+  guard @json.parse(@fs.read_text(sizes))
+    is {
+      "rows": [
+        { "id": "base", "ok": true, .. },
+        {
+          "id": "short",
+          "parts": [
+            _,
+            { "properties": { "volume_mm3": Number(low, ..), .. }, .. },
+          ],
+          ..
+        },
+        Object(failed),
+        {
+          "id": "tall",
+          "scene": { "links": [_, _], .. },
+          "parts": [
+            _,
+            { "properties": { "volume_mm3": Number(high, ..), .. }, .. },
+          ],
+          ..
+        },
+      ],
+      ..
+    } &&
+    failed.get("ok") is Some(False) &&
+    !failed.contains("scene") &&
+    (low - 6800).abs() < 1.0e-6 &&
+    (high - 9200).abs() < 1.0e-6 else {
+    fail("Expected a rejected size between two linked assemblies")
+  }
+  println("linked configurations passed")
 }

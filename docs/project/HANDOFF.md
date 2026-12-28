@@ -2,6 +2,13 @@
 
 ## Native runtime
 
+- [Size tables](NATIVE_WORKBENCH.md#edit-a-size-table) can contain
+  failed rows. Never serve the underlying desk model for an invalid
+  selection. Use the compiled row for display and its authored document
+  for download. For a v2 assembly, flattening the evaluated geometry
+  loses both rail links. The checkbox fill is one edit across a single
+  revision. Numeric indices are local to that revision.
+
 - The [native workbench](NATIVE_WORKBENCH.md) replaces the browser
   toolchain. Use the native validation commands in the root guide.
   Instructions below involving generated client bundles, Node,

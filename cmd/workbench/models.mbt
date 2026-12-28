@@ -201,6 +201,10 @@ fn Desk::camera(d : Desk) -> (@solid.Vec, @solid.Vec) {
 ///|
 fn Desk::viewport(d : Desk) -> @format.Viewport raise {
   let (eye, up) = d.camera()
+  if d.sizes is Some(s) {
+    guard s.selected() is Some(source) else { fail("No valid size selected") }
+    return @format.viewport(@scene.variant_meshes(source), 896, 672, eye, up)
+  }
   let meshes = d.model.parts.mapi((i, p) => {
     (p.mesh, if i == d.selected { 0x3c9688 } else { p.color })
   })
