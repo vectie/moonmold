@@ -25,7 +25,12 @@ fn segment(
 ///|
 // The upper arcs meet a pair of cubics with horizontal end tangents.
 // The fixed lower corners ride on the two long edges of the plate.
-fn section(z : Double, y : Double, seat : Double) -> Array[Json] {
+fn section(
+  z : Double,
+  y : Double,
+  seat : Double,
+  lower? : Double,
+) -> Array[Json] {
   let a = 20.0 / 3
   [
     segment([(20, seat, z), (28, seat, z), (28, 0, z)], arc=true),
@@ -34,8 +39,15 @@ fn section(z : Double, y : Double, seat : Double) -> Array[Json] {
     segment([(0, y, z), (-a, y, z), (-2 * a, 8, z), (-20, 8, z)]),
     segment([(-20, 8, z), (-28, 8, z), (-28, 0, z)], arc=true),
     segment([(-28, 0, z), (-28, seat, z), (-20, seat, z)], arc=true),
-    segment([(-20, seat, z), (20, seat, z)]),
-  ]
+  ] +
+  (if lower is Some(b) {
+    [
+      segment([(-20, seat, z), (-2 * a, seat, z), (-a, b, z), (0, b, z)]),
+      segment([(0, b, z), (a, b, z), (2 * a, seat, z), (20, seat, z)]),
+    ]
+  } else {
+    [segment([(-20, seat, z), (20, seat, z)])]
+  })
 }
 
 ///|
@@ -44,7 +56,12 @@ fn key(s : String) -> Json {
 }
 
 ///|
-fn part(y : Double, d : Double, t~ : Double = 0.5) -> Json raise {
+fn part(
+  y : Double,
+  d : Double,
+  t~ : Double = 0.5,
+  plate~ : Bool = true,
+) -> Json raise {
   let plate_y = -10.0
   let thickness = 2.0
   let seat = plate_y + thickness
@@ -92,11 +109,27 @@ fn part(y : Double, d : Double, t~ : Double = 0.5) -> Json raise {
     "handle",
     ["Freeform", ["Through", [0, t, 1], rows, rails]],
   ]
+  let base : Json = {
+    "id": "plate",
+    "material": "steel",
+    "rgb": 9138834,
+    "presentation_only": false,
+    "shape": [
+      "Move",
+      { "x": -20, "y": plate_y, "z": 0 },
+      ["Box", 40, thickness, 100],
+    ],
+  }
+  grip(shape, d, 0.005, if plate { [base] } else { [] })
+}
+
+///|
+fn grip(shape : Json, d : Double, tol : Double, others : Array[Json]) -> Json {
   let solid : Json = [
     "Finish",
     "hollow",
     key("handle/start"),
-    ["ThroughShell", key("handle/end"), d, 0.005],
+    ["ThroughShell", key("handle/end"), d, tol],
     shape,
   ]
   {
@@ -113,26 +146,18 @@ fn part(y : Double, d : Double, t~ : Double = 0.5) -> Json raise {
         "hide": [],
       },
     ],
-    "objects": [
-      {
-        "id": "grip",
-        "material": "resin",
-        "rgb": 3475392,
-        "presentation_only": false,
-        "shape": solid,
-      },
-      {
-        "id": "plate",
-        "material": "steel",
-        "rgb": 9138834,
-        "presentation_only": false,
-        "shape": [
-          "Move",
-          { "x": -20, "y": plate_y, "z": 0 },
-          ["Box", 40, thickness, 100],
-        ],
-      },
-    ],
+    "objects": Json::array(
+      [
+        {
+          "id": "grip",
+          "material": "resin",
+          "rgb": 3475392,
+          "presentation_only": false,
+          "shape": solid,
+        },
+      ] +
+      others,
+    ),
   }
 }
 
@@ -175,6 +200,7 @@ async fn exchange(
   base : String,
   scene : Json,
   contact : Bool,
+  side~ : String = "inner",
 ) -> Unit {
   @fs.write_file(base + ".json", scene.stringify())
   let (code, output) = @process.collect_output_merged(exe, [
@@ -187,11 +213,11 @@ async fn exchange(
     let message = output.text()
     guard code != 0 &&
       !step &&
-      message.contains("hollow/inner/handle/wall/2") &&
+      message.contains("hollow/" + side + "/handle/wall/2") &&
       message.contains("hollow/inner/handle/wall/6") else {
       fail("Expected contact between walls 2 and 6 in " + base + " " + message)
     }
-    println(base + " refused at inner walls 2 and 6")
+    println(base + " refused at " + side + " 2 and inner wall 6")
   } else {
     guard code == 0 && step else { fail(base + " " + output.text()) }
   }
@@ -210,12 +236,7 @@ async fn stations(exe : String, out : String) -> Unit {
         (2, 5.001),
         (2, 5.01),
       ] {
-      let scene = part(y, d, t~)
-      guard scene is { "objects": [grip, _], .. } else {
-        fail("Missing assembly")
-      }
-      guard scene is Object(fields) else { fail("Missing scene") }
-      fields["objects"] = [grip]
+      let scene = part(y, d, t~, plate=false)
       let base = out + "/station-\{i}-\{y}-\{d}"
       exchange(exe, base, scene, 2.0 * d >= y + 8)
     }
@@ -223,15 +244,76 @@ async fn stations(exe : String, out : String) -> Unit {
 }
 
 ///|
+// For each throat, reverse the body or vary the projective speed
+// along the end seams. The first contact has an analytic location.
+async fn rims(exe : String, out : String) -> Unit {
+  for
+    i, pair in [
+      (1.1, 1.0, 1.0),
+      (1.04, 1, 0.2),
+      (1.01, 1, 1),
+      (1.1, 1, 0.1),
+      (1.3, 1, 1),
+      (1.2, 0.98, 0.5),
+      (1.4, 0.9, 0.25),
+    ] {
+    let (p, q, d) = pair
+    let limit = (1.0 + q / p) / (1.0 + q * q).sqrt() * d
+    for side in ["start", "end"] {
+      for
+        (name, extra) in [
+          ("clear", 0.2 * d),
+          ("small", 0.001 * d),
+          ("near", 0.000001),
+          ("touch", 0),
+          ("cross", -0.1 * (p - q) * (p - q) * d),
+        ] {
+        let h = (limit + extra) / 2
+        let rows = [0.0, 6].map(z => {
+          let t = if side == "end" { 6.0 - z } else { z }
+          let curves = section(z, h + p * t, -8, lower=-h - q * t)
+          if side == "start" {
+            for k, edge in curves {
+              guard edge is { "poles": Array(points), .. } else {
+                fail("Missing control row")
+              }
+              let scale = if k % 2 == 0 { 4.0 } else { 0.25 }
+              for point in points {
+                guard point is Object(fields) &&
+                  fields["weight"] is Number(w, ..) else {
+                  fail("Missing weight")
+                }
+                fields["weight"] = Json(w * scale)
+              }
+            }
+          }
+          curves
+        })
+        let shape : Json = [
+          "Feature",
+          "handle",
+          ["Freeform", ["Through", [0, 1], rows, []]],
+        ]
+        let scene = grip(shape, d, d * (p - q) * 0.6, [])
+        exchange(exe, out + "/\{side}-\{name}\{i}", scene, extra <= 0, side~)
+      }
+    }
+  }
+}
+
+///|
 async fn main {
-  let (exe, out, sweep) = match @env.args() {
-    [_, exe, out] => (exe, out, false)
-    [_, exe, out, "--stations"] => (exe, out, true)
+  let (exe, out, mode) = match @env.args() {
+    [_, exe, out] => (exe, out, "")
+    [_, exe, out, "--stations" | "--rims" as mode] => (exe, out, mode)
     _ => fail("Pass the native CAD executable and a new output directory")
   }
   guard !@fs.exists(out) else { fail("Use a new output directory") }
   @fs.mkdir(out)
-  if sweep {
+  if mode == "--rims" {
+    return rims(exe, out)
+  }
+  if mode == "--stations" {
     return stations(exe, out)
   }
   let mut previous = None

@@ -53,7 +53,7 @@ observations refer to the paths exercised in this repository.
 | Extend one edge to a neighbour | The page offers a distance. [Engine tests](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/surfaces/extend_test.mbt#L175-L218) also exercise a tangent extension to a plane and a flat sheet reaching a block. | [Extend](../../cad/nurbs/extension.mbt) continues end spans in both parameters. [STEP comparison](#changing-the-support-beyond-the-trim) accepts verified changes outside the material. | Keep the selected edge and stop face as references. Move the stop and check that only the selected boundary follows. |
 | Restore one opening on a trimmed sheet | [Untrim](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/surfaces/untrim.mbt#L24-L36) can choose holes separately from the outer boundary. | [Named loops](#restoring-a-single-sheet-loop) survive height and thickness changes. A [wrapped sleeve](#moving-an-opening-across-a-periodic-seam) keeps one loop through the seam. A matching STEP copy can identify its faces. | Reconstruct an editable opening on imported sheets without the original recipe. |
 | Move a cut through a curved face | Trim accepts a plane, face, sheet, sketch lines or a second sheet for mutual trimming. The page lists restrictions on angled lines, line subsets and keeping several pieces. | [Boundary choices](#following-a-moving-boundary) track a moving lobe. [Selective cuts](#selecting-material-on-a-folded-wall) distinguish two returns of one wall. The panel editor keeps active openings attached when changing a height. | Share a boundary between two independently editable sheets and rebuild both sides after moving the intersection. |
-| Hollow a recessed handle | [Shell](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L246) and [interference inspection](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L480) have page controls. The inventory gives no first-contact threshold for this shape. | [Two-end sleeve](#first-contact-inside-a-hollow-handle) refuses a touching pair of fitted inner walls and names both. One guide edit restores the part and its drawing. | Check the closing ribbons against distant walls. Highlight an unresolved pair in the editor. |
+| Hollow a recessed handle | [Shell](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L246) and [interference inspection](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L480) have page controls. The inventory gives no first-contact threshold for this shape. | [Two-end sleeve](#first-contact-inside-a-hollow-handle) refuses a touching pair of fitted inner walls and names both. One guide edit restores the part and its drawing. [Closing ribbons](#contact-at-a-sleeve-opening) are checked against distant walls. | Highlight an unresolved pair in the editor. |
 | Switch part sizes | The [configuration table](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L420-L429) is available in the browser. | Typed configuration rows run natively. A failed row identifies its producer. | Use the same row selection for the preview, assembly, bill of materials and drawings. |
 
 The ranking also includes engineering risks shared by both products.
@@ -1755,7 +1755,9 @@ returns 63.9388707034 mm³. Each STEP produced one valid root.
 The offset-to-parent clearance probes and fit residuals are sampled.
 The [cell checks](#wall-and-cap-clearance) on the fitted sleeve
 can reject a contact or an inconclusive subdivision. They cannot
-certify the ideal offset or all rim-to-wall clearances.
+certify the ideal offset. [Opening checks](#contact-at-a-sleeve-opening)
+cover the fitted ring on smooth two-end sleeves. Other offset
+constructions need their own checks at the attachments.
 The curved cell path requires a transverse chart
 and planar limits. Continuation can fail on a fold or a nonpositive
 weight. Two-end sleeves with curved walls require smooth wall joins.
@@ -3379,6 +3381,42 @@ difference was 0.000151 mm³ rounded up. At each station the
 5, 5.001 and 5.01 mm cases with Y = 2 required repair at the same
 pair of walls. These checks address the fitted ring. The
 [remaining offset limits](#limits) still apply.
+
+### Contact at a sleeve opening
+
+One sloping lip can strike an opposite wall even when the two inner
+walls clear each other. In the section at X = 0, measure z into the
+part from the narrow end. The stock runs along y = h/2 + pz and
+y = −h/2 − qz. For p > q > 0 and pq > 1, the lower offset of depth
+d starts at (z, y) = (dq/s, −h/2 + d/s), where s = √(1 + q²).
+The upper closing segment follows y = h/2 − z/p and extends farther
+in z. Substitution gives contact at **h = d(1 + q/p)/s**. For
+p = 1.1 and q = d = 1 this is 1.34993113 mm rounded. The previous
+wall-only check exported STEP both here and 0.001 mm below contact.
+
+1. Traverse the [four bands](../../cad/brep/normal_skin.mbt) in order
+   around the material cross section. Keep the circumferential
+   direction consistent and close both cycles. Run the existing
+   [cell checks](../../cad/brep/wall_contact.mbt) before sewing.
+2. At a radial join the two straight segments can run at different
+   speeds. Match directed endpoints and prove opposite interiors
+   in a common projection. A corner tangent plane is a candidate
+   separator only if the complete control hulls clear it.
+3. Reproduce with a new output directory.
+
+```sh
+moon run scripts/verify_handle_clearance.mbtx "$cad" "$out/rims" --rims
+```
+
+Seven choices of slopes and depth, both ends, five gaps each.
+At the start alternate homogeneous scales 4 and ¼. At the end
+reverse the taper. All 42 positive cases exported, including an
+extra 0.000001 mm in h. At contact and below, all 28 refused
+before STEP, naming inner wall 6 and closing wall 2 at the
+correct end. Open CASCADE read and rewrote 28 of the 42 positive
+cases, including every smallest gap, with one valid root each.
+Maximum absolute volume difference was below 0.000184 mm³.
+The stock sleeve exchange stayed byte-identical.
 
 ### Grip revision across the pipeline
 

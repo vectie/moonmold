@@ -172,6 +172,25 @@ fn WallCell::points(a : WallCell) -> Array[Vec] {
 }
 
 ///|
+// A local supporting plane can separate almost touching corners
+// even when the box centres and the closest-point iteration cannot.
+// Its direction only proposes an axis. Every pole must clear it.
+fn WallCell::corner_axes(a : WallCell, axes : Array[Vec]) -> Unit {
+  let m = a.net.u.degree
+  let n = a.net.v.degree
+  for i in [0, m] {
+    for j in [0, n] {
+      let p = a.net.net[i][j].point
+      let du = a.net.net[if i == 0 { 1 } else { m - 1 }][j].point.sub(p)
+      let dv = a.net.net[i][if j == 0 { 1 } else { n - 1 }].point.sub(p)
+      let normal = du.cross(dv)
+      axes.push(normal)
+      axes.push(normal.scale(-1))
+    }
+  }
+}
+
+///|
 priv struct EndPlane {
   first : Bool
   origin : Vec
@@ -240,6 +259,7 @@ fn check_surface_cells(
   closed : Bool,
   caps : Array[EndPlane],
   owners~ : Array[Array[String]] = [],
+  bands~ : Int32 = 1,
 ) -> Unit raise {
   fn label(i : Int32) -> String {
     if i < owners.length() && !owners[i].is_empty() {
@@ -248,20 +268,39 @@ fn check_surface_cells(
       (i + 1).to_string()
     }
   }
-  let end = walls.length().to_double()
+  // A through shell closes in both directions. Consecutive bands
+  // traverse its offset, far end, original skin and near end. The
+  // ordinary loft has just one band, open along its length.
+  let count = walls.length() / bands
+  let end = count.to_double()
+  let length = bands.to_double()
+  let ruled = Array::makei(bands, i => {
+    bands > 1 &&
+    walls[i * count:(i + 1) * count].all(s => {
+      s.u.degree == 1 && s.net.length() == 2
+    })
+  })
   let mut remaining = 32768
   fn clear(a : WallCell, b : WallCell, depth : Int32) -> Bool raise {
     if !a.bounds.overlaps(b.bounds) {
       return true
     }
-    let adjacent = a.u0 <= b.u1 &&
-      b.u0 <= a.u1 &&
+    let longitudinal = (a.u0 <= b.u1 && b.u0 <= a.u1) ||
       (
-        (a.v0 <= b.v1 && b.v0 <= a.v1) ||
-        (closed && a.v0 == 0 && b.v1 == end) ||
-        (closed && b.v0 == 0 && a.v1 == end)
+        bands > 1 &&
+        ((a.u0 == 0 && b.u1 == length) || (b.u0 == 0 && a.u1 == length))
       )
-    if adjacent {
+    let seam = a.v0 == b.v1 ||
+      b.v0 == a.v1 ||
+      (closed && ((a.v0 == 0 && b.v1 == end) || (b.v0 == 0 && a.v1 == end)))
+    let transverse = seam || (a.v0 < b.v1 && b.v0 < a.v1)
+    // A straight seam can run at different speeds on its two
+    // faces. Even disjoint U ranges can share part of that line.
+    // The common projection puts the two interiors on opposite
+    // sides of the projected line, independent of their speeds.
+    let band = a.u0.to_int()
+    let linear_join = seam && band == b.u0.to_int() && ruled[band]
+    if (longitudinal && transverse) || linear_join {
       if joint_projection(a, b) {
         return true
       }
@@ -269,7 +308,12 @@ fn check_surface_cells(
       let delta = b.bounds.low
         .sub(a.bounds.low)
         .add(b.bounds.high.sub(a.bounds.high))
-      if hulls_apart(a.points(), b.points(), [delta]) {
+      let axes = [delta]
+      if bands > 1 {
+        a.corner_axes(axes)
+        b.corner_axes(axes)
+      }
+      if hulls_apart(a.points(), b.points(), axes) {
         return true
       }
     }
@@ -317,11 +361,33 @@ fn check_surface_cells(
     _ => [],
   )
   for j, s in walls {
-    let next = walls[(j + 1) % walls.length()]
-    guard !closed || same_rail(s.transpose().iso(1), next.transpose().iso(0)) else {
-      fail(
-        "Wall rails disagree. Align the section weights or supply a common guide",
-      )
+    let band = j / count
+    let column = j % count
+    let next = walls[band * count + (column + 1) % count]
+    if closed {
+      let a = s.transpose().iso(1)
+      let b = next.transpose().iso(0)
+      let paired = if ruled[band] {
+        near(a.at(0).point, b.at(0).point) && near(a.at(1).point, b.at(1).point)
+      } else {
+        same_rail(a, b)
+      }
+      guard paired else {
+        fail(
+          "Wall rails disagree. Align the section weights or supply a common guide",
+        )
+      }
+    }
+    if bands > 1 {
+      let across = (j + count) % walls.length()
+      guard same_rail(s.iso(1), walls[across].iso(0)) else {
+        fail(
+          "Unmatched sleeve boundary between " +
+          label(j) +
+          " and " +
+          label(across),
+        )
+      }
     }
     let us = s.u.breaks()
     let vs = s.v.breaks()
@@ -345,11 +411,11 @@ fn check_surface_cells(
             s.net[(i - 1) * m + r][(k - 1) * n:k * n + 1].to_owned()
           }),
         )
-        let offset = j.to_double()
+        let offset = column.to_double()
         let cell = wall_cell(
           net,
-          us[i - 1],
-          us[i],
+          band.to_double() + us[i - 1],
+          band.to_double() + us[i],
           offset + vs[k - 1],
           offset + vs[k],
         )

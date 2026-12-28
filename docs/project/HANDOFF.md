@@ -2,6 +2,12 @@
 
 ## Exact geometry
 
+- Check [both closing ribbons](FREEFORM_TO_DELIVERY.md#contact-at-a-sleeve-opening)
+  in the same pass as the fitted walls. At a radial join, changing
+  every weight of one profile by a common factor can change the
+  parameter speed along the same straight segment. Compare its
+  directed endpoints and still prove separation of the interiors.
+
 - In a [hollow handle](FREEFORM_TO_DELIVERY.md#first-contact-inside-a-hollow-handle),
   two inner walls can touch while both pass the distance check
   against the outer skin. Compare the complete ring of fitted
