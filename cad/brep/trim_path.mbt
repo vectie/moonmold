@@ -275,6 +275,26 @@ pub fn TrimSource::follow(src : TrimSource, path : TrimPath) -> TrimRoute raise 
       return found
     }
   }
+  if path.interpolated(edges) is Some(ids) {
+    let i = ids[path.edge]
+    let j = ids[(path.edge + 1) % n]
+    let count = (j + edges.length() - i) % edges.length()
+    if count == 1 {
+      return { sheet: src.sheet, edge: i, physical: [i], repartitioned: false, }
+    }
+    guard count > 1 else { fail("Ambiguous smooth interval") }
+    let rows = Array::makei(count, k => {
+      (
+        (k + 1).to_double() / count.to_double(),
+        edges[(i + k) % edges.length()].poles,
+      )
+    })
+    let curve = trim_rows_curve(3, rows)
+    guard src.interval(w, curve, (i, 0), (j, 0)) is Some(found) else {
+      fail("Re-select the smooth interval")
+    }
+    return found
+  }
   let indices = []
   for i, c in edges {
     if edges.length() > n {
@@ -285,6 +305,9 @@ pub fn TrimSource::follow(src : TrimSource, path : TrimPath) -> TrimRoute raise 
         if trim_coincident(a, b) {
           continue
         }
+      } else if !path.corners.any(p => trim_coincident(p, c.poles[0].point)) &&
+        merge_trim_split(prev, c) is Some(_) {
+        continue
       }
     }
     indices.push(i)
@@ -295,14 +318,26 @@ pub fn TrimSource::follow(src : TrimSource, path : TrimPath) -> TrimRoute raise 
   if (i + 1) % edges.length() == j {
     return { sheet: src.sheet, edge: i, physical: [i], repartitioned: false, }
   }
-  guard straight_portion(path.curve) else {
-    fail("Re-select the changed curved trim")
+  let curve = if straight_portion(edges[i]) {
+    guard straight_portion(path.curve) else {
+      fail("Re-select the changed curved trim")
+    }
+    @nurbs.curve(
+      @nurbs.bezier(1),
+      [i, j].map(idx => { point: edges[idx].poles[0].point, weight: 1, }),
+    )
+  } else {
+    let mut whole = edges[i]
+    for t in 1..<((j + edges.length() - i) % edges.length()) {
+      guard merge_trim_split(whole, edges[(i + t) % edges.length()])
+        is Some(next) else {
+        fail("Re-select the changed curved trim")
+      }
+      whole = next
+    }
+    whole
   }
-  let line = @nurbs.curve(
-    @nurbs.bezier(1),
-    [i, j].map(idx => { point: edges[idx].poles[0].point, weight: 1, }),
-  )
-  guard src.interval(w, line, (i, 0), (j, 0)) is Some(route) else {
+  guard src.interval(w, curve, (i, 0), (j, 0)) is Some(route) else {
     fail("Re-select the changed trim chain")
   }
   route

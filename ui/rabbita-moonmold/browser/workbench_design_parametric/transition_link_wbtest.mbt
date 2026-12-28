@@ -5,6 +5,7 @@ fn housing_shape(
   split~ : Bool = false,
   divide~ : Bool = false,
   rotate~ : Int32 = 0,
+  smooth~ : Bool = false,
   kink~ : Bool = false,
   lift~ : Double = 0,
 ) -> Json raise {
@@ -27,7 +28,7 @@ fn housing_shape(
     next: 2,
     thickness: 1.2,
     loops: [
-      { id: 1, outer: false, restored: restore, curve: Outline(ps, false), },
+      { id: 1, outer: false, restored: restore, curve: Outline(ps, smooth), },
     ],
   }
   let s = {
@@ -272,4 +273,46 @@ test "a live join uses the current chart through splits, edits, cyclic changes a
   )
   assert_eq(build(parent.shape), original)
   assert_eq(Json(g).stringify(), saved)
+}
+
+///|
+test "a live smooth insert follows an added interpolation point and the opposite reinterpolated side" {
+  let parent = Peer::{
+    shape: housing_shape(0.18, smooth=true),
+    pose: identity(),
+  }
+  let session = SectionCompiler::new(peers=Map([("i2", parent)]))
+  let g = geom_fixture([insert_layer(session, "i2")])
+  let saved = Json(g)
+  fn compute(shape : Json) -> Json raise {
+    session.peers["i2"] = { ..parent, shape, }
+    let warm = compile_geometry(g, None, None, session~).0
+    let cold = compile_geometry(
+        geometry_record(native(saved)),
+        None,
+        None,
+        session=SectionCompiler::new(peers=session.peers),
+      ).0
+    assert_eq(warm, cold)
+    @scene.boundary(warm).validate()
+    warm
+  }
+  let original = compute(parent.shape)
+  let five = housing_shape(0.18, smooth=true, divide=true)
+  let extra = compute(five)
+  let moved = compute(housing_shape(0.18, smooth=true, kink=true))
+  fn volume(body : Json) -> Double raise {
+    @scene.boundary(body).properties().volume_mm3
+  }
+  assert_true((volume(original) - volume(extra)).abs() > 0.01)
+  assert_true((volume(moved) - volume(extra)).abs() > 0.01)
+  let draft = RepairDraft::new(undef(), "i2")
+  draft.peers.push(g)
+  draft.downstream("i2", five)
+  assert_true(draft.first is Some(item) && item.recovered)
+  assert_true(draft.changed.is_empty())
+  let rotated = compute(housing_shape(0.18, smooth=true, kink=true, rotate=1))
+  assert_true((volume(moved) - volume(rotated)).abs() < 1.0e-7)
+  assert_eq(compute(parent.shape), original)
+  assert_eq(Json(g), saved)
 }

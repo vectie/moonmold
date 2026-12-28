@@ -2,6 +2,17 @@
 
 ## Exact geometry
 
+- For [changed and subdivided trims](FREEFORM_TO_DELIVERY.md#changing-the-bend-and-the-partition-together),
+  matching endpoints and tangents can hide a different interior. Check
+  the complete homogeneous rows across a suspected split. A common
+  weight multiplier cancels on each individual surface, yet it can
+  change a blend when the two ends supply different rows. Normalize
+  each complete support and UV curve before restricting its interval.
+  Scaling each derivative row separately would change the end conditions.
+  Check interior stations and volume even if both G2 reports pass.
+  A new point in a smooth panel also changes its neighbouring cubics.
+  Preserve the equal parameter spacing of the original interpolation.
+
 - A [dense STEP file](FREEFORM_TO_DELIVERY.md#reopening-a-dense-insert)
   can parse and sew successfully, then fail at scene decoding or at
   native review. Measure the original file, canonical face payload

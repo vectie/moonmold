@@ -1,0 +1,207 @@
+----
+import {
+  "moonbitlang/async@0.22.11/fs",
+  "moonbitlang/async@0.22.11/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+// For the planar trimmed bridge, integrate x dy on the four boundary
+// curves. This calculation uses only the scalar fixture dimensions.
+// It never reads a generated surface, trim or mesh.
+fn simpson(n : Int32, f : (Double) -> Double) -> Double {
+  let mut sum = 0.0
+  for k in 0..<=n {
+    let w = if k == 0 || k == n { 1.0 } else if k % 2 == 0 { 2.0 } else { 4.0 }
+    sum += w * f(k.to_double() / n.to_double())
+  }
+  sum / (3 * n).to_double()
+}
+
+///|
+// Return x, y, UV denominator and dy/dt on the quadratic side with
+// control x = [2, 2.84, 2] mm and weights [1, 7/8, 1].
+fn edge(t : Double) -> (Double, Double, Double, Double) {
+  let d = 1.0 - 0.25 * t * (1.0 - t)
+  let f = t * (0.875 + 0.125 * t)
+  (
+    2.0 + 1.47 * t * (1.0 - t) / d,
+    8.0 * f / d,
+    d,
+    8.0 * ((0.875 + 0.25 * t) * d - f * (0.5 * t - 0.25)) / (d * d),
+  )
+}
+
+///|
+// Transverse endpoint conditions on the two planes determine all
+// coefficients. The bi-degree (2,1) contributes a denominator cubed.
+// Evaluate the line integral directly with de Casteljau and the last
+// two interpolants for the first derivative.
+fn cap(t : Double, k : Int32, h : Int32, steps : Int32) -> Double {
+  let (x, y, d, _) = edge(t)
+  let (x0, y0, _, _) = edge(0.06)
+  let (x1, y1, _, _) = edge(0.92)
+  let dx = (x1 - x0) / 4
+  let dy = (y1 - y0) / 8
+  let len = (dx * dx + dy * dy).sqrt()
+  let n = k + h + 1
+  let control = Array::makei(n + 1, i => {
+    let w = if i <= k { d * d * d } else { 1.0 }
+    let px = if i <= k {
+      x + 4.0 * dy / len * i.to_double() / n.to_double()
+    } else {
+      10.0 - 4.0 * (n - i).to_double() / n.to_double()
+    }
+    let py = if i <= k {
+      y - 8.0 * dx / len * i.to_double() / n.to_double()
+    } else {
+      8.0 * t
+    }
+    (w * px, w * py, w)
+  })
+  simpson(steps, u => {
+    let a = control.copy()
+    for r in 0..<(n - 1) {
+      for i in 0..<(n - r) {
+        let p = a[i]
+        let q = a[i + 1]
+        a[i] = (
+          (1.0 - u) * p.0 + u * q.0,
+          (1.0 - u) * p.1 + u * q.1,
+          (1.0 - u) * p.2 + u * q.2,
+        )
+      }
+    }
+    let p = a[0]
+    let q = a[1]
+    let w = (1.0 - u) * p.2 + u * q.2
+    let num = (1.0 - u) * p.0 + u * q.0
+    num * n.to_double() * (q.1 * p.2 - p.1 * q.2) / (w * w * w)
+  })
+}
+
+///|
+fn area(k : Int32, h : Int32, steps : Int32) -> Double {
+  let left = simpson(steps, r => {
+    let (x, _, _, dy) = edge(0.06 + r * 0.86)
+    x * dy * 0.86
+  })
+  80.0 * 0.86 - left + cap(0.06, k, h, steps) - cap(0.92, k, h, steps)
+}
+
+///|
+fn example(
+  source : String,
+  k : Int32,
+  h : Int32,
+  supports : (Double, Double),
+  boundaries : (Double, Double),
+) -> (Json, Json) raise {
+  let doc = @json.parse(source)
+  guard doc
+    is {
+      "objects": [{ "shape": ["Feature", _, ["Freeform", Array(skin)]], .. }],
+      ..
+    } &&
+    skin[1]
+    is [
+      "BlendTrims",
+      [
+        "Bound",
+        ["Net", { "net": Array(net), .. }],
+        [{ "edges": Array(edges), .. }],
+      ],
+      Object(first),
+      [
+        "Bound",
+        ["Net", { "net": Array(net2), .. }],
+        [{ "edges": Array(back), .. }],
+      ],
+      Object(last),
+    ] else {
+    fail("Check trim-bridge.scene.json")
+  }
+  first["order"] = Json(k)
+  last["order"] = Json(h)
+  for side, grid in [net, net2] {
+    let support_weight = if side == 0 { supports.0 } else { supports.1 }
+    for row in grid {
+      guard row is Array(ps) else { fail("missing row") }
+      for p in ps {
+        guard p is Object(pole) && p is { "point": Object(pt), .. } else {
+          fail("missing point")
+        }
+        pole["weight"] = Json(support_weight)
+        pt["z"] = 0
+      }
+    }
+    let selected = if side == 0 { edges[1] } else { back[3] }
+    guard selected is { "poles": Array(ps), .. } else {
+      fail("missing boundary")
+    }
+    let weight = if side == 0 { boundaries.0 } else { boundaries.1 }
+    for i, p in ps {
+      guard p is Object(pole) else { fail("missing pole") }
+      pole["weight"] = Json(
+        weight * (if side == 0 && i == 1 { 0.875 } else { 1.0 }),
+      )
+    }
+  }
+  (doc, skin[1])
+}
+
+///|
+async fn main {
+  guard @env.args() is [_, exe, dir] else {
+    fail("verify_trim_weights NATIVE_CAD NEW_DIRECTORY")
+  }
+  let source = @fs.read_file("fixtures/kernel/trim-bridge.scene.json").text()
+  guard !@fs.exists(dir) else { fail("Choose a new result directory") }
+  @fs.mkdir(dir)
+  for k in 0..<=2 {
+    for h in 0..<=2 {
+      let pair = "G" + k.to_string() + "-G" + h.to_string()
+      let base = dir + "/" + pair
+      let expected = area(k, h, 2048) * 0.35
+      guard (expected - area(k, h, 1024) * 0.35).abs() < 1.0e-9 else {
+        fail(pair + " quadrature")
+      }
+      for
+        (suffix, supports, boundaries) in [
+          ("", (1.0, 1.0), (1.0, 1.0)),
+          ("-twice", (2.0, 1.0), (1.0, 1.0)),
+          ("-scaled", (8.0, 0.25), (0.125, 16.0)),
+        ] {
+        let id = base + suffix
+        let (scene, recipe) = example(source, k, h, supports, boundaries)
+        @fs.write_file(id + ".json", scene.stringify())
+        @fs.write_file(id + ".sheet", recipe.stringify())
+        guard @process.run(exe, ["exchange", id + ".json", id]) == 0 &&
+          @process.run(exe, ["sheet-joins", id + ".sheet", id + ".joins"]) == 0 else {
+          fail(id)
+        }
+        let report = @json.parse(@fs.read_file(id + "/exchange.json").text())
+        guard report
+          is {
+            "objects": [{ "volume_mm3": Number(v, ..), .. }],
+            "construction_release": false,
+            ..
+          } &&
+          (v - expected).abs() < 1.0e-8 else {
+          fail(id + " volume")
+        }
+        if suffix != "" {
+          for file in [".joins", "/model.step"] {
+            guard @fs.read_file(id + file).text() ==
+              @fs.read_file(base + file).text() else {
+              fail(id + file)
+            }
+          }
+        }
+      }
+      println(pair + " matched " + expected.to_string() + " mm^3")
+    }
+  }
+}

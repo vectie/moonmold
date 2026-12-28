@@ -4,6 +4,8 @@
 
 [English](README.md)
 
+打开[曲边嵌件](fixtures/geometry/curved-insert.design.json)。选择第一个零件，进入「建模 → 编辑轮廓 → 编辑 L1」。将「L1 P5 X %」从 17 改为 18，预览并应用修订。再编辑第二个零件，查看两端的 G2 接缝。第一端会跟随经过第五个点的两段三次曲线。[查看恢复原理与验证结果](docs/project/FREEFORM_TO_DELIVERY.md#changing-the-bend-and-the-partition-together)。
+
 打开[分段嵌件](fixtures/geometry/split-insert.design.json)，选择第二个零件，进入「建模 → 编辑轮廓」。第一端的 G2 接缝跨过 L1 上的两条边。回到第一个零件，编辑 L1，点「移除末点」并应用修订。两边合并后，[关联区间](docs/project/FREEFORM_TO_DELIVERY.md#following-a-trim-through-a-split)依然覆盖原来的整段。用「添加点」可以再次分段。
 
 打开[关联嵌件](fixtures/geometry/linked-insert.design.json)，选第一个零件，进入「建模 → 编辑轮廓 → 编辑 L1」。把「L1 P1 X %」和「L1 P4 X %」都改成 12，预览并应用修订。第二个零件会随开口变宽。试试「恢复 L1」，查看哪条边需要修复，再点「重新裁剪 L1」恢复关联。[查看重建过程和测量结果](docs/project/FREEFORM_TO_DELIVERY.md#following-a-cut-on-a-solid)。

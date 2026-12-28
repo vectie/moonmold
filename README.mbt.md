@@ -29,6 +29,12 @@ to move a closed trim. The [two-surface example](fixtures/kernel/trimmed-pair.sc
 uses different UV coordinates for the same edge. See the
 [intersection and STEP checks](docs/project/FREEFORM_TRIMMING.md).
 
+Open the [curved insert](fixtures/geometry/curved-insert.design.json).
+On part one, choose **Model → Edit profile → Edit L1**. Change
+**L1 P5 X %** from 17 to 18, preview and apply. On part two, inspect
+both G2 joins. The first follows two cubic segments including the moved
+point. See [how the curve is recovered](docs/project/FREEFORM_TO_DELIVERY.md#changing-the-bend-and-the-partition-together).
+
 Open the [split insert](fixtures/geometry/split-insert.design.json).
 On the second part, **Model → Edit profile** shows one G2 join
 across two edges of L1. Select the first part, edit L1 and choose

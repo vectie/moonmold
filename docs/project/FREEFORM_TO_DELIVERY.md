@@ -48,7 +48,7 @@ observations refer to the paths exercised in this repository.
 | Task | SolidCraft.mbt | MoonMold | Consequence |
 | --- | --- | --- | --- |
 | Change only the middle contour | Surface Loft can use lines from separate sketches. The page omits rails and centrelines. | Guided loft accepts independent outlines or previous sketch references, seam choices and draggable guide points. Path loft carries these sections around a spline with twist. | Allow independently oriented planes and references to neighbouring edges. |
-| Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#L474) is available on the page. | Pick trims on independent open sheets or [link to solid faces](#following-a-cut-on-a-solid). Edit either G0/G1/G2 condition manually or by AI. Inspect gap, angle and curvature. [Named intervals](#following-a-trim-through-a-split) follow a split or merge. | Resolve simultaneous changes to curvature and partition. Solve shared corners. |
+| Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#L474) is available on the page. | Pick trims on independent open sheets or [link to solid faces](#following-a-cut-on-a-solid). Edit either G0/G1/G2 condition manually or by AI. Inspect gap, angle and curvature. [Named intervals](#following-a-trim-through-a-split) follow a split or merge, including [changes to a bend](#changing-the-bend-and-the-partition-together). | Transfer a changed interval between independent charts. Solve shared corners. |
 | Change a crossing height | Surface from Net is marked engine-only. | Drag the centre crossing or revise any of nine heights numerically. Inspect points and curves of contact with another network before trimming. | Preserve direct editing as the network grows. Show which contacts survive a trim. |
 | Restore one opening on a trimmed sheet | [Untrim](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/surfaces/untrim.mbt#L24-L36) can choose holes separately from the outer boundary. | [Named loops](#restoring-a-single-sheet-loop) survive height and thickness changes. A [wrapped sleeve](#moving-an-opening-across-a-periodic-seam) keeps one loop through the seam. A matching STEP copy can identify its faces. | Reconstruct an editable opening on imported sheets without the original recipe. |
 | Move a cut through a curved face | Trim accepts a plane, face, sheet, sketch lines or a second sheet for mutual trimming. The page lists restrictions on angled lines, line subsets and keeping several pieces. | [Boundary choices](#following-a-moving-boundary) track a moving lobe. [Selective cuts](#selecting-material-on-a-folded-wall) distinguish two returns of one wall. The panel editor keeps active openings attached when changing a height. | Share a boundary between two independently editable sheets and rebuild both sides after moving the intersection. |
@@ -90,7 +90,7 @@ Three other differences guide the ordering.
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
 | 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations. [Periodic sheets](#moving-an-opening-across-a-periodic-seam) retain named openings through [changes of parameter speed](#recovering-an-opening-after-a-face-split) and [different trimmed partitions](#changing-the-partition-on-both-sides). | Match independently authored sheets where the supports extend by different amounts outside the same trim. Distinguish a changed hole from a changed chart. Refuse ambiguous ownership. |
-| 2 | Keep design intent editable. Both ends of a [transition between open sheets](#blend-independent-trim-edges) retain G2 when one trim moves. A [linked solid](#following-a-cut-on-a-solid) follows an opening and [recovers a split interval](#following-a-trim-through-a-split) through exchange and drawing updates. | Track a nonuniform shape change combined with a new curved partition. Extend correspondence beyond named sheet walls to independently parameterized supports. |
+| 2 | Keep design intent editable. Both ends of a [transition between open sheets](#blend-independent-trim-edges) retain G2 when one trim moves. A [linked solid](#following-a-cut-on-a-solid) follows an opening and [recovers a split interval](#following-a-trim-through-a-split) through exchange and drawing updates. [A revised bend](#changing-the-bend-and-the-partition-together) can gain stations and change its weights in one edit. | Follow a changed trim across independently parameterized supports. Recover when original interpolation points also move or disappear, with explicit repair on competing matches. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
 | 5 | Deliver a revision without manual transcription. Tables, travel reports, flat patterns and dimensioned drawing packages run natively. | Share selected configurations with the workbench and assembly. Add corner treatments, fit and thread tables, and editable drawing annotations with non-ASCII text. |
@@ -1093,9 +1093,119 @@ the complete C assembly. Compare the assembly against the sum of its
 component volumes. Maximum volume difference was below 3.9 × 10⁻⁸ mm³.
 Reopening all 28 rewrites produced closed bodies with zero nonmanifold
 and orientation errors. Each component agreed within 1.1 × 10⁻¹⁰ mm³.
-This tests single named loops on persistent support charts. Rebinding
-after both a curved shape edit and a change of partition, and transferring
-the path to an unrelated UV chart, can still require manual selection.
+This tests single named loops on persistent support charts.
+
+### Changing the bend and the partition together
+
+Start with the [curved insert](../../fixtures/geometry/curved-insert.design.json).
+Its second part still holds the two original picks on a four-sided hole.
+The first part now interpolates five points. P5 divides the left side
+and moves the material boundary. Choosing only the first physical edge
+would shorten the transition. Reusing the old curve would miss P5.
+
+1. **Recover a subdivided rational span.** Let the tangent lengths
+   on the two normalized restrictions at their common end be a and b.
+   The split parameter is a/(a+b) when both restrictions use the same
+   underlying parameter. Check the oriented tangents. Continue the
+   longer neighbouring Bézier span over the shorter with the blossom.
+   Restrict the candidate again and compare every pole and weight on
+   both sides, allowing a common weight multiplier on each piece.
+   Retain the other spline knots. Align the surviving corners in
+   material order using the [interval rules](#following-a-trim-through-a-split).
+   Recheck the entire chain before using it for the join.
+2. **Recognize a newly interpolated outline.** The panel editor uses
+   equal parameter intervals. At each vertex its derivative is half
+   the difference of the next and previous vertices. Verify both
+   interior controls of every cubic and locate every original vertex
+   in cyclic order. Group the current spans between the two landmarks
+   on the solver's copy of the face. Leave the original physical edges
+   available for inspection and further selection.
+3. **Keep the interior invariant.** Multiplying one middle piece's
+   weights by 3.7 revealed an interior displacement of 0.05039 mm
+   while both G2 checks passed. A constant multiplier cancels within
+   a rational curve. It changes how rows from different parents combine.
+   Divide every weight on each full trim and each supporting net by
+   that input's first weight before restricting the interval. This
+   preserves relative weights across derivative rows. Rebuilding an
+   older design with a nonunit first weight can therefore change the
+   interior of its blend. Review the new volume before using a previous
+   drawing.
+4. **Rebuild and deliver.** On the original insert switch L1 to
+   **Smooth**, add a point and set **L1 P5 X %** to 17. Preview,
+   apply, save and reopen. The downstream operation is unchanged.
+   Its first end spans two cubics and its other end now uses edge 3.
+   Both desktop and touch reproduced the same scene. The second
+   part retained 14 entities unchanged and 12 modified. The detail
+   face `g1/rim/1` changed in place and resolves on both drawings.
+
+| Design | Panel mm³ | Insert mm³ | Detail |
+| --- | ---: | ---: | --- |
+| Four straight sides | 1680.227427 | 61.527478 | `g1/rim/1` |
+| Smooth with P5 at (17%, 49%) | 1657.918580 | 71.191192 | `g1/rim/1` |
+
+Both sets of three drawing sheets passed PDF validation and rendering,
+SVG parsing and DXF audit. These are review quantities. The sum of the
+component volumes gives no assurance of clearance.
+
+Send the straight design, the revision, its touch replay and the
+original design to one native scene worker in that order. The first
+two calls each executed four analytic operations. The third reused
+all four and reproduced the second manifest byte for byte. Returning
+to the original executed four operations and restored the first
+manifest exactly.
+
+#### Reproduce the independent checks
+
+The [kernel tests](../../cad/brep/trim_path_test.mbt) move both
+endpoints, alter the bow, support and weight, and split at 0.08,
+0.43 or 0.80 followed by 61% of the remainder. Compare the descending
+0.91–0.17 interval with a fresh unsplit pick on a 21 × 11 grid.
+Another test splits on opposite sides of a genuine knot at 0.4 and
+compares positions and tangents at 81 stations. A changed cubic that
+keeps the common tangent but moves the next control fails recovery.
+
+From the repository root use a fresh output directory.
+
+```sh
+mkdir -p .tmp
+moon build cmd/native_cad --target native --release
+moon run scripts/verify_trim_weights.mbtx \
+  "$PWD/_build/native/release/build/cmd/native_cad/native_cad.exe" \
+  "$PWD/.tmp/trim-weight-review"
+```
+
+The [independent calculation](../../scripts/verify_trim_weights.mbtx)
+integrates x dy around the four sides of a planar insert and multiplies
+by 0.35 mm thickness. First double the first support's weights. Then
+use multipliers 8 and 1/4 for the two supports and 1/8 and 16 for
+the two trims. Across all nine pairs of endpoint orders
+the largest difference from the 2048-panel integral was below
+6 × 10⁻¹⁴ mm³. Doubling from 1024 panels changed the estimate by less
+than 6 × 10⁻¹³ mm³. Each set of three STEP files and each set of
+three seam reports matched byte for byte.
+
+Repeat with the native executable from `a2a33e7`. Doubling the
+support weights changed the previous volume by up to 0.00477017 mm³.
+At the larger ratios the old kernel failed to integrate six of nine
+solids. For all nine unscaled inputs and the unmodified fixture the
+STEP files remained identical across the two kernel versions.
+
+The exchange set uses the unscaled and large-ratio versions of the
+nine cases. Four more pairs cover reversed partial intervals, a
+rational support, a 1.2 mm rise and negative thickness.
+Open CASCADE accepted and rewrote those 26 solids, the curved insert
+and the revised assembly. The largest volume difference was below
+1.2 × 10⁻⁸ mm³. All 28 rewrites reopened with closed, oriented,
+manifold bodies. Each individual component agreed within
+1.1 × 10⁻¹⁰ mm³. Across these cases sampled gap stayed below
+2.4 × 10⁻¹⁴ mm, requested angle below 3.4 × 10⁻¹² degrees and
+requested curvature difference below 3.3 × 10⁻¹² mm⁻¹.
+
+The reconstruction needs a regular join and a common oriented UV
+chart. A change of degree, an independent change of parameter speed,
+a split at a genuine polynomial break or a missing landmark in a
+newly interpolated outline may require re-selection. This does not
+solve a junction shared by three surfaces.
 
 ### Blend two separated rational sheets and add thickness
 

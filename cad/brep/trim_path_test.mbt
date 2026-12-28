@@ -131,3 +131,144 @@ test "an unchanged count cannot hide a new edge or a reversal in the input windi
   )
   assert_true((Some(swapped.follow(pick)) catch { _ => None }) is None)
 }
+
+///|
+test "changing bend, weights, endpoints and support while splitting matches a fresh G2 pick" {
+  let old = path_source(trimmed_parent(false, crown=0.3, weight=0.86))
+  let pick = old.track("edge", 1)
+  guard trimmed_parent(false, crown=0.41, weight=1.15, bow=0.84)
+    is Bound(net, [w]) else {
+    fail("fixture")
+  }
+  let e = w.edges
+  fn moved(c : @nurbs.Curve, k : Int32, x : Double) -> @nurbs.Curve raise {
+    let ps = c.poles.copy()
+    ps[k] = { ..ps[k], point: { ..ps[k].point, x, }, }
+    @nurbs.curve(c.basis, ps)
+  }
+  let a = moved(e[0], 1, 0.45)
+  let b = moved(e[2], 0, 0.54)
+  let curve = moved(moved(e[1], 0, 0.45), 2, 0.54)
+  let fresh = path_source(Bound(net, [{ ..w, edges: [a, curve, b, e[3]], }]))
+  fn connect(s : @brep.Sheet, k : Int32) -> @brep.Sheet raise {
+    BlendTrims(
+      s,
+      { ..trim_join(k, 2), from_t: 0.91, to_t: 0.17, },
+      trimmed_parent(true),
+      trim_join(3, 2),
+    )
+  }
+  let reference = connect(fresh.sheet, 1).build()
+  for cut in [0.08, 0.43, 0.8] {
+    let (first, rest) = curve.split(cut)
+    let (middle, last) = rest.split(0.61)
+    let scaled = @nurbs.curve(
+      middle.basis,
+      middle.poles.map(p => { ..p, weight: p.weight * 3.7, }),
+    )
+    let current = path_source(
+      Bound(net, [{ ..w, edges: [scaled, last, b, e[3], a, first], }]),
+    )
+    let selected = current.follow(pick)
+    assert_eq(selected.physical, [5, 0, 1])
+    assert_eq(current.follow(old.track("edge", 2)).physical, [2])
+    let joined = connect(selected.sheet, selected.edge)
+    let actual = joined.build()
+    for j in 0..<=20 {
+      let v = j.to_double() / 20
+      for i in 0..<=10 {
+        let u = i.to_double() / 10
+        sheet_close(
+          actual.at(u, v).point.sub(reference.at(u, v).point).length(),
+          0,
+        )
+      }
+    }
+    for metric in joined.trim_joins() {
+      sheet_close(metric.gap_mm, 0)
+      sheet_close(metric.angle_deg, 0)
+      sheet_close(metric.curvature_per_mm, 0)
+    }
+  }
+}
+
+///|
+test "smooth at a split is insufficient when the rational control nets disagree" {
+  let parent = trimmed_parent(false)
+  let pick = path_source(parent).track("edge", 1)
+  guard parent is Bound(net, [w]) else { fail("fixture") }
+  let e = w.edges
+  let (a, b) = e[1].elevate().split(0.53)
+  let ps = b.poles.copy()
+  ps[2] = { ..ps[2], point: ps[2].point.add(@solid.v(0.01, 0, 0)), }
+  let c = @nurbs.curve(b.basis, ps)
+  sheet_close(c.at(0).tangent.sub(b.at(0).tangent).length(), 0)
+  let src = path_source(Bound(net, [{ ..w, edges: [e[0], a, c, e[2], e[3]], }]))
+  assert_true((Some(src.follow(pick)) catch { _ => None }) is None)
+}
+
+///|
+test "rejoining a split inside a span keeps a real spline knot and a second split on the other side" {
+  let old = path_source(trimmed_parent(false))
+  guard trimmed_parent(false, bow=0.89, weight=0.9) is Bound(net, [w]) else {
+    fail("fixture")
+  }
+  let edge = w.edges[1].insert(0.4)
+  let controls = edge.poles.copy()
+  controls[1] = {
+    ..controls[1],
+    point: controls[1].point.add(@solid.v(0.024, 0, 0)),
+  }
+  let changed = @nurbs.curve(edge.basis, controls)
+  let (a, r) = changed.split(0.095)
+  let (b, c) = r.split(0.6)
+  let e = w.edges
+  let src = path_source(
+    Bound(net, [{ ..w, edges: [e[0], a, b, c, e[2], e[3]], }]),
+  )
+  let recovered = src.follow(old.track("edge", 1))
+  assert_eq(recovered.physical, [1, 2, 3])
+  let result = recovered.sheet.face().loops[0].edges[recovered.edge]
+  let breaks = result.basis.breaks()
+  assert_eq(breaks.length(), 3)
+  sheet_close(breaks[1], 0.4)
+  for i in 0..<=80 {
+    let u = i.to_double() / 80
+    let a = changed.at(u)
+    let b = result.at(u)
+    sheet_close(a.point.sub(b.point).length(), 0)
+    sheet_close(a.tangent.sub(b.tangent).length(), 0)
+  }
+}
+
+///|
+test "independent constant homogeneous factors on support and boundary preserve the blend interior" {
+  let left = trimmed_parent(false, crown=0.25, rational=1.2, weight=0.71)
+  guard left is Bound(Net(s), [w]) else { fail("fixture") }
+  let scaled = @nurbs.surface(
+    s.u,
+    s.v,
+    s.net.map(row => row.map(p => { ..p, weight: p.weight * 7.3, })),
+  )
+  let edges = w.edges.copy()
+  let c = edges[1]
+  edges[1] = @nurbs.curve(
+    c.basis,
+    c.poles.map(p => { ..p, weight: p.weight * 0.01, }),
+  )
+  let revised = @brep.Sheet::Bound(Net(scaled), [{ ..w, edges, }])
+  let right = trimmed_parent(true, crown=-0.14)
+  for k in 0..<=2 {
+    let j = { ..trim_join(1, k), from_t: 0.9, to_t: 0.21, }
+    let h = trim_join(3, 2)
+    let a = @brep.Sheet::BlendTrims(left, j, right, h).build()
+    let b = @brep.Sheet::BlendTrims(revised, j, right, h).build()
+    for i in 0..<=10 {
+      for m in 0..<=10 {
+        let u = i.to_double() / 10
+        let v = m.to_double() / 10
+        sheet_close(a.at(u, v).point.sub(b.at(u, v).point).length(), 0)
+      }
+    }
+  }
+}

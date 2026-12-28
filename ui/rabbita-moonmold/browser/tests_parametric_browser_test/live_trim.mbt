@@ -196,4 +196,59 @@ async fn check_live_trim(
   choose(studio, files, "model.scene.json")
   let merged = download(page, studio, take, path + ".merged.scene.json")
   call_void(prop(api, "dependency_1"), "deepEqual", [after, merged])
+  // Adding a smooth interpolation point also changes both adjacent
+  // curves. Replay from the original four landmarks on each device.
+  wait(() => call(page, "goto", [v(url)])) |> ignore
+  wait(() => call(locate(page, "#layout-file"), "setInputFiles", [v(file)]))
+  |> ignore
+  ready(seat)
+  wait(() => call(seat, "click", [])) |> ignore
+  click(studio, label("Model", "建模"))
+  click(studio, profile)
+  let details = locate(edit, "summary:has-text('" + change + "')")
+  wait(() => call(details, "click", [])) |> ignore
+  choose(edit, label("L1 edges", "L1 边线"), "1")
+  ready(active)
+  click(edit, label("Add point", "添加点"))
+  ready(active)
+  wait(() => call(details, "click", [])) |> ignore
+  fill(edit, "L1 P5 X %", "17")
+  ready(active)
+  shot(page, path + "-curved")
+  click(edit, preview)
+  click(studio, apply)
+  let curved = path + ".curved.design.json"
+  let note = download(page, studio, save, curved)
+  call_void(prop(api, "dependency_1"), "deepEqual", [
+    spec,
+    get(note, "changes.1.actions.0.layers.0.form.1"),
+  ])
+  choose(studio, files, "model.scene.json")
+  let revised = download(page, studio, take, path + ".curved.scene.json")
+  let curve = blend + ".1.2.0.edges.0"
+  assert_true(@host.same(get(revised, curve + ".basis.degree"), v(3)))
+  assert_true(@host.same(get(revised, curve + ".poles.length"), v(7)))
+  assert_true(
+    (@host.number(get(revised, curve + ".poles.3.point.x")) - 0.17).abs() <
+    1.0e-10,
+  )
+  wait(() => call(page, "goto", [v(url)])) |> ignore
+  wait(() => call(locate(page, "#layout-file"), "setInputFiles", [v(curved)]))
+  |> ignore
+  ready(seat)
+  wait(() => call(locate(studio, "[data-instance=i2]"), "click", [])) |> ignore
+  click(studio, label("Model", "建模"))
+  choose(studio, files, "model.scene.json")
+  let restored = download(
+    page,
+    studio,
+    take,
+    path + ".curved.replay.scene.json",
+  )
+  call_void(prop(api, "dependency_1"), "deepEqual", [revised, restored])
+  click(studio, profile)
+  ready(active)
+  ready(locate(edit, ".bridge-join:has-text('2 G2')"))
+  shot(page, path + "-curved-reopened")
+  click(edit, label("Cancel", "取消"))
 }

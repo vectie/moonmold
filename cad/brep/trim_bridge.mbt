@@ -106,23 +106,26 @@ fn trim_end(sheet : Sheet, join : TrimJoin) -> TrimEnd raise {
       "Repair missing trim edge " + join.loop_name + "/" + join.edge.to_string(),
     )
   }
-  let c = loops[i].edges[join.edge]
+  // A common homogeneous factor cancels on one edge or support, but
+  // changes the interior when rows from two parents meet. Fix the
+  // scale before restriction so reversing the interval does not pick
+  // a different denominator. Keep relative weights across all rows.
+  let edge = loops[i].edges[join.edge]
+  let w = edge.poles[0].weight
+  let c = if w == 1 {
+    edge
+  } else {
+    @nurbs.curve(
+      edge.basis,
+      edge.poles.map(p => { ..p, weight: p.weight / w, }),
+    )
+  }
   let uv = if a == 0 && b == 1 {
     c
   } else {
     let spans = c.spans(a, b)
     let degree = c.basis.degree
-    let poles = []
-    let knots = Array::make(degree + 1, 0.0)
-    for j, (_, t, ps) in spans {
-      if j == 0 {
-        poles.push(ps[0])
-      }
-      poles.append(ps[1:].to_owned())
-      knots.append(Array::make(degree, t))
-    }
-    knots.push(1)
-    @nurbs.curve(@nurbs.basis(degree, knots), poles)
+    trim_rows_curve(degree, spans.map(span => (span.1, span.2)))
   }
   let d = uv.at(1).point.sub(uv.at(0).point)
   guard d.length() > EPS else { fail("Select a noncollapsed trim segment") }
@@ -143,6 +146,16 @@ fn trim_end(sheet : Sheet, join : TrimJoin) -> TrimEnd raise {
       Curve::Rational(part, 0, 1).extrema(chord).length() == 2 else {
       fail("Split the trim where its tangent turns across the chord")
     }
+  }
+  let h = surface.net[0][0].weight
+  let surface = if h == 1 {
+    surface
+  } else {
+    @nurbs.surface(
+      surface.u,
+      surface.v,
+      surface.net.map(row => row.map(p => { ..p, weight: p.weight / h, })),
+    )
   }
   { surface, uv, outward, }
 }
