@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1184" height="558" viewBox="0 0 1184 558" role="img" aria-labelledby="title desc">
+<title id="title">Freeform sections at x = 5 mm</title>
+<desc id="desc">Two crowns with identical boundaries differ by about 0.018 mm at the middle. Two points on the return project to the same XY location but are 4.772 mm apart in space.</desc>
+<rect width="1184" height="558" rx="16" fill="#f7f8f6"/>
+<g font-family="Helvetica Neue, Arial, sans-serif" fill="#122834">
+<text x="42" y="46" font-size="15" font-weight="bold" letter-spacing="2.1" fill="#177667">MOONMOLD  /  STEP  ·  05</text>
+<text x="40" y="94" font-size="35" font-weight="bold">What the outline hides</text>
+<text x="42" y="130" font-size="19" fill="#3d5265">Sections at x = 5 mm for the 1.5 mm samples</text>
+<path d="M580 164V510" stroke="#c4d0d1"/>
+<g font-size="21" font-weight="bold">
+<text x="42" y="185">Same rim, different crowns</text>
+<text x="625" y="185">One projection, two branches</text>
+</g>
+<g font-size="16" fill="#3d5265">
+<text x="42" y="217">Height above the ruled roof (mm)</text>
+<text x="625" y="217">Section through the return at true proportions</text>
+<path d="M104 252V443H514 M104 363H514 M104 283H514" stroke="#d0d8d9" fill="none"/>
+<g text-anchor="end">
+<text x="89" y="449">0</text>
+<text x="89" y="369">0.05</text>
+<text x="89" y="289">0.10</text>
+</g>
+<path d="M104 443Q309 83 514 443" stroke="#116f65" stroke-width="4" fill="none"/>
+<path d="M104.00 443.00 L109.13 434.19 L114.25 425.77 L119.38 417.70 L124.50 409.98 L129.63 402.59 L134.75 395.52 L139.88 388.76 L145.00 382.30 L150.13 376.12 L155.25 370.22 L160.38 364.59 L165.50 359.21 L170.63 354.09 L175.75 349.21 L180.88 344.56 L186.00 340.14 L191.13 335.95 L196.25 331.97 L201.38 328.20 L206.50 324.64 L211.63 321.28 L216.75 318.12 L221.88 315.15 L227.00 312.37 L232.13 309.78 L237.25 307.37 L242.38 305.13 L247.50 303.07 L252.63 301.19 L257.75 299.48 L262.88 297.94 L268.00 296.56 L273.13 295.35 L278.25 294.30 L283.38 293.42 L288.50 292.70 L293.63 292.14 L298.75 291.74 L303.88 291.50 L309.00 291.42 L314.13 291.50 L319.25 291.74 L324.38 292.14 L329.50 292.70 L334.63 293.42 L339.75 294.30 L344.88 295.35 L350.00 296.56 L355.13 297.94 L360.25 299.48 L365.38 301.19 L370.50 303.07 L375.63 305.13 L380.75 307.37 L385.88 309.78 L391.00 312.37 L396.13 315.15 L401.25 318.12 L406.38 321.28 L411.50 324.64 L416.63 328.20 L421.75 331.97 L426.88 335.95 L432.00 340.14 L437.13 344.56 L442.25 349.21 L447.38 354.09 L452.50 359.21 L457.63 364.59 L462.75 370.22 L467.88 376.12 L473.00 382.30 L478.13 388.76 L483.25 395.52 L488.38 402.59 L493.50 409.98 L498.63 417.70 L503.75 425.77 L508.88 434.19 L514.00 443.00" stroke="#3059ad" stroke-width="4" stroke-dasharray="8 4" fill="none"/>
+<circle cx="309" cy="263" r="5" fill="#116f65"/><circle cx="309" cy="291.421" r="5" fill="#3059ad"/>
+<text x="309" y="246" text-anchor="middle" font-weight="bold" fill="#116f65">0.1125</text>
+<text x="309" y="318" text-anchor="middle" font-weight="bold" fill="#3059ad">0.0947</text>
+<text x="104" y="467" text-anchor="middle">0</text><text x="309" y="467" text-anchor="middle">4</text><text x="514" y="467" text-anchor="middle">8</text>
+<text x="460" y="467" text-anchor="end">y (mm)</text>
+<path d="M56 510h36" stroke="#116f65" stroke-width="4"/><text x="103" y="515">Polynomial</text>
+<path d="M259 510h36" stroke="#3059ad" stroke-width="4" stroke-dasharray="8 4"/><text x="308" y="515">Rational</text>
+<g transform="translate(675 362) scale(.9)">
+<path d="M0 -120 C360 -166 360 166 0 120Z" fill="#e3efea" stroke="#60717c" stroke-width="3"/>
+<path d="M0 -120C180 -143 270 -71.5 270 0" fill="none" stroke="#116f65" stroke-width="5"/>
+<path d="M270 0 C270 71.5 180 143 0 120" fill="none" stroke="#3059ad" stroke-width="5"/>
+<path d="M202.5 -95.4375V95.4375" stroke="#183d4b" stroke-width="1.8" stroke-dasharray="5 4"/>
+<path d="M202.5 -95.4375H316 M202.5 95.4375H316" fill="none" stroke="#84969e" stroke-width="1.5"/>
+<circle cx="202.5" cy="-95.4375" r="6" fill="#116f65"/><circle cx="202.5" cy="95.4375" r="6" fill="#3059ad"/>
+</g>
+<text x="839" y="369" text-anchor="end" font-weight="bold">4.772 mm</text>
+<text x="972" y="272" font-weight="bold" fill="#116f65">v = 0.25</text>
+<text x="972" y="296">z = +2.386 mm</text>
+<text x="972" y="444" font-weight="bold" fill="#3059ad">v = 0.75</text>
+<text x="972" y="468">z = −2.386 mm</text>
+<text x="625" y="515">Both points lie at y = 5.0625 mm.</text>
+</g></g>
+</svg>

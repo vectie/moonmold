@@ -1,8 +1,8 @@
 ///|
 // Neville interpolation in Bernstein form at equally spaced stations.
-// Each vector contains (u*w,v*w,w). Multiplying the two adjacent
-// polynomials by their linear factors raises the degree by one.
-fn uv_interpolant(samples : Array[Vec]) -> Array[@nurbs.Pole] raise {
+// Multiplying each adjacent polynomial by its linear factor raises
+// the degree by one.
+fn bernstein_controls(samples : Array[Vec]) -> Array[Vec] {
   let n = samples.length() - 1
   let rows = samples.map(p => [p])
   for k in 1..<=n {
@@ -26,7 +26,13 @@ fn uv_interpolant(samples : Array[Vec]) -> Array[@nurbs.Pole] raise {
       })
     }
   }
-  rows[0].map(p => {
+  rows[0]
+}
+
+///|
+// Each vector contains (u*w,v*w,w).
+fn uv_interpolant(samples : Array[Vec]) -> Array[@nurbs.Pole] raise {
+  bernstein_controls(samples).map(p => {
     guard p.z > 0 && p.z.is_finite() else { fail("Invalid trim weight") }
     { point: v(p.x / p.z, p.y / p.z, 0), weight: p.z, }
   })

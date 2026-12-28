@@ -2,6 +2,19 @@
 
 ## Exact geometry
 
+- Identical rails, corners and even the centre can hide an interior
+  change. Recover transverse sections in local homogeneous coordinates.
+  Normalize each section to the denominator on the starting rail before
+  interpolating it. Check all children against the reconstructed net.
+  See the [weighted replay](FREEFORM_TO_DELIVERY.md#rebuilding-the-interior-from-transverse-sections).
+- Across a return the normal can turn past 90 degrees. Compare normals
+  at corresponding points. Reuse the loft cell checks to distinguish a
+  folded projection from a true self-intersection. For the placed return
+  rotate the 3D nets of the caps too, leaving their 2D trims alone.
+- A cubic chart can yield a higher-degree rational seam. A cubic root
+  solver can miss the narrow overlap. Bound the homogeneous difference
+  on the shared station interval. If the return has no linear station,
+  try a supporting plane and verify its roots on both spatial curves.
 - A face split can remove the parent net from both STEP files. Even
   the opposite rails can acquire different vertices. Recover their
   parameter widths from one-sided speeds and try the widest span.

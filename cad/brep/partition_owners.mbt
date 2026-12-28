@@ -72,6 +72,17 @@ fn straight_events(a : Divider, b : Divider) -> Bool {
       return false
     }
   }
+  projected_events(a, b, origin, directions)
+  true
+}
+
+///|
+fn projected_events(
+  a : Divider,
+  b : Divider,
+  origin : Vec,
+  directions : Array[Vec],
+) -> Unit {
   let c = b.curve
   fn event(t : Double) {
     if a.curve.parameter(c.at(t)) is Some(u) {
@@ -93,7 +104,113 @@ fn straight_events(a : Divider, b : Divider) -> Bool {
       }
     }
   }
+}
+
+///|
+// A return can have no affine coordinate along the cut. If the cut
+// lies in a plane and the other span crosses it, isolate the plane
+// roots first and keep only points on both spatial curves.
+fn planar_events(
+  a : Divider,
+  b : Divider,
+  c : @nurbs.Curve,
+  d : @nurbs.Curve,
+) -> Bool {
+  let origin = c.poles[0].point
+  let axis = c.poles[c.basis.degree].point.sub(origin).unit()
+  let mut normal = v(0, 0, 0)
+  for p in c.poles {
+    let n = axis.cross(p.point.sub(origin))
+    if n.length() > normal.length() {
+      normal = n
+    }
+  }
+  guard normal.length() > EPS else { return false }
+  let n = normal.unit()
+  guard c.poles.all(p => p.point.sub(origin).dot(n).abs() <= EPS / 1024) &&
+    d.poles.any(p => p.point.sub(origin).dot(n).abs() > EPS) else {
+    return false
+  }
+  projected_events(a, b, origin, [n])
   true
+}
+
+///|
+// A common projection is affine iff N(t) - W(t) * chord(t) has
+// zero projection. Elevate the homogeneous numerator by one degree
+// and compare every coefficient with the product on the same basis.
+fn chord_offsets(path : @nurbs.Curve) -> Array[Vec] {
+  let ps = path.poles
+  let n = path.basis.degree
+  Array::makei(n, i => {
+    let a = (n - i).to_double() * ps[i + 1].weight
+    let b = (i + 1).to_double() * ps[i].weight
+    ps[i + 1].point
+    .sub(ps[0].point)
+    .scale(a / (a + b))
+    .add(ps[i].point.sub(ps[n].point).scale(b / (a + b)))
+  })
+}
+
+///|
+// The rational difference is (P*V-Q*W)/(W*V). Subtract the two
+// positions before summing to avoid cancellation after a translation.
+fn divider_gap(
+  a : Array[@nurbs.Pole],
+  b : Array[@nurbs.Pole],
+) -> @nurbs.Curve raise {
+  let weights = bernstein_product(a.map(p => p.weight), b.map(p => p.weight))
+  let poles = control_differences(a, b).mapi((i, point) => @nurbs.Pole::{
+    point,
+    weight: weights[i],
+  })
+  @nurbs.curve(@nurbs.bezier(poles.length() - 1), poles)
+}
+
+///|
+// Bound the complete separation by its control hull. Adjacent
+// intervals within roundoff represent one event at a double root.
+// A gap outside this band separates the two ends of a thin lens.
+fn contact_bands(
+  gap : @nurbs.Curve,
+  precision : Double,
+) -> Array[(Double, Double)] raise {
+  let intervals : Array[(Double, Double)] = []
+  fn visit(g : @nurbs.Curve, lo : Double, hi : Double) -> Unit raise {
+    let mut small = true
+    for axis in [v(1, 0, 0), v(0, 1, 0), v(0, 0, 1)] {
+      let first = g.poles[0].point.dot(axis)
+      let mut a = first
+      let mut b = first
+      for p in g.poles {
+        let d = p.point.dot(axis)
+        a = a.min(d)
+        b = b.max(d)
+      }
+      if a > precision / 2 || b < -precision / 2 {
+        return
+      }
+      if a < -precision || b > precision {
+        small = false
+      }
+    }
+    if small {
+      let k = intervals.length() - 1
+      if k >= 0 && intervals[k].1 == lo {
+        intervals[k] = (intervals[k].0, hi)
+      } else {
+        intervals.push((lo, hi))
+      }
+      return
+    }
+    let mid = (lo + hi) / 2
+    guard mid > lo && mid < hi else { fail("Unresolved divider contact") }
+    let (a, b) = g.split(0.5)
+    visit(a, lo, mid)
+    visit(b, mid, hi)
+  }
+  visit(gap, 0, 1)
+  intervals
 }
 
 ///|
@@ -105,15 +222,16 @@ fn aligned_divider_events(a : Divider, b : Divider) -> Bool raise {
   fn single(c : Curve) -> @nurbs.Curve? raise {
     guard c is (Bezier(_, _, _, _) | Rational(_, _, _)) &&
       recovery_spans(c) is [path] &&
-      path.basis.degree <= 3 &&
-      path.poles.length() == path.basis.degree + 1 &&
-      path.poles.all(p => p.weight == path.poles[0].weight) else {
+      path.poles.length() == path.basis.degree + 1 else {
       return None
     }
     Some(path)
   }
   guard single(a.curve) is Some(c) && single(b.curve) is Some(d) else {
     return false
+  }
+  if planar_events(a, b, c, d) || planar_events(b, a, d, c) {
+    return true
   }
   // An affine coordinate is perpendicular to each control point's
   // deviation from its station on the chord. Work in the local frame.
@@ -122,98 +240,53 @@ fn aligned_divider_events(a : Divider, b : Divider) -> Bool raise {
   fn residual(p : Vec) -> Vec {
     basis.fold(init=p, (q, n) => q.sub(n.scale(q.dot(n))))
   }
-  for path in [c, d] {
-    let n = path.basis.degree
-    let o = path.poles[0].point
-    let chord = path.poles[n].point.sub(o)
-    for i in 1..<n {
-      let delta = path.poles[i].point
-        .sub(o)
-        .sub(chord.scale(i.to_double() / n.to_double()))
-      let off = residual(delta)
-      if off.length() > precision {
-        if basis.length() == 2 {
-          return false
-        }
-        basis.push(off.unit())
+  let offsets = chord_offsets(c) + chord_offsets(d)
+  for delta in offsets {
+    let off = residual(delta)
+    if off.length() > precision {
+      if basis.length() == 2 {
+        return false
       }
+      basis.push(off.unit())
     }
   }
   let origin = a.curve.at(0)
-  let dir = residual(a.curve.at(1).sub(origin))
+  let chord = a.curve.at(1).sub(origin)
+  let dir = residual(chord)
   guard dir.length() > EPS else { return false }
   let axis = dir.unit()
-  // Verify the proposed projection on every pole, also when the
-  // two deviations used for the basis were almost parallel.
-  for path in [c, d] {
-    let n = path.basis.degree
-    let o = path.poles[0].point
-    let h = path.poles[n].point.sub(o).dot(axis)
-    guard h.abs() > EPS else { return false }
-    for i in 1..<n {
-      let station = path.poles[i].point.sub(o).dot(axis)
-      guard (station - h * i.to_double() / n.to_double()).abs() <= precision else {
-        return false
-      }
-    }
+  guard offsets.all(delta => delta.dot(axis).abs() <= precision) else {
+    return false
   }
+  let span = chord.dot(axis)
+  guard span > EPS else { return false }
   let u = b.curve.at(0).sub(origin).dot(axis)
   let w = b.curve.at(1).sub(origin).dot(axis)
   guard (w - u).abs() > EPS else { return false }
   let lo = u.min(w).max(0)
-  let hi = u.max(w).min(dir.length())
+  let hi = u.max(w).min(span)
   guard hi - lo > EPS else { return false }
-  let l = lo / dir.length()
-  let r = hi / dir.length()
+  let l = lo / span
+  let r = hi / span
   let s = (lo - u) / (w - u)
   let t = (hi - u) / (w - u)
-  fn local_path(path : @nurbs.Curve, x : Double, y : Double) -> Path {
-    homogeneous_span(
-      path.spans(x, y)[0].2.map(p => { point: p.point.sub(origin), weight: 1, }),
-    )
-  }
-  let p = local_path(c, l, r)
-  let q = local_path(d, s, t)
-  let components = []
-  let mut largest = EPS
-  let mut gap = Poly([])
-  for n in [v(1, 0, 0), v(0, 1, 0), v(0, 0, 1)] {
-    let diff = p.dot(n).plus(q.dot(n).scale(-1))
-    components.push(diff)
-    for coeff in diff.0 {
-      if coeff.abs() > largest {
-        largest = coeff.abs()
-        gap = diff
-      }
+  let gap = divider_gap(c.spans(l, r)[0].2, d.spans(s, t)[0].2)
+  guard gap.poles.any(p => p.point.length() > EPS) else { return false }
+  for (start, stop) in contact_bands(gap, precision) {
+    let x = if start == 0 {
+      0.0
+    } else if stop == 1 {
+      1.0
+    } else {
+      (start + stop) / 2
     }
-  }
-  if gap.0.is_empty() {
-    return false
-  }
-  // Decimal STEP coordinates can split a double root. Collapse the
-  // interval only if *each* component stays within roundoff throughout,
-  // including its interior extrema. A thin lens still has two events.
-  fn same_contact(lo : Double, hi : Double) -> Bool {
-    components.all(f => {
-      (f.diff().roots() + [lo, hi]).all(x => {
-        x < lo || x > hi || f.value(x).abs() <= precision
-      })
-    })
-  }
-  let candidates = gap.roots() + gap.diff().roots()
-  candidates.sort()
-  let mut previous = None
-  for x in candidates {
     let i = l + x * (r - l)
     let j = s + x * (t - s)
-    if near(a.curve.at(i), b.curve.at(j)) {
-      if previous is Some(y) && same_contact(y, x) {
-        continue
-      }
-      previous = Some(x)
-      a.cuts.push(i)
-      b.cuts.push(j)
+    guard near(a.curve.at(i), b.curve.at(j)) else {
+      fail("Unresolved divider station")
     }
+    a.cuts.push(i)
+    b.cuts.push(j)
   }
   true
 }

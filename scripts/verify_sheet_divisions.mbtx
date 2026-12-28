@@ -8,6 +8,115 @@ import {
 ----
 
 ///|
+// Bernstein coefficients for the product of two polynomials.
+fn multiply(a : Array[Double], b : Array[Double]) -> Array[Double] {
+  fn choose(n : Int32, k : Int32) -> Double {
+    let mut x = 1.0
+    for j in 1..<=k {
+      x = x * (n - j + 1).to_double() / j.to_double()
+    }
+    x
+  }
+  let n = a.length() - 1
+  let m = b.length() - 1
+  let out = Array::make(n + m + 1, 0.0)
+  for i, x in a {
+    for j, y in b {
+      out[i + j] += x * y * choose(n, i) * choose(m, j) / choose(n + m, i + j)
+    }
+  }
+  out
+}
+
+///|
+// Add k u(1-u) v(1-v) / (1 + w v(1-v)) without moving any
+// perimeter point. Compose the exact polynomials on each subdomain.
+// The central control of u² between rails a and b is their product.
+fn crown(
+  d : Double,
+  lo : Double,
+  hi : Double,
+  start : (Double, Double),
+  stop : (Double, Double),
+  k : Double,
+  w : Double,
+  folded : Bool,
+) -> Array[Array[Json]] {
+  let y = [lo, hi]
+  let s = multiply(y, [1 - lo, 1 - hi])
+  let weight = s.map(x => 1.0 + w * x)
+  fn line(station : (Double, Double)) {
+    s.map(x => station.0 + station.1 * x)
+  }
+  fn lift(row : Array[Double], degree : Int32) {
+    multiply(row, Array::make(degree + 2 - row.length(), 1.0))
+  }
+  let a = line(start)
+  let b = line(stop)
+  let width = lift(weight, 6)
+  let pos = lift(multiply(weight, y), 6)
+  [(a, a), (a, b), (b, b)].map(pair => {
+    let (l, r) = pair
+    let u = l.mapi((i, v) => (v + r[i]) / 2)
+    let square = multiply(l, r)
+    let curve = multiply(lift(u, 4).mapi((i, v) => v - square[i]), s)
+    if folded {
+      let x = lift(u, 7)
+      let across = lift(s, 7)
+      let base = lift(s, 6).mapi((i, t) => 2.0 * d + 9.0 * t + k * curve[i])
+      let z = multiply(base, [1 - 2 * lo, 1 - 2 * hi])
+      return x.mapi((i, value) => {
+        let pole : Json = {
+          "point": { "x": 10.0 * value, "y": 27.0 * across[i], "z": z[i] },
+          "weight": 1,
+        }
+        pole
+      })
+    }
+    let x = lift(multiply(weight, u), 6)
+    let uv = lift(multiply(multiply(u, y), weight), 6)
+    let bow = lift(multiply(weight, s), 6)
+    width.mapi((i, q) => {
+      let z = d + (uv[i] + 0.6 * bow[i] + k * curve[i]) / q
+      let p : Json = {
+        "point": { "x": 10.0 * x[i] / q, "y": 8.0 * pos[i] / q, "z": z },
+        "weight": q,
+      }
+      p
+    })
+  })
+}
+
+///|
+// Exact moments by a converging series. With s=v(1-v), the ratio of
+// successive integrals of s^n is (n+1)/(4n+6). Here |w*s| <= 0.1875.
+fn moments(d : Double, k : Double, w : Double) -> (Double, Double, Double) {
+  let mut a = 0.0
+  let mut b = 0.0
+  let mut c = 0.0
+  let mut term = 1.0 / 6
+  for j in 0..<32 {
+    let n = (j + 1).to_double()
+    let next = term * (n + 1) / (4 * n + 6)
+    a += term
+    b += next
+    c += n * next
+    term = -w * next
+  }
+  let extra = k * a / 6
+  let m = d + 0.35 + extra
+  let horizontal = (d / 2 + 13.0 / 60 + extra / 2) / m
+  let square = d * d +
+    0.7 * d +
+    1.0 / 9 +
+    0.062 +
+    2 * d * extra +
+    2 * k * (a / 24 + 0.1 * b) +
+    k * k * c / 30
+  (m, horizontal, square / (2 * m))
+}
+
+///|
 // Graph over a rectangle. x = 10u, y = 8v, z = d + uv + 0.6v(1-v).
 // Substitute u = p + h v(1-v) directly into the cubic Bernstein basis.
 // No parent surface, knots or IDs are copied from another STEP file.
@@ -17,6 +126,9 @@ fn cover(
   reverse : Bool,
   changed : Bool,
   grid : Bool,
+  height : Double,
+  weight : Double,
+  folded : Bool,
 ) -> Json {
   let stations = [(0.0, 0.0)]
   if seam is Some(split) {
@@ -24,11 +136,8 @@ fn cover(
   }
   stations.push((1, 0))
   fn basis(n : Int32) -> Json {
-    if n == 2 {
-      { "degree": 1, "knots": [0, 0, 1, 1] }
-    } else {
-      { "degree": 3, "knots": [0, 0, 0, 0, 1, 1, 1, 1] }
-    }
+    let knots = Array::make(n, 0) + Array::make(n, 1)
+    { "degree": n - 1, "knots": knots }
   }
   let faces : Array[Json] = []
   fn add(name : String, rows : Array[Array[Json]], outward : Bool) {
@@ -50,6 +159,53 @@ fn cover(
     [0.0, if reverse { 0.67 } else { 0.31 }, 1]
   } else {
     [0.0, 1]
+  }
+  if folded {
+    fn pole(x : Double, y : Double, z : Double) -> Json {
+      { "point": { "x": x, "y": y, "z": z }, "weight": 1 }
+    }
+    for i in 1..<stations.length() {
+      let back = [stations[i - 1], stations[i]].map(pair => {
+        [-2.0 * d, 2 * d].map(z => pole(10 * pair.0, 0, z))
+      })
+      add("back" + i.to_string(), back, true)
+    }
+    // Plane caps in YZ. Split the outer wire at every cross cut.
+    fn uv(y : Double, z : Double) {
+      pole((y + 1) / 12, (z + 6) / 12, 0)
+    }
+    let wires : Array[Json] = [
+      { "basis": basis(2), "poles": [uv(0, 2 * d), uv(0, -2 * d)] },
+    ]
+    for i = stops.length() - 1; i > 0; i = i - 1 {
+      let a = stops[i]
+      let b = stops[i - 1]
+      let h = (b - a) / 3
+      let ps = [(a, 0.0), (a, h), (b, -h), (b, 0.0)].map(pair => {
+        let (v, r) = pair
+        let s = v * (1 - v)
+        let y = 27.0 * s
+        let z = (1.0 - 2 * v) * (2 * d + 9 * s)
+        uv(
+          y + 27 * r * (1 - 2 * v),
+          z + r * (-2 * (2 * d + 9 * s) + 9 * (1 - 2 * v) * (1 - 2 * v)),
+        )
+      })
+      wires.push({ "basis": basis(4), "poles": ps })
+    }
+    for x in [0.0, 10] {
+      let net = [-1.0, 11].map(y => [-6.0, 6].map(z => pole(x, y, z)))
+      let cap : Json = ["Net", { "u": basis(2), "v": basis(2), "net": net }]
+      faces.push([
+        if x == 0 {
+          "west"
+        } else {
+          "east"
+        },
+        ["Bound", cap, [{ "name": "profile", "outer": true, "edges": wires }]],
+        x > 0,
+      ])
+    }
   }
   for t in 1..<stops.length() {
     let lo = stops[t - 1]
@@ -92,14 +248,37 @@ fn cover(
       let c = rail(p, h, true, 0)
       let e = rail(q, k, true, 0)
       let id = i.to_string() + "-" + t.to_string()
-      add("base" + id, [a, b], false)
+      if !folded {
+        add("base" + id, [a, b], false)
+      }
       let top = [c]
-      if changed && i == 1 && t == 1 {
+      if height == 0 && changed && i == 1 && t == 1 {
         top.push(rail(q / 3, k / 3, true, 0.02))
         top.push(rail(2 * q / 3, 2 * k / 3, true, 0))
       }
       top.push(e)
-      add("roof" + id, top, true)
+      let shell = if height == 0 {
+        top
+      } else {
+        crown(
+          d,
+          lo,
+          hi,
+          (p, h),
+          (q, k),
+          if changed {
+            height + 0.02
+          } else {
+            height
+          },
+          weight,
+          folded,
+        )
+      }
+      add("roof" + id, shell, true)
+      if folded {
+        continue
+      }
       for j in [0, 3] {
         if (j == 0 && lo != 0) || (j == 3 && hi != 1) {
           continue
@@ -157,6 +336,7 @@ fn owners(
   dst : String,
   grid : Bool,
   p : Double,
+  folded : Bool,
 ) -> Array[(String, String)] {
   let stops = if grid { [0.0, 0.31, 0.67, 1] } else { [0.0, 1] }
   if p <= 0.59 {
@@ -189,6 +369,9 @@ fn owners(
       } else {
         "2"
       }
+      if folded && side != "roof" {
+        return "cover/" + side + (if side == "back" { x } else { "" })
+      }
       "cover/" + side + x + "-" + y
     }
     fn record(side : String, u : Double) {
@@ -203,11 +386,15 @@ fn owners(
     }
     for u in [0.1, (a + b) / 2, 0.9] {
       if v == 0 {
-        record("front", u)
+        if !folded {
+          record("front", u)
+        }
       } else if v == 1 {
         record("back", u)
       } else {
-        record("base", u)
+        if !folded {
+          record("base", u)
+        }
         record("roof", u)
       }
     }
@@ -217,10 +404,16 @@ fn owners(
 
 ///|
 async fn main {
-  let (exe, dir, grid) = match @env.args() {
-    [_, exe, dir] => (exe, dir, false)
-    [_, exe, dir, "--grid"] => (exe, dir, true)
-    _ => fail("verify_sheet_divisions NATIVE_CAD NEW_DIRECTORY [--grid]")
+  let folded = @env.args() is [_, _, _, "--return"]
+  let (exe, dir, grid, height, weight) = match @env.args() {
+    [_, exe, dir] => (exe, dir, false, 0.0, 0.0)
+    [_, exe, dir, "--grid"] => (exe, dir, true, 0.0, 0.0)
+    [_, exe, dir, "--crown" | "--return"] => (exe, dir, true, 1.8, 0.0)
+    [_, exe, dir, "--weighted"] => (exe, dir, true, 1.8, 0.75)
+    _ =>
+      fail(
+        "verify_sheet_divisions NATIVE_CAD NEW_DIRECTORY [--grid|--crown|--weighted|--return]",
+      )
   }
   guard !@fs.exists(dir) else { fail("Choose a new result directory") }
   @fs.mkdir(dir)
@@ -247,10 +440,22 @@ async fn main {
     ]
     for (name, seam) in cases {
       let path = prefix + "-" + name
-      emit(path, cover(d, seam, name == "second", false, grid))
-      let m = d + 0.35
-      let horizontal = (d / 2 + 13.0 / 60) / m
-      let vertical = (d * d + 0.7 * d + 1.0 / 9 + 0.062) / (2.0 * m)
+      emit(
+        path,
+        cover(d, seam, name == "second", false, grid, height, weight, folded),
+      )
+      let (m, horizontal, vertical) = moments(d, height, weight)
+      let (vol_target, x_target, y_target, z_target) = if folded {
+        let factor = 2.0 * d / 3 + (9.0 + height / 6) / 30
+        (
+          270.0 * factor,
+          5.0,
+          27.0 * (2 * d / 30 + (9.0 + height / 6) / 210) / factor,
+          0.0,
+        )
+      } else {
+        (80.0 * m, 10.0 * horizontal, 8.0 * horizontal, vertical)
+      }
       guard @json.parse(@fs.read_file(path + "/exchange.json").text())
         is {
           "objects": [
@@ -270,10 +475,10 @@ async fn main {
           ],
           ..
         } &&
-        (vol - 80.0 * m).abs() < 1.0e-8 &&
-        (x - 10.0 * horizontal).abs() < 1.0e-9 &&
-        (y - 8.0 * horizontal).abs() < 1.0e-9 &&
-        (z - vertical).abs() < 1.0e-9 else {
+        (vol - vol_target).abs() < 1.0e-8 &&
+        (x - x_target).abs() < 1.0e-9 &&
+        (y - y_target).abs() < 1.0e-9 &&
+        (z - z_target).abs() < 1.0e-9 else {
         fail("Unexpected volume or centroid in " + path)
       }
     }
@@ -288,7 +493,7 @@ async fn main {
           prefix + "-" + dst + "/model.step",
           report,
         ])
-        let expected = owners(src, dst, grid, p)
+        let expected = owners(src, dst, grid, p, folded)
         guard @json.parse(@fs.read_file(report).text())
           is { "faces": Array(rows), .. } &&
           rows.length() == expected.length() else {
@@ -313,7 +518,10 @@ async fn main {
       }
     }
   }
-  emit(dir + "/changed", cover(1.5, Some((0.42, 0.48)), false, true, grid))
+  emit(
+    dir + "/changed",
+    cover(1.5, Some((0.42, 0.48)), false, true, grid, height, weight, folded),
+  )
   for src in ["whole", "first", "second"] {
     let report = dir + "/rejected-" + src + ".map"
     let (code, reason) = @process.collect_output_merged(exe, [

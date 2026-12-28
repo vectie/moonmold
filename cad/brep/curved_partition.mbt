@@ -34,6 +34,11 @@ fn partition_rail(
       paths.push(@nurbs.curve(basis, ps))
     }
   }
+  continued_section(paths)
+}
+
+///|
+fn continued_section(paths : Array[@nurbs.Curve]) -> @nurbs.Curve raise {
   if paths is [one] {
     return one
   }
@@ -48,6 +53,7 @@ fn partition_rail(
 // may also have four corners, so verify every proposal on all faces.
 fn partition_frame(
   rim : Array[@nurbs.Curve],
+  tiles : Array[SheetTile],
   fits : (@nurbs.Surface) -> Bool raise,
 ) -> Bool raise {
   let remaining = rim.copy()
@@ -76,12 +82,14 @@ fn partition_frame(
       c = next
     }
     if corners is [a, b, c, d] {
+      let rails = []
       for (l, x, r, y) in [(a, b, c, d), (b, c, d, a)] {
         let ruled = try {
-          let u = partition_rail(loop_, l, x)
+          let u = reversed_uv(partition_rail(loop_, l, x))
           let w = partition_rail(loop_, r, y)
+          rails.push((u, w))
           (!straight_portion(u) || !straight_portion(w)) &&
-          fits(@nurbs.ruled(reversed_uv(u), w))
+          fits(@nurbs.ruled(u, w))
         } catch {
           _ => false
         }
@@ -100,9 +108,28 @@ fn partition_frame(
       if (fits(s) catch { _ => false }) {
         return true
       }
+      for (l, r) in rails {
+        if (partition_sections(tiles, l, r, fits) catch { _ => false }) {
+          return true
+        }
+      }
     }
   }
   false
+}
+
+///|
+// A returning surface need not have a single injective projection.
+// Reuse the loft proof on the open net. Neighbouring cells need a
+// common projection. Distant cells must be separated in space.
+fn partition_regular(s : @nurbs.Surface, axis : Vec) -> Bool raise {
+  if injective_projection(s, axis) {
+    return true
+  }
+  check_surface_cells([s], false, false, []) catch {
+    _ => return false
+  }
+  true
 }
 
 ///|
@@ -115,27 +142,39 @@ fn partition_support(
   rim : Array[@nurbs.Curve],
   other : Array[@nurbs.Curve],
 ) -> Bool raise {
+  // A child's regularity does not depend on which parent we try.
+  let children = (left + right).map(tile => {
+    let t = tile.support
+    let middle = t.at(0.5, 0.5)
+    (t, middle)
+  })
+  for (t, middle) in children {
+    guard partition_regular(t, middle.normal()) else { return false }
+  }
   fn fits(s : @nurbs.Surface) -> Bool raise {
-    let axis = s.at(0.5, 0.5).normal()
-    guard injective_projection(s, axis) else { return false }
-    for list in [left, right] {
-      for tile in list {
-        let t = tile.support
-        guard t.at(0.5, 0.5).normal().dot(axis) > 0 &&
-          injective_projection(t, axis) &&
-          (t == s || transferred_cell(t, s, EPS / 2, whole=false)) else {
-          return false
-        }
+    // Reject misplaced sections before composing any high-degree nets.
+    for (t, middle) in children {
+      if t == s {
+        continue
+      }
+      let (u, v) = s.project(middle.point)
+      let target = s.at(u, v)
+      guard near(middle.point, target.point) &&
+        middle.normal().dot(target.normal()) > 0 else {
+        return false
       }
     }
-    true
+    guard partition_regular(s, s.at(0.5, 0.5).normal()) else { return false }
+    children.all(child => {
+      child.0 == s || transferred_cell(child.0, s, EPS / 2, whole=false)
+    })
   }
   for list in [left, right] {
     if list is [one] && (fits(one.support) catch { _ => false }) {
       return true
     }
   }
-  partition_frame(rim, fits) || partition_frame(other, fits)
+  partition_frame(rim, left, fits) || partition_frame(other, right, fits)
 }
 
 ///|
