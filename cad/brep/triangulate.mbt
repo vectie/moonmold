@@ -109,6 +109,7 @@ fn triangles(
   let mut i = 0
   let mut rejected = 0
   let mut tol = 1.0e-12
+  let mut min_width = 1.0e-10
   let mut prefer_width = true
   while boundary.length() >= 3 {
     let n = boundary.length()
@@ -132,6 +133,9 @@ fn triangles(
         fail("Trimmed face cannot be triangulated")
       }
       tol = scaled
+      // The distance to the remaining material has units of length.
+      // At a cusp scale it with the same span as the area test above.
+      min_width = 1.0e-10 * span
       rejected = 0
     }
     i = i % n
@@ -148,7 +152,7 @@ fn triangles(
     // millionth of the diagonal away. Keep every boundary vertex.
     let length = c.sub(a).length()
     let margin = length *
-      (if prefer_width { (1.0e-6 * length).max(1.0e-10) } else { 1.0e-10 })
+      (if prefer_width { (1.0e-6 * length).max(min_width) } else { min_width })
     if turn(a, b, c, normal) > tol &&
       (
         n == 3 ||
@@ -166,6 +170,7 @@ fn triangles(
       output.push((x, y, z))
       ignore(boundary.remove(i))
       tol = 1.0e-12
+      min_width = 1.0e-10
       prefer_width = true
       rejected = 0
     } else {

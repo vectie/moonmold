@@ -89,6 +89,8 @@ fn injective_projection(a : @nurbs.Surface, axis : Vec) -> Bool raise {
 ///|
 /// Intersect two tensor sheets with a shared one-to-one parallel
 /// projection. Resolve parameter swaps, reversal and basis differences.
+/// Straight projected rims also permit independent parameter speeds
+/// for regular sections, including closed components between knots.
 /// Independent XY grids are restricted to their common rectangle.
 /// A resolved saddle gives four branches ending at the same point.
 /// Singular lines, coincident cells and uncertain contacts raise.
@@ -116,8 +118,9 @@ pub fn sheet_intersection(
     guard roof_overlap(left, right) is Some((a, b)) else {
       return { curves: [], touches: [], boundary_points: [], }
     }
-    guard shared_chart(a.net, b.net, v(0, 0, 1)) is Some(field) else {
-      fail("Sheets need a shared regular projection and distinct supports")
+    let field = match shared_chart(a.net, b.net, v(0, 0, 1)) {
+      Some(g) => g
+      None => SectionField::new(a.net, Spline(b.net))
     }
     let touches = []
     let contacts = []
@@ -128,6 +131,7 @@ pub fn sheet_intersection(
       boundary_points: contacts.filter(c => !c.interior).map(c => c.point),
     }
   }
+  let mut independent : SectionField? = None
   let sides : Array[@nurbs.Side] = [U0, U1, V0, V1]
   for side in sides {
     for flip in [false, true] {
@@ -140,6 +144,9 @@ pub fn sheet_intersection(
             delta = d
           }
         }
+      }
+      if independent is None {
+        independent = independent_chart(left, oriented, delta)
       }
       if delta.length() <= 1.0e-12 {
         let (a, b) = left.aligned(oriented)
@@ -165,7 +172,12 @@ pub fn sheet_intersection(
       return { curves, touches, boundary_points: [], }
     }
   }
-  fail("Sheets need a shared regular projection and distinct supports")
+  guard independent is Some(field) else {
+    fail("Sheets need a shared regular projection and distinct supports")
+  }
+  let touches = []
+  let curves = field.traces(touches~)
+  { curves, touches, boundary_points: [], }
 }
 
 ///|

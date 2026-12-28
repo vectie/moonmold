@@ -39,8 +39,8 @@ distinguishes an engine operation from a browser control. Apply the
 same distinction here. Rank the next work by the cost of a wrong
 result, the frequency of a revision and the difficulty of recovery.
 
-The [command inventory](https://github.com/bobzhang/solidcraft.mbt/blob/927a2c7d66e1cba9c787db80b0d489b7da8a7e2b/PARITY.md#L279-L316)
-at commit `927a2c7` lists 20 surface commands in the browser, four in the
+The [command inventory](https://github.com/bobzhang/solidcraft.mbt/blob/ca2ba91e57ea9e16237c374edf1b4f38e388f3f8/PARITY.md#L279-L316)
+at commit `ca2ba91` lists 20 surface commands in the browser, four in the
 engine alone and nine absent. Compare a user's next edit in each
 application. The SolidCraft column records published scope. MoonMold
 observations refer to the paths exercised in this repository.
@@ -67,6 +67,16 @@ for the applied row. The port also lists browser commands for
 columns, rules and rebuilding all sizes. MoonMold still needs a
 table where a designer can compare several rows, see all conflicts
 and fix a dependent pair of settings together.
+
+The command inventory was unchanged between `927a2c7` and `ca2ba91`.
+The [updated limits](https://github.com/bobzhang/solidcraft.mbt/blob/ca2ba91e57ea9e16237c374edf1b4f38e388f3f8/README.md#L439-L458)
+describe a bend-line groove that can break through a flange and
+silently remove up to 1.4% too much volume in the authors' examples.
+Our [folds](#v36-workshop-and-motion-record) cover straight-leg
+reliefs. For a cut near a bend, check the thickness below the groove
+on sections as well as total volume. Include a through cut as the
+control and repeat after changing the radius. The port's result
+does not establish what MoonMold would do on the same input.
 
 Three other differences guide the ordering.
 
@@ -109,6 +119,22 @@ Three other differences guide the ordering.
 These are independent acceptance cases. A successful sample does
 not close the broader category. The first three protect the model
 that every downstream exchange and drawing consumes.
+
+Start a comparison by changing one dimension. In the
+[small pocket](#closed-sections-between-independent-knot-spans)
+a wrong empty intersection lost the whole result. That failure
+comes before adding another construction command. The next check
+is whether a user's selected opening survives the same revision when
+there are two candidate loops and a change of coordinates. Keep
+both the old selection and a diagnosis if no unique match exists.
+
+Then make the result inspectable while editing. SolidCraft.mbt
+lists [variant comparison, control net checks and zebra analysis](https://github.com/bobzhang/solidcraft.mbt/blob/927a2c7d66e1cba9c787db80b0d489b7da8a7e2b/PARITY.md#L498-L530)
+on the page. For MoonMold, show the failing size, the changed
+boundary and the residual on the affected seam together. Keep the
+last applied size labelled separately during a failed preview.
+Use the same selection and measurements for manual and AI revisions.
+An inspection overlay must never decide whether two solids intersect.
 
 The kernel exercises a quartic two-lobe sheet. The workbench and AI
 exercise a nine-height network. Expose the quartic control net in
@@ -2930,9 +2956,10 @@ isocurve alongside the original trim events. Clip to each child and
 both authored domains. Rejoin the two pieces incident on an internal
 seam to avoid introducing selectable edges at a numerical split.
 An unresolved split at depth eight or an ambiguous join stops the
-operation. The tests cover transverse sections. Beyond the shared
-projection above, grazing and singular contacts, coincidence and
-complete detection of isolated loops remain open.
+operation. The tests cover transverse sections. For independent
+regular projections see [the small pocket](#closed-sections-between-independent-knot-spans).
+General grazing and singular contacts, coincidence and complete
+detection of isolated loops on folded supports remain open.
 
 - A 10 × 10 pad of height `4 + xy/100` has volume 425 mm³. Split it
   with a cubic-ended prism and compare the sum of plug and remainder
@@ -2956,6 +2983,91 @@ complete detection of isolated loops remain open.
   cubic extrusions and spline patches. Apply the same test when
   measuring irreducible boundary sagitta. Integrate area and volume
   using first derivatives only.
+
+### Closed sections between independent knot spans
+
+The [pocket scene](../../fixtures/kernel/independent-pocket.scene.json)
+cuts one 10 × 10 mm curved pad with another. Both surfaces have
+the term `2 + xy/100` in their height. The tool adds 0.1 mm and
+lowers one control point by h. Different speeds in both parameters
+prevent direct subtraction of the two nets. At h = 0.2 mm all
+the old cell probes missed the loop. The tracer returned zero
+edges. A valid closed section here needs two edges.
+
+1. **Bound the possible contact.** Keep candidate target spans for
+   each source cell. Use positive weight control hulls, subdivide
+   both parameter spaces and share the target subdivisions between
+   neighbouring cells. A separating axis removes the pair.
+2. **Check the branches.** Bound the signs of the target normal
+   dotted with each source tangent. A strict sign in one direction
+   at every possible crossing rules out an interior closed component.
+   Check the two remaining boundary curves separately for missed
+   pairs of roots. For a grazing divider try two, three, five and
+   seven strips per axis. These probes only choose subdivisions.
+   Every accepted cell still needs the geometric checks. The common
+   scalar spline path retains its contact and saddle tests.
+3. **Inspect and select.** For independent charts check the same
+   projected straight rim and one-to-one projection of both sheets.
+   XY grids may also overlap only in part. The [section tests](../../cad/brep/independent_sections_wbtest.mbt)
+   reverse the operands, tilt a rational chart by 67°, transpose
+   the other chart, separate two pockets and clip to either half.
+   Compare each fitted branch against both original surfaces.
+4. **Change and exchange.** The [scene test](../../cad/scene/independent_pocket_wbtest.mbt)
+   changes h from 0.20 to 0.19, 8/45, 0.24 and back to 0.20 mm.
+   At 8/45 mm the two sheets meet at a single point. Require an
+   explicit failure for the solid and the same failure for display.
+   Compare the restored boundary and check each solid after STEP
+   readback. Arbitrary tangencies on independent charts, overlapping
+   patches and automatic rebinding of either pocket remain open.
+
+For an independent reference put s = (u − 0.31)/0.02 and
+t = (v − 0.41)/0.02 on the tool. In the central spans the retained
+height is `h (0.75 − s²)(0.75 − t²) − 0.1`. Integrate its positive
+part including the XY Jacobian. The integral in t is elementary.
+Use 96 midpoint samples after a sine substitution in s. The area
+uses the same limits and unit integrand in physical coordinates.
+
+| h (mm) | Reference area (mm²) | Reference volume (mm³) | MoonMold volume (mm³) | Open CASCADE volume (mm³) |
+| --- | --- | --- | --- | --- |
+| 0.19 | 0.00620781678 | 0.00002128050256 | 0.00002128049940 | 0.00002128050563 |
+| 0.20 | 0.01078918731 | 0.00006710401841 | 0.00006710401892 | 0.00006710402377 |
+| 0.24 | 0.02570983243 | 0.00044441188749 | 0.00044441189690 | 0.00044441190010 |
+
+The greatest observed projected area error was below 1e−9 mm².
+Open CASCADE read one valid root in each of the three distinct STEP
+files. Its adaptive volume integral differed from MoonMold by less
+than 7e−12 mm³. Reopening its rewrites in MoonMold changed the
+original volume by less than 2e−15 mm³. These are measurements on
+these three solids. They give no global error bound.
+
+**Where the volume check disagreed.** For the same three heights
+exchange the common body in both operand orders and the union.
+With A the stock, B the tool and K the pocket above, check that
+common + K recovers A and union − K recovers B. The largest
+MoonMold discrepancy was 3.4e−10 mm³ or less. Open CASCADE reported
+one valid root for each of these nine solids. All nine rewrites
+reopened here within 3.2e−13 mm³ of the original MoonMold volume.
+The independent whole-body integrals of the unions, however,
+exceeded MoonMold by up to 1.62e−4 mm³. That difference is larger
+than the smallest pocket.
+
+Use the uncut tool as a control. Its exact volume is
+`235 − 0.04 h (1.08 − 0.16 × 0.31)(0.92 + 0.16 × 0.41)` mm³.
+All three tool volumes here agree with this expression to 1e−12 mm³.
+The same external integral overestimated even the uncut tool by
+up to 1.83e−4 mm³. A second Open CASCADE integration through Gmsh
+4.15.2 underestimated the whole unions by up to 2.33e−4 mm³.
+
+To check the influence of sampling, intersect each original STEP
+solid with boxes covering every knot rectangle, from z = −1 to 5.
+Use x = 10u(1.08 − 0.08u) and y = 10v(0.92 + 0.08v) to place the
+boxes. Sum the 25 fragment volumes. The maximum Gmsh difference
+dropped below 4.6e−9 mm³ for the tools and 4.9e−7 mm³ for the unions.
+Split each central parameter interval into four equal parts, giving
+8 × 8 boxes. The three union differences fell below 8e−9 mm³.
+This is evidence of sensitivity to integration on narrow spans.
+Keep the unsplit reader discrepancy visible. The partition is
+only a measurement procedure and introduces no model features.
 
 ### Closed solids with folded projections
 

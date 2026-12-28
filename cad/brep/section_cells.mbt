@@ -204,6 +204,7 @@ fn SectionField::segments(
     w : Double,
     cell : @nurbs.Surface?,
     depth : Int32,
+    window : SectionWindow?,
   ) -> Unit raise {
     if cell is Some(net) {
       let bounds = spline_limits(net)
@@ -288,7 +289,10 @@ fn SectionField::segments(
         let distant = values.all(r => {
           r.0 * h > 0 && h.abs() > w * r.1.length() * 2
         })
-        depth >= 3 && !ambiguous && (stable || (distant && roots.is_empty()))
+        depth >= 3 &&
+        !ambiguous &&
+        (stable || (distant && roots.is_empty())) &&
+        (window is None || (window is Some(pair) && pair.simple()))
       }
     }
     if g.common &&
@@ -335,26 +339,16 @@ fn SectionField::segments(
         if !clear {
           continue
         }
-        fn strips(s : @nurbs.Surface) -> Array[@nurbs.Surface] raise {
-          let pieces = []
-          let mut rest = s
-          for i in 1..<n {
-            let (a, b) = rest.split(1.0 / (n + 1 - i).to_double())
-            pieces.push(a)
-            rest = b
-          }
-          pieces.push(rest)
-          pieces
-        }
         let h = w / n.to_double()
-        for i, col in strips(net) {
-          for j, row in strips(col.transpose()) {
+        for i, col in section_strips(net, n) {
+          for j, row in section_strips(col.transpose(), n) {
             visit(
               x + i.to_double() * h,
               y + j.to_double() * h,
               h,
               Some(row.transpose()),
               depth + 1,
+              None,
             )
           }
         }
@@ -367,24 +361,59 @@ fn SectionField::segments(
       let (left, right) = net.split(0.5)
       for i, side in [left, right] {
         let (low, high) = side.transpose().split(0.5)
-        visit(x + i.to_double() * d, y, d, Some(low.transpose()), depth + 1)
+        visit(
+          x + i.to_double() * d,
+          y,
+          d,
+          Some(low.transpose()),
+          depth + 1,
+          None,
+        )
         visit(
           x + i.to_double() * d,
           y + d,
           d,
           Some(high.transpose()),
           depth + 1,
+          None,
+        )
+      }
+    } else if window is Some(pair) && !pair.targets.is_empty() {
+      let mut n = 2
+      for count in [2, 3, 5, 7] {
+        n = count
+        if !g.grazes_divider(mid, w, count) {
+          break
+        }
+      }
+      let step = w / n.to_double()
+      for i, child in pair.divide(n) {
+        visit(
+          x + (i / n).to_double() * step,
+          y + (i % n).to_double() * step,
+          step,
+          None,
+          depth + 1,
+          Some(child),
         )
       }
     } else {
       for u in [x, x + d] {
         for t in [y, y + d] {
-          visit(u, t, d, None, depth + 1)
+          visit(u, t, d, None, depth + 1, None)
         }
       }
     }
   }
-  visit(0, 0, 1, g.numerator(), 0)
+  let window = if !g.common && g.other is Spline(b) {
+    Some(SectionWindow::{
+      source: section_tile(g.net),
+      targets: [section_tile(b)],
+    })
+  } else {
+    None
+  }
+  visit(0, 0, 1, g.numerator(), 0, window)
   out
 }
 

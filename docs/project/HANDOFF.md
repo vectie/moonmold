@@ -290,6 +290,19 @@
   turn threshold by the remaining span. Preserve edge samples and the
   engineering trim. Repeat the readback at multiple display densities.
 
+- Independent surface parameters can hide a complete closed loop
+  between samples despite apparently stable gradients. Keep the
+  [pocket](../../fixtures/kernel/independent-pocket.scene.json)
+  as a two-edge section. Bound both control hulls and derivative
+  signs before terminating a cell. A straight crossing at the
+  centre can otherwise lie on the next divider and look singular.
+  Check off-centre extrema too. The [inclined bore](../../cad/scene/tilted_wbtest.mbt)
+  is tangent at u = 1/2 and v = 4/7. Moving that divider can put
+  another extremum on v = 4/9. Test every proposed divider. At the
+  resulting narrow cusp scale the remaining material distance by
+  the UV span and the turn threshold by its square.
+  Check the tilted charts, two disjoint loops, partial windows and
+  [collapse and restoration](../../cad/scene/independent_pocket_wbtest.mbt).
 - One-sided control heights can still give zero clearance at a
   repeated interior knot. A [pair of network pads](../../fixtures/geometry/contact.design.json)
   touches exactly at the centre. Check interior knot spans even
@@ -1016,6 +1029,11 @@
   The 16 MiB limit covers encoded cached payloads. Active meshes, browser
   memory and native jobs are separate. When temporary writes fail with
   ENOSPC, inspect disk availability before interpreting test failures.
+  In a long verification run the CLI fixtures under the run's TMPDIR
+  accumulate across invocations. One alignment test leaves a 2.9 MiB
+  bad.json. Count earlier scratch directories before retrying the
+  browser. A failed preview write can surface as a missing Apply
+  revision button. Repeat with available space and the same timeout.
 
 ## Decision review at 0589b9a · 2026-12-12
 
