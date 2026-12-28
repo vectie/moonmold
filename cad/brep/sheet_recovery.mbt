@@ -187,7 +187,7 @@ pub fn Body::sheet_correspondence(
     let left = missing.filter(i => !assigned.contains(i))
     if !left.is_empty() {
       let right = free.filter(j => !used[j])
-      let grid = sheet_grid(before, after, left, right) catch {
+      let grid = recover_sheet_grid(before, after, left, right) catch {
         _ => {
           let labels = []
           for i in left {

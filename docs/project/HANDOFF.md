@@ -2,6 +2,17 @@
 
 ## Exact geometry
 
+- A seam can become a knot inside a STEP face without moving any
+  material. If a whole-face comparison fails, [compare knot cells](FREEFORM_TO_DELIVERY.md#recovering-a-join-inside-a-face)
+  and map the verified pairs back to the authors' original faces.
+  Keep the original spatial edges. A parameter curve can have a
+  different speed, so relocate a knot crossing in 3D before splitting
+  the edge and its other use. Clip each knot line against the retained
+  material. A full grid of rectangles would fill a hole. When a
+  neighbour projects a vertex back onto a rational edge, check both
+  ends against the original knots before normalizing the interval.
+  A tiny extra span at a repeated knot broke eight reverse comparisons
+  after an independent rewrite while all direct transfers passed.
 - For a shared affine coordinate, choose each basis vector from the
   largest remaining chord deviation. On a placed eighth-degree seam
   after STEP rewriting, using two nearly parallel leading deviations

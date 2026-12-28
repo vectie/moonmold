@@ -59,7 +59,7 @@ fn divided_roof(
       return sheet_line(point(p, 0, 0, upper), point(p, 1, p, upper))
     }
     let x = p + h / 3
-    @nurbs.curve(
+    let path = @nurbs.curve(
       @nurbs.bezier(3),
       [
         point(p, 0, 0, upper),
@@ -68,6 +68,22 @@ fn divided_roof(
         point(p, 1, p, upper),
       ].map(point => { point, weight: 1, }),
     )
+    if !upper || across != 0 || rise == 0 {
+      return path
+    }
+    // Store the same two cubics as a C1 spline without a topological
+    // edge at the join. Its shared point is the mean of the two
+    // neighbouring controls. Raise only the penultimate control.
+    let (a, b) = path.split(0.5)
+    let q = b.poles[2]
+    @nurbs.curve(@nurbs.basis(3, [0, 0, 0, 0, 0.5, 0.5, 1, 1, 1, 1]), [
+      a.poles[0],
+      a.poles[1],
+      a.poles[2],
+      b.poles[1],
+      { ..q, point: q.point.add(v(0, 0, rise)), },
+      b.poles[3],
+    ])
   }
   for i in 1..<stations.length() {
     let suffix = i.to_string()
@@ -80,7 +96,9 @@ fn divided_roof(
       // Leave the shared edge and its first derivative unchanged.
       let mid = upper.iso(1.0 / 3)
       let row = mid.poles.copy()
-      row[1] = { ..row[1], point: row[1].point.add(v(0, 0, change)), }
+      // With an internal join this pole affects the last span only.
+      let j = if rise != 0 && across == 0 { row.length() - 2 } else { 1 }
+      row[j] = { ..row[j], point: row[j].point.add(v(0, 0, change)), }
       add(
         "top" + suffix,
         @nurbs.bezier_rows([
@@ -212,6 +230,35 @@ test "keep a real curvature break with differently divided join curves" {
   )
   let wrong = exported([altered])
   assert_true((Some(match_sheet(Json(a), wrong)) catch { _ => None }) is None)
+}
+
+///|
+test "recover a curvature break hidden inside a face on either or both sides" {
+  let a = divided_roof([(0.42, 0.48)], bow=0.6, rise=0.12)
+  let altered = divided_roof([(0.42, 0.48)], bow=0.6, rise=0.12, change=0.02)
+  let bad = exported([altered])
+  for (across, n) in [(0.5, 26), (0.0, 16)] {
+    let b = divided_roof([(0.5, -0.2)], bow=0.6, across~, rise=0.12, turn=true)
+    assert_true((Some(match_sheet(Json(b), bad)) catch { _ => None }) is None)
+    let src = boundary_for(a)
+    let dst = boundary_for(b)
+    let forward = src.sheet_correspondence(dst)
+    let reverse = dst.sheet_correspondence(src)
+    assert_eq(forward.length(), n)
+    assert_eq(reverse.length(), n)
+    for (i, j) in forward {
+      assert_true(reverse.contains((j, i)))
+    }
+    for part in [src, dst] {
+      assert_true((part.properties().volume_mm3 - 149.2).abs() < 1.0e-7)
+    }
+    for (p, q) in [(a, b), (b, a)] {
+      guard match_sheet(Json(p), exported([q])) is { "faces": Array(rows), .. } else {
+        fail("missing joined span")
+      }
+      assert_eq(rows.length(), n)
+    }
+  }
 }
 
 ///|

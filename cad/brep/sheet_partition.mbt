@@ -64,8 +64,12 @@ fn recovery_spans(c : Curve) -> Array[@nurbs.Curve] raise {
     Trace(ps) =>
       Array::makei(ps.length() / 3, i => bezier(ps[i * 3:i * 3 + 4].to_owned()))
     Rational(net, lo, hi) => {
-      let a = lo.min(hi)
-      let b = lo.max(hi)
+      // An adjacent face can place a new trim vertex just past a
+      // repeated knot. Normalize in the original parameter range
+      // before either split changes the scale of the other end.
+      let a = recovery_knot(net, lo.min(hi), None)
+      let b = recovery_knot(net, lo.max(hi), None)
+      guard b > a else { fail("Collapsed recovery interval") }
       let head = if b == 1 { net } else { net.split(b).0 }
       let part = if a == 0 { head } else { head.split(a / b).1 }
       if lo < hi {
@@ -156,9 +160,23 @@ fn sheet_islands(
 // Splitting a few ulps away from a saturated knot leaves an extra
 // span after normalization, sometimes with an invalid multiplicity.
 fn recovery_station(c : @nurbs.Curve, p : Vec) -> Double {
-  let u = c.project(p)
+  recovery_knot(c, c.project(p), Some(p))
+}
+
+///|
+fn recovery_knot(c : @nurbs.Curve, u : Double, p : Vec?) -> Double {
   for t in c.basis.knots {
-    if (t - u).abs() < 1.0e-11 && near(c.at(t).point, p) {
+    if t == u {
+      return u
+    }
+    if (t - u).abs() < 1.0e-11 &&
+      near(
+        c.at(t).point,
+        match p {
+          Some(point) => point
+          None => c.at(u).point
+        },
+      ) {
       return t
     }
   }
