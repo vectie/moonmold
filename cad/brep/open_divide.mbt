@@ -30,7 +30,17 @@ pub struct SheetPiece {
 }
 
 ///|
+#derive(ToJson)
+pub struct SheetOverlap {
+  area_mm2 : Double
+  loops : Array[Array[SheetSeam]]
+}
+
+///|
 pub struct SheetDivision {
+  touches : Array[SheetTouch]
+  tangencies : Array[SheetSeam]
+  overlaps : Array[SheetOverlap]
   seams : Array[SheetSeam]
   first : Array[SheetPiece]
   second : Array[SheetPiece]
@@ -54,6 +64,15 @@ pub impl ToJson for SheetDivision with fn to_json(d) {
   if !d.left.imprints.is_empty() || !d.right.imprints.is_empty() {
     fields["first_imprints"] = Json(d.left.imprints)
     fields["second_imprints"] = Json(d.right.imprints)
+  }
+  if !d.touches.is_empty() {
+    fields["touches"] = Json(d.touches)
+  }
+  if !d.tangencies.is_empty() {
+    fields["tangencies"] = Json(d.tangencies)
+  }
+  if !d.overlaps.is_empty() {
+    fields["overlaps"] = Json(d.overlaps)
   }
   Json::object(fields)
 }
@@ -179,27 +198,59 @@ pub fn Sheet::divide(first : Sheet, second : Sheet) -> SheetDivision raise {
   let (a, ac) = division_tiles(sa, la, sb)
   let (b, bc) = division_tiles(sb, lb, sa)
   let seams = []
+  let touches : Array[SheetTouch] = []
+  let tangencies = []
+  let overlaps = []
   for (f, start) in ac {
     for (g, next) in bc {
-      for seam in f.intersection(g) {
-        seams.push({
+      fn lift(seam : SheetSeam) -> SheetSeam raise {
+        {
           ..seam,
           first: a.lift_uv(seam.first, start),
           second: b.lift_uv(seam.second, next),
+        }
+      }
+      let hit = SheetContacts::{ points: [], lines: [], patches: [], }
+      seams.append(f.intersection(g, hit).map(lift))
+      for point in hit.points {
+        if !touches.any(t => near(t.point, point.point)) {
+          touches.push(point)
+        }
+      }
+      tangencies.append(hit.lines.map(lift))
+      for h in hit.patches {
+        overlaps.push(SheetOverlap::{
+          area_mm2: h.area_mm2,
+          loops: h.loops.map(w => w.map(lift)),
         })
       }
     }
   }
-  guard !seams.is_empty() else { fail("No separating sheet intersection") }
+  guard !(seams.is_empty() &&
+    touches.is_empty() &&
+    tangencies.is_empty() &&
+    overlaps.is_empty()) else {
+    fail("No separating sheet intersection")
+  }
   let (one, left) = a.divide_at(seams.map(e => e.first))
   let (two, right) = b.divide_at(seams.map(e => e.second))
-  { seams, first: one, second: two, left, right, }
+  {
+    touches,
+    tangencies,
+    overlaps,
+    seams,
+    first: one,
+    second: two,
+    left,
+    right,
+  }
 }
 
 ///|
 fn SheetFace::intersection(
   a : SheetFace,
   b : SheetFace,
+  hit : SheetContacts,
 ) -> Array[SheetSeam] raise {
   if a.ruling_section(b, false) is Some(c) {
     return [c]
@@ -207,9 +258,41 @@ fn SheetFace::intersection(
   if b.ruling_section(a, true) is Some(c) {
     return [c]
   }
+  if a.overlap_support(b, hit) {
+    return []
+  }
+  // Restrict independently trimmed graph supports to their shared
+  // rectangle before testing for repeated roots. Recover the reported
+  // p-curves on the original surfaces, never in the temporary window.
+  let chart = if !same_footprint(
+      spline_limits(a.support),
+      spline_limits(b.support),
+    ) &&
+    (roof_overlap(a.support, b.support) catch { _ => None }) is Some((x, y)) {
+    if aligned_patch(x.net, y.net) {
+      hit.patches.append(a.overlap_regions(b, x.net))
+      return []
+    }
+    shared_chart(x.net, y.net, v(0, 0, 1))
+  } else {
+    section_chart(a.support, b.support)
+  }
+  if chart is Some(field) &&
+    field.common &&
+    a.parallel_contacts(b, field, hit) is Some(cuts) {
+    return cuts
+  }
+  if chart is Some(field) && field.tangent_graph() is Some(lines) {
+    for line in lines {
+      for e in a.clip_contact(b, line) {
+        hit.lines.push(a.shared_edge(b, e))
+      }
+    }
+    return []
+  }
   let pair = Pair::new(a.domain(), b.domain())
-  let curves = match section_chart(a.support, b.support) {
-    Some(field) => pair.clip_traces(field, None)
+  let curves = match chart {
+    Some(field) => pair.clip_traces(field, None, open_contacts=hit.points)
     None => pair.sections()
   }
   curves.map(edge => {

@@ -35,6 +35,9 @@ The `moonmold.sheet-division.v1` report contains the following data.
 | --- | --- |
 | `division.seams` | One spatial edge per branch together with directed `first` and `second` parameter curves. |
 | `division.first_imprints`, `division.second_imprints` | Zero-based indices into `division.seams` for branches with material connected around them on that side. Both arrays are omitted when both are empty. |
+| `division.touches` | Isolated contacts with a world-space `point` and a unit separation `normal` towards the first sheet. |
+| `division.tangencies` | Tangent intervals, each with the spatial `edge` and two directed parameter curves in the same format as a seam. |
+| `division.overlaps` | Connected shared areas with `area_mm2` and paired boundary `loops`. Each loop is an array of edges with the same three representations. |
 | `division.first`, `division.second` | Arrays of regions with `area_mm2`, original-chart `loops`, a suggested `label_uv` and a structural `key`. |
 | `first`, `second` | Selected Sheet recipes, or null when unselected or unresolved. |
 | `repair_first`, `repair_second` | True if the corresponding saved key failed to resolve. |
@@ -72,6 +75,15 @@ use the same imprint convention. The result on A has one region with
 Only separating sections contribute new boundaries to `sheet-face`
 or lateral walls to a skin. A seam index is local to one report.
 Keep region keys for editing.
+
+Contact arrays are optional on both versions of the division report.
+Each is omitted when empty. Contact geometry can coexist with cuts.
+For example, [a repeated branch](../fixtures/kernel/grazing.sheet-pair.json)
+has one contact curve, no seams and one selectable region per input.
+Save the original pair to reproduce contacts. Only material boundaries
+are exported by `sheet-face`. Overlap area is reported separately and
+does not reduce either input's area. A disjoint pair still fails to
+divide. See [scope and checks](project/FREEFORM_TO_DELIVERY.md#distinguish-contact-from-a-cut).
 
 - `["Keep", first, second, use_second, keys]` requires exactly one
   edge-connected component. It can drive a `SheetSkin`. A single region

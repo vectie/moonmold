@@ -85,14 +85,48 @@ fn Desk::sheet_view(d : Desk, s : Study) -> String raise {
       )
     }
   }
-  for seam in s.division.seams {
+  fn spatial(edge : @brep.Curve) -> String {
     let path = StringBuilder()
     for k in 0..<=96 {
-      let (x, y) = camera.project(seam.edge.at(k.to_double() / 96))
+      let (x, y) = camera.project(edge.at(k.to_double() / 96))
       path.write_string(if k == 0 { "M" } else { "L" })
       path.write_string(diagram_number(x) + " " + diagram_number(y))
     }
-    let line = path.to_string()
+    path.to_string()
+  }
+  for overlap in s.division.overlaps {
+    let path = StringBuilder()
+    for loop_ in overlap.loops {
+      for j, seam in loop_ {
+        let part = spatial(seam.edge)
+        path.write_string(
+          if j == 0 {
+            part
+          } else {
+            part.replace(old="M", new="L")
+          },
+        )
+      }
+      path.write_string("Z")
+    }
+    svg.write_string(
+      "<path fill='#007384' fill-opacity='.28' stroke='#006078' stroke-width='2' d='\{path.to_string()}'/>",
+    )
+  }
+  for contact in s.division.tangencies {
+    let line = spatial(contact.edge)
+    svg.write_string(
+      "<path stroke='white' stroke-width='7' fill='none' d='\{line}'/><path stroke='#005d72' stroke-width='4' stroke-dasharray='11 5' fill='none' d='\{line}'/>",
+    )
+  }
+  for t in s.division.touches {
+    let (x, y) = camera.project(t.point)
+    svg.write_string(
+      "<circle cx='\{x}' cy='\{y}' r='7' fill='#005d72' stroke='white' stroke-width='3'/>",
+    )
+  }
+  for seam in s.division.seams {
+    let line = spatial(seam.edge)
     svg.write_string(
       "<path fill='none' stroke='white' stroke-width='6' d='\{line}'/><path fill='none' stroke='#ab490c' stroke-width='3' d='\{line}'/>",
     )
@@ -292,8 +326,9 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
       )
     }
     let marks = s.division.imprints(key == "b")
-    for index in marks {
-      let seam = s.division.seams[index]
+    let contacts = s.division.tangencies
+    for i, seam in marks.map(index => s.division.seams[index]) + contacts {
+      let ink = if i < marks.length() { "#ffac66" } else { "#a0f3ff" }
       let uv = if key == "a" { seam.first } else { seam.second }
       let n = (uv.poles.length() * 3).clamp(min=48, max=512)
       let start = uv.at(0).point.x.floor()
@@ -313,12 +348,26 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
         }
       }
       put(
-        "<path fill='none' stroke='#ffac66' stroke-width='.011' stroke-dasharray='.036 .018' d='\{path.to_string()}'/>",
+        "<path fill='none' stroke='\{ink}' stroke-width='.011' stroke-dasharray='.036 .018' d='\{path.to_string()}'/>",
+      )
+    }
+    for t in s.division.touches {
+      let (u, v) = s.division.support(key == "b").project(t.point)
+      put(
+        "<circle cx='\{u}' cy='\{1.0-v}' r='.027' stroke='#07242c' stroke-width='.008' fill='#a0f3ff'/>",
       )
     }
     put("</svg>")
     for i, piece in cells {
-      let q = piece.label_uv
+      let q = if cells.length() == 1 &&
+        !periodic &&
+        piece.loops.length() == 1 &&
+        (!contacts.is_empty() || !s.division.touches.is_empty()) &&
+        piece.key.rim.all(item => item.0 == "") {
+        @solid.v(0.2, 0.8, 0)
+      } else {
+        piece.label_uv
+      }
       let label = l("Region ", "区域 ") + name + (i + 1).to_string()
       put(
         "<button name=index value='\{i}' title='\{label}' aria-label='\{label}' aria-pressed='\{choice.contains(piece.key)}' style='left:\{q.x*100}%;top:\{100.0-q.y*100}%'>\{i+1}</button>",
@@ -568,10 +617,48 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
         (d.sheet_view(s) catch {
           _ => l("View unavailable", "无法生成视图")
         }) +
-        "</div><p><i></i>" +
-        l("Shared section", "公共交线") +
-        "</p></section>",
+        "</div><p class=meetings>",
       )
+      if !s.division.seams.is_empty() {
+        put("<span><i></i>" + l("Shared section", "公共交线") + "</span>")
+      }
+      if !s.division.touches.is_empty() {
+        put(
+          "<span><i class=point></i>" +
+          l("Point contact", "相切点") +
+          " · " +
+          s.division.touches.length().to_string() +
+          "</span>",
+        )
+      }
+      if !s.division.tangencies.is_empty() {
+        put(
+          "<span><i class=tangent></i>" +
+          l("Tangent contact", "相切曲线") +
+          "</span>",
+        )
+      }
+      if !s.division.overlaps.is_empty() {
+        let mut total = 0.0
+        for patch in s.division.overlaps {
+          total += patch.area_mm2
+        }
+        put(
+          "<span><i class=patch></i>" +
+          l("Coincident area", "重合面积") +
+          " · " +
+          diagram_number(total) +
+          " mm²</span>",
+        )
+      }
+      if s.division.seams.is_empty() {
+        put(
+          "<span>" +
+          l("Both sheets remain whole.", "两张曲面均未分割。") +
+          "</span>",
+        )
+      }
+      put("</p></section>")
     }
   }
   put(
@@ -595,6 +682,7 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
 ///|
 let study_style : String =
   #|.study main{grid-template-columns:270px minmax(0,1fr) 270px}.study h1{border-left:4px solid var(--accent);padding-left:9px}.study .a{--accent:#8cd6c3}.study .b{--accent:#99c6f6}.chart{position:relative;aspect-ratio:1;margin:16px 4px 12px;color:var(--accent);background:#0e1822}.chart svg{width:100%;height:100%;overflow:hidden}.chart button{position:absolute;transform:translate(-50%,-50%);padding:0;border-radius:50%;background:#dae7ef;color:#10202f;width:29px;height:29px;margin:0;border-color:#132430;font-weight:600}.chart button[aria-pressed=true]{color:#fff;background:#0c2636;border:2px solid white}.study article a{display:block;margin:12px 0;color:var(--accent);text-align:center}.area{margin:4px 0;text-align:left}.study .area[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}.study details{border-top:1px solid var(--line);margin-top:6px}.study .view svg{width:100%;max-height:calc(100dvh - 220px)}.shift{display:flex;gap:6px}.shift label{display:block;min-width:0}.shift input{width:100%;margin-top:6px;padding:7px}.lost{color:#ffcc93}.study section p{padding:0 16px;justify-content:start;gap:10px}.study i{display:inline-block;background:#e1803c;width:24px;height:3px}
+  #|.study .meetings{flex-wrap:wrap;line-height:1.45}.meetings span{display:flex;align-items:center;gap:8px}.meetings .point{width:10px;height:10px;border-radius:50%;background:#88deeb}.meetings .tangent{background:none;border-top:3px dashed #88deeb}.meetings .patch{height:12px;background:#488490;border:1px solid #88deeb}
   #|.study .imprint{display:block;color:#ffbf88;line-height:1.45;margin-bottom:10px}
   #|.fill-hole{overflow-wrap:anywhere;white-space:normal;height:auto}.recut p{display:block;line-height:1.45}.recut textarea{display:block;width:100%;height:92px;margin-top:5px}.recut label:has(textarea){display:block}.recut details summary{font-weight:400}
   #|.pick{display:flex;gap:6px;margin-top:5px}.pick button{flex:1;margin:0}.study .total{color:var(--accent);flex-wrap:wrap;gap:4px;font-variant-numeric:tabular-nums}.study .lost{line-height:1.5}

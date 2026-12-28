@@ -430,6 +430,9 @@ pub struct SheetComponent {
 }
 
 pub struct SheetDivision {
+  touches : Array[SheetTouch]
+  tangencies : Array[SheetSeam]
+  overlaps : Array[SheetOverlap]
   seams : Array[SheetSeam]
   first : Array[SheetPiece]
   second : Array[SheetPiece]
@@ -466,6 +469,12 @@ pub(all) struct SheetLoop {
   edges : Array[@nurbs.Curve]
 }
 pub fn SheetLoop::connector(Self, @nurbs.Curve) -> Bool
+
+#derive(@json.ToJson)
+pub struct SheetOverlap {
+  area_mm2 : Double
+  loops : Array[Array[SheetSeam]]
+}
 
 #derive(@json.ToJson)
 pub struct SheetPiece {

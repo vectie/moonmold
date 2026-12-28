@@ -25,6 +25,17 @@
 
 ## Exact geometry
 
+- For [open-sheet contacts](FREEFORM_TO_DELIVERY.md#distinguish-contact-from-a-cut),
+  keep point, tangent and area evidence separate from transverse cuts.
+  A point and a transverse seam can coexist. Test active trim membership
+  on both sides. A common graph window must be established before
+  finding a repeated root on a shortened cutter. Restore both parameter
+  curves on the authored supports before recording the result.
+- Clip coincident sheets in one common chart before integrating the
+  area. Subtracting the areas of the two inputs' openings independently
+  double-counts shared holes. A reflection reverses material orientation.
+  A common point or tangent alone gives no solid Boolean authority.
+
 - Keep the shared spatial edge when dividing two open sheets. Their
   p-curves can run at different speeds. Compare complete lifted images.
   Use the certified common chart for saddle junctions when available.

@@ -126,6 +126,70 @@ connected. The area and incidence on each support decide the result.
 An imprint records the contact in the source pair. It does not create
 a crack, kerf or zero-thickness wall in the downstream solid.
 
+### Distinguish contact from a cut
+
+Follow the [native examples](NATIVE_WORKBENCH.md#inspect-surface-contact).
+Classify each part of the common set by its effect on the two sheets.
+Keep the two input recipes, even if they occupy the same space. Only
+transverse sections enter the directed walk. Returning a touch alone
+leaves a selectable whole on each side.
+
+1. **Find isolated points.** Carry the stationary points certified by
+   the existing [section field](../../cad/brep/section_cells.mbt) into
+   the open pair. Discard points outside either active domain. Verify
+   that swapping inputs reverses the local separation normal. With
+   gap (u − 0.8) ((u − 0.3)² + (v − 0.6)²), punching out the point
+   (0.3, 0.6) leaves the crossing at u = 0.8 intact.
+2. **Classify repeated lines.** In a shared regular projection, the
+   homogeneous gap has a positive denominator. For each direction
+   [isolate the roots](../../cad/brep/sheet_meeting.mbt) of every
+   coefficient spline on every knot span. Between events all their
+   signs are fixed. Use intervals where the nonzero coefficients
+   agree in sign. At a common zero, a sign change gives a crossing
+   and equal signs give a contact. A mixed hull needs a different
+   proof. Check the normals and both lifted images. The gap
+   (u − 0.75)(u − 0.25)² has one of each kind. Cut only at 0.75.
+   A trim through a contact line can leave two separate intervals.
+3. **Follow a curved tangent.** For a gap reducible to A(u)v² −
+   2B(u)v + C(u), verify B² = AC using the complete Bernstein
+   products and require a strict sign for A. The [repeated branch](../../cad/brep/tangent_graph.mbt)
+   is v = B/A. Clip it before rational composition with the support.
+   In the [grazing example](../../fixtures/kernel/grazing.sheet-pair.json),
+   x = 20u − 10, y = 20v − 10 and z = 4uv ± 6(v − u² + u − ½)².
+   At u = ½ the common curve passes through (0, −5, 0.5) mm. Swap
+   and reverse coordinates. Check both parameter images against
+   the spatial edge over the full interval.
+4. **Measure shared material.** Compare oriented homogeneous nets
+   after basis alignment. Restrict unequal graph footprints to their
+   common rectangle. Resolve fully zero knot spans separately.
+   [Overlay the active loops](../../cad/brep/overlap_region.mbt) in
+   the common chart, restore orientation under reflection and
+   integrate each island on the actual curved support. A 14 × 16 mm
+   overlap shrinks to 12 × 16 after a 2 mm move. Two square openings
+   of area 4 mm² with a shared 2 mm² remove 6 mm² together.
+   In the unpacked workbench, reopen that pair and check 186 mm²
+   of shared material. Each sheet still has 396 mm². A 1 mm skin
+   of B alone returned 396 mm³ from STEP with all three topology
+   error counts zero.
+5. **Revise and reopen.** [Kernel tests](../../cad/brep/sheet_meeting_wbtest.mbt)
+   cover the changes of dimension, normal orientation, hole clipping,
+   reordered inputs and a partial coincident span. [Workbench checks](../../cmd/workbench/study_wbtest.mbt)
+   switch a 20 mm tangent to a 16 mm tangent, restore, then cross
+   twice. The plate has areas 120, 160 and 120 mm². Undo, thicken
+   by 1 mm and reopen STEP. The volume is 400 mm³ with no open,
+   nonmanifold or reversed edges. [Packaged replay](../../scripts/verify_native.mbtx)
+   checks the point, curve midpoints and shared area, then evaluates
+   each saved sheet through a new process.
+
+**Limits.** The additional contact data belongs to open-sheet
+division. The solid Boolean contact rules and the stand-alone
+`sheet_intersection` contract have their own acceptance criteria.
+The repeated graph needs a common projection, one polynomial span
+in the dependent direction and a nonvanishing quadratic coefficient.
+General singular loci, partial coincident knot strips crossed by
+additional trim loops, and overlaps with unrelated nonlinear parameter
+maps are outside these checks.
+
 ### Keep several regions on the same sheet
 
 Use the [two moving cuts](../../fixtures/kernel/strips.sheet-pair.json)
@@ -224,8 +288,9 @@ the latter carries the new window. Its 1 mm outward skin measured
 
 **Still open.** A bounded sector must fit within one turn. A winding
 pair needs a common meridian crossed once by each rim. Cases without
-one, ambiguous repeated sectors, coincident patches and tangent
-intervals remain outside these checks.
+one and ambiguous repeated sectors remain outside these checks.
+See [contact classification](#distinguish-contact-from-a-cut) for
+the separate limits on tangencies and coincident patches.
 
 ## Execution order
 
@@ -260,7 +325,7 @@ stated geometry and operation.
 
 | Passing case | Remaining limit |
 | --- | --- |
-| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection) and [cut a perforated band twice](#cut-a-perforated-band-twice). | Find general winding intersections without a common single crossing and resolve tangent or coincident spans. |
+| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut) and [cut a perforated band twice](#cut-a-perforated-band-twice). | Resolve winding rims without a common single crossing, general singular loci and unrelated overlap parameterizations. |
 | v32 · [Detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle) and recover by editing a guide. | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut) on right-angle stock after changing a bore. | [Follow and round a moving spatial intersection](#two-curves-between-the-same-faces). Both trial rounds were refused. |
 | v34 · [Compile a set of sizes](#v34-spatial-sketches-and-batch-compilation) and preview a selected row. | Review all failed rows and change linked settings across sizes in one edit. |

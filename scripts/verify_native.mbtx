@@ -485,4 +485,135 @@ async fn main {
     fail("Incorrect replayed band")
   }
   println("perforated sleeve passed")
+
+  // A shared point, an entire repeated root and an area are different
+  // dimensional contacts. None of these four examples separates a sheet.
+  for name in ["touch", "tangent", "grazing", "overlap"] {
+    let base = dir + "/" + name
+    let src = "fixtures/kernel/" + name + ".sheet-pair.json"
+    run("moonmold-native-cad", ["sheet-divide", src, base + ".json"])
+    guard @json.parse(@fs.read_text(base + ".json"))
+      is { "division": result, .. } &&
+      result
+      is {
+        "seams": [],
+        "first": [{ "key": choice, "area_mm2": Number(total, ..), .. }],
+        "second": [_],
+        ..
+      } &&
+      @json.parse(@fs.read_text(src)) is Object(document) else {
+      fail("Contact divided a surface in " + name)
+    }
+    match name {
+      "touch" => {
+        guard result
+          is {
+            "touches": [
+              {
+                "point": { "x": 0, "y": 0, "z": 0, .. },
+                "normal": { "x": 0, "y": 0, "z": -1, .. },
+                ..
+              },
+            ],
+            ..
+          } else {
+          fail("Expected central contact with downward normal")
+        }
+      }
+      "overlap" => {
+        guard result
+          is {
+            "overlaps": [
+              { "area_mm2": Number(n, ..), "loops": [[_, _, _, _]], .. },
+            ],
+            ..
+          } &&
+          (n - 14 * 16).abs() < 1.0e-6 else {
+          fail("Expected a 14 by 16 overlap")
+        }
+      }
+      _ => {
+        guard result
+          is {
+            "tangencies": [
+              {
+                "edge": ["Rational", { "poles": Array(poles), .. }, _, _],
+                "first": _,
+                "second": _,
+                ..
+              },
+            ],
+            ..
+          } else {
+          fail("Missing paired contact curve")
+        }
+        // Evaluate in homogeneous coordinates at the middle station.
+        let mut k = 1.0
+        let mut w = 0.0
+        let mut x = 0.0
+        let mut y = 0.0
+        let mut z = 0.0
+        for i, p in poles {
+          guard p
+            is {
+              "weight": Number(r, ..),
+              "point": {
+                "x": Number(a, ..),
+                "y": Number(b, ..),
+                "z": Number(c, ..),
+                ..
+              },
+              ..
+            } else {
+            fail("Expected a weighted pole")
+          }
+          w += k * r
+          x += k * r * a
+          y += k * r * b
+          z += k * r * c
+          k *= (poles.length() - 1 - i).to_double() / (i + 1).to_double()
+        }
+        let h = if name == "grazing" { 0.5 } else { 0.0 }
+        guard w > 0 &&
+          (x / w).abs() < 1.0e-7 &&
+          (y / w + 10 * h).abs() < 1.0e-7 &&
+          (z / w - h).abs() < 1.0e-7 else {
+          fail("Wrong middle station in " + name)
+        }
+      }
+    }
+    document["keep_first"] = [choice]
+    @fs.write_text(
+      base + ".sheet-pair.json",
+      Json::object(document).stringify(),
+    )
+    run("moonmold-native-cad", [
+      "sheet-divide",
+      base + ".sheet-pair.json",
+      base + ".replay.json",
+    ])
+    guard @json.parse(@fs.read_text(base + ".replay.json"))
+      is { "first": { "recipes": [sheet], .. }, "repair_first": false, .. } else {
+      fail("Missing contact selection")
+    }
+    @fs.write_text(base + ".sheet.json", sheet.stringify())
+    run("moonmold-native-cad", [
+      "sheet-face",
+      base + ".sheet.json",
+      base + ".face.json",
+    ])
+    guard @json.parse(@fs.read_text(base + ".face.json"))
+      is {
+        "face": {
+          "area_mm2": Number(value, ..),
+          "loops": [{ "edges": [_, _, _, _], .. }],
+          ..
+        },
+        ..
+      } &&
+      (value - total).abs() < 1.0e-6 else {
+      fail("Contact changed material on replay")
+    }
+    println(name + " passed")
+  }
 }

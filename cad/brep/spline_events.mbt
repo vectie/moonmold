@@ -257,6 +257,7 @@ fn Pair::clip_traces(
   field : SectionField,
   chart : Surface?,
   external_contacts~ : Bool = false,
+  open_contacts? : Array[SheetTouch],
 ) -> Array[Curve] raise {
   let curves = []
   fn inside(p : Vec) -> Bool {
@@ -270,7 +271,12 @@ fn Pair::clip_traces(
   // A linear direction has zero second derivative in the gap
   // numerator. It cannot have a definite Hessian. In particular a
   // whole ruling can touch the infinite plane outside its trims.
-  let sections = if external_contacts &&
+  let sections = if open_contacts is Some(contacts) {
+    let touches = []
+    let sections = field.traces(touches~)
+    contacts.append(touches.filter(t => inside(t.point)))
+    sections
+  } else if external_contacts &&
     field.other is Plane(_, _) &&
     field.net.u.degree >= 2 &&
     field.net.v.degree >= 2 {

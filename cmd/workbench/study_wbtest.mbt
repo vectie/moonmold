@@ -403,3 +403,83 @@ test "changing a curved cutter's limits preserves a partial trace until both she
   revision(copy, "action=solid&sheet=a&distance=0.25&tol=0.001")
   round_trip_volume(copy, copy.model.parts[0].volume)
 }
+
+///|
+test "contact reports preserve both sheets and switch to real cuts only on penetration" {
+  for
+    (name, en, zh) in [
+      ("touch", "Point contact", "相切点"),
+      ("overlap", "Coincident area", "重合面积"),
+      ("grazing", "Tangent contact", "相切曲线"),
+      ("tangent", "Tangent contact", "相切曲线"),
+    ] {
+    let d = Desk::open(
+      read_source(
+        @fs.read_file_to_string("fixtures/kernel/" + name + ".sheet-pair.json"),
+      ),
+    )
+    guard d.study is Some(s) else { fail("Expected a study") }
+    let page = d.page(None)
+    assert_true(page.contains(en) && page.contains("Both sheets remain whole."))
+    assert_false(
+      page.contains("Shared section") || page.contains("View unavailable"),
+    )
+    assert_eq(s.division.first.length(), 1)
+    assert_eq(s.division.second.length(), 1)
+    revision(d, "action=language")
+    assert_true(d.page(None).contains(zh))
+    revision(d, "action=keep&sheet=a&index=0")
+    revision(d, "action=keep&sheet=b&index=0")
+    let saved = Json(s.source)
+    let copy = Desk::open(saved)
+    guard copy.study is Some(next) else { fail("Lost pair") }
+    assert_eq(Json(next.division), Json(s.division))
+    if name == "overlap" {
+      assert_true(page.contains("224 mm²"))
+      revision(d, "action=offset&sheet=b&dx=2&dy=0&dz=0")
+      assert_true(d.page(None).contains("192 mm²"))
+      assert_true((s.first.area_mm2 - 400).abs() < 1.0e-5)
+      revision(
+        d, "action=opening&sheet=a&label=left&u=0.65&v=0.6&width=0.1&height=0.1",
+      )
+      assert_true(d.page(None).contains("188 mm²"))
+      revision(
+        d, "action=opening&sheet=b&label=right&u=0.3&v=0.4&width=0.1&height=0.1",
+      )
+      assert_true(d.page(None).contains("186 mm²"))
+      revision(d, "action=undo")
+      assert_true(d.page(None).contains("188 mm²"))
+    } else if name == "tangent" {
+      revision(d, "action=extent&sheet=b&u0=0.2&u1=0.8&v0=0.1&v1=0.9")
+      guard s.division.tangencies is [curve] else {
+        fail("Lost trimmed tangent")
+      }
+      assert_true(
+        (curve.edge.at(0).sub(curve.edge.at(1)).length() - 16).abs() < 1.0e-6,
+      )
+      assert_true((curve.first.at(0.5).point.x - 0.5).abs() < 1.0e-6)
+      revision(d, "action=undo")
+      let version = d.version
+      assert_true(
+        try {
+          revision(d, "action=offset&sheet=b&dx=0&dy=0&dz=0.25")
+          false
+        } catch {
+          _ => true
+        },
+      )
+      assert_eq(d.version, version)
+      revision(d, "action=offset&sheet=b&dx=0&dy=0&dz=-1.6")
+      assert_eq(s.division.first.length(), 3)
+      assert_eq(s.division.second.length(), 3)
+      assert_eq(s.first.missing.length(), 1)
+      assert_eq(s.second.missing.length(), 1)
+      assert_true(d.page(None).contains("公共交线"))
+      revision(d, "action=undo")
+      assert_eq(Json(s.source), saved)
+      revision(copy, "action=solid&sheet=a&distance=1&tol=0.001")
+      assert_true((copy.model.parts[0].volume - 400).abs() < 1.0e-6)
+      round_trip_volume(copy, 400)
+    }
+  }
+}

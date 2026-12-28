@@ -164,6 +164,27 @@ Limits are U and V intervals on the parent surface. Editing an existing
 interval replaces that trim. On a previously divided sheet or one
 with named trim loops, change the source support in the recipe instead.
 
+### Inspect surface contact
+
+The centre view shows the contact geometry. Read the legend for
+the type and the side panels for the area of each input. A tangent
+contact leaves the sheet connected. To continue modelling, select
+the whole sheet or edit the other surface until it crosses.
+
+| Start with | Check |
+| --- | --- |
+| [Point](../../fixtures/kernel/touch.sheet-pair.json) | The bowl touches the centre of the plane. A single marker appears at (0, 0, 0). |
+| [Curved contact](../../fixtures/kernel/grazing.sheet-pair.json) | Follow the blue dashed parabola across both parameter diagrams. Switch to the top view to inspect its footprint. |
+| [Tangent line](../../fixtures/kernel/tangent.sheet-pair.json) | Choose A1 and B1. Under B, set U to 0.2–0.8 and V to 0.1–0.9. The contact shortens from 20 to 16 mm. Undo. Move B by −1.6 mm in Z. The two new sections divide A into 120, 160 and 120 mm². Both old picks need review. Undo to restore the whole sheets. |
+| [Common area](../../fixtures/kernel/overlap.sheet-pair.json) | The sheets share 224 mm². Move B by 2 mm in X. The overlap becomes 192 mm². |
+
+In the last example add two openings, each 0.1 wide and 0.1 high in
+its own chart. Place the first on A at (0.65, 0.60) and the second on
+B at (0.30, 0.40). The common area drops to 188 and then 186 mm².
+Each sheet retains 396 mm². Save the pair to keep both definitions.
+The [construction record](FREEFORM_TO_DELIVERY.md#distinguish-contact-from-a-cut)
+lists the covered surface types and the current limits.
+
 ### Select multiple regions
 
 Open [the strips example](../../fixtures/kernel/strips.sheet-pair.json).
