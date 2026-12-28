@@ -142,7 +142,10 @@ deepen the recess until two inner faces touch. Move the guide
 to recover the section and its detail drawing. In the native
 [linked handle](fixtures/kernel/linked-handle.scene.json), change
 the plate length from 100 to 120 mm. [Two attached guides](docs/project/FREEFORM_TO_DELIVERY.md#follow-an-edge-on-another-part)
-move the recess to midspan and update the shell and drawing. The
+move the recess to midspan and update the shell and drawing.
+In the [workbench](docs/EDITABLE_DESIGN.md#drive-a-loft-from-another-part),
+pick the driving edges, copy a size and compare its bounds before
+applying the change. The
 [elbow](fixtures/kernel/sector.scene.json) sews six named sheets,
 and the [trimmed sheet](fixtures/kernel/sheet-skin.scene.json)
 retains its original support under a thickness edit. See the

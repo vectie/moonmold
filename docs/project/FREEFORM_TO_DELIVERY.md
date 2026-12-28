@@ -39,37 +39,44 @@ distinguishes an engine operation from a browser control. Apply the
 same distinction here. Rank the next work by the cost of a wrong
 result, the frequency of a revision and the difficulty of recovery.
 
-The [command inventory](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L264-L290)
-for the port lists 19 surface commands in the browser, two in the
-engine alone and twelve absent. Compare a user's next edit in each
+The [command inventory](https://github.com/bobzhang/solidcraft.mbt/blob/927a2c7d66e1cba9c787db80b0d489b7da8a7e2b/PARITY.md#L279-L316)
+at commit `927a2c7` lists 20 surface commands in the browser, four in the
+engine alone and nine absent. Compare a user's next edit in each
 application. The SolidCraft column records published scope. MoonMold
 observations refer to the paths exercised in this repository.
 
 | Task | SolidCraft.mbt | MoonMold | Consequence |
 | --- | --- | --- | --- |
-| Change only the middle contour | Surface Loft can use lines from separate sketches. The page omits rails and centrelines. | Guided loft accepts independent outlines or previous sketch references, seam choices and draggable guide points. Path loft carries these sections around a spline with twist. A [native through loft](#follow-an-edge-on-another-part) follows directed edges of other parts. | Pick and rebind those links in the workbench. Allow independently oriented planes. |
-| Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#L474) is available on the page. | Pick trims on independent open sheets or [link to solid faces](#following-a-cut-on-a-solid). Edit either G0/G1/G2 condition manually or by AI. Inspect gap, angle and curvature. [Named intervals](#following-a-trim-through-a-split) follow a split or merge, including [changes to a bend](#changing-the-bend-and-the-partition-together). | Transfer a changed interval between independent charts. Solve shared corners. |
+| Change only the middle contour | Surface Loft can use lines from separate sketches. The page omits rails and centrelines. | Guided loft accepts independent outlines or previous sketch references, seam choices and draggable guide points. Path loft carries these sections around a spline with twist. A [through loft](#follow-an-edge-on-another-part) follows directed edges of other parts. [Pick and rebind](#edit-guides-and-configurations-in-the-workbench) a named edge in the workbench. | Resolve split guides and support independently oriented planes. |
+| Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/927a2c7d66e1cba9c787db80b0d489b7da8a7e2b/PARITY.md#L498) is available on the page. | Pick trims on independent open sheets or [link to solid faces](#following-a-cut-on-a-solid). Edit either G0/G1/G2 condition manually or by AI. Inspect gap, angle and curvature. [Named intervals](#following-a-trim-through-a-split) follow a split or merge, including [changes to a bend](#changing-the-bend-and-the-partition-together). | Transfer a changed interval between independent charts. Solve shared corners. |
 | Change a crossing height | Surface from Net is marked engine-only. | Drag the centre crossing or revise any of nine heights numerically. Inspect points and curves of contact with another network before trimming. | Preserve direct editing as the network grows. Show which contacts survive a trim. |
 | Extend one edge to a neighbour | The page offers a distance. [Engine tests](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/surfaces/extend_test.mbt#L175-L218) also exercise a tangent extension to a plane and a flat sheet reaching a block. | [Extend](../../cad/nurbs/extension.mbt) continues end spans in both parameters. [STEP comparison](#changing-the-support-beyond-the-trim) accepts verified changes outside the material. | Keep the selected edge and stop face as references. Move the stop and check that only the selected boundary follows. |
 | Restore one opening on a trimmed sheet | [Untrim](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/surfaces/untrim.mbt#L24-L36) can choose holes separately from the outer boundary. | [Named loops](#restoring-a-single-sheet-loop) survive height and thickness changes. A [wrapped sleeve](#moving-an-opening-across-a-periodic-seam) keeps one loop through the seam. A matching STEP copy can identify its faces. | Reconstruct an editable opening on imported sheets without the original recipe. |
 | Move a cut through a curved face | Trim accepts a plane, face, sheet, sketch lines or a second sheet for mutual trimming. The page lists restrictions on angled lines, line subsets and keeping several pieces. | [Boundary choices](#following-a-moving-boundary) track a moving lobe. [Selective cuts](#selecting-material-on-a-folded-wall) distinguish two returns of one wall. The panel editor keeps active openings attached when changing a height. | Share a boundary between two independently editable sheets and rebuild both sides after moving the intersection. |
-| Hollow a recessed handle | [Shell](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L246) and [interference inspection](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L480) have page controls. The inventory gives no first-contact threshold for this shape. | [Two-end sleeve](#first-contact-inside-a-hollow-handle) refuses a touching pair of fitted inner walls and names both. One guide edit restores the part and its drawing. [Closing ribbons](#contact-at-a-sleeve-opening) are checked against distant walls. | Highlight an unresolved pair in the editor. |
-| Switch part sizes | The [configuration table](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L420-L429) is available in the browser. | A [native configuration row](#size-a-linked-assembly) drives the assembly, exchange, parts list and detail sheets. | Choose that same row in the workbench, preview the result and recover from a conflict. |
+| Hollow a recessed handle | [Shell](https://github.com/bobzhang/solidcraft.mbt/blob/927a2c7d66e1cba9c787db80b0d489b7da8a7e2b/PARITY.md#L261) and [interference inspection](https://github.com/bobzhang/solidcraft.mbt/blob/927a2c7d66e1cba9c787db80b0d489b7da8a7e2b/PARITY.md#L504) have page controls. The inventory gives no first-contact threshold for this shape. | [Two-end sleeve](#first-contact-inside-a-hollow-handle) refuses a touching pair of fitted inner walls and names both. One guide edit restores the part and its drawing. [Closing ribbons](#contact-at-a-sleeve-opening) are checked against distant walls. | Highlight an unresolved pair in the editor. |
+| Switch part sizes | The [configuration table](https://github.com/bobzhang/solidcraft.mbt/blob/927a2c7d66e1cba9c787db80b0d489b7da8a7e2b/PARITY.md#L445-L454) is available in the browser. | A [native configuration row](#size-a-linked-assembly) drives the assembly, exchange, parts list and detail sheets. The [workbench](#edit-guides-and-configurations-in-the-workbench) copies, edits and previews a row. | Compare failed rows with adjacent sizes. Edit several settings as a group. |
 
 The ranking also includes engineering risks shared by both products.
-For example the [STEP inventory](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L509-L516)
+For example the [STEP inventory](https://github.com/bobzhang/solidcraft.mbt/blob/927a2c7d66e1cba9c787db80b0d489b7da8a7e2b/PARITY.md#L546-L552)
 describes opening a design. It gives no result for tracking an opening
-after a face split. The [solid fillet control](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L229)
+after a face split. The [solid fillet control](https://github.com/bobzhang/solidcraft.mbt/blob/927a2c7d66e1cba9c787db80b0d489b7da8a7e2b/PARITY.md#L244)
 uses a common radius. Treat a variable three-edge corner as an
-independent acceptance case. Browser configuration editing is a
-directly documented gap.
+independent acceptance case. The workbench now covers individual
+configuration edits and [exports a drawing plan](../EDITABLE_DESIGN.md#hand-off-a-drawing-for-the-active-size)
+for the applied row. The port also lists browser commands for
+columns, rules and rebuilding all sizes. MoonMold still needs a
+table where a designer can compare several rows, see all conflicts
+and fix a dependent pair of settings together.
 
 Three other differences guide the ordering.
 
-- The port's [rebuild comparison](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/README.md#L344-L353)
+- The port's [rebuild comparison](https://github.com/bobzhang/solidcraft.mbt/blob/927a2c7d66e1cba9c787db80b0d489b7da8a7e2b/README.md#L350-L362)
   reports 20,561 edits across 8,325 designs against a separate
   application. The authors report 19,888 matches and 57 differences
-  without a warning. These are their results across two builds.
+  without a warning. They also report three unannounced differences
+  in 2,787 comparisons involving multiple edits. These are earlier
+  runs against another application. The full comparison has not
+  been repeated on the current port.
   The authors describe one incorrect body since refused. Many
   differences concern naming or numerical precision, and two frame
   cases remain unresolved. Do not count all 57 as incorrect geometry.
@@ -97,7 +104,7 @@ Three other differences guide the ordering.
 | 2 | Keep design intent editable. Both ends of a [transition between open sheets](#blend-independent-trim-edges) retain G2 when one trim moves. A [linked solid](#following-a-cut-on-a-solid) follows an opening and [recovers a split interval](#following-a-trim-through-a-split) through exchange and drawing updates. [A revised bend](#changing-the-bend-and-the-partition-together) can gain stations and change its weights in one edit. | Follow a changed trim across independently parameterized supports. Recover when original interpolation points also move or disappear, with explicit repair on competing matches. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane and [spline p-curves](#recovering-a-curved-trim-on-a-coupled-surface), repeated products and two independent readers are covered. | Preserve periodic seams, analytic p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
-| 5 | Deliver a revision without manual transcription. Tables, travel reports, flat patterns and dimensioned drawing packages run natively. | Share selected configurations with the workbench and assembly. Add corner treatments, fit and thread tables, and editable drawing annotations with non-ASCII text. |
+| 5 | Deliver a revision without manual transcription. Tables, travel reports, flat patterns and dimensioned drawing packages run natively. | Reopen an exported plan after a second size change. Check any detail that loses its support. Add corner treatments, fit and thread tables, and editable drawing annotations with non-ASCII text. |
 
 These are independent acceptance cases. A successful sample does
 not close the broader category. The first three protect the model
@@ -112,9 +119,10 @@ The [hollow handle with a thumb recess](#first-contact-inside-a-hollow-handle)
 exercises construction, failure, repair and delivery together.
 The [linked version](#follow-an-edge-on-another-part) keeps the lower
 guides on the plate through position and length changes. A notch
-splits one guide and stops the update. Next, let a designer inspect
-the two fragments in context, revise the plate or select a new
-directed edge, preview the result and cancel without changing the model.
+splits one guide and stops the update. A designer can rebind a
+resolvable guide, preview the result and cancel without changing
+the model. Repairing a file that opens with a broken link still
+requires revising its source.
 
 ## v31 construction record
 
@@ -240,8 +248,8 @@ order and reject incompatible anchors. The [curve tests](../../cad/nurbs/follow_
 check positions and tangents with different weights and nearby
 knots. Parameters follow the directed source curve. There is no
 arc-length remapping, frame transport, automatic resizing of a
-profile or implicit attachment to a spine. This is a native scene
-operation. Workbench and AI authoring of these links remain open.
+profile or implicit attachment to a spine. The workbench uses the
+same resolver for a manual pick and a suggested pair of endpoints.
 
 ### Size a linked assembly
 
@@ -269,6 +277,92 @@ continue to use the original v1 table and result.
    both end stations and measures 121.243 mm overall. At 100 mm
    the corresponding shell length is 101.486 mm. All three sheets
    remain review outputs.
+
+### Edit guides and configurations in the workbench
+
+The operations below use the [linked handle](../../fixtures/kernel/linked-handle.scene.json).
+For the controls see [the walkthrough](../EDITABLE_DESIGN.md#drive-a-loft-from-another-part).
+Run the [browser test](../../ui/rabbita-moonmold/browser/tests_parametric_browser_test/guide_assembly.mbt)
+with a local operator build and Chromium.
+
+```sh
+MOONMOLD_GUIDE_TRIAL=1 node --test tests/parametric-browser.test.mjs
+# With local Ollama and qwen3:4b-instruct
+MOONMOLD_GUIDE_TRIAL=1 MOONMOLD_FACE_AI=1 node --test tests/parametric-browser.test.mjs
+```
+
+Use the trial directory printed by either command as `$trial`.
+After building the [native executable](#follow-an-edge-on-another-part)
+run the delivery check on those downloads.
+
+```sh
+out=$(mktemp -d .tmp/workbench-XXXXXX)
+moon run scripts/verify_handle_clearance.mbtx "$cad" "$out/check" --workbench "$trial"
+```
+
+1. **Keep the input editable.** The [scene editor](../../cad/scene/guide_editor.mbt)
+   applies one typed change to the source or one named row. Selection
+   and copying reuse the batch compiler's overrides. A shared binding
+   must resolve in the selected row and the original. Other rows can
+   still fail independently. Run `configure` to check all of them.
+2. **Choose direction explicitly.** Release guide 1, save and reopen
+   the history. Pick the right rear plate edge from Z = 0 to 100 mm.
+   Preview and restore the link. A plain native v3 scene with a named
+   through loft can acquire its first link before other edits.
+   The [picker](../../ui/rabbita-moonmold/browser/workbench_design_parametric/topology_picker.mbt)
+   checks both owners and incidence before enabling preview.
+3. **Resolve an optional suggestion locally.** Translate one request
+   into six coordinates. Require one ordered pair of endpoints within
+   0.0000001 mm on the selected part. Two arcs sharing both ends
+   require a manual pick. The model can highlight an edge. Only the
+   user can preview and apply it. Save the resolved references so
+   replay needs neither a model nor the original screen.
+4. **Try a change and recover.** Copy the original to `long`. Change
+   the plate height to 120 mm without shifting it. Cancel a switch,
+   try 44 mm width and verify the guide 7 conflict leaves the original
+   intact. Select `long`, undo and redo. In both languages compare
+   the original bounds with the preview before applying.
+5. **Check the handoff.** Compare the downloaded active scene with
+   the native result for `long`. Both have two links. The plate
+   volume is 40 × 2 × 120 = 9600 mm³. The handle centroid is at
+   Z = 60 mm and its measured volume is 69387.702837 mm³. Exchanging
+   the active scene and the evaluated review scene gives identical
+   STEP files. Save the design for revision history.
+6. **Draw the applied size.** Use the [drawing controls](../../ui/rabbita-moonmold/browser/workbench_design_parametric/guide_drawing.mbt)
+   to specify one face and a section at 34.375%. Compare both
+   downloads. Pass the workbench plan for K directly to the drawing
+   compiler. Check the source, revision, named face, 112 handle and
+   26 plate entities, bill of materials and three sheets against
+   the original J. The plate grows from 100 to 120 mm and the
+   overall shell from 101.486 to 121.243 mm. Check the dimensions
+   and volumes in SVG, DXF and PDF. The section stays at −2.5 mm.
+
+The English desktop and Chinese touch trials with local
+`qwen3:4b-instruct` produced equal active scenes, configuration
+tables, evaluated snapshots and drawing plans. Reopening each v23
+history restored the selected row and both edge directions. The
+drawing compiler resolved the chosen face. Both three-page PDFs passed
+qpdf. All six SVGs parsed and ezdxf reported no errors on six DXFs.
+
+| Revision | Plate length mm | Grip Z centre mm | Native assembly mm³ | Open CASCADE assembly mm³ |
+| --- | ---: | ---: | ---: | ---: |
+| J | 100 | 50 | 65860.534994099 | 65860.534993814 |
+| K | 120 | 60 | 78987.702837446 | 78987.702837267 |
+
+Two STEP files were checked. Gmsh 4.15.2 and the direct Open CASCADE
+reader both use the same underlying kernel. Gmsh gave the expected
+plate volumes and Z centres. Its default mass calculation for the grip
+was lower by 0.080392 and 0.099780 mm³ respectively. The last column
+uses `BRepGProp` volume integration at 1e−10 on the whole imported
+assembly. Each file transferred as one valid root and could be
+written again. Compare against the sum of both native volumes.
+These measurements do not establish a general integration tolerance.
+
+The inspector exposes named stock and thickness settings one at a
+time. Opening a table starts on the original. A saved design replays
+the active row. Editing other feature recipes in the linked inspector,
+automatically selecting a fragment of a split edge and inferring
+design intent from a STEP body remain out of scope for this test.
 
 ### Editable sheets
 
@@ -2902,7 +2996,7 @@ applies one move per layout and reopens the saved design. Desktop
 and touch gave 3159.56487471 and 3160.10535265 mm³ respectively.
 
 This is a closed-solid workflow. For comparison, the
-[SolidCraft.mbt surface inventory](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#surfaces)
+[SolidCraft.mbt surface inventory](https://github.com/bobzhang/solidcraft.mbt/blob/927a2c7d66e1cba9c787db80b0d489b7da8a7e2b/PARITY.md#surfaces)
 lists browser controls for trimming and unstitching sheets, with
 limits on which pieces can be kept. MoonMold still needs a way to
 select a pair of open sheets, preview each resulting region and
@@ -3095,11 +3189,12 @@ Two additional tables exercise changes to freeform producers.
   the original dimensions after the third pair restores the same
   properties and limits.
 
-The table and spatial rail are native contracts. They still need
-workbench authoring and linked assembly references. The solver reports
+These native tables exercise individual parts. In the
+[workbench trial](#edit-guides-and-configurations-in-the-workbench)
+one override on the plate changes two linked rails and a second part.
+The spatial rail still needs a workbench editor. The solver reports
 local degrees of freedom at the selected seed. It does not enumerate
-all solution branches. These tables exercise individual parts.
-Assembly-wide mutations across shared configurations remain open.
+all solution branches. Coordinated edits across several rows remain open.
 
 ## v35 exchange record
 
@@ -3292,6 +3387,10 @@ contact response and multi-input linkage solving remain open. All
 reports and patterns are derived review evidence.
 
 ## v37 drawing record
+
+For a configured assembly, [export the applied size](../EDITABLE_DESIGN.md#hand-off-a-drawing-for-the-active-size)
+and compare the [J and K revisions](#edit-guides-and-configurations-in-the-workbench).
+The workbench exports the plan. The native compiler generates the sheets.
 
 Run the native CLI with
 `drawings fixtures/kernel/workshop.drawings.json review`. The

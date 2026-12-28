@@ -65,6 +65,80 @@ editable design v22. The picker shows the point chosen for a list entry.
 Legacy references keep their original resolution rules. See
 [repair rules and limits](project/TOPOLOGY_REPAIR.md).
 
+## Drive a loft from another part
+
+Open the [linked handle](../fixtures/kernel/linked-handle.scene.json).
+Choose **Model → Loft guides**. Guide 1 on `grip / handle` follows
+the right rear edge of `plate`. The edge and the chosen start vertex
+give the rail its direction in assembly coordinates.
+
+1. Choose **Rebind edge**. Rotate the plate or pick **base/back ·
+   base/right** under **Entity**. Check **Start vertex** at
+   (20, −8, 0) mm. The marker shows the start. **Cancel** keeps the
+   current link.
+2. With local Ollama you can also choose **Ask AI to find an edge**.
+   Enter “From (20, −8, 0) to (20, −8, 100) mm”. The operator sends
+   only the text and operation type to the model. Check the highlighted
+   edge. Pick manually if several edges share those endpoints.
+3. Choose **Preview guide** and **Apply revision**. **Preview release**
+   removes just this link. Other attached guides still drive the loft.
+   To attach an unbound guide, select its driving part and choose
+   **Pick guide edge**. Links apply to every size.
+4. In **Configuration**, choose **Copy as new configuration**, enter
+   `long`, preview and apply. Under **Dimensions** choose the height
+   of `plate / base`, enter **120** mm and choose **Preview size**.
+   Compare **Original bounds** before applying. The two guides carry
+   the grip to the new length.
+5. Use **Select size** and **Preview configuration** to return to
+   **Original**. Changing this size changes the base for every row.
+   Changing a copy overrides only that row. A width of 44 mm would
+   pull two rails apart. If guide 7 conflicts, restore 40 mm or revise
+   the links before trying again.
+
+**Save design** keeps the input, active configuration and undo history.
+The first guide change or a guided input uses editable design v23.
+To hand off a revision, open **Review file** and choose the intended scope.
+
+| Download | What reopens |
+| --- | --- |
+| Editable scene · active size | One editable assembly with its remaining links |
+| All configurations | The base and all size overrides. Opens on Original. |
+| Evaluated geometry · without links | The native scene used for review |
+| Analytic solids · STEP | The evaluated solids for exchange |
+
+The linked editor supports guide changes and named dimensions. Keep
+the source for other feature changes. A broken link in the initial
+assembly needs repair in that source before the editor can open it.
+See [validation and limits](project/FREEFORM_TO_DELIVERY.md#edit-guides-and-configurations-in-the-workbench).
+
+### Hand off a drawing for the active size
+
+With `long` applied, open **Drawing plan · long**. Enter `MM-GRIP`
+and revision `K`. Set **Section from minimum Y · %** to **34.375**.
+This positions the section at Y = −2.5 mm on the handle. Each
+part uses its own Y limits.
+
+Choose **Detail part → grip → Pick detail face**. Select
+`hollow/inner/handle/wall/2` from **Entity** and choose **Use detail
+face**. You can specify one detail per part. **Reset detail** restores
+automatic placement on that part. Choose **Download drawing plan**
+before changing sizes or closing the editor. These settings live in
+the exported plan. They do not change the model or its history.
+
+Save the file as `.tmp/design/drawing-plan.json`. Generate the sheets
+in a fresh directory from the repository root.
+
+```sh
+moon build cmd/native_cad --target native --release --strip
+cad="$PWD/_build/native/release/build/cmd/native_cad/native_cad.exe"
+"$cad" drawings .tmp/design/drawing-plan.json .tmp/design/MM-GRIP-K
+```
+
+Check the parts list and the 120 mm plate in `review.pdf`. The native
+compiler checks the references and writes SVG and DXF for each page.
+The plan preserves the active source and links. It does not include
+the other sizes. The sheets are for review only.
+
 ## Link a feature to geometry
 
 Open the [shaft and plate](../fixtures/geometry/shaft.design.json).
@@ -823,12 +897,14 @@ No Blender, simulation or manufacturing approval follows from these checks.
 | Input | Local scope | Recovery |
 |---|---|---|
 | Native scene v1–v3 | Solid parameters, placements and camera renders. V3 adds producer ids and authored trims. | Keep the scene for materials, views and presentation-only artwork. |
+| Guided assembly v1 | Named through lofts driven by directed edges on other parts | Keep the authored assembly for reattachment and size changes. |
+| Configurations v1 or v2 | Named overrides on a native or guided scene | Save the design to resume the active size. The table alone reopens the original. |
 | Building plan v1 | Box and cylinder dimensions and centres | Keep the plan for declared scale, provenance and unknowns. |
 | Native batch v1 | Parts, envelopes, frames, repeated occurrences, quantity and density | Keep the complete request. A standalone assembly lists unresolved definitions. |
 | Native shape v1 | Editable scalar dimensions and one local placement | Exporting the recipe alone omits placement. The CLI's legacy shape alias is also read when it has a part name. |
 | Extrusion v1 or v2 | Height, outline, cutout if present and local translation | Save the design for both pose and recipe. Retain any original drawing separately. |
 | Reference layout v1 | Embedded sources, existing transforms and translation edits | Use **Export → Continue in design** from the layout. A derived OBJ may identify a recipe by digest only. Open the source recipe for shape edits. |
-| Editable design v1 through v22 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
+| Editable design v1 through v23 | Original input, ordered operations and available evidence | Opening checks the source, parent chain, chapter identities, action digests and current head, then projects the result. |
 
 **Continue in design** from the profile editor starts with the current
 extrusion recipe. Both bridges start independent local histories. Back returns

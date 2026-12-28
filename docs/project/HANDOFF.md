@@ -2,6 +2,18 @@
 
 ## Exact geometry
 
+- [Linked editing](FREEFORM_TO_DELIVERY.md#edit-guides-and-configurations-in-the-workbench)
+  has three distinct values. Keep the table for future edits, the
+  active authored scene for exchange with dependencies and the
+  resolved scene for native review. Hash the actual review files.
+  A shared link can work on a copy and break the original that opens
+  first. Resolve both before accepting the edit.
+- A guide change affects the assembly and has no single occurrence
+  ID. Compare all original bounds. Show the affected feature in
+  review and preserve its guide number when localizing a conflict.
+  The edge index in a suggestion is local to the picker. Replay the
+  checked owner and start references.
+
 - [Configuration rows with links](FREEFORM_TO_DELIVERY.md#size-a-linked-assembly)
   edit the original source, then resolve the edges. Saving only
   the evaluated scene loses dependencies. Keep the plate length

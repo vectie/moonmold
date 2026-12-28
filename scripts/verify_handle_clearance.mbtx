@@ -462,11 +462,43 @@ async fn check_labels(drawing : String, long : Bool) -> Unit {
 }
 
 ///|
+// Exercise the downloads themselves, including the direction and the
+// row chosen in the browser. Do not rebuild the input from dimensions.
+async fn from_workbench(
+  exe : String,
+  out : String,
+  dir : String,
+) -> (Json, Json) {
+  let prefix = dir + "/guides"
+  for
+    ext in [
+      ".configurations.json", ".scene.json", "-solved.scene.json", ".plan.json",
+    ] {
+    guard read(prefix + ext) == read(prefix + "-touch" + ext) else {
+      fail("Desktop and touch disagree on " + ext)
+    }
+  }
+  let table = prefix + ".configurations.json"
+  let rows = out + "/rows.json"
+  guard read(table) is { "source": original, .. } &&
+    @process.run(exe, ["configure", table, rows]) == 0 &&
+    read(rows)
+    is { "rows": [{ "ok": true, "id": "long", "scene": active, .. }], .. } &&
+    active is { "links": [_, _], .. } &&
+    active == read(prefix + ".scene.json") else {
+    fail("The active scene differs from the configured assembly")
+  }
+  exchange(exe, out + "/review", read(prefix + "-solved.scene.json"), false)
+  (original, active)
+}
+
+///|
 async fn main {
-  let (exe, out, mode) = match @env.args() {
-    [_, exe, out] => (exe, out, "")
+  let (exe, out, mode, folder) = match @env.args() {
+    [_, exe, out] => (exe, out, "", None)
     [_, exe, out, "--stations" | "--rims" | "--linked" as mode] =>
-      (exe, out, mode)
+      (exe, out, mode, None)
+    [_, exe, out, "--workbench", dir] => (exe, out, "--workbench", Some(dir))
     _ => fail("Pass the native CAD executable and a new output directory")
   }
   guard !@fs.exists(out) else { fail("Use a new output directory") }
@@ -477,8 +509,15 @@ async fn main {
   if mode == "--stations" {
     return stations(exe, out)
   }
-  let linked = mode == "--linked"
-  let cases = if linked {
+  let linked = mode == "--linked" || mode == "--workbench"
+  let sizes = if folder is Some(dir) {
+    Some(from_workbench(exe, out, dir))
+  } else {
+    None
+  }
+  let cases = if sizes is Some(_) {
+    [("J", 3.0, 5.01, 0.0, 100.0), ("K", 3, 5.01, 0, 120)]
+  } else if linked {
     [
       ("F", 3.0, 5.01, 0.0, 100.0),
       ("G", 3, 5.01, 3, 100),
@@ -496,7 +535,13 @@ async fn main {
   }
   let mut previous = None
   for (name, y, d, rise, length) in cases {
-    let scene = if linked && name == "H" {
+    let scene = if sizes is Some((original, active)) {
+      if name == "J" {
+        original
+      } else {
+        active
+      }
+    } else if linked && name == "H" {
       select_length(exe, out, rise, length)
     } else if linked {
       part(y, d, link=(rise, length))
@@ -516,16 +561,39 @@ async fn main {
     } else {
       "vectie.moonmold.drawing-plan.v1"
     }
-    let plan : Json = {
-      "schema": version,
-      "number": "MM-GRIP",
-      "revision": name,
-      "scene": scene,
-      // At Y = -2.5 the plane cuts the middle of the recess only in B.
-      "section_fraction": 0.34375,
-      "details": [
-        { "object": "grip", "reference": key("hollow/inner/handle/wall/2") },
-      ],
+    let plan : Json = if folder is Some(dir) && name == "K" {
+      let handoff = read(dir + "/guides.plan.json")
+      guard handoff
+        is {
+          "schema": "vectie.moonmold.drawing-plan.v2",
+          "scene": active,
+          "number": "MM-GRIP",
+          "revision": "K",
+          "details": [
+            {
+              "object": "grip",
+              "reference": { "owners": [["hollow/inner/handle/wall/2"]], .. },
+              ..
+            },
+          ],
+          ..
+        } &&
+        active == scene else {
+        fail("Missing linked detail or stale size in drawing plan")
+      }
+      handoff
+    } else {
+      {
+        "schema": version,
+        "number": "MM-GRIP",
+        "revision": name,
+        "scene": scene,
+        // At Y = -2.5 the plane cuts the middle of the recess only in B.
+        "section_fraction": 0.34375,
+        "details": [
+          { "object": "grip", "reference": key("hollow/inner/handle/wall/2") },
+        ],
+      }
     }
     @fs.write_file(base + ".plan.json", plan.stringify())
     guard @process.run(exe, ["drawings", base + ".plan.json", drawing]) == 0 &&
@@ -607,7 +675,12 @@ async fn main {
       "\{name} grip \{volume} reopened \{reopened} plate \{plate} section \{section}",
     )
   }
-  if linked {
+  if sizes is Some(_) {
+    guard @fs.read_file(out + "/K/model.step").text() ==
+      @fs.read_file(out + "/review/model.step").text() else {
+      fail("Review geometry differs from the active assembly")
+    }
+  } else if linked {
     split_seat(exe, out)
   }
 }
