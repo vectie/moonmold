@@ -40,6 +40,7 @@ fn Instruction::execute(
     Sew(_)
     | Roof(_)
     | Construct(_)
+    | TrimRegions(_, _, _)
     | Skins(_)
     | Thickness(_, _)
     | FinishPart(_, _, _, _)

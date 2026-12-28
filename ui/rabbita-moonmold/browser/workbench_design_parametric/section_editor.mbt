@@ -174,6 +174,7 @@ fn section_editor(
     draft,
     surgery: None,
     contact: None,
+    regions: [],
     board: Board::new(),
     hint,
     g,

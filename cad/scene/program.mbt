@@ -25,6 +25,7 @@ priv enum Instruction {
   Place(@solid.Frame, Int32)
   Difference(Int32, Int32)
   Intersection(Int32, Int32)
+  TrimRegions(Int32, Int32, Array[@brep.RegionPick])
   Union(Array[Int32])
 }
 
@@ -43,6 +44,7 @@ fn Instruction::map_inputs(
     Place(frame, a) => Place(frame, f(a))
     Difference(a, b) => Difference(f(a), f(b))
     Intersection(a, b) => Intersection(f(a), f(b))
+    TrimRegions(a, b, picks) => TrimRegions(f(a), f(b), picks)
     Union(items) => Union(items.map(f))
     _ => op
   }
@@ -257,6 +259,12 @@ fn Program::lower(
       p.emit(Turn(ring, deg, n), site)
     }
     Sweep(ring, rail) => p.emit(Rail(ring, rail), site)
+    MutualTrim(a, b, picks) => {
+      guard !picks.is_empty() else { fail(site + ": Select sheet regions") }
+      let left = p.lower(a, site + "/left", depth + 1)
+      let right = p.lower(b, site + "/right", depth + 1)
+      p.emit(TrimRegions(left, right, picks), site)
+    }
     Common(a, b) => {
       let left = p.lower(a, site + "/left", depth + 1)
       let right = p.lower(b, site + "/right", depth + 1)

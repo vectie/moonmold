@@ -50,8 +50,8 @@ observations refer to the paths exercised in this repository.
 | Change only the middle contour | Surface Loft can use lines from separate sketches. The page omits rails and centrelines. | Guided loft accepts independent outlines or previous sketch references, seam choices and draggable guide points. Path loft carries these sections around a spline with twist. | Allow independently oriented planes and references to neighbouring edges. |
 | Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#L474) is available on the page. | Workbench and AI can match a shared boundary or blend a panel into both neighbours. Inspect gap, angle and curvature before and after. | Select separate open sheets in the workbench. Preserve non-isoparametric trims and solve at shared corners. |
 | Change a crossing height | Surface from Net is marked engine-only. | Drag the centre crossing or revise any of nine heights numerically. Inspect points and curves of contact with another network before trimming. | Preserve direct editing as the network grows. Show which contacts survive a trim. |
-| Restore one opening on a trimmed sheet | [Untrim](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/surfaces/untrim.mbt#L24-L36) can choose holes separately from the outer boundary. | The [open sheet recipe](../../cad/brep/sheet_recipe.mbt) restores its last rectangular crop. A solid face edit has a separate contract. | Keep the original support and each retained loop selectable when a neighbouring trim changes. |
-| Move a cut through a curved face | Trim accepts a plane, face, sheet, sketch lines or a second sheet for mutual trimming. The page lists restrictions on angled lines, line subsets and keeping several pieces. | [Overlapping spline pads](#moving-a-trim-through-an-intersection) can separate into two solids. Move a slot through their intersection by editing an earlier extrusion. The outside footprints are rectangular. | Let the user select a trim and retained regions directly. Preserve their identities when a cut opens a loop or detaches a part. |
+| Restore one opening on a trimmed sheet | [Untrim](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/surfaces/untrim.mbt#L24-L36) can choose holes separately from the outer boundary. | Selecting the same support on both sides removes that seam on a [pair of pads](#selecting-regions-on-two-sheets). The [open sheet recipe](../../cad/brep/sheet_recipe.mbt) restores its last rectangular crop. | Extend individual loop selection to open and imported sheets. |
+| Move a cut through a curved face | Trim accepts a plane, face, sheet, sketch lines or a second sheet for mutual trimming. The page lists restrictions on angled lines, line subsets and keeping several pieces. | Choose retained regions on two network pads by label, list or proposal. [Overlapping spline pads](#moving-a-trim-through-an-intersection) also accept an earlier extrusion as a moving slot. | Preserve moving trim identity beyond a fixed interior pick, including edits that open a loop or detach a part. |
 | Switch part sizes | The [configuration table](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L420-L429) is available in the browser. | Typed configuration rows run natively. A failed row identifies its producer. | Use the same row selection for the preview, assembly, bill of materials and drawings. |
 
 Three other differences guide the ordering.
@@ -81,7 +81,7 @@ Three other differences guide the ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. A [single bore](#one-bore-touching-two-branches) can touch both branches of two folded lofts. [Four-way crossings](#four-branches-at-a-saddle) can split faces while a zero-thickness cut is refused. | Follow a pick on the moving branch across a change of chart. Show surviving regions and require a new pick when the branch splits ambiguously. |
+| 1 | Preserve a valid solid on edit. A [single bore](#one-bore-touching-two-branches) can touch both branches of two folded lofts. [Region choices](#selecting-regions-on-two-sheets) survive a change in parameter speed and a four-way contact. | Follow a moving branch when it passes the saved interior point. Show the surviving choices and reselect only the ambiguous descendants. |
 | 2 | Keep design intent editable. Linked profiles follow a path. Both ends of a transition can retain G2 through a change of slope. | Attach the transition to a trimmed edge on a housing. Revise the parent cut, then verify the new trim and both joins. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
@@ -91,14 +91,11 @@ These are independent acceptance cases. A successful sample does
 not close the broader category. The first three protect the model
 that every downstream exchange and drawing consumes.
 
-For the first priority, use one example across the kernel, workbench
-and AI. On the two-lobe sheet, pick the left loop at h = 0.12 mm and
-keep the right opening. Raise h to 0.125 and then 0.2 mm. Inspect
-each descendant, stop when no unique region remains and let the user
-select a replacement. Undo, save, reopen and compare loop ownership,
-area and centroid. The [junction test](#four-branches-at-a-saddle)
-checks the geometry needed for this sequence. A branch endpoint alone
-does not identify which side the user intended to keep.
+For the first priority, the kernel exercises a quartic two-lobe
+sheet. The workbench and AI exercise a nine-height network. Bring
+the quartic control net into that same editor, then move a lobe
+past its original pick without losing the chosen side. A branch
+endpoint alone cannot identify which side to keep.
 
 The next end-to-end case is a hollow handle with a thumb recess.
 Change only its middle contour, hold a guide against a neighbouring
@@ -997,6 +994,82 @@ geometry. The independent reader supplied volumes and validity.
 This covers isolated interior saddles with four distinct exits.
 Coincident patches, higher-order stationary zeros and arbitrary
 unrelated parameterizations still require separate treatment.
+
+### Selecting regions on two sheets
+
+**Outcome.** Keep the left lobe on the second surface and restore
+the right lobe to its original surface. Change the underlying curves,
+preview the choice and reopen the delivered part. A changed topology
+must never silently transfer the choice to another lobe.
+
+1. **Partition the shared footprint.** [Trace both supports](../../cad/brep/sheet_regions.mbt)
+   over their common XY rectangle. Keep oriented outer and inner
+   wires on each original support. Integrate area and first moments
+   on the projected curves. Sum the areas against the rectangle.
+   Choose an interior point away from the edges. An exterior region's
+   centroid can be inside a hole.
+2. **Choose and sew.** The native [example](../../fixtures/kernel/mutual-trim.scene.json)
+   uses `MutualTrim(first, second, picks)`. Each pick stores x and y
+   in the pair's shared frame, `first_above` for local order and
+   `use_second` for material choice. [Cancel opposite edge uses](../../cad/brep/mutual_trim.mbt)
+   where both sides choose one support. Sew the surviving caps to
+   the common floor and walls. Propagate split points across both
+   caps as well as walls. The [quadrant test](../../cad/brep/sheet_regions_test.mbt)
+   checks all 16 choices, reversed input order and ambiguous picks.
+3. **Rebuild the same choice.** Both operands and the picks belong
+   to one compiler instruction. Require exactly one point strictly
+   inside each current region, with the same sheet order. The
+   [revision test](../../cad/scene/region_pick_wbtest.mbt) holds the
+   left lobe at h = 0.12, passes through contact at 0.125, reweights
+   one support by 1.5ⁱ and stops at the merge at 0.2. Restoring
+   the initial values restores the STEP bytes. Separate tests
+   cover seven positions of two partially overlapping rectangles.
+4. **Edit and review.** In [the workbench](../../ui/rabbita-moonmold/browser/workbench_design_parametric/sheet_regions.mbt)
+   start with a network pad and add another. Select **Choose regions**
+   on the second pad. Union starts with the upper surfaces. Other
+   modes start with the lower surfaces. The result always occupies
+   the overlap. Tap a label, use the list or ask to keep region 1 on
+   g2. Review the proposed change before applying it. In the
+   [saddle design](../../fixtures/geometry/saddle.design.json) one
+   quadrant switches from g1 to g2, adding 360 mm³. Desktop AI and
+   touch selection both reopen at 14,040 mm³. Undo then redo gives
+   byte-identical saved designs in both cases. Changing X2 Y2 to
+   9.5 mm disables preview until restored or explicitly reselected.
+   Reselection resets all choices to the lower surfaces.
+5. **Verify both directions.** On [0,10] × [0,8] use two heights
+   m ± d/2 where m = 7 + 0.012(x−5)(y−4) and
+   d = h − 0.0032((x−2.5)(x−7.5))² − 0.08(y−4)².
+   For (h, U speed) = (0.03, 0.875), (0.12, 1), (0.125, 1.5)
+   exercise all eight choices. For (0.2, 1) exercise all four.
+   Integrate each strip in y at its gap zeros. A change of support
+   contributes −d to volume density and −md to the vertical first
+   moment. Compare 200,000 and 1,000,000 midpoint strips in x.
+   Open CASCADE 7.4 validated and rewrote all 28 results. Direct
+   and rewritten STEP yielded 56 single bodies with closed,
+   consistently oriented display meshes. Maximum absolute volume
+   error across all readers was below 9.23 × 10⁻⁹ mm³. Native and
+   reimported centroids were within 3.65 × 10⁻¹¹ mm of the finer
+   reference. Two additional stale selections failed at split and
+   merge. All 59 previous saddle results kept their STEP bytes
+   and nine zero-thickness differences were again refused.
+6. **Locate the limit of a saved point.** At h = 0.12 use the two
+   lobe centres and (5,1) for the exterior. Translate both inputs
+   along X, keeping the three picks fixed in the operation frame.
+   The first contact occurs at an absolute shift of
+   √(6.25 + √(0.12 / 0.0032)) − 2.5 ≈ 1.017630503 mm.
+   Zero, ±0.5 and ±1.01 mm retained the left choice. At contact,
+   ±1.02 and ±1.5 mm all six requests required new picks. Moving
+   the three picks by the same offset recovered the original volume
+   and the expected shifted centroid in each case.
+
+**Limits.** Both pads must be graphs on the same datum with
+monotone separable XY coordinates. The workbench exposes the first
+two network pads. The native example also accepts rational control
+nets. Geometry remains on the authored supports. Curved intersection
+traces have finite fitting tolerance. The selection identifies a
+region containing an interior point. It cannot yet follow a moving
+edge past that point, select a folded return or restore an arbitrary
+loop in a third-party trimmed face.
 
 ### Moving a trim through an intersection
 

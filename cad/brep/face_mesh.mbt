@@ -114,14 +114,22 @@ fn Domain::tessellate(
   // its midpoint. A missed long chord then forces the other two
   // sides of a sliver to alternate indefinitely.
   fn deviation(a : Int32, b : Int32, mid : Vec) -> Double {
-    let mut error = mid
-      .sub(points[index[a]].add(points[index[b]]).scale(0.5))
-      .length()
+    let centre = mid.sub(points[index[a]].add(points[index[b]]).scale(0.5))
+    let mut error = centre.length()
     if d.patch.surface is (Extrusion(_, _) | Spline(_)) {
+      // Across an inflection the two residuals can have opposite
+      // signs. A subchord interpolates between those residuals, so
+      // measure their spread too, even if each is small on its own.
+      let mut previous = centre
       for (x, y) in [(a, b), (b, a)] {
         let q = d.point(uv[x].scale(0.75).add(uv[y].scale(0.25)))
         let r = points[index[x]].scale(0.75).add(points[index[y]].scale(0.25))
-        error = error.max(q.sub(r).length())
+        let delta = q.sub(r)
+        error = error
+          .max(delta.length())
+          .max(delta.sub(centre).length())
+          .max(delta.sub(previous).length())
+        previous = delta
       }
     }
     error

@@ -23,6 +23,7 @@ fn combine_name(mode : Combine) -> String {
     Add => l("Union", "并集")
     Remove => l("Cut", "切除")
     Common => l("Intersect", "求交")
+    Regions(_, _) => l("Choose regions", "按区域保留")
   }
 }
 
@@ -558,6 +559,9 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
   } else {
     [Add, Remove, Common]
   }
+  if e.region_pair() || s.combine is Regions(_, _) {
+    modes.push(Regions(e.g.layers[0].id, []))
+  }
   section_choices(
     top,
     l("Result", "结果"),
@@ -565,10 +569,15 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
     match s.combine {
       Remove => 1
       Common => 2
+      Regions(_, _) => 3
       _ => 0
     },
     fn(i) {
-      e.update({ ..e.current(), combine: modes[i], })
+      if modes[i] is Regions(_, _) {
+        e.choose_regions()
+        return
+      }
+      e.update({ ..e.current(), combine: modes[i], suggestion: None, })
       e.render()
     },
   )
@@ -585,6 +594,10 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
       }
     }
     HeightGrid(h, u, w) => {
+      if s.combine is Regions(_, _) {
+        let panel = el(e.fields, "div", "", "geo-stack sheet-regions")
+        set(panel, "ariaLive", v("polite"))
+      }
       section_num(pair, l("Middle X ratio", "中间 X 比例"), u, fn(n) {
         if e.current().form is HeightGrid(z, _, y) {
           change(HeightGrid(z, n, y))
@@ -622,9 +635,21 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
       }
       e.contact_controls()
       e.edit_assistant(
-        "network",
-        l("Ask AI to edit a crossing", "让 AI 修改交点"),
-        l("Set X2 Y2 to 18 mm", "将 X2 Y2 的高度改为 18 mm"),
+        if s.combine is Regions(_, _) {
+          "regions"
+        } else {
+          "network"
+        },
+        if s.combine is Regions(_, _) {
+          l("Ask AI to edit a region or height", "让 AI 修改区域或高度")
+        } else {
+          l("Ask AI to edit a crossing", "让 AI 修改交点")
+        },
+        if s.combine is Regions(parent, _) {
+          l("Keep region 1 on g", "区域 1 保留 g") + parent.to_string()
+        } else {
+          l("Set X2 Y2 to 18 mm", "将 X2 Y2 的高度改为 18 mm")
+        },
         "/api/design/freeform",
         "moonmold.freeform-plan.v1",
         freeform_suggestion,

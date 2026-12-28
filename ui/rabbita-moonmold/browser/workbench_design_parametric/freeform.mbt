@@ -168,6 +168,29 @@ fn ShapeOp::revise_freeform(op : ShapeOp, step : Instruction) -> ShapeOp raise {
 }
 
 ///|
+fn Section::with_freeform_step(
+  s : Section,
+  step : Instruction,
+) -> Section raise {
+  if step.op == "region" {
+    guard s.form is HeightGrid(_, _, _) &&
+      s.combine is Regions(parent, picks) &&
+      step.args is [n, id] &&
+      n >= 1 &&
+      n <= picks.length().to_double() &&
+      n.floor() == n &&
+      (id == parent.to_double() || id == s.id.to_double()) else {
+      fail("Invalid freeform suggestion")
+    }
+    let next = picks.copy()
+    let index = n.to_int() - 1
+    next[index] = { ..picks[index], use_second: id == s.id.to_double(), }
+    return { ..s, combine: Regions(parent, next), }
+  }
+  { ..s, form: s.form.revise_freeform(step), }
+}
+
+///|
 fn freeform_suggestion(
   s : Section,
   request : String,
@@ -191,8 +214,7 @@ fn freeform_suggestion(
     fail("Invalid freeform suggestion")
   }
   {
-    ..s,
-    form: s.form.revise_freeform(step),
+    ..s.with_freeform_step(step),
     suggestion: Some({ request, model: "qwen3:4b-instruct", step, }),
   }
 }

@@ -5,6 +5,7 @@ async fn check_geometry(
   url : String,
   small : Bool,
 ) -> Unit {
+  check_sheet_regions(page, root, url, small)
   check_height_pick(page, root, url, small)
   check_recut(page, root, url, small, folded=true)
   check_recut(page, root, url, small)
@@ -906,6 +907,113 @@ async fn check_recut(
   assert_true(
     (scalar(get(result, "objects.0"), "volume_mm3") - expected).abs() <
     tolerance,
+  )
+}
+
+///|
+async fn check_sheet_regions(
+  page : V,
+  root : String,
+  url : String,
+  small : Bool,
+) -> Unit {
+  fn label(en : String, zh : String) {
+    if small {
+      zh
+    } else {
+      en
+    }
+  }
+  wait(() => call(page, "goto", [v(url)])) |> ignore
+  let studio = locate(page, "dialog.design:not(.ft)")
+  let edit = locate(page, "dialog.geo")
+  let input = locate(page, "#layout-file")
+  let path = root + label("/regions-pad", "/regions-pad-touch")
+  wait(() => {
+    call(input, "setInputFiles", [v("fixtures/geometry/saddle.design.json")])
+  })
+  |> ignore
+  wait(() => call(locate(studio, "[data-instance=i1]"), "click", [])) |> ignore
+  click(studio, label("Edit profile", "编辑轮廓"))
+  choose(edit, label("Result", "结果"), "3")
+  let controls = locate(edit, ".sheet-regions select")
+  ready(call(controls, "nth", [v(3)]))
+  fill(edit, "X2 Y2", "9.5")
+  ready(locate(edit, "button.primary:disabled"))
+  let retry = label("Reselect regions", "重新选择区域")
+  click(edit, retry)
+  assert_true(@host.number(wait(() => call(controls, "count", []))) == 3)
+  fill(edit, "X2 Y2", "10")
+  click(edit, retry)
+  ready(call(controls, "nth", [v(3)]))
+  let canvas = locate(edit, "canvas")
+  let bounds = wait(() => call(canvas, "boundingBox", []))
+  let w = scalar(bounds, "width")
+  let h = scalar(bounds, "height")
+  let k = ((w - 84) / 48).min((h - 84) / 30)
+  let pos = obj([("x", v(w / 2 - 12 * k)), ("y", v(h / 2 - 7.5 * k))])
+  let action = label("click", "tap")
+  wait(() => call(canvas, action, [obj([("position", pos)])])) |> ignore
+  let chosen = locate(edit, ".sheet-regions option[value='1']:checked")
+  assert_true(@host.number(wait(() => call(chosen, "count", []))) == 3)
+  wait(() => call(canvas, action, [obj([("position", pos)])])) |> ignore
+  if !small && text(global_value("process"), "env.MOONMOLD_FACE_AI") == "1" {
+    wait(() => call(locate(edit, "summary:has-text('Ask AI')"), "click", []))
+    |> ignore
+    fill(edit, "Describe one change", "Keep region 1 on g2")
+    click(edit, "Suggest edit")
+    wait(() => {
+      call(locate(edit, ".direct-note"), "waitFor", [
+        obj([("timeout", v(70000))]),
+      ])
+    })
+    |> ignore
+  } else {
+    choose(edit, label("Region 1 · 360 mm²", "区域 1 · 360 mm²"), "1")
+  }
+  assert_true(
+    string(wait(() => call(call(controls, "first", []), "inputValue", []))) ==
+    "1",
+  )
+  wait(() => call(call(controls, "first", []), "scrollIntoViewIfNeeded", []))
+  |> ignore
+  shot(page, path)
+  click(edit, label("Preview solid", "预览实体"))
+  click(studio, label("Apply revision", "应用修订"))
+  let file = path + ".design.json"
+  let saved = download(page, studio, label("Save design", "保存设计"), file)
+  assert_true(
+    text(saved, "changes.1.actions.0.layers.1.combine.0") == "Regions",
+  )
+  if !small && text(global_value("process"), "env.MOONMOLD_FACE_AI") == "1" {
+    assert_true(
+      text(saved, "changes.1.actions.0.layers.1.suggestion.step.op") == "region",
+    )
+  }
+  click(studio, label("Undo", "撤销"))
+  let redo = label("Redo", "重做")
+  ready(locate(studio, "button:has-text('" + redo + "'):enabled"))
+  click(studio, redo)
+  let redone = download(
+    page,
+    studio,
+    label("Save design", "保存设计"),
+    path + ".redo.json",
+  )
+  assert_true(text(redone, "head") == text(saved, "head"))
+  wait(() => call(page, "goto", [v(url)])) |> ignore
+  wait(() => call(input, "setInputFiles", [v(file)])) |> ignore
+  wait(() => call(locate(studio, "[data-instance=i1]"), "click", [])) |> ignore
+  click(studio, label("Model", "建模"))
+  choose(studio, label("Review file", "审查文件"), "scene-manifest.json")
+  let report = download(
+    page,
+    studio,
+    label("Download file", "下载文件"),
+    path + ".report.json",
+  )
+  assert_true(
+    (scalar(get(report, "objects.0"), "volume_mm3") - 14040).abs() < 1.0e-6,
   )
 }
 

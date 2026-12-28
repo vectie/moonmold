@@ -288,6 +288,16 @@ fn message(e : Error) -> String {
       "请将每个交点设在基准面上方，两个中间站位均须在 0 与 1 之间。"
     "Roof crosses datum" =>
       "曲面穿过基准面，请减小相邻高度差。"
+    "Sheet regions changed. Select the regions again" =>
+      "曲面区域已改变，请重新选择区域。"
+    "Select two network pads" => "请选择两个曲线网格凸台。"
+    "Sheet footprints do not overlap" =>
+      "两张曲面的投影没有重叠区域。"
+    "Unresolved sheet region interior"
+    | "Incomplete sheet partition"
+    | "Invalid sheet region" => "无法确定区域边界，请调整曲面。"
+    "Expected ordered XY grid and separable weights" =>
+      "请将网格与 X、Y 轴对齐。"
     "Invalid freeform suggestion" =>
       "建议与当前曲面操作不符，请检查序号和尺寸。"
     "Set outline offset to zero for a spline feature" =>

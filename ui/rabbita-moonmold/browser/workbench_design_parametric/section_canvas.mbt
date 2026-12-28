@@ -3,6 +3,7 @@ priv struct SectionEditor {
   draft : RepairDraft
   mut surgery : FaceView?
   mut contact : GridContact?
+  mut regions : Array[RegionMark]
   mut board : Board
   hint : V
   state : V
@@ -274,6 +275,7 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
     call_void(ctx, "setLineDash", [sequence([])])
   }
   set(ctx, "font", v("12px ui-monospace, monospace"))
+  e.paint_regions(ctx, raw)
   if !e.tracing &&
     s.form is HeightGrid(z, u, t) &&
     z.length() == 9 &&
@@ -352,6 +354,11 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
 
 ///|
 fn SectionEditor::refresh(e : SectionEditor) -> Unit {
+  e.regions = []
+  let regions = call(e.fields, "querySelector", [v(".sheet-regions")])
+  if exists(regions) {
+    call_void(regions, "replaceChildren", [])
+  }
   if e.contact is Some(scan) {
     set(scan.output, "textContent", v(""))
     e.contact = None
@@ -446,6 +453,10 @@ fn SectionEditor::refresh(e : SectionEditor) -> Unit {
       "Drag a vertex or the square guide handle. Enter exact offsets in the inspector.",
       "拖动顶点或方形导线手柄，也可在属性中输入精确偏移。",
     )
+  } else if !e.regions.is_empty() {
+    l(
+      "Tap a label to switch surfaces. Drag the centre to change height.", "点标签切换曲面，拖动中心点调节高度。",
+    )
   } else if e.current().has_regions() {
     e.board.hint()
   } else if e.current().derived() {
@@ -512,6 +523,13 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
       }
       let x = scalar(event, "offsetX")
       let y = scalar(event, "offsetY")
+      for i, mark in e.regions {
+        let p = mark.screen
+        if (p.x - x).abs() < 23 && (p.y - y).abs() < 15 {
+          e.use_region(i, !mark.second)
+          return
+        }
+      }
       let nodes = e.nodes()
       if !e.guide_path.is_empty() {
         let cursor = vec(x, y, 0)

@@ -145,6 +145,54 @@ fn Integral::triangle(
 }
 
 ///|
+// A rational rim can traverse the same planar wall at very different
+// parameter speeds. One fixed Gauss rule per knot span can give the
+// right volume but different first and second moments after a reweight.
+fn Integral::rational_strip(
+  acc : Integral,
+  surface : Surface,
+  edge : Curve,
+  start : Double,
+  width : Double,
+) -> Double raise {
+  fn sample(a : Double, w : Double) -> Array[Double] {
+    let cell : Integral = { origin: acc.origin, moments: Array::make(11, 0.0), }
+    for (x, k) in gl8 {
+      let t = a + x * w
+      cell.moments[10] += cell.strip(
+        surface,
+        edge.at(t),
+        edge.derivative(t),
+        k * w,
+      )
+    }
+    cell.moments
+  }
+  fn refine(
+    a : Double,
+    w : Double,
+    whole : Array[Double],
+    depth : Int32,
+  ) -> Double raise {
+    let half = w / 2
+    let left = sample(a, half)
+    let right = sample(a + half, half)
+    for i, y in whole {
+      if (left[i] + right[i] - y).abs() > 1.0e-9 * (1 + y.abs()) {
+        guard depth < 12 else { fail("Unresolved rational edge integration") }
+        return refine(a, half, left, depth + 1) +
+          refine(a + half, half, right, depth + 1)
+      }
+    }
+    for i in 0..<10 {
+      acc.moments[i] += left[i] + right[i]
+    }
+    left[10] + right[10]
+  }
+  refine(start, width, sample(start, width), 0)
+}
+
+///|
 fn Body::integrate(
   body : Body,
   indices : Array[Int32],
@@ -184,6 +232,10 @@ fn Body::integrate(
         let stops = c.partitions(count)
         for j in 1..<stops.length() {
           let width = stops[j] - stops[j - 1]
+          if c is Rational(_, _, _) {
+            a += acc.rational_strip(face.surface, c, stops[j - 1], width)
+            continue
+          }
           for node in gl8 {
             let t = stops[j - 1] + width * node.0
             a += acc.strip(

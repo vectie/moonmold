@@ -17,6 +17,7 @@ priv enum ShapeOp {
 ///|
 #derive(Eq, FromJson, ToJson)
 priv enum Combine {
+  Regions(Int32, Array[@brep.RegionPick])
   Modify
   New
   Add

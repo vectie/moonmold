@@ -258,6 +258,7 @@ fn SectionEditor::review_geometry(e : SectionEditor) -> Unit raise {
       }
     })
   })
+  e.review_regions()
   e.draft.downstream(e.g.id, shape)
 }
 

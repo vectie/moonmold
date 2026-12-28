@@ -2,6 +2,22 @@
 
 ## Exact geometry
 
+- In [mutual trim](../../cad/brep/sheet_regions.mbt), the centroid
+  can lie in a hole or on the next saddle. Keep an interior witness
+  with clearance. Check the order of the two heights and one-to-one
+  ownership after an edit. Changing the first network must trigger
+  that check even while the second network is off screen. Editing a
+  saved design sets `create` to false. Check the first layer's `New`
+  operation when deciding whether the pair can be selected.
+- Splitting two touching holes can put an isocurve station inside a
+  trace of the other cap. [Split both uses](../../cad/brep/roof_trim.mbt)
+  before sewing. Reproduce with the exterior on the second sheet
+  and U weights 1.5ⁱ. A single Gauss rule on a rational wall rim also
+  changed the centroid under this reweighting. Compare moments as
+  well as volume. With a small opening and weights 0.875ⁱ, opposite
+  chord deviations across an inflection can make the display mesher
+  bisect a sliver indefinitely. Check the spread of those deviations
+  and exercise a full STEP readback at the default display density.
 - A [four-way junction](../../cad/brep/saddle.mbt) can sit exactly on
   a bisection. Keep it inside one cell until all four exits are known.
   End each branch there. Two touching holes in the same face need a

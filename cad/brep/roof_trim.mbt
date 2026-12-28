@@ -133,20 +133,46 @@ fn trim_roofs(
       loops: [base.rev().map(c => c.reverse())],
     })
   }
+  sew_roof_caps(
+    patches,
+    left,
+    right,
+    a.net,
+    b.net,
+    first,
+    second,
+    op != Cut,
+    contacts,
+  )
+}
+
+///|
+fn sew_roof_caps(
+  patches : Array[Patch],
+  left : Domain,
+  right : Domain,
+  a : @nurbs.Surface,
+  b : @nurbs.Surface,
+  first : Array[Curve],
+  second : Array[Curve],
+  positive : Bool,
+  contacts : Array[RimContact],
+) -> Part raise {
   let posts = []
-  let caps = left.trimmed_caps(a.net, first, true, contacts, posts) +
-    right.trimmed_caps(b.net, second, op != Cut, contacts, posts)
+  patches.append(left.trimmed_caps(a, first, true, contacts, posts))
+  patches.append(right.trimmed_caps(b, second, positive, contacts, posts))
+  // An isocurve separating two touching holes can also cross the
+  // opposite cap. Split both uses of each affected edge at that post.
   if !posts.is_empty() {
-    for wall in patches {
-      for i, wire in wall.loops {
+    for patch in patches {
+      for i, wire in patch.loops {
         let pieces = []
         for c in wire {
           pieces.append(split_curve_at(c, posts))
         }
-        wall.loops[i] = pieces
+        patch.loops[i] = pieces
       }
     }
   }
-  patches.append(caps)
   { form: Boundary(stitch(patches)), }
 }

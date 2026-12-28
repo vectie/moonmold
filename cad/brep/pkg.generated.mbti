@@ -31,6 +31,8 @@ pub fn sew(Array[InputFace]) -> Part raise
 
 pub fn sheet_intersection(@nurbs.Surface, @nurbs.Surface) -> SheetIntersection raise
 
+pub fn sheet_regions(@nurbs.Surface, @nurbs.Surface, picks? : Array[RegionPick]) -> Array[SheetRegion] raise
+
 pub fn sheet_section(@nurbs.Surface, Double) -> (Double, @nurbs.Curve) raise
 
 pub fn sheet_solid(String, Array[(@nurbs.Surface, @nurbs.Surface)]) -> Part raise
@@ -254,6 +256,7 @@ pub fn Part::body(Self) -> Body raise
 pub fn Part::combine(Self, Self, Boolean) -> Self raise
 pub fn Part::edit(Self, String, Reference, Edit) -> Self raise
 pub fn Part::finish(Self, String, Reference, Finish) -> Self raise
+pub fn Part::mutual_trim(Self, Self, Array[RegionPick]) -> Self raise
 pub fn Part::scope(Self, String) -> Self
 pub fn Part::split(Self, Self) -> (Self, Self) raise
 pub fn Part::transform(Self, @solid.Frame) -> Self raise
@@ -275,6 +278,14 @@ pub struct Reference {
   witness : Witness?
 }
 pub fn Reference::plain(Self) -> Self
+
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub(all) struct RegionPick {
+  x : Double
+  y : Double
+  first_above : Bool
+  use_second : Bool
+}
 
 #derive(Eq, Hash, @json.FromJson, @json.ToJson)
 pub(all) enum Role {
@@ -324,6 +335,14 @@ pub struct SheetIntersection {
   boundary_points : Array[@solid.Vec]
 }
 pub fn SheetIntersection::junctions(Self) -> Array[@solid.Vec]
+
+pub struct SheetRegion {
+  pick : RegionPick
+  first : Array[Array[Curve]]
+  second : Array[Array[Curve]]
+  projected_area_mm2 : Double
+  projected_centroid : @solid.Vec
+}
 
 #derive(@json.ToJson)
 pub struct SheetTouch {

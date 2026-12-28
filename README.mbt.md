@@ -56,6 +56,14 @@ profile and choose **Inspect surface contact**. Change X2 Y2 from
 the four-way junction at (24, 15, 10). See the
 [solid and exchange checks](docs/project/FREEFORM_TO_DELIVERY.md#four-branches-at-a-saddle).
 
+With g2 selected, set **Result** to **Choose regions**. Tap the label
+in the upper left or choose **g2 · upper** for Region 1. The four
+regions each project to 360 mm². Switching just this one raises the
+volume from 13,680 to 14,040 mm³. Preview, apply and reopen the design.
+Changing X2 Y2 to 9.5 mm merges two regions. **Reselect regions**
+starts a new selection on the lower surface in each of the three
+regions. [See how the choices survive edits](docs/project/FREEFORM_TO_DELIVERY.md#selecting-regions-on-two-sheets).
+
 Open the [folded lens](fixtures/geometry/fold.design.json). The inclined
 bore in g2 touches both branches where the two cubic lofts meet. Edit
 **g2 · Extrude** → **Workplane** and try **Move X** at −8.988 or

@@ -66,6 +66,10 @@ fn Section::freeze(s : Section) -> Section {
   }
   {
     ..s,
+    combine: match s.combine {
+      Regions(id, picks) => Regions(id, picks.copy())
+      mode => mode
+    },
     nodes: s.nodes.copy(),
     system: s.system.map(sys => sys.copy()),
     drawing: s.drawing.map(d => d.copy()),
@@ -221,7 +225,7 @@ fn compile_geometry(
         guard note.model == "qwen3:4b-instruct" &&
           !face_request(note.request).is_empty() &&
           note.request.length() <= 1500 &&
-          s.form.revise_freeform(note.step) == s.form else {
+          s.with_freeform_step(note.step) == s else {
           fail("Invalid freeform suggestion")
         }
       }
@@ -280,6 +284,17 @@ fn compile_geometry(
         (Some(a), Add) => ["Join", [a, tool]]
         (Some(a), Remove) => ["Cut", a, [tool]]
         (Some(a), Common) => ["Common", a, tool]
+        (Some(a), Regions(parent, picks)) => {
+          guard next.length() == 1 &&
+            g.layers[0].combine is New &&
+            next.get(parent) is Some(start) &&
+            start.source.form is HeightGrid(_, _, _) &&
+            s.form is HeightGrid(_, _, _) &&
+            !picks.is_empty() else {
+            fail("Select two network pads")
+          }
+          ["MutualTrim", a, tool, Json(picks)]
+        }
         _ => fail("Create one body before combining sections")
       },
     )

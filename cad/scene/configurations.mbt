@@ -116,6 +116,7 @@ fn Form::configured(form : Form, changes : Array[Override]) -> Form raise {
       Move(x, c) => Move(x, visit(c))
       Cut(c, tools) => Cut(visit(c), tools.map(visit))
       Common(a, b) => Common(visit(a), visit(b))
+      MutualTrim(a, b, picks) => MutualTrim(visit(a), visit(b), picks)
       Join(items) => Join(items.map(visit))
       other => other
     }
