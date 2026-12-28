@@ -2,6 +2,15 @@
 
 ## Exact geometry
 
+- A [linked transition](FREEFORM_TO_DELIVERY.md#following-a-cut-on-a-solid)
+  can be the only relation in an assembly. Check both ends before
+  skipping regeneration on a design with no mates. Use relative pose
+  and the current producer shape for invalidation. A sheet rim ordinal
+  may resolve after a split but point at a different segment. Compare
+  wire size and require an explicit pick even if the key looks unchanged.
+  When both ends use one face, their projected edges tie at every
+  pointer position. Prioritize the active end and test a real tap.
+
 - [Trim blends](FREEFORM_TO_DELIVERY.md#blend-independent-trim-edges)
   use the verified loop order. Reversing the interval changes traversal.
   Keep the transverse derivative on the same material side. Along a

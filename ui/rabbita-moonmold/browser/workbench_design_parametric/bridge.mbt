@@ -663,8 +663,28 @@ fn mount(
   submit : V,
   hit : V,
   state : V,
+  next : V,
 ) -> Unit {
   mount_geometry(rail, def, id, allowed, submit, hit, state)
+  if exists(def) && exists(next) {
+    button(rail, l("New profile part", "新建轮廓零件"), fn() {
+      if truthy(invoke(allowed, [])) {
+        section_editor(
+          {
+            kind: "geometry",
+            id: string(next),
+            create: true,
+            next: 2,
+            layers: [new_section(1, New)],
+          },
+          undef(),
+          submit,
+          state,
+        )
+      }
+    })
+    |> ignore
+  }
   if !exists(def) {
     let plan = button(rail, l("AI design", "AI 设计"), fn() {
       if truthy(invoke(allowed, [])) {

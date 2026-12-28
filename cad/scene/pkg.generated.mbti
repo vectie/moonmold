@@ -4,6 +4,7 @@ package "vectie/moonmold/cad/scene"
 import {
   "moonbitlang/core/json",
   "vectie/moonmold/cad/brep",
+  "vectie/moonmold/cad/solid",
 }
 
 // Values
@@ -52,6 +53,8 @@ pub fn plan_factory(String) -> (@json.Json, @json.Json, Array[(String, String)])
 pub fn recover_sheet(String, String, String?) -> @json.Json raise
 
 pub fn step_text(String) -> String raise
+
+pub fn trim_source(@json.Json, @brep.Reference, @solid.Frame) -> (@brep.Body, @brep.TrimSource) raise
 
 // Errors
 

@@ -3,6 +3,7 @@
 // pair follows the current sketch rectangle and remains editable.
 #derive(Eq, FromJson, ToJson)
 priv struct BridgeEnd {
+  live : LiveTrim?
   parent : @brep.Sheet?
   shift : V3
   crown : Double
@@ -21,6 +22,7 @@ priv struct TransitionSpec {
 ///|
 fn BridgeEnd::initial(end : Bool) -> BridgeEnd {
   {
+    live: None,
     parent: None,
     shift: vec(0, 0, if end { 8 } else { 2 }),
     crown: if end {
@@ -93,6 +95,9 @@ fn BridgeEnd::sheet(
   end : Bool,
   trims : Array[(String, Trim)],
 ) -> @brep.Sheet raise {
+  guard p.live is None else {
+    fail("Resolve the live trim before constructing the transition")
+  }
   guard p.shift.valid() else { fail("Check parent placement") }
   if p.parent is Some(s) {
     return if p.shift == vec(0, 0, 0) {
@@ -177,9 +182,9 @@ fn TransitionSpec::revise(
       b >= 0 &&
       b <= 100 &&
       a != b => { ..p, join: { ..p.join, from_t: a / 100, to_t: b / 100, }, }
-    ("trim_bow", [_, v]) if p.parent is None && v.abs() <= 45 =>
+    ("trim_bow", [_, v]) if p.live is None && p.parent is None && v.abs() <= 45 =>
       { ..p, bow: v / 100, }
-    ("sheet_rise", [_, v]) if v.abs() <= 10000 =>
+    ("sheet_rise", [_, v]) if p.live is None && v.abs() <= 10000 =>
       { ..p, shift: { ..p.shift, z: v, }, }
     _ => fail("Invalid transition suggestion")
   }

@@ -125,6 +125,15 @@ fn Geometry::consumers(
   let out = []
   for s in g.layers {
     if (g.id == id && uses_key(s.anchor, id, tag)) ||
+      s.form
+      .trim_links()
+      .any(link => {
+        Support::{ reference: link.face, role: Swept, }.uses(id, tag) ||
+        (
+          link.edge is Some(edge) &&
+          Support::{ reference: edge, role: Tangent, }.uses(id, tag)
+        )
+      }) ||
       (g.id == id && s.reuse is Some(r) && tag == "g" + r.sketch.to_string()) ||
       (
         g.id == id &&

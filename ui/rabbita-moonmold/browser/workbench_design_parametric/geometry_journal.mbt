@@ -129,7 +129,14 @@ fn has_associations(state : V) -> Bool {
   for def in @host.entries(get(state, "request.parts")) {
     if exists(prop(def, "geometry")) {
       for s in @host.entries(get(def, "geometry.layers")) {
-        if exists(prop(s, "links")) {
+        if exists(prop(s, "links")) ||
+          (
+            text(s, "form.0") == "Transition" &&
+            (
+              exists(get(s, "form.1.first.live")) ||
+              exists(get(s, "form.1.last.live"))
+            )
+          ) {
           return true
         }
       }

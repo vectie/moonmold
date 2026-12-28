@@ -6,8 +6,13 @@ fn SectionEditor::paint_transition(
   ctx : V,
   w : Double,
   h : Double,
-  s : TransitionSpec,
+  author : TransitionSpec,
 ) -> Unit {
+  let s = {
+    ..author,
+    first: e.display_port(author.first),
+    last: e.display_port(author.last),
+  }
   e.view = vec(0, 0, 0)
   e.bridge_edges = []
   let report = call(e.fields, "querySelector", [v(".bridge-result")])
@@ -124,6 +129,9 @@ fn SectionEditor::paint_transition(
     set(ctx, "strokeStyle", v(color))
     call_void(ctx, "stroke", [])
   }
+  let shared = author.first.live is Some(a) &&
+    author.last.live is Some(b) &&
+    a.face == b.face
   for end in [false, true] {
     call_void(ctx, "beginPath", [])
     let mut first : V3? = None
@@ -144,6 +152,9 @@ fn SectionEditor::paint_transition(
       e.bridge_edges.push((end, name, k, ps))
     }
     let on = end == e.bridge_end
+    if shared && !on {
+      continue
+    }
     set(ctx, "fillStyle", v(if on { "#244457" } else { "#192f40" }))
     call_void(ctx, "fill", [v("evenodd")])
     stroke(if on { "#95c6df" } else { "#6991a8" }, 1.5)
@@ -151,7 +162,7 @@ fn SectionEditor::paint_transition(
       set(ctx, "font", v("bold 14px system-ui"))
       set(ctx, "fillStyle", v("#c5e4ef"))
       call_void(ctx, "fillText", [
-        v(if end { "2" } else { "1" }),
+        v(if shared { "1 · 2" } else if end { "2" } else { "1" }),
         v(p.x),
         v(p.y + 18),
       ])
@@ -217,7 +228,9 @@ fn SectionEditor::pick_trim(e : SectionEditor, x : Double, y : Double) -> Unit {
       let r = cursor.minus(a)
       let t = ((r.x * d.x + r.y * d.y) / len).max(0).min(1)
       let distance = r.minus(d.times(t)).norm()
-      if distance < nearest {
+      // A shared face presents the same projected edge to both ends.
+      if distance < nearest ||
+        (distance == nearest && hit is Some(_) && end == e.bridge_end) {
         nearest = distance
         hit = Some((end, name, k))
       }

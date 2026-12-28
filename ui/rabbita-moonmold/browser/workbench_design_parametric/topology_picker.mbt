@@ -29,6 +29,7 @@ fn pick_support(
   consumers~ : (String) -> Array[String] = _ => [],
   full~ : Bool = false,
   faces_only~ : Bool = false,
+  trim_face~ : Bool = false,
   edges_only~ : Bool = false,
 ) -> Unit {
   let dlg = el(
@@ -268,7 +269,13 @@ fn pick_support(
         set(edit, "className", v("direct-start"))
       }
       producers()
-      if faces_only &&
+      if trim_face && !(body.faces[i].surface is (Plane(_, _) | Spline(_))) {
+        set(
+          status,
+          "textContent",
+          v(l("Choose a plane or spline face", "请选择平面或样条面")),
+        )
+      } else if faces_only &&
         !(d.role is (Planar | Cylindrical)) &&
         adjacent.is_empty() {
         set(
@@ -322,7 +329,8 @@ fn pick_support(
     (Vertex, l("Vertex", "顶点")),
   ]
   for (k, label) in kinds {
-    if (faces_only && !(k is Face)) || (edges_only && !(k is Edge)) {
+    if ((faces_only || trim_face) && !(k is Face)) ||
+      (edges_only && !(k is Edge)) {
       continue
     }
     let b = button(bar, label, fn() { mode(k, -1) })

@@ -87,6 +87,12 @@ fn Links::references(r : Links) -> Array[Support] {
 fn Geometry::dependencies(g : Geometry) -> Array[String] {
   let ids = []
   for layer in g.layers {
+    for link in layer.form.trim_links() {
+      let id = link.face.occurrence
+      if !ids.contains(id) {
+        ids.push(id)
+      }
+    }
     if layer.links is Some(r) {
       for a in r.references() {
         let id = a.reference.occurrence

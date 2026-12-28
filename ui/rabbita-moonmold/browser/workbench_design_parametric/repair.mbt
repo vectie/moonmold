@@ -110,6 +110,7 @@ fn RepairDraft::inspect(
   d : RepairDraft,
   pick : RepairPick,
   prefix~ : Int32 = 0,
+  trim? : LiveTrim,
 ) -> Unit raise {
   let k = pick.key
   // A drag can revisit the same support many times. All consumers
@@ -126,6 +127,9 @@ fn RepairDraft::inspect(
   }
   let result = try {
     let binding = b.binding(k.occurrence, k)
+    if trim is Some(link) && link.wire_size(b, k) != link.edge_count {
+      fail("The boundary changed")
+    }
     if pick.role is Some(role) &&
       (match k.witness {
         Some(w) => w.role
@@ -160,6 +164,53 @@ fn RepairDraft::layer(
   source : (String) -> Json?,
   external~ : Bool = false,
 ) -> Unit raise {
+  if s.form is Transition(spec) {
+    for end in [false, true] {
+      let p = spec.port(end)
+      guard p.live is Some(link) && source(link.face.occurrence) is Some(shape) else {
+        continue
+      }
+      for key in [Some(link.face), link.edge] {
+        guard key is Some(k) else { continue }
+        let edge = k.kind is Edge
+        let pick = RepairPick::{
+          who: g.id +
+          " · g" +
+          s.id.to_string() +
+          l(" · End ", " · 端 ") +
+          (if end { "2" } else { "1" }),
+          key: k,
+          role: None,
+          shape,
+          recovered: false,
+          replace: fn(next) raise {
+            let selected = if edge {
+              let b = d.bodies[(k.occurrence, 0)].1
+              { ..link, edge: Some(next), edge_count: link.wire_size(b, next), }
+            } else {
+              { ..link, face: next, }
+            }
+            let i = g.layers.search_by(layer => layer.id == s.id).unwrap()
+            g.layers[i] = {
+              ..s,
+              form: Transition(
+                spec.replace(end, { ..p, live: Some(selected), }),
+              ),
+              suggestion: None,
+            }
+            if external {
+              d.changed.push("g:" + g.id)
+            }
+          },
+        }
+        if edge {
+          d.inspect(pick, trim=link)
+        } else {
+          d.inspect(pick)
+        }
+      }
+    }
+  }
   if !s.anchor.has_prefix("topo:") && s.links is None {
     return
   }
@@ -340,7 +391,7 @@ fn SectionEditor::repair_notice(e : SectionEditor) -> Unit {
             )
             return
           }
-          if a.reference != issue.key {
+          if a.reference != issue.key || !issue.recovered {
             (issue.replace)(a.reference) catch {
               err => {
                 set(e.status, "textContent", v(message(err)))

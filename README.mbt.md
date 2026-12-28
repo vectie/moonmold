@@ -29,6 +29,13 @@ to move a closed trim. The [two-surface example](fixtures/kernel/trimmed-pair.sc
 uses different UV coordinates for the same edge. See the
 [intersection and STEP checks](docs/project/FREEFORM_TRIMMING.md).
 
+Open the [linked insert](fixtures/geometry/linked-insert.design.json).
+Select the first part and choose **Model → Edit profile → Edit L1**.
+Set both **L1 P1 X %** and **L1 P4 X %** to 12. Preview and apply.
+The second part follows the widened opening. Try **Restore L1** to
+see which reference needs repair, then **Trim again L1** to recover.
+See [how the two parts rebuild](docs/project/FREEFORM_TO_DELIVERY.md#following-a-cut-on-a-solid).
+
 Open the [trim blend](fixtures/geometry/transition.design.json) and
 select **Edit profile**. Tap the seam on sheet 2. Change **Trim bow %**
 from −12 to −8 and check the gap, angle and curvature at both ends.

@@ -2402,6 +2402,7 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
             feature_preview,
             undef(),
             state,
+            id,
           ])
           |> ignore
         } else if same(prop(state, "type"), v("scene")) {
@@ -2437,6 +2438,7 @@ fn open_studio(arg_0 : V, initial_tool : V) -> V {
               undef()
             }),
             state,
+            invoke(prop(prop(api_bindings, "dependency_1"), "nextId"), [state]),
           ])
           |> ignore
         }

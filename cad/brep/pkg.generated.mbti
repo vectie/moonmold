@@ -79,6 +79,7 @@ pub fn Body::solids(Self) -> Array[Array[Int32]] raise
 pub fn Body::transform(Self, @solid.Frame) -> Self raise
 pub fn Body::trim_material(Self, Self, Array[MaterialChoice]) -> Self raise
 pub fn Body::trim_sample(Self, Int32, Double) -> TrimSample raise
+pub fn Body::trim_source(Self, String, Reference, hint? : Sheet, place? : @solid.Frame) -> TrimSource raise
 pub fn Body::validate(Self) -> Unit raise
 
 #derive(Eq)
@@ -475,6 +476,13 @@ pub struct TrimSample {
   uv : Array[@solid.Vec]
   residual_mm : Double
 }
+
+pub struct TrimSource {
+  sheet : Sheet
+  loops : Array[SheetLoop]
+  slots : Array[Array[Int32]]
+}
+pub fn TrimSource::select(Self, Int32) -> (String, Int32) raise
 
 #derive(@json.ToJson)
 pub struct Use {

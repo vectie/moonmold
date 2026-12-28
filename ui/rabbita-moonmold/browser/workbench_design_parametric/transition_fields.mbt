@@ -30,7 +30,12 @@ fn SectionEditor::save_sheet(e : SectionEditor, p : V) -> Unit {
   button(p, l("Save open sheet", "保存开放曲面"), fn() {
     try {
       let s = e.current()
-      guard s.form.freeform(e.bridge_trims()) is SheetSkin(sheet, _, _) else {
+      let form = if s.form.trim_links().is_empty() {
+        s.form
+      } else {
+        e.compiler.resolve_trims(s.form, e.transition_frame())
+      }
+      guard form.freeform(e.bridge_trims()) is SheetSkin(sheet, _, _) else {
         fail("Select an open sheet")
       }
       dom("download", [
@@ -119,7 +124,12 @@ fn SectionEditor::parent_file(e : SectionEditor, body : V, end : Bool) -> Unit {
         e.edit_transition(
           spec => {
             let p = spec.port(end)
-            spec.replace(end, { ..p, parent: Some(s), shift: vec(0, 0, 0), })
+            spec.replace(end, {
+              ..p,
+              live: None,
+              parent: Some(s),
+              shift: vec(0, 0, 0),
+            })
           },
           render=true,
         )
@@ -137,6 +147,20 @@ fn SectionEditor::select_trim(
   edge : Int32,
 ) -> Unit {
   e.bridge_end = end
+  if e.current().form is Transition(current) &&
+    current.port(end).live is Some(link) {
+    try {
+      let hit = e.compiler.trim_face(link.face, e.transition_frame())
+      let key = hit.edge_key(link.face, name, edge)
+      e.edit_transition(
+        spec => spec.replace(end, { ..spec.port(end), live: Some(key), }),
+        render=true,
+      )
+    } catch {
+      err => set(e.status, "textContent", v(message(err)))
+    }
+    return
+  }
   e.edit_transition(
     spec => {
       let p = spec.port(end)
@@ -153,7 +177,8 @@ fn SectionEditor::transition_fields(
 ) -> Unit {
   let end = e.bridge_end
   let p = s.port(end)
-  let j = p.join
+  let displayed = e.display_port(p)
+  let j = displayed.join
   fn edit(f : (BridgeEnd) -> BridgeEnd) {
     e.edit_transition(spec => spec.replace(end, f(spec.port(end))))
   }
@@ -196,7 +221,16 @@ fn SectionEditor::transition_fields(
     e.edit_transition(a => { ..a, thickness: d, })
   })
   let edge_list : Array[(String, Int32)] = []
-  if p.parent is Some(sheet) {
+  if p.live is Some(link) {
+    el(
+      e.fields,
+      "small",
+      link.face.occurrence + " · " + owner_label(link.face),
+      "bridge-live",
+    )
+    |> ignore
+  }
+  if displayed.parent is Some(sheet) {
     try {
       for w in sheet.face().loops {
         for i in 0..<w.edges.length() {
@@ -206,7 +240,7 @@ fn SectionEditor::transition_fields(
     } catch {
       _ => ()
     }
-  } else {
+  } else if p.live is None {
     for i in 0..<4 {
       edge_list.push(("rim", i))
     }
@@ -277,7 +311,7 @@ fn SectionEditor::transition_fields(
     e.render()
   })
   |> ignore
-  if p.parent is None {
+  if p.live is None && p.parent is None {
     let grid = el(e.fields, "div", "", "ft-pair")
     section_num(grid, l("Trim bow %", "裁剪弯度 %"), p.bow * 100, fn(n) {
       edit(a => { ..a, bow: n / 100, })
@@ -286,12 +320,15 @@ fn SectionEditor::transition_fields(
       edit(a => { ..a, crown: n, })
     })
   }
-  vector_inputs(e.fields, l("Move ", "平移 "), p.shift, fn(delta) {
-    edit(a => { ..a, shift: delta, })
-  })
+  if p.live is None {
+    vector_inputs(e.fields, l("Move ", "平移 "), p.shift, fn(delta) {
+      edit(a => { ..a, shift: delta, })
+    })
+  }
   let box = el(e.fields, "details", "", "geo-datum")
   el(box, "summary", l("Source sheets", "来源曲面"), "") |> ignore
   let body = el(box, "div", "", "geo-stack")
+  e.live_parent(body, end, p)
   el(
     body,
     "small",
@@ -306,7 +343,8 @@ fn SectionEditor::transition_fields(
   button(body, l("Save selected parent", "保存选中父曲面"), fn() {
     try {
       guard e.current().form is Transition(cur) else { return }
-      let sheet = cur.port(end).sheet(end, e.bridge_trims())
+      let pick = cur.port(end)
+      let sheet = e.display_port(pick).sheet(end, e.bridge_trims())
       ignore(sheet.face())
       dom("download", [
         v(if end { "finish.sheet.json" } else { "start.sheet.json" }),
@@ -318,7 +356,7 @@ fn SectionEditor::transition_fields(
     }
   })
   |> ignore
-  if p.parent is Some(_) {
+  if p.parent is Some(_) || p.live is Some(_) {
     button(body, l("Use sketch patch", "改用草图曲面"), fn() {
       edit(_ => BridgeEnd::initial(end))
       e.render()
@@ -334,4 +372,93 @@ fn SectionEditor::transition_fields(
     "moonmold.freeform-plan.v1",
     freeform_suggestion,
   )
+}
+
+///|
+fn SectionEditor::live_parent(
+  e : SectionEditor,
+  body : V,
+  end : Bool,
+  p : BridgeEnd,
+) -> Unit {
+  let ids = e.compiler.peers.keys().to_array()
+  ids.sort()
+  if ids.is_empty() {
+    return
+  }
+  let selected = if p.live is Some(link) {
+    link.face.occurrence
+  } else {
+    ids[0]
+  }
+  let source = choice(
+    body,
+    l("Source part", "来源零件"),
+    ids.map(id => (id, id)),
+    selected,
+  )
+  button(body, l("Link a face", "关联零件面"), fn() {
+    let id = value(source)
+    guard e.compiler.peers.get(id) is Some(peer) else { return }
+    pick_support(
+      id,
+      () => peer.shape,
+      "",
+      fn(key) {
+        try {
+          let face = support(key).reference
+          ignore(e.compiler.trim_face(face, e.transition_frame()))
+          e.edit_transition(
+            spec => {
+              let parent = spec.port(end)
+              spec.replace(end, {
+                ..parent,
+                parent: None,
+                shift: vec(0, 0, 0),
+                join: { ..parent.join, loop_name: "", edge: -1, },
+                live: Some({ face, edge: None, edge_count: 0, }),
+              })
+            },
+            render=true,
+          )
+          set(e.fields, "scrollTop", v(0))
+        } catch {
+          _ =>
+            set(
+              e.status,
+              "textContent",
+              v(
+                l(
+                  "Choose an intact planar face or a spline face with known trims.",
+                  "请选择完整的平面或具有已知裁剪边的样条面。",
+                ),
+              ),
+            )
+        }
+      },
+      trim_face=true,
+    )
+  })
+  |> ignore
+  el(
+    body,
+    "small",
+    l(
+      "Choose a face, then tap its edge. The blend follows changes to the part.",
+      "选择零件面，再点选其边。过渡面会跟随零件更新。",
+    ),
+    "",
+  )
+  |> ignore
+  if p.live is Some(_) {
+    button(body, l("Keep a local copy", "转为本地副本"), fn() {
+      try {
+        let copy = e.compiler.resolve_port(p, e.transition_frame())
+        e.edit_transition(spec => spec.replace(end, copy), render=true)
+      } catch {
+        err => set(e.status, "textContent", v(message(err)))
+      }
+    })
+    |> ignore
+  }
 }

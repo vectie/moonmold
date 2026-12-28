@@ -48,7 +48,7 @@ observations refer to the paths exercised in this repository.
 | Task | SolidCraft.mbt | MoonMold | Consequence |
 | --- | --- | --- | --- |
 | Change only the middle contour | Surface Loft can use lines from separate sketches. The page omits rails and centrelines. | Guided loft accepts independent outlines or previous sketch references, seam choices and draggable guide points. Path loft carries these sections around a spline with twist. | Allow independently oriented planes and references to neighbouring edges. |
-| Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#L474) is available on the page. | Pick independent open sheets, including curved trim segments. Edit either G0/G1/G2 condition manually or by AI. Inspect gap, angle and curvature. | Follow a cut on a solid through revision and solve the shared corners. |
+| Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#L474) is available on the page. | Pick trims on independent open sheets or [link to solid faces](#following-a-cut-on-a-solid). Edit either G0/G1/G2 condition manually or by AI. Inspect gap, angle and curvature. | Preserve edge identity through repartition and solve shared corners. |
 | Change a crossing height | Surface from Net is marked engine-only. | Drag the centre crossing or revise any of nine heights numerically. Inspect points and curves of contact with another network before trimming. | Preserve direct editing as the network grows. Show which contacts survive a trim. |
 | Restore one opening on a trimmed sheet | [Untrim](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/surfaces/untrim.mbt#L24-L36) can choose holes separately from the outer boundary. | [Named loops](#restoring-a-single-sheet-loop) survive height and thickness changes. A [wrapped sleeve](#moving-an-opening-across-a-periodic-seam) keeps one loop through the seam. A matching STEP copy can identify its faces. | Reconstruct an editable opening on imported sheets without the original recipe. |
 | Move a cut through a curved face | Trim accepts a plane, face, sheet, sketch lines or a second sheet for mutual trimming. The page lists restrictions on angled lines, line subsets and keeping several pieces. | [Boundary choices](#following-a-moving-boundary) track a moving lobe. [Selective cuts](#selecting-material-on-a-folded-wall) distinguish two returns of one wall. The panel editor keeps active openings attached when changing a height. | Share a boundary between two independently editable sheets and rebuild both sides after moving the intersection. |
@@ -90,7 +90,7 @@ Three other differences guide the ordering.
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
 | 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations. [Periodic sheets](#moving-an-opening-across-a-periodic-seam) retain named openings through [changes of parameter speed](#recovering-an-opening-after-a-face-split) and [different trimmed partitions](#changing-the-partition-on-both-sides). | Match independently authored sheets where the supports extend by different amounts outside the same trim. Distinguish a changed hole from a changed chart. Refuse ambiguous ownership. |
-| 2 | Keep design intent editable. Linked profiles follow a path. Both ends of a [transition between open sheets](#blend-independent-trim-edges) retain G2 when one trim moves. | Attach the transition to a live cut on a housing. Revise the parent solid, then verify the corresponding edge and both joins. |
+| 2 | Keep design intent editable. Linked profiles follow a path. Both ends of a [transition between open sheets](#blend-independent-trim-edges) retain G2 when one trim moves. A [linked solid](#following-a-cut-on-a-solid) follows an opening through save, revision, exchange and drawing updates. | Recover a contiguous interval across split edges. Distinguish a reordered loop from an edit to the same segment. Ask for a pick on ambiguity. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
 | 5 | Deliver a revision without manual transcription. Tables, travel reports, flat patterns and dimensioned drawing packages run natively. | Share selected configurations with the workbench and assembly. Add corner treatments, fit and thread tables, and editable drawing annotations with non-ASCII text. |
@@ -952,8 +952,84 @@ below 4.2 × 10⁻¹⁵ mm⁻¹. Open CASCADE accepted all 56 solids.
 All AP214 rewrites reopened with zero boundary, nonmanifold and
 misoriented edges. The largest volume difference across readers was
 below 6.5 × 10⁻⁸ mm³. These cases cover embedded open sheets.
-Live solid references, retargeting after an edge split or reorder,
-and coupled corner conditions remain open.
+Live solid references have a separate test below.
+
+### Following a cut on a solid
+
+The [linked insert](../../fixtures/geometry/linked-insert.design.json)
+uses two sides of one opening in a crowned panel. Change the opening
+once. The panel loses material and the separate insert gains material.
+The user owns two edge selections and the join conditions. The
+compiler owns the surface copies used to construct the insert.
+
+#### Phase plan and acceptance
+
+| Phase | Implementation | Check |
+| --- | --- | --- |
+| 1. Select | Resolve a face and an incident edge on the evaluated body. Use one UV interval per oriented edge. | Tilt a 40 × 30 plate drilled at radius 4. Its face area stays 1200 − 16π mm². Check the conics in the original frame. |
+| 2. Construct | Retain the live references on either end of a transition. Lower to the existing `BlendTrims` and `SheetSkin` operations in the target frame. | Move a rational boundary, reverse thickness and change the refinement. Check 13 points on the seam against the source edge and check the G2 joins. |
+| 3. Revise | Resolve parent occurrences before their consumers, including assemblies without mates. Invalidate on a shape or relative placement change. | Compare cached and fresh builds. Reverse part order, rotate both frames independently and reject a dependency cycle. |
+| 4. Repair | Confirm incidence and the size of the selected wire. Report a lost edge and allow an explicit replacement for each end. | Restore the opening, then cut it again. Split a segment while keeping both old names. Require both picks again, including a deliberate pick of the same key. |
+| 5. Deliver | Save the design, replay it, export both solids, reopen STEP and regenerate sections, details and quantities. | Compare revisions A and B below. Request a missing detail in C and verify that no package is issued. |
+
+In a new design, make a **Trimmed sheet** with one outline, preview
+and apply. Choose **New profile part → Blend trim edges**. For each
+end set **Tangent scale** to 0.08. Under **Source sheets**, choose
+the source part and **Link a face**. Select `g1/source` and confirm
+**Use datum**. Tap the appropriate edge or use **Trim edge**. Select
+the first and third edges of L1 in opposite directions. When both
+ends use the same face, choose the active end under **Parent** before
+tapping. **Keep a local copy** freezes just that end in the current
+frame. A linked end takes its placement from the source.
+
+On the saved example select part one and open **Edit profile → Edit L1**.
+Set P1 X and P4 X from 18% to 12%. Preview and apply the revision.
+The desktop and touch tests compare the native scene with a fresh
+replay both before and after the change. The insert has its own 1 mm
+normal thickness. Its two G2 joins do not imply a sealed opening,
+collision clearance or a manufacturing fit.
+
+| Revision | Panel mm³ | Insert mm³ | Detail on insert |
+| --- | ---: | ---: | --- |
+| A | 1680.227427 | 61.527478 | `g1/rim/1` |
+| B | 1656.958102 | 80.883318 | `g1/rim/1` |
+| C | — | — | `g1/rim/99` missing |
+
+The two STEP assemblies reopened with no open, nonmanifold or
+misoriented edges. Each volume agreed within 10⁻⁹ mm³ on native
+readback. Open CASCADE also accepted each panel, insert and assembly
+separately. Its largest difference was below 8 × 10⁻⁸ mm³, using the
+sum of component volumes for each assembly. Both rewritten assemblies
+retained two closed solids. The two three-page review PDFs passed
+structural checks, all six SVGs parsed and ezdxf reported no errors
+in the six DXFs.
+
+The independent single-body
+test used the initial insert and 27 planar controls. For each pair
+of endpoint orders from G0 to G2, set the left boundary to
+u = 0.18, 0.12 or 0.24 and the right to u = 0.38. The plane maps
+(u,v) to (48u, 30v, 36u). Over 0.25 ≤ v ≤ 0.75 the expected area is
+900(0.38 − u) mm², with u the left boundary. Multiply by 1, 1 or
+0.8 mm respectively for volume, using inward thickness in the last
+case. Maximum area and volume errors were below 2.2 × 10⁻¹² mm²
+and 4 × 10⁻¹³ mm³. Open CASCADE accepted all 28. Its rewrites
+reopened as closed bodies. Maximum volume difference across readers
+was below 6 × 10⁻¹⁰ mm³. Across these cases and revision B, the
+sampled gap was below 1.4 × 10⁻¹⁴ mm, requested angle error below
+6.7 × 10⁻¹³ degrees and requested curvature error below
+1.7 × 10⁻¹³ mm⁻¹.
+
+#### Reference limits
+
+Planar faces use a square chart around the poles. Conic intervals
+use rational parameters. A single closed edge that would need new
+physical edges requires a split first. A spline face can supply a
+rectangular tensor patch or use retained p-curves that reproduce
+every oriented wire on the current support. Candidate recipes alone
+never authorize an edge. Moving sibling loops is covered. Renumbering
+segments within a wire of unchanged size can still reuse an ordinal.
+Automatic interval transfer across a split, arbitrary imported
+p-curves, joint corner solving and whole-part clearance remain open.
 
 ### Blend two separated rational sheets and add thickness
 

@@ -21,6 +21,7 @@ priv struct SectionValue {
 
 ///|
 priv struct SectionCompiler {
+  trim_faces : Map[@brep.Reference, LiveFace]
   materials : Map[Int32, MaterialReview]
   sketches : Map[Int32, SketchView]
   peers : Map[String, Peer]
@@ -37,6 +38,7 @@ fn SectionCompiler::new(
 ) -> SectionCompiler {
   {
     peers,
+    trim_faces: Map([]),
     sketches: Map([]),
     materials: Map([]),
     values: Map([]),
@@ -100,17 +102,26 @@ fn SectionCompiler::query(
   frame : Pose,
   earlier : Map[Int32, SectionValue],
 ) -> SectionValue raise {
-  let changed = s.form.loft_data() is Some((rows, _)) &&
-    rows.any(r => {
-      if r.sketch is Some(id) {
-        guard earlier.get(id) is Some(a) && self.values.get(id) is Some(b) else {
-          return true
+  let inputs = s.form
+    .trim_links()
+    .map(link => self.trim_input(link.face, frame))
+  let changed = (
+      !inputs.is_empty() &&
+      self.values.get(s.id).map(old => old.inputs) != Some(inputs)
+    ) ||
+    (
+      s.form.loft_data() is Some((rows, _)) &&
+      rows.any(r => {
+        if r.sketch is Some(id) {
+          guard earlier.get(id) is Some(a) && self.values.get(id) is Some(b) else {
+            return true
+          }
+          a.trims != b.trims || a.source.loft_source() != b.source.loft_source()
+        } else {
+          false
         }
-        a.trims != b.trims || a.source.loft_source() != b.source.loft_source()
-      } else {
-        false
-      }
-    })
+      })
+    )
   let prior = match self.values.get(s.id) {
     Some(old) if old.source.links is None && old.source.drawing is None =>
       Some(old)
@@ -164,7 +175,8 @@ fn SectionCompiler::query(
         let (form, body, handles) = s.guided_solid(rows, bends, trims, earlier)
         (form, Some(body), handles)
       } else {
-        (s.solid(ring, upper, raw, trims), None, [])
+        let resolved = { ..s, form: self.resolve_trims(s.form, frame), }
+        (resolved.solid(ring, upper, raw, trims), None, [])
       }
     }
   }
@@ -190,7 +202,7 @@ fn SectionCompiler::query(
     shape,
     frame,
     datums,
-    inputs: [],
+    inputs,
     voids: [],
     extent: None,
     dimensions: [],
