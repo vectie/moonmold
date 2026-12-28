@@ -236,7 +236,10 @@ pub fn inspect_material(text : String) -> Json raise {
 /// }
 /// ```
 pub fn inspect_sheet(text : String) -> Json raise {
-  let source = @json.parse(text)
+  let source = @json.parse(text, reject_duplicate_keys=true)
+  if source is { "schema": "moonmold.sheet-set.v1", .. } {
+    return inspect_sheet_set(source)
+  }
   let recipe : @brep.Sheet = @json.from_json(source)
   guard source == Json(recipe) else { fail("Expected a sheet recipe") }
   { "schema": "moonmold.sheet-face.v1", "face": recipe.face() }

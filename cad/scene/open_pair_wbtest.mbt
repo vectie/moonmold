@@ -37,3 +37,56 @@ test "a saved open division drives an editable sheet skin and survives exact exc
     )
   }
 }
+
+///|
+test "sheet sets resolve a partition once and block partial export of stale selections" {
+  let value = @json.parse(
+    @fs.read_file_to_string("fixtures/kernel/strips.sheet-pair.json"),
+  )
+  let p = sheet_plan(value)
+  assert_eq(value, Json(p))
+  let split = p.first.divide(p.second)
+  let sides = split.first.filter(c => c.area_mm2 < 130).map(c => c.key)
+  let selected = {
+    ..p,
+    keep_first: sides,
+    keep_second: split.second.map(c => c.key),
+  }
+  let set = selected.sheet_set(false)
+  guard inspect_sheet(set.stringify())
+    is { "faces": [_, _], "area_mm2": Number(n, ..), .. } else {
+    fail("Expected two faces")
+  }
+  assert_true((n - 240).abs() < 1.0e-6)
+  assert_true(
+    inspect_division(Json(selected).stringify())
+    is {
+      "schema": "moonmold.sheet-division.v2",
+      "first": { "recipes": [_, _], .. },
+      "second": { "recipes": [["Keep", _, _, true, _]], .. },
+      ..
+    },
+  )
+  let stale = { ..selected, first: Swap(p.first), }
+  assert_true(
+    inspect_division(Json(stale).stringify())
+    is { "repair_first": true, "first": { "recipes": [], .. }, .. },
+  )
+  assert_true(
+    try {
+      ignore(inspect_sheet(stale.sheet_set(false).stringify()))
+      false
+    } catch {
+      _ => true
+    },
+  )
+  let repeated = { ..selected, keep_first: sides + sides, }
+  assert_true(
+    try {
+      ignore(sheet_plan(Json(repeated)))
+      false
+    } catch {
+      _ => true
+    },
+  )
+}

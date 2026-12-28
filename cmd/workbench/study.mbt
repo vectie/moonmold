@@ -2,27 +2,67 @@
 // An open pair has its own document and choices. A solid scene is
 // created only by the explicit, validated thickening operation.
 priv struct Study {
-  mut source : @scene.SheetPair
+  mut source : @scene.SheetPlan
   mut division : @brep.SheetDivision
-  undo : Array[@scene.SheetPair]
-  redo : Array[@scene.SheetPair]
+  mut first : @scene.SheetSelection
+  mut second : @scene.SheetSelection
+  undo : Array[@scene.SheetPlan]
+  redo : Array[@scene.SheetPlan]
 }
 
 ///|
-fn Study::open(source : @scene.SheetPair) -> Study raise {
-  { source, division: source.first.divide(source.second), undo: [], redo: [], }
-}
-
-///|
-fn Study::restore(s : Study, next : @scene.SheetPair) -> Unit raise {
-  if next.first != s.source.first || next.second != s.source.second {
-    s.division = next.first.divide(next.second)
+fn read_study(value : Json) -> Study? raise {
+  match value {
+    { "schema": "moonmold.sheet-pair.v1" | "moonmold.sheet-pair.v2", .. } =>
+      Some(Study::open(@scene.sheet_plan(value)))
+    { "schema": "moonmold.sheet-set.v1", .. } => {
+      let (pair, _) = @scene.sheet_set(value)
+      Some(Study::open(pair))
+    }
+    _ => None
   }
+}
+
+///|
+fn Study::open(source : @scene.SheetPlan) -> Study raise {
+  let division = source.first.divide(source.second)
+  {
+    source,
+    division,
+    first: source.selection(division, false),
+    second: source.selection(division, true),
+    undo: [],
+    redo: [],
+  }
+}
+
+///|
+fn Study::selection(s : Study, second : Bool) -> @scene.SheetSelection {
+  if second {
+    s.second
+  } else {
+    s.first
+  }
+}
+
+///|
+fn Study::restore(s : Study, next : @scene.SheetPlan) -> Unit raise {
+  let division = if next.first != s.source.first ||
+    next.second != s.source.second {
+    next.first.divide(next.second)
+  } else {
+    s.division
+  }
+  let a = next.selection(division, false)
+  let b = next.selection(division, true)
+  s.division = division
+  s.first = a
+  s.second = b
   s.source = next
 }
 
 ///|
-fn Study::apply(s : Study, next : @scene.SheetPair) -> Unit raise {
+fn Study::apply(s : Study, next : @scene.SheetPlan) -> Unit raise {
   let before = s.source
   s.restore(next)
   s.undo.push(before)
@@ -33,7 +73,7 @@ fn Study::apply(s : Study, next : @scene.SheetPair) -> Unit raise {
 }
 
 ///|
-fn crossing_example() -> @scene.SheetPair raise {
+fn crossing_example() -> @scene.SheetPlan raise {
   let line = @nurbs.bezier(1)
   let quad = @nurbs.bezier(2)
   let top = @nurbs.surface(
@@ -60,8 +100,8 @@ fn crossing_example() -> @scene.SheetPair raise {
     schema: "moonmold.sheet-pair.v1",
     first: Net(top),
     second: Net(wall),
-    keep_first: None,
-    keep_second: None,
+    keep_first: [],
+    keep_second: [],
   }
 }
 
@@ -82,7 +122,7 @@ fn open_support(shape : Json) -> Json? {
 }
 
 ///|
-fn Model::open_pair(m : Model, a : Int32, b : Int32) -> @scene.SheetPair raise {
+fn Model::open_pair(m : Model, a : Int32, b : Int32) -> @scene.SheetPlan raise {
   guard a != b &&
     m.parts.get(a) is Some(x) &&
     m.parts.get(b) is Some(y) &&
@@ -94,8 +134,8 @@ fn Model::open_pair(m : Model, a : Int32, b : Int32) -> @scene.SheetPair raise {
     schema: "moonmold.sheet-pair.v1",
     first: @json.from_json(p),
     second: @json.from_json(q),
-    keep_first: None,
-    keep_second: None,
+    keep_first: [],
+    keep_second: [],
   }
 }
 
@@ -133,44 +173,61 @@ fn Desk::study_edit(
     }
     "source" =>
       s.apply(
-        @scene.sheet_pair(
+        @scene.sheet_plan(
           @json.parse(field("text"), reject_duplicate_keys=true),
         ),
       )
-    "keep" | "offset" | "solid" | "adjust" => {
+    "keep" | "toggle" | "clear" | "all" | "offset" | "solid" | "adjust" => {
       let sheet = field("sheet")
       guard sheet == "a" || sheet == "b" else { fail("Select a sheet") }
       let second = sheet == "b"
       let recipe = if second { pair.second } else { pair.first }
       match action {
-        "keep" => {
+        "keep" | "toggle" | "all" | "clear" => {
           let pieces = if second { s.division.second } else { s.division.first }
-          guard pieces.get(@string.parse_int(field("index"))) is Some(piece) else {
-            fail("Unknown sheet region")
+          let old = if second { pair.keep_second } else { pair.keep_first }
+          let keys = match action {
+            "clear" => []
+            "all" => pieces.map(p => p.key)
+            _ => {
+              guard pieces.get(@string.parse_int(field("index"))) is Some(piece) else {
+                fail("Unknown sheet region")
+              }
+              if action == "keep" || !s.selection(second).missing.is_empty() {
+                [piece.key]
+              } else if old.contains(piece.key) {
+                old.filter(k => k != piece.key)
+              } else {
+                old + [piece.key]
+              }
+            }
           }
           s.apply(
             if second {
-              { ..pair, keep_second: Some(piece.key), }
+              { ..pair, keep_second: keys, }
             } else {
-              { ..pair, keep_first: Some(piece.key), }
+              { ..pair, keep_first: keys, }
             },
           )
         }
         "solid" => {
-          guard pair.selected(s.division, second) is Some(chosen) else {
-            fail("Select the piece again")
-          }
-          let shape : Json = [
-            "Freeform",
-            ["SheetSkin", Json(chosen), number("distance"), number("tol")],
-          ]
-          d.commit(
-            scene_of(
-              [part("sheet-" + sheet, "alloy", 0x528092, shape)],
-              analytic=true,
-            ),
-            0,
-          )
+          let choices = s.selection(second).recipes
+          guard !choices.is_empty() else { fail("Select sheet regions again") }
+          let distance = number("distance")
+          let tol = number("tol")
+          let parts = choices.mapi((i, chosen) => {
+            let suffix = if choices.length() == 1 {
+              ""
+            } else {
+              "-" + (i + 1).to_string()
+            }
+            let shape : Json = [
+              "Freeform",
+              ["SheetSkin", Json(chosen), distance, tol],
+            ]
+            part("sheet-" + sheet + suffix, "alloy", 0x528092, shape)
+          })
+          d.commit(scene_of(parts, analytic=true), 0)
           d.study = None
         }
         _ => {

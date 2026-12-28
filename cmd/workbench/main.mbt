@@ -64,6 +64,8 @@ async fn serve(d : Desk, port : String) -> Unit {
     match (req.meth, req.path) {
       (Get, "/") => send(200, html, @utf8.encode(d.page(None)))
       (Get, path) if path == "/pair.json" ||
+        path == "/a.sheets.json" ||
+        path == "/b.sheets.json" ||
         path == "/a.sheet.json" ||
         path == "/b.sheet.json" => {
         guard d.study is Some(s) else {
@@ -73,12 +75,16 @@ async fn serve(d : Desk, port : String) -> Unit {
         let value = if path == "/pair.json" {
           Json(s.source)
         } else {
-          guard s.source.selected(s.division, path == "/b.sheet.json")
-            is Some(chosen) else {
-            send(404, "text/plain", b"Choose a sheet piece")
+          let second = path.has_prefix("/b.")
+          let recipes = s.selection(second).recipes
+          if path.has_suffix(".sheets.json") && recipes.length() > 1 {
+            s.source.sheet_set(second)
+          } else if path.has_suffix(".sheet.json") && recipes is [recipe] {
+            Json(recipe)
+          } else {
+            send(404, "text/plain", b"Check the sheet selection")
             return
           }
-          Json(chosen)
         }
         send(200, "application/json", @utf8.encode(value.stringify(indent=2)))
       }

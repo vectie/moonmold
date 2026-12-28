@@ -85,11 +85,24 @@ The [package test](../../scripts/verify_native.mbtx) integrates all
 four strips independently, compares areas within 10⁻⁵ mm² and replays
 one choice from each chart through the sheet reader.
 
+### Keep several regions on the same sheet
+
+Use the [two moving cuts](../../fixtures/kernel/strips.sheet-pair.json)
+to test the following phases. The flat sheet spans −10 to 10 mm in X and
+Y. Its intersection with z = (x² − 16)/10 lies at x = ±4 mm.
+
+| Phase | Operation | Evidence |
+| --- | --- | --- |
+| 1. Identify neighbours | [Index directed uses](../../cad/brep/open_keep.mbt) before flattening the division into a report. Traverse only shared edges. | Two opposite quadrants of a saddle stay separate. Adjacent quadrants and an L-shaped selection each form one component. |
+| 2. Recover boundaries | Drop interior sections, walk the remaining loops and recover contiguous intervals of the original rational edges. | The left and middle regions make a 14 × 20 mm rectangle with four edges. Keep an existing named hole and restore it in a separate edit. Selecting all regions returns the original boundaries. |
+| 3. Rebuild choices | [Save references](../../cad/scene/sheet_plan.mbt) to each selected region. Resolve the entire side before publishing any of its results. | Translating the cutter 1 mm in X grows the left and middle area from 280 to 300 mm². Undo restores 280. A lost reference leaves the partition available for reselection. |
+| 4. Deliver components | Save one open sheet or a set, or explicitly thicken each component in one scene revision. | [Reopen STEP](../../cmd/workbench/study_wbtest.mbt) at 0.25 mm thickness. Expect 70 mm³ for the rectangle and 30 mm³ apiece for the two detached outer strips. [Replay both selections](../../scripts/verify_native.mbtx) through the packaged reader. |
+
 **Still open.** Permit one-sided slits ending in a face, cross periodic
 seams between charts, and represent coincident patches and tangent
 intervals. A single unambiguous transverse partition on two regular
-charts does not establish those capabilities. The panel currently
-keeps one connected piece per side and projects outlines for display.
+charts does not establish those capabilities. The panel projects
+outlines for display and uses the original charts for selection.
 
 ## Execution order
 
@@ -3754,7 +3767,7 @@ This is a closed-solid workflow. For comparison, the
 lists browser controls for trimming and unstitching sheets, with
 limits on which pieces can be kept. The native
 [open sheet workflow](#follow-an-intersection-on-two-open-sheets) now
-previews each partition and retains one choice per side. The inventory does
+previews each partition and [retains multiple regions](#keep-several-regions-on-the-same-sheet) per side. The inventory does
 not establish how the other kernel handles this bore.
 
 1. **Find both contacts.** Retain a separate pair of parameters for

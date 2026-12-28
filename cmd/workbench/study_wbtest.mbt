@@ -24,7 +24,7 @@ test "independent open sheets keep choices through edits, undo and document relo
   let copy = Desk::open(read_source(both.stringify()))
   guard copy.study is Some(reopened) else { fail("Lost pair") }
   for second in [false, true] {
-    guard reopened.source.selected(reopened.division, second) is Some(piece) else {
+    guard reopened.selection(second).recipes is [piece] else {
       fail("Lost selection")
     }
     assert_true(piece.face().area_mm2 > 0)
@@ -96,7 +96,7 @@ test "existing net inputs retain world placement and a missing key requires expl
   revision(d, "action=keep&sheet=a&index=0")
   let draft = { ..s.source, first: Swap(s.source.first), }
   s.apply(draft)
-  assert_true(s.source.selected(s.division, false) is None)
+  assert_true(s.first.recipes.is_empty())
   assert_true(d.page(None).contains("Pick again"))
   assert_true(
     try {
@@ -107,5 +107,73 @@ test "existing net inputs retain world placement and a missing key requires expl
     },
   )
   revision(d, "action=keep&sheet=a&index=1")
-  assert_true(s.source.selected(s.division, false) is Some(_))
+  assert_true(s.first.recipes is [_])
+}
+
+///|
+test "toggle, combine, clear and thicken strips into independent editable parts" {
+  let value = read_source(
+    @fs.read_file_to_string("fixtures/kernel/strips.sheet-pair.json"),
+  )
+  let d = Desk::open(value)
+  guard d.study is Some(s) else { fail("No strip study") }
+  fn toggle(index : Int32) -> Unit raise {
+    revision(d, "action=toggle&sheet=a&index=\{index}")
+  }
+  let cells = s.division.first
+  guard cells.search_by(p => p.label_uv.x < 0.3) is Some(left) &&
+    cells.search_by(p => p.label_uv.x > 0.7) is Some(right) else {
+    fail("Missing outer regions")
+  }
+  let middle = 3 - left - right
+  toggle(left)
+  toggle(right)
+  assert_true(d.page(None).contains("/a.sheets.json"))
+  assert_eq(s.first.recipes.length(), 2)
+  assert_true((s.first.area_mm2 - 240).abs() < 1.0e-6)
+  let copy = Desk::open(s.source.sheet_set(false))
+  revision(d, "action=all&sheet=b")
+  assert_eq(s.second.recipes.length(), 1)
+  revision(d, "action=clear&sheet=a")
+  assert_true(s.first.recipes.is_empty() && s.second.recipes.length() == 1)
+  revision(d, "action=undo")
+  toggle(right)
+  toggle(middle)
+  assert_eq(s.first.recipes.length(), 1)
+  assert_true((s.first.area_mm2 - 280).abs() < 1.0e-6)
+  revision(d, "action=offset&sheet=b&dx=1&dy=0&dz=0")
+  assert_true((s.first.area_mm2 - 300).abs() < 1.0e-6)
+  revision(d, "action=undo")
+  let solid = "action=solid&sheet=a&distance=0.25&tol=0.001"
+  revision(d, solid)
+  assert_eq(d.model.parts.length(), 1)
+  assert_eq(editors(d.model.parts[0].shape).length(), 2)
+  round_trip_volume(d, 70)
+  revision(copy, solid)
+  let reopened = compile_model(
+    read_source(@scene.step_text(copy.model.source.stringify())),
+  )
+  for m in [copy.model, reopened] {
+    assert_eq(m.parts.length(), 2)
+    for item in m.parts {
+      assert_true((item.volume - 30).abs() < 1.0e-6)
+    }
+  }
+}
+
+///|
+test "saving a second region upgrades v1 without mutating undo history" {
+  let d = Desk::open(sample())
+  revision(d, "action=demo-pair")
+  guard d.study is Some(s) else { fail("Missing pair") }
+  revision(d, "action=toggle&sheet=a&index=0")
+  let old = Json(s.source)
+  assert_true(old is { "schema": "moonmold.sheet-pair.v1", .. })
+  revision(d, "action=toggle&sheet=a&index=1")
+  assert_true(
+    Json(s.source)
+    is { "schema": "moonmold.sheet-pair.v2", "keep_first": [_, _], .. },
+  )
+  revision(d, "action=undo")
+  assert_eq(Json(s.source), old)
 }

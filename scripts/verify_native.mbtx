@@ -168,4 +168,77 @@ async fn main {
     }
   }
   println("crossing sheets passed")
+
+  // Flat 20 x 20 with a parabolic cutter z = (x²-16)/10.
+  // The two outer strips measure 6 x 20 and the middle measures 8 x 20.
+  let strips = "fixtures/kernel/strips.sheet-pair.json"
+  let report = dir + "/strips.json"
+  run("moonmold-native-cad", ["sheet-divide", strips, report])
+  guard @json.parse(@fs.read_text(report))
+    is {
+      "schema": "moonmold.sheet-division.v2",
+      "division": { "first": Array(cells), .. },
+      ..
+    } &&
+    cells.length() == 3 &&
+    @json.parse(@fs.read_text(strips)) is Object(input) else {
+    fail("Missing strip partition")
+  }
+  let outer = []
+  let middle = []
+  for piece in cells {
+    guard piece is { "key": key, "area_mm2": Number(a, ..), .. } else {
+      fail("Expected a strip")
+    }
+    if (a - 120).abs() < 1.0e-6 {
+      outer.push(key)
+    }
+    if (a - 160).abs() < 1.0e-6 {
+      middle.push(key)
+    }
+  }
+  guard outer.length() == 2 && middle.length() == 1 else {
+    fail("Wrong strip areas")
+  }
+  let set_file = dir + "/strips.sheets.json"
+  input["keep_first"] = Json::array(outer)
+  let set : Json = {
+    "schema": "moonmold.sheet-set.v1",
+    "pair": Json::object(input),
+    "second": false,
+  }
+  @fs.write_text(set_file, set.stringify())
+  let faces = dir + "/strips.faces.json"
+  run("moonmold-native-cad", ["sheet-face", set_file, faces])
+  guard @json.parse(@fs.read_text(faces))
+    is { "faces": [_, _], "area_mm2": Number(total, ..), .. } &&
+    (total - 240).abs() < 1.0e-6 else {
+    fail("Detached faces changed")
+  }
+  input["keep_first"] = [middle[0], outer[0]]
+  let adjacent = dir + "/adjacent.json"
+  @fs.write_text(adjacent, Json::object(input).stringify())
+  let combined = dir + "/combined.json"
+  run("moonmold-native-cad", ["sheet-divide", adjacent, combined])
+  guard @json.parse(@fs.read_text(combined))
+    is { "first": { "recipes": [joined], .. }, .. } else {
+    fail("Expected one combined recipe")
+  }
+  let merged = dir + "/merged.sheet.json"
+  @fs.write_text(merged, joined.stringify())
+  let flat = dir + "/merged.face.json"
+  run("moonmold-native-cad", ["sheet-face", merged, flat])
+  guard @json.parse(@fs.read_text(flat))
+    is {
+      "face": {
+        "area_mm2": Number(area, ..),
+        "loops": [{ "edges": [_, _, _, _], .. }],
+        ..
+      },
+      ..
+    } &&
+    (area - 280).abs() < 1.0e-6 else {
+    fail("Expected one rectangle without internal edges")
+  }
+  println("adjacent and separated sheet regions passed")
 }

@@ -49,6 +49,30 @@ inspected and reselected while both sheets admit a regular partition.
 The workbench's [two-sheet editor](project/NATIVE_WORKBENCH.md#intersect-open-sheets)
 also produces these files.
 
+For multiple regions use [the strips example](../fixtures/kernel/strips.sheet-pair.json).
+In `moonmold.sheet-pair.v2` both keep fields are required arrays of
+distinct keys. Use `[]` for no selection. The workbench writes an
+original v1 document in v1 form whenever both selections fit that
+format. A v2 document keeps its version.
+
+`sheet-divide` returns `moonmold.sheet-division.v2` for a v2 pair. The
+`division` and repair flags retain their meanings. Each of `first` and
+`second` contains `missing`, `components`, `recipes` and total `area_mm2`.
+Each component holds its keys, loops and area. Components and recipes
+correspond by position in partition order, independent of pick order.
+Any missing key suppresses all outputs for that side and sets its repair
+flag. The opposite side can still resolve.
+
+- `["Keep", first, second, use_second, keys]` requires exactly one
+  edge-connected component. It can drive a `SheetSkin`. A single region
+  continues to use `Divide`.
+- A disconnected result uses a `moonmold.sheet-set.v1` envelope with
+  fields `schema`, `pair` (the complete construction) and `second`
+  (a boolean selecting the side). Opening it in the workbench restores
+  both charts. `sheet-face` evaluates the indicated side and emits
+  `moonmold.sheet-faces.v1` with `faces` and total `area_mm2`. Empty or
+  unresolved selections cannot supply a face set.
+
 ## Analytic exchange
 
 Use the [example scene](../fixtures/compiler.scene.json) or download

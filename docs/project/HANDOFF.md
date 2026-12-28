@@ -31,9 +31,16 @@
   Compute trim extrema on the original parameter range before isolating
   Bezier spans for pairwise checks. Recomputing extrema independently
   on the local spans can create a false collapsed interval at a knot.
-- In a sheet pair, absent picks are omitted. In a division report a
+- In a v1 sheet pair, absent picks are omitted. In a v1 division report a
   missing output is null. A selected output must decode directly as a
   Sheet. Check both directions through the packaged commands.
+- The [v2 contract](../NATIVE_SCENE.md#open-sheet-pairs) stores an array
+  on each side. Join only opposite directed uses of a shared section.
+  Two sectors can touch at a saddle and still belong to different parts.
+  Reconstruct consecutive fragments of a rim from the original parameter
+  interval, even across the starting point of the walk. A full selection
+  restores the unnamed natural perimeter implicitly. Passing that loop
+  back as a named trim can duplicate the rim or invalidate a later restore.
 
 - A seam can become a knot inside a STEP face without moving any
   material. If a whole-face comparison fails, [compare knot cells](FREEFORM_TO_DELIVERY.md#recovering-a-join-inside-a-face)

@@ -16,11 +16,7 @@ priv struct Desk {
 
 ///|
 fn Desk::open(source : Json) -> Desk raise {
-  let study = if source is { "schema": "moonmold.sheet-pair.v1", .. } {
-    Some(Study::open(@scene.sheet_pair(source)))
-  } else {
-    None
-  }
+  let study = read_study(source)
   {
     study,
     pending: None,
@@ -190,8 +186,8 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
       )
     "source" => {
       let value = read_source(field("text"))
-      if value is { "schema": "moonmold.sheet-pair.v1", .. } {
-        d.study = Some(Study::open(@scene.sheet_pair(value)))
+      if read_study(value) is Some(study) {
+        d.study = Some(study)
       } else {
         d.commit(value, 0)
       }

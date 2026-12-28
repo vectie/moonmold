@@ -94,6 +94,7 @@ fn editors(shape : Json) -> Array[Editor] raise {
         }
       }
       ["Divide", _, _, _, _]
+      | ["Keep", _, _, _, _]
       | ["FollowTrim", _, _, _]
       | ["MutualTrim", _, _, _]
       | ["TrimMaterial", _, _, _]

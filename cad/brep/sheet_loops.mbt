@@ -178,15 +178,19 @@ fn Sheet::sheet_input(
   let names = []
   fn resolve(sheet : Sheet) -> @nurbs.Surface raise {
     match sheet {
-      Divide(first, second, use_second, key) => {
+      Divide(first, second, use_second, key) =>
+        resolve(Keep(first, second, use_second, [key]))
+      Keep(first, second, use_second, keys) => {
         let a = first.face()
         let b = second.face()
         let division = a.divide_faces(b)
-        let pieces = if use_second { division.second } else { division.first }
-        guard pieces.filter(item => item.key == key) is [piece] else {
-          fail("Open sheet regions changed. Choose the piece again")
+        guard division.retain(use_second, keys) is [piece] else {
+          fail("A sheet recipe needs one connected component")
         }
         for w in piece.loops {
+          if w.name == "" {
+            continue
+          }
           names.push(w.name)
           loops.push(w)
         }

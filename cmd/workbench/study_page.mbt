@@ -52,7 +52,7 @@ fn Desk::sheet_view(d : Desk, s : Study) -> String raise {
       camera.project(net.at(p.x, p.y).point)
     }
     for piece in pieces {
-      let fill = if key == Some(piece.key) { "0.48" } else { "0.12" }
+      let fill = if key.contains(piece.key) { "0.48" } else { "0.12" }
       let path = sheet_outline(piece, xy)
       svg.write_string(
         "<path fill='\{color}' fill-opacity='\{fill}' stroke='\{color}' stroke-width='2' d='\{path}'/>",
@@ -170,16 +170,20 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
       l("Sheet ", "曲面 ") +
       name +
       "</h1><p>" +
-      l("Pick a region in UV", "在 UV 图中选择区域") +
+      l("Select regions", "选择保留区域") +
       "<b>mm²</b></p>",
     )
+    let selection = s.selection(key == "b")
+    let lost = selection.missing.length()
     form(key)
     put(
-      "<input type=hidden name=action value=keep><div class=chart><svg viewBox='0 0 1 1' aria-hidden=true fill-rule='evenodd'>",
+      "<input type=hidden name=action value='" +
+      (if lost == 0 { "toggle" } else { "keep" }) +
+      "'><div class=chart><svg viewBox='0 0 1 1' aria-hidden=true fill-rule='evenodd'>",
     )
     for piece in cells {
       let path = sheet_outline(piece, p => (p.x, 1 - p.y))
-      let alpha = if choice == Some(piece.key) { "0.68" } else { "0.14" }
+      let alpha = if choice.contains(piece.key) { "0.68" } else { "0.14" }
       put(
         "<path fill='currentColor' fill-opacity='\{alpha}' stroke='currentColor' stroke-width='.006' d='\{path}'/>",
       )
@@ -189,22 +193,55 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
       let q = piece.label_uv
       let label = l("Region ", "区域 ") + name + (i + 1).to_string()
       put(
-        "<button name=index value='\{i}' title='\{label}' aria-label='\{label}' aria-pressed='\{choice==Some(piece.key)}' style='left:\{q.x*100}%;top:\{100.0-q.y*100}%'>\{i+1}</button>",
+        "<button name=index value='\{i}' title='\{label}' aria-label='\{label}' aria-pressed='\{choice.contains(piece.key)}' style='left:\{q.x*100}%;top:\{100.0-q.y*100}%'>\{i+1}</button>",
       )
     }
     put("</div>")
     for i, piece in cells {
       put(
-        "<button class=area name=index value='\{i}' aria-pressed='\{choice==Some(piece.key)}'>\{name}\{i+1}<b>" +
+        "<button class=area name=index value='\{i}' aria-pressed='\{choice.contains(piece.key)}'>\{name}\{i+1}<b>" +
         diagram_number(piece.area_mm2) +
         "</b></button>",
       )
     }
     put("</form>")
-    if s.source.selected(s.division, key == "b") is Some(_) {
+    form(key)
+    put("<div class=pick>")
+    button(
+      "all",
+      l("All", "全选"),
+      if choice.length() == cells.length() && lost == 0 {
+        "disabled"
+      } else {
+        ""
+      },
+    )
+    button(
+      "clear",
+      l("Clear", "清空"),
+      if choice.is_empty() {
+        "disabled"
+      } else {
+        ""
+      },
+    )
+    put("</div></form>")
+    let n = selection.recipes.length()
+    if n > 0 {
+      let size = diagram_number(selection.area_mm2)
       put(
-        "<a download href='/\{key}.sheet.json'>" +
-        l("Save open piece", "保存开放曲面") +
+        "<p class=total>" +
+        l(if n == 1 { "1 sheet" } else { "\{n} sheets" }, "\{n} 张曲面") +
+        "<b>\{size} mm²</b></p>",
+      )
+      let suffix = if n == 1 { "sheet" } else { "sheets" }
+      put(
+        "<a download href='/\{key}.\{suffix}.json'>" +
+        (if n == 1 {
+          l("Save open sheet", "保存开放曲面")
+        } else {
+          l("Save sheet set", "保存曲面集")
+        }) +
         " · \{name}</a>",
       )
       put(
@@ -220,13 +257,25 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
         l("Fit", "拟合公差") +
         "<input type=number required name=tol step=any value=0.001></label>",
       )
-      button("solid", l("Create solid", "创建实体"), "class=primary")
+      button(
+        "solid",
+        if n == 1 {
+          l("Create solid", "创建实体")
+        } else {
+          l(
+            "Create " + n.to_string() + " solids",
+            "创建 " + n.to_string() + " 个实体",
+          )
+        },
+        "class=primary",
+      )
       put("</form></details>")
-    } else if choice is Some(_) {
+    } else if lost > 0 {
       put(
         "<p class=lost>" +
         l(
-          "Boundary changed. Pick again.", "边界已变化，请重新选择。",
+          "Missing regions · \{lost}. Pick again to replace this selection.",
+          "\{lost} 个区域已失效。重新点选将替换本侧选区。",
         ) +
         "</p>",
       )
@@ -302,4 +351,5 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
 ///|
 let study_style : String =
   #|.study main{grid-template-columns:270px minmax(0,1fr) 270px}.study h1{border-left:4px solid var(--accent);padding-left:9px}.study .a{--accent:#8cd6c3}.study .b{--accent:#99c6f6}.chart{position:relative;aspect-ratio:1;margin:16px 4px 12px;color:var(--accent);background:#0e1822}.chart svg{width:100%;height:100%;overflow:visible}.chart button{position:absolute;transform:translate(-50%,-50%);padding:0;border-radius:50%;background:#dae7ef;color:#10202f;width:29px;height:29px;margin:0;border-color:#132430;font-weight:600}.chart button[aria-pressed=true]{color:#fff;background:#0c2636;border:2px solid white}.study article a{display:block;margin:12px 0;color:var(--accent);text-align:center}.area{margin:4px 0;text-align:left}.study .area[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}.study details{border-top:1px solid var(--line);margin-top:6px}.study .view svg{width:100%;max-height:calc(100dvh - 220px)}.shift{display:flex;gap:6px}.shift label{display:block;min-width:0}.shift input{width:100%;margin-top:6px;padding:7px}.lost{color:#ffcc93}.study section p{padding:0 16px;justify-content:start;gap:10px}.study i{display:inline-block;background:#e1803c;width:24px;height:3px}
+  #|.pick{display:flex;gap:6px;margin-top:5px}.pick button{flex:1;margin:0}.study .total{color:var(--accent);flex-wrap:wrap;gap:4px;font-variant-numeric:tabular-nums}.study .lost{line-height:1.5}
   #|@media(max-width:930px){.study main{display:grid;grid-template-columns:1fr 1fr}.study section{grid-column:1/-1;grid-row:1;position:static;height:auto}.study .view svg{max-height:36vh}.study article{overflow:visible;max-height:none}}@media(max-width:530px){.study article{padding:10px}.study .area{padding:8px}.study article a{padding:8px 4px}.study input{padding:6px 3px}.chart button{width:25px;height:25px}.study article form label{display:block}.study article input{width:100%}.study section p{margin:7px 0}.study header form{margin:0}.study header{justify-content:space-between}}

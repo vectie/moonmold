@@ -19,6 +19,7 @@ pub(all) enum Sheet {
   Trim(Sheet, Double, Double, Double, Double)
   Bound(Sheet, Array[SheetLoop])
   Divide(Sheet, Sheet, Bool, SheetPieceKey)
+  Keep(Sheet, Sheet, Bool, Array[SheetPieceKey])
   Restore(Sheet, String)
   Untrim(Sheet)
   Extend(Sheet, Double)
@@ -96,7 +97,7 @@ pub fn Sheet::build(recipe : Sheet) -> @nurbs.Surface raise {
     Loft(ts, cs) => @nurbs.loft(ts, cs)
     Network(u, a, w, b) => @nurbs.network(u, a, w, b)
     Trim(base, a, b, x, y) => base.build().trim(a, b, x, y)
-    Bound(_, _) | Restore(_, _) | Divide(_, _, _, _) => {
+    Bound(_, _) | Restore(_, _) | Divide(_, _, _, _) | Keep(_, _, _, _) => {
       let (base, loops) = recipe.sheet_input()
       guard loops.is_empty() else {
         fail("Use Sheet::face to retain the trim loops")

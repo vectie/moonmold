@@ -34,7 +34,9 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    [surface and trim walkthrough](docs/project/NATIVE_WORKBENCH.md#edit-a-surface).
 
 5. Choose **Intersect sheets → Open example** to move either of two
-   open surfaces, keep one region from each and save the pair.
+   open surfaces, select regions on either side and save the pair.
+   Adjacent regions form a single sheet. Separate regions can be
+   thickened together as individual parts.
    [Try the moving intersection](docs/project/NATIVE_WORKBENCH.md#intersect-open-sheets).
 
 Start on a specific model or compile a fresh output directory directly.

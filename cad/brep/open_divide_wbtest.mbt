@@ -151,6 +151,8 @@ test "the active outer rim and an independent hole remain on their original side
   guard division.first.filter(c => c.loops.length() == 2) is [piece] else {
     fail("Lost vent")
   }
+  let all = Sheet::Keep(left, b, false, division.first.map(p => p.key))
+  assert_true(Json(all.face().loops) == Json(left.face().loops))
   assert_eq(piece.loops[1].name, "section-0")
   assert_true(piece.loops[0].name != piece.loops[1].name)
   let selected = Sheet::Divide(left, b, false, piece.key)
@@ -211,6 +213,58 @@ test "two moving branches delimit distinct outer strips and a middle region" {
     let revised = Sheet::Divide(base, arch(shift), false, left.key)
     assert_true((revised.face().area_mm2 - 2 * (0.6 + shift)).abs() < EPS)
   }
+  let middle = split.first.filter(p => {
+      p.label_uv.x >= 0.3 && p.label_uv.x <= 0.7
+    })[0]
+  let right = split.first.filter(p => p.label_uv.x > 0.7)[0]
+  let keys = [left.key, middle.key]
+  let both = split.retain(false, keys)
+  assert_eq(both.length(), 1)
+  assert_eq(both[0].loops[0].edges.length(), 4)
+  assert_true((both[0].area_mm2 - 2.8).abs() < EPS)
+  assert_true(Json(both) == Json(split.retain(false, [middle.key, left.key])))
+  assert_true(
+    (Sheet::Keep(base, arch(0.2), false, keys).face().area_mm2 - 3.2).abs() <
+    EPS,
+  )
+  let separated = [right.key, left.key]
+  assert_eq(split.retain(false, separated).length(), 2)
+  for bad in [separated, [left.key, left.key], []] {
+    assert_true(
+      try {
+        ignore(Sheet::Keep(base, arch(0), false, bad).face())
+        false
+      } catch {
+        _ => true
+      },
+    )
+  }
+  let all = Sheet::Keep(base, arch(0), false, split.first.map(p => p.key))
+  assert_true(Json(all.face().loops) == Json(base.face().loops))
+  let curved = split.retain(
+    true,
+    split.second.filter(p => p.label_uv.x < 0.7).map(p => p.key),
+  )
+  assert_eq(curved.length(), 1)
+  assert_eq(curved[0].loops[0].edges.length(), 4)
+  let vent = SheetLoop::{
+    name: "vent",
+    outer: false,
+    edges: natural_perimeter().edges.map(c => {
+      @nurbs.curve(
+        c.basis,
+        c.poles.map(p => { ..p, point: p.point.scale(0.1).add(v(0.1, 0.1, 0)), }),
+      )
+    }),
+  }
+  let pierced = Sheet::Bound(base, [vent])
+  let cut = pierced.divide(arch(0))
+  let selected = cut.first.filter(c => c.label_uv.x < 0.7).map(c => c.key)
+  let merged = Sheet::Keep(pierced, arch(0), false, selected)
+  assert_true((merged.face().area_mm2 - 2.76).abs() < EPS)
+  assert_true(
+    (Sheet::Restore(merged, "vent").face().area_mm2 - 2.8).abs() < EPS,
+  )
   let reversed = arch(0).divide(base)
   assert_eq(reversed.second.length(), 3)
   assert_true(reversed.second.any(piece => (piece.area_mm2 - 1.6).abs() < EPS))
@@ -230,6 +284,17 @@ test "a transverse four-way saddle retains each sector separately" {
     ),
   )
   let division = flat.divide(saddle)
+  for second in [false, true] {
+    let cells = if second { division.second } else { division.first }
+    let diagonal = cells.filter(p => {
+      (p.label_uv.x < 0.5) == (p.label_uv.y < 0.5)
+    })
+    assert_eq(division.retain(second, diagonal.map(p => p.key)).length(), 2)
+    let adjacent = cells.filter(p => p.label_uv.x < 0.5)
+    assert_eq(division.retain(second, adjacent.map(p => p.key)).length(), 1)
+    let corner = cells.filter(p => p.label_uv.x < 0.5 || p.label_uv.y < 0.5)
+    assert_eq(division.retain(second, corner.map(p => p.key)).length(), 1)
+  }
   assert_eq(division.first.length(), 4)
   assert_eq(division.second.length(), 4)
   assert_true(division.first.all(p => (p.area_mm2 - 1).abs() < EPS))

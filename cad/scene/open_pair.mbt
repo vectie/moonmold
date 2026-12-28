@@ -41,7 +41,22 @@ pub fn SheetPair::selected(
 /// A selected recipe embeds both sources so it can be rebuilt without
 /// using sampled traces or retaining the reporting process.
 pub fn inspect_division(text : String) -> Json raise {
-  let pair = sheet_pair(@json.parse(text, reject_duplicate_keys=true))
+  let value = @json.parse(text, reject_duplicate_keys=true)
+  if value is { "schema": "moonmold.sheet-pair.v2", .. } {
+    let plan = sheet_plan(value)
+    let split = plan.first.divide(plan.second)
+    let a = plan.selection(split, false)
+    let b = plan.selection(split, true)
+    return {
+      "schema": "moonmold.sheet-division.v2",
+      "division": split,
+      "first": a,
+      "second": b,
+      "repair_first": !a.missing.is_empty(),
+      "repair_second": !b.missing.is_empty(),
+    }
+  }
+  let pair = sheet_pair(value)
   let split = pair.first.divide(pair.second)
   let a = pair.selected(split, false)
   let b = pair.selected(split, true)

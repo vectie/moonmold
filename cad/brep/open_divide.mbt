@@ -30,11 +30,25 @@ pub struct SheetPiece {
 }
 
 ///|
-#derive(ToJson)
 pub struct SheetDivision {
   seams : Array[SheetSeam]
   first : Array[SheetPiece]
   second : Array[SheetPiece]
+  priv left : DividedChart
+  priv right : DividedChart
+}
+
+///|
+// Incidence belongs to the compiled partition. The wire format stays
+// independent of traversal order, internal seam IDs and cached inputs.
+pub impl ToJson for SheetDivision with fn to_json(d) {
+  { "seams": d.seams, "first": d.first, "second": d.second }
+}
+
+///|
+priv struct DividedChart {
+  original : SheetFace
+  cells : Array[Array[Array[SheetUse]]]
 }
 
 ///|
@@ -131,11 +145,9 @@ fn SheetFace::divide_faces(a : SheetFace, b : SheetFace) -> SheetDivision raise 
     )
     SheetSeam::{ edge: c, first: a.pull_section(c), second: b.pull_section(c), }
   })
-  {
-    seams,
-    first: a.divide_at(seams.map(e => e.first)),
-    second: b.divide_at(seams.map(e => e.second)),
-  }
+  let (first, left) = a.divide_at(seams.map(e => e.first))
+  let (second, right) = b.divide_at(seams.map(e => e.second))
+  { seams, first, second, left, right, }
 }
 
 ///|
@@ -144,6 +156,7 @@ fn SheetFace::divide_faces(a : SheetFace, b : SheetFace) -> SheetDivision raise 
 priv struct SheetUse {
   curve : @nurbs.Curve
   seam : Int32
+  span : (Double, Double)
   rim : (String, Int32, Int32, Int32)?
 }
 
@@ -161,8 +174,8 @@ fn SheetFace::uses(
   let ends = []
   for i, c in cuts {
     ends.append([c.at(0).point, c.at(1).point])
-    all.push({ curve: c, seam: i + 1, rim: None, })
-    all.push({ curve: reversed_uv(c), seam: -1 - i, rim: None, })
+    all.push({ curve: c, seam: i + 1, rim: None, span: (0, 1), })
+    all.push({ curve: reversed_uv(c), seam: -1 - i, rim: None, span: (0, 1), })
   }
   for w in f.loops {
     for j, c in w.edges {
@@ -179,6 +192,7 @@ fn SheetFace::uses(
         all.push({
           curve: span,
           seam: 0,
+          span: (stations[i - 1], stations[i]),
           rim: Some((w.name, j, i - 1, stations.length() - 1 - i)),
         })
       }
@@ -242,7 +256,7 @@ fn sheet_cycles(edges : Array[SheetUse]) -> Array[Array[SheetUse]] raise {
 fn SheetFace::divide_at(
   f : SheetFace,
   cuts : Array[@nurbs.Curve],
-) -> Array[SheetPiece] raise {
+) -> (Array[SheetPiece], DividedChart) raise {
   let edges = f.uses(cuts)
   let cells : Array[Array[Array[SheetUse]]] = []
   let holes = []
@@ -299,7 +313,7 @@ fn SheetFace::divide_at(
       }
     }
     let mut side = 0
-    let loops = cell.mapi((k, ring) => {
+    for ring in cell {
       for e in ring {
         if e.seam > 0 {
           side = side.lor(1)
@@ -308,19 +322,8 @@ fn SheetFace::divide_at(
           side = side.lor(2)
         }
       }
-      let name = if ring.all(e => e.seam == 0) &&
-        ring[0].rim is Some((label, _, _, _)) &&
-        label != "" {
-        label
-      } else {
-        let mut generated = "section-" + k.to_string()
-        while f.loops.any(w => w.name == generated) {
-          generated = "cut-" + generated
-        }
-        generated
-      }
-      SheetLoop::{ name, outer: k == 0, edges: ring.map(e => e.curve), }
-    })
+    }
+    let loops = f.piece_loops(cell)
     let key = SheetPieceKey::{
       rim,
       path,
@@ -345,5 +348,5 @@ fn SheetFace::divide_at(
   guard (area - f.area_mm2).abs() <= EPS * f.area_mm2.max(1) else {
     fail("Sheet area changed during division")
   }
-  result
+  (result, { original: f, cells, })
 }

@@ -134,8 +134,8 @@ moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/c
    approximately 131.718 and 242.578 mm². Undo and redo within the
    sheet document. A failed division preserves the previous pair.
 3. **Save sheet pair** keeps both choices, including a reference
-   awaiting reselection. **Save open piece** embeds both inputs
-   and a single resolved key. A piece has area and no volume.
+   awaiting reselection. **Save open sheet** embeds both inputs
+   and all keys of a connected result. A sheet has area and no volume.
    Use **Edit both sheet recipes** for other Sheet operations.
 4. Save your pair before **Back to scene** or **Thicken in a new scene**.
    Either action leaves the sheet editor. A file opened directly
@@ -144,10 +144,27 @@ moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/c
    at 0.001 mm fitting tolerance gives about 33.082 mm³ for the revised A1.
    Use the original pair to keep working on both sides together.
 
+### Select multiple regions
+
+Open [the strips example](../../fixtures/kernel/strips.sheet-pair.json).
+Click a region again to remove it. **All** and **Clear** affect only
+the current side. The count below each chart gives the number of
+resulting sheets and the sum of their physical areas.
+
+1. Select A1 and A3. Expect two separate sheets totalling 240 mm².
+   **Save sheet set** preserves both source charts for reopening.
+   **Thicken in a new scene** creates two parts in a single edit.
+2. Deselect A3 and select A2. These neighbours become one rectangle
+   of 280 mm². Orange lines show the original cuts in the study.
+   The interior cut disappears from the saved open sheet.
+3. If a source revision breaks a choice, undo or pick again. The first
+   new pick replaces the affected selection. A missing reference
+   prevents saving or thickening a partial result on that side.
+
 The diagrams sample the curves for drawing. Their areas come from
 the open faces. A branch ending inside the opposite chart cannot
-separate that sheet. The editor rejects this case. One active choice
-on each side is supported. See [the exchange contract](../NATIVE_SCENE.md#open-sheet-pairs).
+separate that sheet. The editor rejects this case.
+See [the exchange contract](../NATIVE_SCENE.md#open-sheet-pairs).
 
 ## Build and verify
 
@@ -174,7 +191,8 @@ three and four objects respectively. The workbench tests check a hole edit,
 STEP reopening, rejection without mutation, undo and redo, translation,
 localized pages, projection changes and building placement. The verifier
 also integrates the four crossing regions independently and reads both
-selected sheet recipes back through the packaged CLI.
+selected sheet recipes back through the packaged CLI. It also checks
+the four edges of the combined rectangle and both detached strips.
 
 ## Restoration order
 
