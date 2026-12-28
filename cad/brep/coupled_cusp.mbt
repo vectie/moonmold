@@ -183,7 +183,11 @@ priv struct CoupledCusp {
 // square excludes all roots. On the active side F(centre)<0 and
 // w F_w - F = d x³ P + w²(R+w R_w)>0. Thus F/w increases on
 // both sides of the centre. There is at most one root per arm.
-fn GapPolynomial::recognise(g : GapPolynomial, tip : Vec) -> CoupledCusp? {
+fn GapPolynomial::recognise(
+  g : GapPolynomial,
+  tip : Vec,
+  touch~ : Bool = false,
+) -> CoupledCusp? {
   let h = tip.x
   let centre = Poly([tip.y - h * tip.z, tip.z])
   guard centre.controls().all(y => y > 0 && y < 1) else { return None }
@@ -196,8 +200,15 @@ fn GapPolynomial::recognise(g : GapPolynomial, tip : Vec) -> CoupledCusp? {
     g.tolerance else {
     return None
   }
-  let direction = if f[3] < 0 { 1.0 } else { -1.0 }
-  let p = Poly(f[3:].to_owned()).scale(-direction)
+  // A fourth order zero opens on both sides. At an ordinary
+  // cusp only one longitudinal side has real branches.
+  let order = if touch { 4 } else { 3 }
+  guard f.length() > order && (!touch || f[3].abs() < g.tolerance) else {
+    return None
+  }
+  let direction = if f[order] < 0 { 1.0 } else { -1.0 }
+  guard !touch || direction > 0 else { return None }
+  let p = Poly(f[order:].to_owned()).scale(-direction)
   let q = Poly(b[2:].to_owned())
   let rest = cols[2:].to_owned()
   let translated = centre.scale(-1)
@@ -214,13 +225,16 @@ fn GapPolynomial::recognise(g : GapPolynomial, tip : Vec) -> CoupledCusp? {
   }
   let left = if direction > 0 { -h } else { 1 - h }
   guard positive_controls(p.substitute(Poly([-h, 1])).controls(), 12) &&
-    positive_controls(
-      p
-      .scale(4 * low)
-      .plus(q.square().times(Poly([0, direction])))
-      .substitute(Poly([0, left]))
-      .controls(),
-      12,
+    (
+      touch ||
+      positive_controls(
+        p
+        .scale(4 * low)
+        .plus(q.square().times(Poly([0, direction])))
+        .substitute(Poly([0, left]))
+        .controls(),
+        12,
+      )
     ) else {
     return None
   }
@@ -242,30 +256,29 @@ fn coupled_cusp(s : @nurbs.Surface) -> CoupledCusp? raise {
 }
 
 ///|
-// Put x=d t², w=t³ r. Dividing out t⁶ leaves a regular
+// For a cusp put x=d t², w=t³ r. For two tangent branches use
+// x=t, w=±t² r. Removing the common power leaves a regular
 // equation for the positive distance factor on both arms.
-fn CoupledCusp::sample(c : CoupledCusp, t : Double) -> Vec {
-  let x = c.direction * t * t
+fn CoupledCusp::sample(c : CoupledCusp, t : Double, side : Double) -> Vec {
+  let x = if side == 0 { c.direction * t * t } else { t }
   let u = c.tip.x + x
   let centre = c.centre.value(u)
-  let cube = t * t * t
+  let factor = if side == 0 { t * t * t } else { side * t * t }
   let p = c.p.value(x)
-  let q = t * c.q.value(x)
+  let q = (if side == 0 { t } else { side }) * c.q.value(x)
   let coeff = Poly(c.rest.map(a => a.value(u)))
-  let mut lo = 0.0
-  let mut hi = if cube == 0 {
-    2.0 * (p / coeff.0[0]).sqrt()
-  } else if cube > 0 {
-    (1 - centre) / cube
-  } else {
-    -centre / cube
+  if factor == 0 {
+    let a = coeff.0[0]
+    let rad = (q * q + 4 * a * p).sqrt()
+    let r = if q > 0 { 2.0 * p / (q + rad) } else { (rad - q) / (2 * a) }
+    return v(u, centre, r)
   }
-  // A wall bracket is too wide near the tip. The vertex value
-  // supplies a local scale. Expand up to the wall if necessary.
-  let wall = hi
-  hi = hi.min(2 * (p / c.rest[0].value(c.tip.x)).sqrt())
+  // Expand the local bracket only as far as the wall.
+  let wall = if factor > 0 { (1.0 - centre) / factor } else { -centre / factor }
+  let mut lo = 0.0
+  let mut hi = wall.min(2 * (p / c.rest[0].value(c.tip.x)).sqrt())
   fn gap(r : Double) {
-    r * (q + r * coeff.value(cube * r)) - p
+    r * (q + r * coeff.value(factor * r)) - p
   }
   while hi > 0 && hi < wall && gap(hi) < 0 {
     hi = (2.0 * hi).min(wall)
@@ -279,25 +292,34 @@ fn CoupledCusp::sample(c : CoupledCusp, t : Double) -> Vec {
     }
   }
   let r = (lo + hi) / 2
-  v(u, centre + cube * r, r)
+  v(u, centre + factor * r, r)
 }
 
 ///|
 // Enclose the root independently of the size of the physical gap.
 // Check the signs on both sides of the interpolated r, then include
 // the error in reconstructing the quintic v used by the kernel.
-fn CoupledCusp::span(c : CoupledCusp, lo : Double, hi : Double) -> Array[Vec]? {
+fn CoupledCusp::span(
+  c : CoupledCusp,
+  lo : Double,
+  hi : Double,
+  side~ : Double = 0,
+) -> Array[Vec]? {
   let dt = hi - lo
   let samples = Array::makei(6, i => {
-    c.sample(if i == 5 { hi } else { lo + dt * i.to_double() / 5 })
+    c.sample(if i == 5 { hi } else { lo + dt * i.to_double() / 5 }, side)
   })
   let row = bernstein_controls(samples)
   let t = Poly([lo, dt])
-  let x = t.square().scale(c.direction)
+  let x = if side == 0 { t.square().scale(c.direction) } else { t }
   let u = x.plus(Poly([c.tip.x]))
-  let cube = t.square().times(t)
+  let factor = if side == 0 {
+    t.square().times(t)
+  } else {
+    t.square().scale(side)
+  }
   let centre = c.centre.substitute(u)
-  let xs = u.0 + Array::make(3, 0.0)
+  let xs = u.0 + Array::make(6 - u.0.length(), 0.0)
   let us = Poly(xs).controls()
   for i, p in row {
     row[i] = v(us[i], p.y, p.z)
@@ -307,26 +329,37 @@ fn CoupledCusp::span(c : CoupledCusp, lo : Double, hi : Double) -> Array[Vec]? {
     let step = if lo == 0 { 1 } else { -1 }
     for i in 0..<=2 {
       let k = start + step * i
-      let a = c.tip.x + (if i == 2 { c.direction * dt * dt / 10 } else { 0.0 })
-      row[k] = v(a, c.centre.value(a), row[k].z)
+      let a = if side != 0 {
+        c.tip.x + step.to_double() * dt * i.to_double() / 5
+      } else {
+        c.tip.x + (if i == 2 { c.direction * dt * dt / 10 } else { 0.0 })
+      }
+      let displacement = if i == 2 {
+        side * dt * dt * row[start].z / 10
+      } else {
+        0.0
+      }
+      row[k] = v(a, c.centre.value(a) + displacement, row[k].z)
     }
   }
   let r = power(row.map(p => p.z))
   let y = power(row.map(p => p.y))
-  let diff = y.plus(centre.scale(-1)).plus(cube.times(r).scale(-1))
+  let diff = y.plus(centre.scale(-1)).plus(factor.times(r).scale(-1))
   guard row.all(a => a.y >= -1.0e-7 && a.y <= 1.0000001) &&
     diff.controls().all(e => e.abs() < 5.0e-11) else {
     return None
   }
   let scale = lo.abs().max(hi.abs())
-  let delta = (4.0e-11 / (scale * scale * scale)).min(1.0e-4)
+  let delta = (4.0e-11 / (scale * scale * (if side == 0 { scale } else { 1.0 }))).min(
+    1.0e-4,
+  )
   let p = c.p.substitute(x)
-  let q = c.q.substitute(x).times(t)
+  let q = c.q.substitute(x).times(if side == 0 { t } else { Poly([side]) })
   let rest = c.rest.map(col => col.substitute(u))
   for sign in [-1.0, 1.0] {
     let side = r.plus(Poly([sign * delta]))
     guard side.controls().all(a => a > 0) else { return None }
-    let w = cube.times(side)
+    let w = factor.times(side)
     let a = rest.rev().fold(init=Poly([0.0]), (z, col) => z.times(w).plus(col))
     let bound = side.times(q.plus(side.times(a))).plus(p.scale(-1))
     guard bound.controls().all(z => z * sign > 0) else { return None }

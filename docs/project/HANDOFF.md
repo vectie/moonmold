@@ -47,7 +47,18 @@
   corner can spoil the lower derivative bound for a whole chart.
   Subdivide the chart before fitting more spans. Preserve the
   actual tangent at cell boundaries or the inverse trim may gain
-  two nearby extrema. Test refusal on [touching branches](../../fixtures/kernel/touch-cut.drawings.json).
+  two nearby extrema.
+
+- [Two tangent lobes](../../fixtures/kernel/touch-cut.drawings.json)
+  share a tangent but separate at second order. Preserve the first
+  three end poles when fitting each arm. Order departures by signed
+  curvature in the traversal direction, including on the reversed
+  incoming curve. The section has two loops. The matching sheets
+  have four regions **each**. Never double one lobe's area after
+  changing column weights. At weight ratio 1.5 the side view has
+  a cusp. Regular subdivision alone can exhaust the silhouette
+  solver, even with a valid section. Check the determinant's whole
+  zero set first. Exercise strict refusal on [equal curvature](../../fixtures/kernel/osculating-cut.drawings.json).
 
 - A drawing with a high-degree rational edge once emitted over
   60,000 SVG lines for one section. Extract the directed knot

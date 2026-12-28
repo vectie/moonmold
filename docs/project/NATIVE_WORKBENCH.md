@@ -609,7 +609,17 @@ with `third/1.sheet-pair.json` and check 29.282 and 29.042 mm²
 before undo. Changing the rim of a saved selection can require
 an explicit new pick even if two regions still exist.
 
-For a failure case, open [two touching branches](../../fixtures/kernel/touch-cut.drawings.json).
+Open [two touching branches](../../fixtures/kernel/touch-cut.drawings.json)
+and preview 2 mm with **Boundary only**. On sheet 2 the two
+lobes meet at one point and enclose 16.657 mm² in total. In
+[the corresponding pair](../../fixtures/kernel/tacnode.sheet-pair.json)
+inspect four regions per surface. A2 and B2 are the left lobe
+on each surface. Replacing the source with `touch/4.sheet-pair.json`
+changes the weights and preserves the selected side. To check
+both lobes, open `touch/0.both.sheet-pair.json`. Each side keeps
+two separate sheets. The flat areas add to the solid section.
+
+For a failure case, open [equal curvature](../../fixtures/kernel/osculating-cut.drawings.json).
 Keep **Boundary only** and preview 2 mm. The applied plan remains
 available when this cut fails. Choose **Automatic** to see the
 sampled panel or move to 2.1 mm for a regular boundary cut.
@@ -742,6 +752,7 @@ moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/singular"
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/quadratic" --quadratic
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/coupled" --coupled
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/third" --returning
+moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/touch" --touch
 "$run/package/bin/moonmold" serve 8080
 ```
 

@@ -13,13 +13,17 @@ import {
 // With --quadratic replace gx by gx². With --coupled also add
 // skew*y³. Solve independently on each half of the physical strip.
 // Substitute x=t² to integrate through the cusp smoothly.
+// For --touch take x=±t and a fourth weight power. Integrate each
+// lobe independently, since r!=1 gives unequal physical areas.
 fn integral(
   g : Double,
   r : Double,
   n : Int32,
   quadratic : Bool,
   skew : Double,
+  lobe~ : Double = 0,
 ) -> (Double, Double) {
+  let touch = lobe != 0
   fn factor(i : Int32) {
     if i == 0 || i == n {
       1.0
@@ -34,18 +38,23 @@ fn integral(
   let mut roof = 0.0
   for i in 0..<=n {
     let t = i.to_double() * h
-    let x = t * t
+    let x = if touch { lobe * t } else { t * t }
     let f = if quadratic { x * x } else { x }
     let derivative = if quadratic { 2.0 * x } else { 1.0 }
     fn arm(sign : Double) -> Double {
-      if skew == 0 {
+      if skew == 0 && !touch {
         return t * x * (2.0 / (3.0 * (1.0 + g * f))).sqrt()
       }
       let mut lo = 0.0
       let mut hi = 1.0
       for _ in 0..<55 {
         let y = (lo + hi) / 2
-        if y * y * (0.75 * (1 + g * f) - sign * skew * y) < 0.5 * x * x * x {
+        let inside = if touch {
+          y * y * (0.5 * (1 + g * f) - sign * skew * y) < 0.25 * f * f
+        } else {
+          y * y * (0.75 * (1 + g * f) - sign * skew * y) < 0.5 * x * x * x
+        }
+        if inside {
           lo = y
         } else {
           hi = y
@@ -56,11 +65,24 @@ fn integral(
     let low = arm(-1)
     let width = low + arm(1)
     let q = 1.0 + (r - 1) * (1 + x) / 2
-    let measure = 40.0 * t * width * factor(i) * h * r / (3 * q * q)
+    let measure = (if touch { 20.0 } else { 40.0 * t }) *
+      width *
+      factor(i) *
+      h *
+      r /
+      (3 * q * q)
     flat += measure
     let mut sum = 0.0
     for j in 0..<=n {
       let y = j.to_double() * h * width - low
+      if touch {
+        let gap = f * f / 4 - (0.5 * (1 + g * f) - skew * y) * y * y
+        let dx = (x * f - g * x * y * y - 2 * gap * (r - 1) / q) /
+          (5 * r * q * q)
+        let dy = (-(1.0 + g * f) + 3 * skew * y) * y / (4 * q * q * q * q)
+        sum += factor(j) * (1.0 + dx * dx + dy * dy).sqrt()
+        continue
+      }
       let gap = x * x * x / 2 - (0.75 * (1 + g * f) - skew * y) * y * y
       let dx = (
           1.5 * x * x - 0.75 * g * derivative * y * y - 1.5 * gap * (r - 1) / q
@@ -196,6 +218,7 @@ fn pad_volume(
   r : Double,
   quadratic : Bool,
   returning : Bool,
+  touch : Bool,
 ) -> Double {
   let n = 8192
   let mut sum = 0.0
@@ -204,7 +227,9 @@ fn pad_volume(
     let x = 2.0 * u - 1
     let q = 1.0 + (r - 1) * u
     let f = if quadratic { x * x } else { x }
-    let average = if returning {
+    let average = if touch {
+      (0.25 * f * f - (1 + g * f) / 6) / q
+    } else if returning {
       0.25 * x * x * x - (1 + g * f) / 12
     } else {
       0.5 * x * x * x - 0.25 * (1 + g * f)
@@ -223,6 +248,45 @@ fn pad_volume(
 }
 
 ///|
+// Above the contact each lobe starts at |x| = a*q where
+// a = (4*offset)^(1/4). Below it the entire strip contributes.
+// A quadratic change of variable resolves the square-root ends.
+fn nearby_area(
+  offset : Double,
+  g : Double,
+  r : Double,
+  skew : Double,
+  n : Int32,
+) -> Double {
+  let a = (4.0 * offset.max(0)).sqrt().sqrt()
+  let mut area = 0.0
+  for side in [-1.0, 1.0] {
+    let start = a * (1 + r) / (2 - side * a * (r - 1))
+    for i in 1..<=n {
+      let t = i.to_double() / n.to_double()
+      let x = side * (start + (1 - start) * t * t)
+      let q = 1.0 + (r - 1) * (1 + x) / 2
+      let target = 0.25 * x * x * x * x - offset * q * q * q * q
+      let weight = if i == n { 1.0 } else if i % 2 == 0 { 2.0 } else { 4.0 }
+      for sign in [-1.0, 1.0] {
+        let mut lo = 0.0
+        let mut hi = 1.0
+        for _ in 0..<52 {
+          let y = (lo + hi) / 2
+          if y * y * (0.5 * (1 + g * x * x) - sign * skew * y) < target {
+            lo = y
+          } else {
+            hi = y
+          }
+        }
+        area += weight * 40 * t * (1 - start) * r * lo / (q * q)
+      }
+    }
+  }
+  area / (3 * n.to_double())
+}
+
+///|
 // Keep the saved rim picks unchanged while moving the control net.
 // Reopen both returned sheet recipes and compare to a solid cut.
 async fn main {
@@ -230,10 +294,11 @@ async fn main {
     [_, bin, dir] => (bin, dir, "flare")
     [_, bin, dir, "--quadratic"] => (bin, dir, "quartic")
     [_, bin, dir, "--returning"] => (bin, dir, "third")
+    [_, bin, dir, "--touch"] => (bin, dir, "touch")
     [_, bin, dir, "--coupled"] => (bin, dir, "coupled")
     _ =>
       fail(
-        "Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY [--quadratic|--coupled|--returning]",
+        "Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY [--quadratic|--coupled|--returning|--touch]",
       )
   }
   guard !@fs.exists(dir) else { fail("Expected a new directory") }
@@ -246,9 +311,11 @@ async fn main {
   }
   let quadratic = name != "flare"
   let returning = name == "third"
-  let coupled = name == "coupled" || returning
+  let touch = name == "touch"
+  let coupled = name == "coupled" || returning || touch
+  let fixture = if touch { "tacnode" } else { name }
   let pair = @json.parse(
-    @fs.read_text("fixtures/kernel/" + name + ".sheet-pair.json"),
+    @fs.read_text("fixtures/kernel/" + fixture + ".sheet-pair.json"),
   )
   let plan = @json.parse(
     @fs.read_text("fixtures/kernel/" + name + "-cut.drawings.json"),
@@ -275,7 +342,16 @@ async fn main {
     } else {
     fail("Expected flared surfaces")
   }
-  let cases = if returning {
+  let cases = if touch {
+    [
+      (0.5, 1.0, 0.125),
+      (0.25, 1, 0.0625),
+      (0.75, 1, -0.1875),
+      (0.0, 1, 0.125),
+      (0.5, 1.25, 0.125),
+      (0.5, 1.5, -0.125),
+    ]
+  } else if returning {
     [
       (0.5, 1.0, 0.5),
       (0.25, 1, 0.5),
@@ -305,7 +381,7 @@ async fn main {
   let scene = source.copy()
   scene["objects"] = [panel]
   let crossing = if coupled { 0.705 } else if quadratic { 0.68 } else { 0.69 }
-  if !returning {
+  if !returning && !touch {
     for r in [0.9, 1.2, 1.5, 2, 0.8, crossing, 0.4] {
       cases.push((0.5, r, if coupled { 0.0625 } else { 0.0 }))
     }
@@ -317,7 +393,9 @@ async fn main {
         fail("Expected control row")
       }
       let x = 2.0 * i.to_double() / 3 - 1
-      let f = if quadratic {
+      let f = if touch {
+        [1.0, 0, -1.0 / 3, 0, 1][i]
+      } else if quadratic {
         if i == 0 || i == 3 {
           1.0
         } else {
@@ -345,10 +423,12 @@ async fn main {
         } else {
           1.0
         }
-        let weight = [1.0, r, r * r, r * r * r][i]
+        let weight = [1.0, r, r * r, r * r * r, r * r * r * r][i]
         top["weight"] = Json(weight)
         base_pole["weight"] = Json(weight)
-        let gap = if returning {
+        let gap = if touch {
+          -0.25 * cube - 0.5 * (1 + g * f) * square + skew * cube_y
+        } else if returning {
           0.25 * cube - 0.25 * (1 + g * f) * square + skew * cube_y
         } else {
           cube / 2 - 0.75 * (1 + g * f) * square + skew * cube_y
@@ -361,7 +441,21 @@ async fn main {
     let solid = base + "-solid"
     @fs.write_text(file, Json::object(scene).stringify())
     // For the returning cases r>=1 and the lowest corner at (-1,-1) attains the global lower bound.
-    let low = if returning {
+    let low = if touch {
+      // The lesser wall has Y=-sign(skew). At fixed |X| the
+      // smaller denominator is on the left for r >= 1.
+      let mut minimum = 2.0
+      for i in 0..<=8192 {
+        let x = i.to_double() / 8192
+        let q = 1.0 + (r - 1) * (1 - x) / 2
+        minimum = minimum.min(
+          2 +
+          (0.25 * x * x * x * x - 0.5 * (1 + g * x * x) - skew.abs()) /
+          (q * q * q * q),
+        )
+      }
+      minimum
+    } else if returning {
       1.0 - 0.25 * g
     } else {
       minimum_height(g, r, quadratic, skew)
@@ -392,7 +486,7 @@ async fn main {
     }
     run("exchange", file, solid)
     run("import-step", solid + "/model.step", base + "-read")
-    let volume = pad_volume(g, r, quadratic, returning)
+    let volume = pad_volume(g, r, quadratic, returning, touch)
     guard @json.parse(@fs.read_text(solid + "/exchange.json"))
       is { "objects": [{ "volume_mm3": Number(native, ..), .. }], .. } &&
       @json.parse(@fs.read_text(base + "-read/scene-manifest.json"))
@@ -423,9 +517,9 @@ async fn main {
     guard @json.parse(@fs.read_text(base + ".json"))
       is {
         "division": {
-          "seams": [{ "edge": ["Rational", ..], .. }],
-          "first": [_, _],
-          "second": [_, _],
+          "seams": Array(seams),
+          "first": Array(first),
+          "second": Array(second),
           ..
         },
         "repair_first": false,
@@ -434,6 +528,10 @@ async fn main {
         "second": { "recipes": [plane], "area_mm2": Number(plane_area, ..), .. },
         ..
       } &&
+      seams.length() == (if touch { 4 } else { 1 }) &&
+      seams.all(s => s is { "edge": ["Rational", ..], .. }) &&
+      first.length() == (if touch { 4 } else { 2 }) &&
+      second.length() == first.length() &&
       @json.parse(@fs.read_text(base + "/drawings.json"))
       is {
         "construction_release": false,
@@ -443,7 +541,7 @@ async fn main {
           {
             "section": {
               "area_mm2": Number(area, ..),
-              "loops": [{ "edges": Array(edges), .. }],
+              "loops": Array(loops),
               ..
             },
             ..
@@ -452,14 +550,23 @@ async fn main {
         ],
         ..
       } &&
-      edges.any(e => {
-        e is { "sources": [String(src)], "curve": ["Rational", ..], .. } &&
-        src == name + "/top"
+      loops.length() == (if touch { 2 } else { 1 }) &&
+      loops.all(loop_ => {
+        loop_ is { "edges": Array(edges), .. } &&
+        edges
+        .filter(e => {
+          e is { "sources": [String(src)], "curve": ["Rational", ..], .. } &&
+          src == name + "/top"
+        })
+        .length() ==
+        (if touch { 2 } else { 1 })
       }) else {
       fail("Lost a seam or selection at " + base)
     }
     fn areas(n : Int32) {
-      if returning {
+      if touch {
+        integral(g, r, n, true, skew, lobe=-1)
+      } else if returning {
         returning_integral(g, r, n)
       } else {
         integral(g, r, n, quadratic, skew)
@@ -468,7 +575,50 @@ async fn main {
     let (flat, roof) = areas(512)
     let (a, b) = areas(256)
     let change = (a - flat).abs().max((b - roof).abs())
-    let mut error = (flat - area).abs()
+    let (other, other_roof) = if touch {
+      integral(g, r, 512, true, skew, lobe=1)
+    } else {
+      (0.0, 0.0)
+    }
+    let mut error = (flat + other - area).abs()
+    if touch {
+      // The two components have a single shared point, never a
+      // shared segment. Selecting both must preserve two recipes.
+      fn both(regions : Array[Json]) -> Json raise {
+        let keys = []
+        for region in regions {
+          if region is { "key": key, .. } && key is { "side": 2, .. } {
+            keys.push(key)
+          }
+        }
+        guard keys.length() == 2 else { fail("Expected two lobe keys") }
+        Json::array(keys)
+      }
+      guard pair is Object(original) else { fail("Missing sheet pair") }
+      let picks = original.copy()
+      picks["keep_first"] = both(first)
+      picks["keep_second"] = both(second)
+      let path = base + ".both"
+      @fs.write_text(path + ".sheet-pair.json", Json::object(picks).stringify())
+      run("sheet-divide", path + ".sheet-pair.json", path + ".json")
+      guard @json.parse(@fs.read_text(path + ".json"))
+        is {
+          "first": { "recipes": [_, _], "area_mm2": Number(total_roof, ..), .. },
+          "second": {
+            "recipes": [_, _],
+            "area_mm2": Number(total_flat, ..),
+            ..
+          },
+          "repair_first": false,
+          "repair_second": false,
+          ..
+        } else {
+        fail("Joined tangent interiors at " + base)
+      }
+      error = error
+        .max((total_roof - roof - other_roof).abs())
+        .max((total_flat - flat - other).abs())
+    }
     for
       (name, recipe, selected, expected) in [
         ("flat", plane, plane_area, flat),
@@ -485,6 +635,63 @@ async fn main {
         .max((selected - expected).abs())
         .max((rebuilt - expected).abs())
     }
+    if touch && (index == 0 || index == cases.length() - 1) {
+      let records : Array[Json] = []
+      for z in [1.99, 1.9999, 1.999999, 2.000001, 2.0001, 2.01] {
+        let nearby = options.copy()
+        nearby["section_offset_mm"] = Json(z)
+        let path = base + "-at-" + z.to_string()
+        @fs.write_text(path + ".json", Json::object(nearby).stringify())
+        run("drawings", path + ".json", path)
+        guard @json.parse(@fs.read_text(path + "/drawings.json"))
+          is {
+            "sections": { "sampled_parts": 0, .. },
+            "visibility": { "sampled_views": 0, .. },
+            "parts": [
+              {
+                "section": {
+                  "area_mm2": Number(actual, ..),
+                  "loops": Array(rings),
+                  ..
+                },
+                ..
+              },
+              _,
+            ],
+            ..
+          } &&
+          rings.length() == (if z < 2 { 1 } else { 2 }) else {
+          fail("Wrong topology near contact at " + path)
+        }
+        let expected = nearby_area(z - 2, g, r, skew, 2048)
+        let coarse = nearby_area(z - 2, g, r, skew, 1024)
+        // These are regular fitted cuts. Check the mean width
+        // across the 10 mm footprint against the linear kernel
+        // tolerance and the independent integral in square mm.
+        let width_error = (actual - expected).abs() / 10
+        guard width_error < 1.0e-7 && (expected - coarse).abs() < 1.0e-9 else {
+          fail(
+            "Area mismatch at " +
+            path +
+            ": " +
+            actual.to_string() +
+            " / " +
+            expected.to_string() +
+            " / " +
+            coarse.to_string(),
+          )
+        }
+        records.push({
+          "height_mm": z,
+          "mean_width_error_mm": width_error,
+          "loops": rings.length(),
+          "area_mm2": actual,
+          "integral_mm2": expected,
+          "refinement_mm2": (expected - coarse).abs(),
+        })
+      }
+      @fs.write_text(base + ".near.json", Json::array(records).stringify())
+    }
     let report : Json = {
       "coefficient": g,
       "skew": skew,
@@ -496,6 +703,7 @@ async fn main {
       "flat_mm2": plane_area,
       "roof_mm2": top_area,
       "section_mm2": area,
+      "section_integral_mm2": flat + other,
       "flat_integral_mm2": flat,
       "roof_integral_mm2": roof,
       "max_error_mm2": error,

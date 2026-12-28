@@ -216,9 +216,16 @@ fn stitch_cusp(
 
 ///|
 fn coupled_paths(s : @nurbs.Surface) -> (Array[@nurbs.Curve], Bool)? raise {
-  guard s.v.degree >= 3 && s.u.degree >= 2 && gap_polynomial(s) is Some(g) else {
+  guard s.v.degree >= 2 && s.u.degree >= 2 && gap_polynomial(s) is Some(g) else {
     return None
   }
+  for seed in [0.5, 0.2, 0.8] {
+    if g.touch_tip(v(seed, 0.5, 0)) is Some(tip) &&
+      g.recognise(tip, touch=true) is Some(c) {
+      return Some((c.touch_paths(s), true))
+    }
+  }
+  guard s.v.degree >= 3 else { return None }
   for seed in [0.5, 0.2, 0.8] {
     guard g.candidate(v(seed, 0.5, 0)) is Some(tip) else { continue }
     if g.recognise(tip) is Some(c) {

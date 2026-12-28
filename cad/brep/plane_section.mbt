@@ -116,19 +116,16 @@ fn section_loops(
   let next = edges.map(e => {
     let tip = e.curve.at(1)
     let back = e.curve.derivative(1).unit().scale(-1)
-    let mut best = 10.0
+    let origin = e.curve.section_bend(n, true)
+    let mut best = (10.0, None)
     let mut selected = -1
     for i, candidate in edges {
       if !near(tip, candidate.curve.at(0)) {
         continue
       }
       let forward = candidate.curve.derivative(0).unit()
-      let a = @math.atan2(forward.cross(back).dot(n), forward.dot(back))
-      let turn = if a < 0 { a + 2 * @math.PI } else { a }
-      guard a.abs() > 1.0e-10 && (turn - best).abs() > 1.0e-10 else {
-        fail("Ambiguous plane section junction")
-      }
-      if turn < best {
+      let bend = candidate.curve.section_bend(n, false)
+      if clockwise_before(back, forward, n, origin, bend, best) is Some(turn) {
         best = turn
         selected = i
       }

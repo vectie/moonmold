@@ -424,7 +424,8 @@ fn sheet_walks(
     let back = tip.tangent.scale(-1).unit()
     let mut selected = -1
     let mut twin = -1
-    let mut best = 10.0
+    let origin = junction_bend(tip, v(0, 0, 1), true)
+    let mut best = (10.0, None)
     for j, c in edges {
       if e.seam != 0 && e.seam == -c.seam {
         twin = j
@@ -442,14 +443,11 @@ fn sheet_walks(
         continue
       }
       let forward = start.tangent.unit()
-      let a = @math.atan2(forward.cross(back).z, forward.dot(back))
-      let angle = if a < 0 { a + 2 * @math.PI } else { a }
-      guard angle > 1.0e-10 && (angle - best).abs() > 1.0e-10 else {
-        fail("Ambiguous tangent at sheet junction")
-      }
-      if angle < best {
+      let bend = junction_bend(start, v(0, 0, 1), false)
+      if clockwise_before(back, forward, v(0, 0, 1), origin, bend, best)
+        is Some(turn) {
+        best = turn
         selected = j
-        best = angle
       }
     }
     if selected < 0 && allow_tips && twin >= 0 {

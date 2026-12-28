@@ -120,6 +120,15 @@ fn Net::fold_axis(net : Net, tol : Double) -> Bool {
 // A stationary isocurve can be a fold, an inflection or a whole
 // ruling viewed end-on. On a single knot cell the Jacobian is a
 // polynomial. Only sign-changing lines have a visible outline.
+fn Net::fold_field(field : Net, scale : Double) -> @nurbs.Surface raise {
+  @nurbs.surface(
+    @nurbs.bezier(field.0.length() - 1),
+    @nurbs.bezier(field.0[0].length() - 1),
+    field.0.map(row => row.map(h => { point: v(0, 0, h / scale), weight: 1, })),
+  )
+}
+
+///|
 fn Net::grid_folds(
   field : Net,
   scale : Double,
@@ -127,12 +136,9 @@ fn Net::grid_folds(
   eye : Vec,
   add : (Curve, (Double) -> Vec) -> Unit raise,
 ) -> Bool raise {
-  let s = @nurbs.surface(
-    @nurbs.bezier(field.0.length() - 1),
-    @nurbs.bezier(field.0[0].length() - 1),
-    field.0.map(row => row.map(h => { point: v(0, 0, h / scale), weight: 1, })),
-  )
-  guard sign_grid(s) is Some((us, vs, signs)) else { return false }
+  guard sign_grid(field.fold_field(scale)) is Some((us, vs, signs)) else {
+    return false
+  }
   fn emit(path : @nurbs.Curve) -> Unit raise {
     let p = path.poles[0].point
     if path.poles.all(q => q.point.sub(p).cross(eye).length() < EPS / 8) {
@@ -196,7 +202,14 @@ fn spline_folds(
       }
       projects = true
       let recorded : Array[(Bool, Double)] = []
+      // A cell may contain regular arcs on either side of a cusp.
+      // Delay publishing them until the complete cell is accounted for.
+      let pending : Array[(Curve, (Double) -> Vec)] = []
+      let mut stalled = false
       fn visit(input : Net, u : Double, v0 : Double, w : Double) -> Unit raise {
+        if stalled {
+          return
+        }
         let extrema = input.range()
         let tol = if w == 1 {
           area_scale.max(scale) * 1.0e-12
@@ -217,7 +230,11 @@ fn spline_folds(
               0,
               1,
             )
-            add(curve, t => curve.at(t))
+            if w == 1 {
+              add(curve, t => curve.at(t))
+            } else {
+              pending.push((curve, t => curve.at(t)))
+            }
             recorded.push((transpose, k))
           }
         }
@@ -239,7 +256,10 @@ fn spline_folds(
           .remove_rim(tol)
           .transpose()
         remaining -= 1
-        guard remaining > 0 else { fail("Unresolved spline silhouette") }
+        guard remaining > 0 else {
+          stalled = true
+          return
+        }
         if net.0.all(row => row.all(k => k >= -tol)) ||
           net.0.all(row => row.all(k => k <= tol)) {
           return
@@ -259,11 +279,14 @@ fn spline_folds(
             }
             let knots = []
             let trace = fit_space_trace(t => point(t), _ => true, knots)
-            add(trace, t => point(trace_station(knots, t)))
+            pending.push((trace, t => point(trace_station(knots, t))))
           })
           return
         }
-        guard w > 1.0e-11 else { fail("Unresolved spline silhouette") }
+        guard w > 1.0e-11 else {
+          stalled = true
+          return
+        }
         let half = w / 2
         for a, row in net.transpose().halves() {
           for b, part in row.transpose().halves() {
@@ -277,6 +300,24 @@ fn spline_folds(
         }
       }
       visit(field, 0, 0, 1)
+      if stalled {
+        // The signed determinant separates front and back exactly
+        // as a height gap separates the sides of a section. Recover
+        // every branch together, including the non-regular tip.
+        guard singular_branches(cell, field.fold_field(scale)) is Some(edges) else {
+          fail("Unresolved spline silhouette")
+        }
+        for item in edges {
+          let c = item.edge
+          if item.crossing {
+            add(c, t => c.at(t))
+          }
+        }
+      } else {
+        for (curve, sample) in pending {
+          add(curve, sample)
+        }
+      }
     }
   }
   projects

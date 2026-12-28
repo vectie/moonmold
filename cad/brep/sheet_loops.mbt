@@ -359,7 +359,7 @@ pub fn Sheet::check_trims(sheet : Sheet) -> Unit raise {
 }
 
 ///|
-// Near a stationary join, two distinct arms may be within EPS of
+// Near a tangential join, two distinct arms may be within EPS of
 // one another long after leaving the vertex. Separate their positive
 // weight hulls along the common tangent. Only omit a prefix whose
 // complete hull is inside the already accepted vertex ball.
@@ -372,12 +372,19 @@ fn separate_returns(a : Curve, b : Curve) -> Bool raise {
   }
   let tip = p.poles[0].point
   let n = q.poles.length()
-  guard near(tip, q.poles[n - 1].point) &&
-    near(tip, p.poles[1].point) &&
-    near(tip, q.poles[n - 2].point) else {
-    return false
+  guard near(tip, q.poles[n - 1].point) else { return false }
+  let first = p.poles[1].point.sub(tip)
+  let last = q.poles[n - 2].point.sub(tip)
+  let d = if first.length() <= EPS && last.length() <= EPS {
+    p.poles[2].point.sub(tip)
+  } else {
+    guard first.length() > EPS &&
+      last.length() > EPS &&
+      first.unit().dot(last.unit()) > 1 - 1.0e-10 else {
+      return false
+    }
+    first
   }
-  let d = p.poles[2].point.sub(tip)
   guard d.length() > EPS else { return false }
   let normal = v(-d.y, d.x, 0).unit()
   fn side(
