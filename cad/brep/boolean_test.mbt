@@ -1,4 +1,26 @@
 ///|
+test "inspect a four-way junction before using a network pad" {
+  let b = @nurbs.bezier(1)
+  fn surface(k : Double) -> @nurbs.Surface raise {
+    @nurbs.surface(
+      b,
+      b,
+      [0.0, 48].map(x => {
+        [0.0, 30].map(y => {
+          point: @solid.v(x, y, 10 + k * (x - 24) * (y - 15)),
+          weight: 1,
+        })
+      }),
+    )
+  }
+  let hit = @brep.sheet_intersection(surface(0.01), surface(-0.01))
+  guard hit.junctions() is [centre] else { fail("Missing junction") }
+  assert_true(centre.sub(@solid.v(24, 15, 10)).length() < 1.0e-9)
+  assert_eq(hit.curves.length(), 4)
+  assert_true(hit.touches.is_empty())
+}
+
+///|
 test "client can reuse a fitted boundary after a rigid placement" {
   let stock = @brep.frustum("tube", 2.5, 2.5, 24)
   let drill = @brep.frustum("lateral", 2, 2, 24).transform(

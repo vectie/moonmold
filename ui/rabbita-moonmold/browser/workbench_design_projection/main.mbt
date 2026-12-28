@@ -40,6 +40,30 @@ let coordinates : Ref[V] = Ref(undef())
 let reflected : Ref[V] = Ref(undef())
 
 ///|
+fn vertex_message(detail : String, zh : Bool) -> String? {
+  if detail.split_once("Nonmanifold vertex at saddle contact ")
+    is Some((_, point)) {
+    return Some(
+      if zh {
+        "\{point} mm 处厚度为零，请调整位置或尺寸。"
+      } else {
+        "Zero thickness at \{point} mm. Move or resize the feature."
+      },
+    )
+  }
+  if detail.has_suffix(": Nonmanifold vertex") {
+    return Some(
+      if zh {
+        "实体仅在一点相接，请调整位置或尺寸。"
+      } else {
+        "The regions meet at a single point. Move or resize the feature."
+      },
+    )
+  }
+  None
+}
+
+///|
 fn post(path : V, input : V, signal : V) -> V {
   promise(() => {
     let response : V = wait(() => {
@@ -64,6 +88,11 @@ fn post(path : V, input : V, signal : V) -> V {
         "startsWith",
         [v("zh")],
       )
+      if same(prop(result_value, "code"), v("native-cad-failed")) &&
+        vertex_message(@host.text(result_value, "message"), truthy(zh))
+        is Some(msg) {
+        return @host.reject(invoke(global_value("Error"), [v(msg)]))
+      }
       let messages : V = obj([
         (
           "invalid-plan",

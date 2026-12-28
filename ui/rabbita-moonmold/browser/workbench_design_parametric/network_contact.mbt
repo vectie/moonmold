@@ -42,7 +42,9 @@ fn SectionEditor::inspect_grids(
     let curves = report.curves.map(c => {
       Array::makei(129, i => inv.point(local_vec(c.at(i.to_double() / 128))))
     })
-    let world = report.touches.map(t => t.point) + report.boundary_points
+    let world = report.touches.map(t => t.point) +
+      report.boundary_points +
+      report.junctions()
     let points = world.map(p => inv.point(local_vec(p)))
     let overlap = []
     let items = []
@@ -55,6 +57,8 @@ fn SectionEditor::inspect_grids(
       items.push(
         (if i < report.touches.length() {
           l("Point contact (", "点接触 (")
+        } else if i >= report.touches.length() + report.boundary_points.length() {
+          l("Four-way junction (", "四支交点 (")
         } else {
           l("Boundary contact (", "边界接触 (")
         }) +

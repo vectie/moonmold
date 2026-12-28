@@ -115,7 +115,32 @@ fn Domain::trimmed_caps(
       roof=net,
     )
   }
-  domain.islands(cuts, positive)
+  let islands = domain.islands(cuts, positive, separate=true)
+  // Two holes touching at the saddle leave two material sectors in
+  // this face. Split through the holes so each sector has its own wire.
+  for patch in islands {
+    for i in 2..<patch.loops.length() {
+      let wire = patch.loops[i]
+      for index, edge in wire {
+        let p = edge.at(0)
+        for j in 1..<i {
+          if patch.loops[j].any(e => near(p, e.at(0))) {
+            let prev = wire[(index + wire.length() - 1) % wire.length()]
+            let d = edge.derivative(0).unit().sub(prev.derivative(1).unit())
+            return domain.divide_roof(
+              cuts,
+              positive,
+              p,
+              d.x.abs() < d.y.abs(),
+              posts,
+              net,
+            )
+          }
+        }
+      }
+    }
+  }
+  islands
 }
 
 ///|
@@ -138,6 +163,19 @@ fn Domain::rim_islands(
     return islands
   }
   guard roof is Some(net) else { fail("Touching interior trim loops") }
+  domain.divide_roof(cuts, positive, point, along_x, posts, net)
+}
+
+///|
+fn Domain::divide_roof(
+  domain : Domain,
+  cuts : Array[Curve],
+  positive : Bool,
+  point : Vec,
+  along_x : Bool,
+  posts : Array[Vec],
+  net : @nurbs.Surface,
+) -> Array[Patch] raise {
   // Separate the two sides of the hole along an exact isocurve.
   // Each half supplies the endpoints of its missing edge intervals.
   let axis = if along_x { v(1, 0, 0) } else { v(0, 1, 0) }

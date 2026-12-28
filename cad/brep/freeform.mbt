@@ -146,9 +146,25 @@ fn SectionField::fit(
   b : Vec,
   poles : Array[Vec],
   depth : Int32,
+  nodes : Array[Saddle],
 ) -> Unit raise {
   let d = b.sub(a)
   fn handle(p : Vec) -> Vec raise {
+    for node in nodes {
+      if p == node.uv {
+        let toward = if p == a { d } else { d.scale(-1) }
+        let mut ray = node.rays[0]
+        for r in node.rays {
+          if r.dot(toward) > ray.dot(toward) {
+            ray = r
+          }
+        }
+        guard ray.dot(toward) > 0.8 * d.length() else {
+          fail("Ambiguous crossing tangent")
+        }
+        return ray.scale(d.dot(d) / (3 * ray.dot(d)))
+      }
+    }
     let grad = g.value(p).1
     let t = v(-grad.y, grad.x, 0)
     guard t.dot(d).abs() > 1.0e-10 * t.length() * d.length() else {
@@ -182,8 +198,8 @@ fn SectionField::fit(
       movement > (EPS - lift_error) * n.dot(n) {
       guard depth < 16 else { fail("Unresolved spline section tolerance") }
       let m = g.correct(uv.at(0.5))
-      g.fit(a, m, poles, depth + 1)
-      g.fit(m, b, poles, depth + 1)
+      g.fit(a, m, poles, depth + 1, nodes)
+      g.fit(m, b, poles, depth + 1, nodes)
       return
     }
   }

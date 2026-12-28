@@ -64,10 +64,45 @@ test "contact points do not hide another branch or create an edge" {
 }
 
 ///|
-test "contact classification refuses a saddle, a singular line, coincidence and boundary tangency" {
+test "a saddle keeps four incident branches in either order" {
+  for (x, y) in [(0.5, 0.5), (0.31, 0.42)] {
+    let (p, q) = contact_charts([
+      x * x - y * y,
+      -2 * x,
+      1,
+      0,
+      2 * y,
+      0,
+      0,
+      0,
+      -1,
+      0,
+      0,
+      0,
+    ])
+    for (a, b) in [(p, q), (q, p)] {
+      let hit = sheet_intersection(a, b)
+      assert_eq(hit.curves.length(), 4)
+      assert_true(hit.touches.is_empty())
+      for c in hit.curves {
+        let centre = v(x, y, x * y)
+        assert_true(near(c.at(0), centre) || near(c.at(1), centre))
+        for i in 0..<=20 {
+          let r = c.at(i.to_double() / 20)
+          assert_true(
+            (r.z - r.x * r.y).abs() < EPS &&
+            ((r.x - x).abs() - (r.y - y).abs()).abs() < EPS,
+          )
+        }
+      }
+    }
+  }
+}
+
+///|
+test "contact classification refuses a singular line, coincidence and boundary tangency" {
   for
     terms in [
-      [0.0, -1, 1, 0, 1, 0, 0, 0, -1, 0, 0, 0],
       [0.25, -1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       [0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       [0.25, 0, 1, 0, -1, 0, 0, 0, 1, 0, 0, 0],

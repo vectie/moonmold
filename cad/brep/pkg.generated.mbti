@@ -323,6 +323,7 @@ pub struct SheetIntersection {
   touches : Array[SheetTouch]
   boundary_points : Array[@solid.Vec]
 }
+pub fn SheetIntersection::junctions(Self) -> Array[@solid.Vec]
 
 #derive(@json.ToJson)
 pub struct SheetTouch {

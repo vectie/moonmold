@@ -25,21 +25,28 @@ priv struct Surface {
 }
 
 ///|
+// This instruction has no independent display evaluator. Preserve the
+// exact compiler's failing feature and cause through any parent operations.
+priv suberror NeedsBoundary {
+  NeedsBoundary
+}
+
+///|
 fn Instruction::execute(
   op : Instruction,
   get : (Int32) -> @solid.Solid raise,
 ) -> @solid.Solid raise {
   match op {
-    Sew(_) => fail("STEP import requires a resolved analytic boundary")
-    Roof(_) => fail("Spline pad requires a resolved boundary")
-    Construct(_) => fail("Freeform construction needs a resolved boundary")
-    Skins(_) | Thickness(_, _) => fail("Sheets require a resolved boundary")
+    Sew(_)
+    | Roof(_)
+    | Construct(_)
+    | Skins(_)
+    | Thickness(_, _)
+    | FinishPart(_, _, _, _)
+    | EditFace(_, _, _, _) => raise NeedsBoundary
     Producer(_, a) => get(a)
     Inspect(_, _) => fail("Review unresolved drawing references")
     SheetVolume(_, _) => fail("Check the sheet and its cut volumes")
-    FinishPart(_, _, _, _) => fail("Finish needs a resolved boundary")
-    EditFace(_, _, _, _) =>
-      fail("Face editing requires a resolved analytic boundary")
     Lathe(profile, deg, n) =>
       @solid.from_boundary(
         @brep.revolve("~", profile, deg).body().mesh(density=n.max(4)),
@@ -157,6 +164,7 @@ fn Generation::polygon(g : Generation, id : Int32) -> @solid.Solid raise {
     return s
   }
   let value = g.program.ops[id].execute(k => g.polygon(k)) catch {
+    NeedsBoundary => raise NeedsBoundary
     err => fail(g.program.sites[id] + ": " + detail(err))
   }
   let cost = value.faces.length()
@@ -198,7 +206,10 @@ fn Generation::surface(
       }
     }
     Err(reason) => {
-      let body = g.polygon(id)
+      let body = g.polygon(id) catch {
+        NeedsBoundary => fail(reason)
+        err => raise err
+      }
       guard !body.faces.is_empty() else { fail("empty object: " + name) }
       let (mesh, repairs, span) = body.compact_mesh().seal_numerical_gaps()
       let topology = mesh.topology()

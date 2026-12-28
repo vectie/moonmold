@@ -11,6 +11,7 @@ async fn check_geometry(
   check_guided_loft(page, root, url, small, spatial=true)
   check_guided_loft(page, root, url, small, spatial=false)
   check_ridge(page, root, url, small)
+  check_contact(page, root, url, small, saddle=true)
   check_contact(page, root, url, small, shifted=true)
   check_contact(page, root, url, small)
   wait(() => call(page, "goto", [v(url)])) |> ignore
@@ -807,6 +808,32 @@ async fn check_recut(
   |> ignore
   let shift = if small { "平移 X" } else { "Move X" }
   let path = root + "/" + name + (if small { "-touch" } else { "" })
+  if folded {
+    fill(edit, shift, "-10.2")
+    ready(locate(edit, "button.primary:enabled"))
+    click(edit, if small { "预览实体" } else { "Preview solid" })
+    let diagnostic = if small {
+      "(-12, 30, 0) mm 处厚度为零"
+    } else {
+      "Zero thickness at (-12, 30, 0) mm"
+    }
+    ready(call(studio, "getByText", [v(diagnostic)]))
+    let revise = if small { "修改实体" } else { "Revise solid" }
+    ready(locate(studio, "button:has-text('" + revise + "')"))
+    shot(page, path + "-pinch")
+    click(studio, revise)
+    click(edit, tool + (if small { " · 拉伸" } else { " · Extrude" }))
+    wait(() => {
+      call(
+        locate(edit, ".geo-datum summary:has-text('" + plane + "')"),
+        "click",
+        [],
+      )
+    })
+    |> ignore
+    let field = call(edit, "getByLabel", [v(shift), obj([("exact", v(true))])])
+    assert_true(string(wait(() => call(field, "inputValue", []))) == "-10.2")
+  }
   if !folded && !small {
     fill(edit, shift, "26")
     ready(locate(edit, "button.primary:enabled"))
@@ -889,6 +916,7 @@ async fn check_contact(
   url : String,
   small : Bool,
   shifted~ : Bool = false,
+  saddle~ : Bool = false,
 ) -> Unit {
   wait(() => call(page, "goto", [v(url)])) |> ignore
   let studio = locate(page, "dialog.design:not(.ft)")
@@ -899,6 +927,8 @@ async fn check_contact(
       v(
         if shifted {
           "fixtures/geometry/overlap.design.json"
+        } else if saddle {
+          "fixtures/geometry/saddle.design.json"
         } else {
           "fixtures/geometry/contact.design.json"
         },
@@ -914,10 +944,23 @@ async fn check_contact(
     "Inspect surface contact"
   }
   let path = root +
-    (if shifted { "/overlap" } else { "/contact" }) +
+    (if shifted { "/overlap" } else if saddle { "/saddle" } else { "/contact" }) +
     (if small { "-touch" } else { "" })
   click(edit, check)
-  if shifted {
+  if saddle {
+    let label = if small { "四支交点" } else { "Four-way junction" }
+    let selector = ".grid-contact:has-text('" + label + " (24, 15, 10)')"
+    ready(locate(edit, selector))
+    shot(page, path + "-junction")
+    fill(edit, "X2 Y2", "9.5")
+    click(edit, check)
+    let arcs = if small { "交线边数 2" } else { "Intersection edges 2" }
+    ready(locate(edit, ".grid-contact:has-text('" + arcs + "')"))
+    shot(page, path + "-apart")
+    fill(edit, "X2 Y2", "10")
+    click(edit, check)
+    ready(locate(edit, selector))
+  } else if shifted {
     let label = if small { "边界接触" } else { "Boundary contact" }
     ready(
       locate(
@@ -1025,7 +1068,7 @@ async fn check_contact(
     let result = download(page, studio, "Download file", path + ".report.json")
     assert_true(
       (scalar(get(result, "objects.0"), "volume_mm3") -
-      (if shifted { 6660.0 } else { 13320.0 })).abs() <
+      (if shifted { 6660.0 } else if saddle { 13680.0 } else { 13320.0 })).abs() <
       1.0e-6,
     )
   }

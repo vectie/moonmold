@@ -2,6 +2,23 @@
 
 ## Exact geometry
 
+- A [four-way junction](../../cad/brep/saddle.mbt) can sit exactly on
+  a bisection. Keep it inside one cell until all four exits are known.
+  End each branch there. Two touching holes in the same face need a
+  separating isocurve through both holes before sewing. Recheck both
+  orders of common, union and the vertex link of the difference.
+- When locating a [pinch](../../cad/brep/wall_saddle.mbt), a cylinder
+  split into half turns can have different local X and Y axes at the
+  seam. Compare its centre, axis, radius and material side. At a spline
+  knot check the tangent directions on every incident span. Rotate the
+  seam in the test to distinguish a seam artefact from zero thickness.
+- Check the failure through the [scene compiler](../../cad/scene/compiler.mbt)
+  and the workbench. If a producer has no polygon evaluator, propagate
+  `NeedsBoundary` and keep the failing feature's exact diagnostic.
+  Otherwise a useful pinch location can disappear behind a generic
+  request to check geometry and camera settings. Exercise the recovery
+  button too. The draft should keep the rejected value until edited.
+
 - On a [folded lens](../../cad/scene/folded_bore_wbtest.mbt) a single
   height can hide the rear contact. Solve on both original charts and
   use the fitted edge only to bound the answer. If the two tangents
@@ -205,6 +222,14 @@
   build directory. Native preview starts a release build and can
   queue behind the test runner while Chrome waits at "Opening editable
   source". Check for a pending build before changing UI timeouts.
+- A passing UI test count can include four skipped host bridges. Run
+  the retained-scene, material-controls, delivery-reader and
+  brief-controls adapter tests with their respective
+  `MOONMOLD_{RETAINED,MATERIAL,READER,BRIEF}_EVIDENCE_DIR` directories.
+  Pass the contents of `snapshots.json`, `snapshots.json`,
+  `http-snapshots.json` and `mm/host-brief-ui-bridge.json` as the
+  corresponding `_HOST_FIXTURE` variables and check all four PASS
+  lines. The brief bridge also accepts the cm and m snapshots.
 
 - The clipped crown needs a named clipping tool. Its merged bottom
   inherits both producers in order. Rebind that opening from the

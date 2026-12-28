@@ -191,6 +191,7 @@ fn one_sided_edge(row : Array[@nurbs.Pole]) -> Bool {
 ///|
 fn SectionField::segments(
   g : SectionField,
+  nodes : Array[Saddle],
   touches? : Array[SheetTouch],
   rim~ : Bool = false,
 ) -> Array[(Vec, Vec)] raise {
@@ -291,6 +292,12 @@ fn SectionField::segments(
         depth >= 3 && !ambiguous && (stable || (distant && roots.is_empty()))
       }
     }
+    if g.common &&
+      !simple &&
+      cell is Some(net) &&
+      g.crossing(net, x, y, w, nodes, out) {
+      return
+    }
     if !stationary &&
       simple &&
       roots.length() < 2 &&
@@ -315,6 +322,35 @@ fn SectionField::segments(
       return
     }
     guard depth < 18 else { fail("Unresolved spline cell or tangency") }
+    // Do not place a known saddle on a subdivision edge. Keep all four
+    // sectors in one child until the derivative bounds isolate them.
+    if g.common &&
+      cell is Some(net) &&
+      !simple &&
+      stationary_uv(net) is Some(p) &&
+      ((p.x - 0.5).abs() < 1.0e-8 || (p.y - 0.5).abs() < 1.0e-8) {
+      let f = net.at(p.x, p.y)
+      if f.point.z.abs() < 1.0e-13 && f.duu.z * f.dvv.z < f.duv.z * f.duv.z {
+        fn thirds(s : @nurbs.Surface) -> Array[@nurbs.Surface] raise {
+          let (a, rest) = s.split(1.0 / 3)
+          let (b, c) = rest.split(0.5)
+          [a, b, c]
+        }
+        let h = w / 3
+        for i, col in thirds(net) {
+          for j, row in thirds(col.transpose()) {
+            visit(
+              x + i.to_double() * h,
+              y + j.to_double() * h,
+              h,
+              Some(row.transpose()),
+              depth + 1,
+            )
+          }
+        }
+        return
+      }
+    }
     let d = w / 2
     if cell is Some(net) {
       let (left, right) = net.split(0.5)
@@ -369,14 +405,15 @@ fn SectionField::traces(
   touches? : Array[SheetTouch],
   rim~ : Bool = false,
 ) -> Array[Curve] raise {
-  let segments = g.segments(touches?, rim~)
+  let nodes = []
+  let segments = g.segments(nodes, touches?, rim~)
   let result = []
   fn emit(path : Array[Vec]) -> Unit raise {
     let a = path[0]
     let p = g.net.at(a.x, a.y).point
     let poles = [p]
     for i in 1..<path.length() {
-      g.fit(path[i - 1], path[i], poles, 0)
+      g.fit(path[i - 1], path[i], poles, 0, nodes)
     }
     let q = poles[poles.length() - 1]
     guard !near(p, q) else { fail("Collapsed freeform trace") }
@@ -392,6 +429,9 @@ fn SectionField::traces(
     for _ in 0..<2 {
       while true {
         let p = path[path.length() - 1]
+        if nodes.any(n => near(n.uv, p)) {
+          break
+        }
         let mut next = -1
         for i, (u, t) in segments {
           if near(p, u) || near(p, t) {
@@ -413,7 +453,11 @@ fn SectionField::traces(
       emit(path[k:].to_owned())
     } else {
       for p in [path[0], path[path.length() - 1]] {
-        guard p.x == 0 || p.x == 1 || p.y == 0 || p.y == 1 else {
+        guard p.x == 0 ||
+          p.x == 1 ||
+          p.y == 0 ||
+          p.y == 1 ||
+          nodes.any(n => near(n.uv, p)) else {
           fail("Open interior spline section")
         }
       }

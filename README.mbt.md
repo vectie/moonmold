@@ -50,6 +50,12 @@ face moved. Confirm with **Use datum** or cancel to leave the pick
 unresolved. The native [inclined bore](fixtures/kernel/tilted-bore.scene.json)
 shows a cut at the intersection of two spline surfaces.
 
+Open the [saddle](fixtures/geometry/saddle.design.json), edit the
+profile and choose **Inspect surface contact**. Change X2 Y2 from
+10 to 9.5 mm to separate the two curves. Restore 10 mm and inspect
+the four-way junction at (24, 15, 10). See the
+[solid and exchange checks](docs/project/FREEFORM_TO_DELIVERY.md#four-branches-at-a-saddle).
+
 Open the [folded lens](fixtures/geometry/fold.design.json). The inclined
 bore in g2 touches both branches where the two cubic lofts meet. Edit
 **g2 · Extrude** → **Workplane** and try **Move X** at −8.988 or

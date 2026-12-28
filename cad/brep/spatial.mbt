@@ -241,14 +241,39 @@ fn Arrangement::imprint(
         b.shared[j] is Some(_) {
         continue
       }
-      let pair = Pair::new(
-        left,
-        right,
-        first=(a.body, i),
-        second=(b.body, j),
-        stations~,
-      )
-      for section in pair.sections() {
+      let attempt = try {
+        let pair = Pair::new(
+          left,
+          right,
+          first=(a.body, i),
+          second=(b.body, j),
+          stations~,
+        )
+        Ok((pair, pair.sections()))
+      } catch {
+        err => Err(err)
+      }
+      let (pair, sections) = match attempt {
+        Ok(value) => value
+        Err(original) => {
+          let point = try {
+            if left.patch.surface is Spline(_) {
+              a.pinch(i, b, j, op)
+            } else {
+              b.pinch(j, a, i, op)
+            }
+          } catch {
+            _ => None
+          }
+          if point is Some(p) {
+            fail(
+              "Nonmanifold vertex at saddle contact (\{p.x}, \{p.y}, \{p.z})",
+            )
+          }
+          raise original
+        }
+      }
+      for section in sections {
         let station = pair.station(section)
         let p = section.at(station)
         let d = left.patch.outward(p).cross(right.patch.outward(p))

@@ -8,13 +8,46 @@ pub struct SheetTouch {
 }
 
 ///|
-/// Regular intersection curves and isolated point contacts.
+/// Intersection branches and isolated point contacts. A branch
+/// stops at a crossing so its continuation is unambiguous.
 #derive(ToJson)
 pub struct SheetIntersection {
   curves : Array[Curve]
   touches : Array[SheetTouch]
   // Isolated intersections on a trim with distinct support normals.
   boundary_points : Array[Vec]
+}
+
+///|
+/// Find shared branch endpoints with four incident ends. The two
+/// artificial vertices of an ordinary closed section have only two.
+///
+/// ```mbt check
+/// test {
+///   let f : (@brep.SheetIntersection) -> Array[@solid.Vec] = @brep.SheetIntersection::junctions
+///   ignore(f)
+/// }
+/// ```
+pub fn SheetIntersection::junctions(hit : SheetIntersection) -> Array[Vec] {
+  let ends : Array[Vec] = []
+  let degree = []
+  for c in hit.curves {
+    for p in [c.at(0), c.at(1)] {
+      if ends.search_by(q => near(q, p)) is Some(i) {
+        degree[i] += 1
+      } else {
+        ends.push(p)
+        degree.push(1)
+      }
+    }
+  }
+  let result = []
+  for i, p in ends {
+    if degree[i] == 4 {
+      result.push(p)
+    }
+  }
+  result
 }
 
 ///|
@@ -57,7 +90,8 @@ fn injective_projection(a : @nurbs.Surface, axis : Vec) -> Bool raise {
 /// Intersect two tensor sheets with a shared one-to-one parallel
 /// projection. Resolve parameter swaps, reversal and basis differences.
 /// Independent XY grids are restricted to their common rectangle.
-/// Singular curves, coincident cells and uncertain contacts raise.
+/// A resolved saddle gives four branches ending at the same point.
+/// Singular lines, coincident cells and uncertain contacts raise.
 ///
 /// ```mbt check
 /// test {
@@ -135,16 +169,26 @@ pub fn sheet_intersection(
 }
 
 ///|
-// Hull bounds for d²H/du² and |d²H/dudv| of a scalar B-spline.
+priv struct SecondBounds {
+  low : Double
+  high : Double
+  mixed_low : Double
+  mixed_high : Double
+}
+
+///|
+// Hull bounds for d²H/du² and d²H/dudv of a scalar B-spline.
 // The quotient denominator of the signed gap is strictly positive.
 // At a double zero, H therefore has the same contact type as the gap.
-fn second_bounds(s : @nurbs.Surface, sign : Double) -> (Double, Double)? {
+fn second_bounds(s : @nurbs.Surface) -> SecondBounds? {
   let p = s.u.degree
   let q = s.v.degree
   let u = s.u.knots
   let w = s.v.knots
-  let mut lower = 1.0e80
-  let mut mixed = 0.0
+  let mut lower = if p == 1 { 0.0 } else { 1.0e80 }
+  let mut upper = -lower
+  let mut mixed_low = 1.0e80
+  let mut mixed_high = -mixed_low
   let mut lo = 1.0e80
   let mut hi = -lo
   let previous = Array::make(s.net[0].length(), 0.0)
@@ -159,7 +203,9 @@ fn second_bounds(s : @nurbs.Surface, sign : Double) -> (Double, Double)? {
         let span = u[i + p - 1] - u[i]
         let step = du - previous[j]
         if span > 0 {
-          lower = lower.min(sign * (p - 1).to_double() * step / span)
+          let value = (p - 1).to_double() * step / span
+          lower = lower.min(value)
+          upper = upper.max(value)
         } else if step.abs() > 1.0e-13 {
           // A derivative jump at a fully segmented knot requires
           // separate one-sided analysis.
@@ -167,16 +213,18 @@ fn second_bounds(s : @nurbs.Surface, sign : Double) -> (Double, Double)? {
         }
       }
       if j > 0 {
-        mixed = mixed.max((du - left).abs() * q.to_double() / (w[j + q] - w[j]))
+        let mixed = (du - left) * q.to_double() / (w[j + q] - w[j])
+        mixed_low = mixed_low.min(mixed)
+        mixed_high = mixed_high.max(mixed)
       }
       previous[j] = du
       left = du
     }
   }
-  if lo > 1.0e-14 || hi < -1.0e-14 || lower <= 0 {
+  if lo > 1.0e-14 || hi < -1.0e-14 || lower > upper {
     None
   } else {
-    Some((lower, mixed))
+    Some({ low: lower, high: upper, mixed_low, mixed_high, })
   }
 }
 
@@ -201,40 +249,32 @@ fn SectionField::isolated(
   } else {
     -1.0
   }
-  guard second_bounds(s, sign) is Some((a, c)) &&
-    second_bounds(s.transpose(), sign) is Some((b, _)) &&
-    a * b - c * c > 1.0e-12 * (a + b) * (a + b) else {
+  guard second_bounds(s) is Some(u_bound) &&
+    second_bounds(s.transpose()) is Some(v_bound) else {
     return None
   }
-  let mut u = 0.5
-  let mut t = 0.5
-  for _ in 0..<16 {
-    let f = s.at(u, t)
-    let det = f.duu.z * f.dvv.z - f.duv.z * f.duv.z
-    guard det > 0 else { return None }
-    let du = (f.du.z * f.dvv.z - f.dv.z * f.duv.z) / det
-    let dv = (f.dv.z * f.duu.z - f.du.z * f.duv.z) / det
-    if du.abs() + dv.abs() < 1.0e-12 {
-      let r = x + width * u
-      let w = y + width * t
-      guard rim ||
-        (r > 1.0e-10 && r < 1 - 1.0e-10 && w > 1.0e-10 && w < 1 - 1.0e-10) else {
-        return None
-      }
-      let p = g.net.at(r, w)
-      let q = other.at(r, w)
-      let residual = p.point.sub(q.point).length()
-      guard residual <= 1.0e-12 else { return None }
-      guard residual <= 1.0e-14 else {
-        fail("Unresolved separation at a stationary point")
-      }
-      let normal = p.normal()
-      guard normal.cross(q.normal()).length() <= 1.0e-10 else { return None }
-      let direction = if normal.dot(g.axis) > 0 { sign } else { -sign }
-      return Some({ point: p.point, normal: normal.scale(direction), })
-    }
-    u = (u - du).clamp(min=0, max=1)
-    t = (t - dv).clamp(min=0, max=1)
+  let a = if sign > 0 { u_bound.low } else { -u_bound.high }
+  let b = if sign > 0 { v_bound.low } else { -v_bound.high }
+  let c = u_bound.mixed_low.abs().max(u_bound.mixed_high.abs())
+  guard a > 0 && b > 0 && a * b - c * c > 1.0e-12 * (a + b) * (a + b) else {
+    return None
   }
-  None
+  guard stationary_uv(s) is Some(uv) else { return None }
+  let r = x + width * uv.x
+  let w = y + width * uv.y
+  guard rim ||
+    (r > 1.0e-10 && r < 1 - 1.0e-10 && w > 1.0e-10 && w < 1 - 1.0e-10) else {
+    return None
+  }
+  let p = g.net.at(r, w)
+  let q = other.at(r, w)
+  let residual = p.point.sub(q.point).length()
+  guard residual <= 1.0e-12 else { return None }
+  guard residual <= 1.0e-14 else {
+    fail("Unresolved separation at a stationary point")
+  }
+  let normal = p.normal()
+  guard normal.cross(q.normal()).length() <= 1.0e-10 else { return None }
+  let direction = if normal.dot(g.axis) > 0 { sign } else { -sign }
+  Some({ point: p.point, normal: normal.scale(direction), })
 }

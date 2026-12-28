@@ -50,6 +50,7 @@ observations refer to the paths exercised in this repository.
 | Change only the middle contour | Surface Loft can use lines from separate sketches. The page omits rails and centrelines. | Guided loft accepts independent outlines or previous sketch references, seam choices and draggable guide points. Path loft carries these sections around a spline with twist. | Allow independently oriented planes and references to neighbouring edges. |
 | Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#L474) is available on the page. | Workbench and AI can match a shared boundary or blend a panel into both neighbours. Inspect gap, angle and curvature before and after. | Select separate open sheets in the workbench. Preserve non-isoparametric trims and solve at shared corners. |
 | Change a crossing height | Surface from Net is marked engine-only. | Drag the centre crossing or revise any of nine heights numerically. Inspect points and curves of contact with another network before trimming. | Preserve direct editing as the network grows. Show which contacts survive a trim. |
+| Restore one opening on a trimmed sheet | [Untrim](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/surfaces/untrim.mbt#L24-L36) can choose holes separately from the outer boundary. | The [open sheet recipe](../../cad/brep/sheet_recipe.mbt) restores its last rectangular crop. A solid face edit has a separate contract. | Keep the original support and each retained loop selectable when a neighbouring trim changes. |
 | Move a cut through a curved face | Trim accepts a plane, face, sheet, sketch lines or a second sheet for mutual trimming. The page lists restrictions on angled lines, line subsets and keeping several pieces. | [Overlapping spline pads](#moving-a-trim-through-an-intersection) can separate into two solids. Move a slot through their intersection by editing an earlier extrusion. The outside footprints are rectangular. | Let the user select a trim and retained regions directly. Preserve their identities when a cut opens a loop or detaches a part. |
 | Switch part sizes | The [configuration table](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L420-L429) is available in the browser. | Typed configuration rows run natively. A failed row identifies its producer. | Use the same row selection for the preview, assembly, bill of materials and drawings. |
 
@@ -63,7 +64,8 @@ Three other differences guide the ordering.
   differences concern naming or numerical precision, and two frame
   cases remain unresolved. Do not count all 57 as incorrect geometry.
   Our twenty-scene exchange set, three external AP203 inputs and
-  84 controlled section edits address narrower questions. Add
+  84 controlled section edits address narrower questions. So do the
+  140 folded-lens and 68 saddle requests below. Add
   independent multi-step revisions, including failures, before
   drawing a general conclusion from successful transfers.
 - The port describes named features such as snap fits, grooves, joints
@@ -79,7 +81,7 @@ Three other differences guide the ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. A [single bore](#one-bore-touching-two-branches) can touch both branches of two folded lofts. A pick away from the cut survives a change to the bore. | Follow a pick on the moving branch across a change of chart. Distinguish a singular stock contact from an unresolved interval and refuse ambiguous replacements. |
+| 1 | Preserve a valid solid on edit. A [single bore](#one-bore-touching-two-branches) can touch both branches of two folded lofts. [Four-way crossings](#four-branches-at-a-saddle) can split faces while a zero-thickness cut is refused. | Follow a pick on the moving branch across a change of chart. Show surviving regions and require a new pick when the branch splits ambiguously. |
 | 2 | Keep design intent editable. Linked profiles follow a path. Both ends of a transition can retain G2 through a change of slope. | Attach the transition to a trimmed edge on a housing. Revise the parent cut, then verify the new trim and both joins. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
@@ -88,6 +90,15 @@ Three other differences guide the ordering.
 These are independent acceptance cases. A successful sample does
 not close the broader category. The first three protect the model
 that every downstream exchange and drawing consumes.
+
+For the first priority, use one example across the kernel, workbench
+and AI. On the two-lobe sheet, pick the left loop at h = 0.12 mm and
+keep the right opening. Raise h to 0.125 and then 0.2 mm. Inspect
+each descendant, stop when no unique region remains and let the user
+select a replacement. Undo, save, reopen and compare loop ownership,
+area and centroid. The [junction test](#four-branches-at-a-saddle)
+checks the geometry needed for this sequence. A branch endpoint alone
+does not identify which side the user intended to keep.
 
 The next end-to-end case is a hollow handle with a thumb recess.
 Change only its middle contour, hold a guide against a neighbouring
@@ -913,16 +924,17 @@ height 7 + 0.012(x−5)(y−4). Add and subtract half the signed gap
 `h − 0.0032((x−2.5)(x−7.5))² − 0.08(y−4)²`. Test common in both
 orders, union and the second roof minus the first. At h = 0.2 mm
 one closed trim has two edges. At 0.125 the branches meet at a
-saddle. All four requests stop there. At 0.12, 0.03 and 0.00002
+saddle. Both common orders and the union now succeed. Subtraction
+leaves a disconnected vertex link. At 0.12, 0.03 and 0.00002
 two loops bound independent regions. At zero both collapse to
 points and the cut would pinch. At −0.002 the sheets separate.
 Restoring 0.03 reproduced all four STEP files byte for byte.
-Open CASCADE validated the 27 accepted results. For an independent
+Open CASCADE validated the 30 accepted results. For an independent
 volume calculation let r(x) be the gap at y = 4. The integral of
 the positive part of the gap in y is 4 max(r,0)^(3/2)/(3√0.08).
 Using 200,000 midpoint intervals in x, native and independent reader
 volumes agreed with the calculation within 9.19 × 10⁻⁹ mm³. The
-54 direct and rewritten STEP readbacks agreed within 9.20 × 10⁻⁹
+60 direct and rewritten STEP readbacks agreed within 9.20 × 10⁻⁹
 mm³. All meshes had zero boundary, nonmanifold and misoriented edges.
 
 The [existing weighted roof cut](../../fixtures/kernel/trimmed-pair.scene.json)
@@ -937,6 +949,54 @@ then integrate against 8 dx. Midpoint sums with 100,000 and
 1,000,000 u intervals agree at 20.01563585444 mm³. Native and
 Open CASCADE volumes differ from this by less than 1.6 × 10⁻⁸ mm³.
 The other 20 previous kernel scenes retained their STEP bytes.
+
+### Four branches at a saddle
+
+1. **Find the junction.** On a shared regular chart, bound the second
+   derivatives of the signed gap. Require a negative determinant
+   throughout the Hessian intervals. The average Hessian along any
+   chord is then invertible, so two stationary points cannot share the
+   cell. Verify the stationary zero on the original charts. Match the
+   [four tangent rays](../../cad/brep/saddle.mbt) to distinct transverse
+   exits. Subdivide or refuse ambiguous cells.
+2. **Build the retained regions.** End each branch at the junction.
+   Trace the separate rings and split touching holes along a separating
+   isocurve. Check the link of the solid vertex after sewing. For the
+   [quartic example](../../fixtures/kernel/saddle.scene.json) above,
+   the expected common and union volumes are 539.593231637 and
+   580.406768363 mm³. All 27 previously accepted results kept their
+   STEP bytes. Both zero-thickness differences still fail.
+3. **Edit and inspect.** Open the [network example](../../fixtures/geometry/saddle.design.json).
+   Inspect contact before trimming. Change X2 Y2 from 10 to 9.5 mm and
+   back. Four branches at (24, 15, 10) become two disjoint curves and
+   recover their original junction. The restored solid measures
+   13,680 mm³. The desktop and touch tests exercise both languages.
+4. **Move the junction and check exchange.** On [0,10] × [0,8] take
+   heights 6 ± 0.04((x−a)(y−b)−t). Move the centre, switch between
+   quadratic and cubic patches, change rational parameter speeds and
+   use t = 0, ±0.0125. Independently integrate the absolute gap by
+   quadrants. For h = |t| and a quadrant of area A > h, the integral
+   of max(xy−h,0) from its corner is
+   (A²−h²)/4 − h(A−h) + h² ln(A/h)/2, with limit A²/4 at zero.
+   Of 36 requests, 29 passed and seven cuts at t = 0 pinched. Native
+   error stayed below 1.14 × 10⁻⁹ mm³. Open CASCADE validated and
+   rewrote all 29. Its measurements and both sets of readbacks agreed
+   within 1.29 × 10⁻⁸ mm³. The 58 readbacks contained 60 closed bodies
+   with consistent mesh orientation. Restoring the centred junction
+   reproduced both common orders and the union byte for byte.
+
+**Location check.** For both families integrate the first moments in
+y analytically and compare 200,000 and 1,000,000 midpoint intervals
+in x. For the moving junction split each strip at the zero of the
+linear gap. Combine separate STEP solids by volume. The largest
+centroid displacement over the 59 accepted results and 118 readbacks
+was below 1.62 × 10⁻⁹ mm against the finer integral. This check
+compares MoonMold's measurements of the original and reimported
+geometry. The independent reader supplied volumes and validity.
+
+This covers isolated interior saddles with four distinct exits.
+Coincident patches, higher-order stationary zeros and arbitrary
+unrelated parameterizations still require separate treatment.
 
 ### Moving a trim through an intersection
 
@@ -1369,8 +1429,19 @@ external reader and writer. Each of 252 MoonMold readbacks had one
 body and zero open, non-manifold or misoriented mesh edges. All 20
 restores reproduced the original STEP bytes. Four cuts produced a
 non-manifold vertex and were rejected. At d = 1.4, b = −0.85,
-s = −0.36 the tool also grazes the stock at x = −1. All ten such
-attempts stopped at an unresolved contact. Keep those cases open.
+s = −0.36 the tool also grazes the stock at (−1, 2.5, 0) mm. The
+[wall check](../../cad/brep/wall_saddle.mbt) now locates this pinch in
+all ten attempts, including cuts evaluated before the common. It checks
+the tangent planes, retained sides and incident knot spans. Rotating
+the cylinder seam by 37° preserves the diagnosis. Replaying all 140
+requests preserved the STEP bytes of all 126 accepted results.
+
+In the [editable lens](../../fixtures/geometry/fold.design.json) set
+Move X on g2 to −10.2 mm. The preview names the zero-thickness point
+at (−12, 30, 0) mm. Choose **Revise solid** and reopen the g2 workplane.
+The draft retains −10.2 mm while the applied revision stays unchanged.
+Change to −8.988 or −9.012 mm, apply, save and reopen. The rejected
+attempt adds no revision.
 
 The sheets must intersect transversely at the isolated wall events.
 The spatial solver stops at depth 25 or its 12,000 candidate budget.

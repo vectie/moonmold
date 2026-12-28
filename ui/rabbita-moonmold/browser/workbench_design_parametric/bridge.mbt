@@ -248,6 +248,7 @@ fn message(e : Error) -> String {
     | "Ambiguous neighbouring sheet contacts"
     | "Unresolved spline cell or tangency"
     | "Singular spline intersection"
+    | "Ambiguous crossing tangent"
     | "Coincident or singular spline cell" =>
       "无法确定曲面接触类型，请调整交点高度"
     "Select two opposite edges of the same face" =>
