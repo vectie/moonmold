@@ -170,8 +170,16 @@ follows it across the narrow waist.
    **Redo** restores both. To round both paths, choose the remaining
    numbered intersection and give it its own radius.
 
-The review covers the selected part's outermost spatial round.
-The kernel still rejects an unresolved path during unattended replay.
+To repeat the edit under a later cut, open `cut-rim.scene.json` in
+the output of [the package check](#build-and-verify). The paths show
+the original extent before cutting in local coordinates. Preview the
+right path to see what survives the cut. The outline extends beyond
+the remaining material. Apply it and check the STEP cut plane at
+global X = 16.2 mm. The 13 mm translation is still part of the scene.
+
+Review follows the stock of a cut through placements to the first
+round. A round on the cutting tool or beneath another round still
+needs a separate source edit. Unattended replay rejects a lost pick.
 See the [geometry and exchange checks](FREEFORM_TO_DELIVERY.md#repair-a-split-spatial-round).
 
 ### Repair a tracked trim
@@ -354,9 +362,11 @@ moon run scripts/verify_native.mbtx "$run/package/bin" "$run/checks"
 ```
 
 The package includes the three executables and their digests. The verifier
-checks the checkout, compiles both building fixtures and the Gordon crown, compares four derived
-files to an independent cold rebuild from each saved scene, and reopens
-all three STEP files to verify counts and the analytic crown volume. The two original plans produce
+checks the checkout, compiles both building fixtures, the Gordon crown
+and the saddle, then compares four derived files to a cold rebuild from
+each saved scene. Reopen the four STEP files to check object counts,
+crown volume and saddle topology. The verifier also writes a translated
+cut in `cut-rim.scene.json` and checks its STEP copy. The two plans produce
 three and four objects respectively. The workbench tests check a hole edit,
 STEP reopening, rejection without mutation, undo and redo, translation,
 localized pages, projection changes and building placement. The verifier

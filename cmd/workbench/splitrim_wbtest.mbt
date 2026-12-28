@@ -102,3 +102,51 @@ test "a missing support offers removal without inventing another path" {
   revision(d, "action=undo")
   assert_eq(d.model.source, source)
 }
+
+///|
+test "review the original rim locally and rebuild a translated cut through the chosen band" {
+  let source = read_source(
+    @fs.read_file_to_string("fixtures/kernel/split-rim.scene.json"),
+  )
+  guard source is { "objects": [Object(part)], .. } &&
+    part.get("shape") is Some(original) else {
+    fail("Missing saddle")
+  }
+  let tool : Json = [
+    "Move",
+    { "x": 3.2, "y": -1, "z": -1 },
+    ["Feature", "window", ["Box", 5, 6, 10]],
+  ]
+  let offset : Json = { "x": 13, "y": 7, "z": 0 }
+  part["shape"] = ["Move", offset, ["Cut", original, [tool]]]
+  let d = Desk::open(source)
+  revision(d, "action=point&px=2&py=2&pz=1.7&weight=1&track=u")
+  guard d.pending is Some(Rims(r)) else { fail("Missing cut review") }
+  assert_eq(r.cuts, 1)
+  assert_true(d.page(None).contains("before cutting"))
+  for i, c in r.candidates {
+    revision(d, "action=preview-rim&rim=" + i.to_string())
+    guard r.preview is Some((_, next)) else { fail("Missing preview") }
+    let p = next.parts[0]
+    guard p.shape
+      is ["Move", delta, ["Cut", ["Direct", "fillet", key, _, _], [cutter]]] else {
+      fail("Dropped downstream history")
+    }
+    assert_eq(delta, offset)
+    assert_eq(cutter, tool)
+    assert_eq(key, Json(c.0))
+    assert_true((p.max_x - 16.2).abs() < 1.0e-8)
+    let left = c.1[0].at(0).x < 2
+    assert_eq(p.edges, if left { 22 } else { 23 })
+    let expected = if left { 49.50739641245569 } else { 49.50749157736368 }
+    assert_true((p.volume - expected).abs() < 1.0e-8)
+    let view = r.view(0)
+    let (x, y) = view.project(@solid.v(2, 2, 4))
+    assert_true((x - 448).abs() < 10 && (y - 336).abs() < 10)
+    assert_eq(d.model.source, source)
+  }
+  revision(d, "action=accept-rim")
+  round_trip_volume(d, 49.50749157736368)
+  revision(d, "action=undo")
+  assert_eq(d.model.source, source)
+}

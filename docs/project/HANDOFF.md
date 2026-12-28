@@ -38,6 +38,10 @@
   the selected side after STEP import. A wide interpolating span can
   have a negative control weight despite valid circular sections.
   Subdivide the fit and retain the contact checks. Never clamp weights.
+  Recover the paths before any later cut. Counting edges of the
+  finished part loses the interrupted path. Bring only the preview
+  mesh back into the local frame and keep the uncut footprint in the
+  camera fit so buttons stay aligned as the remaining extent changes.
 
 - For [spatial rounds](FREEFORM_TO_DELIVERY.md#roll-a-ball-around-a-spatial-intersection)
   follow the complete wire. A change of operand order can move the

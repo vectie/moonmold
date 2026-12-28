@@ -1,9 +1,45 @@
 ///|
+// Follow the stock operand. A cut tool is a separate history. The
+// selected edge and candidate wires live in the round's local frame.
+priv struct RimStep {
+  shape : Json
+  frame : @solid.Frame
+  cuts : Int32
+  wrap : (Json) -> Json
+}
+
+///|
+fn rim_step(shape : Json) -> RimStep? raise {
+  fn walk(
+    node : Json,
+    frame : @solid.Frame,
+    cuts : Int32,
+    wrap : (Json) -> Json,
+  ) -> RimStep? raise {
+    guard node is Array(args) else { return None }
+    if placed_child(node, frame) is Some((i, next)) {
+      return walk(args[i], next, cuts, wrapped(wrap, args, i))
+    }
+    match node {
+      ["Feature", _, _] => walk(args[2], frame, cuts, wrapped(wrap, args, 2))
+      ["Cut", _, Array(tools)] =>
+        walk(args[1], frame, cuts + tools.length(), wrapped(wrap, args, 1))
+      ["Direct", _, _, ["Fillet", _, []], _] =>
+        Some({ shape: node, frame, cuts, wrap, })
+      _ => None
+    }
+  }
+  walk(shape, @solid.identity(), 0, x => x)
+}
+
+///|
 // Compare complete named wires before applying an edit. A remaining
 // point on one child cannot establish that a formerly whole path survived.
 priv struct RimReview {
   name : String
   radius : Double
+  frame : @solid.Frame
+  cuts : Int32
   previous : Array[@brep.Curve]
   previous_count : Int32
   candidates : Array[(@brep.Reference, Array[@brep.Curve])]
@@ -16,25 +52,32 @@ priv struct RimReview {
 ///|
 fn Desk::review_rim(d : Desk, draft : Json) -> RimReview? raise {
   let old = d.model.parts[d.selected]
-  guard old.rolling is Some(f) &&
+  guard rim_step(old.shape) is Some(prior) &&
+    prior.shape is ["Direct", old_tag, old_key, _, original_stock] &&
     draft is Object(root) &&
     root.get("objects") is Some(Array(rows)) &&
     rows.get(d.selected) is Some(Object(item)) &&
     item.get("id") == Some(Json(old.id)) &&
-    item.get("shape") is Some(["Direct", String(tag), saved, op, stock]) &&
-    tag == f.name &&
-    saved == f.key &&
-    stock != f.stock &&
+    item.get("shape") is Some(shape) &&
+    rim_step(shape) is Some(step) &&
+    step.shape is ["Direct", String(tag), saved, op, stock] &&
+    old_tag == Json(tag) &&
+    saved == old_key &&
+    stock != original_stock &&
     op is ["Fillet", Number(radius, ..), []] else {
     return None
   }
   let key : @brep.Reference = @json.from_json(saved)
+  let original = @scene.boundary(original_stock)
+  let previous_count = original
+    .rolling_loops(key.occurrence)
+    .filter(pair => pair.0.owners == key.owners)
+    .length()
+  guard previous_count > 0 else { return None }
   let body = @scene.boundary(stock)
   let candidates = body
     .rolling_loops(key.occurrence)
     .filter(pair => pair.0.owners == key.owners)
-  let previous_count = 1 +
-    old.rims.filter(pair => pair.0.owners == key.owners).length()
   if candidates.length() == previous_count {
     let same = try {
       ignore(body.locate(key.occurrence, key))
@@ -55,34 +98,31 @@ fn Desk::review_rim(d : Desk, draft : Json) -> RimReview? raise {
   let index = d.selected
   fn build(choice : @brep.Reference?) -> Json {
     let replacement = item.copy()
-    replacement["shape"] = match choice {
+    let revised : Json = match choice {
       Some(next) => ["Direct", tag, Json(next), op, stock]
       None => stock
     }
+    replacement["shape"] = (step.wrap)(revised)
     let objects = rows.copy()
     objects[index] = Json::object(replacement)
     let doc = root.copy()
     doc["objects"] = Json::array(objects)
     Json::object(doc)
   }
-  // Recover the original sharp edge, even when a previous height edit
-  // moved the saved witness. Use the old band only as a display fallback.
-  let original = @scene.boundary(f.stock)
-  let previous = try {
-    let k = original.locate(key.occurrence, key) catch {
-      _ => original.rolling_station(key).0
-    }
-    let i = original.edges[k].faces[0]
-    let loops = original.faces[i].loops
-    guard loops.search_by(w => w.any(u => u.edge == k)) is Some(j) else {
-      fail("Missing original loop")
-    }
-    loops[j].map(u => original.edges[u.edge].curve)
-  } catch {
-    _ => f.paths
+  // Recover the original sharp edge even when a height edit moved it.
+  let k = original.locate(key.occurrence, key) catch {
+    _ => original.rolling_station(key).0
   }
+  let i = original.edges[k].faces[0]
+  let loops = original.faces[i].loops
+  guard loops.search_by(w => w.any(u => u.edge == k)) is Some(j) else {
+    fail("Missing original loop")
+  }
+  let previous = loops[j].map(u => original.edges[u.edge].curve)
   Some({
     name: tag,
+    frame: step.frame,
+    cuts: step.cuts,
     radius,
     previous,
     previous_count,
@@ -133,9 +173,15 @@ fn RimReview::view(r : RimReview, index : Int32) -> @format.Viewport raise {
   let (eye, up) = camera_at(r.angle)
   let mesh = match r.preview {
     None => r.stock
-    Some((_, model)) => model.parts[index].mesh
+    Some((_, model)) => model.parts[index].mesh.transform(r.frame.inverse())
   }
-  let fit = []
+  // A later cut can remove a whole side. Keep the uncut footprint in
+  // view so a path stays under the same button as previews change.
+  let fit = if r.cuts > 0 && r.preview is Some(_) {
+    r.stock.vertices.copy()
+  } else {
+    []
+  }
   for curves in [r.previous] + r.candidates.map(c => c.1) {
     for c in curves {
       for j in 0..<=32 {

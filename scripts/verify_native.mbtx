@@ -8,6 +8,36 @@ import {
 ----
 
 ///|
+fn check_round(
+  manifest : Json,
+  path : String,
+  expected : Double,
+  edges : Int32,
+) -> Unit raise {
+  guard manifest
+    is {
+      "objects": [
+        {
+          "volume_mm3": Number(v, ..),
+          "geometry": { "kind": "brep", "faces": 9, "edges": n, .. },
+          "topology": {
+            "boundary_edges": 0,
+            "nonmanifold_edges": 0,
+            "orientation_errors": 0,
+            ..
+          },
+          ..
+        },
+      ],
+      ..
+    } &&
+    n == Json(edges) &&
+    (v - expected).abs() < 1.0e-8 else {
+    fail("Open or missing rolling band in " + path)
+  }
+}
+
+///|
 // Run in the repository root. The binaries can live outside the checkout.
 async fn main {
   guard @env.args() is [_, bin, dir] && !@fs.exists(dir) else {
@@ -92,21 +122,7 @@ async fn main {
         }
       }
       if name == "split-rim" {
-        guard parts[0]
-          is {
-            "volume_mm3": Number(vol, ..),
-            "geometry": { "kind": "brep", "faces": 9, "edges": 18, .. },
-            "topology": {
-              "boundary_edges": 0,
-              "nonmanifold_edges": 0,
-              "orientation_errors": 0,
-              ..
-            },
-            ..
-          } &&
-          (vol - 61.86647000168).abs() < 1.0e-8 else {
-          fail("Missing or open saddle round in " + path)
-        }
+        check_round(manifest, path, 61.86647000168, 18)
       }
     }
     println(name + " passed")
@@ -733,26 +749,43 @@ async fn main {
     rolled + "-read",
   ])
   for folder in [rolled, rolled + "-read"] {
-    guard @json.parse(@fs.read_text(folder + "/scene-manifest.json"))
-      is {
-        "objects": [
-          {
-            "volume_mm3": Number(vol, ..),
-            "geometry": { "faces": 9, "edges": 18, .. },
-            "topology": {
-              "boundary_edges": 0,
-              "nonmanifold_edges": 0,
-              "orientation_errors": 0,
-              ..
-            },
-            ..
-          },
-        ],
-        ..
-      } &&
-      (vol - 273.5189195204).abs() < 1.0e-8 else {
-      fail("Open or missing rolling band in " + folder)
-    }
+    check_round(
+      @json.parse(@fs.read_text(folder + "/scene-manifest.json")),
+      folder,
+      273.5189195204,
+      18,
+    )
   }
   println("rolling intersection passed")
+  // Preserve a cut through the original band and the outer placement.
+  // The same editable scene starts the workbench path repair exercise.
+  guard @json.parse(@fs.read_text("fixtures/kernel/split-rim.scene.json"))
+    is Object(saddle) &&
+    saddle.get("objects") is Some([Object(bridge)]) &&
+    bridge.get("shape") is Some(round) else {
+    fail("Missing saddle round")
+  }
+  let tool : Json = [
+    "Move",
+    { "x": 3.2, "y": -1, "z": -1 },
+    ["Feature", "window", ["Box", 5, 6, 10]],
+  ]
+  bridge["shape"] = [
+    "Move",
+    { "x": 13, "y": 7, "z": 0 },
+    ["Cut", round, [tool]],
+  ]
+  let cut = dir + "/cut-rim"
+  @fs.write_text(cut + ".scene.json", Json::object(saddle).stringify())
+  run("moonmold", ["build", cut + ".scene.json", cut])
+  run("moonmold-native-cad", ["import-step", cut + "/model.step", cut + "-read"])
+  for folder in [cut, cut + "-read"] {
+    check_round(
+      @json.parse(@fs.read_text(folder + "/scene-manifest.json")),
+      folder,
+      49.921105289345,
+      21,
+    )
+  }
+  println("translated cut across a round passed")
 }

@@ -298,11 +298,13 @@ on one closed path. Save the original `Direct` instruction to retain
 both the sharp stock and the editable radius. The derived STEP carries
 the resulting band geometry.
 
-If a pole edit splits or merges the selected outermost round's path,
+If a pole edit splits or merges the selected round's path,
 the [workbench](project/NATIVE_WORKBENCH.md#repair-a-split-round) can
 stage a new witness on a complete loop with the original face owners.
 Applying a preview saves that witness and the edited stock together.
-Removing the round saves its edited operand. Candidate numbers belong
+Removing the round keeps its edited operand. A later `Cut` retains all
+its tools and replays on the new stock. Outer `Move`, `Transform` and
+`Feature` instructions remain in order. Candidate numbers belong
 only to that draft. Scene and STEP downloads use the last applied model.
 
 The editable design requires at least v20 for these operations. A

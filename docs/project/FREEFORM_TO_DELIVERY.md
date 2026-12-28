@@ -367,7 +367,7 @@ stated geometry and operation.
 | --- | --- |
 | v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle) and recover by editing a guide. | Isolate all self-contacts on folded, overhanging walls. |
-| v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a moving spatial intersection](#roll-a-ball-around-a-spatial-intersection) and [repair a split round](#repair-a-split-spatial-round). | Round open portions against terminating faces and review paths beneath later features. |
+| v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a moving spatial intersection](#roll-a-ball-around-a-spatial-intersection) and [repair a split round beneath a cut](#repair-a-split-spatial-round). | Start a round on an open portion against terminating faces and resolve multiple dependent rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
@@ -573,8 +573,8 @@ where a selection has split or disappeared.
    the whole draft for each preview. Applying the chosen preview adds
    one entry to history. [Exercise](../../cmd/workbench/splitrim_wbtest.mbt)
    cancellation, reopening, undo, redo, a second round and the reverse
-   merge. Only the outermost round of the selected part can be repaired
-   this way. A path below a later cut still needs a separate edit.
+   merge. When the other support disappears, offer removal and
+   cancellation with no replacement paths.
 4. **Measure which side survived.** Both paths have owners
    `plate/top` and `saddle/top`. The packaged workbench returned
    61.425697308172 and 61.425697307849 mm³ after STEP readback.
@@ -585,6 +585,17 @@ where a selection has split or disappeared.
    and 61.425591782523 mm³. All three imports had zero open,
    nonmanifold or misoriented edges. During both previews, downloads
    matched the original scene and STEP byte for byte.
+5. **Rebuild a later cut.** From the same initial round, remove the
+   part beyond x = 3.2 mm and translate by (13, 7, 0) mm. Repeat the
+   pole edit. Recover the full paths on the stock before cutting.
+   Preserve the tool and placement, then replay the cut in each
+   preview. After STEP import the left choice has 22 edges and
+   49.507396412456 mm³. The right choice intersects the tool and
+   has 23 edges and 49.507491577364 mm³. Both have 10 faces.
+   Check the right choice's cut plane at global x = 16.2 mm.
+   The review follows the nearest round through the stock side of
+   cuts, feature names and rigid placements. It does not resolve
+   simultaneous changes to several rounds or a round in the tool.
 
 See the [workbench steps](NATIVE_WORKBENCH.md#repair-a-split-round).
 

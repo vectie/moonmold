@@ -35,6 +35,22 @@ fn wrapped(
 }
 
 ///|
+// One placement convention for pole edits and downstream path previews.
+fn placed_child(
+  node : Json,
+  frame : @solid.Frame,
+) -> (Int32, @solid.Frame)? raise {
+  match node {
+    ["Move", offset, _] =>
+      Some((2, frame.then(@solid.translation(@json.from_json(offset)))))
+    ["Shift", _, offset] =>
+      Some((1, frame.then(@solid.translation(@json.from_json(offset)))))
+    ["Transform", t, _] => Some((2, frame.then(@json.from_json(t))))
+    _ => None
+  }
+}
+
+///|
 // Visit only the typed operands of a construction. Shared picks and
 // sibling tools stay in the original source and are checked on rebuild.
 fn editors(shape : Json) -> Array[Editor] raise {
@@ -61,25 +77,10 @@ fn editors(shape : Json) -> Array[Editor] raise {
     fn descend(k : Int32) -> Unit raise {
       visit(args[k], frame, name, wrapped(wrap, args, k), skin)
     }
+    if placed_child(node, frame) is Some((i, next)) {
+      return visit(args[i], next, name, wrapped(wrap, args, i), skin)
+    }
     match node {
-      ["Move", offset, _] | ["Shift", _, offset] => {
-        let k = if args[0] == "Move" { 2 } else { 1 }
-        visit(
-          args[k],
-          frame.then(@solid.translation(@json.from_json(offset))),
-          name,
-          wrapped(wrap, args, k),
-          skin,
-        )
-      }
-      ["Transform", t, _] =>
-        visit(
-          args[2],
-          frame.then(@json.from_json(t)),
-          name,
-          wrapped(wrap, args, 2),
-          skin,
-        )
       ["Feature", String(id), _] =>
         visit(args[2], frame, id, wrapped(wrap, args, 2), skin)
       ["Dimensioned", _, _] => descend(2)

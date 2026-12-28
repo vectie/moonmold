@@ -136,6 +136,15 @@ fn Desk::rim_page(d : Desk, r : RimReview, error : String?) -> String {
     }) +
     "</p>",
   )
+  if r.cuts > 0 {
+    put(
+      "<p class=hint>" +
+      l(
+        "Paths are shown before cutting. Previews include all later cuts.", "轮廓显示切割前的完整路径。预览会重建后续切割。",
+      ) +
+      "</p>",
+    )
+  }
   pick()
   for i, c in r.candidates {
     put(
