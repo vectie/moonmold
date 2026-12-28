@@ -241,14 +241,21 @@ fn aligned_divider_events(a : Divider, b : Divider) -> Bool raise {
     basis.fold(init=p, (q, n) => q.sub(n.scale(q.dot(n))))
   }
   let offsets = chord_offsets(c) + chord_offsets(d)
-  for delta in offsets {
-    let off = residual(delta)
-    if off.length() > precision {
-      if basis.length() == 2 {
-        return false
+  // Two consecutive poles can be nearly collinear. Pivot on the
+  // largest remaining deviation so STEP rounding on a short span
+  // cannot decide the direction for both curves.
+  for _ in 0..<2 {
+    let mut pivot = v(0, 0, 0)
+    for delta in offsets {
+      let next = residual(delta)
+      if next.length() > pivot.length() {
+        pivot = next
       }
-      basis.push(off.unit())
     }
+    if pivot.length() <= precision {
+      break
+    }
+    basis.push(pivot.unit())
   }
   let origin = a.curve.at(0)
   let chord = a.curve.at(1).sub(origin)

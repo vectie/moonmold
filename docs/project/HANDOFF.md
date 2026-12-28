@@ -2,6 +2,18 @@
 
 ## Exact geometry
 
+- For a shared affine coordinate, choose each basis vector from the
+  largest remaining chord deviation. On a placed eighth-degree seam
+  after STEP rewriting, using two nearly parallel leading deviations
+  amplified rounding enough to miss the common axis. Spatial subdivision
+  then reported a cluster around one crossing. Keep the same tolerance
+  and check the axis against every coefficient on both curves.
+- Matching position and tangent across a seam does not imply one
+  Bézier surface. In the [joined crown](FREEFORM_TO_DELIVERY.md#keeping-a-curvature-break)
+  two different sets of vertices divide a real curvature break.
+  Use positive-area pairs only to propose components. Require unique
+  directed rims, verify each interior and recompute the same owners.
+  The negative control changes just one span and preserves the join.
 - Identical rails, corners and even the centre can hide an interior
   change. Recover transverse sections in local homogeneous coordinates.
   Normalize each section to the denominator on the starting rail before

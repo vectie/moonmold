@@ -204,10 +204,18 @@ fn curved_partitions(
     used.push(k)
     let l = sheet_supports(before, ids, false, after)
     let r = sheet_supports(after, b[k], false, before)
-    guard partition_support(l, r, rim, targets[k]) else {
-      fail("Changed partition interior")
+    if partition_support(l, r, rim, targets[k]) {
+      pairs.append(partition_owners(before, ids, after, b[k]))
+    } else {
+      // A curvature break can separate two patches with a common
+      // tangent. Positive-area overlaps propose the two sides of the
+      // join even if the writers split it at different vertices.
+      // Verify each new directed rim and all its child supports.
+      let proposed = partition_owners(before, ids, after, b[k])
+      pairs.append(
+        verify_regions(before, after, ids, b[k], proposed, check_support=true),
+      )
     }
-    pairs.append(partition_owners(before, ids, after, b[k]))
   }
   pairs
 }

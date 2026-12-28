@@ -9,10 +9,28 @@ fn divided_roof(
   flat~ : Bool = false,
   bow~ : Double = 0,
   across~ : Double = 0,
+  rise~ : Double = 0,
 ) -> Form raise {
   let stations = [(0.0, 0.0)] + cuts + [(1.0, 0.0)]
   let faces : Array[(String, @brep.Sheet, Bool)] = []
   fn push(id : String, s : @nurbs.Surface, positive : Bool) -> Unit raise {
+    // The last half gains 3*rise*t²*(1-t) in height, with local
+    // t=2v-1. Position and slope agree across v=1/2, curvature jumps.
+    let s = if rise != 0 && id.has_suffix("b") && !id.has_prefix("base") {
+      let side = id == "leftb" || id == "rightb"
+      let net = s.net.mapi((i, row) => {
+        row.mapi((j, p) => {
+          if (side && i == 2 && j == 1) || (!side && j == 2) {
+            { ..p, point: p.point.add(v(0, 0, rise)), }
+          } else {
+            p
+          }
+        })
+      })
+      @nurbs.surface(s.u, s.v, net)
+    } else {
+      s
+    }
     if turn && faces.length() % 2 == 0 {
       faces.push((id, Net(s.oriented(U1, true, false)), !positive))
     } else if turn {
@@ -170,6 +188,30 @@ test "both copies can also divide the curved rails at different stations" {
     // Each skin has 4 + 3 + 4 overlaps. Each wall has three.
     assert_eq(rows.length(), 34)
   }
+}
+
+///|
+test "keep a real curvature break with differently divided join curves" {
+  let a = divided_roof([(0.42, 0.48)], bow=0.6, across=0.5, rise=0.12)
+  let b = divided_roof([(0.5, -0.2)], bow=0.6, across=0.5, rise=0.12, turn=true)
+  for (p, q) in [(a, b), (b, a)] {
+    assert_true(
+      (boundary_for(p).properties().volume_mm3 - 149.2).abs() < 1.0e-7,
+    )
+    guard match_sheet(Json(p), exported([q])) is { "faces": Array(rows), .. } else {
+      fail("missing spans")
+    }
+    assert_eq(rows.length(), 26)
+  }
+  let altered = divided_roof(
+    [(0.5, -0.2)],
+    bow=0.6,
+    across=0.5,
+    rise=0.12,
+    change=0.02,
+  )
+  let wrong = exported([altered])
+  assert_true((Some(match_sheet(Json(a), wrong)) catch { _ => None }) is None)
 }
 
 ///|

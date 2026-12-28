@@ -143,9 +143,22 @@ fn sheet_grid(
       pairs
     }
   }
+  verify_regions(before, after, left, right, candidates, check_support=false)
+}
+
+///|
+fn verify_regions(
+  before : Body,
+  after : Body,
+  left : Array[Int32],
+  right : Array[Int32],
+  candidates : Array[(Int32, Int32)],
+  check_support~ : Bool,
+) -> Array[(Int32, Int32)] raise {
   let pairs = []
-  // Connected components of the bipartite support graph separate
-  // adjacent walls even when their boundary curves coincide.
+  // When the proposals come from overlap alone, each component must
+  // also establish its own support. An unreduced graph cannot repair
+  // a failed parent. Grid candidates already passed tile comparison.
   let offset = before.faces.length()
   let nodes = left + right.map(j => j + offset)
   let groups = connected(nodes, n => {
@@ -160,6 +173,9 @@ fn sheet_grid(
     }
     out
   })
+  guard !check_support || groups.length() > 1 else {
+    fail("Changed partition interior")
+  }
   for group in groups {
     let l = group.filter(i => i < offset)
     let r = group.filter(i => i >= offset).map(i => i - offset)
@@ -175,6 +191,13 @@ fn sheet_grid(
       }
       guard matches is [k] else { fail("Changed or ambiguous sheet perimeter") }
       let target = available.remove(k)
+      if check_support {
+        let a = sheet_supports(before, source.0, false, after)
+        let b = sheet_supports(after, target.0, false, before)
+        guard partition_support(a, b, source.1, target.1) else {
+          fail("Changed span interior")
+        }
+      }
       for pair in partition_owners(before, source.0, after, target.0) {
         guard candidates.contains(pair) else {
           fail("Inconsistent trim ownership")
@@ -183,6 +206,9 @@ fn sheet_grid(
       }
     }
     guard available.is_empty() else { fail("Unexpected sheet region") }
+  }
+  guard !check_support || pairs.length() == candidates.length() else {
+    fail("Inconsistent span ownership")
   }
   pairs
 }

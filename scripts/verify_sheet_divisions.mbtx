@@ -41,6 +41,7 @@ fn crown(
   k : Double,
   w : Double,
   folded : Bool,
+  gain : Double,
 ) -> Array[Array[Json]] {
   let y = [lo, hi]
   let s = multiply(y, [1 - lo, 1 - hi])
@@ -49,12 +50,16 @@ fn crown(
     s.map(x => station.0 + station.1 * x)
   }
   fn lift(row : Array[Double], degree : Int32) {
+    if row.length() == degree + 1 {
+      return row
+    }
     multiply(row, Array::make(degree + 2 - row.length(), 1.0))
   }
   let a = line(start)
   let b = line(stop)
-  let width = lift(weight, 6)
-  let pos = lift(multiply(weight, y), 6)
+  let degree = if gain > 0 { 8 } else { 6 }
+  let width = lift(weight, degree)
+  let pos = lift(multiply(weight, y), degree)
   [(a, a), (a, b), (b, b)].map(pair => {
     let (l, r) = pair
     let u = l.mapi((i, v) => (v + r[i]) / 2)
@@ -73,11 +78,19 @@ fn crown(
         pole
       })
     }
-    let x = lift(multiply(weight, u), 6)
-    let uv = lift(multiply(multiply(u, y), weight), 6)
-    let bow = lift(multiply(weight, s), 6)
+    let x = lift(multiply(weight, u), degree)
+    let uv = lift(multiply(multiply(u, y), weight), degree)
+    let bow = lift(multiply(weight, s), degree)
+    // The joined sample has two polynomial spans. Only its upper
+    // half gains 1.2 u(1-u) v(1-v) (v-0.5)². Keep the rim unchanged.
+    let bump = if gain > 0 && lo >= 0.5 {
+      let t = [lo - 0.5, hi - 0.5]
+      multiply(curve, multiply(t, t).map(q => k + gain * q))
+    } else {
+      lift(curve, degree).map(q => k * q)
+    }
     width.mapi((i, q) => {
-      let z = d + (uv[i] + 0.6 * bow[i] + k * curve[i]) / q
+      let z = d + (uv[i] + 0.6 * bow[i] + bump[i]) / q
       let p : Json = {
         "point": { "x": 10.0 * x[i] / q, "y": 8.0 * pos[i] / q, "z": z },
         "weight": q,
@@ -90,7 +103,12 @@ fn crown(
 ///|
 // Exact moments by a converging series. With s=v(1-v), the ratio of
 // successive integrals of s^n is (n+1)/(4n+6). Here |w*s| <= 0.1875.
-fn moments(d : Double, k : Double, w : Double) -> (Double, Double, Double) {
+fn moments(
+  d : Double,
+  k : Double,
+  w : Double,
+  joined : Bool,
+) -> (Double, Double, Double, Double) {
   let mut a = 0.0
   let mut b = 0.0
   let mut c = 0.0
@@ -113,7 +131,24 @@ fn moments(d : Double, k : Double, w : Double) -> (Double, Double, Double) {
     2 * d * extra +
     2 * k * (a / 24 + 0.1 * b) +
     k * k * c / 30
-  (m, horizontal, square / (2 * m))
+  if !joined {
+    return (m, horizontal, horizontal, square / (2 * m))
+  }
+  // On [1/2,1] integrate q=s(v-1/2)², vq, sq and q² directly.
+  let q = 1.0 / 240
+  let vq = 13.0 / 3840
+  let sq = 1.0 / 1680
+  let qq = 1.0 / 20160
+  let volume = m + 1.2 * q / 6
+  let z2 = square +
+    2 * 1.2 * (d * q / 6 + vq / 12 + (0.1 + k / 30) * sq) +
+    1.2 * 1.2 * qq / 30
+  (
+    volume,
+    (horizontal * m + 1.2 * q / 12) / volume,
+    (horizontal * m + 1.2 * vq / 6) / volume,
+    z2 / (2 * volume),
+  )
 }
 
 ///|
@@ -129,6 +164,7 @@ fn cover(
   height : Double,
   weight : Double,
   folded : Bool,
+  joined : Bool,
 ) -> Json {
   let stations = [(0.0, 0.0)]
   if seam is Some(split) {
@@ -155,7 +191,15 @@ fn cover(
       outward != reverse,
     ])
   }
-  let stops = if grid && seam is Some(_) {
+  let stops = if joined {
+    if seam is None {
+      [0.0, 0.5, 1]
+    } else if reverse {
+      [0.0, 0.5, 0.67, 1]
+    } else {
+      [0.0, 0.31, 0.5, 1]
+    }
+  } else if grid && seam is Some(_) {
     [0.0, if reverse { 0.67 } else { 0.31 }, 1]
   } else {
     [0.0, 1]
@@ -266,13 +310,22 @@ fn cover(
           hi,
           (p, h),
           (q, k),
-          if changed {
+          if changed && !joined {
             height + 0.02
           } else {
             height
           },
           weight,
           folded,
+          // In the negative control only the second span changes.
+          // Even the join and its first derivatives stay fixed.
+          if !joined {
+            0
+          } else if changed {
+            1.22
+          } else {
+            1.2
+          },
         )
       }
       add("roof" + id, shell, true)
@@ -337,8 +390,15 @@ fn owners(
   grid : Bool,
   p : Double,
   folded : Bool,
+  joined : Bool,
 ) -> Array[(String, String)] {
-  let stops = if grid { [0.0, 0.31, 0.67, 1] } else { [0.0, 1] }
+  let stops = if joined {
+    [0.0, 0.31, 0.5, 0.67, 1]
+  } else if grid {
+    [0.0, 0.31, 0.67, 1]
+  } else {
+    [0.0, 1]
+  }
   if p <= 0.59 {
     let delta = ((0.59 - p) / 0.68).sqrt()
     stops.push(0.5 - delta)
@@ -349,7 +409,9 @@ fn owners(
   }
   let stations = [0.0, 1.0]
   for i in 1..<stops.length() {
-    stations.push((stops[i - 1] + stops[i]) / 2)
+    if stops[i] > stops[i - 1] {
+      stations.push((stops[i - 1] + stops[i]) / 2)
+    }
   }
   let pairs = []
   for v in stations {
@@ -362,17 +424,19 @@ fn owners(
       } else {
         "2"
       }
-      let y = if !grid ||
-        design == "whole" ||
-        v < (if design == "first" { 0.31 } else { 0.67 }) {
-        "1"
-      } else {
-        "2"
+      let mut band = 1
+      if joined && v > 0.5 {
+        band += 1
+      }
+      if grid &&
+        design != "whole" &&
+        v > (if design == "first" { 0.31 } else { 0.67 }) {
+        band += 1
       }
       if folded && side != "roof" {
         return "cover/" + side + (if side == "back" { x } else { "" })
       }
-      "cover/" + side + x + "-" + y
+      "cover/" + side + x + "-" + band.to_string()
     }
     fn record(side : String, u : Double) {
       let pair = (label(side, src, u), label(side, dst, u))
@@ -405,14 +469,16 @@ fn owners(
 ///|
 async fn main {
   let folded = @env.args() is [_, _, _, "--return"]
+  let joined = @env.args() is [_, _, _, "--join"]
   let (exe, dir, grid, height, weight) = match @env.args() {
     [_, exe, dir] => (exe, dir, false, 0.0, 0.0)
     [_, exe, dir, "--grid"] => (exe, dir, true, 0.0, 0.0)
-    [_, exe, dir, "--crown" | "--return"] => (exe, dir, true, 1.8, 0.0)
+    [_, exe, dir, "--crown" | "--return" | "--join"] =>
+      (exe, dir, true, 1.8, 0.0)
     [_, exe, dir, "--weighted"] => (exe, dir, true, 1.8, 0.75)
     _ =>
       fail(
-        "verify_sheet_divisions NATIVE_CAD NEW_DIRECTORY [--grid|--crown|--weighted|--return]",
+        "verify_sheet_divisions NATIVE_CAD NEW_DIRECTORY [--grid|--crown|--weighted|--return|--join]",
       )
   }
   guard !@fs.exists(dir) else { fail("Choose a new result directory") }
@@ -442,9 +508,19 @@ async fn main {
       let path = prefix + "-" + name
       emit(
         path,
-        cover(d, seam, name == "second", false, grid, height, weight, folded),
+        cover(
+          d,
+          seam,
+          name == "second",
+          false,
+          grid,
+          height,
+          weight,
+          folded,
+          joined,
+        ),
       )
-      let (m, horizontal, vertical) = moments(d, height, weight)
+      let (m, cx, cy, vertical) = moments(d, height, weight, joined)
       let (vol_target, x_target, y_target, z_target) = if folded {
         let factor = 2.0 * d / 3 + (9.0 + height / 6) / 30
         (
@@ -454,7 +530,7 @@ async fn main {
           0.0,
         )
       } else {
-        (80.0 * m, 10.0 * horizontal, 8.0 * horizontal, vertical)
+        (80.0 * m, 10.0 * cx, 8.0 * cy, vertical)
       }
       guard @json.parse(@fs.read_file(path + "/exchange.json").text())
         is {
@@ -493,7 +569,7 @@ async fn main {
           prefix + "-" + dst + "/model.step",
           report,
         ])
-        let expected = owners(src, dst, grid, p, folded)
+        let expected = owners(src, dst, grid, p, folded, joined)
         guard @json.parse(@fs.read_file(report).text())
           is { "faces": Array(rows), .. } &&
           rows.length() == expected.length() else {
@@ -520,7 +596,17 @@ async fn main {
   }
   emit(
     dir + "/changed",
-    cover(1.5, Some((0.42, 0.48)), false, true, grid, height, weight, folded),
+    cover(
+      1.5,
+      Some((0.42, 0.48)),
+      false,
+      true,
+      grid,
+      height,
+      weight,
+      folded,
+      joined,
+    ),
   )
   for src in ["whole", "first", "second"] {
     let report = dir + "/rejected-" + src + ".map"

@@ -78,7 +78,7 @@ on sections as well as total volume. Include a through cut as the
 control and repeat after changing the radius. The port's result
 does not establish what MoonMold would do on the same input.
 
-The port [reports a lost reference on 19 of 206 thickened designs](https://github.com/bobzhang/solidcraft.mbt/blob/edfc37e11690c4ac3712737f400b9a7467e2028f/README.md#L449-L458)
+The port [reports a reference to the wrong edge or face on 19 of 206 thickened designs](https://github.com/bobzhang/solidcraft.mbt/blob/edfc37e11690c4ac3712737f400b9a7467e2028f/README.md#L449-L458)
 when two curved edges share the same adjacent faces. The authors describe
 a correction under test. Our [section replay](#rebuilding-the-interior-from-transverse-sections)
 checks **face** ownership after a change of partition. An edge pick still
@@ -118,7 +118,7 @@ Three other differences guide the ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations. [Periodic sheets](#moving-an-opening-across-a-periodic-seam) retain named openings through [changes of parameter speed](#recovering-an-opening-after-a-face-split), [different trimmed partitions](#changing-the-partition-on-both-sides) and [extensions outside the trim](#changing-the-support-beyond-the-trim). [Slanted crowns](#recovering-a-curved-trim-on-a-coupled-surface) match across four changed margins. [Refitted space curves](#recovering-independently-fitted-edges) keep their references through retiming and new vertices. [Two fitted STEP copies](#comparing-two-fitted-step-bodies) can recover references without an analytic trim on either side. [Two named openings](#changing-both-surface-coordinates) survive coupled changes of coordinates, wall splits and an independent STEP rewrite. [Curved knot lines](#crossing-an-interior-knot-in-another-chart) can cross a second grid without changing the selected region. [Curved face divisions](#recovering-faces-after-the-parent-surface-disappears) keep positive-area owners even if both files divide the two rails at different stations. [Recovered sections](#rebuilding-the-interior-from-transverse-sections) distinguish rational interiors and separate both sides of a return. | Preserve a real internal knot when neither file keeps the whole surface. Distinguish two curved edges with the same adjacent faces after an edit. |
+| 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations. [Periodic sheets](#moving-an-opening-across-a-periodic-seam) retain named openings through [changes of parameter speed](#recovering-an-opening-after-a-face-split), [different trimmed partitions](#changing-the-partition-on-both-sides) and [extensions outside the trim](#changing-the-support-beyond-the-trim). [Slanted crowns](#recovering-a-curved-trim-on-a-coupled-surface) match across four changed margins. [Refitted space curves](#recovering-independently-fitted-edges) keep their references through retiming and new vertices. [Two fitted STEP copies](#comparing-two-fitted-step-bodies) can recover references without an analytic trim on either side. [Two named openings](#changing-both-surface-coordinates) survive coupled changes of coordinates, wall splits and an independent STEP rewrite. [Curved knot lines](#crossing-an-interior-knot-in-another-chart) can cross a second grid without changing the selected region. [Curved face divisions](#recovering-faces-after-the-parent-surface-disappears) keep positive-area owners even if both files divide the two rails at different stations. [Recovered sections](#rebuilding-the-interior-from-transverse-sections) distinguish rational interiors and separate both sides of a return. A [shared join](#keeping-a-curvature-break) preserves a curvature break even when different vertices divide the join. | Recover a knot inside a face when the other file uses a seam. Distinguish two curved edges with the same adjacent faces after an edit. |
 | 2 | Keep design intent editable. Both ends of a [transition between open sheets](#blend-independent-trim-edges) retain G2 when one trim moves. A [linked solid](#following-a-cut-on-a-solid) follows an opening and [recovers a split interval](#following-a-trim-through-a-split) through exchange and drawing updates. [A revised bend](#changing-the-bend-and-the-partition-together) can gain stations and change its weights in one edit. | Follow a changed trim across independently parameterized supports. Recover when original interpolation points also move or disappear, with explicit repair on competing matches. |
 | 3 | Make composed features survive a change. [Three variable fillets](#revising-a-rounded-corner-after-a-cut) retain a shared corner and its drawing detail after a bore and stock change. | Move a cut into a blend and rebuild the interrupted strips. Preserve each surviving interval and require a choice if the original reference splits. |
 | 4 | Exchange other people's designs. Rational trims, plane and [spline p-curves](#recovering-a-curved-trim-on-a-coupled-surface), repeated products and two independent readers are covered. | Preserve periodic seams, analytic p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
@@ -1551,11 +1551,75 @@ net by a constant, cycling through 0.03, 12, 0.75, 2 and 19 by face.
 The 24 maps to the rewritten second copies remained byte-identical
 to those without scaling. All six altered interiors still failed.
 
-This path needs a traversable family of sections on at least one
-side and a verifiable single tensor patch. A genuine internal knot,
-incompatible section directions on both sides or ambiguous ownership
-can still require repair. Keep the authored thickness recipe to restore
-an editable opening. A standalone import supports inspection.
+Each reconstructed region needs a traversable family of sections
+on at least one side and a verifiable tensor patch. Keep the authored
+thickness recipe to restore an editable opening. A standalone import
+supports inspection.
+
+### Keeping a curvature break
+
+Two surfaces can agree in position and tangent along a boundary
+without being one polynomial patch. The single-patch comparison in
+`d6b96a3` required repair in all six directions between the three
+joined crowns below. Each self-comparison succeeded.
+
+1. First try to verify one common parent. If that fails, use the
+   proposed positive-area owner pairs as the edges of a bipartite
+   graph. A shared seam can separate components even if the two
+   writers divide it at different positions. A connected graph offers
+   no smaller region to test.
+2. On each component require a unique partner for every directed rim.
+   Check the complete child surfaces on each side against the local
+   parent. Compute owners again inside the verified regions and require
+   exactly the proposed pairs. A match at the join cannot authorize
+   a change elsewhere.
+3. Check both directions through STEP. The scene regression adds
+   `3 × 0.12t²(1−t)` to the last half of the cambered roof, where
+   `t = 2v−1`. It checks 149.2 mm³, 26 owner pairs and a rejected edit.
+   For a doubly curved example run the following after the build above.
+
+```sh
+moon run scripts/verify_sheet_divisions.mbtx "$cad" "$out/join" --join
+```
+
+Keep the polynomial crown up to v = 0.5. Beyond it add
+`1.2 u(1−u) v(1−v) (v−0.5)²`. Both files have a seam at the join.
+The first also divides at 0.31 and the second at 0.67. At d = 1.5 mm
+the solid has volume 152 + 1/15 mm³. It has 10 faces before the
+additional cuts and 22 in each divided copy. The cuts cross the join
+at different points except at tangency.
+
+| Position p | Roof pairs | Base pairs | Wall pairs | Total |
+| --- | ---: | ---: | ---: | ---: |
+| 0.50 and 0.5899 | 14 | 14 | 14 | 42 |
+| 0.59 and 0.5901 | 12 | 12 | 14 | 38 |
+
+The 36 volumes and centroids, 36 self-matches and 72 directed name
+comparisons passed. Changing the coefficient to 1.22 changes volume
+by only 1/900 mm³. The perimeter, first span, join and tangent remain
+fixed. All three references required repair and produced no map.
+
+Open CASCADE read and rewrote 28 more files for this test. Repeat
+the seven inputs in two frames, first with unit weights, then with
+each net scaled independently. Each file had one valid root and the
+largest absolute volume difference was below 2.3 × 10⁻¹³ mm³.
+The 24 self-matches, 32 directed comparisons and four expected
+refusals survived the rewrite. Two reverse comparisons at p = 0.5899
+originally requested repair after placement. Nearly parallel leading
+chord deviations amplified file rounding on a degree-eight divider.
+Choose the largest remaining deviation at each step of the projection
+and test all coefficients with the original tolerance.
+
+Across all six modes the script checked 216 solids, 216 self-matches,
+432 directed comparisons and 18 expected repair requests. The five
+earlier modes reproduced the inputs and maps from `d6b96a3` byte for
+byte. All 43 kernel scenes kept identical STEP files and exchange
+reports. The independent rewrite trials cover controlled variations
+of the same solids. A larger corpus from other authors remains open.
+
+The shared seam is important. If one writer absorbs the join as an
+internal knot inside a face, the graph can stay connected. That case,
+incompatible section directions and ambiguous ownership remain open.
 
 ### Independent example
 

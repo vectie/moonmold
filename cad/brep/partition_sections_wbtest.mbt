@@ -182,3 +182,38 @@ test "quartic rational dividers retain a narrow lens but ignore a projected cros
     }
   }
 }
+
+///|
+// In a degree-four pair, the first two deviations from the chord
+// contain almost no Z separation. A rounding error in Y should not
+// dominate the third deviation or create a second event at tangency.
+test "station selection is independent of nearly collinear leading poles" {
+  fn seam(first : Bool) -> Divider raise {
+    let u = [0.0, 0.25, 1.0 / 3, 0.25, 0.0]
+    let z = [0.0, 0, 1.0e-8, 0.2, 0.0]
+    let path = @nurbs.curve(
+      @nurbs.bezier(4),
+      u.mapi((i, x) => {
+        let y = i.to_double() / 4 + (if i == 2 { 1.0e-12 } else { 0 })
+        let p = v(if first { x } else { 0.125 + x / 2 }, y, z[i])
+        { point: p, weight: 1.0, }
+      }),
+    )
+    {
+      curve: Rational(path, 0, 1),
+      forward: 0,
+      backward: 1,
+      cuts: [],
+      shared: [],
+    }
+  }
+  for first in [true, false] {
+    let a = seam(first)
+    let b = seam(!first)
+    assert_true(aligned_divider_events(a, b))
+    assert_eq(a.cuts.length(), 1)
+    assert_eq(b.cuts.length(), 1)
+    assert_true((a.cuts[0] - 0.5).abs() < EPS)
+    assert_true(near(a.curve.at(a.cuts[0]), b.curve.at(b.cuts[0])))
+  }
+}
