@@ -173,19 +173,20 @@ fn Section::with_freeform_step(
   step : Instruction,
 ) -> Section raise {
   if step.op == "region" {
+    let (parent, count) = match s.combine {
+      Regions(id, picks) => (id, picks.length())
+      Follow(id, choices) => (id, choices.length())
+      _ => fail("Invalid freeform suggestion")
+    }
     guard s.form is HeightGrid(_, _, _) &&
-      s.combine is Regions(parent, picks) &&
       step.args is [n, id] &&
       n >= 1 &&
-      n <= picks.length().to_double() &&
+      n <= count.to_double() &&
       n.floor() == n &&
       (id == parent.to_double() || id == s.id.to_double()) else {
       fail("Invalid freeform suggestion")
     }
-    let next = picks.copy()
-    let index = n.to_int() - 1
-    next[index] = { ..picks[index], use_second: id == s.id.to_double(), }
-    return { ..s, combine: Regions(parent, next), }
+    return s.change_region(n.to_int() - 1, id == s.id.to_double())
   }
   { ..s, form: s.form.revise_freeform(step), }
 }

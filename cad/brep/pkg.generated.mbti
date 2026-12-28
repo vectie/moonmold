@@ -37,6 +37,8 @@ pub fn sheet_section(@nurbs.Surface, Double) -> (Double, @nurbs.Curve) raise
 
 pub fn sheet_solid(String, Array[(@nurbs.Surface, @nurbs.Surface)]) -> Part raise
 
+pub fn sheet_tracks(@nurbs.Surface, @nurbs.Surface) -> Array[(RegionKey, SheetRegion)] raise
+
 pub fn sketch_cells(Array[(String, Curve)]) -> Array[Cell] raise
 
 pub fn spline_pad(String, @nurbs.Surface) -> Part raise
@@ -249,6 +251,15 @@ pub(all) enum Kind {
   Vertex
 }
 
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub struct LoopPosition {
+  count : Int32
+  left : Int32
+  right : Int32
+  below : Int32
+  above : Int32
+}
+
 pub struct Part {
   // private fields
 }
@@ -256,6 +267,7 @@ pub fn Part::body(Self) -> Body raise
 pub fn Part::combine(Self, Self, Boolean) -> Self raise
 pub fn Part::edit(Self, String, Reference, Edit) -> Self raise
 pub fn Part::finish(Self, String, Reference, Finish) -> Self raise
+pub fn Part::follow_trim(Self, Self, Array[RegionChoice]) -> Self raise
 pub fn Part::mutual_trim(Self, Self, Array[RegionPick]) -> Self raise
 pub fn Part::scope(Self, String) -> Self
 pub fn Part::split(Self, Self) -> (Self, Self) raise
@@ -278,6 +290,19 @@ pub struct Reference {
   witness : Witness?
 }
 pub fn Reference::plain(Self) -> Self
+
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub(all) struct RegionChoice {
+  key : RegionKey
+  use_second : Bool
+}
+
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub struct RegionKey {
+  first_above : Bool
+  rim : Array[(Int32, Int32, Int32)]
+  path : Array[LoopPosition]
+}
 
 #derive(Eq, Hash, @json.FromJson, @json.ToJson)
 pub(all) struct RegionPick {

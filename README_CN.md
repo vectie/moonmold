@@ -6,7 +6,9 @@
 
 打开[鞍点示例](fixtures/geometry/saddle.design.json)，编辑轮廓并选择「检查曲面接触」。把 X2 Y2 从 10 改为 9.5 mm，再次检查，观察两条交线分开。恢复到 10 mm 后，可在 (24, 15, 10) 看到四支交点。参见[实体验证和交换结果](docs/project/FREEFORM_TO_DELIVERY.md#four-branches-at-a-saddle)。
 
-选中 g2，在「结果」中选「按区域保留」。点击左上角标签，或将区域 1 改为「g2 · 上方」。四个区域的投影面积各为 360 mm²，只切换这一区域，体积就从 13,680 增至 14,040 mm³。预览、应用修订并重新打开设计。将 X2 Y2 改为 9.5 mm 后，两个区域合并。点「重新选择区域」会重置选择，三个新区默认各自保留下方曲面。[查看区域识别和回读验证](docs/project/FREEFORM_TO_DELIVERY.md#selecting-regions-on-two-sheets)。
+选中 g2，在「结果」中选「按区域保留」。点击左上角标签，或将区域 1 改为「g2 · 上方」。四个区域的投影面积各为 360 mm²，只切换这一区域，体积就从 13,680 增至 14,040 mm³。预览、应用修订并重新打开设计。
+
+将 X2 Y2 改为 9.5 mm 后，两个区域合并。其余两处保留原选择。为标有 **?** 的合并区域选一张曲面，再点「确认区域」。恢复到 10 mm 后，分别选择拆开的两个区域。若要把选择留在原 XY 坐标，可改用「按固定点保留」。[查看边界跟随和回读验证](docs/project/FREEFORM_TO_DELIVERY.md#following-a-moving-boundary)。
 
 在轮廓编辑器打开[样条扫掠](fixtures/geometry/spine.design.json)或[多截面放样](fixtures/geometry/stations.design.json)，修改路径点、扭转角或截面比例。打开[曲线网格凸台](fixtures/geometry/network.design.json)，上下拖动中心交点，同时修改两条曲线。
 

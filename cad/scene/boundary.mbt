@@ -63,6 +63,8 @@ fn Instruction::exact(
     Difference(a, b) => get(a).combine(get(b).scope("~tool"), Cut)
     Intersection(a, b) => get(a).combine(get(b).scope("~tool"), Common)
     TrimRegions(a, b, picks) => get(a).mutual_trim(get(b).scope("~tool"), picks)
+    FollowRegions(a, b, choices) =>
+      get(a).follow_trim(get(b).scope("~tool"), choices)
     Union(ids) => {
       let mut part = get(ids[0])
       for i in 1..<ids.length() {

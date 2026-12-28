@@ -290,6 +290,9 @@ fn message(e : Error) -> String {
       "曲面穿过基准面，请减小相邻高度差。"
     "Sheet regions changed. Select the regions again" =>
       "曲面区域已改变，请重新选择区域。"
+    "Ambiguous sheet boundaries. Select fixed points" =>
+      "边界无法区分这些区域，请选择「按固定点保留」。"
+    "Select sheet regions" => "请选择曲面区域。"
     "Select two network pads" => "请选择两个曲线网格凸台。"
     "Sheet footprints do not overlap" =>
       "两张曲面的投影没有重叠区域。"

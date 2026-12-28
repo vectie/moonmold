@@ -246,19 +246,22 @@ fn RepairDraft::downstream(
 
 ///|
 fn SectionEditor::review_geometry(e : SectionEditor) -> Unit raise {
-  let (shape, _) = compile_geometry(e.g, e.seed, e.tree, session=e.compiler, review=fn(
-    s,
-    prefix,
-  ) raise {
-    e.draft.layer(e.g, s, fn(id) {
-      if id == e.g.id {
-        prefix
-      } else {
-        e.compiler.peers.get(id).map(p => p.shape)
-      }
-    })
-  })
-  e.review_regions()
+  let (shape, _) = compile_geometry(
+    e.g,
+    e.seed,
+    e.tree,
+    session=e.compiler,
+    review=fn(s, prefix) raise {
+      e.draft.layer(e.g, s, fn(id) {
+        if id == e.g.id {
+          prefix
+        } else {
+          e.compiler.peers.get(id).map(p => p.shape)
+        }
+      })
+    },
+    review_pair=(first, second) => e.review_regions(first, second),
+  )
   e.draft.downstream(e.g.id, shape)
 }
 

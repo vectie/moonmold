@@ -3,9 +3,17 @@
 fn double_lobe(
   h : Double,
   speed : Double,
+  shift~ : Double = 0,
 ) -> (@nurbs.Surface, @nurbs.Surface) raise {
   fn net(sign : Double, k : Double) -> @nurbs.Surface raise {
-    let x2 = [1.125, -1.875, 59.0 / 24, -1.875, 1.125]
+    // Square the quadratic in Bernstein form so the two lobes
+    // can move inside the same frame without moving either wall.
+    let a = (2.5 + shift) * (7.5 + shift)
+    let b = a - 5 * (10 + 2 * shift)
+    let c = (2.5 - shift) * (7.5 - shift)
+    let x2 = [a * a, a * b, (a * c + 2 * b * b) / 3, b * c, c * c].map(x => {
+      0.0032 * x
+    })
     let rows = x2.mapi((i, r) => {
       [1.28, -1.28, 1.28].mapi((j, t) => {
         let x = 2.5 * i.to_double()

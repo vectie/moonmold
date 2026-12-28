@@ -23,7 +23,8 @@ fn combine_name(mode : Combine) -> String {
     Add => l("Union", "并集")
     Remove => l("Cut", "切除")
     Common => l("Intersect", "求交")
-    Regions(_, _) => l("Choose regions", "按区域保留")
+    Follow(_, _) => l("Choose regions", "按区域保留")
+    Regions(_, _) => l("Fixed points", "按固定点保留")
   }
 }
 
@@ -559,7 +560,8 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
   } else {
     [Add, Remove, Common]
   }
-  if e.region_pair() || s.combine is Regions(_, _) {
+  if e.region_pair() || s.combine is (Regions(_, _) | Follow(_, _)) {
+    modes.push(Follow(e.g.layers[0].id, []))
     modes.push(Regions(e.g.layers[0].id, []))
   }
   section_choices(
@@ -569,12 +571,13 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
     match s.combine {
       Remove => 1
       Common => 2
-      Regions(_, _) => 3
+      Follow(_, _) => 3
+      Regions(_, _) => 4
       _ => 0
     },
     fn(i) {
-      if modes[i] is Regions(_, _) {
-        e.choose_regions()
+      if modes[i] is (Regions(_, _) | Follow(_, _)) {
+        e.choose_regions(follow=modes[i] is Follow(_, _))
         return
       }
       e.update({ ..e.current(), combine: modes[i], suggestion: None, })
@@ -594,7 +597,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
       }
     }
     HeightGrid(h, u, w) => {
-      if s.combine is Regions(_, _) {
+      if s.combine is (Regions(_, _) | Follow(_, _)) {
         let panel = el(e.fields, "div", "", "geo-stack sheet-regions")
         set(panel, "ariaLive", v("polite"))
       }
@@ -635,17 +638,17 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
       }
       e.contact_controls()
       e.edit_assistant(
-        if s.combine is Regions(_, _) {
+        if s.combine is (Regions(_, _) | Follow(_, _)) {
           "regions"
         } else {
           "network"
         },
-        if s.combine is Regions(_, _) {
+        if s.combine is (Regions(_, _) | Follow(_, _)) {
           l("Ask AI to edit a region or height", "让 AI 修改区域或高度")
         } else {
           l("Ask AI to edit a crossing", "让 AI 修改交点")
         },
-        if s.combine is Regions(parent, _) {
+        if s.combine is (Regions(parent, _) | Follow(parent, _)) {
           l("Keep region 1 on g", "区域 1 保留 g") + parent.to_string()
         } else {
           l("Set X2 Y2 to 18 mm", "将 X2 Y2 的高度改为 18 mm")

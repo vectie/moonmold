@@ -51,7 +51,7 @@ observations refer to the paths exercised in this repository.
 | Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#L474) is available on the page. | Workbench and AI can match a shared boundary or blend a panel into both neighbours. Inspect gap, angle and curvature before and after. | Select separate open sheets in the workbench. Preserve non-isoparametric trims and solve at shared corners. |
 | Change a crossing height | Surface from Net is marked engine-only. | Drag the centre crossing or revise any of nine heights numerically. Inspect points and curves of contact with another network before trimming. | Preserve direct editing as the network grows. Show which contacts survive a trim. |
 | Restore one opening on a trimmed sheet | [Untrim](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/surfaces/untrim.mbt#L24-L36) can choose holes separately from the outer boundary. | Selecting the same support on both sides removes that seam on a [pair of pads](#selecting-regions-on-two-sheets). The [open sheet recipe](../../cad/brep/sheet_recipe.mbt) restores its last rectangular crop. | Extend individual loop selection to open and imported sheets. |
-| Move a cut through a curved face | Trim accepts a plane, face, sheet, sketch lines or a second sheet for mutual trimming. The page lists restrictions on angled lines, line subsets and keeping several pieces. | Choose retained regions on two network pads by label, list or proposal. [Overlapping spline pads](#moving-a-trim-through-an-intersection) also accept an earlier extrusion as a moving slot. | Preserve moving trim identity beyond a fixed interior pick, including edits that open a loop or detach a part. |
+| Move a cut through a curved face | Trim accepts a plane, face, sheet, sketch lines or a second sheet for mutual trimming. The page lists restrictions on angled lines, line subsets and keeping several pieces. | [Boundary choices](#following-a-moving-boundary) track a moving lobe. The editor retains surviving choices and asks about merged or split regions. [Overlapping spline pads](#moving-a-trim-through-an-intersection) also accept an earlier extrusion as a moving slot. | Carry a choice across a periodic seam or onto the return of a folded surface. |
 | Switch part sizes | The [configuration table](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L420-L429) is available in the browser. | Typed configuration rows run natively. A failed row identifies its producer. | Use the same row selection for the preview, assembly, bill of materials and drawings. |
 
 Three other differences guide the ordering.
@@ -81,7 +81,7 @@ Three other differences guide the ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. A [single bore](#one-bore-touching-two-branches) can touch both branches of two folded lofts. [Region choices](#selecting-regions-on-two-sheets) survive a change in parameter speed and a four-way contact. | Follow a moving branch when it passes the saved interior point. Show the surviving choices and reselect only the ambiguous descendants. |
+| 1 | Preserve a valid solid on edit. A [single bore](#one-bore-touching-two-branches) can touch both branches of two folded lofts. [Region choices](#following-a-moving-boundary) survive passage over the original pick and a change in chart speed. | Select two regions that overlap in projection on a folded sheet. Move one branch through a tangency and keep the other choice intact. |
 | 2 | Keep design intent editable. Linked profiles follow a path. Both ends of a transition can retain G2 through a change of slope. | Attach the transition to a trimmed edge on a housing. Revise the parent cut, then verify the new trim and both joins. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
@@ -91,11 +91,11 @@ These are independent acceptance cases. A successful sample does
 not close the broader category. The first three protect the model
 that every downstream exchange and drawing consumes.
 
-For the first priority, the kernel exercises a quartic two-lobe
-sheet. The workbench and AI exercise a nine-height network. Bring
-the quartic control net into that same editor, then move a lobe
-past its original pick without losing the chosen side. A branch
-endpoint alone cannot identify which side to keep.
+The kernel exercises a quartic two-lobe sheet. The workbench and AI
+exercise a nine-height network. Expose the quartic control net in
+that same editor. For folded sheets, carry the boundary references
+on both original charts. An XY projection can put several choices
+at one point.
 
 The next end-to-end case is a hollow handle with a thumb recess.
 Change only its middle contour, hold a guide against a neighbouring
@@ -1025,7 +1025,7 @@ must never silently transfer the choice to another lobe.
    the initial values restores the STEP bytes. Separate tests
    cover seven positions of two partially overlapping rectangles.
 4. **Edit and review.** In [the workbench](../../ui/rabbita-moonmold/browser/workbench_design_parametric/sheet_regions.mbt)
-   start with a network pad and add another. Select **Choose regions**
+   start with a network pad and add another. Select **Fixed points**
    on the second pad. Union starts with the upper surfaces. Other
    modes start with the lower surfaces. The result always occupies
    the overlap. Tap a label, use the list or ask to keep region 1 on
@@ -1066,10 +1066,72 @@ must never silently transfer the choice to another lobe.
 monotone separable XY coordinates. The workbench exposes the first
 two network pads. The native example also accepts rational control
 nets. Geometry remains on the authored supports. Curved intersection
-traces have finite fitting tolerance. The selection identifies a
-region containing an interior point. It cannot yet follow a moving
-edge past that point, select a folded return or restore an arbitrary
-loop in a third-party trimmed face.
+traces have finite fitting tolerance. `MutualTrim` selects the region
+containing the saved point. Use it when the location
+determines what to retain.
+
+### Following a moving boundary
+
+**Goal.** Keep the left lobe even when it no longer covers the point
+where it was first selected. Preserve the fixed-point meaning of
+older files. A user must be able to tell which choices need attention
+after a split or merge.
+
+1. **Name the boundary.** Use [oriented rim intervals](../../cad/brep/region_track.mbt)
+   measured from both ends of each side of the common rectangle.
+   For internal loops, follow opposite uses of the same trim from
+   a hole to its child. Record each level of nesting, the number of
+   siblings and how many lie entirely to each side in X and Y.
+   Evaluate extrema on the curves. Include the local order of the
+   two supporting sheets. Refuse duplicate identities.
+2. **Compile and replay.** [FollowTrim](../../fixtures/kernel/follow-trim.scene.json)
+   takes two forms and a complete list of boundary keys and surface
+   choices. Evaluate each key once on the current arrangement, then
+   sew in geometric order. Both operands and choices participate in
+   cache identity. A [ramp test](../../cad/brep/region_track_test.mbt)
+   moves a crossing from x = 2 to 7.5 with volume 640 − 4x².
+   A separate test retains a central disc inside a moving annulus.
+   The disc and exterior have the same local sheet order.
+3. **Keep junctions interior.** On the quartic example with a shift
+   of −1.2 mm and U weights 1.5ⁱ the cell-centre iteration finds
+   another extremum. The saddle lies at u ≈ 0.290076, v = 0.5.
+   [Check proposed dividers](../../cad/brep/saddle.mbt) for a
+   stationary zero with indefinite Hessian. Try thirds, fifths
+   and sevenths if bisection would hit one. Verify all four exits
+   before accepting a junction. The [revision tests](../../cad/scene/region_track_wbtest.mbt)
+   compare full boundaries with a fresh manual selection.
+4. **Repair locally.** Select **Choose regions** on g2. Tap a label,
+   choose from the list or request “Keep region 1 on g2”. The
+   [editor](../../ui/rabbita-moonmold/browser/workbench_design_parametric/sheet_regions.mbt)
+   preserves saved order while all keys survive. Changing X2 Y2 in
+   the saddle example from 10 to 9.5 mm retains two choices and
+   shows one question mark. Going back after confirmation requires
+   two choices. Preview waits for explicit confirmation. Until then
+   restoring the original geometry also restores its choices.
+   Check this before resolving dependent faces. Switching between
+   valid fixed and boundary selections preserves current material.
+5. **Compare independently.** In the preceding gap formula replace
+   x by x−δ in the quartic factor only. Keep the mean height, frame
+   and floor fixed. For the same four pairs of h and speed, use
+   δ = 0, ±0.4, ±1.05 and ±1.2 mm. Use the second sheet for the
+   left lobe or the single merged lobe. Every tracked STEP file
+   matched a fresh manual selection byte for byte. Fixed points
+   matched in 16 cases and required reselection in 12. A split and
+   a merge with obsolete keys were refused. Open CASCADE 7.4
+   validated and rewrote 28 bodies. All 56 readbacks produced one
+   closed, consistently oriented mesh. Across the original, external
+   measurement and readbacks, volume error was below 9.47 × 10⁻⁹ mm³.
+   Native and reimported centroid errors were below 5.24 × 10⁻¹¹ mm.
+   Replaying the earlier saddle and fixed-point sets preserved 87
+   STEP files and all eleven expected refusals.
+
+**Limits.** This identifies the current geometric role, such as
+“left lobe”. Two features that exchange places between revisions
+cannot be distinguished by history from these keys alone. A new
+rim interval may invalidate other keys on its side. If projections
+and nesting cannot separate siblings, select fixed points explicitly.
+Folded returns, periodic seams and arbitrary imported trim loops
+still need chart-specific references.
 
 ### Moving a trim through an intersection
 

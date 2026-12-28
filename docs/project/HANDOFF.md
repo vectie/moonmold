@@ -2,6 +2,17 @@
 
 ## Exact geometry
 
+- [Boundary choices](../../cad/brep/region_track.mbt) use directed
+  rim intervals and closed-loop nesting. Keep fixed-point selections
+  as a separate operation when reopening earlier designs. Check the
+  pair before a downstream face tries to resolve the changed body.
+  A partial repair belongs to the draft until explicitly confirmed.
+- On the [displaced quartic](../../fixtures/kernel/follow-trim.scene.json)
+  a Newton iteration from the cell centre converges to a peak instead
+  of the saddle on the bisector. Check each proposed [divider](../../cad/brep/saddle.mbt)
+  for stationary zeros before splitting. On a zero isocurve use the
+  transverse derivative. Span parameters from `spans(lo,hi)` are
+  relative to that interval. Map them to the full chart only once.
 - In [mutual trim](../../cad/brep/sheet_regions.mbt), the centroid
   can lie in a hole or on the next saddle. Keep an interior witness
   with clearance. Check the order of the two heights and one-to-one

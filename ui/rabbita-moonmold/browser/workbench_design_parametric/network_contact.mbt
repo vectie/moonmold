@@ -16,6 +16,11 @@ fn SectionEditor::grid_sheet(
   guard e.compiler.values.get(s.id) is Some(value) && value.source == s else {
     fail("Refresh the network before inspection")
   }
+  value.grid_sheet()
+}
+
+///|
+fn SectionValue::grid_sheet(value : SectionValue) -> @nurbs.Surface raise {
   let part = @scene.boundary(["Transform", Json(value.frame), value.shape])
   let patches = part.faces.filter(f => f.surface is Spline(_))
   guard patches is [patch] && patch.surface is Spline(net) else {

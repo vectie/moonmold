@@ -523,10 +523,10 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
       }
       let x = scalar(event, "offsetX")
       let y = scalar(event, "offsetY")
-      for i, mark in e.regions {
+      for mark in e.regions {
         let p = mark.screen
         if (p.x - x).abs() < 23 && (p.y - y).abs() < 15 {
-          e.use_region(i, !mark.second)
+          (mark.tap)()
           return
         }
       }

@@ -68,6 +68,7 @@ fn Section::freeze(s : Section) -> Section {
     ..s,
     combine: match s.combine {
       Regions(id, picks) => Regions(id, picks.copy())
+      Follow(id, choices) => Follow(id, choices.copy())
       mode => mode
     },
     nodes: s.nodes.copy(),
@@ -198,6 +199,7 @@ fn compile_geometry(
   base : Tree?,
   session~ : SectionCompiler = SectionCompiler::new(),
   review? : (Section, Json?) -> Unit raise,
+  review_pair? : (SectionValue, SectionValue) -> Unit raise,
 ) -> (Json, Array[MountPoint]) raise {
   guard g.kind == "geometry" &&
     g.layers.length() > 0 &&
@@ -284,16 +286,26 @@ fn compile_geometry(
         (Some(a), Add) => ["Join", [a, tool]]
         (Some(a), Remove) => ["Cut", a, [tool]]
         (Some(a), Common) => ["Common", a, tool]
-        (Some(a), Regions(parent, picks)) => {
+        (Some(a), Regions(parent, _)) | (Some(a), Follow(parent, _)) => {
           guard next.length() == 1 &&
             g.layers[0].combine is New &&
             next.get(parent) is Some(start) &&
             start.source.form is HeightGrid(_, _, _) &&
-            s.form is HeightGrid(_, _, _) &&
-            !picks.is_empty() else {
+            s.form is HeightGrid(_, _, _) else {
             fail("Select two network pads")
           }
-          ["MutualTrim", a, tool, Json(picks)]
+          // Check region identity before a later face feature queries
+          // the result. Otherwise that failure hides the repair UI.
+          if review_pair is Some(check) {
+            check(start, value)
+          }
+          match s.combine {
+            Regions(_, picks) if !picks.is_empty() =>
+              ["MutualTrim", a, tool, Json(picks)]
+            Follow(_, choices) if !choices.is_empty() =>
+              ["FollowTrim", a, tool, Json(choices)]
+            _ => fail("Select sheet regions")
+          }
         }
         _ => fail("Create one body before combining sections")
       },

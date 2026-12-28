@@ -37,6 +37,33 @@ pub fn Part::mutual_trim(
   second : Part,
   picks : Array[RegionPick],
 ) -> Part raise {
+  sew_regions(first, second, m => m.resolve(picks, geometric_order=true))
+}
+
+///|
+/// Retain the chosen material by boundary identity after an edit.
+/// Every current key must occur exactly once.
+///
+/// ```mbt check
+/// test {
+///   let f : (@brep.Part, @brep.Part, Array[@brep.RegionChoice]) -> @brep.Part raise = @brep.Part::follow_trim
+///   ignore(f)
+/// }
+/// ```
+pub fn Part::follow_trim(
+  first : Part,
+  second : Part,
+  choices : Array[RegionChoice],
+) -> Part raise {
+  sew_regions(first, second, m => m.follow(choices))
+}
+
+///|
+fn sew_regions(
+  first : Part,
+  second : Part,
+  choose : (TrimMap) -> Array[SheetRegion] raise,
+) -> Part raise {
   let left = first.body()
   let right = second.body()
   let faces = left.faces + right.faces
@@ -47,7 +74,7 @@ pub fn Part::mutual_trim(
   let a = left.roof(net)
   let b = right.roof(net)
   let m = trim_map(a.net, b.net)
-  let chosen = m.resolve(picks, geometric_order=true)
+  let chosen = choose(m)
   let x = region_wires(chosen, false)
   let y = region_wires(chosen, true)
   let patches = []

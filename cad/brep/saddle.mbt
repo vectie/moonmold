@@ -28,6 +28,52 @@ fn stationary_uv(s : @nurbs.Surface) -> Vec? {
 }
 
 ///|
+// A Newton solve from the cell centre can converge to another
+// extremum of a higher degree patch. Inspect each proposed divider
+// directly. On an identically zero divider the transverse derivative
+// supplies the isolated stationary points instead.
+fn on_saddle_divider(net : @nurbs.Surface, t : Double) -> Bool raise {
+  let z = v(0, 0, 1)
+  for s in [net, net.transpose()] {
+    let iso = s.iso(t)
+    if iso.poles.all(p => p.point.z > 1.0e-13) ||
+      iso.poles.all(p => p.point.z < -1.0e-13) {
+      continue
+    }
+    for (lo, hi, span) in iso.spans(0, 1) {
+      let h = homogeneous_span(span).dot(z)
+      let candidates = if h.0.all(a => a.abs() <= 1.0e-13) {
+        let (left, _) = s.split(t)
+        let row = left.net[left.net.length() - 2]
+        let next = @nurbs.curve(left.v, row)
+        let roots = []
+        for (a, b, ps) in next.spans(lo, hi) {
+          for u in homogeneous_span(ps).dot(z).roots() {
+            roots.push(a + (b - a) * u)
+          }
+        }
+        roots
+      } else {
+        h.diff().roots()
+      }
+      for k in candidates {
+        let v = lo + (hi - lo) * k
+        if v <= 1.0e-10 || v >= 1 - 1.0e-10 {
+          continue
+        }
+        let f = s.at(t, v)
+        if f.point.z.abs() < 1.0e-13 &&
+          f.du.z.abs() + f.dv.z.abs() < 1.0e-9 &&
+          f.duu.z * f.dvv.z < f.duv.z * f.duv.z {
+          return true
+        }
+      }
+    }
+  }
+  false
+}
+
+///|
 // Every averaged Hessian along a chord lies in the same intervals.
 // If every such matrix has negative determinant, the gradient is
 // injective. A hidden closed branch would enclose another critical point.

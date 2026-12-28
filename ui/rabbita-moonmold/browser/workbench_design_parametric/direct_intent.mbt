@@ -212,6 +212,18 @@ fn SectionEditor::edit_assistant(
     "onclick",
     v(fn() {
       let request = face_request(value(prompt))
+      if surface == "regions" && truthy(prop(e.submit, "disabled")) {
+        set(
+          status,
+          "textContent",
+          v(
+            l(
+              "Resolve the region selection first.", "请先确认区域选择。",
+            ),
+          ),
+        )
+        return
+      }
       if request.is_empty() {
         set(status, "textContent", v(label))
         return

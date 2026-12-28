@@ -935,7 +935,8 @@ async fn check_sheet_regions(
   |> ignore
   wait(() => call(locate(studio, "[data-instance=i1]"), "click", [])) |> ignore
   click(studio, label("Edit profile", "编辑轮廓"))
-  choose(edit, label("Result", "结果"), "3")
+  let mode = label("Result", "结果")
+  choose(edit, mode, "4")
   let controls = locate(edit, ".sheet-regions select")
   ready(call(controls, "nth", [v(3)]))
   fill(edit, "X2 Y2", "9.5")
@@ -946,6 +947,43 @@ async fn check_sheet_regions(
   fill(edit, "X2 Y2", "10")
   click(edit, retry)
   ready(call(controls, "nth", [v(3)]))
+  let region = label("Region 1 · 360 mm²", "区域 1 · 360 mm²")
+  choose(edit, region, "1")
+  choose(edit, mode, "3")
+  let missing = locate(
+    edit, ".sheet-regions select:has(option[value='2']:checked)",
+  )
+  let confirm = label("Confirm regions", "确认区域")
+  for (height, count) in [("9.5", 1), ("10", 2)] {
+    fill(edit, "X2 Y2", height)
+    ready(locate(edit, "button.primary:disabled"))
+    ready(locate(edit, ".sheet-regions button:disabled"))
+    assert_true(
+      @host.number(wait(() => call(missing, "count", []))) == count.to_double(),
+    )
+    assert_true(
+      string(wait(() => call(call(controls, "first", []), "inputValue", []))) ==
+      "1",
+    )
+    if count == 1 {
+      wait(() => call(call(missing, "first", []), "scrollIntoViewIfNeeded", []))
+      |> ignore
+      shot(page, path + "-repair")
+    }
+    for _ in 0..<count {
+      wait(() => call(call(missing, "first", []), "selectOption", [v("1")]))
+      |> ignore
+    }
+    click(edit, confirm)
+    ready(locate(edit, "button.primary:enabled"))
+  }
+  choose(edit, mode, "4")
+  assert_true(
+    string(wait(() => call(call(controls, "first", []), "inputValue", []))) ==
+    "1",
+  )
+  choose(edit, mode, "3")
+  choose(edit, region, "0")
   let canvas = locate(edit, "canvas")
   let bounds = wait(() => call(canvas, "boundingBox", []))
   let w = scalar(bounds, "width")
@@ -982,9 +1020,7 @@ async fn check_sheet_regions(
   click(studio, label("Apply revision", "应用修订"))
   let file = path + ".design.json"
   let saved = download(page, studio, label("Save design", "保存设计"), file)
-  assert_true(
-    text(saved, "changes.1.actions.0.layers.1.combine.0") == "Regions",
-  )
+  assert_true(text(saved, "changes.1.actions.0.layers.1.combine.0") == "Follow")
   if !small && text(global_value("process"), "env.MOONMOLD_FACE_AI") == "1" {
     assert_true(
       text(saved, "changes.1.actions.0.layers.1.suggestion.step.op") == "region",

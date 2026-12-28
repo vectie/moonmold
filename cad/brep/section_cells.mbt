@@ -324,21 +324,32 @@ fn SectionField::segments(
     guard depth < 18 else { fail("Unresolved spline cell or tangency") }
     // Do not place a known saddle on a subdivision edge. Keep all four
     // sectors in one child until the derivative bounds isolate them.
-    if g.common &&
-      cell is Some(net) &&
-      !simple &&
-      stationary_uv(net) is Some(p) &&
-      ((p.x - 0.5).abs() < 1.0e-8 || (p.y - 0.5).abs() < 1.0e-8) {
-      let f = net.at(p.x, p.y)
-      if f.point.z.abs() < 1.0e-13 && f.duu.z * f.dvv.z < f.duv.z * f.duv.z {
-        fn thirds(s : @nurbs.Surface) -> Array[@nurbs.Surface] raise {
-          let (a, rest) = s.split(1.0 / 3)
-          let (b, c) = rest.split(0.5)
-          [a, b, c]
+    if g.common && cell is Some(net) && !simple && on_saddle_divider(net, 0.5) {
+      for n in [3, 5, 7] {
+        let mut clear = true
+        for i in 1..<n {
+          if on_saddle_divider(net, i.to_double() / n.to_double()) {
+            clear = false
+            break
+          }
         }
-        let h = w / 3
-        for i, col in thirds(net) {
-          for j, row in thirds(col.transpose()) {
+        if !clear {
+          continue
+        }
+        fn strips(s : @nurbs.Surface) -> Array[@nurbs.Surface] raise {
+          let pieces = []
+          let mut rest = s
+          for i in 1..<n {
+            let (a, b) = rest.split(1.0 / (n + 1 - i).to_double())
+            pieces.push(a)
+            rest = b
+          }
+          pieces.push(rest)
+          pieces
+        }
+        let h = w / n.to_double()
+        for i, col in strips(net) {
+          for j, row in strips(col.transpose()) {
             visit(
               x + i.to_double() * h,
               y + j.to_double() * h,
@@ -350,6 +361,7 @@ fn SectionField::segments(
         }
         return
       }
+      fail("Unresolved spline cell or tangency")
     }
     let d = w / 2
     if cell is Some(net) {
