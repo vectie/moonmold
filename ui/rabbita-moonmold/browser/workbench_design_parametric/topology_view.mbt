@@ -13,6 +13,7 @@ priv struct PickView {
   mut selected : Int32
   highlight : String?
   mut frame : @solid.Frame?
+  mut pick : @solid.Vec?
 }
 
 ///|
@@ -123,6 +124,18 @@ fn PickView::draw(view : PickView) -> Unit {
     call_void(ctx, "stroke", [])
     dot(p, 5, "#ffbd68")
     dot(end, 2, "#ffbd68")
+  }
+  // The datum origin can lie outside a trimmed face. Keep the actual
+  // pick visible, even if the axis projects to the very same pixel.
+  if view.pick is Some(point) {
+    let p = screen(point)
+    call_void(ctx, "beginPath", [])
+    call_void(ctx, "arc", [v(p.x), v(p.y), v(8), v(0), v(2.0 * @math.PI)])
+    for (width, color) in [(4, "#0d151d"), (2, "#6affd4")] {
+      set(ctx, "lineWidth", v(width))
+      set(ctx, "strokeStyle", v(color))
+      call_void(ctx, "stroke", [])
+    }
   }
 }
 

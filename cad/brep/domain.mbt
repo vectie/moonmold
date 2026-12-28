@@ -239,7 +239,10 @@ fn Domain::area(d : Domain, wire : Array[Curve]) -> Double {
   let o = d.uv(wire[0].at(0))
   let mut sum = 0.0
   for c in wire {
-    let n = c.intervals()
+    // Two fitted traces on either side of a narrow cusp can have
+    // different span counts. Chords alone can reverse the winding.
+    // Resolve the curvature even on a single surviving cubic.
+    let n = if c is Trace(_) { c.intervals().max(16) } else { c.intervals() }
     let mut a = d.uv(c.at(0)).sub(o)
     for i in 1..<=n {
       let b = d.uv(c.at(i.to_double() / n.to_double())).sub(o)

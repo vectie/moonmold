@@ -13,6 +13,7 @@ fn Pair::new(
   b : Domain,
   first? : (Body, Int32),
   second? : (Body, Int32),
+  stations? : Array[Vec],
 ) -> Pair raise {
   let events = []
   fn add(p : Vec) {
@@ -30,6 +31,9 @@ fn Pair::new(
             for p in points {
               if y.contains(p) || y.border(p) {
                 add(p)
+                if stations is Some(points) && !points.any(q => near(p, q)) {
+                  points.push(p)
+                }
               }
             }
             continue

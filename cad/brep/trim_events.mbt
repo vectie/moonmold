@@ -63,7 +63,9 @@ fn Body::rim_events(
     (Spline(a), w) | (w, Spline(a)) => (a, w)
     _ => return None
   }
-  guard polynomial_roof(s) && polynomial_roof(other) else { return None }
+  guard polynomial_roof(s) && polynomial_roof(other) else {
+    return wall_stations(s, other, wall, edge.curve)
+  }
   let paths = []
   match wall {
     Cylinder(f, r) if f.z.cross(v(0, 0, 1)).length() < 1.0e-12 => {
@@ -89,7 +91,7 @@ fn Body::rim_events(
         weight: Poly([1]),
       })
     }
-    _ => return None
+    _ => return wall_stations(s, other, wall, edge.curve)
   }
   let result = []
   let k = s.u.degree + s.v.degree

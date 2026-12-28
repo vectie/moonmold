@@ -79,7 +79,7 @@ Three other differences guide the ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. [A bore or slot](#move-a-second-cut-through-a-bore-and-a-slot) crosses a curve of contact. A second hole stays put. Saved picks follow the surviving part of a split face. | Move the supporting face and a tilted bore together. Follow the pick in design coordinates through multiple contacts across knot spans. Refuse an ambiguous match and offer reselection. |
+| 1 | Preserve a valid solid on edit. A [tilted bore](#tilt-a-bore-across-knot-spans) crosses the curve between two spline pads. After a height change, inspect the unique face at the saved XY coordinates before confirming a replacement. | Combine a moving support with multiple simultaneous contacts, including a tilted bore through a folded sheet. Follow the same branch through a change of chart and refuse an ambiguous choice. |
 | 2 | Keep design intent editable. Linked profiles follow a path. Both ends of a transition can retain G2 through a change of slope. | Attach the transition to a trimmed edge on a housing. Revise the parent cut, then verify the new trim and both joins. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
@@ -1108,8 +1108,7 @@ uncut pair, common loses D − L, union and A minus B each lose L.
 
 The 116 reopened meshes had zero open, nonmanifold or misoriented
 edges. Returning to d = 0.1 restored both orders of common and
-union byte for byte in STEP. No test here establishes general
-support for tilted cylinders or several simultaneous tangencies.
+union byte for byte in STEP. These tests used vertical walls.
 
 **Workbench replay.** In the [editable part](../../fixtures/geometry/recut.design.json)
 the lower of two network pads changes at x = 21. Put X = x − 20,
@@ -1124,6 +1123,104 @@ At a = 19, 19.5 and 26 the remaining volumes are 14,646.662432,
 edits the third feature, applies the revision, saves and reopens
 it on desktop and touch. Check the unchanged square position and
 the native volume of the single shell after replay.
+
+### Tilt a bore across knot spans
+
+Start from the two heights above and the fixed hole. The
+[new tool](../../fixtures/kernel/tilted-bore.scene.json) has an
+inclined axis. A second contact solve must use the original
+supports. Intersecting a fitted edge with another surface can
+turn one tangency into zero or two apparent crossings.
+
+1. **Isolate the first cut.** Form the homogeneous quadratic
+   equation of the bore on each [Bernstein rectangle](../../cad/brep/section_cells.mbt).
+   Join the resulting scalar blocks at their original knot values.
+   Doubling the degree and sharing the endpoint row preserves the
+   polynomial on each span. This allows hull tests even when a
+   complete section fits inside the grid used for initial sampling.
+2. **Find the three-surface events.** Restrict every overlapping pair
+   of height spans to its shared XY rectangle. Use a common chart,
+   then express the height gap F and wall equation G in the same
+   Bernstein basis. [Subdivide the paired coefficients](../../cad/brep/trim_fields.mbt).
+   Reject a cell when a separating line excludes the origin. A
+   consistent determinant sign across all derivative control vectors
+   proves a regular crossing is unique there. At a suspected tangency
+   solve F = det(dF,dG) = 0 using second derivatives and check G
+   independently. Keep only points on the original wall and the
+   bounded rim. The existing line and circle substitution remains
+   available for vertical walls on single polynomial spans.
+3. **Close the solid.** At a short arc leaving a tangent point,
+   check both quarter stations when the midpoint still appears to
+   lie on the seam. Keep the same cubic breakpoint on each incident
+   face and the same three-surface station on their fitted curves.
+   Resolve the winding of short curved loops before assigning holes.
+   If display chords cross, [refine the offending shared edge](../../cad/brep/triangulate.mbt).
+   Keep the native body and its tolerances unchanged by display density.
+4. **Change the design.** [Reverse the operands, move and restore the
+   tool, validate the shell and reopen STEP](../../cad/scene/tilted_wbtest.mbt).
+   For a change to an upstream height, retain the original binding
+   rules. When the old point leaves its face, [offer an explicit
+   replacement](../../cad/brep/repair.mbt) on an oriented height
+   field of the same occurrence and compatible producers. Require
+   one interior hit at the original XY coordinates. Reject an edge,
+   a removed area or more than one candidate.
+
+**Check the dimensions independently.** The two roofs meet on
+P(t) = (5 + cos t, 4 + sin t, 5.96 + 0.015 cos t sin t). For unit
+axis Z and a bore of radius 0.6, offset the axis from P by ±0.6
+along the unit vector parallel to P′ × Z. At t = 0 take
+Z = (0.28, 0, 0.96). Move the axis along X by 0, ±0.001, 0.1 and
+0.3 mm. Repeat with knots inserted at (0.5, 4/7) on A and
+(0.32, 0.46) on B. The first pair of knots meets at the contact.
+Also vary the azimuth of Z, the tilt and the station t together.
+
+In an orthonormal frame along the tool, integrate over its circular
+cross section. At each disk point the heights along the axis to A
+and B follow from two quadratics. Subtract the floor station from
+the smaller root height for material removed from common. Integrate
+the positive part of the difference between heights for material
+lost from union or A minus B. Include the fixed bore separately.
+For these trials the bore stays inside the overlap and each line
+has one relevant root per roof. Substitute v = 0.6 sin θ, split
+each chord at the projected unit circle, then use eight-point Gauss
+integration along u and composite Simpson integration in θ.
+Doubling 2,048 intervals changed volumes by less than 4.36 × 10⁻¹¹ mm³.
+
+Each row covers 28 models. Run nine common operations in each
+operand order, nine unions and one subtraction. The last two groups
+repeat the previous vertical bore and rotated slot trials. Entries
+are upper bounds on the largest observed absolute volume difference
+from the independent calculation, in mm³. The last column includes
+both the original STEP and the Open CASCADE rewrite.
+
+| Trial | Native | Open CASCADE | MoonMold readback |
+| --- | ---: | ---: | ---: |
+| Inclined, one span | 2.47e-8 | 1.68e-7 | 2.44e-8 |
+| Inclined, inserted knots | 2.47e-8 | 1.68e-7 | 2.44e-8 |
+| Inclined, varied azimuth and contact station | 2.47e-8 | 1.11e-7 | 2.64e-8 |
+| Vertical bore | 3.31e-8 | 1.59e-8 | 3.28e-8 |
+| Rotated slot | 3.30e-8 | 1.75e-8 | 3.18e-8 |
+
+Open CASCADE accepted and rewrote all 140 models. The 280 readbacks
+contained 290 bodies with zero open, non-manifold or misoriented
+edges. Inserting knots changed native volumes by at most 5.3e-10 mm³.
+Restoring the axis reproduced the initial STEP bytes for all nine
+inclined sequences. These are measured results for these edits.
+
+**Repair in the workbench.** In the [two surviving faces](../../fixtures/geometry/raise.design.json)
+change X3 Y2 of g1 from 11 to 11.2 mm. The third operation references
+the right fragment. In **Replace pick** choose **Inspect at saved X, Y**.
+The stored point was (38, 20, 10.9). The proposed point is
+(38, 20, 11.07505). Cancel to leave the issue open, or inspect the
+new face and confirm **Use datum**. The green ring marks the picked
+point. The orange axis starts at the support datum origin, which can
+lie outside the remaining face. The [browser test](../../ui/rabbita-moonmold/browser/tests_parametric_browser_test/geometry.mbt)
+checks cancellation, confirmation, save and reopen in both layouts.
+
+The new station solver requires a common height chart and isolated
+roots. Its bounded subdivision can refuse unresolved intersections.
+Following a point around a fold or moving a branch through multiple
+simultaneous contacts still needs further work.
 
 ### Surface contacts
 

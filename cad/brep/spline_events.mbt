@@ -221,6 +221,21 @@ fn Pair::freeform(
 }
 
 ///|
+// Prefer a strict interior sample when a short section leaves
+// a tangent trim. The midpoint alone can appear to lie on a seam.
+fn Pair::station(pair : Pair, c : Curve) -> Double {
+  if c is Trace(_) {
+    for t in [0.5, 0.75, 0.25] {
+      let p = c.at(t)
+      if !pair.a.border(p) && !pair.b.border(p) {
+        return t
+      }
+    }
+  }
+  0.5
+}
+
+///|
 fn Pair::clip_traces(
   pair : Pair,
   field : SectionField,
@@ -241,7 +256,7 @@ fn Pair::clip_traces(
       }
     }
     for piece in c.pieces(params) {
-      if inside(piece.at(0.5)) {
+      if inside(piece.at(pair.station(piece))) {
         guard inside(piece.at(0)) && inside(piece.at(1)) else {
           fail("Unresolved freeform trim event")
         }

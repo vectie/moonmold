@@ -305,6 +305,18 @@ fn crossings(a : Curve, b : Curve, emit : (Vec) -> Unit) -> Unit raise {
 
 ///|
 fn Curve::pieces(c : Curve, params : Array[Double]) -> Array[Curve] {
+  // The adjacent face may recover this split from its point. Use
+  // the same shared cubic endpoint on both sides. A residual span
+  // shorter than the vertex tolerance changes the trace indexing.
+  if c is Trace(poles) {
+    let n = (poles.length() / 3).to_double()
+    for i, t in params {
+      let knot = (t * n).round() / n
+      if near(c.at(t), c.at(knot)) {
+        params[i] = knot
+      }
+    }
+  }
   params.sort()
   let parts = []
   let mut a = 0.0

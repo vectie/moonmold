@@ -232,6 +232,7 @@ fn Arrangement::imprint(
   a : Arrangement,
   b : Arrangement,
   op : Boolean,
+  stations : Array[Vec],
 ) -> Unit raise {
   for i, left in a.domains {
     for j, right in b.domains {
@@ -240,14 +241,27 @@ fn Arrangement::imprint(
         b.shared[j] is Some(_) {
         continue
       }
-      let pair = Pair::new(left, right, first=(a.body, i), second=(b.body, j))
+      let pair = Pair::new(
+        left,
+        right,
+        first=(a.body, i),
+        second=(b.body, j),
+        stations~,
+      )
       for section in pair.sections() {
-        let p = section.at(0.5)
+        let station = pair.station(section)
+        let p = section.at(station)
         let d = left.patch.outward(p).cross(right.patch.outward(p))
         guard d.length() > 1.0e-9 else { fail("Tangent intersection branch") }
-        let same = section.derivative(0.5).dot(d) > 0
+        let same = section.derivative(station).dot(d) > 0
         let c = if same == (op == Common) { section } else { section.reverse() }
-        let tangent = c.derivative(0.5)
+        let tangent = c.derivative(
+          if same == (op == Common) {
+            station
+          } else {
+            1 - station
+          },
+        )
         if left.accepts(p, tangent, false) &&
           right.accepts(p, tangent.scale(-1), op == Cut) {
           a.add(i, c)
@@ -335,13 +349,25 @@ fn Arrangement::retain(
             }
             continue
           }
-          // The section itself carries surviving coincident seam uses.
-          if b.domains.any(q => {
-              q.patch.surface.on(p) && (q.contains(p) || q.border(p))
-            }) {
+          // Near a tangent point the midpoint of a short rim can
+          // lie within the opposite face tolerance. Try stations
+          // on either side before treating the whole rim as a seam.
+          fn on_boundary(point : Vec) {
+            b.domains.any(q => {
+              q.patch.surface.on(point) &&
+              (q.contains(point) || q.border(point))
+            })
+          }
+          let probe = if !on_boundary(p) {
+            p
+          } else if piece is Trace(_) && !on_boundary(piece.at(0.75)) {
+            piece.at(0.75)
+          } else if piece is Trace(_) && !on_boundary(piece.at(0.25)) {
+            piece.at(0.25)
+          } else {
             continue
           }
-          if occupied(b.domains, p, span) == inside {
+          if occupied(b.domains, probe, span) == inside {
             edges.push(if flip { piece.reverse() } else { piece })
           }
         }
@@ -397,7 +423,15 @@ fn Domain::spatial_islands(
         if near(c.at(0), edges[k].at(0)) {
           let t = c.derivative(0)
           let roof = match d.patch.surface {
-            Spline(s) if polynomial_roof(s) => Some(s)
+            Spline(s) =>
+              // A separable, monotone grid has a straight XY
+              // projection for each isocurve, including across knots.
+              try {
+                graph_grid(s)
+                Some(s)
+              } catch {
+                _ => None
+              }
             _ => None
           }
           return d.rim_islands(
@@ -416,6 +450,28 @@ fn Domain::spatial_islands(
 }
 
 ///|
+// Two independently fitted endpoints can differ by less than EPS
+// while their first chords still cross at a cusp. Use the original
+// three-surface station on every incident trace, preserving tangents.
+fn Curve::at_stations(c : Curve, stations : Array[Vec]) -> Curve {
+  guard c is Trace(ps) else { return c }
+  let n = ps.length() - 1
+  let start = stations.search_by(p => near(p, ps[0]))
+  let end = stations.search_by(p => near(p, ps[n]))
+  if start is None && end is None {
+    return c
+  }
+  let points = ps.copy()
+  for (i, j, index) in [(0, 1, start), (n, n - 1, end)] {
+    if index is Some(k) {
+      points[i] = stations[k]
+      points[j] = ps[j].add(points[i].sub(ps[i]))
+    }
+  }
+  Trace(points)
+}
+
+///|
 fn spatial_boolean(left : Body, right : Body, op : Boolean) -> Part raise {
   let a = Arrangement::new(left)
   let b = Arrangement::new(right)
@@ -423,7 +479,8 @@ fn spatial_boolean(left : Body, right : Body, op : Boolean) -> Part raise {
   let (r, s) = right.bounds()
   let span = 1.0 + p.sub(q).length() + r.sub(s).length() + p.sub(r).length()
   let shared = a.common_planes(b, op)
-  a.imprint(b, op)
+  let stations = []
+  a.imprint(b, op, stations)
   let posts = []
   let result = a.retain(b, span, op, false, posts) +
     b.retain(a, span, op, true, posts)
@@ -457,6 +514,13 @@ fn spatial_boolean(left : Body, right : Body, op : Boolean) -> Part raise {
           parts.append(split_curve_at(c, posts))
         }
         patch.loops[i] = parts
+      }
+    }
+  }
+  if !stations.is_empty() {
+    for patch in result {
+      for i, wire in patch.loops {
+        patch.loops[i] = wire.map(c => c.at_stations(stations))
       }
     }
   }

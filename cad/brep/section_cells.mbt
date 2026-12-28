@@ -26,12 +26,12 @@ fn SectionField::quadric_net(g : SectionField) -> @nurbs.Surface? raise {
   let s = g.net
   let m = s.u.degree
   let n = s.v.degree
-  guard s.net.length() == m + 1 && s.net[0].length() == n + 1 else {
-    return None
-  }
   let (frame, r) = match g.other {
     Sphere(f, r) | Cylinder(f, r) | Cone(f, r, _) => (f, r)
     _ => return None
+  }
+  if s.net.length() != m + 1 || s.net[0].length() != n + 1 {
+    return g.quadric_spans()
   }
   let data = s.net.map(row => {
     row.map(p => {
@@ -72,6 +72,44 @@ fn SectionField::quadric_net(g : SectionField) -> @nurbs.Surface? raise {
       grid.map(row => row.map(z => { point: v(0, 0, z), weight: 1, })),
     ),
   )
+}
+
+///|
+// Form the homogeneous product on each knot rectangle. Join the
+// Bernstein blocks with one shared row or column and retain each
+// original parameter break. Chord samples can miss a whole branch.
+fn SectionField::quadric_spans(g : SectionField) -> @nurbs.Surface? raise {
+  let xs = g.net.u.breaks()
+  let ys = g.net.v.breaks()
+  let m = 2 * g.net.u.degree
+  let n = 2 * g.net.v.degree
+  fn basis(ts : Array[Double], degree : Int32) -> @nurbs.Basis raise {
+    let knots = [0.0]
+    for t in ts {
+      knots.append(Array::make(degree, t))
+    }
+    knots.push(1)
+    @nurbs.basis(degree, knots)
+  }
+  let rows = Array::makei((xs.length() - 1) * m + 1, _ => [])
+  for i in 1..<xs.length() {
+    for j in 1..<ys.length() {
+      let net = g.net.trim(xs[i - 1], xs[i], ys[j - 1], ys[j])
+      guard net.net.length() == net.u.degree + 1 &&
+        net.net[0].length() == net.v.degree + 1 &&
+        SectionField::{ ..g, net, }.quadric_net() is Some(cell) else {
+        return None
+      }
+      for k, row in cell.net {
+        if k == 0 && i > 1 {
+          continue
+        }
+        let start = if j == 1 { 0 } else { 1 }
+        rows[(i - 1) * m + k].append(row[start:].to_owned())
+      }
+    }
+  }
+  Some(@nurbs.surface(basis(xs, m), basis(ys, n), rows))
 }
 
 ///|

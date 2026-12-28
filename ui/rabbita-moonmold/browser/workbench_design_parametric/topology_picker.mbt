@@ -119,6 +119,7 @@ fn pick_support(
     selected: -1,
     highlight: None,
     frame: None,
+    pick: None,
   }
   let list = choice(fields, l("Entity", "几何元素"), [], "")
   let info = el(fields, "div", "", "geo-stack")
@@ -139,6 +140,7 @@ fn pick_support(
     call_void(info, "replaceChildren", [])
     view.selected = i
     view.frame = None
+    view.pick = None
     if i < 0 {
       el(
         info,
@@ -209,6 +211,7 @@ fn pick_support(
         [p.x, p.y, p.z].map(x => snap(x).to_string()).join(", ")
       }
       if reference.witness is Some(w) {
+        view.pick = Some(w.point)
         el(
           info,
           "small",
@@ -366,8 +369,18 @@ fn pick_support(
           ),
         ),
       )
+      if i < 0 &&
+        saved.role is Swept &&
+        body.face_at_xy(id, saved.reference) is Some((index, point)) {
+        button(info, l("Inspect at saved X, Y", "查看原 X、Y 处的面"), fn() {
+          select(index, Some(point))
+        })
+        |> ignore
+      }
     } else {
       key = current
+      view.pick = saved.reference.witness.map(w => w.point)
+      view.draw()
       let note = call(info, "querySelector", [v(".repair-point")])
       if exists(note) {
         if saved.reference.witness is Some(w) {

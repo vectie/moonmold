@@ -1195,6 +1195,17 @@
 .topo .ft-bar button[aria-pressed="true"] { color: var(--accent); background: #254540; }
 .topo .ft-bar button:hover { background: #25333e; }
 .topo-z { color: #ffbd68; }
+.topo .repair-point { color: #6affd4; }
+.topo .repair-point::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  vertical-align: middle;
+}
 .geo-datum > button { margin-top: 10px; }
 .sketch-start { margin-top: 10px; }
 .geo .sketch-box { border-bottom: 1px solid var(--line); padding-bottom: 14px; }

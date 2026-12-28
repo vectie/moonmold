@@ -38,6 +38,7 @@ fn face_view(
     selected: -1,
     highlight: None,
     frame: None,
+    pick: None,
   }
   {
     key,

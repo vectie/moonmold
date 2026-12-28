@@ -10,6 +10,8 @@
 
 打开[带斜槽的零件](fixtures/geometry/recut.design.json)，选择「编辑轮廓」→「g3 · 拉伸」→「工作平面」。将「平移 X」从 19 改为 26 mm，预览实体并应用修订。斜槽移出两片曲面的交线，方孔保持原位。
 
+打开[分成两片的凸台](fixtures/geometry/raise.design.json)，编辑「g1 · 曲线网格凸台」，将 X3 Y2 从 11 改为 11.2 mm。选择「替换引用」→「查看原 X、Y 处的面」，检查右侧曲面移动后的位置。选择「使用基准」确认，或取消并保留待修复状态。[斜孔原生示例](fixtures/kernel/tilted-bore.scene.json)展示了孔壁与两片样条曲面交线相切的情况。
+
 原生示例包括沿空间曲线生成的[五截面手柄](fixtures/kernel/grip.scene.json)、由六片曲面缝合的[弯环段](fixtures/kernel/sector.scene.json)，以及保留裁剪前母面的[加厚面片](fixtures/kernel/sheet-skin.scene.json)。详见[构造路线与验证记录](docs/project/FREEFORM_TO_DELIVERY.md)。
 
 在[加权曲面裁剪样例](fixtures/kernel/trimmed-crown.scene.json)里修改盒子的高度，观察封闭交线和保留体积的变化。[双曲面相减样例](fixtures/kernel/trimmed-pair.scene.json)展示同一条交线在两侧不同的 UV 坐标。参阅[求交、裁剪与 STEP 验证](docs/project/FREEFORM_TRIMMING.md)。

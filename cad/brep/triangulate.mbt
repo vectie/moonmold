@@ -187,6 +187,16 @@ pub fn Body::display(b : Body, density~ : Int32 = 48) -> Display raise {
   guard density >= 3 && density <= 512 else {
     fail("Invalid display resolution")
   }
+  b.sample_faces(density, Map([]), 0)
+}
+
+///|
+fn Body::sample_faces(
+  b : Body,
+  density : Int32,
+  adjusted : Map[Int32, Array[Double]],
+  round : Int32,
+) -> Display raise {
   let vertices = b.vertices.copy()
   let counts = b.edges.map(e => {
     if e.faces.any(i => b.faces[i].surface is Spline(_)) {
@@ -233,6 +243,9 @@ pub fn Body::display(b : Body, density~ : Int32 = 48) -> Display raise {
     }
   }
   let extra = b.cusp_stations(counts)
+  for i, ts in adjusted {
+    extra[i].append(ts)
+  }
   let samples = b.edges.mapi((i, e) => {
     let n = counts[i]
     let row = [e.start]
@@ -287,8 +300,17 @@ pub fn Body::display(b : Body, density~ : Int32 = 48) -> Display raise {
       ring
     })
     if !b.structured(face) {
-      let patch = b.patch(face)
-      faces.append(patch.domain().tessellate(vertices, loops, density))
+      let domain = b.patch(face).domain()
+      faces.append(domain.tessellate(vertices, loops, density)) catch {
+        err => {
+          guard face.surface is Spline(_) &&
+            round < 16 &&
+            b.uncross_chords(face, domain, samples, vertices, adjusted) else {
+            raise err
+          }
+          return b.sample_faces(density, adjusted, round + 1)
+        }
+      }
       continue
     }
     match face.surface {
@@ -378,6 +400,69 @@ pub fn Body::display(b : Body, density~ : Int32 = 48) -> Display raise {
   }
   starts.push(faces.length())
   { mesh: result, paths: samples, starts, }
+}
+
+///|
+// A coarse chord can cross a nearby hole even though the trims are
+// disjoint. Only retry on an actual crossing. Insert the station on
+// the shared edge so the neighbouring patch gets the same vertex.
+fn Body::uncross_chords(
+  b : Body,
+  face : Face,
+  domain : Domain,
+  samples : Array[Array[Int32]],
+  vertices : Array[Vec],
+  adjusted : Map[Int32, Array[Double]],
+) -> Bool {
+  let rows = []
+  for loop_ in face.loops {
+    for u in loop_ {
+      let ids = samples[u.edge]
+      let uv = ids.map(i => domain.uv(vertices[i]))
+      rows.push((u.edge, uv))
+    }
+  }
+  let normal = v(0, 0, 1)
+  let mut changed = false
+  for i, (left, x) in rows {
+    for j in 0..<i {
+      let (right, y) = rows[j]
+      for k in 1..<x.length() {
+        let a = x[k - 1]
+        let c = x[k]
+        for l in 1..<y.length() {
+          let p = y[l - 1]
+          let q = y[l]
+          if turn(a, c, p, normal) * turn(a, c, q, normal) < 0 &&
+            turn(p, q, a, normal) * turn(p, q, c, normal) < 0 {
+            let (edge, r) = if b.edges[left].curve is Trace(_) &&
+              (
+                !(b.edges[right].curve is Trace(_)) ||
+                a.sub(c).length() >= p.sub(q).length()
+              ) {
+              (left, k)
+            } else {
+              (right, l)
+            }
+            let curve = b.edges[edge].curve
+            let ids = samples[edge]
+            if curve is Trace(_) &&
+              curve.parameter(vertices[ids[r - 1]]) is Some(lo) &&
+              curve.parameter(vertices[ids[r]]) is Some(hi) {
+              let t = (lo + hi) / 2
+              let ts = adjusted.get(edge).unwrap_or([])
+              if !ts.contains(t) {
+                ts.push(t)
+                adjusted[edge] = ts
+                changed = true
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  changed
 }
 
 ///|

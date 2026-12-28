@@ -2,6 +2,14 @@
 
 ## Exact geometry
 
+- In the [inclined bore](../../cad/scene/tilted_wbtest.mbt), the midpoint
+  of a short arc can still fall within seam tolerance. Check both
+  quarter points and resolve the signed area of the curved UV loop.
+  Reversing the operands once split the same trace into 128 cubics
+  on one face and 129 on the other. Share the three-surface station
+  and snap to an existing breakpoint within tolerance before splitting.
+  Check knot insertion and operand reversal together.
+
 - For a [slot tangent to a roof intersection](../../cad/scene/recut_wbtest.mbt),
   project both fitted endpoints onto the original wall before
   restricting the two heights. A plane offset of about 2 × 10⁻¹³ mm

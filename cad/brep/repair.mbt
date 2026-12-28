@@ -217,3 +217,54 @@ pub fn Body::locate(
 ) -> Int32 raise {
   b.binding(occurrence, key).0
 }
+
+///|
+/// Suggest a new pick at the old XY coordinates on a revised height
+/// field. A height edit can change both Z and the tangent plane. Only
+/// the user can accept this change. Ordinary binding stays unchanged.
+///
+/// ```mbt check
+/// test {
+///   let b = @brep.block("plate", 10, 8, 6).body()
+///   let key = b.bind("part", Face, 0)
+///   assert_true(b.face_at_xy("part", key) is None)
+/// }
+/// ```
+pub fn Body::face_at_xy(
+  b : Body,
+  occurrence : String,
+  key : Reference,
+) -> (Int32, Vec)? {
+  guard key.kind is Face &&
+    key.stable() &&
+    key.occurrence == occurrence &&
+    key.witness is Some(w) &&
+    w.role is Swept &&
+    (w.direction.length() - 1).abs() <= EPS else {
+    return None
+  }
+  let names = b.catalog(occurrence)
+  let mut found = None
+  for i in names.family(key) {
+    guard key.compatible(names.faces[i]) && b.faces[i].surface is Spline(s) else {
+      continue
+    }
+    let z = v(0, 0, 1)
+    let h = try {
+      graph_grid(s)
+      transverse(s, z, w.point).0
+    } catch {
+      _ => return None
+    }
+    let p = w.point.sub(z.scale(h))
+    let patch = b.patch(b.faces[i])
+    if !patch.domain().interior(p) {
+      continue
+    }
+    guard found is None && patch.outward(p).z * w.direction.z > 0 else {
+      return None
+    }
+    found = Some((i, p))
+  }
+  found
+}

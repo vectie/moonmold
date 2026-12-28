@@ -43,6 +43,13 @@ Change **Move X** from 19 to 26 mm. Preview the solid and apply the
 revision. The slot clears the intersection of the two curved tops.
 The square hole stays in place.
 
+In the [split pad](fixtures/geometry/raise.design.json), edit
+**g1 · Network pad** and change X3 Y2 from 11 to 11.2 mm. Choose
+**Replace pick** → **Inspect at saved X, Y** to see where the right
+face moved. Confirm with **Use datum** or cancel to leave the pick
+unresolved. The native [inclined bore](fixtures/kernel/tilted-bore.scene.json)
+shows a cut at the intersection of two spline surfaces.
+
 The native [five-section grip](fixtures/kernel/grip.scene.json)
 uses rational profiles along a spatial curve. The
 [elbow](fixtures/kernel/sector.scene.json) sews six named sheets,

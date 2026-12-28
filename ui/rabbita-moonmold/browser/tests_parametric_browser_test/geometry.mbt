@@ -5,6 +5,7 @@ async fn check_geometry(
   url : String,
   small : Bool,
 ) -> Unit {
+  check_height_pick(page, root, url, small)
   check_recut(page, root, url, small)
   check_guided_loft(page, root, url, small, spatial=true)
   check_guided_loft(page, root, url, small, spatial=false)
@@ -710,6 +711,60 @@ async fn check_guided_loft(
       download(page, studio, "Download file", prefix + "-linked.scene.json"),
     )
   }
+}
+
+///|
+async fn check_height_pick(
+  page : V,
+  root : String,
+  url : String,
+  small : Bool,
+) -> Unit {
+  fn label(en : String, zh : String) {
+    if small {
+      zh
+    } else {
+      en
+    }
+  }
+  let studio = locate(page, "dialog.design:not(.ft)")
+  let picker = locate(page, "dialog.topo")
+  let edit = locate(page, "dialog.geo")
+  let path = root + label("/raise", "/raise-touch")
+  async fn open(file : String) {
+    wait(() => call(page, "goto", [v(url)])) |> ignore
+    wait(() => call(locate(page, "#layout-file"), "setInputFiles", [v(file)]))
+    |> ignore
+    wait(() => call(locate(studio, "[data-instance=i1]"), "click", []))
+    |> ignore
+    click(studio, label("Edit profile", "编辑轮廓"))
+  }
+  open("fixtures/geometry/raise.design.json")
+  click(edit, label("g1 · Network pad", "g1 · 曲线网格凸台"))
+  fill(edit, "X3 Y2", "11.2")
+  for accept in [false, true] {
+    ready(locate(edit, "button.primary:disabled"))
+    click(edit, label("Replace pick", "替换引用"))
+    click(picker, label("Inspect at saved X, Y", "查看原 X、Y 处的面"))
+    ready(locate(picker, ".repair-point:has-text('38, 20,')"))
+    if accept {
+      shot(page, path + "-pick")
+      click(picker, label("Use datum", "使用基准"))
+    } else {
+      click(picker, label("Cancel", "取消"))
+    }
+  }
+  click(edit, label("Preview solid", "预览实体"))
+  click(studio, label("Apply revision", "应用修订"))
+  let file = path + ".design.json"
+  let saved = download(page, studio, label("Save design", "保存设计"), file)
+  let key = "actions.0.layers.2.anchor"
+  assert_true(
+    text(saved, "changes.0." + key) != text(saved, "changes.1." + key),
+  )
+  open(file)
+  ready(locate(edit, "button.primary:enabled"))
+  click(edit, label("Cancel", "取消"))
 }
 
 ///|
