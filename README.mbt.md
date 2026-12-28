@@ -71,8 +71,10 @@ Try the [slanted crown](fixtures/kernel/slanted-crown.scene.json) and
 [its second crop](fixtures/kernel/recropped-crown.scene.json).
 All four margins change. The [six face references](docs/project/FREEFORM_TO_DELIVERY.md#recovering-a-curved-trim-on-a-coupled-surface)
 survive in both directions. If another writer [refits the spatial edges](docs/project/FREEFORM_TO_DELIVERY.md#recovering-independently-fitted-edges),
-recovery checks the complete curves and the retained surfaces. An
-ambiguous match still requires repair.
+recovery checks the complete curves and the retained surfaces.
+You can also [compare two fitted STEP copies](docs/project/FREEFORM_TO_DELIVERY.md#comparing-two-fitted-step-bodies)
+without the original design. An ambiguous match still requires repair.
+Restoring an opening requires its editable recipe.
 
 Open the [two-opening panel](fixtures/geometry/panel.design.json)
 and choose **Edit profile** → **Restore L1**. The smooth outline L2

@@ -106,3 +106,127 @@ fn refitted_path(a : @nurbs.Curve, b : @nurbs.Curve) -> Bool raise {
   }
   right.is_empty()
 }
+
+///|
+// Neither writer retained the original parameter curve. Interpolate
+// in this face's own chart and check the lifted cubic against the
+// complete spatial span. Keep the resulting intervals local to the
+// envelope calculation. They must never become authored trim edges.
+fn fitted_pullback(s : @nurbs.Surface, c : Curve) -> Array[@nurbs.Curve] raise {
+  let parts = []
+  let cubic = @nurbs.bezier(3)
+  fn recover(span : @nurbs.Curve, depth : Int32) -> Unit raise {
+    let samples = Array::makei(4, i => {
+      let p = trim_coordinates(s, span.at(i.to_double() / 3).point)
+      v(p.x, p.y, 1)
+    })
+    let path = @nurbs.curve(cubic, uv_interpolant(samples))
+    // The lift can cross a knot. Its stations retain the parameter
+    // of the proposed UV curve, so restrict the input to the same times.
+    let agrees = try {
+      let image = lift_trim(s, path)
+      image
+      .spans(0, 1)
+      .all(piece => {
+        let (a, b, row) = piece
+        bounded_difference(span.spans(a, b)[0].2, row)
+      })
+    } catch {
+      _ => false
+    }
+    if agrees {
+      parts.push(path)
+      return
+    }
+    guard depth > 0 else { fail("Cannot bound the fitted trim") }
+    let (a, b) = span.split(0.5)
+    recover(a, depth - 1)
+    recover(b, depth - 1)
+  }
+  for path in recovery_spans(c) {
+    let basis = @nurbs.bezier(path.basis.degree)
+    for (_, _, row) in path.spans(0, 1) {
+      recover(@nurbs.curve(basis, row), 12)
+    }
+  }
+  parts
+}
+
+///|
+// Tensor counterpart of bounded_difference. Both axes are on a common
+// basis. The (k,l) coefficient of the denominator product collects
+// exactly the pairs (i,j) and (k-i,l-j). Bound their weighted mean
+// before dehomogenizing. No perimeter test can see an interior bump.
+fn bounded_net(a : @nurbs.Surface, b : @nurbs.Surface) -> Bool {
+  let m = a.u.degree
+  let n = a.v.degree
+  fn factors(s : @nurbs.Surface) {
+    s.net.mapi((i, row) => {
+      let f = choose(m, i)
+      row.mapi((j, p) => f * choose(n, j) * (p.weight / s.net[0][0].weight))
+    })
+  }
+  let x = factors(a)
+  let y = factors(b)
+  for k in 0..<=(2 * m) {
+    for l in 0..<=(2 * n) {
+      let mut d = v(0, 0, 0)
+      let mut w = 0.0
+      for i in (k - m).max(0)..<=k.min(m) {
+        for j in (l - n).max(0)..<=l.min(n) {
+          let t = x[i][j] * y[k - i][l - j]
+          w += t
+          d = d.add(a.net[i][j].point.sub(b.net[k - i][l - j].point).scale(t))
+        }
+      }
+      guard w > 0 && w.is_finite() && d.length() <= EPS * w else {
+        return false
+      }
+    }
+  }
+  true
+}
+
+///|
+// A failed convex hull bound can be loose. Reject a witnessed
+// displacement immediately, otherwise refine in alternating axes.
+fn fitted_cell(
+  a : @nurbs.Surface,
+  b : @nurbs.Surface,
+  depth : Int32,
+) -> Bool raise {
+  guard a.net.length() == a.u.degree + 1 &&
+    a.net[0].length() == a.v.degree + 1 &&
+    b.u.degree == a.u.degree &&
+    b.v.degree == a.v.degree &&
+    b.net.length() == a.net.length() &&
+    b.net[0].length() == a.net[0].length() else {
+    return false
+  }
+  guard near(a.at(0.5, 0.5).point, b.at(0.5, 0.5).point) else { return false }
+  if bounded_net(a, b) {
+    return true
+  }
+  guard depth > 0 else { return false }
+  let (l, r) = a.split(0.5)
+  let (p, q) = b.split(0.5)
+  fitted_cell(l.transpose(), p.transpose(), depth - 1) &&
+  fitted_cell(r.transpose(), q.transpose(), depth - 1)
+}
+
+///|
+// Aligning knots alone cannot reconcile independently fitted weights.
+// Compare every cell on the common partition of the two restrictions.
+fn fitted_patch(a : @nurbs.Surface, b : @nurbs.Surface) -> Bool raise {
+  guard a.u == b.u && a.v == b.v else { return false }
+  let us = a.u.breaks()
+  let vs = a.v.breaks()
+  for i in 1..<us.length() {
+    for j in 1..<vs.length() {
+      let left = a.trim(us[i - 1], us[i], vs[j - 1], vs[j])
+      let right = b.trim(us[i - 1], us[i], vs[j - 1], vs[j])
+      guard fitted_cell(left, right, 10) else { return false }
+    }
+  }
+  true
+}

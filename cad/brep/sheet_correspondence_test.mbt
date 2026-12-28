@@ -400,7 +400,12 @@ test "recover a slanted rational rim with an interior UV extremum on a coupled c
 ///|
 // A second CAD writer fits the space curve with unequal cubic spans.
 // Retain the original supports and edge incidences, but no UV records.
-fn refit_crown(body : @brep.Body, split~ : Bool = false) -> @brep.Body raise {
+fn refit_crown(
+  body : @brep.Body,
+  split~ : Bool = false,
+  speed~ : Double = 0.2,
+  drift~ : Double = 0,
+) -> @brep.Body raise {
   let edges = body.edges.map(e => {
     let c = e.curve
     guard c is Rational(net, _, _) && net.basis.degree == 8 else { return c }
@@ -408,7 +413,7 @@ fn refit_crown(body : @brep.Body, split~ : Bool = false) -> @brep.Body raise {
     let mut a = 0.0
     for i in 1..<=96 {
       let x = i.to_double() / 96
-      let b = x * (0.8 + 0.2 * x)
+      let b = x * (1 - speed + speed * x)
       let d = (b - a) / 3
       ps.push(c.at(a).add(c.derivative(a).scale(d)))
       ps.push(c.at(b).sub(c.derivative(b).scale(d)))
@@ -436,12 +441,18 @@ fn refit_crown(body : @brep.Body, split~ : Bool = false) -> @brep.Body raise {
       }
       wire
     })
-    @brep.InputFace::{
-      entity: i + 1,
-      surface: f.surface,
-      positive: f.positive,
-      loops,
+    let surface = if drift != 0 &&
+      f.surface is Spline(s) &&
+      s.u.degree == 2 &&
+      s.v.degree == 2 {
+      let net = s.net.map(r => r.copy())
+      let p = net[1][1]
+      net[1][1] = { ..p, weight: p.weight + drift, }
+      @brep.Surface::Spline(@nurbs.surface(s.u, s.v, net))
+    } else {
+      f.surface
     }
+    @brep.InputFace::{ entity: i + 1, surface, positive: f.positive, loops, }
   })
   @brep.sew(faces).body()
 }
@@ -464,4 +475,41 @@ test "a recropped crown survives independently fitted space curves in either dir
   )
   assert_true((Some(a.sheet_correspondence(wrong)) catch { _ => None }) is None)
   assert_true((Some(wrong.sheet_correspondence(a)) catch { _ => None }) is None)
+}
+
+///|
+test "independent fits on both sides retain the oblique rim through a split" {
+  let original = extended_crown(0, 0.9, 0.15, 1, oblique=true)
+  let cropped = extended_crown(0.1, 1, 0, 0.85, oblique=true)
+  let first = refit_crown(original, speed=-0.17)
+  let split = refit_crown(cropped, split=true)
+  let reference = original.properties()
+  for part in [first, split] {
+    let actual = part.properties()
+    sheet_close(actual.area_mm2, reference.area_mm2)
+    sheet_close(actual.volume_mm3, reference.volume_mm3)
+    sheet_close(actual.centroid_mm.sub(reference.centroid_mm).length(), 0)
+    for i, m in actual.inertia_mm5 {
+      sheet_close(m, reference.inertia_mm5[i])
+    }
+  }
+  assert_eq(first.sheet_correspondence(split).length(), 6)
+  assert_eq(split.sheet_correspondence(first).length(), 6)
+}
+
+///|
+test "independent fits also change the support weights inside tolerance" {
+  let original = extended_crown(0, 0.9, 0.15, 1, oblique=true)
+  let cropped = extended_crown(0.1, 1, 0, 0.85, oblique=true)
+  let a = refit_crown(original, speed=-0.17, drift=-2.0e-9)
+  let b = refit_crown(cropped, split=true, drift=3.0e-9)
+  assert_eq(a.sheet_correspondence(b).length(), 6)
+  assert_eq(b.sheet_correspondence(a).length(), 6)
+  let changed = refit_crown(
+    extended_crown(0.1, 1, 0, 0.85, oblique=true, weight=0.710005),
+    split=true,
+  )
+  assert_true(
+    (Some(a.sheet_correspondence(changed)) catch { _ => None }) is None,
+  )
 }

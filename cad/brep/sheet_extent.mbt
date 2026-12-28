@@ -108,9 +108,9 @@ fn recovered_boundary(
   s : @nurbs.Surface,
   c : Curve,
   other : Body,
-) -> @nurbs.Curve? {
+) -> Array[@nurbs.Curve] raise {
   if c.sheet_pcurve(s) is Some(path) {
-    return Some(path)
+    return [path]
   }
   let a = c.at(0)
   let b = c.at(1)
@@ -136,11 +136,15 @@ fn recovered_boundary(
       continue
     }
     if candidate.sheet_pcurve(s) is Some(uv) && c.matches_pcurve(s, uv) {
-      guard found is None else { return None }
+      guard found is None else { fail("Ambiguous trim candidate") }
       found = Some(uv)
     }
   }
-  found
+  if found is Some(path) {
+    [path]
+  } else {
+    fitted_pullback(s, c)
+  }
 }
 
 ///|
@@ -156,17 +160,19 @@ fn trim_envelope(
   let mut b = 1.0
   let mut t = 0.0
   for c in rim {
-    guard recovered_boundary(s, c, other) is Some(path) else { return None }
-    let uv = Curve::Rational(path, 0, 1)
-    for x in uv.extrema(v(1, 0, 0)) {
-      let u = uv.at(x).x
-      l = l.min(u)
-      r = r.max(u)
-    }
-    for y in uv.extrema(v(0, 1, 0)) {
-      let w = uv.at(y).y
-      b = b.min(w)
-      t = t.max(w)
+    let pieces = recovered_boundary(s, c, other) catch { _ => return None }
+    for path in pieces {
+      let uv = Curve::Rational(path, 0, 1)
+      for x in uv.extrema(v(1, 0, 0)) {
+        let u = uv.at(x).x
+        l = l.min(u)
+        r = r.max(u)
+      }
+      for y in uv.extrema(v(0, 1, 0)) {
+        let w = uv.at(y).y
+        b = b.min(w)
+        t = t.max(w)
+      }
     }
   }
   guard r - l > 1.0e-11 && t - b > 1.0e-11 else { return None }

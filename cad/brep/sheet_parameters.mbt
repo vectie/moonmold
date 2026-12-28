@@ -91,5 +91,5 @@ fn equivalent_patch(a : @nurbs.Surface, b : @nurbs.Surface) -> Bool raise {
     }
   }
   let (l, r) = a.aligned(b)
-  same_support(Spline(l), Spline(r))
+  same_support(Spline(l), Spline(r)) || fitted_patch(l, r)
 }

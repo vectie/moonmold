@@ -270,6 +270,12 @@ Use the editable design to keep existing references.
   sheet recovery can align different knot partitions and speeds.
   Each fitted interval must satisfy a whole-curve distance bound.
   Recovery still checks the oriented surface, region and unique owner.
+  To [compare two STEP copies](project/FREEFORM_TO_DELIVERY.md#comparing-two-fitted-step-bodies),
+  run `import-step first.step first`, then
+  `recover-sheet first/model.scene.json second.step map.json`.
+  This read-only comparison takes one spline-only body on each side.
+  The map links face slots in these two revisions. Use the original
+  thickness recipe for `restore-sheet`.
 - Rigid placements expressed by item-defined transformations between
   shape representations expand to independent occurrences. The native
   limits apply, including 128 objects and 4,000,000 scene characters.

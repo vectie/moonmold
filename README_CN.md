@@ -20,6 +20,7 @@
 
 再试试[斜裁曲面](fixtures/kernel/slanted-crown.scene.json)和[改变四侧余量后的副本](fixtures/kernel/recropped-crown.scene.json)。两份文件的底层曲面范围不同，双向核对都能找回[全部六个面](docs/project/FREEFORM_TO_DELIVERY.md#recovering-a-curved-trim-on-a-coupled-surface)。
 如果其他软件[重新拟合了空间边线](docs/project/FREEFORM_TO_DELIVERY.md#recovering-independently-fitted-edges)，恢复引用时会核对整段曲线和保留下来的曲面。遇到多个可能的面，仍需手动修复引用。
+即使没有原始设计，也可以[只读比较两份分别拟合的 STEP 曲面实体](docs/project/FREEFORM_TO_DELIVERY.md#comparing-two-fitted-step-bodies)。恢复开孔仍需原始加厚操作和开孔记录。
 
 打开[双开口曲面](fixtures/geometry/panel.design.json)，选择「编辑轮廓」→「恢复 L1」。椭圆孔消失，平滑轮廓 L2 仍然保留。把 X2 Y2 改为 10 mm，再点「重新裁剪 L1」，拖动椭圆中心调整孔位。法向厚度填负值即可反向加厚。从零开始时，在矩形轮廓的「操作」中选择「裁剪曲面」。[查看构造步骤与实测误差](docs/project/FREEFORM_TO_DELIVERY.md#restoring-a-single-sheet-loop)。
 

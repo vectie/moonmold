@@ -127,12 +127,19 @@ fn Integral::trimmed(
       if (m - lo[i]).abs() > 1.0e-8 * (1 + m.abs()) {
         guard depth < 10 else { fail("Unresolved trimmed spline integration") }
         let mixed = sample(c, a, w, divisions, gl8, gl4)
-        let mut next = divisions
+        // A fitted edge already has many short spans. If the only
+        // unresolved direction is the ray into the face, keep the
+        // edge interval intact. Recheck both rules after refinement.
+        let mut radial = false
+        let mut tangent = false
         for j, value in hi {
-          if (value - mixed[j]).abs() > 1.0e-8 * (1 + value.abs()) {
-            next *= 2
-            break
-          }
+          let tolerance = 1.0e-8 * (1 + value.abs())
+          radial = radial || (value - mixed[j]).abs() > tolerance
+          tangent = tangent || (mixed[j] - lo[j]).abs() > tolerance
+        }
+        let next = if radial { divisions * 2 } else { divisions }
+        if radial && !tangent {
+          return integrate(c, a, w, next, depth + 1)
         }
         return integrate(c, a, w / 2, next, depth + 1) +
           integrate(c, a + w / 2, w / 2, next, depth + 1)

@@ -11,6 +11,8 @@ fn Form::recovered_sheet(f : Form, restore : String?) -> Form raise {
         f
       }
     Freeform(Sewn(_)) if restore is None => f
+    Imported(faces) if restore is None &&
+      faces.all(face => face.surface is Spline(_)) => f
     _ => fail("Choose one sheet with its original thickness recipe")
   }
 }
@@ -35,8 +37,8 @@ pub fn recover_sheet(
   guard scene.objects is [original] && !original.presentation_only else {
     fail("Select one sheet and one STEP body")
   }
-  let report = match_sheet(Json(original.shape), step)
   let shape = original.shape.recovered_sheet(restore)
+  let report = match_sheet(Json(original.shape), step)
   if restore is Some(_) {
     boundary(Json(shape)).validate()
     return Json(Scene::{ ..scene, objects: [{ ..original, shape, }], })

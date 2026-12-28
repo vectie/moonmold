@@ -34,6 +34,22 @@ fn partition_sheet(split : Array[Double], delta~ : Double = 0) -> Form raise {
 }
 
 ///|
+test "an imported sheet supports read-only comparison without a named thickness recipe" {
+  let a = partition_sheet([])
+  let source = import_step(exported([a])).stringify()
+  let step = exported([partition_sheet([0.27, 0.68])])
+  guard recover_sheet(source, step, None)
+    is { "schema": "moonmold.sheet-recovery.v2", "faces": Array(rows), .. } else {
+    fail("expected split faces")
+  }
+  assert_eq(rows.length(), 18)
+  assert_true(
+    (Some(recover_sheet(source, step, Some("vent"))) catch { _ => None })
+    is None,
+  )
+}
+
+///|
 test "a STEP writer can partition the rational vent and polygonal drain independently" {
   let a = partition_sheet([])
   let b = partition_sheet([0.27, 0.68])

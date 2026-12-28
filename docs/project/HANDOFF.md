@@ -2,6 +2,16 @@
 
 ## Exact geometry
 
+- When [both STEP copies have fitted edges](FREEFORM_TO_DELIVERY.md#comparing-two-fitted-step-bodies),
+  one file may have no reusable analytic trim for the other. Keep each
+  inverse local to its own support. Split the spatial span at the same
+  times as the lift when crossing a knot. The rim, midlines and signed
+  volume can all agree despite an interior change. Bound the complete
+  rational difference on every common cell. Imported face numbers can
+  identify a match but cannot reconstruct a missing thickness recipe.
+  On dense fits check which integration direction failed before
+  subdividing an already short edge.
+
 - For [independently fitted STEP edges](FREEFORM_TO_DELIVERY.md#recovering-independently-fitted-edges),
   vary the knot clock as well as the control points. A writer can
   preserve the spatial locus and volume but introduce an out-of-tolerance

@@ -92,7 +92,7 @@ Three other differences guide the ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations. [Periodic sheets](#moving-an-opening-across-a-periodic-seam) retain named openings through [changes of parameter speed](#recovering-an-opening-after-a-face-split), [different trimmed partitions](#changing-the-partition-on-both-sides) and [extensions outside the trim](#changing-the-support-beyond-the-trim). [Slanted crowns](#recovering-a-curved-trim-on-a-coupled-surface) match across four changed margins. [Refitted space curves](#recovering-independently-fitted-edges) keep their references through retiming and new vertices. | Match a retained region when both sides lose the original trim and no analytic edge survives. Reject any ambiguous owner or changed interior. |
+| 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations. [Periodic sheets](#moving-an-opening-across-a-periodic-seam) retain named openings through [changes of parameter speed](#recovering-an-opening-after-a-face-split), [different trimmed partitions](#changing-the-partition-on-both-sides) and [extensions outside the trim](#changing-the-support-beyond-the-trim). [Slanted crowns](#recovering-a-curved-trim-on-a-coupled-surface) match across four changed margins. [Refitted space curves](#recovering-independently-fitted-edges) keep their references through retiming and new vertices. [Two fitted STEP copies](#comparing-two-fitted-step-bodies) can recover references without an analytic trim on either side. | Recover a retained region across nonlinear changes of surface coordinates beyond separable projective maps. Reject any ambiguous owner or changed interior. |
 | 2 | Keep design intent editable. Both ends of a [transition between open sheets](#blend-independent-trim-edges) retain G2 when one trim moves. A [linked solid](#following-a-cut-on-a-solid) follows an opening and [recovers a split interval](#following-a-trim-through-a-split) through exchange and drawing updates. [A revised bend](#changing-the-bend-and-the-partition-together) can gain stations and change its weights in one edit. | Follow a changed trim across independently parameterized supports. Recover when original interpolation points also move or disappear, with explicit repair on competing matches. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane and [spline p-curves](#recovering-a-curved-trim-on-a-coupled-surface), repeated products and two independent readers are covered. | Preserve periodic seams, analytic p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
@@ -809,9 +809,10 @@ uses only the native CLI and an independent evaluator for the curves.
 moon run scripts/verify_refitted_edges.mbtx "$cad" "$out/refitted"
 ```
 
-Each direction produces a STEP copy and a six-face map. The script
+Each direction produces a STEP copy, a map against the opposite
+design and a second map against the opposite import. The script
 leaves the two UV records of each edge intact and changes only its
-space curve. The previous reader rejected the first changed edge.
+space curve. Each map must use all six slots on both sides once.
 
 #### Implementation and acceptance phases
 
@@ -898,10 +899,82 @@ All exceed the 10⁻⁶ mm import limit, even though the two volume
 calculations agreed within 3.09 × 10⁻⁸ mm³. Preserve knot timing
 when fitting the edge. Re-export a conflicting pair before recovery.
 
-The tests cover a fitted edge opposite a reconstructible model.
-They do not establish an arbitrary mapping between two independently
-fitted surface interiors. A missing or nonunique candidate still
-requires repair. No inferred trim replaces the design's editable one.
+### Comparing two fitted STEP bodies
+
+Two suppliers can return different representations of the same
+trimmed body. To identify corresponding faces without an original
+recipe, repeat the [script above](#recovering-independently-fitted-edges)
+or use the native commands directly in a fresh directory.
+
+```sh
+"$cad" import-step first.step first
+"$cad" recover-sheet first/model.scene.json second.step map.json
+```
+
+1. **Keep the comparison read-only.** Accept one imported spline body
+   as the source. Use the existing one-to-one or overlap report.
+   A [partition check](../../cad/scene/sheet_partition_wbtest.mbt)
+   retains 18 overlaps. Restoring an opening still requires a named
+   loop in an authored thickness operation. Never attach that operation
+   to a body based on a file's face numbers.
+2. **Recover each trim locally.** First look for the original parameter
+   curve or a unique verifiable counterpart. When neither survives,
+   [interpolate a cubic](../../cad/brep/sheet_refit.mbt) in the receiving
+   chart at thirds of each spatial span. Compare the full lift against
+   the same time intervals on the edge, including splits at surface
+   knots. Bisect up to 12 times. Use the extrema of verified pieces
+   only to find the retained envelope. Preserve the original geometry.
+3. **Check the whole support.** Normalize the two crops, orient them,
+   align degrees and knots and compare each Bézier cell. Apply the
+   rational difference bound above in both directions of the net.
+   For coefficient `(k,l)`, combine pole differences at `(i,j)` and
+   `(k-i,l-j)` with the product of both weights and the four binomial
+   factors. A centre outside 10⁻⁷ mm rejects the cell. A loose hull
+   gets up to ten alternating subdivisions. Every subcell must pass.
+   An unresolved bound or competing owner requires repair.
+4. **Hide a change from common probes.** In the [regression](../../cad/brep/sheet_refit_wbtest.mbt),
+   add `k h(u) h(v)` to a flat patch with `h(t)=3t(1-t)(1-2t)`.
+   Its rim, both midlines and signed volume stay unchanged. Its peak
+   is `|k|/12`. At ten times the tolerance the initial hull is loose
+   and refinement succeeds. At sixteen times the tolerance recovery
+   fails, also after unrelated knot insertions. On a [curved body](../../cad/brep/sheet_correspondence_test.mbt),
+   split oblique edges, vary the fit speed and check area, volume,
+   centroid and all inertia components against the original.
+5. **Keep densely fitted edges usable.** Compare the mixed quadrature
+   rule against both existing rules for every moment. If only radial
+   integration needs refinement, keep the edge interval and subdivide
+   the radial direction. Recheck both rules at the original tolerance.
+   One local crown comparison took 9.66 seconds of user CPU time,
+   down from 12.60 with a byte-identical map.
+
+#### Independent fits
+
+Start with seven groups of four crowns. Each group contains two
+equivalent crops, one changed rim and one changed interior. Fit the
+eight spatial edges per file at `t=s(1-q+qs)` using `q=-0.17` or
+`0.21`. Start at 13 or 15 intervals and double until the seven
+interior probes per interval pass. The 224 edges used 14,732 cubic
+spans. The largest sampled gap was 1.971 × 10⁻⁸ mm. Perturb the
+middle weights on the quartic skins by −2 × 10⁻⁹ or +3 × 10⁻⁹.
+
+In a second series, resample both homogeneous skins. Multiply by
+`1+0.13uv` or `1+0.21(1-u)(1-v)+0.11u²v` before solving for the
+tensor Bernstein coefficients on degree-five and degree-six grids.
+Split at `v=0.46` or `u=0.59` respectively. Round coordinates and
+weights to nine decimal places. The walls keep their supports.
+
+Open CASCADE read, validated and rewrote all 56 files. Its largest
+volume difference from the pre-fit bodies was 4.151 × 10⁻⁹ mm³.
+For the 28 imported sources, MoonMold's integrated volumes differed
+from the corresponding Open CASCADE results by at most 6.892 × 10⁻⁹ mm³.
+Compare each source with the other crop and both controls, once
+directly and once after rewriting the target. All 56 equivalent
+pairs mapped six distinct slots on each side. All 112 changed rims
+or interiors requested reference repair without a map.
+
+These are controlled perturbations of known shapes. The tests cover
+independently fitted representations with compatible surface coordinates.
+An arbitrary nonlinear map between two unknown charts remains open.
 
 ### Independent example
 

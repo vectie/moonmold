@@ -53,13 +53,14 @@ fn jet(p : Array[Array[Double]], t : Double) -> (Array[Double], Array[Double]) {
 fn fitted(
   p : Array[Array[Double]],
   n : Int32,
+  speed : Double,
 ) -> (Array[Array[Double]], Double) {
   let row = []
   let mut gap = 0.0
   let mut lo = 0.0
   for i in 1..<=n {
     let t = i.to_double() / n.to_double()
-    let hi = t * (0.8 + 0.2 * t)
+    let hi = t * (1 - speed + speed * t)
     let (a, u) = jet(p, lo)
     let (b, v) = jet(p, hi)
     if i == 1 {
@@ -89,16 +90,30 @@ fn fitted(
 }
 
 ///|
-fn refit(step : String) -> String raise {
+fn refit(step : String, first : Bool) -> String raise {
   let rows = step.split("\n").map(t => t.to_owned()).to_array()
   let out = []
   let pts : Map[String, Array[Double]] = Map([])
   let mut seq = rows.length()
   let mut count = 0
+  let mut skins = 0
+  let speed = if first { -0.17 } else { 0.21 }
   for line in rows {
     let key = line.split("=").to_array()[0].to_owned()
     if line.contains("=CARTESIAN_POINT('',(") {
       pts[key] = parse(part(line, "=CARTESIAN_POINT('',(", "))"))
+    }
+    // The skins also lose exact agreement. Keep the original knots
+    // and all 25 pole positions. Perturb only the middle weight.
+    if line.contains("B_SPLINE_SURFACE(4,4,") {
+      let weights = part(line, "RATIONAL_B_SPLINE_SURFACE(((", ")))")
+      let net = weights.split("),(").map(s => s.to_owned()).to_array()
+      let row = parse(net[2])
+      row[2] += if first { -2.0e-9 } else { 3.0e-9 }
+      net[2] = row.map(real).join(",")
+      out.push(line.replace_all(old=weights, new=net.join("),(")))
+      skins += 1
+      continue
     }
     if !line.contains("=(BOUNDED_CURVE() B_SPLINE_CURVE(") {
       out.push(line)
@@ -115,11 +130,11 @@ fn refit(step : String) -> String raise {
       guard v.length() == 3 else { fail("dim") }
       [v[0] * w[j], v[1] * w[j], v[2] * w[j], w[j]]
     })
-    let mut n = 16
-    let mut fit = fitted(p, n)
+    let mut n = if first { 13 } else { 15 }
+    let mut fit = fitted(p, n, speed)
     while fit.1 > 2.0e-8 && n < 256 {
       n *= 2
-      fit = fitted(p, n)
+      fit = fitted(p, n, speed)
     }
     guard fit.1 <= 2.0e-8 else { fail("poor fit") }
     println("edge \{key} \{p.length()-1} \{n} \{fit.1}")
@@ -147,7 +162,36 @@ fn refit(step : String) -> String raise {
   }
 
   guard count == 8 else { fail("Expected eight single-span rational edges") }
+  guard skins == 2 else { fail("Expected two quartic skins") }
   out.join("\n")
+}
+
+///|
+async fn compare(
+  exe : String,
+  source : String,
+  step : String,
+  report : String,
+) -> Unit {
+  guard @process.run(exe, ["recover-sheet", source, step, report]) == 0 &&
+    @json.parse(@fs.read_file(report).text())
+    is { "schema": "moonmold.sheet-recovery.v1", "faces": Array(rows), .. } &&
+    rows.length() == 6 else {
+    fail("Missing faces in " + report)
+  }
+  let sources = []
+  let targets = []
+  for row in rows {
+    guard row
+      is { "source_face": Number(i, ..), "step_face": Number(j, ..), .. } &&
+      !sources.contains(i) &&
+      !targets.contains(j) else {
+      fail("Duplicate face in " + report)
+    }
+    sources.push(i)
+    targets.push(j)
+  }
+  println(report + " matched six faces")
 }
 
 ///|
@@ -162,19 +206,20 @@ async fn main {
     let base = dir + "/" + name
     let source = "fixtures/kernel/" + name + ".scene.json"
     let other = "fixtures/kernel/" + names[1 - i] + ".scene.json"
-    let report = base + ".map.json"
     guard @process.run(exe, ["exchange", source, base]) == 0 else { fail(name) }
     @fs.write_file(
       base + ".step",
-      refit(@fs.read_file(base + "/model.step").text()),
+      refit(@fs.read_file(base + "/model.step").text(), i == 0),
     )
-    guard @process.run(exe, ["recover-sheet", other, base + ".step", report]) ==
-      0 &&
-      @json.parse(@fs.read_file(report).text())
-      is { "schema": "moonmold.sheet-recovery.v1", "faces": Array(rows), .. } &&
-      rows.length() == 6 else {
-      fail("Missing face in " + name)
+    compare(exe, other, base + ".step", base + ".map.json")
+    guard @process.run(exe, ["import-step", base + ".step", base + "-import"]) ==
+      0 else {
+      fail("Failed to import " + name)
     }
-    println(name + " matched six faces")
+  }
+  for i, name in names {
+    let base = dir + "/" + name
+    let source = dir + "/" + names[1 - i] + "-import/model.scene.json"
+    compare(exe, source, base + ".step", base + ".pair.json")
   }
 }
