@@ -371,7 +371,7 @@ stated geometry and operation.
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
-| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid) and [cut through a floor or saddle](#cut-through-a-floor-or-saddle). | Resolve stationary lines, higher-order branches and extended contact between contours and trim wires. Check higher-degree and coupled silhouettes at small separations. Full geometric tolerancing remains open. |
+| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle) and [follow a stationary line](#follow-a-stationary-line). | Resolve curved stationary loci, cusps and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Full geometric tolerancing remains open. |
 
 ## Priorities after the v37 pass
 
@@ -5579,14 +5579,67 @@ in one direction and remove most of the stock in the other.
    reproduced every file. Undo restored the original bracket ZIP
    byte for byte.
 
-An unresolved branch still needs an explicit decision. On the
-[cubic profile](../../fixtures/kernel/tangent-cut.drawings.json)
+### Follow a stationary line
+
+On the [cubic profile](../../fixtures/kernel/tangent-cut.drawings.json)
 `z = 2 + (2u − 1)³`, every point of the line u = ½ is stationary
-at Z = 2. Boundary-only preview refuses it. Automatic names the
-sampled panel and keeps the rail's resolved miss. At Z = 1.5 mm
-the boundary returns 71.748021 mm². Higher-order junctions,
-coincidence over part of a trim and changes of side along an
-aligned edge remain outside this checked set.
+at Z = 2. The normals are parallel but the height changes sign
+relative to the plane. Half of the 10 × 8 mm footprint contains
+material. The section keeps its 40 mm² area, the rational boundary
+and its source. At Z = 1.5 mm the area is 71.748021 mm².
+
+1. **Locate complete isocurves.** If the regular tracer cannot
+   orient the cut, express the plane gap in the surface's own
+   basis. A full line of zeros must be a root of every coefficient
+   curve in the transverse direction. Solve the strongest column
+   span by span and check all poles of each proposed isocurve.
+   Include the internal knots on both axes.
+2. **Recover orientation.** On each [open cell](../../cad/brep/section_grid.mbt)
+   the positive Bernstein basis and positive weights let the control
+   heights bound the sign. Keep only separators between opposite
+   signs. Clip against the original trims. Ambiguous or wholly flat
+   cells cannot certify this partition. [Tests](../../cad/brep/plane_section_wbtest.mbt)
+   cover fifth-order contact, even multiplicity, exchanging axes,
+   rigid placement, reversed normals and a bore that cuts a chord
+   from the stationary line.
+3. **Check projected edges.** The same test on the projected
+   Jacobian separates a fold from a stationary inflection. A ruling
+   projected onto a point supplies no line. For two rational cubic
+   rims, [eliminate a parameter](../../cad/brep/view_events.mbt)
+   using the homogeneous Bézout determinant and verify both bounded
+   parameters. Preserve the address of a known endpoint before
+   inverting the projection. The [visibility tests](../../cad/brep/hidden_lines_wbtest.mbt)
+   reverse and retime one curve while retaining three crossings.
+4. **Move the crossing.** On the [weighted roof](../../fixtures/kernel/cross-cut.drawings.json)
+   let W = 1 − 0.75u(1−u). The coordinates in millimetres are
+   X = 10u(0.75 + 0.25u²)/W and Y = 8v. Changing the homogeneous
+   height gap to 4(u−a)³(v−b)³ places the crossing at X(a), Y(b).
+   At 2 mm two opposite rectangles meet at this one point.
+   The rear rim changes visibility at X(a) in both opposing views.
+
+The [independent check](../../scripts/verify_stationary.mbtx)
+compared 12 positions with both cutting normals. All 48 individual
+areas and all 48 visibility changes agreed with the formulas within
+10⁻⁷ mm² or 10⁻⁷ mm respectively. For the original symmetric roof
+the height gap is (2u−1)³(2v−1)³/W. At four nearby heights, integrate
+the remaining Y extent against dX/du. Differences from 1,048,576
+midpoint samples were below 1.1 × 10⁻⁸ mm² in these cases.
+
+| Offset in mm | Regions | Total area in mm² |
+| ---: | ---: | ---: |
+| 1.875 | 1 | 74.336403 |
+| 1.99 | 1 | 62.535785 |
+| 2 | 2 | 40 |
+| 2.01 | 2 | 17.464215 |
+| 2.125 | 2 | 5.663597 |
+
+The workbench downloads at 2 and 2.125 mm replayed byte for byte,
+including the report and all sheets. Undo restored the first archive.
+The [cusp](../../fixtures/kernel/cusp-cut.drawings.json) at 2 mm
+still requires an explicit choice. Its boundary turns along a
+non-isoparametric branch. Strict preview preserves the applied set.
+Automatic lists the sampled panel and keeps the rail's resolved
+miss. Raising the plane to 2.1 mm restores both boundary results.
 
 ### First contact inside a hollow handle
 

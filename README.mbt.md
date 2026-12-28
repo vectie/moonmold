@@ -92,6 +92,11 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
     foot of the boss. On the [saddle](fixtures/kernel/saddle-cut.drawings.json)
     the two hatched regions meet at one point. Each covers 20 mm².
 
+14. [Follow a stationary line](docs/project/NATIVE_WORKBENCH.md#inspect-a-cut-with-zero-slope)
+    through the [crossed cubic roof](fixtures/kernel/cross-cut.drawings.json).
+    Raise the section from 2 to 2.125 mm. Two touching rectangles
+    separate and their straight inner edges become curves.
+
 Start on a specific model or compile a fresh output directory directly.
 
 ```sh

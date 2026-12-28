@@ -196,3 +196,116 @@ test "a tangent bore wall leaves a full rectangular section" {
     close(cut_area(panel.section(v(0, 1, 0), y)), 48)
   }
 }
+
+///|
+// At the centre the homogeneous gap is (2u-1)^m (2v-1)^k.
+// Symmetric weights leave the two dividing lines at x=5 and y=4.
+fn contact_roof(m : Int32, k : Int32) -> @nurbs.Surface raise {
+  let degree = k.max(1)
+  @nurbs.surface(
+    @nurbs.bezier(m),
+    @nurbs.bezier(degree),
+    Array::makei(m + 1, i => {
+      let w = if i == 0 || i == m { 1.0 } else { 0.75 }
+      let a = if (m - i) % 2 == 0 { 1.0 } else { -1.0 }
+      Array::makei(degree + 1, j => {
+        let b = if k == 0 || (k - j) % 2 == 0 { 1.0 } else { -1.0 }
+        {
+          point: v(
+            10.0 * i.to_double() / m.to_double(),
+            8.0 * j.to_double() / degree.to_double(),
+            2 + a * b / w,
+          ),
+          weight: w,
+        }
+      })
+    }),
+  )
+}
+
+///|
+test "stationary lines keep odd crossings, ignore even contact and pair the sectors" {
+  for
+    (m, k, count) in [
+      (3, 0, 1),
+      (5, 0, 1),
+      (2, 1, 1),
+      (3, 2, 1),
+      (3, 1, 2),
+      (3, 3, 2),
+    ] {
+    let surface = contact_roof(m, k)
+    for
+      f in [
+        @solid.rx(0),
+        @solid.rx(31).then(@solid.ry(17)).then(@solid.translation(v(12, 9, -6))),
+      ] {
+      let body = spline_pad("roof", surface).transform(f).body()
+      for dir in [1.0, -1] {
+        let loops = body.section(f.z.scale(dir), dir * (f.origin.dot(f.z) + 2))
+        assert_eq(loops.length(), count)
+        close(cut_area(loops), 40)
+        for loop_ in loops {
+          close(loop_.signed_area_mm2, 40 / count.to_double())
+          assert_true(
+            loop_.edges.any(e => {
+              e.sources.contains("roof/top") && e.curve is Rational(_, _, _)
+            }),
+          )
+        }
+      }
+    }
+  }
+}
+
+///|
+test "stationary sections preserve internal knots and the transposed profile" {
+  let net = contact_roof(3, 0)
+    .refine(along_u=true, knot=0.5)
+    .refine(along_u=false, knot=0.32)
+  let b = spline_pad("knot", net).body()
+  close(cut_area(b.section(v(0, 0, 1), 2)), 40)
+  let t = net.transpose()
+  let other = @nurbs.surface(
+    t.u,
+    t.v,
+    t.net.map(row => {
+      row.map(p => { ..p, point: v(p.point.y, p.point.x, p.point.z), })
+    }),
+  )
+  close(cut_area(spline_pad("other", other).body().section(v(0, 0, 1), 2)), 40)
+}
+
+///|
+test "a bore interrupts a stationary boundary at the two chord ends" {
+  let net = @nurbs.surface(
+    @nurbs.bezier(3),
+    @nurbs.bezier(1),
+    [1.0, 3, 1, 3].mapi((i, z) => {
+      [0.0, 8].map(y => { point: v(10 * i.to_double() / 3, y, z), weight: 1, })
+    }),
+  )
+  let tool = frustum("opening", 1, 1, 8).transform(
+    @solid.translation(v(5.5, 4, -1)),
+  )
+  let b = spline_pad("roof", net).combine(tool, Cut).body()
+  for sign in [1.0, -1] {
+    let loops = b.section(v(0, 0, sign), sign * 2)
+    assert_eq(loops.length(), 1)
+    close(cut_area(loops), 40 - 2 * @math.PI / 3 - 3.0.sqrt() / 4)
+    let ys = []
+    for e in loops[0].edges {
+      if e.sources.contains("roof/top") {
+        for t in [0.0, 1] {
+          let q = e.curve.at(t)
+          close(q.x, 5)
+          ys.push(q.y)
+        }
+      }
+    }
+    ys.sort()
+    assert_eq(ys.length(), 4)
+    close(ys[1], 4 - 3.0.sqrt() / 2)
+    close(ys[2], 4 + 3.0.sqrt() / 2)
+  }
+}

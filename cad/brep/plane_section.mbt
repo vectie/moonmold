@@ -166,6 +166,55 @@ fn section_loops(
 }
 
 ///|
+// A crossing face can contain an entire shared edge as well as
+// interior curves. The edge has already been settled by both uses.
+fn Pair::plane_profiles(
+  pair : Pair,
+  rim : Array[Curve],
+  n : Vec,
+) -> Array[Curve] raise {
+  let face = pair.a.patch
+  fn shared(c : Curve) {
+    let p = c.at(pair.station(c))
+    rim.any(edge => {
+      edge.parameter(p) is Some(_) &&
+      edge.parameter(c.at(0)) is Some(_) &&
+      edge.parameter(c.at(1)) is Some(_)
+    })
+  }
+  fn orient(curves : Array[Curve]) -> Array[Curve] raise {
+    curves
+    .filter(c => !shared(c))
+    .map(c => {
+      let t = pair.station(c)
+      let tangent = n.cross(face.outward(c.at(t)))
+      let dir = c.derivative(t)
+      guard tangent.length() > 1.0e-11 &&
+        dir.length() > 0 &&
+        tangent.unit().dot(dir.unit()).abs() > 0.99 else {
+        fail("Unresolved plane section tangent")
+      }
+      if tangent.dot(dir) > 0 {
+        c
+      } else {
+        c.reverse()
+      }
+    })
+  }
+  guard face.surface is Spline(net) else { return orient(pair.sections()) }
+  // The plane equation pulls back to the same spline basis. Ordinary
+  // saddles have isolated junctions. A stationary line needs signs on
+  // both sides because the surface normals alone give no orientation.
+  let field = SectionField::new(net, pair.b.patch.surface, common=true)
+  orient(pair.clip_traces(field, None)) catch {
+    err => {
+      guard pair.grid_section(net) is Some(lines) else { raise err }
+      lines.filter(c => !shared(c))
+    }
+  }
+}
+
+///|
 /// Intersect a solid with unit(normal) · p = offset. The result keeps
 /// the kernel's analytic and fitted curves. No display mesh is used.
 pub fn Body::section(
@@ -243,35 +292,7 @@ pub fn Body::section(
       }
     }
     let pair : Pair = { a: face.domain(), b: cutter, events: pts, }
-    let profiles = match f.surface {
-      // Pull the plane equation back onto this very spline basis.
-      // Its scalar numerator shares the chart, so the sheet solver
-      // can isolate saddles. Solid Booleans keep their own policy.
-      Spline(net) =>
-        pair.clip_traces(SectionField::new(net, plane, common=true), None)
-      _ => pair.sections()
-    }
-    for c in profiles {
-      let t = pair.station(c)
-      let p = c.at(t)
-      // A crossing face can contain an entire cut edge as well as
-      // independent interior sections. Its shared edge was settled
-      // once from both uses before tracing the interior.
-      if rim.any(edge => {
-          edge.parameter(p) is Some(_) &&
-          edge.parameter(c.at(0)) is Some(_) &&
-          edge.parameter(c.at(1)) is Some(_)
-        }) {
-        continue
-      }
-      let tangent = n.cross(face.outward(p))
-      let dir = c.derivative(t)
-      guard tangent.length() > 1.0e-11 &&
-        dir.length() > 0 &&
-        tangent.unit().dot(dir.unit()).abs() > 0.99 else {
-        fail("Unresolved plane section tangent")
-      }
-      let curve = if tangent.dot(dir) > 0 { c } else { c.reverse() }
+    for curve in pair.plane_profiles(rim, n) {
       if edges.any(e => e.curve.same(curve)) {
         continue
       }

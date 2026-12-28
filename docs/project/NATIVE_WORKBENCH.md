@@ -529,11 +529,24 @@ On the [saddle](../../fixtures/kernel/saddle-cut.drawings.json) the
 plane at 2 mm crosses four branches at the centre. Sheet 2 shows two
 separately hatched rectangles. The rail misses the plane.
 
-For a failure case, open the [stationary line](../../fixtures/kernel/tangent-cut.drawings.json).
-Set **Section method** to **Boundary only** and the offset to 2 mm.
-The whole centre line has zero slope. The preview fails and the
-applied plan remains available. Choose **Automatic** to see the
-sampled panel, or move the plane to 1.5 mm for a regular cut.
+### Inspect a cut with zero slope
+
+Open the [stationary line](../../fixtures/kernel/tangent-cut.drawings.json).
+The plane at 2 mm follows a whole line with zero slope. Sheet 2
+shows the half of the panel that contains material, 40 mm².
+The report identifies the dividing curve as `tangent/top`.
+
+On the [crossed cubic roof](../../fixtures/kernel/cross-cut.drawings.json)
+two such lines meet. At 2 mm the hatched rectangles touch at one
+corner. Set the offset to 2.125 mm and preview. The rectangles
+shrink to two separate areas with curved boundaries, 5.664 mm²
+in total. Apply to download that revision. Undo restores both
+rectangles and the original set.
+
+For a failure case, open the [cusp](../../fixtures/kernel/cusp-cut.drawings.json).
+Keep **Boundary only** and preview 2 mm. The applied plan remains
+available when this cut fails. Choose **Automatic** to see the
+sampled panel or move to 2.1 mm for a regular boundary cut.
 
 ### Inspect hidden lines
 
@@ -658,6 +671,7 @@ moon run scripts/verify_native.mbtx "$run/package/bin" "$run/checks"
 moon run scripts/verify_fold.mbtx "$run/package/bin" "$run/folds"
 moon run scripts/verify_sections.mbtx "$run/package/bin" "$run/sections"
 moon run scripts/verify_profiles.mbtx "$run/package/bin" "$run/profiles"
+moon run scripts/verify_stationary.mbtx "$run/package/bin" "$run/stationary"
 "$run/package/bin/moonmold" serve 8080
 ```
 
@@ -675,6 +689,11 @@ It checks hatch segments at the base, inside the part and on the roof rim.
 The [profile check](../../scripts/verify_profiles.mbtx) moves one
 roof above and below the other and checks its hidden intervals at
 three pairs of analytically chosen crossing positions.
+
+The [stationary line check](../../scripts/verify_stationary.mbtx)
+moves a crossing, reverses the normal and compares areas and
+front and rear visibility intervals. It also integrates four
+nearby cuts independently of the kernel.
 
 The package includes the three executables and their digests. The verifier
 checks the checkout, compiles both building fixtures, the Gordon crown,

@@ -237,6 +237,18 @@ fn Path::wall_equation(p : Path, c : Curve, z : Vec) -> Poly raise {
   let bb = ac.plus(cross(g, f))
   let bc = cross(h, f)
   let cc = cross(h, g)
+  cubic_determinant(aa, ab, ac, bb, bc, cc)
+}
+
+///|
+fn cubic_determinant(
+  aa : Poly,
+  ab : Poly,
+  ac : Poly,
+  bb : Poly,
+  bc : Poly,
+  cc : Poly,
+) -> Poly {
   aa
   .times(bb.times(cc).plus(bc.square().scale(-1)))
   .plus(ab.times(bc).times(ac).scale(2))

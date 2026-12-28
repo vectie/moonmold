@@ -117,6 +117,46 @@ fn Net::fold_axis(net : Net, tol : Double) -> Bool {
 }
 
 ///|
+// A stationary isocurve can be a fold, an inflection or a whole
+// ruling viewed end-on. On a single knot cell the Jacobian is a
+// polynomial. Only sign-changing lines have a visible outline.
+fn Net::grid_folds(
+  field : Net,
+  scale : Double,
+  cell : @nurbs.Surface,
+  eye : Vec,
+  add : (Curve, (Double) -> Vec) -> Unit raise,
+) -> Bool raise {
+  let s = @nurbs.surface(
+    @nurbs.bezier(field.0.length() - 1),
+    @nurbs.bezier(field.0[0].length() - 1),
+    field.0.map(row => row.map(h => { point: v(0, 0, h / scale), weight: 1, })),
+  )
+  guard sign_grid(s) is Some((us, vs, signs)) else { return false }
+  fn emit(path : @nurbs.Curve) -> Unit raise {
+    let p = path.poles[0].point
+    if path.poles.all(q => q.point.sub(p).cross(eye).length() < EPS / 8) {
+      return
+    }
+    let c = Curve::Rational(path, 0, 1)
+    add(c, t => c.at(t))
+  }
+  // On one polynomial span a complete factor has constant
+  // multiplicity away from the isolated intersections.
+  for i in 1..<signs.length() {
+    if signs[i - 1][0] != signs[i][0] {
+      emit(cell.iso(us[i]))
+    }
+  }
+  for j in 1..<signs[0].length() {
+    if signs[0][j - 1] != signs[0][j] {
+      emit(cell.transpose().iso(vs[j]))
+    }
+  }
+  true
+}
+
+///|
 fn spline_folds(
   s : @nurbs.Surface,
   eye : Vec,
@@ -180,6 +220,16 @@ fn spline_folds(
             add(curve, t => curve.at(t))
             recorded.push((transpose, k))
           }
+        }
+        // Keep any shared knot above, then try complete isocurves
+        // on this knot cell before subdividing a singular branch.
+        if w == 1 &&
+          extrema[0] < -tol &&
+          extrema[1] > tol &&
+          !input.fold_axis(tol) &&
+          !input.transpose().fold_axis(tol) &&
+          input.grid_folds(scale, cell, eye, add) {
+          return
         }
         let net = input
           .remove_rim(tol)

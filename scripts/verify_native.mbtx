@@ -1215,4 +1215,33 @@ async fn main {
     fail("Wrong material sector at saddle")
   }
   println("blind floor and saddle sectors passed")
+  for (name, count) in [("tangent", 1), ("cross", 2)] {
+    let path = dir + "/" + name + "-cut"
+    run("moonmold-native-cad", [
+      "drawings",
+      "fixtures/kernel/" + name + "-cut.drawings.json",
+      path,
+    ])
+    guard @json.parse(@fs.read_text(path + "/drawings.json"))
+      is {
+        "construction_release": false,
+        "visibility": { "policy": "boundary", "sampled_views": 0, .. },
+        "sections": { "policy": "boundary", "sampled_parts": 0, .. },
+        "parts": [
+          { "section": { "method": "boundary", "loops": Array(rings), .. }, .. },
+          ..,
+        ],
+        ..
+      } &&
+      rings.length() == count &&
+      rings.all(w => {
+        w is { "signed_area_mm2": Number(area, ..), "edges": Array(edges), .. } &&
+        (area - 40.0 / count.to_double()).abs() < 1.0e-8 &&
+        edges.filter(e => e is { "curve": ["Rational", ..], .. }).length() ==
+        count
+      }) else {
+      fail("Missing stationary section at " + name)
+    }
+  }
+  println("stationary sections passed")
 }

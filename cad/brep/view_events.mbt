@@ -90,6 +90,13 @@ fn ImageSpan::address(a : ImageSpan, p : Vec) -> Double? {
     p.y > a.high.y + EPS {
     return None
   }
+  // A flat cubic can round to the endpoint for a whole range
+  // of parameters. Preserve a known endpoint before inversion.
+  for t in [0.0, 1] {
+    if a.c.at(t).sub(p).length() < 1.0e-12 {
+      return Some(if t == 0 { a.start } else { a.end })
+    }
+  }
   let t = a.c.root(0, 1, a.axis, p.dot(a.axis)).clamp(min=0, max=1)
   if near(a.c.at(t), p) {
     Some(a.start + t * (a.end - a.start))
@@ -157,6 +164,41 @@ fn Curve::conic_hits(c : Curve, other : Curve) -> Array[Double]? raise {
 }
 
 ///|
+// Projective extension of the cubic wall equation. Each Bézout
+// entry is a triple product of two homogeneous power coefficients
+// and the other curve. Use the first pole as a local origin.
+fn Curve::cubic_hits(c : Curve, other : Curve) -> Array[Double]? raise {
+  guard c is Rational(net, a, b) && net.basis.degree == 3 else { return None }
+  let hits = []
+  for (_, _, poles) in net.spans(a, b) {
+    let o = poles[0].point
+    let path = homogeneous_span(poles.map(p => { ..p, point: p.point.sub(o), }))
+    let h = path.coeff.mapi((i, p) => v(p.x, p.y, path.weight.0[i]))
+    guard h[3].length() >
+      1.0e-13 * h[0].length().max(h[1].length()).max(h[2].length()) else {
+      return None
+    }
+    let roots = other.polynomial_roots(q => {
+      fn entry(i : Int32, j : Int32) {
+        let m = h[i].cross(h[j])
+        q.relative(o, v(m.x, m.y, 0)).plus(q.weight.scale(m.z))
+      }
+      let ac = entry(3, 0)
+      cubic_determinant(
+        entry(1, 0),
+        entry(2, 0),
+        ac,
+        ac.plus(entry(2, 1)),
+        entry(3, 1),
+        entry(3, 2),
+      )
+    })
+    hits.append(roots)
+  }
+  Some(hits)
+}
+
+///|
 fn ImageSpan::split_pair(
   a : ImageSpan,
   b : ImageSpan,
@@ -203,6 +245,14 @@ fn ImageSpan::split_pair(
       add(a.c.at(t))
     }
   } else if a.c.conic_hits(b.c) is Some(roots) {
+    for t in roots {
+      add(b.c.at(t))
+    }
+  } else if b.c.cubic_hits(a.c) is Some(roots) {
+    for t in roots {
+      add(a.c.at(t))
+    }
+  } else if a.c.cubic_hits(b.c) is Some(roots) {
     for t in roots {
       add(b.c.at(t))
     }

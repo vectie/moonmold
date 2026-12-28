@@ -44,6 +44,8 @@ moon run --target native cmd/workbench
 
 17. 打开[盲孔和凸台](fixtures/kernel/step-cut.drawings.json)，在第 2 页查看 4 毫米处的孔底。偏移改为 10 毫米后，剖面保留圆孔，凸台根部没有内部接缝。再看[鞍面剖切](fixtures/kernel/saddle-cut.drawings.json)，两个各占 20 平方毫米的区域只在中心点相接。
 
+18. 打开[双三次曲顶](fixtures/kernel/cross-cut.drawings.json)，在第 2 页查看两条斜率为零的交叉线。偏移从 2 毫米升到 2.125 毫米后，相接的矩形分离，内缘变成曲线。撤销可以恢复原始图纸。
+
 打开已有文件或批量构建两个示例时，分别运行下面的命令。构建输出目录必须尚不存在。
 
 ```sh

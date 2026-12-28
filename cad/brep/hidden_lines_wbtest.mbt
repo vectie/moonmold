@@ -420,3 +420,70 @@ test "nearby rational silhouettes change depth order at the analytic stations" {
     }
   }
 }
+
+///|
+test "three crossings of close rational cubics survive reversed and retimed trims" {
+  // The two X maps agree after t -> 2t/(1+t). The numerator
+  // of their Y difference is gap*(t-0.2)*(t-0.5)*(t-0.8).
+  fn profile(gap : Double, retime : Bool) -> Curve raise {
+    let w = [1.0, 0.75, 0.75, 1]
+    let delta = [-0.08, 0.14, -0.14, 0.08]
+    let poles = [0.0, 2, 1, 0].mapi((i, y) => @nurbs.Pole::{
+      point: v(3 * i.to_double(), y + gap * delta[i] / w[i], 0),
+      weight: w[i] * (if retime { [1.0, 2, 4, 8][i] } else { 1 }),
+    })
+    let path = @nurbs.curve(@nurbs.bezier(3), poles)
+    if retime {
+      Rational(path, 1, 0)
+    } else {
+      Rational(path, 0, 1)
+    }
+  }
+  let base = profile(0, false)
+  for gap in [1.0, 0.001, 0.0001] {
+    let shifted = profile(gap, true)
+    for flip in [false, true] {
+      let first = []
+      let second = []
+      for a in image_spans(if flip { shifted } else { base }) {
+        for b in image_spans(if flip { base } else { shifted }) {
+          a.split_pair(b, first, second)
+        }
+      }
+      let ts = if flip { second } else { first }
+      ts.sort()
+      assert_eq(ts.length(), 3)
+      for i, t in [0.2, 0.5, 0.8] {
+        assert_true((ts[i] - t).abs() < 1.0e-7)
+      }
+    }
+  }
+}
+
+///|
+test "a stationary inflection adds no outline, including across internal knots" {
+  let s = contact_roof(3, 3)
+  let eye = v(0, -1, 0)
+  for
+    net in [s, s.refine(along_u=true, knot=0.2).refine(along_u=false, knot=0.7)] {
+    let curves = []
+    assert_true(spline_folds(net, eye, (c, _) => curves.push(c)))
+    assert_true(curves.is_empty())
+  }
+  let body = spline_pad("cross", s).body()
+  for sign in [1.0, -1] {
+    let y = if sign > 0 { 8.0 } else { 0.0 }
+    let back = visibility([body], eye.scale(sign)).filter(span => {
+      let a = span.curve.at(0)
+      let b = span.curve.at(1)
+      a.y == y && b.y == y && a.z > 0 && b.z > 0 && (a.x - b.x).abs() > 9
+    })
+    assert_eq(back.length(), 2)
+    for span in back {
+      let a = span.curve.at(span.start).x
+      let b = span.curve.at(span.end).x
+      close((a - b).abs(), 5)
+      assert_eq(span.hidden, (a + b - 10) * sign < 0)
+    }
+  }
+}

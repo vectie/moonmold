@@ -2,6 +2,13 @@
 
 ## Native runtime
 
+- [Stationary sections](FREEFORM_TO_DELIVERY.md#follow-a-stationary-line)
+  can enclose area with parallel surface normals. Check the signed
+  gap on each side. In a view, use the projected Jacobian instead.
+  A cubic can round to its endpoint over a range of parameters.
+  Preserve an exact image endpoint before inverting a monotone
+  span or the report can acquire an extra zero-length interval.
+
 - [Two close profiles](FREEFORM_TO_DELIVERY.md#separate-two-close-silhouettes)
   can exhaust two different searches. After solving the projected
   crossing, a sightline near a straight rim can still overlap many
@@ -14,7 +21,7 @@
   blind floor or the base of a boss. Classify the whole edge and
   compare both face uses. At an isolated saddle, fix all successors
   before walking loops. Stopping on the first return to the start
-  point can join opposite material sectors. Keep the stationary-line
+  point can join opposite material sectors. Keep the cusp
   example for strict failure and per-part sampled recovery.
 
 - [Boundary sections](FREEFORM_TO_DELIVERY.md#section-a-trimmed-solid)

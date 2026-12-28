@@ -1,0 +1,259 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/math",
+}
+----
+
+///|
+// Coefficients of (t-a)^3 in the cubic Bernstein basis.
+fn factors(a : Double) -> Array[Double] {
+  let b = 1.0 - a
+  [-a * a * a, a * a * b, -a * b * b, b * b * b]
+}
+
+///|
+// Select the rear rim by its physical position, independently
+// of face numbering and direction. It must change visibility once.
+fn rim(
+  views : Array[Json],
+  name : String,
+  rear : Double,
+  stop : Double,
+) -> Double raise {
+  guard views.filter(v => v is { "view": String(label), .. } && label == name)
+    is [{ "method": "boundary", "intervals": Array(rows), .. }] else {
+    fail("Missing view " + name)
+  }
+  let spans = [(0.0, stop, rear == 8), (stop, 10.0, rear == 0)]
+  let mut error = 0.0
+  for row in rows {
+    guard row
+      is {
+        "from_mm": {
+          "x": Number(x, ..),
+          "y": Number(y, ..),
+          "z": Number(z, ..),
+          ..
+        },
+        "to_mm": {
+          "x": Number(u, ..),
+          "y": Number(v, ..),
+          "z": Number(w, ..),
+          ..
+        },
+        "hidden": hidden,
+        ..
+      } &&
+      (y - rear).abs() < 1.0e-10 &&
+      (v - rear).abs() < 1.0e-10 &&
+      z > 0 &&
+      w > 0 &&
+      (x - u).abs() > 1.0e-10 else {
+      continue
+    }
+    guard spans.search_by(s => Json(s.2) == hidden) is Some(i) else {
+      fail("Unexpected visibility change in " + name)
+    }
+    let (lo, hi, _) = spans.remove(i)
+    error = error.max((x.min(u) - lo).abs()).max((x.max(u) - hi).abs())
+  }
+  guard spans.is_empty() && error < 1.0e-7 else {
+    fail("Incorrect rear rim in " + name)
+  }
+  error
+}
+
+///|
+// Away from 2 mm, the symmetric example has a curved boundary.
+// At fixed u>1/2 its vertical extent is 4*(1-cuberoot(d*W)/(2u-1)).
+// Integrate it against dX/du and reflect the second half.
+fn raised_area(d : Double, n : Int32) -> Double {
+  let mut sum = 0.0
+  for i in 0..<n {
+    let u = 0.5 + 0.5 * (i.to_double() + 0.5) / n.to_double()
+    let w = 1.0 - 0.75 * u * (1 - u)
+    let x = 10.0 * u * (0.75 + 0.25 * u * u) / w
+    let dx = (7.5 * (1 + u * u) - x * 0.75 * (2 * u - 1)) / w
+    let r = @math.pow(d.abs() * w, 1.0 / 3) / (2 * u - 1)
+    sum += (1.0 - r).max(0) * dx
+  }
+  let area = 4.0 * sum / n.to_double()
+  if d > 0 {
+    area
+  } else {
+    80 - area
+  }
+}
+
+///|
+async fn main {
+  guard @env.args() is [_, bin, dir] && !@fs.exists(dir) else {
+    fail("Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY")
+  }
+  let plan = @json.parse(
+    @fs.read_text("fixtures/kernel/cross-cut.drawings.json"),
+  )
+  guard plan
+    is {
+      "scene": {
+        "objects": [
+          {
+            "shape": ["Feature", _, ["SplinePad", { "net": Array(net), .. }]],
+            ..
+          },
+        ],
+        ..
+      },
+      "section_normal": Object(normal),
+      ..
+    } else {
+    fail("Expected weighted cubic roof")
+  }
+  @fs.mkdir(dir)
+  let mut id = 0
+  for a in [0.1, 0.25, 0.4, 0.5, 0.7, 0.83] {
+    // The rational weights [1,3/4,3/4,1] affect X alone. At z=2
+    // the occupied regions are two opposite rectangles.
+    let x = 10.0 * a * (0.75 + 0.25 * a * a) / (1.0 - 0.75 * a * (1.0 - a))
+    for b in [0.4, 0.6] {
+      let y = 8.0 * b
+      let left = x * y
+      let right = (10.0 - x) * (8.0 - y)
+      let us = factors(a)
+      let vs = factors(b)
+      for i, column in net {
+        guard column is Array(row) else { fail("Missing control row") }
+        for j, p in row {
+          guard p is { "point": Object(point), "weight": Number(w, ..), .. } else {
+            fail("Missing weighted pole")
+          }
+          point["z"] = Json(2.0 + 4 * us[i] * vs[j] / w)
+        }
+      }
+      for sign in [1, -1] {
+        id += 1
+        let path = dir + "/" + id.to_string()
+        normal["z"] = Json(sign)
+        guard plan is Object(fields) else { fail("Missing plan") }
+        fields["section_offset_mm"] = Json(2 * sign)
+        @fs.write_text(path + ".json", plan.stringify())
+        ignore(
+          @process.run(bin + "/moonmold-native-cad", [
+            "drawings",
+            path + ".json",
+            path,
+          ]),
+        )
+        guard @json.parse(@fs.read_text(path + "/drawings.json"))
+          is {
+            "construction_release": false,
+            "visibility": {
+              "sampled_views": 0,
+              "policy": "boundary",
+              "views": Array(views),
+              ..
+            },
+            "sections": { "sampled_parts": 0, "policy": "boundary", .. },
+            "parts": [
+              {
+                "section": { "method": "boundary", "loops": Array(loops), .. },
+                ..
+              },
+            ],
+            ..
+          } &&
+          loops.length() == 2 else {
+          fail("Expected two boundary regions at " + path)
+        }
+        let areas = loops.map(loop_ => {
+          guard loop_
+            is {
+              "signed_area_mm2": Number(area, ..),
+              "edges": Array(edges),
+              ..
+            } &&
+            edges
+            .filter(e => {
+              e
+              is { "sources": ["crossing/top"], "curve": ["Rational", ..], .. }
+            })
+            .length() ==
+            2 else {
+            fail("Missing rational branch at " + path)
+          }
+          area
+        })
+        areas.sort()
+        let error = (areas[0] - left.min(right))
+          .abs()
+          .max((areas[1] - left.max(right)).abs())
+        guard error < 1.0e-7 else { fail("Unexpected section area at " + path) }
+        let front = rim(views, "front", 8, x)
+        let back = rim(views, "locator", 0, x)
+        let result : Json = {
+          "u": a,
+          "v": b,
+          "normal_z": sign,
+          "crossing_mm": [x, y],
+          "areas_mm2": areas,
+          "max_area_error_mm2": error,
+          "max_rim_error_mm": front.max(back),
+        }
+        println(result.stringify())
+      }
+    }
+  }
+  let original = @json.parse(
+    @fs.read_text("fixtures/kernel/cross-cut.drawings.json"),
+  )
+  guard original is Object(fields) else { fail("Expected original plan") }
+  for d in [0.125, -0.125, 0.01, -0.01] {
+    id += 1
+    let path = dir + "/" + id.to_string()
+    fields["section_offset_mm"] = Json(2.0 + d)
+    @fs.write_text(path + ".json", original.stringify())
+    ignore(
+      @process.run(bin + "/moonmold-native-cad", [
+        "drawings",
+        path + ".json",
+        path,
+      ]),
+    )
+    guard @json.parse(@fs.read_text(path + "/drawings.json"))
+      is {
+        "construction_release": false,
+        "visibility": { "sampled_views": 0, .. },
+        "parts": [
+          {
+            "section": {
+              "method": "boundary",
+              "area_mm2": Number(area, ..),
+              "loops": Array(loops),
+              ..
+            },
+            ..
+          },
+        ],
+        ..
+      } &&
+      loops.length() == (if d > 0 { 2 } else { 1 }) else {
+      fail("Missing offset section at " + path)
+    }
+    let exact = raised_area(d, 1048576)
+    let error = (area - exact).abs()
+    let result : Json = {
+      "offset_mm": 2.0 + d,
+      "area_mm2": area,
+      "integral_mm2": exact,
+      "difference_mm2": error,
+    }
+    println(result.stringify())
+    guard error < 1.0e-6 && (raised_area(d, 262144) - exact).abs() < 1.0e-8 else {
+      fail("Wrong shifted section at " + path)
+    }
+  }
+}
