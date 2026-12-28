@@ -173,7 +173,10 @@ pub(all) enum Curve {
   Rational(@nurbs.Curve, Double, Double)
 }
 pub fn Curve::at(Self, Double) -> @solid.Vec
+pub fn Curve::derivative(Self, Double) -> @solid.Vec
+pub fn Curve::matches_pcurve(Self, @nurbs.Surface, @nurbs.Curve) -> Bool
 pub fn Curve::reverse(Self) -> Self
+pub fn Curve::sheet_pcurve(Self, @nurbs.Surface) -> @nurbs.Curve?
 
 pub struct Datum {
   role : Role

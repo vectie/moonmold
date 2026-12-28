@@ -259,12 +259,17 @@ Use the editable design to keep existing references.
   SI and explicit length conversions are normalized to millimetres.
 - Closed manifold and faceted solids, oriented void shells, polygon
   loops and oriented edges. Supports include planes, cylinders, cones,
-  spheres, ring tori and compatible linear extrusions. Boundaries use
-  lines, circles, ellipses and clamped piecewise cubic Bézier spans.
+  spheres, ring tori, compatible linear extrusions and clamped rational
+  tensor surfaces. Boundaries include lines, circles, ellipses and
+  clamped B-splines with positive weights.
+- On spline faces, [verified parameter curves](project/FREEFORM_TO_DELIVERY.md#recovering-a-curved-trim-on-a-coupled-surface)
+  travel alongside their 3D edges. The reader normalizes UV coordinates
+  using the file's surface knots. Independent cubic fits have a sampled
+  consistency check. The spatial boundary remains authoritative.
 - Rigid placements expressed by item-defined transformations between
   shape representations expand to independent occurrences. The native
   limits apply, including 128 objects and 4,000,000 scene characters.
-- Open shells, mapped items, general rational splines, mixed coordinate
+- Open shells, mapped items, unclamped periodic splines, mixed coordinate
   units and unresolvable boundaries are outside this path. The reader
   ignores descriptive metadata. It does not recover design constraints
   or certify a manufacturing process.

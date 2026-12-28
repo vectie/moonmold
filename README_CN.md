@@ -18,6 +18,8 @@
 
 如果另一份设计在裁剪线外[延长了底层曲面](docs/project/FREEFORM_TO_DELIVERY.md#changing-the-support-beyond-the-trim)，核对时会检查保留区域的曲面和完整边界。可以用[原曲板](fixtures/kernel/trimmed-sheet.scene.json)和[延长后的副本](fixtures/kernel/extended-sheet.scene.json)双向验证。
 
+再试试[斜裁曲面](fixtures/kernel/slanted-crown.scene.json)和[改变四侧余量后的副本](fixtures/kernel/recropped-crown.scene.json)。两份文件的底层曲面范围不同，双向核对都能找回[全部六个面](docs/project/FREEFORM_TO_DELIVERY.md#recovering-a-curved-trim-on-a-coupled-surface)。
+
 打开[双开口曲面](fixtures/geometry/panel.design.json)，选择「编辑轮廓」→「恢复 L1」。椭圆孔消失，平滑轮廓 L2 仍然保留。把 X2 Y2 改为 10 mm，再点「重新裁剪 L1」，拖动椭圆中心调整孔位。法向厚度填负值即可反向加厚。从零开始时，在矩形轮廓的「操作」中选择「裁剪曲面」。[查看构造步骤与实测误差](docs/project/FREEFORM_TO_DELIVERY.md#restoring-a-single-sheet-loop)。
 
 打开[弹簧夹](fixtures/geometry/spring.design.json)，编辑 g2 的「分区切除」。在「工作平面」中把「平移 X」改为 0.5 mm。两端的选择都应保留，修改后体积约为 18,847.1888 mm³。

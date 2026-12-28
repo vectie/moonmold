@@ -238,6 +238,5 @@ fn Exchange::curve(
   guard a.sub(c.at(0)).length() < 1.0e-7 && b.sub(c.at(1)).length() < 1.0e-7 else {
     fail("Invalid STEP curve endpoints")
   }
-  db.check_plane_curves(link, c)
   c
 }

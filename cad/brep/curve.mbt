@@ -75,7 +75,8 @@ pub fn Curve::at(c : Curve, t : Double) -> Vec {
 }
 
 ///|
-fn Curve::derivative(c : Curve, t : Double) -> Vec {
+/// First derivative in the same bounded parameter as `at`.
+pub fn Curve::derivative(c : Curve, t : Double) -> Vec {
   let s = 1.0 - t
   match c {
     Rational(net, a, b) => net.at(a + (b - a) * t).tangent.scale(b - a)

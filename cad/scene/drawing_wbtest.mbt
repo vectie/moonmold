@@ -48,6 +48,30 @@ test "drawing dimensions, hidden bores and tables regenerate on a diameter edit"
     assert_true(report is { "bom": [{ "quantity": 2, .. }], .. })
     assert_eq(pages.length(), 4)
     let view = pages[1]
+    // At 2:1 the plan ends at x=142, y=110. Even a detail anchored
+    // on either edge must clear the dimension line and its caption.
+    let half = 34.0 / 3
+    assert_true(
+      view.lines.any(l => {
+        l.ink is Measure &&
+        l.a.y == l.b.y &&
+        l.a.y > 110 + half &&
+        l.b.x - l.a.x == 80
+      }),
+    )
+    assert_true(
+      view.lines.any(l => {
+        l.ink is Measure &&
+        l.a.x == l.b.x &&
+        l.a.x > 142 + half &&
+        l.a.y - l.b.y == 60
+      }),
+    )
+    assert_true(
+      view.labels.any(t => {
+        t.text == "40" && t.y > 110 + half + t.size && t.y < 132
+      }),
+    )
     assert_true(view.lines.any(l => l.ink is Hidden))
     assert_true(view.lines.any(l => l.ink is Hatch))
     assert_true(pages[2].labels.any(t => t.text == "bore"))

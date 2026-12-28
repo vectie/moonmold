@@ -101,6 +101,35 @@ fn sheet_rectangle(
 }
 
 ///|
+// A coupled weight field can prevent a monotone projection on either
+// axis. Extrema of a verified UV boundary then bound the material.
+fn trim_envelope(
+  s : @nurbs.Surface,
+  rim : Array[Curve],
+) -> (Double, Double, Double, Double)? {
+  let mut l = 1.0
+  let mut r = 0.0
+  let mut b = 1.0
+  let mut t = 0.0
+  for c in rim {
+    guard c.sheet_pcurve(s) is Some(path) else { return None }
+    let uv = Curve::Rational(path, 0, 1)
+    for x in uv.extrema(v(1, 0, 0)) {
+      let u = uv.at(x).x
+      l = l.min(u)
+      r = r.max(u)
+    }
+    for y in uv.extrema(v(0, 1, 0)) {
+      let w = uv.at(y).y
+      b = b.min(w)
+      t = t.max(w)
+    }
+  }
+  guard r - l > 1.0e-11 && t - b > 1.0e-11 else { return None }
+  Some((l.max(0), r.min(1), b.max(0), t.min(1)))
+}
+
+///|
 // Keep a common chart for adjacent pieces of the same support. The
 // restriction is local to correspondence. Never rewrite a STEP face.
 fn sheet_supports(
@@ -139,7 +168,12 @@ fn sheet_supports(
     }
     let (l, r) = sheet_extent(s, rim)
     let (b, t) = sheet_extent(s.transpose(), rim)
-    let support = s.trim(l, r, b, t)
+    let support = if ((l == 0 && r == 1) || (b == 0 && t == 1)) &&
+      trim_envelope(s, rim) is Some((u0, u1, v0, v1)) {
+      s.trim(u0, u1, v0, v1)
+    } else {
+      s.trim(l, r, b, t)
+    }
     for owner in group {
       out.push({ owner, support, })
     }

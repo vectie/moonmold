@@ -195,8 +195,14 @@ fn DrawingPlan::views(
   let (a, c) = (top.map(lo), top.map(hi))
   let bottom = front.map(front_view(lo))
   let upper = front.map(front_view(hi))
-  s.dimension(a, v(c.x, a.y, 0), v(0, 8, 0), span.x)
-  s.dimension(v(c.x, a.y, 0), c, v(8, 0, 0), span.y)
+  // A detail centred on an outline extends past the part. Keep plan
+  // dimensions outside its frame, including the ticks at both ends.
+  let detail_half = 34.0
+  let magnification = 3.0
+  let radius = detail_half / magnification
+  let clearance = radius + 3
+  s.dimension(a, v(c.x, a.y, 0), v(0, clearance, 0), span.x)
+  s.dimension(v(c.x, a.y, 0), c, v(clearance, 0, 0), span.y)
   s.dimension(v(upper.x, bottom.y, 0), upper, v(8, 0, 0), span.z)
   let y = top.map(v(0, at, 0)).y
   s.line(a.x - 5, y, c.x + 5, y, Measure)
@@ -261,21 +267,25 @@ fn DrawingPlan::views(
     y: 189,
     u: focus.x,
     w: focus.y,
-    scale: scale * 3,
+    scale: scale * magnification,
   }
-  zoom.paint(s, top_edges, half=34)
+  zoom.paint(s, top_edges, half=detail_half)
   if !s.lines.any(l => {
       l.ink is Object &&
-      l.a.x >= 265.99 &&
-      l.a.x <= 334.01 &&
-      l.a.y >= 154.99 &&
-      l.a.y <= 223.01
+      (l.a.x - zoom.x).abs() <= detail_half + 0.01 &&
+      (l.a.y - zoom.y).abs() <= detail_half + 0.01
     }) {
     fail("Detail lies outside the visible outline of " + p.id)
   }
-  s.box(266, 155, 68, 68, Guide)
+  s.box(
+    zoom.x - detail_half,
+    zoom.y - detail_half,
+    detail_half * 2,
+    detail_half * 2,
+    Guide,
+  )
   let q = top.map(focus)
-  s.box(q.x - 34.0 / 3, q.y - 34.0 / 3, 68.0 / 3, 68.0 / 3, Guide)
+  s.box(q.x - radius, q.y - radius, radius * 2, radius * 2, Guide)
   s.label(
     218,
     143,

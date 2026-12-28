@@ -304,6 +304,8 @@ fn extended_crown(
   b : Double,
   t : Double,
   lift~ : Double = 0,
+  oblique~ : Bool = false,
+  weight~ : Double = 0.71,
 ) -> @brep.Body raise {
   let a = [0.16, -0.34, 0.16]
   let d = [0.1875, -0.3125, 0.1875]
@@ -327,6 +329,33 @@ fn extended_crown(
   let loop_ = polygon_uv("rim", true, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
   let z = @solid.v(0, 0, 1)
   let s = full.trim(l, r, b, t)
+  if oblique {
+    let rim = polygon_uv("rim", true, [
+      (u0, (0.34 - b) / (t - b)),
+      ((0.72 - l) / (r - l), v0),
+      (u1, (0.68 - b) / (t - b)),
+      ((0.35 - l) / (r - l), v1),
+    ])
+    let ends = rim.edges[0].poles
+    rim.edges[0] = @nurbs.curve(@nurbs.bezier(2), [
+      ends[0],
+      {
+        point: @solid.v((0.39 - l) / (r - l), (0.17 - b) / (t - b), 0),
+        weight,
+      },
+      ends[1],
+    ])
+    let bottom = @brep.Sheet::Bound(Net(s), [rim])
+    let faces : Array[(String, @brep.Sheet, Bool)] = [
+      ("lower", bottom, false),
+      ("upper", Bound(Net(s.placed(@solid.translation(z))), [rim]), true),
+    ]
+    for i, c in bottom.face().wires[0] {
+      guard c is Rational(net, _, _) else { fail("expected a lifted edge") }
+      faces.push(("wall" + i.to_string(), Extrude(net, z), false))
+    }
+    return @brep.construct("crown", Sewn(faces)).body()
+  }
   @brep.construct(
     "crown",
     Sewn([
@@ -350,6 +379,19 @@ test "different margins on a coupled rational crown require the entire retained 
   }
   assert_eq(a.sheet_correspondence(b).length(), 6)
   assert_eq(b.sheet_correspondence(a).length(), 6)
+  assert_true(
+    (Some(a.sheet_correspondence(changed)) catch { _ => None }) is None,
+  )
+}
+
+///|
+test "recover a slanted rational rim with an interior UV extremum on a coupled crown" {
+  let a = extended_crown(0, 0.9, 0.15, 1, oblique=true)
+  let b = extended_crown(0.1, 1, 0, 0.85, oblique=true)
+  sheet_close(a.properties().volume_mm3, b.properties().volume_mm3)
+  assert_eq(a.sheet_correspondence(b).length(), 6)
+  assert_eq(b.sheet_correspondence(a).length(), 6)
+  let changed = extended_crown(0.1, 1, 0, 0.85, oblique=true, weight=0.72)
   assert_true(
     (Some(a.sheet_correspondence(changed)) catch { _ => None }) is None,
   )

@@ -72,7 +72,9 @@ Three other differences guide the ordering.
   The authors describe one incorrect body since refused. Many
   differences concern naming or numerical precision, and two frame
   cases remain unresolved. Do not count all 57 as incorrect geometry.
-  Our twenty-scene exchange set, three external AP203 inputs and
+  The same report includes 2,787 comparisons after multiple changes
+  to 385 designs. Our [41 kernel scenes](#recovering-a-curved-trim-on-a-coupled-surface),
+  three external AP203 inputs and
   84 controlled section edits address narrower questions. So do the
   140 folded-lens and 68 saddle requests below. Add
   independent multi-step revisions, including failures, before
@@ -90,10 +92,10 @@ Three other differences guide the ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations. [Periodic sheets](#moving-an-opening-across-a-periodic-seam) retain named openings through [changes of parameter speed](#recovering-an-opening-after-a-face-split), [different trimmed partitions](#changing-the-partition-on-both-sides) and [extensions outside the trim](#changing-the-support-beyond-the-trim). | Match an obliquely trimmed patch with coupled rational weights when its four sides have independent extensions. Refuse changed interiors and ambiguous owners. |
+| 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations. [Periodic sheets](#moving-an-opening-across-a-periodic-seam) retain named openings through [changes of parameter speed](#recovering-an-opening-after-a-face-split), [different trimmed partitions](#changing-the-partition-on-both-sides) and [extensions outside the trim](#changing-the-support-beyond-the-trim). [Slanted crowns](#recovering-a-curved-trim-on-a-coupled-surface) match across four changed margins. | Match a retained region when the other writer independently approximates its space curve. Reject any ambiguous owner or changed interior. |
 | 2 | Keep design intent editable. Both ends of a [transition between open sheets](#blend-independent-trim-edges) retain G2 when one trim moves. A [linked solid](#following-a-cut-on-a-solid) follows an opening and [recovers a split interval](#following-a-trim-through-a-split) through exchange and drawing updates. [A revised bend](#changing-the-bend-and-the-partition-together) can gain stations and change its weights in one edit. | Follow a changed trim across independently parameterized supports. Recover when original interpolation points also move or disappear, with explicit repair on competing matches. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
-| 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
+| 4 | Exchange other people's designs. Rational trims, plane and [spline p-curves](#recovering-a-curved-trim-on-a-coupled-surface), repeated products and two independent readers are covered. | Preserve periodic seams, analytic p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
 | 5 | Deliver a revision without manual transcription. Tables, travel reports, flat patterns and dimensioned drawing packages run natively. | Share selected configurations with the workbench and assembly. Add corner treatments, fit and thread tables, and editable drawing annotations with non-ASCII text. |
 
 These are independent acceptance cases. A successful sample does
@@ -712,9 +714,88 @@ changes from 201.105868 to 211.631373 mm³. The slot remains open.
    14 source and 12 STEP faces are byte-identical to the report before
    extension. The workbench shows L1 on STEP slots 7, 10, 9 and 8.
 
-The envelope method still needs a verified projection for each
-changed axis on nonrectangular trims. A coupled chart without one
-can require repair even when the part looks unchanged.
+### Recovering a curved trim on a coupled surface
+
+The [original crown](../../fixtures/kernel/slanted-crown.scene.json) and
+[second crop](../../fixtures/kernel/recropped-crown.scene.json) contain
+the same material. The middle pole has weight 1.41, so neither axis
+can be isolated by factoring the weights. One edge bends beyond the
+box of its endpoints. The lower and upper faces used to require repair.
+
+Repeat the build above, then compare in both directions.
+
+```sh
+out=$(mktemp -d .tmp/crown-XXXXXX)
+a=fixtures/kernel/slanted-crown.scene.json
+b=fixtures/kernel/recropped-crown.scene.json
+"$cad" exchange "$a" "$out/a"
+"$cad" exchange "$b" "$out/b"
+"$cad" recover-sheet "$a" "$out/b/model.step" "$out/ab.json"
+"$cad" recover-sheet "$b" "$out/a/model.step" "$out/ba.json"
+```
+
+Both reports pair the two skins and four side walls. Each STEP copy
+has two face-specific parameter curves for every one of its 12 edges.
+
+#### Construction and acceptance phases
+
+1. **Reconstruct a candidate.** [Invert the lift](../../cad/brep/sheet_pcurve.mbt)
+   independently inside each knot cell. First try a straight UV segment.
+   For a degree `(p,q)` surface and degree `d` parameter curve, homogeneous
+   substitution gives degree `d(p+q)`. At each interpolation station use
+   `Wuv = (Wedge / Wsurface)^(1/(p+q))`. Reconstruct the three homogeneous
+   coordinates in Bernstein form and reconcile the scales at each join.
+2. **Prove correspondence.** Recompose the whole candidate on the
+   support and compare oriented rational spans. Include interior UV
+   extrema on every loop when restricting the shared chart. Compare the
+   retained surfaces and perimeters before assigning any face. Keep the
+   original model and STEP surfaces intact. Tests exercise a cubic across
+   a knot, reversal, an altered weight and a trim with an interior minimum.
+3. **Exchange both representations.** Write the verified p-curve on each
+   supporting spline face. On read, undo each file knot interval before
+   lifting its 2D poles. Length conversion applies to 3D points and plane
+   coordinates. The tensor chart is dimensionless. A [reader test](../../cad/scene/step_sheet_pcurve_wbtest.mbt)
+   changes the intervals to [−2,2] and [7,9], then moves only an interior
+   UV pole. The first change succeeds and the second fails.
+4. **Distinguish fitted input.** A second writer can introduce a
+   nonrational, multi-span cubic with a different speed. Sample six
+   subintervals per span in each direction using the original STEP knots.
+   Require ordered local projections within 0.000001 mm and corresponding
+   endpoints within 0.0000001 mm. This sampled consistency check applies
+   only to import. Discard the fit and retain the spatial edge. Reference
+   recovery still needs full span agreement.
+5. **Challenge the result.** Vary the central weight from 1.17 to 1.41
+   in steps of 0.04 on seven quartic crowns. Change the support from
+   [0,0.92] × [0.1,1] to [0.08,1] × [0.03,0.86]. Use straight, weighted
+   quadratic and weighted cubic trims. For each pair also change one
+   edge, then independently perturb both skins by the same displacement.
+   For the straight rims the displacement vanishes on all four sides.
+   The latter control changes volume by less than 5 × 10⁻¹⁴ mm³.
+   Open CASCADE accepted all 28 solids and rewrote all 672 p-curves.
+   Its largest absolute volume difference was 1.048 × 10⁻¹⁰ mm³.
+   Across native and rewritten files, all 28 valid comparisons gave six
+   pairs each. All 56 negative comparisons stopped without a map.
+6. **Change units without moving a trim.** Express each of the 28 files
+   in micrometres, centimetres, decimetres and metres. Rescale all 3D
+   Cartesian points and the stated distance uncertainty while leaving
+   the 2D controls and weights alone. All 112 imports matched the six
+   source faces. Keep this check separate from changing the knot ranges.
+
+All 41 files matching `fixtures/kernel/*.scene.json` exported and
+reopened with the native reader, including the two crops above.
+The mixed interoperability check used 28 single-object kernel scenes.
+The largest absolute volume difference from Open CASCADE was
+0.000017906 mm³ on `crown-open`, about 0.000028% of the source volume.
+Comparing fitted UV curves as exact rational identities
+rejected 21 rewrites. All 28 reopened after the two-way fit check, with
+the same imported scene data as the previous reader. On the rewritten
+`contact-loop`, move a single interior U pole of a 333-pole cubic by
+0.0001. Repeat near both ends and at two interior locations. All four
+imports identified the damaged p-curve and its surface and emitted no
+scene. This is one external writer reprocessing MoonMold files.
+Independently authored models remain
+a separate test. Ambiguous pullbacks, degree reductions and general
+approximations that cannot be verified can still require repair.
 
 ### Independent example
 
@@ -2857,7 +2938,9 @@ object counts. They do not require identical product trees.
 
 ### Remaining exchange limits
 
-The p-curve check is sampled. Curved supports, general periodic splines
+Plane p-curves and imported cubic fits have sampled checks. The
+[spline chart path](#recovering-a-curved-trim-on-a-coupled-surface)
+also checks rational lifts. Analytic p-curves, general periodic splines
 and alternative STEP placement encodings need separate coverage.
 Geometry and placement survive the product-tree path. Material
 catalogues, display styling and arbitrary product metadata are outside
@@ -2974,6 +3057,38 @@ one part. The volume shifts from 141471.270309541 to
 The two PDFs each have two pages. Both passed qpdf and rendered
 with Poppler. All four SVGs parsed and ezdxf reported no errors or
 fixes on any of the four DXFs. These are sampled review views.
+
+### A detail near the edge of a curved part
+
+Use the [two slanted crowns](#recovering-a-curved-trim-on-a-coupled-surface)
+for revisions A and B. Set the drawing number to `MM-CROWN`, the section
+fraction to 0.5 and the detail on `clip` to face `crown/wall0` in occurrence
+`part`. The upper and lower surfaces have different parameter bounds.
+History reports six modified faces and twenty preserved edges and
+vertices. The detail resolves on each revision.
+
+| Revision | Change from A | Section Y (mm) | BOM unit volume (mm³) | Maximum Z (mm) |
+| --- | --- | ---: | ---: | ---: |
+| A | Original | 3.771639 | 31.311420 | 3.007239 |
+| B | Change margins | 3.771639 | 31.311420 | 3.007239 |
+| C | Move the curved edge | 3.931199 | 29.148142 | 3.007239 |
+| D | Displace both skins | 3.771639 | 31.311420 | 3.011968 |
+
+C and D use the two negative controls from the same crown group.
+For C replace the first trim with a quadratic whose middle pole is
+(0.47,0.19) in the full chart with weight 0.95. For D add 32 times
+the product of the four signed edge equations to the homogeneous Z
+coordinate of each skin. Use the unnormalised 2D cross product
+`(end − start) × (point − start)` for each edge equation.
+An authored revision can still reference the wall by name. Substituting
+either revised solid as an unchanged STEP copy of A fails.
+
+On the original plan the 3× detail crossed the width caption. The
+68 mm detail occupies a half-width of 34/3 mm on the plan. Allow this
+distance plus 3 mm for the dimension line. All four drawing manifests
+remained byte-identical after moving the annotations. The four two-page
+PDFs passed qpdf and rendered with Poppler. All eight SVGs parsed and
+ezdxf reported no errors on the eight DXFs.
 
 ### Grip revision across the pipeline
 

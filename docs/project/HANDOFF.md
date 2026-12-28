@@ -2,6 +2,19 @@
 
 ## Exact geometry
 
+- For [a drawing detail near an outline](FREEFORM_TO_DELIVERY.md#a-detail-near-the-edge-of-a-curved-part),
+  reserve the half-width of the detail on the plan before placing
+  dimensions. Render the PDF as well as checking the vector files.
+  A valid PDF and DXF can both put a frame over a dimension value.
+
+- For [slanted trims on coupled surfaces](FREEFORM_TO_DELIVERY.md#recovering-a-curved-trim-on-a-coupled-surface),
+  include interior UV extrema. Recover the weight of the parameter
+  curve before interpolating its poles. Check the entire lift before
+  restricting a support. A STEP writer can also fit a cubic at a
+  different speed. Compare both knot partitions in the file before
+  converting a cubic to equal-time trace spans. Keep the sampled fit
+  check local to import. A fit cannot establish face identity.
+
 - On a [STEP copy with larger supports](FREEFORM_TO_DELIVERY.md#changing-the-support-beyond-the-trim),
   keep adjacent trims on the same chart during correspondence.
   Independent bounding boxes for oblique pieces can introduce false

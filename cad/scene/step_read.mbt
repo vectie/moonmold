@@ -8,6 +8,7 @@ fn Exchange::wire(
   db : Exchange,
   link : Field,
   anchored : Map[Int32, Bool],
+  chart? : StepChart,
 ) -> Array[@brep.Curve] raise {
   match db.record(link) {
     ("POLY_LOOP", [_, Group(points)]) if points.length() >= 3 => {
@@ -29,6 +30,7 @@ fn Exchange::wire(
         } else {
           db.curve(curve, b, a)
         }
+        db.check_pcurves(curve, c, chart)
         let directed = if orientation.yes() == forward {
           c
         } else {
@@ -72,6 +74,15 @@ fn Exchange::face(
     !bounds.is_empty() else {
     fail("Unsupported STEP face " + name)
   }
+  let support = match args {
+    [_, _, s, _] => Some(db.support(s))
+    _ => None
+  }
+  let chart = if args is [_, _, s, _] && support is Some(Spline(net)) {
+    Some(db.chart(s, net))
+  } else {
+    None
+  }
   let loops = []
   let mut outer = false
   for b in bounds {
@@ -79,7 +90,7 @@ fn Exchange::face(
     guard kind is ("FACE_OUTER_BOUND" | "FACE_BOUND") && fields is [_, w, sense] else {
       fail("Invalid STEP face bound")
     }
-    let wire = db.wire(w, anchored)
+    let wire = db.wire(w, anchored, chart?)
     let path = if sense.yes() != flip { wire } else { flip_wire(wire) }
     if kind == "FACE_OUTER_BOUND" {
       guard !outer else { fail("Duplicate outer bound") }
@@ -90,7 +101,7 @@ fn Exchange::face(
     }
   }
   let (surface, positive) = match args {
-    [_, _, s, sign] => (db.support(s), sign.yes() != flip)
+    [_, _, _, sign] if support is Some(net) => (net, sign.yes() != flip)
     [_, _] if name == "FACE" => {
       guard loops[0] is [Line(a, b), Line(_, c), ..] else {
         fail("Invalid STEP polygon")

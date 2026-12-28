@@ -1,0 +1,114 @@
+///|
+// Reparameterize both surface knot axes and their 2D control points,
+// keeping all lengths, edge geometry and vertex records unchanged.
+fn rescale_step_chart(db : Exchange) -> Array[Field] raise {
+  let interior = []
+  fn alter(value : Field, h : Double, scale : Double) -> Field raise {
+    Atom(step_real(h + scale * value.real()))
+  }
+  for _, records in db.rows {
+    for (key, args) in records {
+      if key == "B_SPLINE_SURFACE_WITH_KNOTS" &&
+        args is [.., Group(us), Group(vs), _] {
+        for i, k in us {
+          us[i] = alter(k, -2, 4)
+        }
+        for i, k in vs {
+          vs[i] = alter(k, 7, 2)
+        }
+      }
+      if key == "PCURVE" &&
+        args is [_, _, rep] &&
+        db.args(rep, "DEFINITIONAL_REPRESENTATION") is [_, Group([uv]), _] {
+        for (kind, fields) in db.rows[uv.id()] {
+          if kind == "B_SPLINE_CURVE" && fields is [_, Group(ps), ..] {
+            for i, p in ps {
+              guard db.args(p, "CARTESIAN_POINT") is [_, Group(xy)] &&
+                xy.length() == 2 else {
+                fail("expected UV pole")
+              }
+              xy[0] = alter(xy[0], -2, 4)
+              xy[1] = alter(xy[1], 7, 2)
+              if i == 1 && ps.length() > 2 && interior.is_empty() {
+                interior.append([p])
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  guard interior is [p] && db.args(p, "CARTESIAN_POINT") is [_, Group(xy)] else {
+    fail("expected rational p-curve")
+  }
+  xy
+}
+
+///|
+test "curved STEP faces retain verified trims in nonunit charts and reject interior damage" {
+  let sheet = @brep.Sheet::Turn(
+    sheet_line(v(10, 0, 0), v(10, 0, 8)),
+    v(0, 0, 0),
+    v(0, 0, 1),
+    180,
+  )
+  let panel = Form::Freeform(
+    SheetSkin(Bound(sheet, named_apertures()), -1.5, 0.001),
+  )
+  let original = boundary_for(panel)
+  let step = exported([panel])
+  let db = read_exchange(step)
+  let count = db.rows.values().filter(rows => rows is [("PCURVE", _)]).count()
+  assert_eq(count, 2 * original.edges.length())
+  let pole = rescale_step_chart(db)
+  guard db.components() is [item] else { fail("expected panel") }
+  let copy = boundary_for(item.shape)
+  assert_true(
+    (copy.properties().volume_mm3 - original.properties().volume_mm3).abs() <
+    1.0e-7,
+  )
+  assert_eq(
+    original.sheet_correspondence(copy).length(),
+    original.faces.length(),
+  )
+  pole[0] = Atom(step_real(pole[0].real() + 0.001))
+  assert_true((Some(db.components()) catch { _ => None }) is None)
+}
+
+///|
+test "check fitted STEP cubics by geometry in both directions" {
+  let b = @nurbs.bezier(1)
+  fn pole(x : Double, y : Double) -> @nurbs.Pole {
+    { point: v(x, y, 0), weight: 1, }
+  }
+  let s = @nurbs.surface(b, b, [
+    [pole(0, 0), pole(0, 4)],
+    [pole(10, 0), pole(10, 4)],
+  ])
+  let edge = @brep.Curve::Line(v(0, 0, 0), v(10, 0, 0))
+  let basis = @nurbs.basis(3, [0, 0, 0, 0, 0.5, 1, 1, 1, 1])
+  fn path(y : Double) -> @nurbs.Curve raise {
+    @nurbs.curve(basis, [
+      pole(0, 0),
+      pole(0.15, 0),
+      pole(0.46, y),
+      pole(0.8, 0),
+      pole(1, 0),
+    ])
+  }
+  assert_true(fitted_pcurve(s, path(1.0e-8), edge))
+  assert_false(fitted_pcurve(s, path(0.0001), edge))
+  assert_false(fitted_pcurve(s, path(-0.0001), edge))
+  assert_false(fitted_pcurve(s, path(0), edge.reverse()))
+  assert_true(edge.matches_pcurve(s, path(0)))
+  // A short excursion on the spatial curve falls between the UV samples.
+  let gap = @nurbs.basis(1, [0, 0, 0.311, 0.312, 0.313, 1, 1])
+  let net = @nurbs.curve(gap, [
+    pole(0, 0),
+    pole(3.11, 0),
+    pole(3.12, 0.01),
+    pole(3.13, 0),
+    pole(10, 0),
+  ])
+  assert_false(fitted_pcurve(s, path(0), Rational(net, 0, 1)))
+}

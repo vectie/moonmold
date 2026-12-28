@@ -49,7 +49,7 @@ test "a bounded arc can use part of a closed plane p-curve with exterior knots" 
     ("RATIONAL_B_SPLINE_CURVE", [Group(weights)]),
     ("REPRESENTATION_ITEM", [Text("")]),
   ]
-  let net = db.edge_spline(Ref(10), plane=@solid.identity())
+  let net = db.edge_spline(Ref(10), space=Planar(@solid.identity()))
   for i in 0..<=17 {
     let p = net.at(i.to_double() / 17).point
     assert_true((p.length() - 1).abs() < 1.0e-12)
@@ -58,7 +58,9 @@ test "a bounded arc can use part of a closed plane p-curve with exterior knots" 
   assert_true((Some(db.edge_spline(Ref(10))) catch { _ => None }) is None)
   controls[8] = Ref(2)
   assert_true(
-    (Some(db.edge_spline(Ref(10), plane=@solid.identity())) catch { _ => None })
+    (Some(db.edge_spline(Ref(10), space=Planar(@solid.identity()))) catch {
+      _ => None
+    })
     is None,
   )
 }

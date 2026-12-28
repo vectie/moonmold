@@ -157,12 +157,18 @@ fn Step::solids(s : Step, id : String, b : @brep.Body) -> Array[String] raise {
   let edges = b.edges.map(e => {
     let curve = s.curve(e.curve)
     let pcurves = []
-    if e.curve is Rational(net, a, end) {
-      for j in e.faces {
-        if b.faces[j].surface is Plane(o, n) {
+    for j in e.faces {
+      match (b.faces[j].surface, e.curve) {
+        (Plane(o, n), Rational(net, a, end)) => {
           let uv = s.rational_edge(net, a, end, plane=step_plane(o, n))
           pcurves.push(s.pcurve(supports[j], uv))
         }
+        (Spline(surface), _) =>
+          if e.curve.sheet_pcurve(surface) is Some(path) {
+            let uv = s.rational_edge(path, 0, 1, plane=@solid.identity())
+            pcurves.push(s.pcurve(supports[j], uv))
+          }
+        _ => ()
       }
     }
     let geometry = if pcurves.is_empty() {

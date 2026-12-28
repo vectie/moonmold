@@ -51,10 +51,17 @@ fn Step::rational_edge(
 }
 
 ///|
+priv enum StepCurveSpace {
+  Spatial
+  Planar(@solid.Frame)
+  Parametric(StepChart)
+}
+
+///|
 fn Exchange::edge_spline(
   db : Exchange,
   link : Field,
-  plane? : @solid.Frame,
+  space~ : StepCurveSpace = Spatial,
 ) -> @nurbs.Curve raise {
   guard db.rows.get(link.id()) is Some(rows) else { fail("Missing STEP curve") }
   let (base, params, weights) = match rows {
@@ -72,7 +79,7 @@ fn Exchange::edge_spline(
     _ => fail("Unsupported STEP spline curve")
   }
   guard base is [degree, Group(controls), _, Atom(flag), _] &&
-    (flag == ".F." || (flag == ".T." && plane is Some(_))) &&
+    (flag == ".F." || (flag == ".T." && space is Planar(_))) &&
     params is [m, k, _] else {
     fail("Expected an open STEP spline curve")
   }
@@ -95,13 +102,21 @@ fn Exchange::edge_spline(
   let c = @nurbs.curve(
     basis,
     controls.mapi((i, q) => {
-      let point = match plane {
-        None => db.point(q)
-        Some(f) => {
-          guard db.args(q, "CARTESIAN_POINT") is [_, Group([x, y])] else {
-            fail("Invalid STEP plane coordinates")
-          }
-          f.point(@solid.v(x.real() * db.scale, y.real() * db.scale, 0))
+      fn uv() -> (Double, Double) raise {
+        guard db.args(q, "CARTESIAN_POINT") is [_, Group([x, y])] else {
+          fail("Invalid STEP p-curve coordinates")
+        }
+        (x.real(), y.real())
+      }
+      let point = match space {
+        Spatial => db.point(q)
+        Planar(f) => {
+          let (x, y) = uv()
+          f.point(@solid.v(x * db.scale, y * db.scale, 0))
+        }
+        Parametric(chart) => {
+          let (x, y) = uv()
+          chart.uv(x, y)
         }
       }
       { point, weight: w[i], }
