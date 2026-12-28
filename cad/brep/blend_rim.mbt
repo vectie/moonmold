@@ -10,7 +10,8 @@ fn Body::finish_edges(
 ) -> Body raise {
   if round &&
     indices.all(i => {
-      b.edges[i].curve is (Trace(_) | Rational(_, _, _) | Bezier(_, _, _, _))
+      b.edges[i].curve is (Trace(_) | Rational(_, _, _) | Bezier(_, _, _, _)) ||
+      b.roll_path(i) is Some(_)
     }) {
     return b.rolling_rim(indices, tag, size)
   }

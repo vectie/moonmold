@@ -17,6 +17,7 @@ fn check_ball(
   body : @brep.Body,
   r : Double,
   feature~ : String = "soft",
+  strips_expected~ : Int32 = 2,
 ) -> Unit raise {
   let nets = []
   let strips = []
@@ -38,7 +39,7 @@ fn check_ball(
       }
     }
   }
-  assert_eq(strips.length(), 2)
+  assert_eq(strips.length(), strips_expected)
   assert_eq(nets.length(), 2)
   for strip in strips {
     for k in 0..<=23 {

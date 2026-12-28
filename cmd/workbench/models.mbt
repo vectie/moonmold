@@ -11,7 +11,7 @@ priv struct Item {
   id : String
   shape : Json
   surfaces : Array[Editor]
-  rims : Array[(@brep.Reference, Array[@brep.Curve])]
+  rims : Array[Rim]
   rolling : Rolling?
   mesh : @solid.Mesh
   max_x : Double
@@ -169,7 +169,7 @@ fn compile_model(source : Json) -> Model raise {
       id,
       shape,
       surfaces: editors(shape),
-      rims: body.rolling_loops(id),
+      rims: rims(body, id),
       rolling: rolling_feature(shape, body),
       display: flag is True,
       color: rgb.to_int(),

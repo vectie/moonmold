@@ -105,14 +105,14 @@ fn Pair::fit(
 
 ///|
 fn Pair::approximate(pair : Pair, point : (Double) -> Vec) -> Curve raise {
-  fit_shared_curve(pair.a.patch.surface, pair.b.patch.surface, point)
+  fit_shared_curve(pair.a.patch.surface, pair.b.patch.surface, t => point(t))
 }
 
 ///|
 fn fit_shared_curve(
   first : Surface,
   second : Surface,
-  point : (Double) -> Vec,
+  point : (Double) -> Vec raise,
 ) -> Curve raise {
   let poles = [point(0)]
   fn visit(

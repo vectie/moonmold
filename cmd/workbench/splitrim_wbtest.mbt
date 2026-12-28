@@ -44,7 +44,7 @@ test "preview both successors, cancel or apply once, reopen the chosen side and 
       fail("No preview")
     }
     assert_eq(active, i)
-    let left = p.candidates[i].1[0].at(0).x < 2
+    let left = p.candidates[i].paths[0].at(0).x < 2
     assert_true(f.paths.all(path => (path.at(0.5).x < 2) == left))
     assert_eq(d.model.source, source)
     assert_true(d.undo.is_empty())
@@ -94,7 +94,7 @@ test "a missing support offers removal without inventing another path" {
   })
   guard d.pending is Some(Rims(r)) else { fail("Missing review") }
   assert_true(r.candidates.is_empty())
-  assert_true(d.page(None).contains("No closed path remains"))
+  assert_true(d.page(None).contains("No selectable path remains"))
   revision(d, "action=preview-sharp")
   assert_eq(d.model.source, source)
   revision(d, "action=accept-rim")
@@ -134,9 +134,9 @@ test "review the original rim locally and rebuild a translated cut through the c
     }
     assert_eq(delta, offset)
     assert_eq(cutter, tool)
-    assert_eq(key, Json(c.0))
+    assert_eq(key, Json(c.key))
     assert_true((p.max_x - 16.2).abs() < 1.0e-8)
-    let left = c.1[0].at(0).x < 2
+    let left = c.paths[0].at(0).x < 2
     assert_eq(p.edges, if left { 22 } else { 23 })
     let expected = if left { 49.50739641245569 } else { 49.50749157736368 }
     assert_true((p.volume - expected).abs() < 1.0e-8)

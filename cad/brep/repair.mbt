@@ -128,6 +128,14 @@ fn Reference::compatible(a : Reference, b : Reference) -> Bool {
 }
 
 ///|
+/// Candidate filter for explicit repair. Require the same occurrence,
+/// seam sense and both producer families, including named fragments.
+/// A match alone does not establish membership at the saved point.
+pub fn Reference::same_supports(a : Reference, b : Reference) -> Bool {
+  a.related(b) && a.compatible(b)
+}
+
+///|
 // Cutting across a periodic seam adds the two endpoint signatures.
 // Keep the generating face and sense. Only a verified pick can use
 // this wider candidate set. Legacy names still need the complete key.

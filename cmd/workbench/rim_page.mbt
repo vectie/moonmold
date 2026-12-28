@@ -86,6 +86,8 @@ fn Desk::rim_page(d : Desk, r : RimReview, error : String?) -> String {
         "<g \{dash}><path d='\{path}' stroke='#112d38' stroke-width='\{width+3}'/><path d='\{path}' stroke='\{tint}' stroke-width='\{width}'/></g>",
       )
       if i >= 0 {
+        let (marks, cx, cy) = rim_markers(view, paths, tint, true, cx, cy)
+        put(marks)
         let x = cx * 100 / 896
         let y = cy * 100 / 672
         buttons.write_string(
@@ -95,7 +97,7 @@ fn Desk::rim_page(d : Desk, r : RimReview, error : String?) -> String {
     }
     outline(r.previous, -2)
     for i, c in r.candidates {
-      outline(c.1, i)
+      outline(c.paths, i)
     }
     put("</svg>" + buttons.to_string() + "</form></div>")
   } else {
@@ -118,15 +120,19 @@ fn Desk::rim_page(d : Desk, r : RimReview, error : String?) -> String {
   )
   put(
     "<p>" +
-    l("Closed paths", "闭合路径") +
+    (if r.was_closed && r.candidates.all(c => c.closed) {
+      l("Closed paths", "闭合路径")
+    } else {
+      l("Intersection paths", "交线路径")
+    }) +
     "<b>\{r.previous_count} → \{n}</b></p>",
   )
   put(
     "<p class=hint>" +
     (if n == 0 {
       l(
-        "No closed path remains between these surfaces. Preview the edit without the round or discard it.",
-        "这两张曲面间已无闭合路径。可预览移除圆角后的结果，或放弃修改。",
+        "No selectable path remains between these surfaces. Preview the edit without the round or discard it.",
+        "这两张曲面间已无可选路径。可预览移除圆角后的结果，或放弃修改。",
       )
     } else {
       l(
@@ -150,8 +156,9 @@ fn Desk::rim_page(d : Desk, r : RimReview, error : String?) -> String {
     put(
       "<button class=option name=rim value='\{i}' aria-pressed='\{selected==Some(i)}'>" +
       title(i) +
+      (if c.closed { "" } else { l(" · Open", " · 开放") }) +
       "<span>" +
-      rim_position(c.0) +
+      rim_position(c.key) +
       "</span></button>",
     )
   }

@@ -298,6 +298,14 @@ on one closed path. Save the original `Direct` instruction to retain
 both the sharp stock and the editable radius. The derived STEP carries
 the resulting band geometry.
 
+For an [open intersection](project/NATIVE_WORKBENCH.md#round-an-open-intersection)
+the same instruction with one witnessed edge applies to its contiguous
+chain between planar terminations. The stock includes any earlier cut.
+See the [editable stock](../fixtures/kernel/open-rim.scene.json) and
+[edge witness](../fixtures/kernel/open-rim.pick.json). A later change
+between an open chain and a loop needs review in the workbench. Named
+fragments of the same producers are candidates for explicit reselection.
+
 If a pole edit splits or merges the selected round's path,
 the [workbench](project/NATIVE_WORKBENCH.md#repair-a-split-round) can
 stage a new witness on a complete loop with the original face owners.

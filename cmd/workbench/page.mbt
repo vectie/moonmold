@@ -231,10 +231,35 @@ fn Desk::page(d : Desk, error : String?) -> String {
     put("</form>")
   }
   if !active.rims.is_empty() {
-    put("<h2>" + l("Closed intersections", "闭合交线") + "</h2>")
     for k, item in active.rims {
-      let key = item.0
-      let owners = safe(key.owners.map(names => names.join("+")).join(" × "))
+      let key = item.key
+      if k == 0 || active.rims[k - 1].closed != item.closed {
+        put(
+          "<h2>" +
+          (if item.closed {
+            l("Closed intersections", "闭合交线")
+          } else {
+            l("Open intersections", "开放交线")
+          }) +
+          "</h2>",
+        )
+      }
+      let full = key.owners.map(names => names.join("+")).join(" × ")
+      let names = key.owners
+        .map(row => {
+          row
+          .map(name => {
+            match name.split_once("#") {
+              Some((base, _)) => base.to_owned()
+              None => name
+            }
+          })
+          .join("+")
+        })
+        .join(" × ")
+      let owners = "<span style='overflow-wrap:anywhere;text-align:right'>" +
+        safe(names) +
+        "</span>"
       if active.rims.length() > 1 || active.rolling is Some(_) {
         put(
           "<p><b style='white-space:nowrap'>" +
@@ -248,10 +273,27 @@ fn Desk::page(d : Desk, error : String?) -> String {
       } else {
         put("<p>" + owners + "</p>")
       }
+      if full != names {
+        put(
+          "<details><summary>" +
+          l("Face sources", "面来源") +
+          "</summary><p style='overflow-wrap:anywhere'>" +
+          safe(full) +
+          "</p></details>",
+        )
+      }
       start()
       put("<input type=hidden name=rim value='\{k}'>")
       field("radius", l("Radius · mm", "半径 · mm"), 0.01)
-      button("round", l("Round loop", "整圈倒圆"), "class=primary")
+      button(
+        "round",
+        if item.closed {
+          l("Round loop", "整圈倒圆")
+        } else {
+          l("Round to end faces", "倒圆至端面")
+        },
+        "class=primary",
+      )
       put("</form>")
     }
   }

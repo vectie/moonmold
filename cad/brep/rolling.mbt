@@ -184,6 +184,16 @@ fn roll_strip(
     let seed = guide.at(if t == 0 || t == 1 { t } else { (lo + hi) / 2 })
     ball_section(a, b, seed, plane, origin, r)
   }
+  fit_rolling_band(station, 1)
+}
+
+///|
+// The two drivers share an adaptive, positive-weight rational fit.
+// Each interval is bounded by a pair of station planes.
+fn fit_rolling_band(
+  station : (Double) -> Array[@nurbs.Pole] raise,
+  intervals : Int32,
+) -> @nurbs.Surface raise {
   let degree = 8
   let basis = @nurbs.bezier(degree)
   let arc = @nurbs.bezier(2)
@@ -222,9 +232,11 @@ fn roll_strip(
         net.push(row)
       }
     }
-    knots.append(Array::make(degree, hi))
+    knots.append(Array::make(degree, hi / intervals.to_double()))
   }
-  build(0, 1, 8)
+  for i in 0..<intervals {
+    build(i.to_double(), (i + 1).to_double(), 8)
+  }
   knots.push(1)
   @nurbs.surface(@nurbs.basis(degree, knots), arc, net)
 }
@@ -247,8 +259,10 @@ fn Body::rolling_rim(
   }
   let a = RollSide::{ net: s, sign: if left.positive { 1 } else { -1 }, }
   let b = RollSide::{ net: t, sign: if right.positive { 1 } else { -1 }, }
-  guard body.rim_pair(indices[0]) is Some((l, m)) &&
-    indices.all(k => body.faces[i].loops[l].any(u => u.edge == k)) else {
+  guard body.rim_pair(indices[0]) is Some((l, m)) else {
+    return body.open_round(indices, tag, radius, a, b)
+  }
+  guard indices.all(k => body.faces[i].loops[l].any(u => u.edge == k)) else {
     fail("Round requires a complete intersection loop")
   }
   let guides = left.loops[l]

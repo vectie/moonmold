@@ -74,7 +74,9 @@ pub fn Body::mesh(Self, density? : Int32) -> @solid.Mesh raise
 pub fn Body::next_boundary(Self, @solid.Vec, @solid.Vec) -> (Int32, Double) raise
 pub fn Body::project_face(Self, String, Reference, @solid.Frame) -> Array[Array[(Reference, Curve)]] raise
 pub fn Body::properties(Self) -> Properties raise
+pub fn Body::rolling_chains(Self, String) -> Array[(Reference, Array[Curve])]
 pub fn Body::rolling_loops(Self, String) -> Array[(Reference, Array[Curve])]
+pub fn Body::rolling_midline(Self, Int32) -> Curve raise
 pub fn Body::rolling_station(Self, Reference) -> (Int32, @solid.Vec) raise
 pub fn Body::seam_report(Self, Reference, Reference) -> Seam raise
 pub fn Body::sheet_correspondence(Self, Self) -> Array[(Int32, Int32)] raise
@@ -338,6 +340,7 @@ pub struct Reference {
   witness : Witness?
 }
 pub fn Reference::plain(Self) -> Self
+pub fn Reference::same_supports(Self, Self) -> Bool
 
 #derive(Eq, Hash, @json.FromJson, @json.ToJson)
 pub(all) struct RegionChoice {

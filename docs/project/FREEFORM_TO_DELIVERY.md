@@ -367,7 +367,7 @@ stated geometry and operation.
 | --- | --- |
 | v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle) and recover by editing a guide. | Isolate all self-contacts on folded, overhanging walls. |
-| v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a moving spatial intersection](#roll-a-ball-around-a-spatial-intersection) and [repair a split round beneath a cut](#repair-a-split-spatial-round). | Start a round on an open portion against terminating faces and resolve multiple dependent rounds. |
+| v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection) or [an open chain](#round-an-open-chain-to-its-end-faces) and [repair a split round beneath a cut](#repair-a-split-spatial-round). | Resolve the [external volume discrepancy](#independent-open-round-measurements), several dependent rounds, nonplanar end faces and a radius law along a spatial intersection. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
@@ -546,11 +546,91 @@ ends can move when the operand order changes.
 
 **Limits.** This needs a closed, regular intersection with one
 crossing per radial half-plane and a single pair of spline faces.
-New cuts can trim a completed band. Constructing a new round on an
-already interrupted edge, repairing an interrupted open interval,
-general collision isolation and variable-radius spatial bands remain
-open. The ordinary reference contract still requires explicit repair
-where a selection has split or disappeared.
+Open paths have their own construction below. General collision
+isolation and variable-radius spatial bands remain open.
+
+### Round an open chain to its end faces
+
+Start with the [cut crown](../../fixtures/kernel/open-rim.scene.json).
+Cutting first can leave multiple traces in one continuous path and
+two separate ends on the same wall. A second cut can divide that
+path into two independently selectable chains.
+
+1. **Identify the chain.** [Walk consecutive uses](../../cad/brep/openrim.mbt)
+   on the same pair of spline supports in the current boundary.
+   At each end, find both incident rims and their terminating plane.
+   Retain the partition if two coplanar faces meet at a straight seam.
+   Store a witnessed edge in the existing `Direct` operation.
+2. **Solve the rolling surface.** Subdivide the guides into short chords.
+   Interpolate station planes using the oriented cross product of the
+   two support normals. Intersect both signed offsets in each station
+   and reuse the adaptive homogeneous fit above. At oblique ends,
+   continue the contact calculation until the entire section brackets
+   the cap. A temporary continuation of a support near its boundary
+   only supplies solver evaluations. The original trims govern contact.
+3. **Close the ends.** Intersect the fitted strip with each plane at
+   fixed transverse parameters. Each rail has its own start and stop.
+   Use each end curve on both the strip and the wall. At a partition,
+   split the end curve, shorten or extend the shared seam and keep both
+   face identities. Stitch the edited faces and validate the result.
+4. **Check independently.** The [ridge test](../../cad/scene/openridge_wbtest.mbt)
+   uses two roofs whose lower envelope is z = 6 − 0.5|x| − 0.04x²
+   for −5 ≤ x ≤ 5 over 8 mm of length. Solve for the contact abscissa
+   h = r m / √(1 + m²), where m = 0.5 + 0.08h. Integrate the circular
+   arc to h and the parabola beyond. At r = 0.3 mm the boundary agrees
+   with the integral of 353.306102190120 mm³ within 10⁻⁸ mm³. Repeat
+   with a bowed ridge through STEP. Separately swap two rational
+   cylindrical roofs and test both concave and convex joins.
+5. **Compare feature orders.** [Cut at x = 4.75 and 5.25 mm](../../cad/scene/openrim_wbtest.mbt).
+   At r = 0.3 mm, rounding before and after cutting differs in volume
+   by less than 5 × 10⁻⁹ mm³ at each position. Compare both reconstructed
+   ball centres and sample the two end curves before and after STEP
+   transfer. At x = 5.25 the packaged open round has eight faces,
+   18 edges and 90.829786759135 mm³. Updating the middle pole to
+   7.65 mm and accepting the new path gives 90.852029211954 mm³.
+6. **Review a changed path.** In the [native workbench](NATIVE_WORKBENCH.md#round-an-open-intersection)
+   compare the old extent with each candidate. Require a choice on
+   changes between an open chain and a loop even at equal path count.
+   For a second cut at x = 4.75, check which side of y = 4 the strip
+   follows. The two volumes agree within 10⁻⁹ mm³. A match between a
+   face and its named fragments can suggest both candidates. It grants
+   neither of them automatic replacement.
+
+**Limits.** The ends need transverse planar terminations. A branch,
+multiple seams across one end, or a contact beyond the usable support
+requires another construction. The numerical tests cover the stated
+cases and do not prove absence of every possible self-intersection.
+
+#### Independent open round measurements
+
+**External volume agreement remains open.** Gmsh 4.15.2 using Open
+CASCADE read one solid in each of the three STEP files and meshed
+each in 3D at a maximum size of 0.35 mm. The unpartitioned mass
+integrals disagree by more than the material removed by the round.
+
+| Model | Native STEP readback, mm³ | External whole, mm³ | 8 × 8 sum | 16 × 16 sum | 32 × 32 sum |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cut crown | 90.829842570 | 90.829604816 | 90.829837814 | 90.829843503 | 90.829842954 |
+| R = 0.3 | 90.829786759 | 90.798122819 | 90.829696290 | 90.829768702 | 90.829756949 |
+| R = 0.3 after pole edit | 90.852029212 | 90.847521877 | 90.851983094 | 90.852008014 | 90.852069091 |
+
+For the sharp control, put X = x − 5 and Y = y − 4. Integrate the dome
+over [−2, 0.25] × [−3, 4]. Its volume is 90.918515625 mm³. Subtract
+the integral of 0.08(1 − X² − Y²) inside the clipped unit disk. The
+[package verifier](../../scripts/verify_native.mbtx) checks the
+result, 90.829842566879 mm³, on build, cold replay and STEP readback.
+That independent integral applies only to the sharp control.
+
+For each external sum intersect the unchanged STEP solid separately
+with boxes spanning [2.917, 5.344] × [0.937, 8.117] × [−1, 11] mm
+on a uniform XY grid. Sum all resulting solid volumes. On the
+0.3 mm round, the 16 and 32 grids emitted
+`BOPAlgo_AlertAcquiredSelfIntersection` during intersection. The
+warning arose during partitioning. The test does not locate a
+self-intersection in the original STEP. The difference decreases
+substantially but does not converge monotonically. Check the original
+trimmed faces in another adaptive reader before relying on this
+exchange for material differences of this magnitude.
 
 ### Repair a split spatial round
 

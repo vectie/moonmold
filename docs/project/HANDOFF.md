@@ -32,6 +32,18 @@
 
 ## Exact geometry
 
+- For [open rounds](FREEFORM_TO_DELIVERY.md#round-an-open-chain-to-its-end-faces)
+  use separate trim parameters for the two contacts at an oblique end.
+  The strip's full middle isocurve can overshoot the wall. Clip its
+  display to the incident end curves. On a split cap, preserve the seam
+  and both source patches. A second cut can append a fragment suffix
+  to a support name. Use the same producer coverage rules as reference
+  repair to offer alternatives. A candidate still needs a new witness.
+  [External STEP mass](FREEFORM_TO_DELIVERY.md#independent-open-round-measurements)
+  disagrees on this part despite successful 3D meshing. The sharp
+  control has an independent integral. Partitioning the rounded part
+  also introduced warnings, so retain the unsplit measurements.
+
 - The [saddle](FREEFORM_TO_DELIVERY.md#repair-a-split-spatial-round)
   has two successors with identical names and almost equal volumes.
   Check path count before accepting even a valid local pick. Compare

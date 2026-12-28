@@ -4,22 +4,24 @@ import {
   "moonbitlang/core/async/fs",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
+  "moonbitlang/core/math",
 }
 ----
 
 ///|
-fn check_round(
+fn check_boundary(
   manifest : Json,
   path : String,
   expected : Double,
   edges : Int32,
+  faces~ : Int32 = 9,
 ) -> Unit raise {
   guard manifest
     is {
       "objects": [
         {
           "volume_mm3": Number(v, ..),
-          "geometry": { "kind": "brep", "faces": 9, "edges": n, .. },
+          "geometry": { "kind": "brep", "faces": count, "edges": n, .. },
           "topology": {
             "boundary_edges": 0,
             "nonmanifold_edges": 0,
@@ -31,9 +33,10 @@ fn check_round(
       ],
       ..
     } &&
+    count == Json(faces) &&
     n == Json(edges) &&
     (v - expected).abs() < 1.0e-8 else {
-    fail("Open or missing rolling band in " + path)
+    fail("Unexpected solid boundary in " + path)
   }
 }
 
@@ -73,9 +76,11 @@ async fn main {
       ("tower-b", 4),
       ("gordon-crown", 1),
       ("split-rim", 1),
+      ("open-rim", 1),
     ] {
     let base = dir + "/" + name
-    let input = if name == "gordon-crown" || name == "split-rim" {
+    let cut_crown = name == "open-rim"
+    let input = if name == "gordon-crown" || name == "split-rim" || cut_crown {
       "fixtures/kernel/" + name + ".scene.json"
     } else {
       "fixtures/" + name + ".json"
@@ -89,7 +94,11 @@ async fn main {
       base + "/model.scene.json",
       base + "-cold",
     ])
-    let image = if name == "split-rim" { "iso.png" } else { "render.png" }
+    let image = if cut_crown || name == "split-rim" {
+      "iso.png"
+    } else {
+      "render.png"
+    }
     for item in ["model.stl", "model.3mf", "model.glb", image] {
       guard @fs.read_binary(base + "/" + item) ==
         @fs.read_binary(base + "-cold/" + item) else {
@@ -121,8 +130,24 @@ async fn main {
           fail("Crown volume in " + path)
         }
       }
+      if cut_crown {
+        // With X=x-5, Y=y-4 the overlap is [-2,1/4] x [-3,4].
+        // Integrate the dome, then subtract 0.08*(1-X²-Y²) on the
+        // clipped unit disk where the other support lies below it.
+        let dome = 2.25 *
+          7 *
+          (6.0 - 0.015 * 0.875 * 0.5 - 0.04 * (1.1875 + 13.0 / 3))
+        let x = 0.25
+        let pocket = 0.08 /
+          6 *
+          (
+            3.0 * (@math.asin(x) + @math.PI / 2) +
+            x * (5.0 - 2.0 * x * x) * (1.0 - x * x).sqrt()
+          )
+        check_boundary(manifest, path, dome - pocket, 16, faces=7)
+      }
       if name == "split-rim" {
-        check_round(manifest, path, 61.86647000168, 18)
+        check_boundary(manifest, path, 61.86647000168, 18)
       }
     }
     println(name + " passed")
@@ -730,33 +755,40 @@ async fn main {
     fail("Expected a rejected size between two linked assemblies")
   }
   println("linked configurations passed")
-  // Rebuild a spatial rolling band from the sharp intersecting pads
-  // and a separately saved witness. Check exact material after exchange.
-  guard @json.parse(@fs.read_text("fixtures/kernel/rolling.scene.json"))
-    is Object(stock) &&
-    stock.get("objects") is Some([Object(crown)]) &&
-    crown.get("shape") is Some(sharp) else {
-    fail("Missing sharp crown")
+  // Replay the saved picks on both the full loop and the open
+  // intersection after a cut. Compare material and topology on import.
+  for
+    (name, output, radius, volume, faces) in [
+      ("rolling", "fillet", 0.01, 273.5189195204, 9),
+      ("open-rim", "open-fillet", 0.3, 90.829786759134, 8),
+    ] {
+    let base = "fixtures/kernel/" + name
+    guard @json.parse(@fs.read_text(base + ".scene.json")) is Object(stock) &&
+      stock.get("objects") is Some([Object(crown)]) &&
+      crown.get("shape") is Some(sharp) else {
+      fail("Missing stock in " + name)
+    }
+    let pick = @json.parse(@fs.read_text(base + ".pick.json"))
+    crown["shape"] = ["Direct", "round-1", pick, ["Fillet", radius, []], sharp]
+    let rolled = dir + "/" + output
+    @fs.write_text(rolled + ".scene.json", Json::object(stock).stringify())
+    run("moonmold", ["build", rolled + ".scene.json", rolled])
+    run("moonmold-native-cad", [
+      "import-step",
+      rolled + "/model.step",
+      rolled + "-read",
+    ])
+    for folder in [rolled, rolled + "-read"] {
+      check_boundary(
+        @json.parse(@fs.read_text(folder + "/scene-manifest.json")),
+        folder,
+        volume,
+        18,
+        faces~,
+      )
+    }
+    println(name + " intersection passed")
   }
-  let pick = @json.parse(@fs.read_text("fixtures/kernel/rolling.pick.json"))
-  crown["shape"] = ["Direct", "round-1", pick, ["Fillet", 0.01, []], sharp]
-  let rolled = dir + "/fillet"
-  @fs.write_text(rolled + ".scene.json", Json::object(stock).stringify())
-  run("moonmold", ["build", rolled + ".scene.json", rolled])
-  run("moonmold-native-cad", [
-    "import-step",
-    rolled + "/model.step",
-    rolled + "-read",
-  ])
-  for folder in [rolled, rolled + "-read"] {
-    check_round(
-      @json.parse(@fs.read_text(folder + "/scene-manifest.json")),
-      folder,
-      273.5189195204,
-      18,
-    )
-  }
-  println("rolling intersection passed")
   // Preserve a cut through the original band and the outer placement.
   // The same editable scene starts the workbench path repair exercise.
   guard @json.parse(@fs.read_text("fixtures/kernel/split-rim.scene.json"))
@@ -780,7 +812,7 @@ async fn main {
   run("moonmold", ["build", cut + ".scene.json", cut])
   run("moonmold-native-cad", ["import-step", cut + "/model.step", cut + "-read"])
   for folder in [cut, cut + "-read"] {
-    check_round(
+    check_boundary(
       @json.parse(@fs.read_text(folder + "/scene-manifest.json")),
       folder,
       49.921105289345,

@@ -143,10 +143,35 @@ middle of the band after rounding.
    **Remove round** unwraps the last round and preserves its
    underlying stock. Undo also restores a removed round.
 
-The [rolling solver](FREEFORM_TO_DELIVERY.md#roll-a-ball-around-a-spatial-intersection)
-requires a closed intersection between two spline faces. If a cut
-interrupts it, round the complete loop before applying the cut.
-An edit that fails leaves the current scene available.
+The [loop solver](FREEFORM_TO_DELIVERY.md#roll-a-ball-around-a-spatial-intersection)
+follows the complete intersection. If a cut has already interrupted
+it, choose the surviving path below.
+
+### Round an open intersection
+
+Run `moonmold serve 8080 fixtures/kernel/open-rim.scene.json` with
+the packaged executable on your path. The cutter already removed
+the part of the crown beyond x = 5.25 mm.
+
+1. Switch to **Top** and turn off **Poles**. The amber curve starts
+   and stops at two points on the same wall. Check the two names
+   under **Open intersections**. Enter 0.3 mm and choose **Round to
+   end faces**. Both ends of the new band meet the cut plane.
+2. Save the scene. Try a radius of 100 mm. After the refusal, the
+   original 0.3 mm round remains available for editing and export.
+3. On `dome`, set U = 2 and V = 2. Keep weight 1.125 and change Z
+   to 7.65 mm. The old pick has moved. Choose the new path, inspect
+   the preview and apply. Export STEP. **Undo** restores the saved
+   model. **Remove round** keeps the cut and both original surfaces.
+
+When another cut divides a path, compare the positions of each
+candidate. Once the decision is applied, the other chain can still
+be rounded independently. If a complete loop replaces a chain, review
+the new extent even when the path count stays at one.
+
+The [open solver](FREEFORM_TO_DELIVERY.md#round-an-open-chain-to-its-end-faces)
+requires two spline supports and transverse planar ends. At a
+partition it can follow one straight seam between coplanar faces.
 
 ### Repair a split round
 
@@ -362,10 +387,13 @@ moon run scripts/verify_native.mbtx "$run/package/bin" "$run/checks"
 ```
 
 The package includes the three executables and their digests. The verifier
-checks the checkout, compiles both building fixtures, the Gordon crown
-and the saddle, then compares four derived files to a cold rebuild from
-each saved scene. Reopen the four STEP files to check object counts,
-crown volume and saddle topology. The verifier also writes a translated
+checks the checkout, compiles both building fixtures, the Gordon crown,
+the saddle and the cut crown, then compares four derived files to a cold
+rebuild from each saved scene. It reopens the five STEP files to check
+object counts, crown volumes and saddle topology. It then rebuilds the
+closed and open rounds from saved picks. See the separate
+[external measurements](FREEFORM_TO_DELIVERY.md#independent-open-round-measurements)
+for the open round. The verifier also writes a translated
 cut in `cut-rim.scene.json` and checks its STEP copy. The two plans produce
 three and four objects respectively. The workbench tests check a hole edit,
 STEP reopening, rejection without mutation, undo and redo, translation,

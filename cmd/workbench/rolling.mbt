@@ -1,4 +1,22 @@
 ///|
+priv struct Rim {
+  key : @brep.Reference
+  paths : Array[@brep.Curve]
+  closed : Bool
+}
+
+///|
+fn rims(body : @brep.Body, id : String) -> Array[Rim] {
+  let loops = body
+    .rolling_loops(id)
+    .map(p => Rim::{ key: p.0, paths: p.1, closed: true, })
+  let chains = body
+    .rolling_chains(id)
+    .map(p => Rim::{ key: p.0, paths: p.1, closed: false, })
+  loops + chains
+}
+
+///|
 priv struct Rolling {
   name : String
   key : Json
@@ -16,11 +34,12 @@ fn rolling_feature(shape : Json, body : @brep.Body) -> Rolling? {
     return None
   }
   let paths = []
-  for face in body.faces {
+  for i, face in body.faces {
     if face.sources is [label] &&
       label.has_prefix(name + "/round/") &&
-      face.surface is Spline(net) {
-      paths.push(@brep.Curve::Rational(net.transpose().iso(0.5), 0, 1))
+      face.surface is Spline(_) {
+      let path = body.rolling_midline(i) catch { _ => continue }
+      paths.push(path)
     }
   }
   guard !paths.is_empty() else { return None }
@@ -29,15 +48,15 @@ fn rolling_feature(shape : Json, body : @brep.Body) -> Rolling? {
 
 ///|
 fn Item::rounded(p : Item, index : Int32, radius : Double) -> Json raise {
-  guard p.rims.get(index) is Some((key, _)) else {
-    fail("Select a closed intersection")
+  guard p.rims.get(index) is Some(rim) else {
+    fail("Select a spline intersection")
   }
   let text = p.shape.stringify()
   let mut n = 1
   while text.contains("\"round-\{n}\"") {
     n += 1
   }
-  ["Direct", "round-\{n}", Json(key), ["Fillet", radius, []], p.shape]
+  ["Direct", "round-\{n}", Json(rim.key), ["Fillet", radius, []], p.shape]
 }
 
 ///|
@@ -76,6 +95,48 @@ fn project_rim(
 }
 
 ///|
+// A short chain can project to less than one button width. Put its
+// number beside an endpoint in both the editor and the draft.
+fn rim_markers(
+  view : @format.Viewport,
+  paths : Array[@brep.Curve],
+  tint : String,
+  numbered : Bool,
+  cx : Double,
+  cy : Double,
+) -> (String, Double, Double) {
+  guard paths.get(0) is Some(first) && paths.last() is Some(last) else {
+    return ("", cx, cy)
+  }
+  let a = first.at(0)
+  let b = last.at(1)
+  guard a.sub(b).length() > 1.0e-7 else { return ("", cx, cy) }
+  let p = view.project(a)
+  let q = view.project(b)
+  let (start, y) = if p.0 >= q.0 { p } else { q }
+  let (start, y, dx) = if start < 755 {
+    (start, y, 88.0)
+  } else {
+    let (left, h) = if p.0 < q.0 { p } else { q }
+    (left, h, -88.0)
+  }
+  let x = (start + dx).clamp(min=48, max=848)
+  let y1 = y.clamp(min=48, max=624)
+  let svg = StringBuilder()
+  if numbered {
+    svg.write_string(
+      "<path d='M\{start} \{y} L\{x} \{y1}' stroke='#192f40' stroke-width='4'/><path d='M\{start} \{y} L\{x} \{y1}' stroke='\{tint}' stroke-width='2'/>",
+    )
+  }
+  for (px, py) in [p, q] {
+    svg.write_string(
+      "<circle cx='\{px}' cy='\{py}' r='5' fill='\{tint}' stroke='#192f40' stroke-width='2'/>",
+    )
+  }
+  (svg.to_string(), x, y1)
+}
+
+///|
 fn Desk::rim_overlay(d : Desk, p : Item) -> String {
   guard p.rolling is Some(_) || !p.rims.is_empty() else { return "" }
   let view = d.viewport() catch { _ => return "" }
@@ -88,6 +149,8 @@ fn Desk::rim_overlay(d : Desk, p : Item) -> String {
     svg.write_string(
       "<path d='\{data}' stroke='#28323d' stroke-width='6'/><path d='\{data}' stroke='\{tint}' stroke-width='3'/>",
     )
+    let (marks, x, y) = rim_markers(view, paths, tint, label is Some(_), x, y)
+    svg.write_string(marks)
     if label is Some(n) {
       svg.write_string(
         "<circle cx='\{x}' cy='\{y}' r='16' fill='#192f40' stroke='\{tint}' stroke-width='2'/><text x='\{x}' y='\{y}' dy='.35em' text-anchor='middle' fill='white' font-size='16'>\{n}</text>",
@@ -100,7 +163,7 @@ fn Desk::rim_overlay(d : Desk, p : Item) -> String {
   for i, item in p.rims {
     let numbered = p.rims.length() > 1 || p.rolling is Some(_)
     draw(
-      item.1,
+      item.paths,
       if numbered {
         "#e9f4ff"
       } else {

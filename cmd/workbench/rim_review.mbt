@@ -42,7 +42,8 @@ priv struct RimReview {
   cuts : Int32
   previous : Array[@brep.Curve]
   previous_count : Int32
-  candidates : Array[(@brep.Reference, Array[@brep.Curve])]
+  was_closed : Bool
+  candidates : Array[Rim]
   stock : @solid.Mesh
   build : (@brep.Reference?) -> Json
   mut preview : (Int32, Model)?
@@ -69,16 +70,18 @@ fn Desk::review_rim(d : Desk, draft : Json) -> RimReview? raise {
   }
   let key : @brep.Reference = @json.from_json(saved)
   let original = @scene.boundary(original_stock)
-  let previous_count = original
-    .rolling_loops(key.occurrence)
-    .filter(pair => pair.0.owners == key.owners)
-    .length()
+  fn matching(b : @brep.Body) {
+    rims(b, key.occurrence).filter(p => key.same_supports(p.key))
+  }
+  let prior_paths = matching(original)
+  let previous_count = prior_paths.length()
   guard previous_count > 0 else { return None }
   let body = @scene.boundary(stock)
-  let candidates = body
-    .rolling_loops(key.occurrence)
-    .filter(pair => pair.0.owners == key.owners)
-  if candidates.length() == previous_count {
+  let candidates = matching(body)
+  if candidates.length() == previous_count &&
+    candidates.any(c => c.key.owners == key.owners) &&
+    candidates.filter(c => c.closed).length() ==
+    prior_paths.filter(c => c.closed).length() {
     let same = try {
       ignore(body.locate(key.occurrence, key))
       true
@@ -113,13 +116,16 @@ fn Desk::review_rim(d : Desk, draft : Json) -> RimReview? raise {
   let k = original.locate(key.occurrence, key) catch {
     _ => original.rolling_station(key).0
   }
-  let i = original.edges[k].faces[0]
-  let loops = original.faces[i].loops
-  guard loops.search_by(w => w.any(u => u.edge == k)) is Some(j) else {
-    fail("Missing original loop")
+  let edge = original.edges[k].curve
+  guard prior_paths.search_by(p => {
+      p.paths.any(c => c == edge || c == edge.reverse())
+    })
+    is Some(which) else {
+    fail("Missing original path")
   }
-  let previous = loops[j].map(u => original.edges[u.edge].curve)
+  let previous = prior_paths[which].paths
   Some({
+    was_closed: prior_paths[which].closed,
     name: tag,
     frame: step.frame,
     cuts: step.cuts,
@@ -151,10 +157,8 @@ fn Desk::rim_edit(
       } else {
         guard fields.get("rim") is Some(raw) else { fail("Choose a path") }
         let n = @string.parse_int(raw)
-        guard r.candidates.get(n) is Some((key, _)) else {
-          fail("Choose a path")
-        }
-        (n, Some(key))
+        guard r.candidates.get(n) is Some(path) else { fail("Choose a path") }
+        (n, Some(path.key))
       }
       let next = compile_model((r.build)(key))
       r.preview = Some((index, next))
@@ -182,7 +186,7 @@ fn RimReview::view(r : RimReview, index : Int32) -> @format.Viewport raise {
   } else {
     []
   }
-  for curves in [r.previous] + r.candidates.map(c => c.1) {
+  for curves in [r.previous] + r.candidates.map(c => c.paths) {
     for c in curves {
       for j in 0..<=32 {
         fit.push(c.at(j.to_double() / 32))

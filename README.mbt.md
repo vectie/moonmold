@@ -51,6 +51,7 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
 
 6. [Round a spatial intersection](docs/project/NATIVE_WORKBENCH.md#round-a-spatial-intersection).
    Change the radius, move a pole on the supporting surface and export STEP.
+   If a cut comes first, [round the open intersection to its end faces](docs/project/NATIVE_WORKBENCH.md#round-an-open-intersection).
    [Repair a split round](docs/project/NATIVE_WORKBENCH.md#repair-a-split-round)
    by previewing both paths before applying the change.
 
