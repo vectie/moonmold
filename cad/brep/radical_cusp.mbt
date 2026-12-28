@@ -217,7 +217,7 @@ fn RadicalCusp::span(c : RadicalCusp, lo : Double, hi : Double) -> Array[Vec]? {
 }
 
 ///|
-fn cusp_path(
+fn fit_quintics(
   a : Double,
   b : Double,
   fit : (Double, Double) -> Array[Vec]?,
@@ -236,7 +236,7 @@ fn cusp_path(
         return
       }
     }
-    guard depth > 0 else { fail("Cannot bound the cusp trim") }
+    guard depth > 0 else { fail("Cannot bound the fitted trim") }
     let mid = if lo < 0 && hi > 0 { 0.0 } else { (lo + hi) / 2 }
     add(lo, mid, depth - 1)
     add(mid, hi, depth - 1)
@@ -281,7 +281,7 @@ fn RadicalCusp::paths(
       ) /
       g.a.value(u)
     if y > 0 && y < 1 {
-      let path = cusp_path(stops[i - 1], stops[i], (lo, hi) => c.span(lo, hi))
+      let path = fit_quintics(stops[i - 1], stops[i], (lo, hi) => c.span(lo, hi))
       guard lift_trim(gap, path).poles.all(p => p.point.z.abs() < EPS / 8) else {
         fail("Unresolved radical gap")
       }

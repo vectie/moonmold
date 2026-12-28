@@ -28,18 +28,29 @@ pub fn Curve::spans(
     if left >= right {
       continue
     }
-    let row = Array::makei(p + 1, i => {
-      let work = Array::makei(p + 1, j => c.poles[k - p + j])
-      for r in 1..<=p {
-        let t = if r <= p - i { left } else { right }
-        for j = p; j >= r; j = j - 1 {
-          let index = k - p + j
-          let u = (t - knots[index]) / (knots[index + p - r + 1] - knots[index])
-          work[j] = work[j - 1].mix(work[j], u)
+    // At two saturated knots the existing p+1 controls already
+    // form the exact Bezier span. Clipped or continued intervals
+    // and lower knot multiplicities still need the blossom.
+    let row = if knots[k - p + 1] == left &&
+      knots[k] == left &&
+      knots[k + 1] == right &&
+      knots[k + p] == right {
+      c.poles[k - p:k + 1].to_owned()
+    } else {
+      Array::makei(p + 1, i => {
+        let work = Array::makei(p + 1, j => c.poles[k - p + j])
+        for r in 1..<=p {
+          let t = if r <= p - i { left } else { right }
+          for j = p; j >= r; j = j - 1 {
+            let index = k - p + j
+            let u = (t - knots[index]) /
+              (knots[index + p - r + 1] - knots[index])
+            work[j] = work[j - 1].mix(work[j], u)
+          }
         }
-      }
-      work[p]
-    })
+        work[p]
+      })
+    }
     if b > a {
       out.push(((left - a) / (b - a), (right - a) / (b - a), row))
     } else {

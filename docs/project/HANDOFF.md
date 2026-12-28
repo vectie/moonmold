@@ -42,8 +42,19 @@
   twice the upper width gives the wrong section even at unit weights.
   Reversing the skew reflects the region without changing its area.
   A local double point alone says nothing about other roots in the
-  chart. The [third branch](../../fixtures/kernel/third-cut.drawings.json)
-  exercises strict refusal and per-part recovery.
+  chart. The [returning edge](FREEFORM_TO_DELIVERY.md#follow-a-returning-branch)
+  crosses the same vertical line three times. A near-stationary
+  corner can spoil the lower derivative bound for a whole chart.
+  Subdivide the chart before fitting more spans. Preserve the
+  actual tangent at cell boundaries or the inverse trim may gain
+  two nearby extrema. Test refusal on [touching branches](../../fixtures/kernel/touch-cut.drawings.json).
+
+- A drawing with a high-degree rational edge once emitted over
+  60,000 SVG lines for one section. Extract the directed knot
+  spans and bound their chord error on paper. Keep the original
+  curve for hatching, quantities and the profile download. A
+  saturated full span already has its Bezier poles. The endpoint
+  test must include both limits before skipping the blossom.
 
 - A shared projection may reverse one sheet's parameter axes. Orient
   a stationary cut using the signed gap and both original charts.

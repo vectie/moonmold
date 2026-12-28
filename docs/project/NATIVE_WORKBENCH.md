@@ -601,7 +601,15 @@ A2 is 11.889 mm² and B2 is 11.615 mm². Change the source to
 selections widen to 13.906 mm² and 13.574 mm² respectively.
 Download each selection, then undo and compare the original pair.
 
-For a failure case, open the [third branch](../../fixtures/kernel/third-cut.drawings.json).
+On the [third branch](../../fixtures/kernel/third-cut.drawings.json)
+preview 2 mm with **Boundary only**. Check the reentrant outline
+and 28.431 mm² on sheet 2. In the [matching pair](../../fixtures/kernel/third.sheet-pair.json)
+check A2 at 28.649 mm² and B2 at 28.431 mm². Replace the source
+with `third/1.sheet-pair.json` and check 29.282 and 29.042 mm²
+before undo. Changing the rim of a saved selection can require
+an explicit new pick even if two regions still exist.
+
+For a failure case, open [two touching branches](../../fixtures/kernel/touch-cut.drawings.json).
 Keep **Boundary only** and preview 2 mm. The applied plan remains
 available when this cut fails. Choose **Automatic** to see the
 sampled panel or move to 2.1 mm for a regular boundary cut.
@@ -733,6 +741,7 @@ moon run scripts/verify_stationary.mbtx "$run/package/bin" "$run/stationary"
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/singular"
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/quadratic" --quadratic
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/coupled" --coupled
+moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/third" --returning
 "$run/package/bin/moonmold" serve 8080
 ```
 
@@ -758,12 +767,15 @@ nearby cuts independently of the kernel and checks 24 pointed sections.
 
 The [singular seam check](../../scripts/verify_singular.mbtx)
 varies the width and column weights of a cusp while keeping both
-region keys. It reopens 26 selected sheets, compares each flat region with the
+region keys. It reopens each selected sheet, compares each flat region with the
 corresponding solid cut and integrates both physical surface areas.
-It also checks thirteen STEP round trips and two refusals per run.
+Each of the first three runs checks thirteen STEP round trips and two refusals.
 The second run changes the width factor from 1 + gx to 1 + gx².
 The third adds a transverse cubic. Its two arms have different widths
-and surface slopes. All runs check sections and visibility independently. Open
+and surface slopes. The fourth checks six more STEP solids. A third
+root of the cubic now enters the chart. The independent integration
+uses two material intervals between the tip and the turn.
+All runs check sections and visibility independently. Open
 `singular/12.drawings.json` to [move a cut through the weighted roof](FREEFORM_TO_DELIVERY.md#check-the-roof-against-its-floor).
 At 0.5 mm the full rectangle remains. At 0.6 mm two small
 indentations appear on opposite sides. At 2 mm a cusp remains.

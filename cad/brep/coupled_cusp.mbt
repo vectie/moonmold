@@ -360,7 +360,7 @@ fn CoupledCusp::paths(
     let u = c.tip.x + c.direction * t * t
     let side = if t < 0 { 0 } else { 1 }
     if (c.walls[side].value(u) > 0) == c.positive {
-      let path = cusp_path(a, b, (lo, hi) => c.span(lo, hi))
+      let path = fit_quintics(a, b, (lo, hi) => c.span(lo, hi))
       guard lift_trim(gap, path).poles.all(p => p.point.z.abs() < EPS / 8) else {
         fail("Unresolved coupled trim")
       }

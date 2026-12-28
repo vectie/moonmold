@@ -319,13 +319,13 @@ test "a legacy drawing can preview boundary sections independently of its views"
 }
 
 ///|
-test "a cut with a third branch names the sampled part only in automatic mode" {
+test "a cut with tangent branches names the sampled part only in automatic mode" {
   let raw = read_source(
-    @fs.read_file_to_string("fixtures/kernel/third-cut.drawings.json"),
+    @fs.read_file_to_string("fixtures/kernel/touch-cut.drawings.json"),
   )
   let d = Desk::open(raw)
   guard d.book is Some(book) else { fail("Expected a drawing") }
-  let args = "action=preview&number=MM-THIRD&revision=B&position=fixed&detail=keep&nx=0&ny=0&nz=1&offset=2&visibility=mesh&section_method="
+  let args = "action=preview&number=MM-TOUCH&revision=B&position=fixed&detail=keep&nx=0&ny=0&nz=1&offset=2&visibility=mesh&section_method="
   let refused = try {
     revision(d, args + "boundary")
     false
@@ -349,6 +349,11 @@ test "a fourth degree gap at the cusp previews and reopens without sampling" {
 ///|
 test "the coupled cusp previews and reopens without sampling" {
   check_cusp_revision("coupled", "MM-COUPLED", 11.615256030654828)
+}
+
+///|
+test "a returning cusp keeps both material intervals in the section" {
+  check_cusp_revision("third", "MM-THIRD", 28.4311872522324)
 }
 
 ///|

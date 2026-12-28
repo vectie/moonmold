@@ -27,3 +27,27 @@ test "rational restrictions agree on unequal knot intervals in both directions" 
     }
   }
 }
+
+///|
+test "saturated spans reuse exactly the local controls except on a clipped end" {
+  let knots = [0.0, 0, 0, 0.2, 0.2, 0.7, 0.7, 1, 1, 1]
+  let poles = Array::makei(7, i => {
+    let x = i.to_double()
+    @nurbs.Pole::{
+      point: @solid.v(x / 7, x * x / 11, x / 3),
+      weight: 1 + x / 7,
+    }
+  })
+  let c = @nurbs.curve(@nurbs.basis(2, knots), poles)
+  let spans = c.spans(0, 1)
+  assert_eq(spans.length(), 3)
+  let back = c.spans(1, 0)
+  for i, part in spans {
+    assert_true(part.2 == poles[2 * i:2 * i + 3].to_owned())
+    assert_true(back[2 - i].2 == part.2.rev())
+  }
+  let cut = c.spans(0.1, 0.9)
+  assert_true(cut[1].2 == spans[1].2)
+  assert_true(cut[0].2[0].point.sub(c.at(0.1).point).length() < 1.0e-12)
+  assert_true(cut[2].2[2].point.sub(c.at(0.9).point).length() < 1.0e-12)
+}

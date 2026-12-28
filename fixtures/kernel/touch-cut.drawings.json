@@ -1,0 +1,286 @@
+{
+  "schema": "vectie.moonmold.drawing-plan.v6",
+  "number": "MM-TOUCH",
+  "revision": "A",
+  "scene": {
+    "schema": "vectie.moonmold.native-scene.v3",
+    "units": "mm",
+    "coordinate_frame": "z-up-right-handed",
+    "objects": [
+      {
+        "id": "panel",
+        "material": "steel",
+        "rgb": 6535866,
+        "presentation_only": false,
+        "shape": [
+          "Feature",
+          "touch",
+          [
+            "SplinePad",
+            {
+              "u": {
+                "degree": 4,
+                "knots": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  1,
+                  1,
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "v": {
+                "degree": 3,
+                "knots": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  1,
+                  1,
+                  1,
+                  1
+                ]
+              },
+              "net": [
+                [
+                  {
+                    "point": {
+                      "x": 0,
+                      "y": 0,
+                      "z": 1.375
+                    },
+                    "weight": 1
+                  },
+                  {
+                    "point": {
+                      "x": 0,
+                      "y": 2.6666666666666665,
+                      "z": 2.625
+                    },
+                    "weight": 1
+                  },
+                  {
+                    "point": {
+                      "x": 0,
+                      "y": 5.333333333333333,
+                      "z": 2.375
+                    },
+                    "weight": 1
+                  },
+                  {
+                    "point": {
+                      "x": 0,
+                      "y": 8,
+                      "z": 1.625
+                    },
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "point": {
+                      "x": 2.5,
+                      "y": 0,
+                      "z": 1.125
+                    },
+                    "weight": 1
+                  },
+                  {
+                    "point": {
+                      "x": 2.5,
+                      "y": 2.6666666666666665,
+                      "z": 2.041666666666667
+                    },
+                    "weight": 1
+                  },
+                  {
+                    "point": {
+                      "x": 2.5,
+                      "y": 5.333333333333333,
+                      "z": 1.7916666666666667
+                    },
+                    "weight": 1
+                  },
+                  {
+                    "point": {
+                      "x": 2.5,
+                      "y": 8,
+                      "z": 1.375
+                    },
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "point": {
+                      "x": 5,
+                      "y": 0,
+                      "z": 1.7083333333333333
+                    },
+                    "weight": 1
+                  },
+                  {
+                    "point": {
+                      "x": 5,
+                      "y": 2.6666666666666665,
+                      "z": 2.513888888888889
+                    },
+                    "weight": 1
+                  },
+                  {
+                    "point": {
+                      "x": 5,
+                      "y": 5.333333333333333,
+                      "z": 2.263888888888889
+                    },
+                    "weight": 1
+                  },
+                  {
+                    "point": {
+                      "x": 5,
+                      "y": 8,
+                      "z": 1.9583333333333333
+                    },
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "point": {
+                      "x": 7.5,
+                      "y": 0,
+                      "z": 1.125
+                    },
+                    "weight": 1
+                  },
+                  {
+                    "point": {
+                      "x": 7.5,
+                      "y": 2.6666666666666665,
+                      "z": 2.041666666666667
+                    },
+                    "weight": 1
+                  },
+                  {
+                    "point": {
+                      "x": 7.5,
+                      "y": 5.333333333333333,
+                      "z": 1.7916666666666667
+                    },
+                    "weight": 1
+                  },
+                  {
+                    "point": {
+                      "x": 7.5,
+                      "y": 8,
+                      "z": 1.375
+                    },
+                    "weight": 1
+                  }
+                ],
+                [
+                  {
+                    "point": {
+                      "x": 10,
+                      "y": 0,
+                      "z": 1.375
+                    },
+                    "weight": 1
+                  },
+                  {
+                    "point": {
+                      "x": 10,
+                      "y": 2.6666666666666665,
+                      "z": 2.625
+                    },
+                    "weight": 1
+                  },
+                  {
+                    "point": {
+                      "x": 10,
+                      "y": 5.333333333333333,
+                      "z": 2.375
+                    },
+                    "weight": 1
+                  },
+                  {
+                    "point": {
+                      "x": 10,
+                      "y": 8,
+                      "z": 1.625
+                    },
+                    "weight": 1
+                  }
+                ]
+              ]
+            }
+          ]
+        ]
+      },
+      {
+        "id": "rail",
+        "material": "steel",
+        "rgb": 6535866,
+        "presentation_only": false,
+        "shape": [
+          "Move",
+          {
+            "x": -4,
+            "y": 6.131,
+            "z": -2
+          },
+          [
+            "Feature",
+            "rail",
+            [
+              "Box",
+              20,
+              1,
+              1
+            ]
+          ]
+        ]
+      }
+    ],
+    "views": [
+      {
+        "name": "render",
+        "width": 800,
+        "height": 560,
+        "eye": {
+          "x": 1.2,
+          "y": -1.5,
+          "z": 0.9
+        },
+        "up": {
+          "x": 0,
+          "y": 0,
+          "z": 1
+        },
+        "hide": []
+      }
+    ]
+  },
+  "details": [],
+  "section_normal": {
+    "x": 0,
+    "y": 0,
+    "z": 1
+  },
+  "section_offset_mm": 0.5,
+  "section_method": "boundary",
+  "tolerances": [
+    {
+      "object": "rail",
+      "dimension": "X",
+      "lower_mm": -0.15,
+      "upper_mm": 0.15
+    }
+  ],
+  "visibility": "mesh"
+}

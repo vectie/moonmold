@@ -639,10 +639,10 @@ test "a strict shared plane preserves analytic area, holes and empty parts" {
   }
   assert_true((bottom - area).abs() < 1.0e-8)
   guard @json.parse(
-      @fs.read_file_to_string("fixtures/kernel/third-cut.drawings.json"),
+      @fs.read_file_to_string("fixtures/kernel/touch-cut.drawings.json"),
     )
     is { "scene": scene, .. } else {
-    fail("Missing third branch")
+    fail("Missing touching branches")
   }
   plan["scene"] = scene
   plan["section_offset_mm"] = 2
@@ -665,4 +665,34 @@ test "a strict shared plane preserves analytic area, holes and empty parts" {
   assert_true(rejected())
   plan.remove("section_method")
   assert_true(rejected())
+}
+
+///|
+test "paper chords track curved spans even on a short knot interval" {
+  let arc = @nurbs.curve(@nurbs.bezier(2), [
+    { point: v(1, 0, 0), weight: 1, },
+    { point: v(1, 1, 0), weight: 0.5.sqrt(), },
+    { point: v(0, 1, 0), weight: 1, },
+  ])
+  let knots = [0.0, 0, 0, 0.0001, 0.0001, 1, 1, 1]
+  let poles = arc.poles.copy()
+  poles.push({ point: v(-0.5, 1, 0), weight: 1, })
+  poles.push({ point: v(-1, 1, 0), weight: 1, })
+  let net = @nurbs.curve(@nurbs.basis(2, knots), poles)
+  for (a, b) in [(0.0, 1.0), (1.0, 0.0)] {
+    let points = section_chords(net, a, b)
+    assert_true(points.contains(v(0, 1, 0)))
+    assert_true(points.length() > 32 && points.length() < 512)
+    let mut p = net.at(a).point
+    for q in points {
+      if p.x >= 0 && q.x >= 0 {
+        let mid = p.add(q).scale(0.5)
+        assert_true((mid.length() - 1).abs() < 0.0001)
+      }
+      p = q
+    }
+    if p.sub(net.at(b).point).length() > 1.0e-12 {
+      fail("Wrong end")
+    }
+  }
 }

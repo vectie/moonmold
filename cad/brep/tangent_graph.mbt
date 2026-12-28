@@ -180,8 +180,8 @@ fn singular_branches(
       (clip_v_domain(path), positive, odd)
     } else if quadratic_gap(s) is Some(g) && g.cusp() is Some(c) {
       (c.paths(s), g.positive == (c.direction > 0), true)
-    } else if coupled_cusp(s) is Some(c) {
-      (c.paths(s), c.positive == (c.direction > 0), true)
+    } else if coupled_paths(s) is Some((cuts, positive)) {
+      (cuts, positive, true)
     } else {
       continue
     }
