@@ -1,4 +1,10 @@
 ///|
+fn cutter_title(tools : Array[Int32], zh : Bool) -> String {
+  (if zh { "切割工具 " } else { "Cutter " }) +
+  tools.map(i => i.to_string()).join(" / ")
+}
+
+///|
 fn Desk::rim_page(d : Desk, r : RimReview, error : String?) -> String {
   fn l(en : String, zh : String) {
     if d.zh {
@@ -22,6 +28,9 @@ fn Desk::rim_page(d : Desk, r : RimReview, error : String?) -> String {
   }
   let part = d.model.parts[d.selected]
   let n = r.candidates.length()
+  let cutter = !r.tools.is_empty()
+  let result = l("Cut result", "切割结果")
+  let tool = cutter_title(r.tools, d.zh)
   let selected = match r.next {
     Some((i, _)) => Some(i)
     None => r.preview.map(t => t.0)
@@ -67,56 +76,72 @@ fn Desk::rim_page(d : Desk, r : RimReview, error : String?) -> String {
   if (Some(r.view(d.selected)) catch { _ => None }) is Some(view) {
     put(
       "<div class=board><img src='/rim.png?v=\{d.version}' alt='" +
-      l("Proposed edit", "修改预览") +
+      (if r.result {
+        result
+      } else if cutter {
+        tool
+      } else {
+        l("Proposed edit", "修改预览")
+      }) +
       "'>",
     )
-    pick()
-    put("<svg viewBox='0 0 896 672' fill=none aria-hidden=true>")
-    let buttons = StringBuilder()
-    fn outline(paths : Array[@brep.Curve], i : Int32) {
-      let (path, cx, cy) = project_rim(view, paths)
-      let active = selected == Some(i)
-      let dash = if i < 0 { "stroke-dasharray='10 7'" } else { "" }
-      let tint = if i < 0 {
-        "#ffce85"
-      } else if active {
-        "#a3ffdf"
-      } else {
-        "#e9f4ff"
-      }
-      let width = if active { 5 } else { 3 }
-      put(
-        "<g \{dash}><path d='\{path}' stroke='#112d38' stroke-width='\{width+3}'/><path d='\{path}' stroke='\{tint}' stroke-width='\{width}'/></g>",
-      )
-      if i >= 0 {
-        let (marks, cx, cy) = rim_markers(view, paths, tint, true, cx, cy)
-        put(marks)
-        let x = cx * 100 / 896
-        let y = cy * 100 / 672
-        buttons.write_string(
-          "<button class=marker name=rim value='\{i}' aria-pressed='\{active}' aria-label='\{title(i)}' style='left:\{x}%;top:\{y}%'>\{i+1}</button>",
+    if !r.result {
+      pick()
+      put("<svg viewBox='0 0 896 672' fill=none aria-hidden=true>")
+      let buttons = StringBuilder()
+      fn outline(paths : Array[@brep.Curve], i : Int32) {
+        let (path, cx, cy) = project_rim(view, paths)
+        let active = selected == Some(i)
+        let dash = if i < 0 { "stroke-dasharray='10 7'" } else { "" }
+        let tint = if i < 0 {
+          "#ffce85"
+        } else if active {
+          "#a3ffdf"
+        } else {
+          "#e9f4ff"
+        }
+        let width = if active { 5 } else { 3 }
+        put(
+          "<g \{dash}><path d='\{path}' stroke='#112d38' stroke-width='\{width+3}'/><path d='\{path}' stroke='\{tint}' stroke-width='\{width}'/></g>",
         )
+        if i >= 0 {
+          let (marks, cx, cy) = rim_markers(view, paths, tint, true, cx, cy)
+          put(marks)
+          let x = cx * 100 / 896
+          let y = cy * 100 / 672
+          buttons.write_string(
+            "<button class=marker name=rim value='\{i}' aria-pressed='\{active}' aria-label='\{title(i)}' style='left:\{x}%;top:\{y}%'>\{i+1}</button>",
+          )
+        }
       }
+      outline(r.previous, -2)
+      for i, c in r.candidates {
+        outline(c.paths, i)
+      }
+      put("</svg>" + buttons.to_string() + "</form>")
     }
-    outline(r.previous, -2)
-    for i, c in r.candidates {
-      outline(c.paths, i)
-    }
-    put("</svg>" + buttons.to_string() + "</form></div>")
+    put("</div>")
   } else {
     put(l("Preview unavailable", "无法生成预览"))
   }
-  put(
-    "</div><p class=legend><span>" + l("Original path", "原路径") + "</span>",
-  )
-  if n > 0 {
-    put("<span>" + l("Replacement paths", "候选路径") + "</span>")
+  if r.result {
+    put("</div><p class=legend>" + result)
+  } else {
+    put(
+      "</div><p class=legend><span>" +
+      l("Original path", "原路径") +
+      "</span>",
+    )
+    if n > 0 {
+      put("<span>" + l("Replacement paths", "候选路径") + "</span>")
+    }
   }
   put(
     "</p></section><article><h1>" +
     l("Review the round", "检查圆角路径") +
     "</h1><p>" +
     safe(part.id) +
+    (if cutter { " / " + tool } else { "" }) +
     " / " +
     safe(r.name) +
     "<b>R \{r.radius} mm</b></p>",
@@ -170,7 +195,26 @@ fn Desk::rim_page(d : Desk, r : RimReview, error : String?) -> String {
       "</button></form>",
     )
   }
-  if r.cuts > 0 && r.next is None {
+  if cutter {
+    if r.preview is Some(_) {
+      form()
+      put(
+        "<button name=action value=show-cutter aria-pressed='\{!r.result}'>" +
+        tool +
+        "</button><button name=action value=show-result aria-pressed='\{r.result}'>" +
+        result +
+        "</button></form>",
+      )
+    }
+    put(
+      "<p class=hint>" +
+      l(
+        "Path coordinates are local to the cutter. Volumes refer to the finished part.",
+        "路径坐标以切割工具为准。体积为切割后的零件体积。",
+      ) +
+      "</p>",
+    )
+  } else if r.cuts > 0 && r.next is None {
     put(
       "<p class=hint>" +
       l(

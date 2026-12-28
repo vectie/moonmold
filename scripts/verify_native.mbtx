@@ -77,10 +77,12 @@ async fn main {
       ("gordon-crown", 1),
       ("split-rim", 1),
       ("open-rim", 1),
+      ("cutter-pair", 1),
     ] {
     let base = dir + "/" + name
     let cut_crown = name == "open-rim"
-    let input = if name == "gordon-crown" || name == "split-rim" || cut_crown {
+    let iso = cut_crown || name == "split-rim" || name == "cutter-pair"
+    let input = if name == "gordon-crown" || iso {
       "fixtures/kernel/" + name + ".scene.json"
     } else {
       "fixtures/" + name + ".json"
@@ -94,11 +96,7 @@ async fn main {
       base + "/model.scene.json",
       base + "-cold",
     ])
-    let image = if cut_crown || name == "split-rim" {
-      "iso.png"
-    } else {
-      "render.png"
-    }
+    let image = if iso { "iso.png" } else { "render.png" }
     for item in ["model.stl", "model.3mf", "model.glb", image] {
       guard @fs.read_binary(base + "/" + item) ==
         @fs.read_binary(base + "-cold/" + item) else {
@@ -148,6 +146,12 @@ async fn main {
       }
       if name == "split-rim" {
         check_boundary(manifest, path, 61.86647000168, 18)
+      }
+      if name == "cutter-pair" {
+        // Two inverted saddles enter the blank from above.
+        // A 0.5 mm collar of each 4 x 4 tool remains outside.
+        let removed = 2.0 * (61.86647000168 - 4 * 4 * 0.5)
+        check_boundary(manifest, path, 12.0 * 6 * 4.5 - removed, 48, faces=22)
       }
     }
     println(name + " passed")

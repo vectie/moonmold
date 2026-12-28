@@ -202,10 +202,27 @@ right path to see what survives the cut. The outline extends beyond
 the remaining material. Apply it and check the STEP cut plane at
 global X = 16.2 mm. The 13 mm translation is still part of the scene.
 
-Review follows the stock of a cut through placements and successive
-rounds. A round on a cutter still needs a separate source edit.
+Review follows the stock and cutters through placements and successive
+rounds. Each cutter keeps its own path coordinates.
 Unattended replay rejects a lost pick. See the
 [geometry and exchange checks](FREEFORM_TO_DELIVERY.md#repair-a-split-spatial-round).
+
+### Repair a cutter
+
+Open [cutter-pair.scene.json](../../fixtures/kernel/cutter-pair.scene.json).
+Two inverted saddle tools cut the pockets from above.
+
+1. Choose `saddle-b` under **Source surfaces**. Select U = 3, V = 2.
+   Keep X = 2, Y = 2 and weight 1. Change Z to 1.7 mm.
+2. On **Cutter 2**, preview path 2. Use **Cut result** and
+   **Isometric** to inspect both pockets. Switch back to **Cutter 2**
+   to compare the two loops against the original dashed outline.
+   The volumes always measure the finished part.
+3. Apply and check for 216.707833 mm³. Undo restores both pockets.
+   To review both tools in one edit, change both occurrences of
+   `2.633333333333333` to `1.7` in the original source. Choose path 1
+   for the first cutter and path 2 for the second. The final preview
+   includes both edits. See the [material check](FREEFORM_TO_DELIVERY.md#repair-rounds-inside-cutters).
 
 ### Revise two rounds together
 
@@ -416,9 +433,9 @@ moon run scripts/verify_native.mbtx "$run/package/bin" "$run/checks"
 
 The package includes the three executables and their digests. The verifier
 checks the checkout, compiles both building fixtures, the Gordon crown,
-the saddle and the cut crown, then compares four derived files to a cold
-rebuild from each saved scene. It reopens the five STEP files to check
-object counts, crown volumes and saddle topology. It then rebuilds the
+the saddle, the cut crown and the pocket pair, then compares four
+derived files to a cold rebuild from each saved scene. It reopens
+the six STEP files to check counts, volumes and topology. It then rebuilds the
 closed and open rounds from saved picks. When checking a small round
 in another tool, use adaptive volume on the original solid. See the
 [external measurements](FREEFORM_TO_DELIVERY.md#independent-open-round-measurements)

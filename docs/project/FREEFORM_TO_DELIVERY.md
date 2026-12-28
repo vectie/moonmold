@@ -367,7 +367,7 @@ stated geometry and operation.
 | --- | --- |
 | v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle) and recover by editing a guide. | Isolate all self-contacts on folded, overhanging walls. |
-| v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection) or [an open chain](#round-an-open-chain-to-its-end-faces) and [repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Follow rounds inside cutters, resolve nonplanar end faces and apply a radius law along a spatial intersection. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
+| v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection) or [an open chain](#round-an-open-chain-to-its-end-faces) and [repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve nonplanar end faces and apply a radius law along a spatial intersection. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
@@ -761,8 +761,44 @@ See the [workbench steps](NATIVE_WORKBENCH.md#repair-a-split-round).
 
 **Limits.** The walkthrough exercises two successive operations on
 one stock chain. It does not establish simultaneous blending where
-strips collide, review inside a cutting tool, or recovery across a
-renamed operation. New explicit picks in a source edit are validated
+strips collide or recovery across a renamed operation.
+
+### Repair rounds inside cutters
+
+1. **Find each operand.** The [pair of pockets](../../fixtures/kernel/cutter-pair.scene.json)
+   has two inverted saddle tools in a translated blank. Walk the stock
+   and each cutter before visiting the downstream round. Retain a
+   replacement function for the specific tool slot. Match operations
+   by producer name and saved pick. Tool numbers only orient the user.
+2. **Keep frames distinct.** In the [workbench](NATIVE_WORKBENCH.md#repair-a-cutter)
+   edit the second saddle's centre pole. The local point (2, 2, 1.7)
+   maps to (21, 10, 5.3) mm. Show the path on the local tool. Show
+   the rebuilt part in its world placement without the cutter overlay.
+   Never preview the next cutter as though it were the previous result.
+   Only offer the finished part after all choices compile.
+3. **Account for removed material.** The blank measures 12 × 6 × 4.5 mm.
+   Each 4 × 4 tool has a 0.5 mm collar outside the entry face. Subtract
+   the two standalone tool volumes less 8 mm³ each from 324 mm³. For
+   the right-hand choice the tools measure 61.866470001683 and
+   61.425697307849 mm³. The [test](../../cmd/workbench/cutter_wbtest.mbt)
+   checks this calculation within 10⁻⁸ mm³ and compares the untouched
+   first tool with its original source.
+4. **Replay both choices.** Lower both poles in one draft. Select the
+   left loop on the first cutter and the right loop on the second.
+   Verify the complete part before applying. Test backtracking by
+   removing the first round instead. One undo restores both tools.
+
+| Packaged STEP readback | Faces | Edges | Volume, mm³ |
+| --- | ---: | ---: | ---: |
+| Original pair | 22 | 48 | 216.267059997 |
+| Second tool revised | 23 | 50 | 216.707832690 |
+| Both tools revised | 24 | 52 | 217.148605385 |
+
+All three gave one valid solid in Open CASCADE 7.9.3 with no reported
+short edges or self-interference. Scene and STEP downloads during
+preview and after undo matched the original bytes. These cases cover
+two disjoint cutters. They do not establish recovery when cuts meet
+or remove the rounded strip from the result. New explicit picks in a source edit are validated
 by the normal scene compiler.
 
 ### Review every configuration

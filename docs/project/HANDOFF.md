@@ -32,6 +32,13 @@
 
 ## Exact geometry
 
+- During [cutter repair](FREEFORM_TO_DELIVERY.md#repair-rounds-inside-cutters)
+  the next step may belong to a different cutter. Preview the current
+  operand in its local coordinates until the entire cut compiles.
+  Overlaying the local paths on a world-space blank places them on
+  the wrong pocket. On the inverted saddle pair, each cutter extends
+  0.5 mm above the entry face. Exclude that collar from removed volume.
+
 - For [dependent rounds](FREEFORM_TO_DELIVERY.md#replay-dependent-rounds)
   replay the stock in construction order. A second round may have
   one path both before and after two loops merge. Its saved point

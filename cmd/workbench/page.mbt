@@ -228,6 +228,11 @@ fn Desk::page(d : Desk, error : String?) -> String {
     } else {
       l("Rounded intersection", "交线圆角")
     }
+    let title = if f.step.tools.is_empty() {
+      title
+    } else {
+      cutter_title(f.step.tools, d.zh) + " · " + title
+    }
     put("<h2 id='round-\{i}'>" + title + "</h2>")
     put(
       "<form method=post action=/edit aria-labelledby='round-\{i}'><input type=hidden name=version value='\{d.version}'>",

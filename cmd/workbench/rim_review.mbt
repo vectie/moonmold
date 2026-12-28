@@ -1,6 +1,6 @@
 ///|
-// Follow the stock operand, never a cutter. Keep the local frame
-// and exact surrounding operations for each independently named round.
+// Keep the placement and surrounding operations on both sides of
+// a cut. Tool numbers explain the location in this revision only.
 priv struct RimStep {
   name : String
   key : Json
@@ -8,17 +8,22 @@ priv struct RimStep {
   stock : Json
   frame : @solid.Frame
   cuts : Int32
+  tools : Array[Int32]
   wrap : (Json) -> Json
 }
 
 ///|
-fn RimStep::replace(step : RimStep, key : Json?, radius : Double) -> Json {
-  let revised : Json = match key {
+fn RimStep::operand(step : RimStep, key : Json?, radius : Double) -> Json {
+  match key {
     Some(pick) =>
       ["Direct", step.name, pick, ["Fillet", radius, []], step.stock]
     None => step.stock
   }
-  (step.wrap)(revised)
+}
+
+///|
+fn RimStep::replace(step : RimStep, key : Json?, radius : Double) -> Json {
+  (step.wrap)(step.operand(key, radius))
 }
 
 ///|
@@ -28,24 +33,52 @@ fn rim_steps(shape : Json) -> Array[RimStep] raise {
     node : Json,
     frame : @solid.Frame,
     cuts : Int32,
+    branch : Array[Int32],
     wrap : (Json) -> Json,
   ) -> Unit raise {
     guard node is Array(args) else { return }
     if placed_child(node, frame) is Some((i, next)) {
-      return walk(args[i], next, cuts, wrapped(wrap, args, i))
+      return walk(args[i], next, cuts, branch, wrapped(wrap, args, i))
     }
     match node {
-      ["Feature", _, _] => walk(args[2], frame, cuts, wrapped(wrap, args, 2))
-      ["Cut", _, Array(tools)] =>
-        walk(args[1], frame, cuts + tools.length(), wrapped(wrap, args, 1))
+      ["Feature", _, _] =>
+        walk(args[2], frame, cuts, branch, wrapped(wrap, args, 2))
+      ["Cut", _, Array(tools)] => {
+        walk(
+          args[1],
+          frame,
+          cuts + tools.length(),
+          branch,
+          wrapped(wrap, args, 1),
+        )
+        let replace_tools = wrapped(wrap, args, 2)
+        for i, tool in tools {
+          walk(
+            tool,
+            frame,
+            0,
+            branch + [i + 1],
+            wrapped(replace_tools, tools, i),
+          )
+        }
+      }
       ["Direct", String(name), key, ["Fillet", Number(radius, ..), []], stock] => {
-        walk(stock, frame, cuts, wrapped(wrap, args, 4))
-        steps.push(RimStep::{ name, key, radius, stock, frame, cuts, wrap, })
+        walk(stock, frame, cuts, branch, wrapped(wrap, args, 4))
+        steps.push(RimStep::{
+          name,
+          key,
+          radius,
+          stock,
+          frame,
+          cuts,
+          tools: branch,
+          wrap,
+        })
       }
       _ => ()
     }
   }
-  walk(shape, @solid.identity(), 0, x => x)
+  walk(shape, @solid.identity(), 0, [], x => x)
   steps
 }
 
@@ -57,12 +90,15 @@ priv struct RimReview {
   radius : Double
   frame : @solid.Frame
   cuts : Int32
+  tools : Array[Int32]
+  mut result : Bool
+  mut detail : @solid.Mesh?
   previous : Array[@brep.Curve]
   previous_count : Int32
   was_closed : Bool
   candidates : Array[Rim]
   stock : @solid.Mesh
-  build : (@brep.Reference?) -> Json
+  build : (@brep.Reference?) -> (Json, Json)
   index : Int32
   back : RimReview?
   mut next : (Int32, RimReview)?
@@ -95,14 +131,15 @@ fn Desk::review_rim(
       before[j].stock != step.stock else {
       continue
     }
-    fn build(choice : @brep.Reference?) -> Json {
+    fn build(choice : @brep.Reference?) -> (Json, Json) {
       let replacement = item.copy()
-      replacement["shape"] = step.replace(choice.map(p => Json(p)), step.radius)
+      let operand = step.operand(choice.map(p => Json(p)), step.radius)
+      replacement["shape"] = (step.wrap)(operand)
       let objects = rows.copy()
       objects[index] = Json::object(replacement)
       let doc = root.copy()
       doc["objects"] = Json::array(objects)
-      Json::object(doc)
+      (Json::object(doc), operand)
     }
     if review_step(before[j], step, i, build, continuing) is Some(r) {
       return Some(r)
@@ -116,7 +153,7 @@ fn review_step(
   prior : RimStep,
   step : RimStep,
   index : Int32,
-  build : (@brep.Reference?) -> Json,
+  build : (@brep.Reference?) -> (Json, Json),
   continuing : Bool,
 ) -> RimReview? raise {
   let key : @brep.Reference = @json.from_json(step.key)
@@ -131,7 +168,7 @@ fn review_step(
   let candidates = matching(body)
   // A merged loop can retain the second witness and still extend
   // beyond the old path. After a repair, show every later round on
-  // the changed stock, even when picks used different local names.
+  // the changed stock, even when picks used different occurrence names.
   if !continuing &&
     candidates.length() == previous_count &&
     candidates.any(c => c.key.owners == key.owners) &&
@@ -173,6 +210,9 @@ fn review_step(
     next: None,
     frame: step.frame,
     cuts: step.cuts,
+    tools: step.tools,
+    result: false,
+    detail: None,
     radius: step.radius,
     previous,
     previous_count,
@@ -195,6 +235,12 @@ fn Desk::rim_edit(
     "cancel" => d.pending = None
     "language" => d.zh = !d.zh
     "top" | "iso" | "front" | "right" => r.angle = action
+    "show-cutter" | "show-result" => {
+      guard !r.tools.is_empty() && r.preview is Some(_) else {
+        fail("Preview the complete cut first")
+      }
+      r.result = action == "show-result"
+    }
     "preview-rim" | "preview-sharp" => {
       let (index, key) = if action == "preview-sharp" {
         (-1, None)
@@ -204,11 +250,25 @@ fn Desk::rim_edit(
         guard r.candidates.get(n) is Some(path) else { fail("Choose a path") }
         (n, Some(path.key))
       }
-      let draft = (r.build)(key)
+      let (draft, operand) = (r.build)(key)
       // Removing a round shifts the next step into this slot. Only
       // expose a committable model after all descendants have replayed.
       let start = if key is None { r.index } else { r.index + 1 }
-      if d.review_rim(draft, start~, continuing=true) is Some(next) {
+      let later = d.review_rim(draft, start~, continuing=true)
+      // A sibling cutter lives in an independent operand. Its stock
+      // cannot stand in for this operation's intermediate preview.
+      let detail = if !r.tools.is_empty() ||
+        (later is Some(other) && !other.tools.is_empty()) {
+        if key is None {
+          Some(r.stock)
+        } else {
+          Some(@scene.boundary(operand).mesh(density=48))
+        }
+      } else {
+        None
+      }
+      if later is Some(next) {
+        r.result = false
         r.next = Some((index, next))
         r.preview = None
       } else {
@@ -216,6 +276,7 @@ fn Desk::rim_edit(
         r.preview = Some((index, model))
         r.next = None
       }
+      r.detail = detail
     }
     "next-rim" => {
       guard r.next is Some((_, next)) else { fail("Preview a path first") }
@@ -238,7 +299,12 @@ fn Desk::rim_edit(
 ///|
 fn RimReview::view(r : RimReview, index : Int32) -> @format.Viewport raise {
   let (eye, up) = camera_at(r.angle)
+  if r.result && r.preview is Some((_, model)) {
+    let part = model.parts[index]
+    return @format.viewport([(part.mesh, part.color)], 896, 672, eye, up)
+  }
   let mesh = match (r.next, r.preview) {
+    _ if r.detail is Some(mesh) => mesh
     (Some((_, next)), _) =>
       next.stock.transform(r.frame.inverse().then(next.frame))
     (_, Some((_, model))) =>
