@@ -79,7 +79,8 @@ test "size revisions keep both live guide links and the previous sheets until ac
   assert_true(
     before
     is {
-      "schema": "vectie.moonmold.drawing-plan.v5",
+      "schema": "vectie.moonmold.drawing-plan.v6",
+      "section_method": "auto",
       "visibility": "auto",
       "scene": { "links": [_, _], .. },
       ..
@@ -132,7 +133,8 @@ test "a custom section follows linked sizes and can return to the original Y pla
   assert_true(
     proof.source
     is {
-      "schema": "vectie.moonmold.drawing-plan.v5",
+      "schema": "vectie.moonmold.drawing-plan.v6",
+      "section_method": "auto",
       "visibility": "auto",
       "section_normal": { "x": 1, "y": 0, "z": 1, .. },
       "scene": { "links": [_, _], .. },
@@ -268,7 +270,7 @@ test "a linked handle resolves every boundary view before switching to mesh and 
   }
   assert_eq(views.length(), 10)
   assert_eq(book.current.source, original)
-  revision(d, args + "mesh")
+  revision(d, args + "mesh&section_method=mesh")
   assert_true(
     book.view().source
     is {
@@ -280,4 +282,47 @@ test "a linked handle resolves every boundary view before switching to mesh and 
   revision(d, "action=apply")
   revision(d, "action=undo")
   assert_eq(book.current.source, original)
+}
+
+///|
+test "a legacy drawing can preview boundary sections independently of its views" {
+  let raw = read_source(
+    @fs.read_file_to_string("fixtures/kernel/boundary.drawings.json"),
+  )
+  let d = Desk::open(raw)
+  guard d.book is Some(book) else { fail("Expected a drawing") }
+  let args = "action=preview&number=MM-SIGHT&revision=B&position=fixed&detail=keep&nx=0&ny=0&nz=1&visibility=mesh"
+  assert_true(d.page(None).contains("Sampled sections"))
+  revision(d, args + "&offset=1&section_method=boundary")
+  assert_eq(book.current.source, raw)
+  assert_true(
+    book.view().source
+    is {
+      "schema": "vectie.moonmold.drawing-plan.v6",
+      "visibility": "mesh",
+      "section_method": "boundary",
+      ..
+    },
+  )
+  let page = d.page(None)
+  assert_true(
+    page.contains("Boundary sections 2/2") && page.contains("Section area"),
+  )
+  revision(d, "action=apply")
+  let accepted = book.current.source
+  let refused = try {
+    revision(d, args + "&offset=0&section_method=boundary")
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(refused && book.draft is None)
+  revision(d, args + "&offset=0&section_method=auto")
+  assert_true(d.page(None).contains("Sampled sections · panel"))
+  revision(d, "action=language")
+  assert_true(d.page(None).contains("采样剖面 · panel"))
+  revision(d, "action=discard")
+  assert_eq(book.current.source, accepted)
+  revision(d, "action=undo")
+  assert_eq(book.current.source, raw)
 }

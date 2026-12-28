@@ -1,0 +1,176 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+}
+----
+
+///|
+// Independently integrate the drilled crown on z = d + a*x + b*y.
+// At fixed x the weighted roof is quadratic in y. Intersect its
+// material interval with z >= 0 and subtract both bore chords.
+fn area(d : Double, a : Double, b : Double, n : Int32) -> Double {
+  let dx = 10.0 / n.to_double()
+  let mut total = 0.0
+  for i in 0..<n {
+    let x = dx * (i.to_double() + 0.5)
+    let m = 6.0 + 0.8 * x
+    let u = 2.0 * x / (m + (m * m + 4 * x * (4 - 0.8 * x)).sqrt())
+    let s = u * (1 - u)
+    let k = 36.0 * s / (64 * (1 - 0.8 * s))
+    let l = 8.0 * k - b
+    let h = d + a * x
+    let disc = l * l + 4 * k * (2 - h)
+    if disc <= 0 {
+      continue
+    }
+    let mut lo = ((l - disc.sqrt()) / (2.0 * k)).max(0)
+    let mut hi = ((l + disc.sqrt()) / (2.0 * k)).min(8)
+    if b > 0 {
+      lo = lo.max(-h / b)
+    } else if b < 0 {
+      hi = hi.min(-h / b)
+    } else if h < 0 {
+      continue
+    }
+    if hi <= lo {
+      continue
+    }
+    let mut width = hi - lo
+    for (y, r) in [(4.0, 1.0), (6.844444444444445, 0.5)] {
+      let half = (r * r - (x - 5) * (x - 5)).max(0).sqrt()
+      width -= (hi.min(y + half) - lo.max(y - half)).max(0)
+    }
+    total += width
+  }
+  total * dx * (1.0 + a * a + b * b).sqrt()
+}
+
+///|
+// At z=1 the full 10 by 8 rectangle sets the shared scale to
+// 150/8. Test the actual paper segments against both circular holes.
+// SVG coordinates are rounded to 0.001 mm.
+fn check_hatch(svg : String) -> Unit raise {
+  let ends = [0, 0]
+  let mut strokes = 0
+  for line in svg.split("\n") {
+    let row = line.to_owned()
+    if !row.contains("stroke='#617783'") {
+      continue
+    }
+    let parts = row.split("'").to_array()
+    let coords = parts[1]
+      .to_owned()
+      .replace_all(old="M", new="")
+      .replace_all(old="L", new="")
+    guard coords.split(" ").to_array().map(t => @string.parse_double(t))
+      is [x, y, u, v] else {
+      fail("Missing hatch endpoints")
+    }
+    let dx = u - x
+    let dy = v - y
+    for
+      i, (cy, r) in [
+        (145.0, 18.75),
+        (145.0 - 18.75 * (6.844444444444445 - 4), 9.375),
+      ] {
+      fn gap(p : Double, q : Double) {
+        ((p - 142) * (p - 142) + (q - cy) * (q - cy)).sqrt() - r
+      }
+      let t = (((142.0 - x) * dx + (cy - y) * dy) / (dx * dx + dy * dy)).clamp(
+        min=0,
+        max=1,
+      )
+      guard gap(x + t * dx, y + t * dy) >= -0.00071 else {
+        fail("Hatch inside bore")
+      }
+      if gap(x, y).abs() < 0.00071 {
+        ends[i] += 1
+      }
+      if gap(u, v).abs() < 0.00071 {
+        ends[i] += 1
+      }
+    }
+    strokes += 1
+  }
+  guard ends[0] > 0 && ends[1] > 0 else { fail("No hatch stops on bore") }
+  let report : Json = { "hatch_strokes": strokes, "ends_on_bores": ends }
+  println(report.stringify())
+}
+
+///|
+async fn main {
+  guard @env.args() is [_, bin, dir] && !@fs.exists(dir) else {
+    fail("Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY")
+  }
+  let plan = @json.parse(@fs.read_text("fixtures/kernel/section.drawings.json"))
+  guard plan is Object(fields) else { fail("Expected the drilled crown plan") }
+  @fs.mkdir(dir)
+  for
+    i, (d, a, b) in [
+      (2.5, 0.0, 0.0),
+      (1, 0, 0),
+      (3, 0, 0),
+      (3.4, 0, 0),
+      (4, 0, 0),
+      (4.7, 0, 0),
+      (5, 0, 0),
+      (1.07, 0.09, 0.12),
+      (3.75, -0.17, 0.13),
+      (11.4, -1, -1),
+    ] {
+    let path = dir + "/" + i.to_string()
+    fields["section_normal"] = { "x": -a, "y": -b, "z": 1 }
+    fields["section_offset_mm"] = Json(d / (1.0 + a * a + b * b).sqrt())
+    @fs.write_text(path + ".json", plan.stringify())
+    ignore(
+      @process.run(bin + "/moonmold-native-cad", [
+        "drawings",
+        path + ".json",
+        path,
+      ]),
+    )
+    guard @json.parse(@fs.read_text(path + "/drawings.json"))
+      is {
+        "schema": "vectie.moonmold.drawings.v5",
+        "construction_release": false,
+        "sections": { "policy": "boundary", "sampled_parts": 0, .. },
+        "parts": [
+          {
+            "section": {
+              "method": "boundary",
+              "loops": Array(loops),
+              "area_mm2": Number(measured, ..),
+              ..
+            },
+            ..
+          },
+        ],
+        ..
+      } else {
+      fail("Missing section result at " + path)
+    }
+    if d == 1 && a == 0 && b == 0 {
+      check_hatch(@fs.read_text(path + "/sheet-2.svg"))
+    }
+    let reference = area(d, a, b, 1048576)
+    let coarse = area(d, a, b, 262144)
+    let result : Json = {
+      "plane": [d, a, b],
+      "loops": loops.length(),
+      "section_mm2": measured,
+      "integral_mm2": reference,
+      "difference_mm2": (reference - measured).abs(),
+      "refinement_mm2": (reference - coarse).abs(),
+    }
+    println(result.stringify())
+    guard (reference - coarse).abs() < 2.0e-5 &&
+      (reference - measured).abs() < 2.0e-6 &&
+      loops.is_empty() == (reference == 0.0) else {
+      fail("Unexpected section at " + path)
+    }
+  }
+}

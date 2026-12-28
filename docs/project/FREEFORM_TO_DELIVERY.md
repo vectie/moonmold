@@ -371,7 +371,7 @@ stated geometry and operation.
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
-| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces) and [clip a fold at an opening](#clip-a-fold-at-an-opening). | Resolve singular branches and extended contact between contours and trim wires. Check near-coincident silhouettes independently. Full geometric tolerancing remains open. |
+| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening) and [section a trimmed solid](#section-a-trimmed-solid). | Resolve coincident cutting faces, singular branches and extended contact between contours and trim wires. Check near-coincident silhouettes independently. Full geometric tolerancing remains open. |
 
 ## Priorities after the v37 pass
 
@@ -5423,8 +5423,74 @@ parsed, qpdf checked 24 PDFs and ezdxf found no errors on 48 DXFs.
 These measurements cover regular folds and isolated contacts.
 Singular branches, long nearly coincident curves and unresolved
 subdivisions can still require a fallback in automatic mode.
-Strict mode refuses an unresolved view. The section and its hatch
-still use samples. No drawing grants construction release.
+Strict mode refuses an unresolved view. The v5 plan uses the display
+mesh for sections. No drawing grants construction release.
+
+### Section a trimmed solid
+
+Use the [two-hole crown](../../fixtures/kernel/section.drawings.json)
+in the [native workbench](NATIVE_WORKBENCH.md#inspect-a-section-through-a-freeform-part).
+Move the horizontal cut from 2.5 to 3 mm. A correct result changes
+the topology of the section. The vent opens onto the outside while
+the centre hole stays enclosed.
+
+1. **Recover the section.** The [kernel](../../cad/brep/plane_section.mbt)
+   intersects the plane with each engineering edge once and shares
+   the event between incident faces. Clip surface intersections by
+   the retained face domains. Search for interior loops even when no
+   edge crosses the plane. A plane surrounding the entire solid
+   supplies a bounded second domain without introducing extra cuts.
+2. **Measure material.** Orient curves along the cutting normal
+   crossed with the outward face normal. Join them into closed
+   loops. Integrate half the normal component of (p − origin) × dp
+   on each curve. Use the line and ellipse formulas directly and
+   integrate fitted cubics span by span. Inner loops subtract area.
+   The [tests](../../cad/brep/plane_section_wbtest.mbt) include a
+   reversed normal, an oblique ellipse, sphere sections, a bore
+   that splits the material and an interior freeform loop.
+3. **Draw and hatch.** Intersect each hatch axis with monotone
+   intervals of the spatial curves. Count each shared vertex once
+   by half-open parity. Hatch each occurrence independently with
+   alternating directions in a common assembly frame. Only the
+   [paper outlines](../../cad/scene/boundary_sections.mbt) use chords.
+4. **Preserve the evidence.** Drawing plan v6 requires
+   `section_method` of `auto` or `boundary`, independent of
+   `visibility` of `auto`, `boundary` or `mesh`. In drawing report
+   v5, `sections.sampled_parts` counts fallbacks. Each resolved
+   `parts[].section` stores model-space loops, signed area per loop,
+   the face index and source labels on each edge and total
+   `area_mm2`. A resolved miss has zero area and no loops. A fallback
+   records the reason and omits boundary measurements. A required
+   section that fails leaves the previous applied set available.
+   Choosing mesh sections preserves the earlier plan formats.
+
+| Horizontal cut in mm | Closed loops | Material area in mm² |
+| ---: | ---: | ---: |
+| 1 | 3 | 76.073009 |
+| 2.5 | 3 | 58.266172 |
+| 3 | 2 | 43.643945 |
+| 4.7 | 2 | 0.165502 |
+| 5 | 0 | 0 |
+
+The [independent check](../../scripts/verify_sections.mbtx) inverts
+the rational X coordinate. At each X, solve the quadratic in Y for
+the roof above the plane, clip against the base and remove both bore
+chords. Integrate these widths with the tilt factor for the plane.
+Over seven horizontal and three inclined cuts, the largest difference
+from 1,048,576 midpoint samples was under 4.7 × 10⁻⁸ mm². This is
+a comparison at those positions. It gives no global error bound.
+At Z = 1 mm, the assembly SVG contained 139 hatch strokes. Of their
+endpoints, 34 landed on the larger hole and 18 on the smaller one.
+No stroke entered either hole beyond the SVG rounding allowance.
+
+Both workbench revisions replayed byte for byte from the downloaded
+plans. Six previous plans (boundary, ring, port, fold, oblique and
+limits) reproduced their earlier packages unchanged. On a separate
+run, all 17 part cuts across 13 plans resolved from the boundary.
+Those counts measure coverage. A cut coincident with a planar face,
+a tangential contact or an ambiguous branch can still require moving
+the plane or using the sampled fallback. A fitted intersection
+remains a numerical curve. Every drawing remains a review copy.
 
 ### First contact inside a hollow handle
 

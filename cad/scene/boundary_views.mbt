@@ -65,14 +65,21 @@ fn DrawingProjection::lines(
   displays : Array[@brep.Display],
   project : (Vec) -> Vec,
 ) -> Array[ViewLine] raise {
-  if job.mode == "mesh" {
-    return visible_lines(displays, project)
-  }
   let eye = v(
     project(v(1, 0, 0)).z,
     project(v(0, 1, 0)).z,
     project(v(0, 0, 1)).z,
   )
+  if job.mode == "mesh" {
+    job.sampled += 1
+    job.views.push({
+      "view": view,
+      "objects": ids,
+      "toward": eye,
+      "method": "display",
+    })
+    return visible_lines(displays, project)
+  }
   let spans = @brep.visibility(bodies, eye) catch {
     err => {
       if job.mode == "boundary" {

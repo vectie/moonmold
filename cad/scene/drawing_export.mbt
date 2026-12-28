@@ -97,7 +97,8 @@ pub fn drawing_review(raw : Json) -> DrawingReview raise {
     is {
       "schema": "vectie.moonmold.drawing-plan.v3"
       | "vectie.moonmold.drawing-plan.v4"
-      | "vectie.moonmold.drawing-plan.v5",
+      | "vectie.moonmold.drawing-plan.v5"
+      | "vectie.moonmold.drawing-plan.v6",
       "section_normal": vector,
       "scene": scene,
       ..
@@ -108,9 +109,25 @@ pub fn drawing_review(raw : Json) -> DrawingReview raise {
     let normal = section_normal(direction)
     let values = fields.copy()
     values.remove("section_normal")
-    let mode = if raw is { "schema": "vectie.moonmold.drawing-plan.v5", .. } {
+    let section_method = if raw
+      is { "schema": "vectie.moonmold.drawing-plan.v6", .. } {
+      guard values.get("section_method") is Some(String(policy)) &&
+        (policy == "boundary" || policy == "auto") else {
+        fail("Invalid section method")
+      }
+      values.remove("section_method")
+      policy
+    } else {
+      "mesh"
+    }
+    let mode = if section_method != "mesh" ||
+      raw is { "schema": "vectie.moonmold.drawing-plan.v5", .. } {
       guard values.get("visibility") is Some(String(value)) &&
-        (value == "boundary" || value == "auto") else {
+        (
+          value == "boundary" ||
+          value == "auto" ||
+          (section_method != "mesh" && value == "mesh")
+        ) else {
         fail("Invalid drawing visibility")
       }
       values.remove("visibility")
@@ -119,6 +136,7 @@ pub fn drawing_review(raw : Json) -> DrawingReview raise {
       "mesh"
     }
     let advanced = mode != "mesh" ||
+      section_method != "mesh" ||
       raw is { "schema": "vectie.moonmold.drawing-plan.v4", .. }
     let limits = if advanced {
       guard values.get("tolerances") is Some(entries) else {
@@ -154,9 +172,10 @@ pub fn drawing_review(raw : Json) -> DrawingReview raise {
       limits,
       advanced,
       mode,
+      section_method,
     )
   } else {
-    read_drawing_plan(raw).review(raw, None, None, [], false, "mesh")
+    read_drawing_plan(raw).review(raw, None, None, [], false, "mesh", "mesh")
   }
 }
 
@@ -190,6 +209,7 @@ fn DrawingPlan::review(
   limits : Array[DrawingTolerance],
   advanced : Bool,
   mode : String,
+  section_method : String,
 ) -> DrawingReview raise {
   guard plan.schema == "vectie.moonmold.drawing-plan.v1" &&
     valid_id(plan.number) &&
@@ -270,7 +290,9 @@ fn DrawingPlan::review(
     let (lo, hi) = b.bounds()
     drawing_section(lo, hi, plan.section_fraction, direction, offset?)
   })
-  let paths = displays.mapi((i, display) => cut_view(display.mesh, cuts[i]))
+  let paths = displays.mapi((i, display) => {
+    cuts[i].path(objects[i], bodies[i], display, section_method)
+  })
   let assembly = if offset is Some(_) {
     Some(plan.assembly_sections(objects, cuts[0], paths, sheets))
   } else {
@@ -301,13 +323,7 @@ fn DrawingPlan::review(
       "limits_mm": Json([lo, hi]),
     }
     if cut.auxiliary {
-      row["section"] = {
-        "normal": cut.normal,
-        "offset_mm": cut.offset,
-        "right": cut.right,
-        "up": cut.up,
-        "intersects": !paths[i].is_empty(),
-      }
+      row["section"] = paths[i].record()
     } else {
       row["section_y_mm"] = Json(cut.offset)
     }
@@ -331,7 +347,9 @@ fn DrawingPlan::review(
     ({ "page": i + 1, "svg": id + ".svg", "dxf": id + ".dxf" } : Json)
   })
   let report : Json = {
-    "schema": if mode != "mesh" {
+    "schema": if section_method != "mesh" {
+      "vectie.moonmold.drawings.v5"
+    } else if mode != "mesh" {
       "vectie.moonmold.drawings.v4"
     } else if advanced {
       "vectie.moonmold.drawings.v3"
@@ -358,12 +376,19 @@ fn DrawingPlan::review(
     "dimension_source": "analytic-body",
     "construction_release": false,
   }
-  if mode != "mesh" && report is Object(entries) {
+  if (mode != "mesh" || section_method != "mesh") && report is Object(entries) {
     if joint {
       entries["orthographic_page"] = Json(ortho_page)
     }
     entries["projection"] = "per-view"
-    entries["sections"] = "derived-mesh"
+    if section_method == "mesh" {
+      entries["sections"] = "derived-mesh"
+    } else {
+      entries["sections"] = {
+        "policy": section_method,
+        "sampled_parts": paths.filter(path => path.loops is None).length(),
+      }
+    }
     entries["visibility"] = {
       "policy": mode,
       "sampled_views": job.sampled,

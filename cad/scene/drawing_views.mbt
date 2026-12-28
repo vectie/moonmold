@@ -118,11 +118,11 @@ fn cut_view(mesh : @solid.Mesh, cut : DrawingSection) -> Array[(Vec, Vec)] {
 fn Viewport::hatch(
   f : Viewport,
   s : Sheet,
-  sections : Array[(Vec, Vec)],
+  path : SectionPath,
   reverse~ : Bool = false,
   radius~ : Int32 = 44,
 ) -> Unit raise {
-  let rows = sections.map(e => (f.map(e.0), f.map(e.1)))
+  let rows = path.lines.map(e => (f.map(e.0), f.map(e.1)))
   if rows.is_empty() {
     s.label(f.x - 26, f.y, "NO MATERIAL AT CUT", 3, Measure)
     return
@@ -132,11 +132,22 @@ fn Viewport::hatch(
   for i in -radius..<=radius {
     let k = f.x + sign * f.y + 3 * i.to_double()
     let hits = []
-    for (a, b) in rows {
-      let u = a.x + sign * a.y - k
-      let w = b.x + sign * b.y - k
-      if (u < 0) != (w < 0) {
-        hits.push(a.x + (b.x - a.x) * u / (u - w))
+    if path.loops is Some(loops) {
+      // x + sign*y = k in paper coordinates, with paper Y inverted.
+      let axis = path.cut.right.sub(path.cut.up.scale(sign))
+      let offset = f.u - sign * f.w + 3 * i.to_double() / f.scale
+      for w in loops {
+        for p in w.crossings(axis, offset) {
+          hits.push(f.x + (p.dot(path.cut.right) - f.u) * f.scale)
+        }
+      }
+    } else {
+      for (a, b) in rows {
+        let u = a.x + sign * a.y - k
+        let w = b.x + sign * b.y - k
+        if (u < 0) != (w < 0) {
+          hits.push(a.x + (b.x - a.x) * u / (u - w))
+        }
       }
     }
     hits.sort()

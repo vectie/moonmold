@@ -1120,4 +1120,47 @@ async fn main {
     }
   }
   println("trimmed spline visibility passed")
+  let cut_profile = dir + "/section"
+  run("moonmold-native-cad", [
+    "drawings", "fixtures/kernel/section.drawings.json", cut_profile,
+  ])
+  guard @json.parse(@fs.read_text(cut_profile + "/drawings.json"))
+    is {
+      "schema": "vectie.moonmold.drawings.v5",
+      "construction_release": false,
+      "sections": { "policy": "boundary", "sampled_parts": 0, .. },
+      "parts": [
+        {
+          "section": {
+            "method": "boundary",
+            "loops": Array(loops),
+            "area_mm2": Number(total, ..),
+            ..
+          },
+          ..
+        },
+      ],
+      ..
+    } &&
+    loops.length() == 3 &&
+    (total - 58.26617208).abs() < 1.0e-6 else {
+    fail("Missing boundary section of drilled crown")
+  }
+  for radius in [1.0, 0.5] {
+    guard loops.any(w => {
+      w is { "signed_area_mm2": Number(area, ..), "edges": Array(edges), .. } &&
+      (area + 3.141592653589793 * radius * radius).abs() < 1.0e-8 &&
+      !edges.is_empty() &&
+      edges.all(e => e is { "curve": ["Arc", ..], .. })
+    }) else {
+      fail("Missing circular section hole")
+    }
+  }
+  guard loops.any(w => {
+    w is { "edges": Array(edges), .. } &&
+    edges.any(e => e is { "curve": ["Trace", ..], "sources": ["roof/top"], .. })
+  }) else {
+    fail("Missing freeform section lineage")
+  }
+  println("boundary section area and lineage passed")
 }

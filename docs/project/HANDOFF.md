@@ -2,6 +2,15 @@
 
 ## Native runtime
 
+- [Boundary sections](FREEFORM_TO_DELIVERY.md#section-a-trimmed-solid)
+  use signed areas about the positive cutting normal. Paper Y is
+  inverted, so an ascending hatch in the drawing uses the model axis
+  `right - up`. Use the same endpoint at both ends of each join in
+  the half-open crossing test. Summing a single quadrature over the
+  equal-time cubic trace can miss the change in speed at every knot.
+  Integrate each span. Keep an empty section distinct from failure
+  and preserve older plans' explicit display path on revision.
+
 - [Folds crossing trims](FREEFORM_TO_DELIVERY.md#clip-a-fold-at-an-opening)
   meet the rim tangentially on paper even at a transverse spatial
   crossing. Clip in space. Shortened first and last cubics still

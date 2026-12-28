@@ -81,6 +81,7 @@ pub fn Body::rolling_loops(Self, String) -> Array[(Reference, Array[Curve])]
 pub fn Body::rolling_midline(Self, Int32) -> Curve raise
 pub fn Body::rolling_station(Self, Reference) -> (Int32, @solid.Vec) raise
 pub fn Body::seam_report(Self, Reference, Reference) -> Seam raise
+pub fn Body::section(Self, @solid.Vec, Double) -> Array[SectionLoop] raise
 pub fn Body::sheet_correspondence(Self, Self) -> Array[(Int32, Int32)] raise
 pub fn Body::solids(Self) -> Array[Array[Int32]] raise
 pub fn Body::transform(Self, @solid.Frame) -> Self raise
@@ -386,6 +387,20 @@ pub struct Seam {
   reversed : Bool
   residual : @nurbs.Continuity
 }
+
+#derive(@json.ToJson)
+pub struct SectionEdge {
+  face : Int32
+  sources : Array[String]
+  curve : Curve
+}
+
+#derive(@json.ToJson)
+pub struct SectionLoop {
+  edges : Array[SectionEdge]
+  signed_area_mm2 : Double
+}
+pub fn SectionLoop::crossings(Self, @solid.Vec, Double) -> Array[@solid.Vec]
 
 #derive(Eq, Hash, @json.FromJson, @json.ToJson)
 pub(all) enum Sheet {

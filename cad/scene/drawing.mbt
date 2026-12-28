@@ -157,7 +157,7 @@ fn DrawingPlan::views(
   b : @brep.Body,
   display : @brep.Display,
   cut : DrawingSection,
-  sections : Array[(Vec, Vec)],
+  path : SectionPath,
   limits : Array[DrawingTolerance],
   job : DrawingProjection,
 ) -> Sheet? raise {
@@ -191,6 +191,7 @@ fn DrawingPlan::views(
     },
     y: 80,
   }
+  let sections = path.lines
   if !sections.is_empty() {
     let mut a = sections[0].0
     let mut b = a
@@ -208,7 +209,7 @@ fn DrawingPlan::views(
       }
     }
   }
-  section.hatch(s, sections)
+  section.hatch(s, path)
   let (a, c) = (top.map(lo), top.map(hi))
   let bottom = front.map(front_view(lo))
   let upper = front.map(front_view(hi))
@@ -350,12 +351,20 @@ fn DrawingPlan::views(
   s.label(
     218,
     244,
-    if job.mode == "mesh" {
+    if job.mode == "mesh" && path.loops is None {
       "REVIEW ONLY   /   Sampled views   /   Dimensions from model"
-    } else if before == job.sampled {
-      "REVIEW ONLY   /   Boundary visibility   /   Sampled section"
     } else {
-      "REVIEW ONLY   /   Includes display visibility   /   Sampled section"
+      let label = if job.mode == "mesh" || before != job.sampled {
+        "REVIEW ONLY   /   Includes display visibility"
+      } else {
+        "REVIEW ONLY   /   Boundary visibility"
+      }
+      label +
+      (if path.loops is Some(_) {
+        "   /   Boundary section"
+      } else {
+        "   /   Sampled section"
+      })
     },
     3.2,
     Border,

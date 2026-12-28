@@ -117,13 +117,13 @@ fn DrawingPlan::assembly_sections(
   plan : DrawingPlan,
   ids : Array[String],
   cut : DrawingSection,
-  paths : Array[Array[(Vec, Vec)]],
+  paths : Array[SectionPath],
   sheets : Array[Sheet],
 ) -> Json raise {
   let mut low = v(1.0e100, 1.0e100, 0)
   let mut high = v(-1.0e100, -1.0e100, 0)
   for path in paths {
-    for (a, b) in path {
+    for (a, b) in path.lines {
       low = lower_corner(low, lower_corner(a, b))
       high = upper_corner(high, upper_corner(a, b))
     }
@@ -131,7 +131,7 @@ fn DrawingPlan::assembly_sections(
   let hit_ids = []
   let missed_ids = []
   for i, id in ids {
-    if paths[i].is_empty() {
+    if paths[i].lines.is_empty() {
       missed_ids.push(id)
     } else {
       hit_ids.push(id)
@@ -180,7 +180,7 @@ fn DrawingPlan::assembly_sections(
       s.label(114, 139, "NO MATERIAL AT CUT", 3.6, Measure)
     }
     for i, path in paths {
-      if path.is_empty() {
+      if path.lines.is_empty() {
         continue
       }
       frame.hatch(s, path, reverse=i % 2 == 1, radius=68)
@@ -188,12 +188,12 @@ fn DrawingPlan::assembly_sections(
     let leaders : Array[(Int32, Vec)] = []
     for i in (page * 12)..<((page + 1) * 12).min(ids.length()) {
       let y = 56.0 + (i % 12).to_double() * 15
-      let hit = !paths[i].is_empty()
+      let hit = !paths[i].lines.is_empty()
       s.label(281, y, (i + 1).to_string(), 3.3, Measure)
       s.label(293, y, short_label(ids[i], 39), 3.3, Object)
       if hit {
-        let mut anchor = paths[i][0].0
-        for (a, b) in paths[i] {
+        let mut anchor = paths[i].lines[0].0
+        for (a, b) in paths[i].lines {
           if a.y > anchor.y {
             anchor = a
           }
@@ -230,7 +230,13 @@ fn DrawingPlan::assembly_sections(
       243,
       "REVIEW ONLY   /   PAPER / MODEL   " +
       dimension_text(fit) +
-      "   /   Sampled sections",
+      (if paths.all(path => path.loops is Some(_)) {
+        "   /   Boundary sections"
+      } else if paths.any(path => path.loops is Some(_)) {
+        "   /   Mixed sections"
+      } else {
+        "   /   Sampled sections"
+      }),
       3.2,
       Border,
     )

@@ -463,7 +463,7 @@ lists the current limits on winding cuts and additional trims.
 Choose **Drawings** on a scene or a successful size. The first plan
 starts at MM-001, revision A, halfway along each part's Y extent.
 Change a size and return to **Drawings** to review it as a draft.
-New plans use v5 and keep either a native scene or a guided assembly
+New plans use v6 and keep either a native scene or a guided assembly
 with its links. To open an earlier plan directly, try this example.
 
 ```sh
@@ -488,7 +488,33 @@ moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/m
 one SVG and DXF per page. An unresolved initial plan has no downloadable
 set. During subsequent edits the last applied set stays available at
 `/drawings.zip`. Reopen the plan to continue in a new session.
-Sections and hatching use sampled geometry for review.
+The plan records how to calculate visibility and sections separately.
+
+### Inspect a section through a freeform part
+
+Open the [two-hole section](../../fixtures/kernel/section.drawings.json).
+On sheet 2 the plane at Z = 2.5 mm crosses both bores. The settings
+panel shows the selected part's area after subtracting both holes,
+58.266 mm². Set the offset to 3 mm and preview. The smaller hole
+opens out into the perimeter and the area drops to 43.644 mm².
+Apply the revision to replace the downloadable set. Undo restores
+the closed hole and its previous area.
+
+**Section method** controls both the part and shared section sheets.
+
+- **Automatic** starts with the trimmed solid for each part. The
+  panel lists any parts that needed the display mesh.
+- **Boundary only** requires closed section curves or a resolved
+  miss. A coincident face can prevent a result. Move the plane or
+  select **Automatic**. A failed preview preserves the applied set.
+- **Display mesh** keeps the sampled cut used by plans v1–v5. Mesh
+  sections omit boundary loops and area. Existing plans keep this
+  setting unless changed.
+
+In the [report](FREEFORM_TO_DELIVERY.md#section-a-trimmed-solid)
+look under `parts[].section` for the method, model-space curves,
+source faces and signed areas. The area is in the cutting plane.
+The vector sheets draw curved outlines with short straight strokes.
 
 ### Inspect hidden lines
 
@@ -537,8 +563,7 @@ moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/b
   report for the method and any reason for fallback.
 - **Boundary only** requires every projection to resolve. A failure
   keeps the last applied drawing. Choose **Automatic** to review the
-  available views. This setting affects visibility. Section geometry
-  and paper strokes still use samples.
+  available views. Use **Section method** to set the cut policy.
 - **Display mesh** preserves the v1–v4 workflow. These plans include
   the isometric and individual parts. Switch to **Automatic** and
   preview to include the combined three-view sheet on assemblies.
@@ -605,6 +630,7 @@ run=$(mktemp -d /Users/kq/moonsuite/moonmold.XXXXXX)
 moon run scripts/package_native_scene.mbtx "$run/package"
 moon run scripts/verify_native.mbtx "$run/package/bin" "$run/checks"
 moon run scripts/verify_fold.mbtx "$run/package/bin" "$run/folds"
+moon run scripts/verify_sections.mbtx "$run/package/bin" "$run/sections"
 "$run/package/bin/moonmold" serve 8080
 ```
 
@@ -614,6 +640,10 @@ height calculation and tests occlusion along the eye direction.
 It repeats the check with two holes, then rebuilds ten other trimmed
 parts in boundary mode. Three have a common roof whose retained width
 can be checked directly from the two surface equations.
+
+The [section check](../../scripts/verify_sections.mbtx) integrates
+the crown at ten cutting planes independently of the geometry kernel.
+It also checks the hatch segments in the exported assembly SVG.
 
 The package includes the three executables and their digests. The verifier
 checks the checkout, compiles both building fixtures, the Gordon crown,

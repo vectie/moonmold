@@ -82,6 +82,11 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
     [Check both gaps](docs/project/FREEFORM_TO_DELIVERY.md#clip-a-fold-at-an-opening)
     against the drill positions.
 
+12. [Move the section plane](docs/project/NATIVE_WORKBENCH.md#inspect-a-section-through-a-freeform-part)
+    on the [two-hole crown](fixtures/kernel/section.drawings.json).
+    Raise the offset from 2.5 to 3 mm. The small bore opens onto the
+    perimeter. Check the remaining area and inspect the source curves.
+
 Start on a specific model or compile a fresh output directory directly.
 
 ```sh

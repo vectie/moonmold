@@ -558,3 +558,81 @@ test "the adjacent bowl cannot hide the maximum of the intersected dome" {
   }
   assert_true(left && right)
 }
+
+///|
+test "a strict shared plane preserves analytic area, holes and empty parts" {
+  guard @json.parse(
+      @fs.read_file_to_string("fixtures/kernel/boundary.drawings.json"),
+    )
+    is Object(plan) else {
+    fail("Missing drawing")
+  }
+  fn rejected() {
+    try {
+      ignore(drawing_review(Json::object(plan)))
+      false
+    } catch {
+      _ => true
+    }
+  }
+  plan["section_method"] = "boundary"
+  assert_true(rejected())
+  plan["schema"] = "vectie.moonmold.drawing-plan.v6"
+  plan["section_normal"] = Json(v(0, 0, 1))
+  plan["section_offset_mm"] = 1
+  let checked = drawing_review(Json::object(plan))
+  guard checked.report
+    is Some(
+      {
+        "schema": "vectie.moonmold.drawings.v5",
+        "sections": { "sampled_parts": 0, .. },
+        "assembly_section": { "cut": ["panel"], "missed": ["rail"], .. },
+        "parts": [
+          {
+            "section": {
+              "method": "boundary",
+              "area_mm2": Number(area, ..),
+              "loops": [_, _],
+              ..
+            },
+            ..
+          },
+          {
+            "section": {
+              "method": "boundary",
+              "area_mm2": 0,
+              "loops": [],
+              "intersects": false,
+              ..
+            },
+            ..
+          },
+        ],
+        ..
+      },
+    ) else {
+    fail("Unexpected cut or missing section evidence")
+  }
+  assert_true((area - (120.0 - 4 * @math.PI)).abs() < 1.0e-8)
+  assert_true(checked.pdf().contains("Boundary sections"))
+  plan["section_offset_mm"] = 0
+  assert_true(rejected())
+  plan["section_method"] = "auto"
+  assert_true(
+    drawing_review(Json::object(plan)).report
+    is Some(
+      {
+        "sections": { "sampled_parts": 1, .. },
+        "parts": [
+          { "section": { "method": "display", "reason": String(_), .. }, .. },
+          _,
+        ],
+        ..
+      },
+    ),
+  )
+  plan["section_method"] = "guess"
+  assert_true(rejected())
+  plan.remove("section_method")
+  assert_true(rejected())
+}

@@ -110,6 +110,11 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
       "Stale revision" => l(message, "页面已过期，请刷新。")
       "Repair all details first" => l(message, "请先修复所有详图。")
       "Choose a drawing reference" => l(message, "请选择详图参考。")
+      _ if message.has_prefix("Boundary section unavailable") =>
+        l(
+          message + ". Move the cut or choose Automatic.",
+          "该剖切位置无法生成闭合边界。请移动剖切面或将剖面计算改为自动。",
+        )
       _ if message.has_prefix("Boundary visibility unavailable") =>
         l(
           message + ". Try Automatic.",
@@ -256,13 +261,24 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
     ) {
     let total = views.length().to_string()
     let used = (views.length() - count.to_int()).to_string()
-    put(
-      l(" · Boundary visibility ", " · 边界消隐 ") +
-      used +
-      "/" +
-      total +
-      l(" · Sampled sections", " · 剖面基于采样"),
-    )
+    put(l(" · Boundary visibility ", " · 边界消隐 ") + used + "/" + total)
+    if review.report
+      is Some(
+        {
+          "sections": { "sampled_parts": Number(n, ..), .. },
+          "parts": Array(parts),
+          ..
+        },
+      ) {
+      let count = parts.length()
+      let resolved = count - n.to_int()
+      put(
+        l(" · Boundary sections ", " · 边界剖面 ") +
+        "\{resolved}/\{count}",
+      )
+    } else {
+      put(l(" · Sampled sections", " · 剖面基于采样"))
+    }
   } else {
     put(
       l(
@@ -357,31 +373,68 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
         put("</optgroup>")
       }
     }
-    put(
-      "</select><label>" +
-      l("Visibility", "消隐方式") +
-      "<select name=visibility>",
-    )
-    let mode = match review.source {
-      { "visibility": String(value), .. } => value
-      _ => "mesh"
-    }
+    put("</select>")
     for
-      (value, text) in [
-        ("auto", l("Automatic", "自动")),
-        ("boundary", l("Boundary only", "仅边界")),
-        ("mesh", l("Display mesh", "显示网格")),
+      (field, label) in [
+        ("visibility", l("Visibility", "消隐方式")),
+        ("section_method", l("Section method", "剖面计算")),
       ] {
-      put(
-        "<option value=" +
-        value +
-        selected(mode == value) +
-        ">" +
-        text +
-        "</option>",
-      )
+      let mode = match review.source {
+        Object(fields) =>
+          match fields.get(field) {
+            Some(String(value)) => value
+            _ => "mesh"
+          }
+        _ => "mesh"
+      }
+      put("<label>" + label + "<select name=\{field}>")
+      for
+        (value, text) in [
+          ("auto", l("Automatic", "自动")),
+          ("boundary", l("Boundary only", "仅边界")),
+          ("mesh", l("Display mesh", "显示网格")),
+        ] {
+        put(
+          "<option value=" +
+          value +
+          selected(mode == value) +
+          ">" +
+          text +
+          "</option>",
+        )
+      }
+      put("</select></label>")
     }
-    put("</select></label>")
+    if review.report
+      is Some({ "sections": Object(_), "parts": Array(parts), .. }) {
+      let missed = []
+      for row in parts {
+        match row {
+          { "object": String(id), "section": { "method": "display", .. }, .. } =>
+            missed.push(safe(id))
+          {
+            "object": String(id),
+            "section": { "area_mm2": Number(area, ..), .. },
+            ..
+          } if id == book.part =>
+            put(
+              "<div class=hint>" +
+              l("Section area · ", "剖面面积 · ") +
+              diagram_number(area) +
+              " mm²</div>",
+            )
+          _ => ()
+        }
+      }
+      if !missed.is_empty() {
+        put(
+          "<div class=hint>" +
+          l("Sampled sections · ", "采样剖面 · ") +
+          missed.join(" · ") +
+          "</div>",
+        )
+      }
+    }
     if review.report
       is Some({ "visibility": { "views": Array(views), .. }, .. }) {
       let sampled = []
