@@ -346,3 +346,60 @@ test "cut with a replacement sheet recipe on side B" {
     s.division.second.any(p => (p.area_mm2 - 125.66370614359172).abs() < 1.0e-6),
   )
 }
+
+///|
+test "changing a curved cutter's limits preserves a partial trace until both sheets divide" {
+  let d = Desk::open(
+    read_source(
+      @fs.read_file_to_string("fixtures/kernel/short.sheet-pair.json"),
+    ),
+  )
+  guard d.study is Some(s) else { fail("Missing short pair") }
+  assert_eq(s.division.first.length(), 1)
+  assert_eq(s.division.second.length(), 2)
+  assert_true(!s.division.imprints(false).is_empty())
+  let page = d.page(None)
+  assert_true(
+    page.contains("Dashed lines") && page.contains("Restore full surface"),
+  )
+  revision(d, "action=keep&sheet=a&index=0")
+  revision(d, "action=keep&sheet=b&index=1")
+  let area = s.first.area_mm2
+  let small = s.second.area_mm2
+  let original = Json(s.source)
+  let version = d.version
+  let cut = "action=extent&sheet=b&v0=0&v1=1&"
+  for invalid in ["u0=0.3&u1=0.3", "u0=0.7&u1=0.2", "u0=0&u1=1.1"] {
+    assert_true(
+      try {
+        revision(d, cut + invalid)
+        false
+      } catch {
+        _ => true
+      },
+    )
+    assert_eq(d.version, version)
+    assert_eq(Json(s.source), original)
+  }
+  revision(d, "action=offset&sheet=b&dx=0.5&dy=0&dz=0")
+  revision(d, cut + "u0=0.1&u1=0.9")
+  assert_true(s.source.second is Trim(Shift(Net(_), _), _, _, _, _))
+  assert_true((s.first.area_mm2 - area).abs() < 1.0e-6)
+  assert_true(s.second.area_mm2 > small)
+  revision(d, "action=full-extent&sheet=b")
+  assert_true(s.source.second is Shift(Net(_), _))
+  assert_true(s.division.imprints(false).is_empty())
+  assert_eq(s.division.first.length(), 2)
+  assert_eq(s.first.missing.length(), 1)
+  assert_true(s.second.area_mm2 > small && s.first.recipes.is_empty())
+  revision(d, "action=undo")
+  assert_true(!s.division.imprints(false).is_empty())
+  revision(d, "action=redo")
+  revision(d, cut + "u0=0.2&u1=0.8")
+  assert_eq(s.first.missing.length(), 0)
+  let copy = Desk::open(Json(s.source))
+  revision(copy, "action=language")
+  assert_true(copy.page(None).contains("虚线处材料仍相连"))
+  revision(copy, "action=solid&sheet=a&distance=0.25&tol=0.001")
+  round_trip_volume(copy, copy.model.parts[0].volume)
+}

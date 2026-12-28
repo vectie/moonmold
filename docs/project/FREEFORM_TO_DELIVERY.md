@@ -85,6 +85,47 @@ The [package test](../../scripts/verify_native.mbtx) integrates all
 four strips independently, compares areas within 10⁻⁵ mm² and replays
 one choice from each chart through the sheet reader.
 
+### Follow a partial intersection
+
+[Shorten the curved wall](NATIVE_WORKBENCH.md#shorten-a-cutter) to the
+middle 60% of its U interval. One spatial curve is a boundary on the
+wall and an imprint on the roof. A section can also leave both sheets
+connected. The area and incidence on each support decide the result.
+
+1. **Trace and classify.** Keep the spatial curve and both parameter
+   curves. [Walk the directed edges](../../cad/brep/open_divide.mbt)
+   on each support. At a free endpoint, return along the opposite use.
+   If both uses occur on the same walk, retain the seam as an imprint
+   and exclude it from material boundaries. Do this before pairing
+   periodic rims. Rebuild rim stations using only separating edges.
+2. **Check connectivity.** The [kernel cases](../../cad/brep/open_divide_wbtest.mbt)
+   include an isolated segment, a chain, a shortened cutter, a single
+   axial cut on a sleeve, and one or two links from a hole to a rim.
+   A hole interrupts the right branch of a two-cut arch. The plate has
+   areas 1.2, 1.588 and 1.188 mm². The arch retains two regions and
+   two imprints. Compare the seam indices to the spatial branch at
+   x = 0.4 mm. A single axial cut leaves the whole cylinder with a
+   1 mm outward skin of 168π mm³ within 0.05 mm³.
+3. **Edit and repair.** Use the parent intervals to change the extent
+   of either original surface, including one moved after trimming.
+   [Workbench tests](../../cmd/workbench/study_wbtest.mbt) restore
+   the original wall, invalidate only the obsolete choice, undo, redo,
+   shrink and reopen. Invalid intervals leave the revision intact.
+   In the unpacked workbench, narrow B again to 0.35–0.65. Both
+   selections resolve. A1 still measures 410.424252 mm² and B2
+   measures 72.075998 mm². The recipe contains only one trim.
+4. **Verify the delivery.** [Integrate the strips independently](../../scripts/verify_native.mbtx)
+   on −6 ≤ y ≤ 6 for B and −10 ≤ y ≤ 10 for A. Expect 101.313905
+   and 144.460291 mm² on B, and 410.424252 mm² with four original
+   edges on A. With outward distance d, the parabolic roof's normal
+   turns through 2 atan(0.4). Its volume is area × d + 20 atan(0.4) d².
+   At d = 0.25 mm the integral gives 103.081696 mm³. The packaged
+   0.001 mm fit measured 103.058945 mm³ after STEP import, with no
+   boundary, nonmanifold or misoriented edges.
+
+An imprint records the contact in the source pair. It does not create
+a crack, kerf or zero-thickness wall in the downstream solid.
+
 ### Keep several regions on the same sheet
 
 Use the [two moving cuts](../../fixtures/kernel/strips.sheet-pair.json)
@@ -183,8 +224,8 @@ the latter carries the new window. Its 1 mm outward skin measured
 
 **Still open.** A bounded sector must fit within one turn. A winding
 pair needs a common meridian crossed once by each rim. Cases without
-one, ambiguous repeated sectors, partial slits ending inside one face,
-coincident patches and tangent intervals remain outside these checks.
+one, ambiguous repeated sectors, coincident patches and tangent
+intervals remain outside these checks.
 
 ## Execution order
 
@@ -219,7 +260,7 @@ stated geometry and operation.
 
 | Passing case | Remaining limit |
 | --- | --- |
-| v31 · [Rebuild a guided part](#v31-construction-record), [revise two open sheets](#follow-an-intersection-on-two-open-sheets) and [cut a perforated band twice](#cut-a-perforated-band-twice). | Find general winding intersections without a common single crossing and represent cuts with interior ends. |
+| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection) and [cut a perforated band twice](#cut-a-perforated-band-twice). | Find general winding intersections without a common single crossing and resolve tangent or coincident spans. |
 | v32 · [Detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle) and recover by editing a guide. | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut) on right-angle stock after changing a bore. | [Follow and round a moving spatial intersection](#two-curves-between-the-same-faces). Both trial rounds were refused. |
 | v34 · [Compile a set of sizes](#v34-spatial-sketches-and-batch-compilation) and preview a selected row. | Review all failed rows and change linked settings across sizes in one edit. |

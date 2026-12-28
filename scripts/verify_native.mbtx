@@ -90,10 +90,10 @@ async fn main {
   // Independently integrate the parabolic strips in crossing.sheet-pair.
   // A is z=2(1-y²/100), B is x=1+3.2(1-y²/100). Check both sides
   // against the physical area element, including each sheet's slope.
-  fn area(second : Bool, lower : Bool) -> Double {
+  fn area(second : Bool, lower : Bool, half : Double) -> Double {
     let mut sum = 0.0
     for k in 0..<=1024 {
-      let y = 20.0 * k.to_double() / 1024 - 10
+      let y = 2.0 * half * k.to_double() / 1024 - half
       let f = 1.0 - y * y / 100
       let gap = if second { 2.0 * f } else { 1.0 + 3.2 * f }
       let slope = if second { y * 0.064 } else { y * 0.04 }
@@ -107,7 +107,7 @@ async fn main {
       }
       sum += factor * width * (1.0 + slope * slope).sqrt()
     }
-    sum * 20 / 3072
+    sum * (2.0 * half) / 3072
   }
   let source = "fixtures/kernel/crossing.sheet-pair.json"
   let output = dir + "/sheets.json"
@@ -133,7 +133,7 @@ async fn main {
     ] {
     guard pieces.length() == 2 else { fail("Expected two open regions") }
     for lower in [true, false] {
-      let expected = area(second, lower)
+      let expected = area(second, lower, 10)
       guard pieces.filter(p => {
           p is { "area_mm2": Number(n, ..), .. } &&
           (n - expected).abs() < 1.0e-5
@@ -163,11 +163,79 @@ async fn main {
     run("moonmold-native-cad", ["sheet-face", input, report])
     guard @json.parse(@fs.read_text(report))
       is { "face": { "area_mm2": Number(n, ..), .. }, .. } &&
-      (n - area(second, second)).abs() < 1.0e-5 else {
+      (n - area(second, second, 10)).abs() < 1.0e-5 else {
       fail("Sheet changed on replay")
     }
   }
   println("crossing sheets passed")
+
+  // The short wall terminates inside A. Its shared curve must stay
+  // available on A without introducing a second region or a new wall.
+  let short = "fixtures/kernel/short.sheet-pair.json"
+  let snapshot = dir + "/short.json"
+  run("moonmold-native-cad", ["sheet-divide", short, snapshot])
+  let full_area = area(false, true, 10) + area(false, false, 10)
+  guard @json.parse(@fs.read_text(snapshot))
+    is {
+      "division": {
+        "seams": [_],
+        "first_imprints": [0],
+        "second_imprints": [],
+        "first": [{ "area_mm2": Number(total, ..), "key": whole, .. }],
+        "second": Array(wall),
+        ..
+      },
+      ..
+    } &&
+    (total - full_area).abs() < 1.0e-5 &&
+    wall.length() == 2 &&
+    @json.parse(@fs.read_text(short)) is Object(marked) else {
+    fail("Expected an imprint on the complete roof")
+  }
+  marked["keep_first"] = [whole]
+  for lower in [true, false] {
+    guard wall.filter(c => {
+        c is { "area_mm2": Number(n, ..), .. } &&
+        (n - area(true, lower, 6)).abs() < 1.0e-5
+      })
+      is [{ "key": key, .. }] else {
+      fail("Incorrect area on shortened cutter")
+    }
+    if lower {
+      marked["keep_second"] = [key]
+    }
+  }
+  let selected_short = dir + "/marked.sheet-pair.json"
+  let replay_short = dir + "/marked.json"
+  @fs.write_text(selected_short, Json::object(marked).stringify())
+  run("moonmold-native-cad", ["sheet-divide", selected_short, replay_short])
+  guard @json.parse(@fs.read_text(replay_short))
+    is {
+      "first": { "recipes": [surface], .. },
+      "second": { "recipes": [_], .. },
+      "repair_first": false,
+      "repair_second": false,
+      ..
+    } else {
+    fail("Selections changed after restoring the short pair")
+  }
+  let input = dir + "/marked.sheet.json"
+  let trace = dir + "/marked.face.json"
+  @fs.write_text(input, surface.stringify())
+  run("moonmold-native-cad", ["sheet-face", input, trace])
+  guard @json.parse(@fs.read_text(trace))
+    is {
+      "face": {
+        "loops": [{ "edges": [_, _, _, _], .. }],
+        "area_mm2": Number(n, ..),
+        ..
+      },
+      ..
+    } &&
+    (n - full_area).abs() < 1.0e-5 else {
+    fail("Imprint changed the sheet boundary")
+  }
+  println("short cutter and complete roof passed")
 
   // Flat 20 x 20 with a parabolic cutter z = (x²-16)/10.
   // The two outer strips measure 6 x 20 and the middle measures 8 x 20.

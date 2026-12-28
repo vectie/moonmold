@@ -90,16 +90,83 @@ test "a closed inner section creates a patch and a punctured sheet on both suppo
 }
 
 ///|
-test "a section ending in one sheet interior is not a mutual partition" {
+test "a short cutter separates one sheet and leaves an interior imprint on the other" {
   let (a, b) = crossed_sheets(0, 0, 0)
-  assert_true(
-    try {
-      ignore(a.divide(Trim(b, 0.2, 0.8, 0, 1)))
-      false
-    } catch {
-      _ => true
-    },
-  )
+  let short = Sheet::Trim(b, 0.2, 0.8, 0, 1)
+  let split = a.divide(short)
+  assert_eq(split.imprints(false), [0])
+  assert_eq(split.imprints(true), [])
+  guard split.first is [whole] else {
+    fail("An internal segment cannot separate the face")
+  }
+  assert_true((whole.area_mm2 - 4).abs() < EPS)
+  assert_eq(split.second.length(), 2)
+  assert_true(split.second.all(p => (p.area_mm2 - 1.2).abs() < EPS))
+  let sheet = Sheet::Divide(a, short, false, whole.key)
+  assert_eq(Json(sheet.face().loops), Json(a.face().loops))
+  let body = construct("marked", SheetSkin(sheet, 0.5, 0.001)).body()
+  body.validate()
+  assert_true((body.properties().volume_mm3 - 2).abs() < EPS)
+  let reversed = short.divide(a)
+  assert_eq(reversed.imprints(true), [0])
+  assert_true(reversed.second[0].key == whole.key)
+  let moved = a.divide(Shift(b, v(0, 0.4, 0)))
+  assert_eq(moved.imprints(false), [0])
+  assert_eq(moved.imprints(true), [0])
+  assert_true(moved.first[0].key == whole.key)
+  assert_true((moved.second[0].area_mm2 - 4).abs() < EPS)
+  let full = a.divide(b)
+  assert_false(full.first.any(p => p.key == whole.key))
+  assert_eq(full.imprints(false), [])
+}
+
+///|
+test "a bridge between a hole and the rim becomes a split only with the second bridge" {
+  let (a, b) = crossed_sheets(0, 0, 0)
+  let punctured = Sheet::Bound(a, [band_vent("port", 0.5, 0.5)])
+  let tool = Sheet::Trim(b, 0, 0.5, 0, 1)
+  let one = punctured.divide(tool)
+  assert_eq(one.imprints(false), [0])
+  assert_eq(one.imprints(true), [0])
+  let kept = Sheet::Divide(punctured, tool, false, one.first[0].key)
+  assert_eq(Json(kept.face().loops), Json(punctured.face().loops))
+  let two = punctured.divide(b)
+  assert_eq(two.imprints(false), [])
+  assert_eq(two.imprints(true), [0, 1])
+  assert_eq(two.first.length(), 2)
+  assert_true(two.first.all(p => (p.area_mm2 - 1.988).abs() < EPS))
+  assert_eq(two.second.length(), 1)
+}
+
+///|
+test "loose branches beside a separating trace keep stable keys and full seam indices" {
+  let (a, b) = crossed_sheets(0, 0, 0)
+  let (face, _) = division_tiles(a.build(), [], b.build())
+  let left = sheet_link(v(0, 0.3, 0), v(0.3, 0.3, 0)).curve
+  let tail = sheet_link(v(0.3, 0.3, 0), v(0.4, 0.6, 0)).curve
+  let cut = sheet_link(v(0.5, 0, 0), v(0.5, 1, 0)).curve
+  let (base, _) = face.divide_at([cut])
+  let (pieces, chart) = face.divide_at([left, cut, tail])
+  assert_eq(chart.imprints, [0, 2])
+  assert_true(pieces.map(p => p.key) == base.map(p => p.key))
+  assert_true(pieces.all(p => (p.area_mm2 - 2).abs() < EPS))
+  assert_true(chart.cells.all(c => c[0].any(e => e.seam.abs() == 2)))
+}
+
+///|
+test "a single longitudinal cut leaves one periodic component with no artificial walls" {
+  let (tube, wall) = wrapped_cut(2)
+  let short = Sheet::Trim(wall, 0.5, 1, 0, 1)
+  let split = tube.divide(short)
+  assert_eq(split.imprints(false), [0])
+  assert_eq(split.imprints(true), [])
+  assert_eq(split.second.length(), 2)
+  guard split.first is [whole] else { fail("Expected a complete turn") }
+  assert_true((whole.area_mm2 - 160 * @math.PI).abs() < EPS)
+  let selected = Sheet::Divide(tube, short, false, whole.key)
+  let body = construct("tube", SheetSkin(selected, 1, 0.001)).body()
+  body.validate()
+  assert_true((body.properties().volume_mm3 - 168 * @math.PI).abs() < 0.05)
 }
 
 ///|
@@ -268,6 +335,26 @@ test "two moving branches delimit distinct outer strips and a middle region" {
   let reversed = arch(0).divide(base)
   assert_eq(reversed.second.length(), 3)
   assert_true(reversed.second.any(piece => (piece.area_mm2 - 1.6).abs() < EPS))
+  // An opening interrupts only the right branch. Both disconnected
+  // segments close regions on the pierced plate. They end in the
+  // interior of the arch, where only the left branch divides material.
+  let slot = Sheet::Bound(base, [band_vent("port", 0.7, 0.5)])
+  let partial = slot.divide(arch(0))
+  assert_eq(partial.first.length(), 3)
+  assert_eq(partial.second.length(), 2)
+  assert_eq(partial.imprints(false), [])
+  let marks = partial.imprints(true)
+  assert_eq(marks.length(), 2)
+  for i in marks {
+    assert_true((partial.seams[i].edge.at(0.5).x - 0.4).abs() < EPS)
+  }
+  let plate = partial.first.map(p => p.area_mm2)
+  for expected in [1.2, 1.588, 1.188] {
+    assert_true(plate.any(a => (a - expected).abs() < EPS))
+  }
+  let chosen = partial.second.filter(p => p.label_uv.x > 0.3)[0]
+  let face = Sheet::Divide(slot, arch(0), true, chosen.key).face()
+  assert_eq(face.loops[0].edges.length(), 4)
 }
 
 ///|

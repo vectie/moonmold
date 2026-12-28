@@ -436,6 +436,7 @@ pub struct SheetDivision {
   // private fields
 }
 pub fn SheetDivision::axis(Self, Bool) -> Int32
+pub fn SheetDivision::imprints(Self, Bool) -> Array[Int32]
 pub fn SheetDivision::openings(Self, Bool) -> Array[String]
 pub fn SheetDivision::retain(Self, Bool, Array[SheetPieceKey]) -> Array[SheetComponent] raise
 pub fn SheetDivision::retained_faces(Self, Bool, Array[SheetPieceKey]) -> Array[SheetFace] raise

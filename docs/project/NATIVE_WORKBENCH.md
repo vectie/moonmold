@@ -120,7 +120,7 @@ Choose **Intersect sheets → Open example** or start the native
 workbench on a [sheet pair](../../fixtures/kernel/crossing.sheet-pair.json).
 You can also choose two sheet sources from a scene. The workbench
 uses the source of a pad, vertical thickening or skin, including its
-translation. Place the objects so that the section divides both sheets.
+translation. Place the objects so the sheets cross within their limits.
 
 ```sh
 moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/crossing.sheet-pair.json
@@ -144,6 +144,26 @@ moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/c
    at 0.001 mm fitting tolerance gives about 33.082 mm³ for the revised A1.
    Use the original pair to keep working on both sides together.
 
+### Shorten a cutter
+
+On the crossing example, open **Surface limits** on B. Change U start
+to 0.2 and U end to 0.8. Leave V at 0 and 1. Apply, or open the
+[short pair](../../fixtures/kernel/short.sheet-pair.json) directly.
+The orange spatial curve ends inside A. Its dashed image on the left
+marks where the surfaces meet. Material can pass around either tip.
+
+1. Select A1 and B2. A remains one 410.424 mm² sheet. The two parts
+   of B measure 101.314 and 144.460 mm².
+2. Choose **Restore full surface** on B. A now has two parts. Review
+   and replace the missing A selection or undo to recover the short
+   cutter. B2 remains selected.
+3. Save the short pair. Thicken A1 by 0.25 mm at a fit of 0.001 mm.
+   Expect about 103.059 mm³. The dashed line creates no internal wall.
+
+Limits are U and V intervals on the parent surface. Editing an existing
+interval replaces that trim. On a previously divided sheet or one
+with named trim loops, change the source support in the recipe instead.
+
 ### Select multiple regions
 
 Open [the strips example](../../fixtures/kernel/strips.sheet-pair.json).
@@ -162,8 +182,8 @@ resulting sheets and the sum of their physical areas.
    prevents saving or thickening a partial result on that side.
 
 The diagrams sample the curves for drawing. Their areas come from
-the open faces. A branch ending inside the opposite chart cannot
-separate that sheet. The editor rejects this case.
+the open faces. Each side can have a mixture of separating curves
+and nonseparating imprints.
 See [the exchange contract](../NATIVE_SCENE.md#open-sheet-pairs).
 
 ### Cut a closed sleeve

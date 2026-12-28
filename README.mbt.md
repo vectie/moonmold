@@ -38,6 +38,8 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    Adjacent regions form a single sheet. Separate regions can be
    thickened together as individual parts.
    [Try the moving intersection](docs/project/NATIVE_WORKBENCH.md#intersect-open-sheets).
+   [Shorten a cutter](docs/project/NATIVE_WORKBENCH.md#shorten-a-cutter)
+   to see a shared curve divide only one of the two surfaces.
    For a full turn, [cut a sleeve](docs/project/NATIVE_WORKBENCH.md#cut-a-closed-sleeve)
    lengthwise or keep a continuous band below an inclined plane.
    Add a named window across the seam, cut the retained band again

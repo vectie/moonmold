@@ -34,6 +34,7 @@ The `moonmold.sheet-division.v1` report contains the following data.
 | Field | Meaning |
 | --- | --- |
 | `division.seams` | One spatial edge per branch together with directed `first` and `second` parameter curves. |
+| `division.first_imprints`, `division.second_imprints` | Zero-based indices into `division.seams` for branches with material connected around them on that side. Both arrays are omitted when both are empty. |
 | `division.first`, `division.second` | Arrays of regions with `area_mm2`, original-chart `loops`, a suggested `label_uv` and a structural `key`. |
 | `first`, `second` | Selected Sheet recipes, or null when unselected or unresolved. |
 | `repair_first`, `repair_second` | True if the corresponding saved key failed to resolve. |
@@ -45,7 +46,7 @@ then resolves one region on the requested side. Pass that recipe to
 `sheet-face` for an open sheet report or embed it in `SheetSkin` with
 an explicit signed distance and fitting tolerance. A missing key
 rejects that dependent operation. The original pair can still be
-inspected and reselected while both sheets admit a regular partition.
+inspected and reselected while a regular shared section exists.
 The workbench's [two-sheet editor](project/NATIVE_WORKBENCH.md#intersect-open-sheets)
 also produces these files.
 
@@ -62,6 +63,15 @@ Each component holds its keys, loops and area. Components and recipes
 correspond by position in partition order, independent of pick order.
 Any missing key suppresses all outputs for that side and sets its repair
 flag. The opposite side can still resolve.
+
+In the [short pair](../fixtures/kernel/short.sheet-pair.json), the
+second recipe wraps the original surface in `["Trim", base, 0.2, 0.8, 0, 1]`.
+Its section divides B and terminates inside A. Both report versions
+use the same imprint convention. The result on A has one region with
+`key.side` zero. Its shared curve remains in the pair for replay.
+Only separating sections contribute new boundaries to `sheet-face`
+or lateral walls to a skin. A seam index is local to one report.
+Keep region keys for editing.
 
 - `["Keep", first, second, use_second, keys]` requires exactly one
   edge-connected component. It can drive a `SheetSkin`. A single region

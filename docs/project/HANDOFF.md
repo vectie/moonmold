@@ -31,6 +31,13 @@
   Compute trim extrema on the original parameter range before isolating
   Bezier spans for pairwise checks. Recomputing extrema independently
   on the local spans can create a false collapsed interval at a knot.
+- Classify [imprints](FREEFORM_TO_DELIVERY.md#follow-a-partial-intersection)
+  independently on the two supports before pairing periodic rims. A
+  single bridge to a hole has no loose endpoint yet both directions
+  belong to one walk. Rebuild the rim stations after removing bridges
+  from the material boundary. Keep the original seam indices and both
+  p-curves in the pair. Replaying a whole selection must restore the
+  original implicit perimeter, including on a closed sleeve.
 - In a v1 sheet pair, absent picks are omitted. In a v1 division report a
   missing output is null. A selected output must decode directly as a
   Sheet. Check both directions through the packaged commands.

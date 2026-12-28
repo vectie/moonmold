@@ -140,6 +140,18 @@ fn Model::open_pair(m : Model, a : Int32, b : Int32) -> @scene.SheetPlan raise {
 }
 
 ///|
+// The range is relative to the parent support. Moving a trimmed
+// surface must not reset its limits or stack a second trim on it.
+fn sheet_extent(sheet : @brep.Sheet) -> (@brep.Sheet, Array[Double])? {
+  match sheet {
+    Bound(_, _) | Restore(_, _) | Divide(_, _, _, _) | Keep(_, _, _, _) => None
+    Shift(s, d) => sheet_extent(s).map(pair => (Shift(pair.0, d), pair.1))
+    Trim(s, u0, u1, v0, v1) => Some((s, [u0, u1, v0, v1]))
+    _ => Some((sheet, [0, 1, 0, 1]))
+  }
+}
+
+///|
 fn Desk::study_edit(
   d : Desk,
   s : Study,
@@ -189,6 +201,8 @@ fn Desk::study_edit(
     | "all"
     | "opening"
     | "restore-hole"
+    | "extent"
+    | "full-extent"
     | "recut"
     | "offset"
     | "solid"
@@ -335,7 +349,24 @@ fn Desk::study_edit(
           d.study = None
         }
         _ => {
-          let edited : @brep.Sheet = if action == "offset" {
+          let edited : @brep.Sheet = if action == "extent" ||
+            action == "full-extent" {
+            guard sheet_extent(recipe) is Some((base, values)) else {
+              fail("Edit the underlying support first")
+            }
+            let limits = if action == "full-extent" {
+              [0.0, 1, 0, 1]
+            } else {
+              ["u0", "u1", "v0", "v1"].map(k => number(k))
+            }
+            if limits == values {
+              return
+            } else if limits == [0.0, 1, 0, 1] {
+              base
+            } else {
+              Trim(base, limits[0], limits[1], limits[2], limits[3])
+            }
+          } else if action == "offset" {
             let delta = @solid.v(number("dx"), number("dy"), number("dz"))
             translated(recipe, delta)
           } else {

@@ -42,17 +42,30 @@ pub struct SheetDivision {
 // Incidence belongs to the compiled partition. The wire format stays
 // independent of traversal order, internal seam IDs and cached inputs.
 pub impl ToJson for SheetDivision with fn to_json(d) {
-  if d.axis(false) == 0 && d.axis(true) == 0 {
-    { "seams": d.seams, "first": d.first, "second": d.second }
-  } else {
-    {
-      "seams": d.seams,
-      "first": d.first,
-      "second": d.second,
-      "first_axis": d.axis(false),
-      "second_axis": d.axis(true),
-    }
+  let fields : Map[String, Json] = {
+    "seams": Json(d.seams),
+    "first": Json(d.first),
+    "second": Json(d.second),
   }
+  if d.axis(false) != 0 || d.axis(true) != 0 {
+    fields["first_axis"] = Json(d.axis(false))
+    fields["second_axis"] = Json(d.axis(true))
+  }
+  if !d.left.imprints.is_empty() || !d.right.imprints.is_empty() {
+    fields["first_imprints"] = Json(d.left.imprints)
+    fields["second_imprints"] = Json(d.right.imprints)
+  }
+  Json::object(fields)
+}
+
+///|
+/// Zero-based indices in seams whose two sides belong to the same
+/// region on this sheet. The opposite sheet can still be divided.
+pub fn SheetDivision::imprints(
+  d : SheetDivision,
+  second : Bool,
+) -> Array[Int32] {
+  (if second { d.right } else { d.left }).imprints.copy()
 }
 
 ///|
@@ -91,6 +104,7 @@ pub fn SheetDivision::support(
 
 ///|
 priv struct DividedChart {
+  imprints : Array[Int32]
   original : SheetDomain
   cells : Array[Array[Array[SheetUse]]]
 }
@@ -235,10 +249,14 @@ fn SheetUse::side(e : SheetUse) -> Side {
 fn SheetDomain::uses(
   f : SheetDomain,
   cuts : Array[@nurbs.Curve],
+  omit~ : Array[Int32] = [],
 ) -> Array[SheetUse] raise {
   let all : Array[SheetUse] = []
   let ends = []
   for i, c in cuts {
+    if omit.contains(i) {
+      continue
+    }
     ends.append([c.at(0).point, c.at(1).point])
     all.push({ curve: c, seam: i + 1, rim: None, span: (0, 1), })
     all.push({ curve: reversed_uv(c), seam: -1 - i, rim: None, span: (0, 1), })
@@ -278,18 +296,22 @@ fn SheetDomain::uses(
 ///|
 // Keep the incident face to the left. At a junction take the first
 // outgoing half edge clockwise from the reversed incoming tangent.
-// An interior loose end cannot divide a sheet.
-fn sheet_cycles(
+// On the first walk, return along a loose edge at an interior tip.
+// A bridge can also join two closed contours with no loose tips.
+fn sheet_walks(
   edges : Array[SheetUse],
-  wrap~ : Bool = false,
+  wrap~ : Bool,
+  allow_tips~ : Bool = false,
 ) -> Array[Array[SheetUse]] raise {
   let next = edges.map(e => {
     let tip = e.curve.at(1)
     let back = tip.tangent.scale(-1).unit()
     let mut selected = -1
+    let mut twin = -1
     let mut best = 10.0
     for j, c in edges {
       if e.seam != 0 && e.seam == -c.seam {
+        twin = j
         continue
       }
       let start = c.curve.at(0)
@@ -313,6 +335,9 @@ fn sheet_cycles(
         selected = j
         best = angle
       }
+    }
+    if selected < 0 && allow_tips && twin >= 0 {
+      return twin
     }
     guard selected >= 0 else { fail("Intersection ends inside an open sheet") }
     selected
@@ -339,6 +364,15 @@ fn sheet_cycles(
     guard i == start else { fail("Nonmanifold sheet division") }
     rings.push(ring)
   }
+  rings
+}
+
+///|
+fn sheet_cycles(
+  edges : Array[SheetUse],
+  wrap~ : Bool = false,
+) -> Array[Array[SheetUse]] raise {
+  let rings = sheet_walks(edges, wrap~)
   if wrap {
     band_cycles(rings)
   } else {
@@ -351,11 +385,32 @@ fn SheetDomain::divide_at(
   f : SheetDomain,
   cuts : Array[@nurbs.Curve],
 ) -> (Array[SheetPiece], DividedChart) raise {
-  let edges = f.uses(cuts)
+  let wrap = f.axis != 0
+  let initial = f.uses(cuts)
+  let walks = sheet_walks(initial, wrap~, allow_tips=true)
+  // Test incidence before opening the periodic cover. A section and
+  // its twin in the same walk leave a trace but remove no material.
+  let imprints = []
+  for ring in walks {
+    for edge in ring {
+      if edge.seam > 0 && ring.any(e => e.seam == -edge.seam) {
+        imprints.push(edge.seam - 1)
+      }
+    }
+  }
+  imprints.sort()
+  // Reconstruct rim stations from separating curves alone. Otherwise
+  // moving the tip of a trace could invalidate an unrelated region key.
+  let (edges, rings) = if imprints.is_empty() {
+    (initial, if wrap { band_cycles(walks) } else { walks })
+  } else {
+    let edges = f.uses(cuts, omit=imprints)
+    (edges, sheet_cycles(edges, wrap~))
+  }
   let cells : Array[Array[Array[SheetUse]]] = []
   let holes = []
   let areas = []
-  for ring in sheet_cycles(edges, wrap=f.axis != 0) {
+  for ring in rings {
     let area = winding(ring.map(e => e.side()))
     guard area.abs() > 1.0e-14 else { fail("Collapsed sheet cell") }
     if area > 0 {
@@ -365,8 +420,9 @@ fn SheetDomain::divide_at(
       holes.push(ring)
     }
   }
-  guard cells.length() > 1 else {
-    fail("The section does not divide both sheets")
+  guard cells.length() > 1 ||
+    (cells.length() == 1 && imprints.length() == cuts.length()) else {
+    fail("Inconsistent sheet partition")
   }
   let count = cells.length()
   let parent = Array::make(count, -1)
@@ -473,5 +529,5 @@ fn SheetDomain::divide_at(
   guard (area - f.area_mm2).abs() <= EPS * f.area_mm2.max(1) else {
     fail("Sheet area changed during division")
   }
-  (result, { original: f, cells, })
+  (result, { original: f, cells, imprints, })
 }

@@ -117,12 +117,12 @@ fn DividedChart::combine(
   owner : Map[Int32, Int32],
 ) -> SheetComponent raise {
   let keys = group.map(i => pieces[i].key)
-  if group is [i] {
-    return { keys, loops: pieces[i].loops, area_mm2: pieces[i].area_mm2, }
-  }
   let face = chart.original
   if group.length() == pieces.length() {
     return { keys, loops: face.loops, area_mm2: face.area_mm2, }
+  }
+  if group is [i] {
+    return { keys, loops: pieces[i].loops, area_mm2: pieces[i].area_mm2, }
   }
   let edges = []
   let mut expected = 0.0

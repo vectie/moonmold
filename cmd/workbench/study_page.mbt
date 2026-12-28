@@ -227,6 +227,14 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
             l(msg, "请移动切割曲面或指定另一张曲面。")
           "Expected a sheet recipe" =>
             l(msg, "请输入有效的曲面配方。")
+          "Invalid trim interval" =>
+            l(
+              "Set the start below the end, both between 0 and 1.", "起点须小于终点，且均在 0 到 1 之间。",
+            )
+          "No separating sheet intersection" =>
+            l(
+              "The sheets no longer intersect. Adjust the limits or position.", "两张曲面已无交线，请调整范围或位置。",
+            )
           _ => msg
         },
       ) +
@@ -283,6 +291,31 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
         "<path fill='currentColor' fill-opacity='\{alpha}' stroke='currentColor' stroke-width='.006' d='\{data}'/>",
       )
     }
+    let marks = s.division.imprints(key == "b")
+    for index in marks {
+      let seam = s.division.seams[index]
+      let uv = if key == "a" { seam.first } else { seam.second }
+      let n = (uv.poles.length() * 3).clamp(min=48, max=512)
+      let start = uv.at(0).point.x.floor()
+      let offsets = if periodic {
+        [-start - 1, -start, 1 - start]
+      } else {
+        [0.0]
+      }
+      let path = StringBuilder()
+      for dx in offsets {
+        for j in 0..<=n {
+          let p = uv.at(j.to_double() / n.to_double()).point
+          path.write_string(if j == 0 { "M" } else { "L" })
+          path.write_string(
+            diagram_number(p.x + dx) + " " + diagram_number(1 - p.y),
+          )
+        }
+      }
+      put(
+        "<path fill='none' stroke='#ffac66' stroke-width='.011' stroke-dasharray='.036 .018' d='\{path.to_string()}'/>",
+      )
+    }
     put("</svg>")
     for i, piece in cells {
       let q = piece.label_uv
@@ -292,6 +325,15 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
       )
     }
     put("</div>")
+    if !marks.is_empty() {
+      put(
+        "<p class=imprint>" +
+        l(
+          "Dashed lines leave the material connected.", "虚线处材料仍相连。",
+        ) +
+        "</p>",
+      )
+    }
     for i, piece in cells {
       put(
         "<button class=area name=index value='\{i}' aria-pressed='\{choice.contains(piece.key)}'>\{name}\{i+1}<b>" +
@@ -401,6 +443,43 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
         ) +
         "</p>",
       )
+    }
+    if sheet_extent(recipe) is Some((_, limits)) {
+      put(
+        "<details class=recut><summary>" +
+        l("Surface limits", "曲面范围") +
+        "</summary>",
+      )
+      form(key)
+      put(
+        "<p>" +
+        l(
+          "Relative to the original surface (0–1).", "相对于原始曲面的参数范围（0–1）。",
+        ) +
+        "</p>",
+      )
+      for i, axis in ["u", "v"] {
+        put("<div class=shift>")
+        for j, label in [l(" start", " 起点"), l(" end", " 终点")] {
+          let value = limits[i * 2 + j]
+          put(
+            "<label>" +
+            axis.to_upper() +
+            label +
+            "<input name='\{axis}\{j}' type=number min=0 max=1 step=any required value='\{value}'></label>",
+          )
+        }
+        put("</div>")
+      }
+      button("extent", l("Apply limits", "应用范围"), "")
+      if limits != [0.0, 1, 0, 1] {
+        button(
+          "full-extent",
+          l("Restore full surface", "恢复完整曲面"),
+          "formnovalidate",
+        )
+      }
+      put("</form></details>")
     }
     let openings = s.division.openings(key == "b")
     put(
@@ -516,6 +595,7 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
 ///|
 let study_style : String =
   #|.study main{grid-template-columns:270px minmax(0,1fr) 270px}.study h1{border-left:4px solid var(--accent);padding-left:9px}.study .a{--accent:#8cd6c3}.study .b{--accent:#99c6f6}.chart{position:relative;aspect-ratio:1;margin:16px 4px 12px;color:var(--accent);background:#0e1822}.chart svg{width:100%;height:100%;overflow:hidden}.chart button{position:absolute;transform:translate(-50%,-50%);padding:0;border-radius:50%;background:#dae7ef;color:#10202f;width:29px;height:29px;margin:0;border-color:#132430;font-weight:600}.chart button[aria-pressed=true]{color:#fff;background:#0c2636;border:2px solid white}.study article a{display:block;margin:12px 0;color:var(--accent);text-align:center}.area{margin:4px 0;text-align:left}.study .area[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}.study details{border-top:1px solid var(--line);margin-top:6px}.study .view svg{width:100%;max-height:calc(100dvh - 220px)}.shift{display:flex;gap:6px}.shift label{display:block;min-width:0}.shift input{width:100%;margin-top:6px;padding:7px}.lost{color:#ffcc93}.study section p{padding:0 16px;justify-content:start;gap:10px}.study i{display:inline-block;background:#e1803c;width:24px;height:3px}
+  #|.study .imprint{display:block;color:#ffbf88;line-height:1.45;margin-bottom:10px}
   #|.fill-hole{overflow-wrap:anywhere;white-space:normal;height:auto}.recut p{display:block;line-height:1.45}.recut textarea{display:block;width:100%;height:92px;margin-top:5px}.recut label:has(textarea){display:block}.recut details summary{font-weight:400}
   #|.pick{display:flex;gap:6px;margin-top:5px}.pick button{flex:1;margin:0}.study .total{color:var(--accent);flex-wrap:wrap;gap:4px;font-variant-numeric:tabular-nums}.study .lost{line-height:1.5}
   #|@media(max-width:930px){.study main{display:grid;grid-template-columns:1fr 1fr}.study section{grid-column:1/-1;grid-row:1;position:static;height:auto}.study .view svg{max-height:36vh}.study article{overflow:visible;max-height:none}}@media(max-width:530px){.study article{padding:10px}.study .area{padding:8px}.study article a{padding:8px 4px}.study input{padding:6px 3px}.chart button{width:25px;height:25px}.study article form label{display:block}.study article input{width:100%}.study section p{margin:7px 0}.study header form{margin:0}.study header{justify-content:space-between}}
