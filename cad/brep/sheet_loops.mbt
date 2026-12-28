@@ -42,7 +42,10 @@ fn reversed_uv(curve : @nurbs.Curve) -> @nurbs.Curve raise {
 ///|
 // Split into monotone pieces for intersection tests only. Otherwise
 // even a single Bezier can cross itself between its endpoints.
-fn SheetLoop::check(loop_ : SheetLoop) -> (SheetLoop, Array[Side]) raise {
+fn SheetLoop::check(
+  loop_ : SheetLoop,
+  wrap~ : Bool = false,
+) -> (SheetLoop, Array[Side]) raise {
   let parts = []
   let edges = []
   let name = loop_.name
@@ -70,8 +73,7 @@ fn SheetLoop::check(loop_ : SheetLoop) -> (SheetLoop, Array[Side]) raise {
       guard !near(p, q) else { fail("Collapsed trim in " + name) }
       for point in [p, q] {
         let margin = if loop_.outer { -1.0e-12 } else { EPS }
-        guard point.x >= margin &&
-          point.x <= 1 - margin &&
+        guard (wrap || (point.x >= margin && point.x <= 1 - margin)) &&
           point.y >= margin &&
           point.y <= 1 - margin else {
           fail("Trim leaves or touches the support rim in " + name)
@@ -153,7 +155,7 @@ fn verify_sheet_loops(loops : Array[SheetLoop]) -> Array[SheetLoop] raise {
 ///|
 // Resolve names before evaluating active wires. Restoring an opening
 // also works after an edit puts that former opening outside the sheet.
-fn Sheet::sheet_domain(
+fn Sheet::sheet_input(
   recipe : Sheet,
 ) -> (@nurbs.Surface, Array[SheetLoop]) raise {
   let loops : Array[SheetLoop] = []
@@ -203,7 +205,7 @@ fn Sheet::sheet_domain(
     }
   }
   let s = resolve(recipe)
-  (s, verify_sheet_loops(loops))
+  (s, loops)
 }
 
 ///|
@@ -241,7 +243,19 @@ fn sheet_patch(
 /// }
 /// ```
 pub fn Sheet::face(recipe : Sheet) -> SheetFace raise {
-  let (support, active) = recipe.sheet_domain()
+  let (support, input) = recipe.sheet_input()
+  if periodic_axis(support) != 0 && !input.any(w => w.outer) {
+    fail("Inspect a closed sheet with Sheet::charts")
+  }
+  let active = verify_sheet_loops(input)
+  open_sheet_face(support, active)
+}
+
+///|
+fn open_sheet_face(
+  support : @nurbs.Surface,
+  active : Array[SheetLoop],
+) -> SheetFace raise {
   let loops = if active.is_empty() { [natural_perimeter()] } else { active }
   // A line or circular arc may have a different parameter speed.
   // Expose paired curves at identical t even when the solid can
@@ -284,5 +298,8 @@ pub fn Sheet::face(recipe : Sheet) -> SheetFace raise {
 /// }
 /// ```
 pub fn Sheet::check_trims(sheet : Sheet) -> Unit raise {
-  ignore(sheet.sheet_domain())
+  let (s, loops) = sheet.sheet_input()
+  if periodic_layout(s, loops) is None {
+    ignore(verify_sheet_loops(loops))
+  }
 }

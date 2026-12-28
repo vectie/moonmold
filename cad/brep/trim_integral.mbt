@@ -57,9 +57,9 @@ fn Integral::trimmed(
     c : Curve,
     a : Double,
     w : Double,
-    b : Double,
-    h : Double,
+    divisions : Int32,
     rule : Array[(Double, Double)],
+    radial : Array[(Double, Double)],
   ) -> Array[Double] raise {
     let cell : Integral = { origin: acc.origin, moments: Array::make(11, 0.0), }
     for (t, wt) in rule {
@@ -75,14 +75,17 @@ fn Integral::trimmed(
       // A ray can traverse many bicubic cells. Integrate each smooth
       // span directly instead of subdividing both quadrature axes at
       // every derivative break.
-      let stops = [b, b + h]
+      // Integrate the whole ray at every boundary sample. A fixed
+      // radial subdivision can cross a moving knot or a knot corner.
+      // Splitting each knot interval instead keeps those terms together.
+      let stops = [0.0, 1]
       fn split(knots : Array[Double], d : Double) -> Unit {
         if d.abs() < 1.0e-14 {
           return
         }
         for i in 1..<(knots.length() - 1) {
           let r = (knots[i] - 0.5) / d
-          if r > b && r < b + h {
+          if r > 0 && r < 1 {
             stops.push(r)
           }
         }
@@ -95,14 +98,17 @@ fn Integral::trimmed(
         if span <= 0 {
           continue
         }
-        for (x, wx) in rule {
-          let r = stops[i - 1] + span * x
-          let q = o.add(ray.scale(r))
-          let (point, n) = s.area_sample(q.x, q.y)
-          guard n.length() > 1.0e-14 else { fail("Singular spline support") }
-          let weight = wt * wx * w * span * r * jac
-          cell.add(point, n, weight)
-          cell.moments[10] += n.length() * weight * sign
+        let step = span / divisions.to_double()
+        for j in 0..<divisions {
+          for (x, wx) in radial {
+            let r = stops[i - 1] + step * (j.to_double() + x)
+            let q = o.add(ray.scale(r))
+            let (point, n) = s.area_sample(q.x, q.y)
+            guard n.length() > 1.0e-14 else { fail("Singular spline support") }
+            let weight = wt * wx * w * step * r * jac
+            cell.add(point, n, weight)
+            cell.moments[10] += n.length() * weight * sign
+          }
         }
       }
     }
@@ -112,22 +118,24 @@ fn Integral::trimmed(
     c : Curve,
     a : Double,
     w : Double,
-    b : Double,
-    h : Double,
+    divisions : Int32,
     depth : Int32,
   ) -> Double raise {
-    let lo = sample(c, a, w, b, h, gl4)
-    let hi = sample(c, a, w, b, h, gl8)
+    let lo = sample(c, a, w, divisions, gl4, gl4)
+    let hi = sample(c, a, w, divisions, gl8, gl8)
     for i, m in hi {
       if (m - lo[i]).abs() > 1.0e-8 * (1 + m.abs()) {
         guard depth < 10 else { fail("Unresolved trimmed spline integration") }
-        let mut area = 0.0
-        for x in [a, a + w / 2] {
-          for y in [b, b + h / 2] {
-            area += integrate(c, x, w / 2, y, h / 2, depth + 1)
+        let mixed = sample(c, a, w, divisions, gl8, gl4)
+        let mut next = divisions
+        for j, value in hi {
+          if (value - mixed[j]).abs() > 1.0e-8 * (1 + value.abs()) {
+            next *= 2
+            break
           }
         }
-        return area
+        return integrate(c, a, w / 2, next, depth + 1) +
+          integrate(c, a + w / 2, w / 2, next, depth + 1)
       }
     }
     for i in 0..<10 {
@@ -144,7 +152,7 @@ fn Integral::trimmed(
     for c in wire {
       let stops = c.partitions(1)
       for j in 1..<stops.length() {
-        area += integrate(c, stops[j - 1], stops[j] - stops[j - 1], 0, 1, 0)
+        area += integrate(c, stops[j - 1], stops[j] - stops[j - 1], 1, 0)
       }
     }
   }

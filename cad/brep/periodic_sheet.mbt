@@ -1,0 +1,264 @@
+///|
+// A closed support has no physical edge at the parameter seam. Cut
+// the universal cover into two half periods. Only the two end rims
+// and tagged trim segments generate walls in the thickened result.
+priv struct PeriodicBand {
+  start : Double
+  faces : Array[Array[Array[Side]]]
+}
+
+///|
+priv struct PeriodicLayout {
+  surface : @nurbs.Surface
+  axis : Int32
+  bands : Array[PeriodicBand]
+}
+
+///|
+fn periodic_axis(s : @nurbs.Surface) -> Int32 {
+  fn closed(t : @nurbs.Surface) -> Bool {
+    let a = t.net[0]
+    let b = t.net[t.net.length() - 1]
+    let scale = a[0].weight / b[0].weight
+    for i, p in a {
+      if p.point.sub(b[i].point).length() > 1.0e-10 ||
+        (p.weight - scale * b[i].weight).abs() > 1.0e-12 * p.weight {
+        return false
+      }
+    }
+    true
+  }
+  if closed(s) {
+    1
+  } else if closed(s.transpose()) {
+    2
+  } else {
+    0
+  }
+}
+
+///|
+// A seam through a trim extremum can leave a zero-width wedge.
+// Use the native seam when possible. Otherwise put both cuts in
+// the interior of an interval between consecutive events modulo 1/2.
+fn cut_phase(events : Array[Double]) -> Double {
+  if events.is_empty() {
+    return 0
+  }
+  let xs = events.map(x => x - (2.0 * x).floor() * 0.5)
+  xs.sort()
+  if xs[0] > 1.0e-5 && xs[xs.length() - 1] < 0.5 - 1.0e-5 {
+    return 0
+  }
+  let mut width = 0.0
+  let mut phase = 0.0
+  let mut prev = 0.0
+  for x in xs + [0.5] {
+    if x - prev > width {
+      width = x - prev
+      phase = (x + prev) * 0.5
+    }
+    prev = x
+  }
+  phase
+}
+
+///|
+fn periodic_layout(
+  s : @nurbs.Surface,
+  input : Array[SheetLoop],
+) -> PeriodicLayout? raise {
+  let axis = periodic_axis(s)
+  if axis == 0 || input.any(w => w.outer) {
+    return None
+  }
+  // Keep orientation when bringing a V seam into the U direction.
+  let surface = if axis == 1 { s } else { s.oriented(V0, true, true) }
+  let loops = []
+  let checked : Array[Array[Side]] = []
+  let events = []
+  for w in input {
+    let planar = if axis == 1 {
+      w
+    } else {
+      let edges = w.edges.map(c => {
+        @nurbs.curve(
+          c.basis,
+          c.poles.map(p => {
+            ..p,
+            point: v(p.point.y, 1 - p.point.x, p.point.z),
+          }),
+        )
+      })
+      { ..w, edges, }
+    }
+    let (oriented, parts) = planar.check(wrap=true)
+    // A single closed edge also acquires a vertex at its half
+    // parameter. That vertex need not be a coordinate extremum.
+    if oriented.edges.length() != planar.edges.length() {
+      for edge in oriented.edges {
+        events.push(edge.at(0).point.x)
+      }
+    }
+    let mut lo = parts[0].curve.at(0).x
+    let mut hi = lo
+    for part in parts {
+      let x = part.curve.at(0).x
+      lo = lo.min(x)
+      hi = hi.max(x)
+      events.push(x)
+    }
+    guard hi - lo < 1 - EPS else {
+      fail("Trim spans a full period in " + w.name)
+    }
+    let shift = -lo.floor()
+    fn moved(dx : Double) {
+      let f = @solid.translation(v(dx, 0, 0))
+      parts.map(a => { ..a, curve: a.curve.placed(f), })
+    }
+    // Every loop starts in [0,1) at its leftmost extremum. Only
+    // neighbouring translates can overlap a previously accepted loop.
+    for prev in checked {
+      for k in [-1.0, 0, 1] {
+        let other = moved(shift + k)
+        let mut conflict = inside(prev, other[0].curve.at(0)) ||
+          inside(other, prev[0].curve.at(0))
+        for a in prev {
+          for b in other {
+            crossings(a.curve, b.curve, _ => conflict = true)
+          }
+        }
+        guard !conflict else {
+          fail(
+            "Check crossing or nested trims " +
+            prev[0].sources[0] +
+            " and " +
+            w.name,
+          )
+        }
+      }
+    }
+    checked.push(moved(shift))
+    loops.push((oriented, shift))
+  }
+  let phase = cut_phase(events)
+  let bands = [phase, phase + 0.5].map(start => cut_band(start, loops))
+  Some({ surface, axis, bands, })
+}
+
+///|
+fn subcurve_uv(c : @nurbs.Curve, a : Double, b : Double) -> @nurbs.Curve raise {
+  let first = if b == 1 { c } else { c.split(b).0 }
+  if a == 0 {
+    first
+  } else {
+    first.split(a / b).1
+  }
+}
+
+///|
+// Clip oriented hole edges to the strip. At either cut each pair
+// of transverse crossings removes exactly one interval of the seam.
+fn cut_band(
+  start : Double,
+  loops : Array[(SheetLoop, Double)],
+) -> PeriodicBand raise {
+  let left = [0.0, 1]
+  let right = [0.0, 1]
+  let sides : Array[Side] = [
+    { curve: Line(v(0, 0, 0), v(1, 0, 0)), sources: ["rim/0"], },
+    { curve: Line(v(1, 1, 0), v(0, 1, 0)), sources: ["rim/2"], },
+  ]
+  let x = v(1, 0, 0)
+  for (w, shift) in loops {
+    for i, edge in w.edges {
+      let c = Curve::Rational(edge, 0, 1)
+      let ts = c.extrema(x)
+      for k in [-1.0, 0, 1] {
+        let lo = start - shift - k
+        let stops = [0.0, 1]
+        for j in 1..<ts.length() {
+          let a = ts[j - 1]
+          let b = ts[j]
+          for (u, ys) in [(lo, left), (lo + 0.5, right)] {
+            if (c.at(a).x - u) * (c.at(b).x - u) < 0 {
+              let t = c.root(a, b, x, u)
+              stops.push(t)
+              ys.push(c.at(t).y)
+            }
+          }
+        }
+        stops.sort()
+        for j in 1..<stops.length() {
+          let a = stops[j - 1]
+          let b = stops[j]
+          let mid = c.at((a + b) / 2).x
+          if mid < lo || mid > lo + 0.5 {
+            continue
+          }
+          let piece = subcurve_uv(edge, a, b)
+          let uv = @nurbs.curve(
+            piece.basis,
+            piece.poles.map(p => {
+              ..p,
+              point: v((p.point.x - lo) * 2, p.point.y, 0),
+            }),
+          )
+          sides.push({
+            curve: Rational(uv, 0, 1),
+            sources: ["loop/" + w.name + "/" + i.to_string()],
+          })
+        }
+      }
+    }
+  }
+  for (u, ys) in [(0.0, left), (1.0, right)] {
+    ys.sort()
+    guard ys.length() % 2 == 0 else { fail("Incomplete periodic trim") }
+    for i in 0..<(ys.length() / 2) {
+      let a = v(u, ys[2 * i], 0)
+      let b = v(u, ys[2 * i + 1], 0)
+      sides.push({
+        curve: if u == 0 {
+          Line(b, a)
+        } else {
+          Line(a, b)
+        },
+        sources: [],
+      })
+    }
+  }
+  { start, faces: regions(sides), }
+}
+
+///|
+// Rejoin two trimmed pieces at the former parameter seam in
+// homogeneous coordinates, preserving speed on both sides.
+fn PeriodicBand::support(
+  band : PeriodicBand,
+  s : @nurbs.Surface,
+) -> @nurbs.Surface raise {
+  let start = band.start
+  if start <= 0.5 {
+    return s.trim(start, start + 0.5, 0, 1)
+  }
+  let a = s.trim(start, 1, 0, 1)
+  let b = s.trim(0, start - 0.5, 0, 1)
+  let t = (1.0 - start) * 2
+  let n = a.u.degree
+  let knots = a.u.knots[:a.u.knots.length() - 1].to_owned().map(u => u * t)
+  knots.append(b.u.knots[n + 1:].to_owned().map(u => t + (1 - t) * u))
+  let row = a.net[a.net.length() - 1]
+  let ratio = row[0].weight / b.net[0][0].weight
+  for i, p in row {
+    guard near(p.point, b.net[0][i].point) &&
+      (p.weight - b.net[0][i].weight * ratio).abs() < 1.0e-10 * p.weight else {
+      fail("Discontinuous periodic support")
+    }
+  }
+  let net = a.net.copy()
+  for r in b.net[1:] {
+    net.push(r.map(p => { ..p, weight: p.weight * ratio, }))
+  }
+  @nurbs.surface(@nurbs.basis(n, knots), s.v, net)
+}

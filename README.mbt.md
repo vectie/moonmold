@@ -29,6 +29,12 @@ to move a closed trim. The [two-surface example](fixtures/kernel/trimmed-pair.sc
 uses different UV coordinates for the same edge. See the
 [intersection and STEP checks](docs/project/FREEFORM_TRIMMING.md).
 
+Open the [wrapped sleeve](fixtures/geometry/sleeve.design.json) and
+download `model.step`. In **Edit profile** use **Check STEP copy** to
+locate L1 on the exported faces. Change **L1 X %** from 105 to 95.
+The opening moves across the seam. Checking the old file again
+shows the mismatch. See the [barrel example and STEP checks](docs/project/FREEFORM_TO_DELIVERY.md#moving-an-opening-across-a-periodic-seam).
+
 Open the [two-opening panel](fixtures/geometry/panel.design.json)
 and choose **Edit profile** → **Restore L1**. The smooth outline L2
 stays cut. Change X2 Y2 to 10 mm, then **Trim again L1**. Drag the

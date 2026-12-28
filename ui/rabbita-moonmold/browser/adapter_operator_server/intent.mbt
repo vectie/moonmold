@@ -371,6 +371,7 @@ async fn plan_freeform(input : V, signal : V) -> V {
       same(surface, v("path_loft")) ||
       same(surface, v("network")) ||
       same(surface, v("panel")) ||
+      same(surface, v("sleeve")) ||
       same(surface, v("regions")) ||
       same(surface, v("material"))
     ) else {
@@ -382,6 +383,8 @@ async fn plan_freeform(input : V, signal : V) -> V {
       ["twist", "end_scale", "point"]
     } else if same(surface, v("network")) {
       ["height"]
+    } else if same(surface, v("sleeve")) {
+      ["bulge", "restore_loop", "trim_loop", "thickness"]
     } else if same(surface, v("panel")) {
       ["height", "restore_loop", "trim_loop", "thickness"]
     } else if same(surface, v("regions")) {
@@ -422,7 +425,13 @@ async fn plan_freeform(input : V, signal : V) -> V {
     #|Example 切除区域 2 => {"steps":[{"op":"cut_region","args":[2]}],"question":""}
     #|Example Keep region 3 => {"steps":[{"op":"keep_region","args":[3]}],"question":""}
   infer_plan(
-    if same(surface, v("panel")) {
+    if same(surface, v("sleeve")) {
+      let sleeve =
+        #|Translate one explicit sleeve edit. Restore L1 means restore_loop[1]. Trim again L2 means trim_loop[2]. Copy the loop number exactly. Signed thickness in mm uses thickness[d]. The change of middle radius from the end radius in mm is bulge[d], positive outward and negative inward. Never invent values. Ask a short question with empty steps when ambiguous.
+        #|Set the middle radius change to 2 mm => {"steps":[{"op":"bulge","args":[2]}],"question":""}
+        #|恢复 L2 => {"steps":[{"op":"restore_loop","args":[2]}],"question":""}
+      sleeve
+    } else if same(surface, v("panel")) {
       panel
     } else if same(surface, v("material")) {
       material

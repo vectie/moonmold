@@ -116,13 +116,23 @@ fn PanelSpec::construct(
   spec : PanelSpec,
   pad : @brep.Construction,
 ) -> @brep.Construction raise {
-  guard pad is NetworkPad(xs, rows, ys, guides) &&
-    spec.thickness.is_finite() &&
+  guard pad is NetworkPad(xs, rows, ys, guides) else {
+    fail("Expected a sheet network")
+  }
+  spec.on_sheet(Network(xs, rows, ys, guides))
+}
+
+///|
+fn PanelSpec::on_sheet(
+  spec : PanelSpec,
+  base : @brep.Sheet,
+) -> @brep.Construction raise {
+  guard spec.thickness.is_finite() &&
     spec.thickness.abs() > PANEL_FIT_MM &&
     spec.next > 0 else {
     fail("Check the panel thickness")
   }
-  let mut sheet = @brep.Sheet::Network(xs, rows, ys, guides)
+  let mut sheet = base
   if !spec.loops.is_empty() {
     let loops = spec.loops.map(w => {
       guard w.id > 0 && w.id < spec.next else {
@@ -198,14 +208,14 @@ priv struct LoopDrag {
 
 ///|
 fn LoopDrag::shift(d : LoopDrag, dx : Double, dy : Double) -> Section {
-  guard d.start.form is Panel(h, u, w, spec) else { return d.start }
+  guard d.start.form.panel_spec() is Some(spec) else { return d.start }
   let loop_ = spec.loops[d.index]
   let old = loop_.curve.handles()[d.point]
   let q = vec(snap(old.x + dx / d.scale.x), snap(old.y - dy / d.scale.y), 0)
   let curve = loop_.curve.with_point(d.point, q)
   {
     ..d.start,
-    form: Panel(h, u, w, spec.replace(d.index, { ..loop_, curve, })),
+    form: d.start.form.with_panel(spec.replace(d.index, { ..loop_, curve, })),
     suggestion: None,
   }
 }
@@ -218,6 +228,24 @@ fn SectionEditor::draw_panel(
   marks : Array[V3],
 ) -> Unit {
   call_void(ctx, "save", [])
+  let op = e.current().form
+  let wrapped = op is Sleeve(_, _)
+  if wrapped {
+    let a = e.position(marks[0])
+    let b = e.position(marks[8])
+    set(ctx, "strokeStyle", v("#83d6c1"))
+    call_void(ctx, "setLineDash", [sequence([v(5), v(4)])])
+    for x in [a.x, b.x] {
+      call_void(ctx, "beginPath", [])
+      call_void(ctx, "moveTo", [v(x), v(a.y)])
+      call_void(ctx, "lineTo", [v(x), v(b.y)])
+      call_void(ctx, "stroke", [])
+    }
+    call_void(ctx, "setLineDash", [sequence([])])
+    call_void(ctx, "beginPath", [])
+    call_void(ctx, "rect", [v(a.x), v(a.y), v(b.x - a.x), v(b.y - a.y)])
+    call_void(ctx, "clip", [])
+  }
   for w in spec.loops {
     if w.restored {
       continue
@@ -225,34 +253,42 @@ fn SectionEditor::draw_panel(
     let color = if w.outer { "#c5e8e0" } else { "#ffbd78" }
     let edges = w.curve.edges() catch { _ => [] }
     if !edges.is_empty() {
-      call_void(ctx, "beginPath", [])
-      for i, c in edges {
-        let n = if c.basis.degree == 1 { 1 } else { 24 }
-        for k in 0..<n {
-          let q = e.position(
-            panel_point(
-              marks,
-              local_vec(c.at(k.to_double() / n.to_double()).point),
-            ),
-          )
-          call_void(ctx, if i == 0 && k == 0 { "moveTo" } else { "lineTo" }, [
-            v(q.x),
-            v(q.y),
-          ])
+      let base = if wrapped { edges[0].at(0).point.x.floor() } else { 0.0 }
+      for
+        shift in (if wrapped { [-1.0 - base, -base, 1 - base] } else { [0.0] }) {
+        call_void(ctx, "beginPath", [])
+        for i, c in edges {
+          let n = if c.basis.degree == 1 { 1 } else { 24 }
+          for k in 0..<n {
+            let q = e.position(
+              panel_point(
+                marks,
+                local_vec(c.at(k.to_double() / n.to_double()).point).plus(
+                  vec(shift, 0, 0),
+                ),
+              ),
+            )
+            call_void(ctx, if i == 0 && k == 0 { "moveTo" } else { "lineTo" }, [
+              v(q.x),
+              v(q.y),
+            ])
+          }
         }
+        call_void(ctx, "closePath", [])
+        set(ctx, "strokeStyle", v(color))
+        call_void(ctx, "stroke", [])
+        if w.outer {
+          let a = e.position(marks[0])
+          let b = e.position(marks[8])
+          call_void(ctx, "rect", [v(a.x), v(a.y), v(b.x - a.x), v(b.y - a.y)])
+        }
+        set(ctx, "fillStyle", v("rgba(8,16,24,0.65)"))
+        call_void(ctx, "fill", [v("evenodd")])
       }
-      call_void(ctx, "closePath", [])
-      set(ctx, "strokeStyle", v(color))
-      call_void(ctx, "stroke", [])
-      if w.outer {
-        let a = e.position(marks[0])
-        let b = e.position(marks[8])
-        call_void(ctx, "rect", [v(a.x), v(a.y), v(b.x - a.x), v(b.y - a.y)])
-      }
-      set(ctx, "fillStyle", v("rgba(8,16,24,0.65)"))
-      call_void(ctx, "fill", [v("evenodd")])
     }
   }
+  call_void(ctx, "restore", [])
+  call_void(ctx, "save", [])
   // An overlapping loop must not hide the handle needed to repair it.
   for w in spec.loops {
     if w.restored {
@@ -261,7 +297,7 @@ fn SectionEditor::draw_panel(
     let color = if w.outer { "#c5e8e0" } else { "#ffbd78" }
     set(ctx, "fillStyle", v(color))
     for i, p in w.curve.handles() {
-      let q = e.position(panel_point(marks, p))
+      let q = e.position(panel_point(marks, op.handle(p)))
       call_void(ctx, "beginPath", [])
       call_void(ctx, "arc", [v(q.x), v(q.y), v(5), v(0), v(2.0 * @math.PI)])
       call_void(ctx, "fill", [])

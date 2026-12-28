@@ -241,3 +241,24 @@ pub fn inspect_sheet(text : String) -> Json raise {
   guard source == Json(recipe) else { fail("Expected a sheet recipe") }
   { "schema": "moonmold.sheet-face.v1", "face": recipe.face() }
 }
+
+///|
+/// Inspect every regular chart with segment-level lineage.
+///
+/// ```mbt check
+/// test {
+///   let inspect : (String) -> Json raise = @scene.inspect_charts
+///   ignore(inspect)
+/// }
+/// ```
+pub fn inspect_charts(text : String) -> Json raise {
+  let source = @json.parse(text)
+  let recipe : @brep.Sheet = @json.from_json(source)
+  guard source == Json(recipe) else { fail("Expected a sheet recipe") }
+  let charts = recipe.charts()
+  let mut area = 0.0
+  for chart in charts {
+    area += chart.area_mm2
+  }
+  { "schema": "moonmold.sheet-charts.v1", "charts": charts, "area_mm2": area }
+}

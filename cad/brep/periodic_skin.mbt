@@ -1,0 +1,177 @@
+///|
+fn Side::chart_uv(side : Side) -> @nurbs.Curve raise {
+  match side.curve {
+    Rational(c, 0, 1) => c
+    Line(a, b) =>
+      @nurbs.curve(@nurbs.bezier(1), [
+        { point: a, weight: 1, },
+        { point: b, weight: 1, },
+      ])
+    _ => fail("Expected chart edge")
+  }
+}
+
+///|
+fn Side::chart_curve(side : Side, s : @nurbs.Surface) -> @nurbs.Curve raise {
+  match side.curve {
+    Line(a, b) if a.x == b.x => {
+      let c = subcurve_uv(s.iso(a.x), a.y.min(b.y), a.y.max(b.y))
+      if b.y > a.y {
+        c
+      } else {
+        reversed_uv(c)
+      }
+    }
+    Line(a, b) if a.y == b.y => {
+      let c = s.transpose().iso(a.y)
+      if b.x > a.x {
+        c
+      } else {
+        reversed_uv(c)
+      }
+    }
+    _ => lift_trim(s, side.chart_uv())
+  }
+}
+
+///|
+fn chart_patch(
+  surface : @nurbs.Surface,
+  wires : Array[Array[Side]],
+  positive : Bool,
+  sources : Array[String],
+) -> Patch raise {
+  let loops = wires.map(w => {
+    let cs = w.map(e => spline_edge(e.chart_curve(surface)))
+    if positive {
+      cs
+    } else {
+      cs.rev().map(c => c.reverse())
+    }
+  })
+  { surface: Spline(surface), loops, positive, sources, }
+}
+
+///|
+fn PeriodicLayout::thicken(
+  layout : PeriodicLayout,
+  id : String,
+  d : Double,
+  tol : Double,
+) -> Part raise {
+  let s = layout.surface
+  let other = s.normal_offset(d, tol)
+  guard periodic_axis(other) == 1 else {
+    fail("Offset breaks the periodic seam")
+  }
+  check_gap([s], other, d, tol)
+  let (a, b) = if d > 0 { s.aligned(other) } else { other.aligned(s) }
+  let patches = []
+  for band in layout.bands {
+    let low = band.support(a)
+    let high = band.support(b)
+    for wires in band.faces {
+      patches.push(
+        chart_patch(low, wires, false, [
+          id + (if d > 0 { "/source" } else { "/offset" }),
+        ]),
+      )
+      patches.push(
+        chart_patch(high, wires, true, [
+          id + (if d > 0 { "/offset" } else { "/source" }),
+        ]),
+      )
+      for wire in wires {
+        for e in wire {
+          if e.sources is [name] {
+            let wall = @nurbs.ruled(e.chart_curve(low), e.chart_curve(high)).transpose()
+            patches.push(skin(wall, spline_wire(wall), true, [id + "/" + name]))
+          }
+        }
+      }
+    }
+  }
+  let body = stitch(patches)
+  ignore(body.properties())
+  { form: Boundary(body), }
+}
+
+///|
+/// A regular chart with an edge label for each paired UV and space
+/// curve. Empty labels are internal seams. For axis 1, U = start +
+/// u/2 and V = v. For axis 2, V = start + u/2 and U = 1-v. Reduce
+/// the periodic coordinate modulo one. Axis 0 uses the original UV.
+#derive(ToJson)
+pub struct SheetChart {
+  axis : Int32
+  start : Double
+  sources : Array[Array[String]]
+  uv : Array[Array[@nurbs.Curve]]
+  wires : Array[Array[Curve]]
+  support : @nurbs.Surface
+  area_mm2 : Double
+}
+
+///|
+/// Inspect individual regular patches, including on closed sheets.
+///
+/// ```mbt check
+/// test {
+///   let inspect : (@brep.Sheet) -> Array[@brep.SheetChart] raise = @brep.Sheet::charts
+///   ignore(inspect)
+/// }
+/// ```
+pub fn Sheet::charts(recipe : Sheet) -> Array[SheetChart] raise {
+  let (s, loops) = recipe.sheet_input()
+  guard periodic_layout(s, loops) is Some(layout) else {
+    let face = open_sheet_face(s, verify_sheet_loops(loops))
+    let sources = face.loops.map(w => {
+      w.edges.mapi((i, _) => {
+        let key = if w.name.is_empty() {
+          "rim/"
+        } else {
+          "loop/" + w.name + "/"
+        }
+        key + i.to_string()
+      })
+    })
+    return [
+      {
+        axis: 0,
+        start: 0,
+        support: s,
+        sources,
+        uv: face.loops.map(w => w.edges),
+        wires: face.wires,
+        area_mm2: face.area_mm2,
+      },
+    ]
+  }
+  let result = []
+  for band in layout.bands {
+    let support = band.support(layout.surface)
+    for face in band.faces {
+      let patch = chart_patch(support, face, true, [])
+      let acc : Integral = {
+        origin: support.net[0][0].point,
+        moments: Array::make(10, 0.0),
+      }
+      let area_mm2 = acc.spline(support, patch)
+      let uv = face.map(w => w.map(e => e.chart_uv()))
+      let wires = face.map(w => {
+        w.map(e => Curve::Rational(e.chart_curve(support), 0, 1))
+      })
+      let sources = face.map(w => w.map(e => e.sources.get(0).unwrap_or("")))
+      result.push(SheetChart::{
+        axis: layout.axis,
+        start: band.start,
+        support,
+        sources,
+        uv,
+        wires,
+        area_mm2,
+      })
+    }
+  }
+  result
+}

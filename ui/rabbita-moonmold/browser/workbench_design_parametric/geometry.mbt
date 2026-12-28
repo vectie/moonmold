@@ -11,6 +11,7 @@ priv enum ShapeOp {
   PathLoft(Array[LoftStation], Array[GuideBend], LoftPath)
   HeightGrid(Array[Double], Double, Double)
   Panel(Array[Double], Double, Double, PanelSpec)
+  Sleeve(Double, PanelSpec)
   Loft(Double, Array[Knot])
   Rib(Double, Double)
 }
@@ -227,6 +228,7 @@ fn Section::solid(
     SmoothSweep(_, _, _)
     | SmoothLoft(_)
     | HeightGrid(_, _, _)
+    | Sleeve(_, _)
     | Panel(_, _, _, _) => {
       guard s.offset == 0 else {
         fail("Set outline offset to zero for a spline feature")
@@ -351,6 +353,7 @@ fn geometry_record(raw : V) -> Geometry raise {
       | GuidedLoft(_, _)
       | PathLoft(_, _, _)
       | HeightGrid(_, _, _)
+      | Sleeve(_, _)
       | Panel(_, _, _, _))
     }) &&
     g.kind == "geometry" &&

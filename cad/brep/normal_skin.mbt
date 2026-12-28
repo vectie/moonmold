@@ -44,6 +44,10 @@ fn normal_skin(
   guard d.abs() > EPS && tol < d.abs() else {
     fail("Thickness must exceed fitting tolerance")
   }
+  if periodic_layout(s, loops) is Some(layout) {
+    return layout.thicken(id, d, tol)
+  }
+  let loops = verify_sheet_loops(loops)
   let other = s.normal_offset(d, tol)
   check_gap([s], other, d, tol)
   let (a, b) = if d > 0 { s.aligned(other) } else { other.aligned(s) }

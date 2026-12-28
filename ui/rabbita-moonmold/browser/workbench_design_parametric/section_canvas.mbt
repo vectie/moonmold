@@ -307,9 +307,11 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
       }
       call_void(ctx, "fillText", [v(text), v(p.x + shift), v(p.y + 19.0)])
     }
-    if s.form is Panel(_, _, _, spec) {
-      e.draw_panel(ctx, spec, points)
-    }
+  }
+  if !e.tracing &&
+    s.form.panel_spec() is Some(spec) &&
+    s.form.panel_marks(raw) is Some(points) {
+    e.draw_panel(ctx, spec, points)
   }
   if e.contact is Some(scan) {
     call_void(ctx, "save", [])
@@ -357,6 +359,12 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
 
 ///|
 fn SectionEditor::refresh(e : SectionEditor) -> Unit {
+  if e.current().form.panel_spec() is Some(_) {
+    let result = call(e.fields, "querySelector", [v(".sheet-result")])
+    if exists(result) {
+      call_void(result, "replaceChildren", [])
+    }
+  }
   e.regions = []
   let regions = call(e.fields, "querySelector", [v(".sheet-regions")])
   if exists(regions) {
@@ -587,8 +595,8 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
         return
       }
       let raw = e.edit_points() catch { _ => return }
-      if e.current().form is Panel(_, u, t, spec) &&
-        grid_marks(raw, u, t) is Some(points) {
+      let op = e.current().form
+      if op.panel_spec() is Some(spec) && op.panel_marks(raw) is Some(points) {
         let scale = points[8].minus(points[0]).times(e.view.z)
         let mut best = 16.0
         for i, w in spec.loops {
@@ -597,7 +605,7 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
           }
           for j, p in w.curve.handles() {
             let d = e
-              .position(panel_point(points, p))
+              .position(panel_point(points, op.handle(p)))
               .minus(vec(x, y, 0))
               .norm()
             if d < best {

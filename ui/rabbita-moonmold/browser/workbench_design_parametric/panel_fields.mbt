@@ -1,9 +1,10 @@
 ///|
 fn SectionEditor::panel_fields(e : SectionEditor, spec : PanelSpec) -> Unit {
+  let wrapped = e.current().form is Sleeve(_, _)
   fn edit(f : (PanelSpec) -> PanelSpec, render : Bool) {
     let s = e.current()
-    guard s.form is Panel(h, u, w, p) else { return }
-    let next = { ..s, form: Panel(h, u, w, f(p)), suggestion: None, }
+    guard s.form.panel_spec() is Some(p) else { return }
+    let next = { ..s, form: s.form.with_panel(f(p)), suggestion: None, }
     if render {
       e.g.layers[e.index] = next
       e.render()
@@ -29,10 +30,17 @@ fn SectionEditor::panel_fields(e : SectionEditor, spec : PanelSpec) -> Unit {
   el(
     e.fields,
     "small",
-    l(
-      "Drag a centre or a vertex. X and Y are percentages from the lower left.",
-      "拖动中心或顶点。X、Y 从左下角起，按宽、高的百分比计。",
-    ),
+    if wrapped {
+      l(
+        "Drag across either side. X repeats every 100% of the curve parameter. Y is a percentage of height.",
+        "拖动开口可跨越左右接缝。X 按曲线参数每 100% 重复，Y 为高度百分比。",
+      )
+    } else {
+      l(
+        "Drag a centre or a vertex. X and Y are percentages from the lower left.",
+        "拖动中心或顶点。X、Y 从左下角起，按宽、高的百分比计。",
+      )
+    },
     "",
   )
   |> ignore
@@ -40,7 +48,13 @@ fn SectionEditor::panel_fields(e : SectionEditor, spec : PanelSpec) -> Unit {
     edit(
       p => {
         let n = p.loops.filter(w => !w.restored).length()
-        let x = if n % 2 == 0 { 0.28 } else { 0.72 }
+        let x = if wrapped && n == 0 {
+          0.95
+        } else if n % 2 == 0 {
+          0.28
+        } else {
+          0.72
+        }
         let y = if n < 2 { 0.5 } else if n / 2 % 2 == 1 { 0.22 } else { 0.78 }
         let curve = if oval {
           PanelCurve::Oval(x, y, 0.2, 0.24)
@@ -102,17 +116,19 @@ fn SectionEditor::panel_fields(e : SectionEditor, spec : PanelSpec) -> Unit {
     let box = el(row, "details", "", "geo-datum")
     el(box, "summary", l("Edit ", "编辑 ") + id, "") |> ignore
     let body = el(box, "div", "", "geo-stack")
-    section_choices(
-      body,
-      id + l(" boundary", " 边界"),
-      [l("Opening", "开口"), l("Outer edge", "外边界")],
-      if w.outer {
-        1
-      } else {
-        0
-      },
-      fn(j) { update(a => { ..a, outer: j == 1, }, true) },
-    )
+    if !wrapped || w.outer {
+      section_choices(
+        body,
+        id + l(" boundary", " 边界"),
+        [l("Opening", "开口"), l("Outer edge", "外边界")],
+        if w.outer {
+          1
+        } else {
+          0
+        },
+        fn(j) { update(a => { ..a, outer: j == 1, }, true) },
+      )
+    }
     match w.curve {
       Oval(x, y, b, h) => {
         let grid = el(body, "div", "", "ft-pair")
@@ -232,11 +248,16 @@ fn SectionEditor::panel_fields(e : SectionEditor, spec : PanelSpec) -> Unit {
     l("Set thickness to 2 mm", "厚度改为 2 mm")
   }
   e.edit_assistant(
-    "panel",
+    if wrapped {
+      "sleeve"
+    } else {
+      "panel"
+    },
     l("Ask AI to edit the sheet", "让 AI 修改曲面"),
     example,
     "/api/design/freeform",
     "moonmold.freeform-plan.v1",
     freeform_suggestion,
   )
+  e.check_sheet_copy(spec)
 }

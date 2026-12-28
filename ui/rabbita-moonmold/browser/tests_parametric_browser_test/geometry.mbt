@@ -5,6 +5,7 @@ async fn check_geometry(
   url : String,
   small : Bool,
 ) -> Unit {
+  check_sleeve(page, root, url, small)
   check_trimmed_panel(page, root, url, small)
   check_material_regions(page, root, url, small)
   check_sheet_regions(page, root, url, small)

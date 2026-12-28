@@ -172,7 +172,7 @@ fn close_loft(
 pub fn construct(id : String, input : Construction) -> Part raise {
   match input {
     SheetSkin(recipe, d, tolerance) => {
-      let (s, loops) = recipe.sheet_domain()
+      let (s, loops) = recipe.sheet_input()
       normal_skin(id, s, d, tolerance, loops~)
     }
     Sewn(faces) => sew_sheets(id, faces)

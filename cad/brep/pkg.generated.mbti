@@ -391,8 +391,20 @@ pub(all) enum Sheet {
   Swap(Sheet)
 }
 pub fn Sheet::build(Self) -> @nurbs.Surface raise
+pub fn Sheet::charts(Self) -> Array[SheetChart] raise
 pub fn Sheet::check_trims(Self) -> Unit raise
 pub fn Sheet::face(Self) -> SheetFace raise
+
+#derive(@json.ToJson)
+pub struct SheetChart {
+  axis : Int32
+  start : Double
+  sources : Array[Array[String]]
+  uv : Array[Array[@nurbs.Curve]]
+  wires : Array[Array[Curve]]
+  support : @nurbs.Surface
+  area_mm2 : Double
+}
 
 #derive(@json.ToJson)
 pub struct SheetFace {

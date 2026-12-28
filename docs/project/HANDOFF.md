@@ -2,6 +2,16 @@
 
 ## Exact geometry
 
+- A [wrapped opening](FREEFORM_TO_DELIVERY.md#moving-an-opening-across-a-periodic-seam)
+  may touch a chart cut at a vertex or extremum. Move the chart cut,
+  keep the loop's unwrapped parameters and leave internal seams
+  unlabelled. A seam wall closes the wrong volume. Integrate each
+  complete ray between knot breaks before refining. Subdividing
+  the moving ray first made the off-centre slot fail to converge.
+  STEP face positions changed 464 times across 28 external rewrites.
+  Recompute the correspondence from the saved recipe and directed
+  wires after any edit. A previously matched file can be stale.
+
 - A valid STEP transfer can preserve the wrong offset to many digits.
   The [two-opening cover](FREEFORM_TO_DELIVERY.md#restoring-a-single-sheet-loop)
   differed from its ideal normal volume by up to 1.43 mm³ with a

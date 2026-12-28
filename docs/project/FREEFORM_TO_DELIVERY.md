@@ -50,9 +50,17 @@ observations refer to the paths exercised in this repository.
 | Change only the middle contour | Surface Loft can use lines from separate sketches. The page omits rails and centrelines. | Guided loft accepts independent outlines or previous sketch references, seam choices and draggable guide points. Path loft carries these sections around a spline with twist. | Allow independently oriented planes and references to neighbouring edges. |
 | Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#L474) is available on the page. | Workbench and AI can match a shared boundary or blend a panel into both neighbours. Inspect gap, angle and curvature before and after. | Select separate open sheets in the workbench. Preserve non-isoparametric trims and solve at shared corners. |
 | Change a crossing height | Surface from Net is marked engine-only. | Drag the centre crossing or revise any of nine heights numerically. Inspect points and curves of contact with another network before trimming. | Preserve direct editing as the network grows. Show which contacts survive a trim. |
-| Restore one opening on a trimmed sheet | [Untrim](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/surfaces/untrim.mbt#L24-L36) can choose holes separately from the outer boundary. | [Named loops](#restoring-a-single-sheet-loop) can be restored individually on an open sheet. The workbench and AI can reopen the same cut after a change of height or thickness. | Recover a similar selection on imported sheets without the original recipe. |
+| Restore one opening on a trimmed sheet | [Untrim](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/surfaces/untrim.mbt#L24-L36) can choose holes separately from the outer boundary. | [Named loops](#restoring-a-single-sheet-loop) survive height and thickness changes. A [wrapped sleeve](#moving-an-opening-across-a-periodic-seam) keeps one loop through the seam. A matching STEP copy can identify its faces. | Reconstruct an editable opening on imported sheets without the original recipe. |
 | Move a cut through a curved face | Trim accepts a plane, face, sheet, sketch lines or a second sheet for mutual trimming. The page lists restrictions on angled lines, line subsets and keeping several pieces. | [Boundary choices](#following-a-moving-boundary) track a moving lobe. [Selective cuts](#selecting-material-on-a-folded-wall) distinguish two returns of one wall. The panel editor keeps active openings attached when changing a height. | Share a boundary between two independently editable sheets and rebuild both sides after moving the intersection. |
 | Switch part sizes | The [configuration table](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L420-L429) is available in the browser. | Typed configuration rows run natively. A failed row identifies its producer. | Use the same row selection for the preview, assembly, bill of materials and drawings. |
+
+The ranking also includes engineering risks shared by both products.
+For example the [STEP inventory](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L509-L516)
+describes opening a design. It gives no result for tracking an opening
+after a face split. The [solid fillet control](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L229)
+uses a common radius. Treat a variable three-edge corner as an
+independent acceptance case. Browser configuration editing is a
+directly documented gap.
 
 Three other differences guide the ordering.
 
@@ -81,7 +89,7 @@ Three other differences guide the ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. A second crown can pass through tangency without losing the first choice. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations, including STEP inputs in either order. | Revise an already trimmed periodic wall across a seam. Recover its loop after external re-export changes face numbers or identify it for repair. |
+| 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations. [Periodic sheets](#moving-an-opening-across-a-periodic-seam) retain named openings across a seam and recover them after external STEP face reordering. | Identify corresponding openings after a reader splits, merges or reparameterizes support faces. Require repair if the evidence cannot distinguish them. |
 | 2 | Keep design intent editable. Linked profiles follow a path. Both ends of a transition can retain G2 through a change of slope. | Attach the transition to a trimmed edge on a housing. Revise the parent cut, then verify the new trim and both joins. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
@@ -275,11 +283,115 @@ Open CASCADE. Both sets of original and rewritten files reopened
 with closed, consistently oriented meshes. The measurements apply
 to these inputs only.
 
-The native operation uses one regular chart with disjoint openings.
+The open panel uses one regular chart with disjoint openings.
 The profile editor starts from a rectangular nine-height network.
-An arbitrary imported face lacks the original named recipes. Periodic
-seam recovery, disconnected regions and continuity constraints across
-several trimmed neighbours remain separate acceptance cases.
+An arbitrary imported face lacks the original named recipes.
+
+### Moving an opening across a periodic seam
+
+Start with the [editable sleeve](../../fixtures/geometry/sleeve.design.json).
+Its oval crosses the right edge of the sketch. Change **L1 X %** from
+105 to 95 to move the opening through the seam. Compare with 5,
+which represents the original position one wrap earlier. Then change
+the middle radius, restore L1 and trim again. The 3D result should
+have one continuous hole and no internal wall at either chart edge.
+
+1. **Identify the wrap.** A rectangular sketch defines the end
+   circumference and axial length. The [workbench](../../ui/rabbita-moonmold/browser/workbench_design_parametric/sleeve.mbt)
+   turns a straight or quadratic meridian through 360° about Z at
+   the rectangle centre. Its signed middle radius change holds the
+   ends fixed. An oval or outline carries its original unwrapped
+   coordinates. X measures the rational curve parameter, so equal
+   steps need not span equal angles. The UI draws and picks copies
+   modulo one. A typed AI edit may change the middle radius, signed
+   thickness or the active state of one loop.
+2. **Split the actual domain.** [Check the control rows](../../cad/brep/periodic_sheet.mbt)
+   for a shared rational rail in U or V. Orient the V case without
+   reversing the normal. Test each hole against its neighbours one
+   period away. Choose a pair of cuts avoiding extrema and vertices,
+   then split the rational edges at every crossing. Sort crossings
+   by height and join only the surviving seam intervals. The two
+   bands also work when a single cut intersects several openings.
+3. **Assemble the part.** Fit the normal offset once on the entire
+   support. Reuse the partition of the source on the offset. Keep
+   the original producer label on each wall segment. Internal seams
+   have an empty label and generate no wall. With `Swap`, a reversed
+   turn or negative thickness, the retained side follows the surface
+   normal. [Tests](../../cad/brep/periodic_sheet_test.mbt) check area,
+   volume, paired parameters, gap-free meshes and conflicts between
+   neighbouring copies. Integrate a complete ray at each boundary
+   sample and refine within each knot interval. Cutting the ray
+   before finding the intervals caused a moving discontinuity in
+   the quadrature for an off-centre seam.
+4. **Reconnect an exchanged copy.** Given the original single-part
+   recipe and a rewritten STEP file, [compare](../../cad/scene/sheet_recovery.mbt)
+   the orientation, knot vectors, support poles, weights up to common
+   scale, outer wire and every opening. Permit cyclic wire starts and
+   reordered faces or holes. Each face must match exactly one unused
+   counterpart. A mismatch identifies the source labels for repair
+   and does not publish a revision. On success, restore a named hole
+   in the original recipe and rebuild. Inspecting a STEP copy leaves
+   both inputs unchanged.
+5. **Check against independent quantities.** Sweep the centre through
+   seven positions on each of four sleeves. Use positive and negative
+   turns, a transposed cone and a quadratic barrel. The second opening
+   is a rectangular slot across the other seam. Compute angular widths
+   from the rational quarter-circle angle including whole turns. For
+   axial position 8v and radius r(v), let L = √(64 + r′²). The area
+   per unit angle and unit v is rL. Integrate the normal Jacobian
+   with principal curvatures −8/(rL) and 8r″/L³ and account for the
+   sign of the turn and the transpose.
+
+| Measurement over 28 parts | Result |
+| --- | ---: |
+| Maximum area difference from independent integration | 1.43 × 10⁻⁹ mm² |
+| Maximum volume difference before restoring the hole | 0.03959 mm³ |
+| Maximum volume difference after restoring the hole | 0.04056 mm³ |
+| Open CASCADE valid, transferred and written | 28 of 28 |
+| Maximum volume difference between readers | 3.76 × 10⁻⁸ mm³ |
+| Original and rewritten STEP reads with closed, oriented meshes | 56 of 56 |
+| Reordered face positions recovered by correspondence | 464 |
+
+6. **Replay the edit in the workbench.** In the [browser test](../../ui/rabbita-moonmold/browser/tests_parametric_browser_test/sleeve.mbt)
+   the English desktop used a local Qwen suggestion to set the middle
+   radius change to 1 mm. The Chinese touch session entered the same
+   dimension manually. Both reopened the saved design, measured
+   1,952.3343 mm³ and downloaded the STEP file. Under **Edit profile**,
+   **Check STEP copy** matched all 14 faces of the single part and
+   displayed the six segments of L1. Resetting the radius change to
+   zero cleared the match and the old copy failed the next check.
+   Rebuilding the 84 earlier open sheets reproduced every STEP file
+   byte for byte. The largest volume change was below 8 × 10⁻⁹ mm³.
+
+Try the [barrel](../../fixtures/kernel/periodic-sleeve.scene.json) with
+the native executable. Supply a new path for each output. The same
+commands work with the re-export from a second reader.
+
+```sh
+src=fixtures/kernel/periodic-sleeve.scene.json
+native_cad exchange "$src" barrel
+native_cad recover-sheet "$src" barrel/model.step faces.json
+native_cad restore-sheet "$src" barrel/model.step round revised.scene.json
+native_cad exchange revised.scene.json restored
+```
+
+The original barrel has area 496.977858 mm² on the trimmed support.
+Restoring the oval changes the solid volume from 394.967131 to
+407.890405 mm³. The slot remains. For open-surface inspection,
+pass the sheet argument of `SheetSkin` to `sheet-charts`. The
+`moonmold.sheet-charts.v1` result gives each chart's support,
+parameter curves, paired space curves and segment labels. Axis 1
+maps (u,v) to (start + u/2,v), axis 2 to (1 − v,start + u/2).
+Reduce the periodic coordinate modulo one. Axis 0 is the original
+open chart.
+
+**Limits.** A periodic opening must be contractible, span less than
+one turn and stay off the axial ends. This path covers one closed
+direction with the natural end rims. A custom outer wire uses the
+open chart. Reconnection needs the matching design in the same
+coordinates. A shifted part, changed parameterization, new split
+or merged face can require repair. The checked correspondence links
+one design to its copy. A STEP file on its own supplies no history.
 
 ### Independent example
 

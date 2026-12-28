@@ -416,7 +416,7 @@ fn describe_geometry(block : V, raw : V) -> Unit {
         })
       HeightGrid(_, _, _) =>
         l("3 sections · 3 guides", "3 个截面 · 3 条导线")
-      Panel(_, _, _, p) =>
+      Panel(_, _, _, p) | Sleeve(_, p) =>
         p.thickness.to_string() +
         " mm · " +
         p.loops.filter(w => !w.restored).length().to_string() +

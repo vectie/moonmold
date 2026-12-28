@@ -94,7 +94,7 @@ pub fn Sheet::build(recipe : Sheet) -> @nurbs.Surface raise {
     Network(u, a, w, b) => @nurbs.network(u, a, w, b)
     Trim(base, a, b, x, y) => base.build().trim(a, b, x, y)
     Bound(_, _) | Restore(_, _) => {
-      let (base, loops) = recipe.sheet_domain()
+      let (base, loops) = recipe.sheet_input()
       guard loops.is_empty() else {
         fail("Use Sheet::face to retain the trim loops")
       }
@@ -115,15 +115,26 @@ pub fn Sheet::build(recipe : Sheet) -> @nurbs.Surface raise {
 ///|
 fn sew_sheets(id : String, faces : Array[(String, Sheet, Bool)]) -> Part raise {
   let names = []
-  let patches = faces.map(item => {
+  let patches = []
+  for item in faces {
     let (key, recipe, positive) = item
     guard !key.is_empty() && !names.contains(key) else {
       fail("Give each sewn sheet a distinct face name")
     }
     names.push(key)
-    let (s, loops) = recipe.sheet_domain()
-    sheet_patch(s, loops, positive, [id + "/" + key])
-  })
+    let (s, loops) = recipe.sheet_input()
+    let sources = [id + "/" + key]
+    if periodic_layout(s, loops) is Some(layout) {
+      for chart in layout.bands {
+        let tile = chart.support(layout.surface)
+        for wires in chart.faces {
+          patches.push(chart_patch(tile, wires, positive, sources))
+        }
+      }
+    } else {
+      patches.push(sheet_patch(s, verify_sheet_loops(loops), positive, sources))
+    }
+  }
   let body = stitch(patches)
   guard body.shells.length() == 1 else {
     fail("Expected a single closed shell")

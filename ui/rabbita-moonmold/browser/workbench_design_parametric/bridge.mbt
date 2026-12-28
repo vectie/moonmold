@@ -206,6 +206,10 @@ fn message(e : Error) -> String {
   }
   for
     (prefix, translation) in [
+      (
+        "Repair unmatched or ambiguous sheet faces · ", "请核对无法唯一匹配的曲面 · ",
+      ),
+      ("Trim spans a full period in ", "开口宽度必须小于一周 · "),
       ("Collapsed trim in ", "请移开重合的顶点 · "),
       (
         "Trim leaves or touches the support rim in ", "请把裁剪环移到曲面边界以内 · ",
@@ -245,6 +249,16 @@ fn message(e : Error) -> String {
     s
   }
   let zh = match s {
+    "Check this revision again" => "请核对当前修订"
+    "Choose a STEP file up to 48 MB" =>
+      "请选择不超过 48 MB 的 STEP 文件"
+    "Select one sheet and one STEP body" =>
+      "请选择一个面片和一个 STEP 实体"
+    "Repair additional STEP faces before restoring a loop" =>
+      "请先检查 STEP 中多出的面"
+    "Keep the middle radius positive" => "中部半径须大于零"
+    "Restore the outer boundary before wrapping" =>
+      "请先恢复外边界，再生成套筒"
     "Use positive oval dimensions" => "椭圆宽高须大于零"
     "Use 3–96 points in the sheet plane" =>
       "请在曲面参数平面上指定 3–96 个点"

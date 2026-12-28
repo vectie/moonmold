@@ -11,6 +11,7 @@ fn shape_op_name(op : ShapeOp) -> String {
     PathLoft(_, _, _) => l("Path loft", "路径放样")
     HeightGrid(_, _, _) => l("Network pad", "曲线网格凸台")
     Panel(_, _, _, _) => l("Trimmed sheet", "裁剪曲面")
+    Sleeve(_, _) => l("Wrapped sleeve", "回转套筒")
     Loft(_, _) => l("Loft", "放样")
     Rib(_, _) => l("Rib", "加强筋")
   }
@@ -495,6 +496,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
     HeightGrid([6, 9, 6, 9, 14, 9, 6, 9, 6], 0.5, 0.5),
     GuidedLoft([], []),
     Panel([6, 8, 6, 6, 9, 6, 6, 8, 6], 0.5, 0.5, PanelSpec::new()),
+    Sleeve(0, PanelSpec::new()),
   ]
   let k = match s.form {
     Direct(_) => return
@@ -508,6 +510,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
     HeightGrid(_, _, _) => 7
     GuidedLoft(_, _) | PathLoft(_, _, _) => 8
     Panel(_, _, _, _) => 9
+    Sleeve(_, _) => 10
   }
   if s.form is PathLoft(_, _, _) {
     kinds[8] = s.form
@@ -521,7 +524,11 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
       k,
       fn(i) {
         let current = e.current()
-        let form = if i == 9 && current.form is HeightGrid(h, u, w) {
+        let form = if i == 10 && current.form.panel_spec() is Some(p) {
+          ShapeOp::Sleeve(0, p)
+        } else if i == 9 && current.form is Sleeve(_, p) {
+          Panel([6, 8, 6, 6, 9, 6, 6, 8, 6], 0.5, 0.5, p)
+        } else if i == 9 && current.form is HeightGrid(h, u, w) {
           ShapeOp::Panel(h, u, w, PanelSpec::new())
         } else if i == 7 && current.form is Panel(h, u, w, _) {
           HeightGrid(h, u, w)
@@ -619,6 +626,29 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
       if s.offset == 0 {
         return
       }
+    }
+    Sleeve(rise, p) => {
+      section_num(
+        pair,
+        l("Middle radius change (mm)", "中部半径增量（mm）"),
+        rise,
+        fn(n) {
+          if e.current().form is Sleeve(_, spec) {
+            change(Sleeve(n, spec))
+          }
+        },
+      )
+      el(
+        e.fields,
+        "small",
+        l(
+          "Rectangle width sets the end circumference. Height sets the length along Z.",
+          "矩形宽度为端部周长，高度为沿 Z 轴的长度。",
+        ),
+        "",
+      )
+      |> ignore
+      e.panel_fields(p)
     }
     HeightGrid(h, u, w) | Panel(h, u, w, _) => {
       if s.combine is (Regions(_, _) | Follow(_, _)) {

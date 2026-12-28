@@ -18,15 +18,7 @@ fn network_pad(
       "Keep each crossing above the datum and both middle stations between 0 and 1",
     )
   }
-  let message = "Draw an axis-aligned rectangle with four straight edges"
-  guard trims.length() == 4 else { fail(message) }
-  let corners = trims.map(item => {
-    guard item.1 is Line(a, b) && (a.x == b.x) != (a.y == b.y) else {
-      fail(message)
-    }
-    a
-  })
-  guard grid_marks(corners, u, w) is Some(points) else { fail(message) }
+  let points = rectangle_marks(trims, u, w)
   let xs = [0.0, u, 1]
   let ys = [0.0, w, 1]
   fn point(i : Int32, j : Int32) -> @solid.Vec {
@@ -38,6 +30,24 @@ fn network_pad(
     @nurbs.spline(xs, xs.mapi((i, _) => point(i, j)))
   })
   NetworkPad(xs, rows, ys, guides)
+}
+
+///|
+fn rectangle_marks(
+  trims : Array[(String, Trim)],
+  u : Double,
+  w : Double,
+) -> Array[V3] raise {
+  let message = "Draw an axis-aligned rectangle with four straight edges"
+  guard trims.length() == 4 else { fail(message) }
+  let corners = trims.map(item => {
+    guard item.1 is Line(a, b) && (a.x == b.x) != (a.y == b.y) else {
+      fail(message)
+    }
+    a
+  })
+  guard grid_marks(corners, u, w) is Some(points) else { fail(message) }
+  points
 }
 
 ///|
