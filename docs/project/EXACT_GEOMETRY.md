@@ -130,6 +130,11 @@ triangles carry no control-point identity.
   0.00001778 mm³. Keep both measurements. Test data includes an
   exact circular arc, a quarter cylinder, a saddle, nonuniform knots,
   translations and invalid poles.
+- On [variable rounds](FREEFORM_TO_DELIVERY.md#keep-the-angle-at-a-rounded-corner)
+  retain the spatial circle. Time the derived isoparametric and
+  spherical UV curves by its angle. Check each surface independently
+  against the same edge, including positions between its midpoint
+  and the two ends.
 - Partial trims, general rational edges and unrestricted intersections
   are outside this first solid operation. Refuse unsupported input
   before using a whole-patch integral. The native scene example is

@@ -369,7 +369,7 @@ stated geometry and operation.
 | v32 · [Detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle) and recover by editing a guide. | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Create a row, change its producers and bind shared guides](#author-a-size-in-the-native-table). | The table uses existing named producers. Create new sketches, loft guides and station positions in the source model. |
-| v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
+| v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
 | v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). | Resolve mixtures of repeated branches, quartic cusps and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Full geometric tolerancing remains open. |
 
@@ -4762,6 +4762,48 @@ now covers the three edits that previously required rewriting a table.
    IDs, invalid directions and rebuilding a failed row.
 
 ## v35 exchange record
+
+### Keep the angle at a rounded corner
+
+1. **Reproduce the mismatch.** Export the three states of
+   [the spare size](#author-a-size-in-the-native-table). Native
+   reimport produced the expected volume. Open CASCADE 7.9.3 strict
+   validation failed on all three. Comparing a point on a circle at
+   the same parameter as its image on each incident surface exposed
+   a maximum gap of 4.752 × 10⁻⁶ mm with an edge tolerance of 10⁻⁷ mm.
+2. **Preserve the 3D curve.** A straight path in the UV chart of a
+   rational quarter circle reaches the correct endpoints and midpoint.
+   Between them its speed differs from the angular speed of the circle.
+   [Project the arc](../../cad/scene/step_pcurve.mbt) onto the verified
+   isoparametric curve. Fit cubic UV pieces at the angular stations
+   and check the lifted points. On the neighbouring sphere unwrap
+   longitude and use latitude. Keep the analytic circle and sphere.
+   The [test](../../cad/scene/round_chain_wbtest.mbt) checks 513
+   positions on each strip end in both directions and three cap arcs.
+3. **Check independent downloads.** Read the files saved from the
+   packaged workbench. The edited, suppressed and restored parts
+   each gave one valid solid. The largest measured gap dropped to
+   1.052 × 10⁻⁹ mm. The separate grip and plate gave two valid solids.
+   Both readers saw the same face counts. Undo and redo recovered the
+   two configuration files byte for byte.
+4. **Vary all three inputs.** Start with the base row of
+   [the corner table](../../fixtures/kernel/corner.configurations.json).
+   Use widths 20, 24 and 31 mm, common end radii R of 0.4, 1 and
+   1.6 mm and centre radii of 1.25R, 1.5R and 2R along the width.
+   Use 1.75R across the depth and 1.5R vertically. Compare to the
+   integral below. With centre radius R(1 + d), a strip of length L
+   removes
+   (1 − π/4)(L − R)R²(1 + 8d/7 + 764d²/1715).
+   Subtract the three strips, (1 − π/6)R³ and the bore volume 32π
+   from the initial 120W mm³.
+
+All 27 STEP solids passed the independent validity check. At 4,097
+stations per oriented edge the largest measured gap was
+1.080 × 10⁻⁹ mm. Native readback and external Gauss–Kronrod volume
+differed from the formula by at most 1.1 × 10⁻¹¹ and 2.6 × 10⁻¹⁰
+mm³ respectively. These are measurements for this family. The fit
+does not establish a general bound for off-axis conics or seams
+through a spherical pole.
 
 ### Reopening a dense insert
 

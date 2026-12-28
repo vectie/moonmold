@@ -177,8 +177,17 @@ fn Step::solids(s : Step, id : String, b : @brep.Body) -> Array[String] raise {
             pcurves.push(s.pcurve(supports[j], uv))
           }
         }
+        (Sphere(frame, radius), Arc(_, _, _, _)) if e.faces.any(k => {
+            b.faces[k].surface is Spline(_)
+          }) =>
+          if wall_pcurve(space, frame, radius, 0, sphere=true) is Some(path) {
+            let uv = s.rational_edge(path, 0, 1, plane=@solid.identity())
+            pcurves.push(s.pcurve(supports[j], uv))
+          }
         (Spline(surface), _) => {
-          let chart = if e.curve is Trace(_) {
+          let chart = if space is Arc(_, _, _, _) {
+            arc_pcurve(space, surface)
+          } else if e.curve is Trace(_) {
             space.fitted_pcurve(surface)
           } else {
             space.exchange_pcurve(surface)

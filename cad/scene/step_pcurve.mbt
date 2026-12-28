@@ -205,23 +205,84 @@ fn c_sample_parameters(c : @brep.Curve) -> Array[Double] {
 
 ///|
 // For a bored or tapered wall STEP measures U in radians and V along
-// the axis. Fit at the writer's actual 3D knot times. Unwrap each
+// the axis. A sphere uses longitude and latitude. Fit at the writer's actual 3D knot times. Unwrap each
 // new angle near the last accepted point, including across the seam.
 fn wall_pcurve(
   edge : @brep.Curve,
   frame : @solid.Frame,
   radius : Double,
   slope : Double,
+  sphere~ : Bool = false,
 ) -> @nurbs.Curve? {
   let to_frame = frame.inverse()
   let period = 2.0 * @math.PI
-  let knots = Array::make(4, 0.0)
-  let poles : Array[@nurbs.Pole] = []
   fn uv(t : Double, near : Double) -> @solid.Vec {
     let q = to_frame.point(edge.at(t))
     let a = @math.atan2(q.y, q.x)
-    v(a + ((near - a) / period).round() * period, q.z, 0)
+    let y = if sphere {
+      @math.atan2(q.z, (q.x * q.x + q.y * q.y).sqrt())
+    } else {
+      q.z
+    }
+    v(a + ((near - a) / period).round() * period, y, 0)
   }
+  fn lift(r : @solid.Vec) {
+    let (d, z) = if sphere {
+      (radius * @math.cos(r.y), radius * @math.sin(r.y))
+    } else {
+      (radius + slope * r.y, r.y)
+    }
+    frame.point(v(d * @math.cos(r.x), d * @math.sin(r.x), z))
+  }
+  timed_pcurve(edge, uv, lift)
+}
+
+///|
+// Conics use angle in STEP. A straight line across a rational patch
+// traces the same arc at a different speed. Keep the exact conic and
+// fit the associated UV in its angular parameter.
+fn arc_pcurve(edge : @brep.Curve, surface : @nurbs.Surface) -> @nurbs.Curve? {
+  let source = edge.sheet_pcurve(surface)
+  guard source is Some(line) && line.basis.degree == 1 else { return source }
+  let a = line.at(0).point
+  let b = line.at(1).point
+  let fixed_u = a.x == b.x
+  guard fixed_u || a.y == b.y else { return source }
+  let iso = if fixed_u {
+    surface.iso(a.x)
+  } else {
+    surface.transpose().iso(a.y)
+  }
+  fn uv(t : Double, _near : Double) {
+    if t == 0 {
+      return a
+    }
+    if t == 1 {
+      return b
+    }
+    let x = iso.project(edge.at(t))
+    if fixed_u {
+      v(a.x, x, 0)
+    } else {
+      v(x, a.y, 0)
+    }
+  }
+  let path = timed_pcurve(edge, uv, pt => surface.at(pt.x, pt.y).point)
+  guard path is Some(p) && edge.matches_pcurve(surface, p) else {
+    return source
+  }
+  Some(p)
+}
+
+///|
+fn timed_pcurve(
+  edge : @brep.Curve,
+  uv : (Double, Double) -> @solid.Vec,
+  lift : (@solid.Vec) -> @solid.Vec,
+) -> @nurbs.Curve? {
+  let knots = Array::make(4, 0.0)
+  let poles : Array[@nurbs.Pole] = []
+  let tolerance = if edge is Arc(_, _, _, _) { 1.0e-9 } else { 9.0e-8 }
   fn span(
     lo : Double,
     hi : Double,
@@ -246,11 +307,7 @@ fn wall_pcurve(
     for k in 0..<=12 {
       let t = k.to_double() / 12
       let r = path.at(t)
-      let z = r.y
-      let d = radius + slope * z
-      let point = v(d * @math.cos(r.x), d * @math.sin(r.x), z)
-      if point.sub(to_frame.point(edge.at(lo + (hi - lo) * t))).length() >
-        9.0e-8 {
+      if lift(r).sub(edge.at(lo + (hi - lo) * t)).length() > tolerance {
         guard depth > 0 && k > 0 && k < 12 else {
           fail("Unresolved wall parameter curve")
         }
@@ -273,7 +330,7 @@ fn wall_pcurve(
         for (lo, hi, _) in net.spans(start, end) {
           a = span(lo, hi, a, 12)
         }
-      Bezier(_, _, _, _) => ignore(span(0, 1, a, 12))
+      Arc(_, _, _, _) | Bezier(_, _, _, _) => ignore(span(0, 1, a, 12))
       _ => return None
     }
     knots.push(1)

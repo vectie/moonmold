@@ -152,3 +152,60 @@ test "configuration rows isolate a wrong corner and a crowded bore before recove
   let body = check_construction(restored.objects[0].shape)
   assert_true((body.properties().volume_mm3 - repaired).abs() < 1.0e-8)
 }
+
+///|
+test "STEP round corners follow the same angle on both incident faces" {
+  let keys = corner_edges()
+  let stock = corner_stock(24, 4)
+  let one = Form::Direct("vertical", keys[0], VaryRadius(1, 1.5, 1), stock)
+  let two = Form::Direct("across", keys[1], VaryRadius(1, 1.75, 1), one)
+  let three = Form::Direct("along", keys[2], VaryRadius(1, 2.5, 1), two)
+  let body = boundary_for(three)
+  let mut strips = 0
+  let mut caps = 0
+  for edge in body.edges {
+    guard edge.curve is Arc(_, _, _, _) else { continue }
+    for j in edge.faces {
+      match body.faces[j].surface {
+        Spline(s) => {
+          strips += 1
+          for arc in [edge.curve, edge.curve.reverse()] {
+            guard arc_pcurve(arc, s) is Some(path) else {
+              fail("No angular trim")
+            }
+            for i in 0..<=512 {
+              let t = i.to_double() / 512
+              let uv = path.at(t).point
+              assert_true(
+                s.at(uv.x, uv.y).point.sub(arc.at(t)).length() < 2.0e-9,
+              )
+            }
+          }
+        }
+        Sphere(frame, r) => {
+          caps += 1
+          guard wall_pcurve(edge.curve, frame, r, 0, sphere=true) is Some(path) else {
+            fail("No spherical trim")
+          }
+          for i in 0..<=512 {
+            let t = i.to_double() / 512
+            let uv = path.at(t).point
+            let d = r * @math.cos(uv.y)
+            let p = frame.point(
+              v(d * @math.cos(uv.x), d * @math.sin(uv.x), r * @math.sin(uv.y)),
+            )
+            assert_true(p.sub(edge.curve.at(t)).length() < 2.0e-9)
+          }
+        }
+        _ => ()
+      }
+    }
+  }
+  assert_eq(strips, 6)
+  assert_eq(caps, 3)
+  let text = exported([three])
+  assert_true(text.contains("SPHERICAL_SURFACE") && text.contains("CIRCLE("))
+  let read = decode_scene(import_step(text).stringify())
+  let volume = boundary_for(read.objects[0].shape).properties().volume_mm3
+  assert_true((volume - corner_volume(24, 4, extra=1.5)).abs() < 1.0e-7)
+}

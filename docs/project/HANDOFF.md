@@ -2,6 +2,12 @@
 
 ## Native runtime
 
+- A [rounded corner](FREEFORM_TO_DELIVERY.md#keep-the-angle-at-a-rounded-corner)
+  can survive native STEP reimport with the correct volume and still
+  fail another reader's edge check. Compare the two representations
+  at the same angle on both incident faces. Checking only endpoints
+  and the midpoint misses the speed difference on a rational arc.
+
 - [Size changes](FREEFORM_TO_DELIVERY.md#author-a-size-in-the-native-table)
   must save the original producers. Using the selected, evaluated
   scene here silently freezes every other size. Releasing the last
