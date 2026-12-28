@@ -111,3 +111,46 @@ test "size revisions keep both live guide links and the previous sheets until ac
   )
   assert_false(book.active)
 }
+
+///|
+test "a custom section follows linked sizes and can return to the original Y plan" {
+  let d = sizes_demo("linked-handle")
+  revision(d, "action=drawings")
+  guard d.book is Some(book) else { fail("Missing drawing") }
+  let before = book.current.source
+  let base = "action=preview&number=MM-001&revision=A&section=0.5&detail=keep"
+  let zero = try {
+    revision(d, base + "&nx=0&ny=0&nz=0")
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(zero && book.draft is None)
+  revision(d, base + "&nx=1&ny=0&nz=1")
+  let proof = book.view()
+  assert_true(
+    proof.source
+    is {
+      "schema": "vectie.moonmold.drawing-plan.v3",
+      "scene": { "links": [_, _], .. },
+      ..
+    },
+  )
+  assert_true(d.page(None).contains("Plane offset"))
+  revision(d, "action=apply")
+  revision(d, base + "&nx=0&ny=1&nz=0")
+  assert_eq(book.view().source, before)
+  revision(d, "action=discard")
+  revision(d, "action=close")
+  revision(d, "action=sizes&show=2&n1=95")
+  revision(d, "action=drawings")
+  assert_true(
+    book.view().source
+    is {
+      "section_normal": { "x": 1, "y": 0, "z": 1, .. },
+      "scene": { "links": [_, _], .. },
+      ..
+    },
+  )
+  assert_true(book.view().report != proof.report)
+}

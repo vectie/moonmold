@@ -157,6 +157,7 @@ fn DrawingPlan::views(
   p : Component,
   b : @brep.Body,
   display : @brep.Display,
+  cut : DrawingSection,
 ) -> Sheet? raise {
   let s = plan.sheet(
     "Part   /   " + short_label(p.id, 54),
@@ -168,12 +169,21 @@ fn DrawingPlan::views(
   let mid = lo.add(hi).scale(0.5)
   let top : Viewport = { x: 102, y: 80, u: mid.x, w: mid.y, scale, }
   let front : Viewport = { ..top, y: 188, w: mid.z, }
-  let at = lo.y + span.y * plan.section_fraction
+  let at = cut.offset
   let top_edges = visible_lines([display], top_view)
   top.paint(s, top_edges)
   front.paint(s, visible_lines([display], front_view))
-  let sections = cut_view(display.mesh, at)
-  let mut section : Viewport = { ..front, x: 300, y: 80, }
+  let sections = cut_view(display.mesh, cut)
+  let width = if cut.auxiliary { 100.0 } else { 136.0 }
+  let mut section : Viewport = {
+    ..front,
+    x: if cut.auxiliary {
+      272
+    } else {
+      300
+    },
+    y: 80,
+  }
   if !sections.is_empty() {
     let mut a = sections[0].0
     let mut b = a
@@ -181,7 +191,7 @@ fn DrawingPlan::views(
       a = lower_corner(a, lower_corner(p, q))
       b = upper_corner(b, upper_corner(p, q))
     }
-    let fit = (136.0 / (b.x - a.x)).min(60.0 / (b.y - a.y))
+    let fit = (width / (b.x - a.x)).min(60.0 / (b.y - a.y))
     if fit.is_finite() {
       section = {
         ..section,
@@ -204,18 +214,24 @@ fn DrawingPlan::views(
   s.dimension(a, v(c.x, a.y, 0), v(0, clearance, 0), span.x)
   s.dimension(v(c.x, a.y, 0), c, v(clearance, 0, 0), span.y)
   s.dimension(v(upper.x, bottom.y, 0), upper, v(8, 0, 0), span.z)
-  let y = top.map(v(0, at, 0)).y
-  s.line(a.x - 5, y, c.x + 5, y, Measure)
-  s.label(a.x - 10, y + 1, "A", 3.4, Measure)
+  if cut.auxiliary {
+    cut.locator(s, display, lo, hi)
+  } else {
+    let y = top.map(v(0, at, 0)).y
+    s.line(a.x - 5, y, c.x + 5, y, Measure)
+    s.label(a.x - 10, y + 1, "A", 3.4, Measure)
+  }
   s.line(210, 30, 210, 231, Guide)
   s.line(10, 132, 410, 132, Guide)
   s.label(18, 41, "01   PLAN", 3.6, Measure)
   s.label(
     218,
     41,
-    "02   SECTION A-A     Y = " +
-    dimension_text(at) +
-    "     PAPER / MODEL   " +
+    (if cut.auxiliary {
+      "02   SECTION A-A     PAPER / MODEL   "
+    } else {
+      "02   SECTION A-A     Y = " + dimension_text(at) + "     PAPER / MODEL   "
+    }) +
     dimension_text(section.scale),
     3.6,
     Measure,

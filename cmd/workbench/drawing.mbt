@@ -17,7 +17,8 @@ fn is_drawing(source : Json) -> Bool {
   source
   is {
     "schema": "vectie.moonmold.drawing-plan.v1"
-    | "vectie.moonmold.drawing-plan.v2",
+    | "vectie.moonmold.drawing-plan.v2"
+    | "vectie.moonmold.drawing-plan.v3",
     ..
   }
 }
@@ -85,7 +86,9 @@ fn DrawingDesk::rebase(book : DrawingDesk, scene : Json) -> Unit raise {
   }
   if fields.get("scene") != Some(scene) {
     let next = fields.copy()
-    next["schema"] = Json(drawing_schema(scene))
+    if !next.contains("section_normal") {
+      next["schema"] = Json(drawing_schema(scene))
+    }
     next["scene"] = scene
     book.preview(Json::object(next))
   }
@@ -212,6 +215,21 @@ fn Desk::drawing_edit(
       next["number"] = Json(field("number"))
       next["revision"] = Json(field("revision"))
       next["section_fraction"] = Json(@string.parse_double(field("section")))
+      if fields.contains("nx") || fields.contains("ny") || fields.contains("nz") {
+        fn number(key : String) -> Double raise {
+          @string.parse_double(field(key)) catch {
+            _ => fail("Invalid section normal")
+          }
+        }
+        let direction = @solid.v(number("nx"), number("ny"), number("nz"))
+        if direction == @solid.v(0, 1, 0) && next.get("scene") is Some(scene) {
+          next.remove("section_normal")
+          next["schema"] = Json(drawing_schema(scene))
+        } else {
+          next["schema"] = "vectie.moonmold.drawing-plan.v3"
+          next["section_normal"] = Json(direction)
+        }
+      }
       book.preview(Json::object(next))
     }
     "apply" => {

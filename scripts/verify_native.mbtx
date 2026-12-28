@@ -902,4 +902,19 @@ async fn main {
     fail("Invalid repaired sheet")
   }
   println("rebound drawing passed")
+  let angled = dir + "/oblique"
+  run("moonmold-native-cad", [
+    "drawings", "fixtures/kernel/oblique.drawings.json", angled,
+  ])
+  guard @fs.read_text(angled + "/sheet-2.svg").contains("CUT LOCATION") &&
+    @json.parse(@fs.read_text(angled + "/drawings.json"))
+    is {
+      "schema": "vectie.moonmold.drawings.v2",
+      "construction_release": false,
+      "parts": [{ "section": { "intersects": true, .. }, .. }],
+      ..
+    } else {
+    fail("Missing oblique section")
+  }
+  println("oblique drawing passed")
 }

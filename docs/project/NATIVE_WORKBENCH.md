@@ -490,6 +490,23 @@ set. During subsequent edits the last applied set stays available at
 `/drawings.zip`. Reopen the plan to continue in a new session.
 Sections and hidden lines use sampled geometry for review.
 
+### Cut an inclined section
+
+Open the [crown plan](../../fixtures/kernel/oblique.drawings.json)
+with `serve` and view sheet 2. Under **Section normal**, enter the
+X, Y and Z components of a nonzero direction. Try 1, 1, 1 through the
+middle at 0.5, then 0, 0, 1 for a horizontal cut. **Preview changes**
+shows the signed plane offset in millimetres. The arrows in **Cut
+location** indicate the viewing direction. **Apply revision** keeps
+the direction when you change size. Use 0, 1, 0 to restore the
+standard Y layout.
+
+The position runs from the low to the high end of each part's bounding
+box projected along the normal. A plane near an extreme can miss the
+material. For example, try 0.995 on the initial crown. Move the plane
+back towards the centre to recover a visible section. On an assembly
+the same fraction may put each part's cut at a different offset.
+
 ## Build and verify
 
 From the repository root, choose a fresh directory under the suite root.

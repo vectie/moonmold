@@ -44,7 +44,7 @@ test "drawing dimensions, hidden bores and tables regenerate on a diameter edit"
       section_fraction: 0.5,
       details: [{ object: "mount", reference: key, }],
     }
-    let (pages, report) = plan.compile()
+    let (pages, report) = drawing_review(Json(plan)).deliver()
     assert_true(report is { "bom": [{ "quantity": 2, .. }], .. })
     assert_eq(pages.length(), 4)
     let view = pages[1]
@@ -85,7 +85,85 @@ test "drawing dimensions, hidden bores and tables regenerate on a diameter edit"
       ..plan,
       scene: step_scene([{ ..item, shape: Box(40, 30, 6), }]),
     }
-    let missing = Some(stale.compile()) catch { _ => None }
+    let missing = Some(drawing_review(Json(stale)).deliver()) catch {
+      _ => None
+    }
     assert_true(missing is None)
   }
+}
+
+///|
+test "oblique sections follow the box and preserve the true length of a hexagon" {
+  let body = boundary_for(Move(v(2, -3, 5), Box(10, 10, 10)))
+  let mesh = body.display().mesh
+  let (lo, hi) = body.bounds()
+  for
+    (direction, expected) in [
+      (v(1, 1, 1), 6.0 * 50.0.sqrt()),
+      (v(-2, -2, -2), 6.0 * 50.0.sqrt()),
+      (v(1, 1, 0), 20.0 + 20.0 * 2.0.sqrt()),
+      (v(0, 0, 1), 40),
+      (v(0, 0, -1), 40),
+      (v(1, 0, 0), 40),
+    ] {
+    let cut = drawing_section(lo, hi, 0.5, Some(section_normal(direction)))
+    let mid = v(7, 2, 10)
+    assert_true((cut.offset - mid.dot(cut.normal)).abs() < 1.0e-10)
+    let lines = cut_view(mesh, cut)
+    let mut length = 0.0
+    for (a, b) in lines {
+      length += a.sub(b).length()
+      let p = cut.right
+        .scale(a.x)
+        .add(cut.up.scale(a.y))
+        .add(cut.normal.scale(cut.offset))
+      let q = p.sub(mid)
+      assert_true((q.x.abs().max(q.y.abs()).max(q.z.abs()) - 5).abs() < 1.0e-9)
+    }
+    assert_true((length - expected).abs() < 1.0e-8)
+  }
+}
+
+///|
+test "section directions require v3 and an exact nonzero vector" {
+  let scene = @json.parse(
+    @fs.read_file_to_string("fixtures/kernel/weighted-pad.scene.json"),
+  )
+  let fields : Map[String, Json] = {
+    "schema": "vectie.moonmold.drawing-plan.v3",
+    "number": "MM-ANGLE",
+    "revision": "A",
+    "section_fraction": 0.5,
+    "scene": scene,
+    "details": [],
+  }
+  fn rejected() -> Bool {
+    try {
+      ignore(drawing_review(Json::object(fields)))
+      false
+    } catch {
+      _ => true
+    }
+  }
+  assert_true(rejected())
+  fields["section_normal"] = Json(v(0, 0, 0))
+  assert_true(rejected())
+  fields["section_normal"] = { "x": 1, "y": 1, "z": 1, "w": 0 }
+  assert_true(rejected())
+  fields["section_normal"] = Json(v(1, 1, 1))
+  let review = drawing_review(Json::object(fields))
+  assert_true(
+    review.report
+    is Some(
+      {
+        "schema": "vectie.moonmold.drawings.v2",
+        "parts": [{ "section": { "intersects": true, .. }, .. }],
+        ..
+      },
+    ),
+  )
+  assert_true(review.svg(1).unwrap().contains("CUT LOCATION"))
+  assert_true(review.pdf().contains("N [0.577, 0.577, 0.577]"))
+  fields["schema"] = "vectie.moonmold.drawing-plan.v1"
+  assert_true(rejected())
 }

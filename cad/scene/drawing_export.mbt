@@ -39,8 +39,7 @@ fn DrawingPlan::tables(
 }
 
 ///|
-fn DrawingPlan::compile(plan : DrawingPlan) -> (Array[Sheet], Json) raise {
-  let proof = plan.review(Json(plan))
+fn DrawingReview::deliver(proof : DrawingReview) -> (Array[Sheet], Json) raise {
   guard proof.report is Some(report) else {
     fail("Unresolved drawing detail for " + proof.unresolved.join(", "))
   }
@@ -84,7 +83,29 @@ pub struct DrawingReview {
 /// Keep the original linked assembly in the plan while evaluating the
 /// same engineering bodies and pages as the file exporter.
 pub fn drawing_review(raw : Json) -> DrawingReview raise {
-  read_drawing_plan(raw).review(raw)
+  if raw
+    is {
+      "schema": "vectie.moonmold.drawing-plan.v3",
+      "section_normal": vector,
+      "scene": scene,
+      ..
+    } &&
+    raw is Object(fields) {
+    let direction : Vec = @json.from_json(vector)
+    guard vector == Json(direction) else { fail("Invalid section normal") }
+    let normal = section_normal(direction)
+    let values = fields.copy()
+    values.remove("section_normal")
+    values["schema"] = if scene
+      is { "schema": "vectie.moonmold.guided-assembly.v1", .. } {
+      "vectie.moonmold.drawing-plan.v2"
+    } else {
+      "vectie.moonmold.drawing-plan.v1"
+    }
+    read_drawing_plan(Json::object(values)).review(raw, Some(normal))
+  } else {
+    read_drawing_plan(raw).review(raw, None)
+  }
 }
 
 ///|
@@ -112,6 +133,7 @@ pub fn DrawingReview::pdf(r : DrawingReview) -> String raise {
 fn DrawingPlan::review(
   plan : DrawingPlan,
   source : Json,
+  direction : Vec?,
 ) -> DrawingReview raise {
   guard plan.schema == "vectie.moonmold.drawing-plan.v1" &&
     valid_id(plan.number) &&
@@ -170,19 +192,31 @@ fn DrawingPlan::review(
     } else {
       []
     }
-    guard plan.views(p, b, displays[i]) is Some(sheet) else {
+    let (lo, hi) = b.bounds()
+    let cut = drawing_section(lo, hi, plan.section_fraction, direction)
+    guard plan.views(p, b, displays[i], cut) is Some(sheet) else {
       unresolved.push(p.id)
       return review
     }
     sheets.push(sheet)
-    let (lo, hi) = b.bounds()
-    items.push({
-      "object": p.id,
-      "page": sheets.length(),
+    let row : Map[String, Json] = {
+      "object": Json(p.id),
+      "page": Json(sheets.length()),
       "dimensions": Json(dims),
-      "limits_mm": [lo, hi],
-      "section_y_mm": lo.y + (hi.y - lo.y) * plan.section_fraction,
-    })
+      "limits_mm": Json([lo, hi]),
+    }
+    if cut.auxiliary {
+      row["section"] = {
+        "normal": cut.normal,
+        "offset_mm": cut.offset,
+        "right": cut.right,
+        "up": cut.up,
+        "intersects": sheet.lines.any(l => l.ink is CutLine),
+      }
+    } else {
+      row["section_y_mm"] = Json(cut.offset)
+    }
+    items.push(Json::object(row))
     plan.tables(p, dims, sheets)
   }
   let pages = sheets.mapi((i, s) => {
@@ -197,7 +231,11 @@ fn DrawingPlan::review(
     ({ "page": i + 1, "svg": id + ".svg", "dxf": id + ".dxf" } : Json)
   })
   let report : Json = {
-    "schema": "vectie.moonmold.drawings.v1",
+    "schema": if direction is Some(_) {
+      "vectie.moonmold.drawings.v2"
+    } else {
+      "vectie.moonmold.drawings.v1"
+    },
     "source": "drawing-plan.json",
     "pdf": "review.pdf",
     "revision": plan.revision,
@@ -232,8 +270,7 @@ fn DrawingPlan::review(
 pub fn export_drawings(input : String, output : String) -> Unit raise {
   let text = @fs.read_file_to_string(input)
   let raw = @json.parse(text, reject_duplicate_keys=true)
-  let plan = read_drawing_plan(raw)
-  let (sheets, report) = plan.compile()
+  let (sheets, report) = drawing_review(raw).deliver()
   let pdf = drawing_pdf(sheets)
   prepare_directory(output)
   for i, s in sheets {

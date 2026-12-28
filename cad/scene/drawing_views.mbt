@@ -57,13 +57,19 @@ fn Viewport::paint(
 
 ///|
 // Half-open intervals assign a vertex to only one of its two sides.
-fn cut_view(mesh : @solid.Mesh, at : Double) -> Array[(Vec, Vec)] {
+fn cut_view(mesh : @solid.Mesh, cut : DrawingSection) -> Array[(Vec, Vec)] {
+  let at = cut.offset
+  let points = if cut.auxiliary {
+    mesh.vertices.map(p => cut.project(p))
+  } else {
+    mesh.vertices
+  }
   let lines = []
   for (i, j, k) in mesh.triangles {
     let hits = []
     for (a, b) in [(i, j), (j, k), (k, i)] {
-      let p = mesh.vertices[a]
-      let q = mesh.vertices[b]
+      let p = points[a]
+      let q = points[b]
       if (p.y < at) != (q.y < at) {
         let x = p.add(q.sub(p).scale((at - p.y) / (q.y - p.y)))
         hits.push(v(x.x, x.z, 0))

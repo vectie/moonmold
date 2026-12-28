@@ -371,7 +371,7 @@ stated geometry and operation.
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
-| v37 · [Rebuild the drawing after a size change](#a-second-size-change-and-a-deleted-detail) and [repair a missing drawing detail](#repair-a-missing-drawing-detail) in the workbench. | Cut an arbitrary section and deliver analytic hidden lines with tolerances. |
+| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail) and [cut an inclined section](#cut-an-inclined-section). | Deliver analytic hidden lines and dimension tolerances. |
 
 ## Priorities after the v37 pass
 
@@ -5088,6 +5088,37 @@ The [workbench tests](../../cmd/workbench/drawing_wbtest.mbt) cover
 discard, undo, redo and an invalid configuration. The native package
 check repeats the rejection, replacement and replay from disk.
 
+### Cut an inclined section
+
+1. **Specify the plane.** The [v3 plan](../../fixtures/kernel/oblique.drawings.json)
+   accepts a native scene or guided assembly. It adds one required
+   `section_normal` vector with x, y and z components in world axes.
+   Reject a zero vector or extra fields. Preserve the authored magnitude
+   in the plan. For each body project its bounding box onto the unit
+   normal N and interpolate the extremes at `section_fraction` to obtain D.
+   A point P lies on the plane when N · P = D.
+2. **Construct the view.** Express display vertices in an orthonormal
+   frame with the normal as its second axis. The half-open section
+   and hatch rules now operate in that frame. An auxiliary projection
+   shows the plane edge-on. Looking along N, the section uses the
+   local first and third axes for right and up. The v2 report records
+   `section.normal`, `offset_mm`, `right`, `up` and `intersects`. v1 and
+   v2 plans retain their original layout and v1 report with `section_y_mm`.
+3. **Check against geometry.** A plane perpendicular to a body diagonal
+   through a translated 10 mm cube's centre cuts a regular hexagon.
+   The [test](../../cad/scene/drawing_wbtest.mbt) checks the perimeter
+   6√50 mm in both directions and maps section points back to the cube.
+   The plane through two vertical edges gives 20 + 20√2 mm.
+4. **Replay the drawing.** In the [packaged exercise](NATIVE_WORKBENCH.md#cut-an-inclined-section)
+   the crown's 1, 1, 1 section at 0.5 has D = 6.261 mm. At 0.995 the
+   plane misses. A horizontal cut at 0.5 has D = 1.84375 mm. For the
+   guided handle at 100 and 95 mm with direction 1, 0, 1, D changes
+   from 35.355 to 33.588 mm. Both links survive. Each downloaded set
+   matched the CLI rebuild. The four PDFs passed qpdf, all ten SVGs
+   parsed and ezdxf reported no errors on all ten DXFs. The original A
+   through E sets, the Y-cut linked assembly and the seven-page workshop
+   still match byte for byte.
+
 ### First contact inside a hollow handle
 
 Start with a 100 mm long handle and a 40 × 2 × 100 mm plate. A
@@ -5239,8 +5270,9 @@ and all four DXFs passed ezdxf audit without fixes.
 ### Limits
 
 Occlusion, hatching and outlines are derived from the sampled display
-at density 64. The section is parallel to XZ. Named dimensions are
-tabulated. The package does not claim analytic hidden-line removal,
-arbitrary section planes, GD&T, Unicode text or fabrication authority.
+at density 64. Each part has one section, positioned relative to that
+part's bounds. A shared absolute plane across an assembly, analytic
+hidden-line removal, GD&T and Unicode sheet text remain open. Named
+dimensions are tabulated. The sheets carry no fabrication authority.
 Existing exchange callers retain their lightweight all-trim SVG.
 Use the separate drawings command when a paginated review is needed.

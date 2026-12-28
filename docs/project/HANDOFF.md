@@ -2,6 +2,11 @@
 
 ## Native runtime
 
+- For an [inclined section](NATIVE_WORKBENCH.md#cut-an-inclined-section)
+  label the unit normal with square brackets. Parentheses display in
+  SVG but fail the literal-string rules of the PDF writer, which also
+  prevents the ZIP from being served. Exercise the complete download.
+
 - [Drawing repair](NATIVE_WORKBENCH.md#repair-a-drawing-detail) needs a
   valid plan with a missing pick to open. Keep the failing owner visible
   until the user replaces or removes the pick. Only serve a draft SVG at

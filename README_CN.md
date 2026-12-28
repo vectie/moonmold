@@ -32,6 +32,8 @@ moon run --target native cmd/workbench
 
 9. 打开[失效详图示例](fixtures/kernel/missing-detail.drawings.json)，把已消失的排水孔换成通风孔面 `panel/loop/vent/0`。点 **预览修改**，核对剖面与三倍详图后 **应用修订**。整套下载包含可重新打开的图纸计划、报告、PDF 和每页的 SVG、DXF。
 
+10. 打开[曲面斜剖示例](fixtures/kernel/oblique.drawings.json)，查看第 2 页。将 **剖切法向量** 从 1、1、1 改成 0、0、1 并预览，观察水平截面。右侧辅助图显示切面和观察方向。
+
 打开已有文件或批量构建两个示例时，分别运行下面的命令。构建输出目录必须尚不存在。
 
 ```sh
@@ -41,6 +43,7 @@ moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/s
 moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/open-rim.scene.json
 moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/linked-handle.configurations.json
 moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/missing-detail.drawings.json
+moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/oblique.drawings.json
 moon run --target native cmd/workbench -- build fixtures/habitat-a.json out-habitat
 moon run --target native cmd/workbench -- build fixtures/tower-b.json out-tower
 ```

@@ -91,6 +91,10 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
         l(
           "Check the number, revision and section position.", "请检查图号、修订号和剖切位置。",
         )
+      "Invalid section normal" =>
+        l(
+          "Enter a nonzero direction for the section.", "剖切法向量不能为零，请修改方向。",
+        )
       "Stale revision" => l(message, "页面已过期，请刷新。")
       "Repair all details first" => l(message, "请先修复所有详图。")
       "Choose a drawing reference" => l(message, "请选择详图参考。")
@@ -272,20 +276,67 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
     l("Revision", "修订号") +
     "<input name=revision required maxlength=25 value='\{review.revision}'></label>",
   )
+  let (nx, ny, nz) = match review.source {
+    {
+      "section_normal": {
+        "x": Number(x, ..),
+        "y": Number(y, ..),
+        "z": Number(z, ..),
+        ..
+      },
+      ..
+    } => (x, y, z)
+    _ => (0.0, 1.0, 0.0)
+  }
   put(
-    "<label>" +
-    l("Section Y", "剖切位置 Y") +
+    "<h2>" +
+    l("Section normal", "剖切法向量") +
+    "</h2><div class=direction>",
+  )
+  for (axis, key, value) in [("X", "nx", nx), ("Y", "ny", ny), ("Z", "nz", nz)] {
+    put(
+      "<label>\{axis}<input type=number required step=any name=\{key} value='\{value}'></label>",
+    )
+  }
+  put(
+    "</div><label>" +
+    l("Position", "剖切位置") +
     "<input name=section type=number step=any min=0 max=1 required value='\{review.section_fraction}'></label>",
   )
   put(
     "<div class=hint>" +
     l(
-      "Fraction of each part’s depth, between 0 and 1.", "取各零件深度的比例，须大于 0 且小于 1。",
+      "Between 0 and 1 along the normal across each part’s bounding box. Use 0, 1, 0 for Y.",
+      "沿法向量取各零件包围盒的比例，须大于 0 且小于 1。沿 Y 剖切时填 0、1、0。",
     ) +
     "</div>",
   )
   if review.report is Some({ "parts": Array(rows), .. }) {
     for row in rows {
+      if row
+        is {
+          "object": String(name),
+          "section": { "offset_mm": Number(dist, ..), "intersects": hit, .. },
+          ..
+        } &&
+        name == book.part {
+        put(
+          "<p>" +
+          l("Plane offset", "平面偏移") +
+          "<b>" +
+          diagram_number(dist) +
+          " mm</b></p>",
+        )
+        if hit is False {
+          put(
+            "<div role=alert>" +
+            l(
+              "This plane misses the material. Change the position.", "剖切面未穿过材料，请调整位置。",
+            ) +
+            "</div>",
+          )
+        }
+      }
       if row is { "object": String(name), "section_y_mm": Number(y, ..), .. } &&
         name == book.part {
         put(
@@ -323,4 +374,5 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
 let paper_style : String =
   #|.paper main{grid-template-columns:minmax(0,1fr) 296px;min-height:calc(100dvh - 64px)}.paper section{grid-column:1;height:calc(100dvh - 64px);background:#273440}.paper article{max-height:calc(100dvh - 64px);overflow:auto}.paper article>h1{margin-bottom:18px}.paper article form+form,.paper details{border-top:1px solid var(--line);margin-top:18px}.paper .paperbar{display:flex;align-items:center;flex-wrap:wrap;padding:12px 18px;gap:8px;background:#151e28}.paperbar form{margin-left:auto;padding:0}.paperbar strong,.paper h2,.paper .target,.paper .issue{overflow-wrap:anywhere}.paperbar select{width:auto;max-width:min(260px,35vw)}.paperbar a{padding:7px 10px}.paper .draft{color:#ffd289}.paper .proof{flex:1;min-height:0;display:grid;place-items:center;padding:18px;overflow:auto}.paper .proof img{width:100%;height:100%;min-height:0;object-fit:contain}.paper footer{color:var(--sub);padding:0 18px 14px;font-size:12px}.paper .issue{background:#40332c;color:#ffe3c3;line-height:1.7}.paper article select[name=detail]{width:100%}.paper .target,.paper .hint{color:var(--sub);font-size:13px;margin:8px 0}.paper textarea{height:18vh}.paper .paperbar form{min-width:0;flex-wrap:nowrap}.paper article input{width:55%}.paper .proof{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
   #|.paper .zoom{margin:0;padding:7px 8px;cursor:pointer}.zoom input{width:16px;height:16px;margin:0;accent-color:var(--a)}.paper section:has(.zoom input:checked) .proof{place-items:start;display:block;overflow:auto;max-height:calc(100dvh - 165px)}.paper section:has(.zoom input:checked) img{display:block;width:max(1588px,155%);height:auto}
+  #|.paper .direction{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.paper .direction label{gap:4px}.paper .direction input{width:100%;min-width:0}
   #|@media(max-width:860px){.paper main{display:flex;flex-direction:column}.paper section{position:static;width:100%;height:auto;min-height:0}.paper .proof{padding:8px;display:block;max-width:100vw}.paper .proof img{display:block;height:auto}.paper .paperbar{padding:10px}.paper .paperbar select{max-width:52vw}.paper article{max-height:none}.paper footer{padding:4px 10px 12px}.paper nav{flex-wrap:wrap}}
