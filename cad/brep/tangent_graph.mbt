@@ -1,40 +1,81 @@
 ///|
-// On a shared chart a repeated branch of a quadratic gap has a
-// rational parameterization. Verify B² = A*C as a Bernstein identity
-// over the entire interval before using v = B/A. The gap is
-// A(u) v² - 2 B(u) v + C(u), up to a positive denominator.
-fn repeated_branch(tile : @nurbs.Surface) -> @nurbs.Curve? raise {
+// Write the signed homogeneous gap as sum f_j(u) v^j. A repeated
+// graph F = A (v - B/A)^m satisfies (A v - B) F_v = m A F.
+// Conversely the coefficient recurrence fixes every lower term.
+// Check each identity in the Bernstein basis along the entire span.
+priv struct RootGraph {
+  a : Array[Double]
+  b : Array[Double]
+  order : Int32
+  positive : Bool
+}
+
+///|
+fn repeated_branch(
+  tile : @nurbs.Surface,
+  lo : Double,
+  hi : Double,
+) -> RootGraph? {
   let d = tile.v.degree
   guard d >= 2 && tile.net[0].length() == d + 1 else { return None }
-  let a = []
-  let b = []
-  let c = []
-  for row in tile.net {
-    let p = row[0].point.z
-    let q = (p - row[1].point.z) * d.to_double() / 2
-    let r = row[d].point.z - p + 2 * q
-    // Verify degree reduction when either input has been elevated.
-    for i, pole in row {
-      let x = i.to_double() / d.to_double()
-      let y = (i * (i - 1)).to_double() / (d * (d - 1)).to_double()
-      if (p - 2 * q * x + r * y - pole.point.z).abs() > 1.0e-12 {
-        return None
-      }
-    }
-    a.push(r)
-    b.push(q)
-    c.push(p)
+  let w = tile.net[0][0].weight
+  let rows = tile.net.map(row => {
+    power(row.map(p => p.point.z * (p.weight / w))).0
+  })
+  let scales = tile.net.map(row => {
+    row.fold(init=row[0].weight, (low, p) => low.min(p.weight)) / w
+  })
+  let cols = Array::makei(d + 1, j => rows.map(row => row[j]))
+  let mut m = d
+  while m >= 2 &&
+        cols[m].mapi((i, x) => x.abs() <= 1.0e-13 * scales[i]).all(t => t) {
+    m -= 1
   }
+  guard m >= 2 else { return None }
+  let a = cols[m]
   let sign = if a[0] > 0 { 1.0 } else { -1.0 }
-  guard a.all(x => x * sign > 1.0e-12) else { return None }
-  let bb = bernstein_product(b, b)
-  let ac = bernstein_product(a, c)
-  let aa = bernstein_product(a, a)
-  for i, h in bb {
-    if (h - ac[i]).abs() > 1.0e-13 * aa[i] {
-      return None
+  for i, x in a {
+    guard x * sign > 1.0e-12 * scales[i] else { return None }
+  }
+  let b = cols[m - 1].map(x => -x / m.to_double())
+  let bound = bernstein_product(a, scales)
+  for j in 0..<(m - 1) {
+    let left = bernstein_product(a, cols[j])
+    let right = bernstein_product(b, cols[j + 1])
+    for i, x in left {
+      let error = x * (m - j).to_double() + right[i] * (j + 1).to_double()
+      guard error.abs() <= 1.0e-12 * bound[i].abs() else { return None }
     }
   }
+  Some({
+    a,
+    b: b.mapi((i, x) => lo * a[i] + (hi - lo) * x),
+    order: m,
+    positive: sign > 0,
+  })
+}
+
+///|
+// An inserted v knot changes the local coefficients. Compare the
+// actual rational roots before using one graph on the whole strip.
+fn RootGraph::agrees(a : RootGraph, b : RootGraph) -> Bool {
+  guard a.order == b.order && a.positive == b.positive else { return false }
+  let left = bernstein_product(a.b, b.a)
+  let right = bernstein_product(a.a, b.b)
+  let scale = bernstein_product(a.a, b.a)
+  for i, x in left {
+    if (x - right[i]).abs() > 1.0e-12 * scale[i] {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn RootGraph::path(g : RootGraph) -> @nurbs.Curve raise {
+  let a = g.a
+  let b = g.b
+  let sign = if g.positive { 1.0 } else { -1.0 }
   let x = bernstein_product(a, [0, 1])
   let y = bernstein_product(b, [1, 1])
   let w = bernstein_product(a, [1, 1])
@@ -53,42 +94,130 @@ fn repeated_branch(tile : @nurbs.Surface) -> @nurbs.Curve? raise {
     }
     h = row
   }
-  Some(
-    @nurbs.curve(
-      @nurbs.bezier(h.length() - 1),
-      h.map(p => { point: v(p.x / p.z, p.y / p.z, 0), weight: p.z / h[0].z, }),
-    ),
+  @nurbs.curve(
+    @nurbs.bezier(h.length() - 1),
+    h.map(p => { point: v(p.x / p.z, p.y / p.z, 0), weight: p.z / h[0].z, }),
   )
 }
 
 ///|
-// Clip the repeated graph to the chart rectangle before lifting it.
-// Each U knot span can have a different rational expression.
-fn SectionField::tangent_graph(field : SectionField) -> Array[Curve]? raise {
-  guard field.common && field.numerator() is Some(net) else { return None }
-  for flip in [false, true] {
-    let s = if flip { net.transpose() } else { net }
-    let base = if flip { field.net.transpose() } else { field.net }
-    let us = s.u.breaks()
-    let lines = []
-    let mut complete = true
-    for i in 1..<us.length() {
-      let lo = us[i - 1]
-      let hi = us[i]
-      guard repeated_branch(s.trim(lo, hi, 0, 1)) is Some(path) else {
-        complete = false
-        break
+// Join exact graph spans before clipping. Knot insertion in a
+// support must not turn one seam into several disconnected cuts.
+fn repeated_graph(s : @nurbs.Surface) -> (@nurbs.Curve, Bool, Bool)? raise {
+  guard s.v.degree >= 2 else { return None }
+  let us = s.u.breaks()
+  let vs = s.v.breaks()
+  let spans = []
+  let mut degree = 1
+  let mut positive = false
+  let mut odd = false
+  for i in 1..<us.length() {
+    let mut graph : RootGraph? = None
+    for j in 1..<vs.length() {
+      let lo = vs[j - 1]
+      let hi = vs[j]
+      guard repeated_branch(s.trim(us[i - 1], us[i], lo, hi), lo, hi) is Some(g) else {
+        return None
       }
-      let support = base.trim(lo, hi, 0, 1)
-      for uv in clip_v_domain(path) {
-        lines.push(Curve::Rational(lift_trim(support, uv), 0, 1))
+      if graph is Some(prior) && !prior.agrees(g) {
+        return None
+      }
+      graph = Some(g)
+    }
+    guard graph is Some(g) else { return None }
+    if i > 1 && (positive != g.positive || odd != (g.order % 2 == 1)) {
+      return None
+    }
+    positive = g.positive
+    odd = g.order % 2 == 1
+    let span = remap_u(g.path(), us[i - 1], us[i] - us[i - 1])
+    degree = degree.max(span.basis.degree)
+    spans.push(span)
+  }
+  let knots = [0.0]
+  let poles : Array[@nurbs.Pole] = []
+  for i, span in spans {
+    let mut path = span
+    while path.basis.degree < degree {
+      path = path.elevate()
+    }
+    let mut scale = 1.0
+    if poles.last() is Some(prev) {
+      guard prev.point.sub(path.poles[0].point).length() <= 1.0e-12 else {
+        return None
+      }
+      scale = prev.weight / path.poles[0].weight
+    }
+    for j, p in path.poles {
+      if i == 0 || j > 0 {
+        poles.push({ ..p, weight: p.weight * scale, })
       }
     }
-    if complete && !lines.is_empty() {
-      return Some(lines)
+    knots.append(Array::make(degree, us[i]))
+  }
+  knots.append(Array::make(degree + 1, 1.0))
+  Some((@nurbs.curve(@nurbs.basis(degree, knots), poles), positive, odd))
+}
+
+///|
+// Each crossing is directed along (F_v, -F_u) in the original
+// chart. Even multiplicity gives a contact without separation.
+priv struct SingularBranch {
+  edge : Curve
+  crossing : Bool
+}
+
+///|
+fn singular_branches(
+  net : @nurbs.Surface,
+  gap : @nurbs.Surface,
+) -> Array[SingularBranch]? raise {
+  for flip in [false, true] {
+    let s = if flip { gap.transpose() } else { gap }
+    let (paths, positive, crossing) = if cubic_cusp(s) is Some(c) {
+      (c.paths(s), c.positive, true)
+    } else if repeated_graph(s) is Some((path, positive, odd)) {
+      (clip_v_domain(path), positive, odd)
+    } else {
+      continue
+    }
+    let base = if flip { net.transpose() } else { net }
+    let edges = []
+    for path in paths {
+      let c = Curve::Rational(lift_trim(base, path), 0, 1)
+      edges.push(SingularBranch::{
+        edge: if positive != flip || !crossing {
+          c
+        } else {
+          c.reverse()
+        },
+        crossing,
+      })
+    }
+    if !edges.is_empty() {
+      return Some(edges)
     }
   }
   None
+}
+
+///|
+fn SectionField::singular_branches(
+  field : SectionField,
+) -> Array[SingularBranch]? raise {
+  guard field.common && field.other is Spline(other) else { return None }
+  let s = field.net
+  let gap = @nurbs.surface(
+    s.u,
+    s.v,
+    s.net.mapi((i, row) => {
+      row.mapi((j, p) => {
+        let height = p.point.sub(other.net[i][j].point).dot(field.axis)
+        { ..p, point: v(0, 0, height), }
+      })
+    }),
+  )
+  singular_branches(s, gap)
 }
 
 ///|

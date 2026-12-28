@@ -6,8 +6,16 @@
   speed at its tip. Preserve it inside one edge and obtain orientation
   from the signed equation. The control polygon can leave the UV box
   while the actual path stays inside. Clip using curve extrema and
-  wall crossings. The flare fixture varies the quadratic coefficient
-  and still exercises strict failure and per-part sampled recovery.
+  wall crossings. The [flared roof](FREEFORM_TO_DELIVERY.md#carry-a-singular-seam-between-two-sheets)
+  crosses a flat sheet in a cusp. Check the flat area against a solid
+  section. The corresponding roof area includes slope. The quartic
+  fixture still exercises strict refusal and per-part recovery.
+
+- A shared projection may reverse one sheet's parameter axes. Orient
+  a stationary cut using the signed gap and both original charts.
+  Normals can be parallel everywhere on a separating edge. Check
+  parity before classifying a repeated curve as a contact. Reconnect
+  chart spans before clipping the seam against perforations.
 
 - [Stationary sections](FREEFORM_TO_DELIVERY.md#follow-a-stationary-line)
   can enclose area with parallel surface normals. Check the signed

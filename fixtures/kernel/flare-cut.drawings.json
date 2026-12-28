@@ -202,7 +202,7 @@
     "y": 0,
     "z": 1
   },
-  "section_offset_mm": 0.5,
+  "section_offset_mm": 2,
   "section_method": "boundary",
   "tolerances": [
     {
@@ -212,5 +212,5 @@
       "upper_mm": 0.15
     }
   ],
-  "visibility": "mesh"
+  "visibility": "boundary"
 }

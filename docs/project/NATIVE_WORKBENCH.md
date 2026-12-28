@@ -551,7 +551,16 @@ The area reads 13.064 mm². Set revision B and offset 2.1 mm.
 Preview the rounded end and check the new area of 7.199 mm².
 Apply to download B or undo after applying to restore A.
 
-For a failure case, open the [flared roof](../../fixtures/kernel/flare-cut.drawings.json).
+On the [flared roof](../../fixtures/kernel/flare-cut.drawings.json),
+sheet 2 at 2 mm has area 11.242 mm². In a separate session open
+the [matching sheet pair](../../fixtures/kernel/flare.sheet-pair.json).
+A2 and B2 are selected. Check 11.523 mm² on the curved sheet and
+11.242 mm² on the flat sheet. Save each open sheet separately.
+To change the width, paste the generated file
+`singular/5.sheet-pair.json` from the check below into the source
+editor and apply it. Both selections grow. Undo restores the pair.
+
+For a failure case, open the [quartic roof](../../fixtures/kernel/quartic-cut.drawings.json).
 Keep **Boundary only** and preview 2 mm. The applied plan remains
 available when this cut fails. Choose **Automatic** to see the
 sampled panel or move to 2.1 mm for a regular boundary cut.
@@ -680,6 +689,7 @@ moon run scripts/verify_fold.mbtx "$run/package/bin" "$run/folds"
 moon run scripts/verify_sections.mbtx "$run/package/bin" "$run/sections"
 moon run scripts/verify_profiles.mbtx "$run/package/bin" "$run/profiles"
 moon run scripts/verify_stationary.mbtx "$run/package/bin" "$run/stationary"
+moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/singular"
 "$run/package/bin/moonmold" serve 8080
 ```
 
@@ -701,7 +711,12 @@ three pairs of analytically chosen crossing positions.
 The [stationary line check](../../scripts/verify_stationary.mbtx)
 moves a crossing, reverses the normal and compares areas and
 front and rear visibility intervals. It also integrates four
-nearby cuts independently of the kernel.
+nearby cuts independently of the kernel and checks 24 pointed sections.
+
+The [singular seam check](../../scripts/verify_singular.mbtx)
+varies the width and column weights of a cusp while keeping both
+region keys. It reopens 24 selected sheets, compares each flat region with the
+corresponding solid cut and integrates both physical surface areas.
 
 The package includes the three executables and their digests. The verifier
 checks the checkout, compiles both building fixtures, the Gordon crown,

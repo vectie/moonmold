@@ -398,5 +398,5 @@ test "matching end rows cannot certify an interior perturbation" {
       { ..p, point: v(0, 0, p.point.z - 5 + delta), }
     })
   })
-  assert_true(cusp_path(@nurbs.surface(s.u, s.v, gap)) is None)
+  assert_true(cubic_cusp(@nurbs.surface(s.u, s.v, gap)) is None)
 }

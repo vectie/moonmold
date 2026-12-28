@@ -122,6 +122,9 @@ pub fn sheet_intersection(
       Some(g) => g
       None => SectionField::new(a.net, Spline(b.net))
     }
+    if field.separators() is Some(edges) {
+      return { curves: edges, touches: [], boundary_points: [], }
+    }
     let touches = []
     let contacts = []
     let curves = field.window_sections(touches, contacts)
@@ -134,9 +137,22 @@ pub fn sheet_intersection(
   guard section_chart(left, right) is Some(field) else {
     fail("Sheets need a shared regular projection and distinct supports")
   }
+  if field.separators() is Some(edges) {
+    return { curves: edges, touches: [], boundary_points: [], }
+  }
   let touches = []
   let curves = field.traces(touches~)
   { curves, touches, boundary_points: [], }
+}
+
+///|
+// This inspection contract cannot encode a tangent seam. Keep that
+// case for Sheet::divide, where it has a distinct classification.
+fn SectionField::separators(field : SectionField) -> Array[Curve]? raise {
+  guard field.singular_branches() is Some(paths) && paths.all(p => p.crossing) else {
+    return None
+  }
+  Some(paths.map(p => p.edge))
 }
 
 ///|

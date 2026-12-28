@@ -46,6 +46,7 @@ moon run --target native cmd/workbench
 
 18. 打开[双三次曲顶](fixtures/kernel/cross-cut.drawings.json)，在第 2 页查看两条斜率为零的交叉线。偏移从 2 毫米升到 2.125 毫米后，相接的矩形分离，内缘变成曲线。撤销可以恢复原始图纸。
 19. 打开[尖点剖面](fixtures/kernel/cusp-cut.drawings.json)，在第 2 页将偏移从 2 毫米改成 2.1 毫米。尖端变圆，面板的剖面面积从 13.064 减到 7.199 平方毫米。
+20. 打开[变宽曲顶与平面](fixtures/kernel/flare.sheet-pair.json)，查看两侧共用的尖点交线。曲面 A2 的面积为 11.523 平方毫米，平面 B2 的面积为 11.242 平方毫米，与 [2 毫米处的实体剖面](fixtures/kernel/flare-cut.drawings.json)一致。
 
 打开已有文件或批量构建两个示例时，分别运行下面的命令。构建输出目录必须尚不存在。
 

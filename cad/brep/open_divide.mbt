@@ -303,13 +303,25 @@ fn SheetFace::intersection(
     a.parallel_contacts(b, field, hit) is Some(cuts) {
     return cuts
   }
-  if chart is Some(field) && field.tangent_graph() is Some(lines) {
+  if chart is Some(field) && field.singular_branches() is Some(lines) {
+    let cuts = []
+    // In the common chart (F_v,-F_u) lifts parallel to the
+    // second normal crossed with the first. Account for any
+    // parameter reversals before choosing the first sheet's side.
+    fn along(s : @nurbs.Surface) -> Double raise {
+      s.at(0.5, 0.5).normal().dot(field.axis)
+    }
+    let reverse = along(field.net) * along(a.support) * along(b.support) > 0
     for line in lines {
-      for e in a.clip_contact(b, line) {
-        hit.lines.push(a.shared_edge(b, e))
+      for e in a.clip_contact(b, line.edge) {
+        if line.crossing {
+          cuts.push(a.shared_edge(b, if reverse { e.reverse() } else { e }))
+        } else {
+          hit.lines.push(a.shared_edge(b, e))
+        }
       }
     }
-    return []
+    return cuts
   }
   let pair = Pair::new(a.domain(), b.domain())
   let curves = match chart {

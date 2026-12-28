@@ -1,0 +1,189 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+// With weights (1,r,r²,r³), q=1+(r-1)u and gap=x³/2-3(1+gx)y²/4,
+// physical coordinates are (10ru/q,4+4y,2+gap/q³).
+// Substitute x=t² to integrate through the cusp smoothly.
+fn integral(g : Double, r : Double, n : Int32) -> (Double, Double) {
+  fn factor(i : Int32) {
+    if i == 0 || i == n {
+      1.0
+    } else if i % 2 == 1 {
+      4.0
+    } else {
+      2.0
+    }
+  }
+  let h = 1.0 / n.to_double()
+  let mut flat = 0.0
+  let mut roof = 0.0
+  for i in 0..<=n {
+    let t = i.to_double() * h
+    let x = t * t
+    let width = t * x * (2.0 / (3.0 * (1.0 + g * x))).sqrt()
+    let q = 1.0 + (r - 1) * (1 + x) / 2
+    let measure = 80.0 * t * width * factor(i) * h * r / (3 * q * q)
+    flat += measure
+    let mut sum = 0.0
+    for j in 0..<=n {
+      let y = j.to_double() * h * width
+      let gap = x * x * x / 2 - 0.75 * (1 + g * x) * y * y
+      let dx = (1.5 * x * x - 0.75 * g * y * y - 1.5 * gap * (r - 1) / q) /
+        (5 * r * q)
+      let dy = -1.5 * (1.0 + g * x) * y / (4 * q * q * q)
+      sum += factor(j) * (1.0 + dx * dx + dy * dy).sqrt()
+    }
+    roof += measure * sum * h / 3
+  }
+  (flat, roof)
+}
+
+///|
+// Keep the saved rim picks unchanged while moving the control net.
+// Reopen both returned sheet recipes and compare to a solid cut.
+async fn main {
+  guard @env.args() is [_, bin, dir] && !@fs.exists(dir) else {
+    fail("Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY")
+  }
+  @fs.mkdir(dir)
+  async fn run(cmd : String, input : String, out : String) -> Unit {
+    ignore(@process.run(bin + "/moonmold-native-cad", [cmd, input, out]))
+  }
+  let pair = @json.parse(@fs.read_text("fixtures/kernel/flare.sheet-pair.json"))
+  let plan = @json.parse(
+    @fs.read_text("fixtures/kernel/flare-cut.drawings.json"),
+  )
+  guard pair
+    is {
+      "first": ["Net", { "net": Array(poles), .. }],
+      "second": ["Net", { "net": Array(bottom), .. }],
+      ..
+    } &&
+    plan
+    is {
+      "scene": {
+        "objects": [
+          { "shape": ["Feature", _, ["SplinePad", Object(pad)]], .. },
+          _,
+        ],
+        ..
+      },
+      ..
+    } else {
+    fail("Expected flared surfaces")
+  }
+  let cases = [0.5, 0.25, 0.0, -0.125, -0.25, -0.3, 0.75, 0.875].map(g => {
+    (g, 1.0)
+  })
+  for r in [0.9, 1.2, 1.5, 2] {
+    cases.push((0.5, r))
+  }
+  for index, (g, r) in cases {
+    let base = dir + "/" + index.to_string()
+    for i, col in poles {
+      guard col is Array(row) && bottom[i] is Array(flat_row) else {
+        fail("Expected control row")
+      }
+      let x = 2.0 * i.to_double() / 3 - 1
+      let cube = if i % 2 == 0 { -1.0 } else { 1.0 }
+      for j, p in row {
+        guard p is { "point": Object(point), .. } &&
+          p is Object(top) &&
+          flat_row[j] is Object(base_pole) else {
+          fail("Expected point")
+        }
+        let square = if j == 1 { -1.0 } else { 1.0 }
+        let weight = [1.0, r, r * r, r * r * r][i]
+        top["weight"] = Json(weight)
+        base_pole["weight"] = Json(weight)
+        point["z"] = Json(
+          2.0 + (cube / 2 - 0.75 * (1.0 + g * x) * square) / weight,
+        )
+      }
+    }
+    pad["net"] = Json::array(poles)
+    @fs.write_text(base + ".sheet-pair.json", pair.stringify())
+    @fs.write_text(base + ".drawings.json", plan.stringify())
+    run("sheet-divide", base + ".sheet-pair.json", base + ".json")
+    run("drawings", base + ".drawings.json", base)
+    guard @json.parse(@fs.read_text(base + ".json"))
+      is {
+        "division": {
+          "seams": [{ "edge": ["Rational", ..], .. }],
+          "first": [_, _],
+          "second": [_, _],
+          ..
+        },
+        "repair_first": false,
+        "repair_second": false,
+        "first": { "recipes": [top], "area_mm2": Number(top_area, ..), .. },
+        "second": { "recipes": [plane], "area_mm2": Number(plane_area, ..), .. },
+        ..
+      } &&
+      @json.parse(@fs.read_text(base + "/drawings.json"))
+      is {
+        "construction_release": false,
+        "sections": { "policy": "boundary", "sampled_parts": 0, .. },
+        "visibility": { "policy": "boundary", "sampled_views": 0, .. },
+        "parts": [
+          {
+            "section": {
+              "area_mm2": Number(area, ..),
+              "loops": [{ "edges": Array(edges), .. }],
+              ..
+            },
+            ..
+          },
+          _,
+        ],
+        ..
+      } &&
+      edges.any(e => {
+        e is { "sources": ["flare/top"], "curve": ["Rational", ..], .. }
+      }) else {
+      fail("Lost a seam or selection at " + base)
+    }
+    let (flat, roof) = integral(g, r, 512)
+    let (a, b) = integral(g, r, 256)
+    let change = (a - flat).abs().max((b - roof).abs())
+    let mut error = (flat - area).abs()
+    for
+      (name, recipe, selected, expected) in [
+        ("flat", plane, plane_area, flat),
+        ("roof", top, top_area, roof),
+      ] {
+      let path = base + "." + name
+      @fs.write_text(path + ".sheet.json", recipe.stringify())
+      run("sheet-face", path + ".sheet.json", path + ".json")
+      guard @json.parse(@fs.read_text(path + ".json"))
+        is { "face": { "area_mm2": Number(rebuilt, ..), .. }, .. } else {
+        fail("Missing rebuilt region")
+      }
+      error = error
+        .max((selected - expected).abs())
+        .max((rebuilt - expected).abs())
+    }
+    let report : Json = {
+      "coefficient": g,
+      "weight_ratio": r,
+      "flat_mm2": plane_area,
+      "roof_mm2": top_area,
+      "section_mm2": area,
+      "flat_integral_mm2": flat,
+      "roof_integral_mm2": roof,
+      "max_error_mm2": error,
+      "refinement_mm2": change,
+    }
+    println(report.stringify())
+    guard error < 1.0e-7 && change < 1.0e-7 else {
+      fail("Wrong rebuilt area at " + base)
+    }
+  }
+}

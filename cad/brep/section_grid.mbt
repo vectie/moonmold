@@ -114,24 +114,14 @@ fn Pair::singular_section(
     }),
   )
   guard sign_grid(s) is Some((us, vs, signs)) else {
-    for flip in [false, true] {
-      let gap = if flip { s.transpose() } else { s }
-      if cusp_path(gap) is Some((uv, forward)) {
-        let support = if flip { net.transpose() } else { net }
-        // Keep the stationary point inside one directed edge.
-        let curves = []
-        for path in clip_v_domain(uv) {
-          let space = lift_trim(support, path)
-          pair.clip_separator(
-            curves,
-            Rational(space, 0, 1),
-            (forward != flip) == pair.a.patch.positive,
-          )
-        }
-        return Some(curves)
+    guard singular_branches(net, s) is Some(branches) else { return None }
+    let curves = []
+    for branch in branches {
+      if branch.crossing {
+        pair.clip_separator(curves, branch.edge, pair.a.patch.positive)
       }
     }
-    return None
+    return Some(curves)
   }
   let curves = []
   let positive = pair.a.patch.positive

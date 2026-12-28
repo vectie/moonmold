@@ -1220,6 +1220,7 @@ async fn main {
       ("tangent", 1, 40.0),
       ("cross", 2, 20),
       ("cusp", 1, 16.0 * (2.0 / 3).sqrt()),
+      ("flare", 1, 11.24151955611354),
     ] {
     let path = dir + "/" + name + "-cut"
     run("moonmold-native-cad", [

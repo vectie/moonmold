@@ -101,6 +101,11 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
     On sheet 2, raise the plane from 2 to 2.1 mm. The tip rounds
     and the panel area falls from 13.064 to 7.199 mm².
 
+16. [Divide a flared roof and a plane](fixtures/kernel/flare.sheet-pair.json).
+    They share a pointed edge. The curved A2 region covers 11.523 mm².
+    B2 covers 11.242 mm² and agrees with the
+    [solid section](fixtures/kernel/flare-cut.drawings.json) at 2 mm.
+
 Start on a specific model or compile a fresh output directory directly.
 
 ```sh

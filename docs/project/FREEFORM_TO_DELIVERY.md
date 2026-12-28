@@ -365,13 +365,13 @@ stated geometry and operation.
 
 | Passing case | Remaining limit |
 | --- | --- |
-| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
+| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle) and recover by editing a guide. | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
-| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). | Resolve curved stationary loci, varying-coefficient cusps and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Full geometric tolerancing remains open. |
+| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). | Resolve mixtures of repeated branches, quartic cusps and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Full geometric tolerancing remains open. |
 
 ## Priorities after the v37 pass
 
@@ -5643,13 +5643,11 @@ the gap above 2 mm is ½(2u − 1)³ − ¾(2v − 1)². The tangent vanishes
 at the tip. Both sides return to the same end wall. The area of the
 material is 16√(2/3) mm². Keep the plane fixed to recover this shape.
 
-1. **Recover the equation.** For each axis order try the
-   [homogeneous form](../../cad/brep/section_cusp.mbt)
-   A[(v − f(u))² − k(u − h)³] with constant A and affine f.
-   The end rows propose a centre line and a tip. Verify every
-   coefficient against the local knots, including internal spans.
-   A changed interior coefficient can preserve both end rows.
-2. **Keep the return intact.** Let d point from h to the end wall
+1. **Recover the equation.** For each axis order use the
+   [homogeneous gap](../../cad/brep/section_cusp.mbt) described below.
+   The simple roof has the form A[(v − f(u))² − k(u − h)³]
+   with constant A and affine f.
+2. **Check the return independently.** Let d point from h to the end wall
    on the side where k(u − h)³ is positive. Set u = h + dt² and
    v = f(u) + √(kd³)t³ for −1 ≤ t ≤ 1. The sign of Ad determines
    direction in the chart before accounting for face orientation
@@ -5661,16 +5659,84 @@ material is 16√(2/3) mm². Keep the plane fixed to recover this shape.
    The last 24 plans move the tip to three horizontal and two vertical
    positions, open left or right and reverse the plane normal. Integrate
    each half width √(|k|x³) up to its own side wall and add the capped
-   remainder. Maximum difference was below 3 × 10⁻¹⁴ mm² on these plans.
+   remainder. Maximum difference was below 1.4 × 10⁻¹³ mm² on these plans.
    Each retained the source edge, ten boundary views and the rail miss.
 4. **Edit and recover.** Raise the offset from 2 to 2.1 mm on sheet 2.
    The tip rounds and the panel area falls from 13.064 to 7.199 mm².
    Both downloads replayed byte for byte. Undo restored the original ZIP.
-   The [varying coefficient](../../fixtures/kernel/flare-cut.drawings.json)
-   multiplies the squared term by 1 + ½(2u − 1). At 2 mm strict preview
-   rejects this unresolved case. Automatic identifies the sampled panel
-   and keeps the rail miss. The original download stays at 0.5 mm.
-   Moving to 2.1 mm restores both boundary results (panel 6.041 mm²).
+
+### Carry a singular seam between two sheets
+
+On the [flared roof](../../fixtures/kernel/flare-cut.drawings.json)
+let x = 2u − 1 and y = 2v − 1. The height above 2 mm is
+x³/2 − ¾(1 + gx)y² with g = ½. Its section at 2 mm should be the
+same region as the smaller piece of a flat sheet intersected by
+the roof. The matching piece of the roof has a different surface area.
+
+1. **Identify the singularity.** In a shared one-to-one projection
+   or a plane cut, recover a candidate cubic from edge values and
+   derivatives. An ordinary cusp gives a triple root of the discriminant
+   in the transverse coordinate. Use its second derivative and the
+   transverse partial to propose the tip. About that tip, write the gap
+   as A[(y − sx)² + C(x,y)] where C is homogeneous cubic. Check every
+   control against this expression using the local knots and weights.
+   Reject a cubic term that vanishes along the tangent.
+2. **Follow every arm.** For a line of direction d through the tip,
+   the remaining root lies at distance parameter −(dᵧ − sdₓ)²/C(d).
+   Order wall hits modulo π and check each intervening sector. Retain
+   rational spans inside the support, subdividing to positive weights.
+   A [three-component example](../../cad/brep/singular_seam_wbtest.mbt)
+   has six wall hits. Both sheets split into four pieces. A separate
+   test shears the cusp so all four cubic terms occur.
+3. **Distinguish stationary curves.** A [repeated graph](../../cad/brep/tangent_graph.mbt)
+   with F = A(v − B/A)ᵐ satisfies (Av − B)∂F/∂v = mAF.
+   Verify the coefficient recurrence in each knot cell, require A to
+   have a strict sign and compare B/A across transverse spans. Join
+   adjacent paths before lifting. Odd powers separate the two sides.
+   Even powers leave a tangent mark. On v = ½ − u + u² the tests
+   cover orders two through five, swapped axes, inserted knots,
+   a perforation and an interior coefficient that breaks the identity.
+4. **Keep both selections.** Open the [pair](../../fixtures/kernel/flare.sheet-pair.json)
+   with A2 and B2 selected. Run the [independent check](../../scripts/verify_singular.mbtx)
+   to change g eight times without changing either key. Reopen both
+   returned sheet recipes. In the drawing, use the same poles to
+   section the solid. For x = t² the half-width is
+   t³√(2/(3(1+gt²))). Integrate in physical coordinates (5+5x,4+4y)
+   and include the surface slope only for the roof. At 512 Simpson
+   intervals per axis the largest difference from the computed areas
+   was below 8.4 × 10⁻¹⁰ mm² for these inputs.
+
+| g | Roof A2 mm² | Plane B2 mm² | Solid section mm² |
+| ---: | ---: | ---: | ---: |
+| 0.5 | 11.522930 | 11.241520 | 11.241520 |
+| 0 | 13.376720 | 13.063945 | 13.063945 |
+| −0.3 | 15.131026 | 14.773282 | 14.773282 |
+| 0.875 | 10.575196 | 10.303932 | 10.303932 |
+
+Four additional revisions keep g = 0.5 and change the column
+weights to (1, r, r², r³) with r = 0.9, 1.2, 1.5 and 2.
+With q = 1 + (r−1)u the physical X becomes 10ru/q and the height
+above 2 mm is divided by q³. Account for both derivatives. At
+r = 2 the curved sheet covers 6.627294 mm² and the flat piece and
+solid cut each cover 6.621438 mm². All 24 saved regions across
+the twelve revisions reopened within the same error bound.
+Exploratory r = 0.4 and 0.8 gave valid open sheets but failed the
+pad's positive control-height condition. They are outside this
+solid comparison.
+
+In the packaged workbench, changing g from 0.5 to −0.3 preserved
+both picks and their downloaded recipes. Undo restored the source
+pair byte for byte. On the solid at g = 0.5, raising the cut to
+2.1 mm reduces its area to 6.041 mm². Both sets of sheets replayed
+byte for byte, with no sampled views or sampled sections.
+
+The [quartic](../../fixtures/kernel/quartic-cut.drawings.json)
+uses 1 + x²/2 instead of 1 + gx. At 2 mm strict preview rejects
+the unresolved cut. Automatic identifies the sampled panel and
+keeps the rail miss. The applied download stays at 0.5 mm. Raising
+the cut to 2.1 mm restores both boundary sections (panel 6.181 mm²).
+General mixtures of distinct repeated factors, cusps outside the
+verified cubic form and singular seams on unrelated charts remain open.
 
 ### First contact inside a hollow handle
 
