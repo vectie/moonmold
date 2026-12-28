@@ -197,3 +197,67 @@ test "live links use a closed envelope and never reinterpret ordinary scenes" {
     assert_false(accepted)
   }
 }
+
+///|
+test "configure the plate, preserve the live source and reuse after failed rows" {
+  let plate = link_item("plate", Feature("base", Box(4, 2, 12)))
+  let grip = link_item("part", guided_block())
+  let original : GuidedAssembly = {
+    schema: "vectie.moonmold.guided-assembly.v1",
+    source: step_scene([plate, grip]),
+    links: block_links(),
+  }
+  fn change(field : String, n : Double) -> Json {
+    { "object": "plate", "feature": "base", "setting": [field, n] }
+  }
+  let table : Json = {
+    "schema": "vectie.moonmold.configurations.v2",
+    "source": Json(original),
+    "variants": [
+      { "id": "tall", "changes": [change("Height", 20)] },
+      { "id": "wide", "changes": [change("Width", 8)] },
+      { "id": "retry", "changes": [change("Height", 20)] },
+      { "id": "restored", "changes": [] },
+    ],
+  }
+  guard configure(table.stringify())
+    is {
+      "schema": "vectie.moonmold.configuration-results.v2",
+      "rows": [
+        {
+          "ok": true,
+          "scene": tall,
+          "parts": [
+            _,
+            { "properties": { "volume_mm3": Number(volume, ..), .. }, .. },
+          ],
+          ..
+        },
+        bad,
+        {
+          "ok": true,
+          "scene": retry,
+          "stats": { "analytic_executed": 0, .. },
+          ..
+        },
+        { "ok": true, "scene": restored, .. },
+      ],
+      ..
+    } else {
+    fail("Unexpected configuration results")
+  }
+  assert_true((volume - 240).abs() < 1.0e-7)
+  guard bad is { "ok": false, "error": String(reason), .. } else {
+    fail("Missing conflict")
+  }
+  assert_true(reason.contains("Conflicting") && !(bad is { "scene": _, .. }))
+  assert_eq(tall, retry)
+  assert_eq(restored, Json(original))
+  let saved : GuidedAssembly = @json.from_json(tall)
+  assert_eq(Json(saved.source.objects[1]), Json(grip))
+  assert_eq(Json(saved.links), Json(original.links))
+  let cold = decode_scene(tall.stringify()).compile(None)
+  assert_true(
+    (cold.exact.boundary(1).properties().volume_mm3 - volume).abs() < 1.0e-7,
+  )
+}

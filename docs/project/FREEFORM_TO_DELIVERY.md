@@ -54,7 +54,7 @@ observations refer to the paths exercised in this repository.
 | Restore one opening on a trimmed sheet | [Untrim](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/surfaces/untrim.mbt#L24-L36) can choose holes separately from the outer boundary. | [Named loops](#restoring-a-single-sheet-loop) survive height and thickness changes. A [wrapped sleeve](#moving-an-opening-across-a-periodic-seam) keeps one loop through the seam. A matching STEP copy can identify its faces. | Reconstruct an editable opening on imported sheets without the original recipe. |
 | Move a cut through a curved face | Trim accepts a plane, face, sheet, sketch lines or a second sheet for mutual trimming. The page lists restrictions on angled lines, line subsets and keeping several pieces. | [Boundary choices](#following-a-moving-boundary) track a moving lobe. [Selective cuts](#selecting-material-on-a-folded-wall) distinguish two returns of one wall. The panel editor keeps active openings attached when changing a height. | Share a boundary between two independently editable sheets and rebuild both sides after moving the intersection. |
 | Hollow a recessed handle | [Shell](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L246) and [interference inspection](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L480) have page controls. The inventory gives no first-contact threshold for this shape. | [Two-end sleeve](#first-contact-inside-a-hollow-handle) refuses a touching pair of fitted inner walls and names both. One guide edit restores the part and its drawing. [Closing ribbons](#contact-at-a-sleeve-opening) are checked against distant walls. | Highlight an unresolved pair in the editor. |
-| Switch part sizes | The [configuration table](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L420-L429) is available in the browser. | Typed configuration rows run natively. A failed row identifies its producer. | Use the same row selection for the preview, assembly, bill of materials and drawings. |
+| Switch part sizes | The [configuration table](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L420-L429) is available in the browser. | A [native configuration row](#size-a-linked-assembly) drives the assembly, exchange, parts list and detail sheets. | Choose that same row in the workbench, preview the result and recover from a conflict. |
 
 The ranking also includes engineering risks shared by both products.
 For example the [STEP inventory](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/PARITY.md#L509-L516)
@@ -242,6 +242,33 @@ knots. Parameters follow the directed source curve. There is no
 arc-length remapping, frame transport, automatic resizing of a
 profile or implicit attachment to a spine. This is a native scene
 operation. Workbench and AI authoring of these links remain open.
+
+### Size a linked assembly
+
+Run the linked-handle check above. Inspect `sizes.json` and
+`results.json` in its output directory. The table uses
+`vectie.moonmold.configurations.v2` with a guided assembly as
+`source`. Each row uses the existing named settings. In a v2
+result the successful row's `scene` still contains the authored
+loft and links. Pass it directly to exchange, history or the scene
+field of a v2 drawing plan. The [compiler](../../cad/scene/configurations.mbt)
+evaluates the links after applying settings. Native v3 scenes
+continue to use the original v1 table and result.
+
+1. Place the plate 3 mm lower. Set `plate/base` height to 120 mm
+   in the row named `long`. Measure the handle centre at Z = 60 mm.
+2. Try 44 mm width instead. Guide 7 conflicts. Emit the error
+   without a scene. Keep the most recent successful generation.
+3. Repeat `long`. Six exact instructions are reused and zero
+   executed in the incremental compiler. Link resolution still
+   evaluates the plate to obtain its edges. An empty row restores
+   the complete source, including its 100 mm length.
+4. Use the first result for revision H. Compare against a direct
+   edit. Check the two BOM volumes and both lengths in SVG, DXF
+   and PDF. The plate measures 120 mm. The shell extends beyond
+   both end stations and measures 121.243 mm overall. At 100 mm
+   the corresponding shell length is 101.486 mm. All three sheets
+   remain review outputs.
 
 ### Editable sheets
 

@@ -2,6 +2,12 @@
 
 ## Exact geometry
 
+- [Configuration rows with links](FREEFORM_TO_DELIVERY.md#size-a-linked-assembly)
+  edit the original source, then resolve the edges. Saving only
+  the evaluated scene loses dependencies. Keep the plate length
+  separate from the shell's total length. Normal offsets on a slope
+  can extend past both station planes.
+
 - For [assembly guide links](FREEFORM_TO_DELIVERY.md#follow-an-edge-on-another-part)
   compose transforms from the outside in. Here `a.then(b).point(p)`
   means `a.point(b.point(p))`. Translation-only tests cannot detect

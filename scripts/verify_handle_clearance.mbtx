@@ -380,6 +380,88 @@ async fn split_seat(exe : String, out : String) -> Unit {
 }
 
 ///|
+// Revision H comes from a size table. Carry its selected editable
+// scene through exchange, history and drawings without copying lengths.
+async fn select_length(
+  exe : String,
+  out : String,
+  rise : Double,
+  length : Double,
+) -> Json {
+  let source = part(3, 5.01, link=(rise, 100))
+  fn setting(field : String, n : Double) -> Json {
+    { "object": "plate", "feature": "base", "setting": [field, n] }
+  }
+  let table : Json = {
+    "schema": "vectie.moonmold.configurations.v2",
+    "source": source,
+    "variants": [
+      { "id": "long", "changes": [setting("Height", length)] },
+      { "id": "wide", "changes": [setting("Width", 44)] },
+      { "id": "retry", "changes": [setting("Height", length)] },
+      { "id": "original", "changes": [] },
+    ],
+  }
+  let input = out + "/sizes.json"
+  let output = out + "/results.json"
+  @fs.write_file(input, table.stringify())
+  guard @process.run(exe, ["configure", input, output]) == 0 &&
+    read(output)
+    is {
+      "schema": "vectie.moonmold.configuration-results.v2",
+      "rows": [
+        {
+          "ok": true,
+          "scene": selected,
+          "parts": [
+            {
+              "properties": { "centroid_mm": { "z": Number(z, ..), .. }, .. },
+              ..
+            },
+            _,
+          ],
+          ..
+        },
+        { "ok": false, "error": String(reason), .. },
+        {
+          "ok": true,
+          "scene": retry,
+          "stats": { "analytic_executed": 0, .. },
+          ..
+        },
+        { "ok": true, "scene": restored, .. },
+      ],
+      ..
+    } &&
+    (z - length / 2).abs() < 1.0e-6 &&
+    reason.contains("Conflicting") &&
+    retry == selected &&
+    restored == source &&
+    selected == part(3, 5.01, link=(rise, length)) else {
+    fail("Incorrect plate configuration in " + output)
+  }
+  selected
+}
+
+///|
+async fn check_labels(drawing : String, long : Bool) -> Unit {
+  let pdf = @fs.read_file(drawing + "/review.pdf").text()
+  let labels = if long {
+    [("1", "69387.703"), ("1", "9600"), ("2", "121.243"), ("3", "120")]
+  } else {
+    [("1", "57860.535"), ("1", "8000"), ("2", "101.486"), ("3", "100")]
+  }
+  for (page, label) in labels {
+    let stem = drawing + "/sheet-" + page
+    guard @fs.read_file(stem + ".svg").text().contains(">" + label + "</text>") &&
+      @fs.read_file(stem + ".dxf").text().contains("\n1\n" + label + "\n") &&
+      pdf.contains("(" + label + ") Tj") else {
+      fail("Missing drawing value " + label + " in " + stem)
+    }
+  }
+}
+
+///|
 async fn main {
   let (exe, out, mode) = match @env.args() {
     [_, exe, out] => (exe, out, "")
@@ -414,7 +496,9 @@ async fn main {
   }
   let mut previous = None
   for (name, y, d, rise, length) in cases {
-    let scene = if linked {
+    let scene = if linked && name == "H" {
+      select_length(exe, out, rise, length)
+    } else if linked {
       part(y, d, link=(rise, length))
     } else {
       part(y, d)
@@ -508,6 +592,9 @@ async fn main {
     }
     if previous is Some(a) {
       check_pair(exe, a, base, linked)
+    }
+    if linked {
+      check_labels(drawing, length == 120)
     }
     if linked && name == "I" {
       guard @fs.read_file(out + "/F/model.step").text() ==

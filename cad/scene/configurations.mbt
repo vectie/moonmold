@@ -31,9 +31,9 @@ priv struct Configuration {
 
 ///|
 #derive(ToJson, FromJson)
-priv struct Table {
+priv struct Table[T] {
   schema : String
-  source : Scene
+  source : T
   variants : Array[Configuration]
 }
 
@@ -176,7 +176,7 @@ fn Configuration::instantiate(
 }
 
 ///|
-/// Compile isolated variants of one validated native v3 scene.
+/// Compile isolated variants of a native scene or guided assembly.
 /// Only successful rows advance the incremental compiler.
 ///
 /// ```mbt check
@@ -187,7 +187,18 @@ fn Configuration::instantiate(
 /// ```
 pub fn configure(text : String) -> Json raise {
   let raw = @json.parse(text, reject_duplicate_keys=true)
-  let table : Table = @json.from_json(raw)
+  if raw is { "schema": "vectie.moonmold.configurations.v2", .. } {
+    let table : Table[GuidedAssembly] = @json.from_json(raw)
+    guard raw == Json(table) && !table.variants.is_empty() else {
+      fail("Invalid guided configuration table")
+    }
+    return configure_rows(
+      table.source.source,
+      table.variants,
+      Some(table.source),
+    )
+  }
+  let table : Table[Scene] = @json.from_json(raw)
   guard raw == Json(table) &&
     table.schema == "vectie.moonmold.configurations.v1" &&
     !table.variants.is_empty() &&
@@ -195,8 +206,27 @@ pub fn configure(text : String) -> Json raise {
     fail("Invalid configuration table")
   }
   let source = decode_scene(Json(table.source).stringify())
-  let baseline = source.compile(None)
-  for i, item in source.objects {
+  configure_rows(source, table.variants, None)
+}
+
+///|
+fn configure_rows(
+  source : Scene,
+  variants : Array[Configuration],
+  assembly : GuidedAssembly?,
+) -> Json raise {
+  fn resolve(authored : Scene) -> (Scene, Json) raise {
+    match assembly {
+      Some(plan) => {
+        let document = Json({ ..plan, source: authored, })
+        (decode_scene(document.stringify()), document)
+      }
+      None => (authored, Json(authored))
+    }
+  }
+  let (initial, _) = resolve(source)
+  let baseline = initial.compile(None)
+  for i, item in initial.objects {
     if !item.presentation_only {
       baseline.exact.boundary(i).validate()
     }
@@ -204,13 +234,16 @@ pub fn configure(text : String) -> Json raise {
   let mut prior = Some(baseline)
   let ids = []
   let rows : Array[Json] = []
-  for row in table.variants {
+  for row in variants {
     guard valid_id(row.id) && !ids.contains(row.id) else {
       fail("Invalid or duplicate variant")
     }
     ids.push(row.id)
     try {
-      let scene = row.instantiate(source)
+      let authored = row.instantiate(source)
+      // Always edit the original drivers. A row carries the complete
+      // editable model, while only the evaluated scene enters the cache.
+      let (scene, document) = resolve(authored)
       let g = scene.compile(prior)
       let parts : Array[Json] = []
       for i, item in scene.objects {
@@ -231,7 +264,7 @@ pub fn configure(text : String) -> Json raise {
       }
       rows.push({
         "id": row.id,
-        "scene": Json(scene),
+        "scene": document,
         "parts": parts,
         "stats": g.stats(),
         "ok": true,
@@ -241,5 +274,10 @@ pub fn configure(text : String) -> Json raise {
       err => rows.push({ "id": row.id, "ok": false, "error": detail(err) })
     }
   }
-  { "schema": "vectie.moonmold.configuration-results.v1", "rows": rows }
+  let schema = if assembly is Some(_) {
+    "vectie.moonmold.configuration-results.v2"
+  } else {
+    "vectie.moonmold.configuration-results.v1"
+  }
+  { "schema": schema, "rows": rows }
 }
