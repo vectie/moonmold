@@ -48,7 +48,7 @@ observations refer to the paths exercised in this repository.
 | Task | SolidCraft.mbt | MoonMold | Consequence |
 | --- | --- | --- | --- |
 | Change only the middle contour | Surface Loft can use lines from separate sketches. The page omits rails and centrelines. | Guided loft accepts independent outlines or previous sketch references, seam choices and draggable guide points. Path loft carries these sections around a spline with twist. | Allow independently oriented planes and references to neighbouring edges. |
-| Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#L474) is available on the page. | Workbench and AI can match a shared boundary or blend a panel into both neighbours. Inspect gap, angle and curvature before and after. | Select separate open sheets in the workbench. Preserve non-isoparametric trims and solve at shared corners. |
+| Meet another surface smoothly | Match, blend, trim and stitch have page controls. [Continuity analysis](https://github.com/bobzhang/solidcraft.mbt/blob/main/PARITY.md#L474) is available on the page. | Pick independent open sheets, including curved trim segments. Edit either G0/G1/G2 condition manually or by AI. Inspect gap, angle and curvature. | Follow a cut on a solid through revision and solve the shared corners. |
 | Change a crossing height | Surface from Net is marked engine-only. | Drag the centre crossing or revise any of nine heights numerically. Inspect points and curves of contact with another network before trimming. | Preserve direct editing as the network grows. Show which contacts survive a trim. |
 | Restore one opening on a trimmed sheet | [Untrim](https://github.com/bobzhang/solidcraft.mbt/blob/1b197968d4761364c674c164e6c174843701f52a/surfaces/untrim.mbt#L24-L36) can choose holes separately from the outer boundary. | [Named loops](#restoring-a-single-sheet-loop) survive height and thickness changes. A [wrapped sleeve](#moving-an-opening-across-a-periodic-seam) keeps one loop through the seam. A matching STEP copy can identify its faces. | Reconstruct an editable opening on imported sheets without the original recipe. |
 | Move a cut through a curved face | Trim accepts a plane, face, sheet, sketch lines or a second sheet for mutual trimming. The page lists restrictions on angled lines, line subsets and keeping several pieces. | [Boundary choices](#following-a-moving-boundary) track a moving lobe. [Selective cuts](#selecting-material-on-a-folded-wall) distinguish two returns of one wall. The panel editor keeps active openings attached when changing a height. | Share a boundary between two independently editable sheets and rebuild both sides after moving the intersection. |
@@ -90,7 +90,7 @@ Three other differences guide the ordering.
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
 | 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations. [Periodic sheets](#moving-an-opening-across-a-periodic-seam) retain named openings through [changes of parameter speed](#recovering-an-opening-after-a-face-split) and [different trimmed partitions](#changing-the-partition-on-both-sides). | Match independently authored sheets where the supports extend by different amounts outside the same trim. Distinguish a changed hole from a changed chart. Refuse ambiguous ownership. |
-| 2 | Keep design intent editable. Linked profiles follow a path. Both ends of a transition can retain G2 through a change of slope. | Attach the transition to a trimmed edge on a housing. Revise the parent cut, then verify the new trim and both joins. |
+| 2 | Keep design intent editable. Linked profiles follow a path. Both ends of a [transition between open sheets](#blend-independent-trim-edges) retain G2 when one trim moves. | Attach the transition to a live cut on a housing. Revise the parent solid, then verify the corresponding edge and both joins. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
 | 5 | Deliver a revision without manual transcription. Tables, travel reports, flat patterns and dimensioned drawing packages run natively. | Share selected configurations with the workbench and assembly. Add corner treatments, fit and thread tables, and editable drawing annotations with non-ASCII text. |
@@ -853,9 +853,107 @@ Across the nine combinations, original and browser revision, Open
 CASCADE 7.4 found one valid solid each. The largest difference from
 MoonMold was below 7 × 10⁻¹³ mm³. All eleven AP214 rewrites reopened
 with zero boundary, nonmanifold and misoriented edges. This measures
-a rectangular family with planar neighbours. It leaves partial trims,
-separate open-sheet picks in the editor, attachment to curved side
-walls and coupled corner conditions open.
+a rectangular family with planar neighbours.
+
+### Blend independent trim edges
+
+The design decision is which pieces of two existing edges to keep
+and how smoothly to leave each one. A gap can close while the normals
+still jump. Matching the normals can leave a visible change in bending.
+Keep the two parent recipes and measure all three quantities separately.
+
+| Phase | Implementation | Acceptance |
+| --- | --- | --- |
+| 1. Locate | Resolve an active loop and directed interval per parent. Store the parent with its local placement. | Reversing both intervals changes traversal. A missing loop or out-of-range edge stops the edit. |
+| 2. Construct | Lift the rational UV curves and their transverse derivatives through each knot cell. Match the two bases before building the patch. | Check all nine order pairs. Test a weighted trim across a knot and a separate case along a crease. |
+| 3. Inspect | Compare against the original supports and reject an unresolved fold before thickening. | Report both joins, including angle on a G0 request and bending on a G1 request. Only the requested conditions qualify an end. |
+| 4. Revise | Select by pointer or by loop and edge number. Share the typed operation with numeric AI edits. | Reverse one interval, recover, save and load a parent, adjust the other end, apply, reopen and save the open sheet. |
+| 5. Exchange | Apply signed normal thickness to the bridge. Validate a second reader's rewrite. | Compare independent integrals, native properties, Open CASCADE volume and reopened topology. |
+
+Start with [the editable design](../../fixtures/geometry/transition.design.json)
+or choose **Profile solid** → **Operation** → **Blend trim edges**.
+The blue regions are parent sheets. The green grid previews the new
+patch. The orange seam belongs to the active parent. Dots mark the
+two points that will be joined first. **Source sheets** can save
+the selected input or the resulting open sheet. Loading a file embeds
+its recipe. Changes to the external file require a new selection.
+Use **Edit footprint** for the sketch-derived parents.
+
+On the example, the start trim was changed from 18% bow to 7%,
+saved and loaded as an open parent. On the second end, the local
+model proposed `trim_join[2,2,0.8]`. Entering the same scale by
+hand on touch produced the same engineering scene after reopening.
+The volume is 576.199146 mm³. Moving the second bow from −12% to
+−8% changes this to 583.024285 mm³ and leaves the first seam fixed.
+The parents remain independent. Thickness applies only to the bridge.
+
+For the v37 drawing check keep the detail on `profile-1`, face
+`g1/rim/1` at the second seam. Both revisions generated the section
+at Y = 15 mm and a 3× detail in PDF, DXF and SVG. Each bill of
+materials lists one part with the corresponding volume. Replacing
+the face by `g1/rim/99` stopped the job before any pages were
+written. The projections are derived views for review only.
+
+#### Rebuild and inspection
+
+`BlendTrims` stores two pairs of sheet and selection. A selection
+uses `loop_name` (empty for the natural perimeter), zero-based
+`edge` in the validated loop, `from_t`, `to_t`, `order` and
+`scale`. The editor shows one-based edge numbers and percentages.
+The outward UV vector points right of the oriented chord even when
+the interval is traversed backwards. The projected tangent must
+advance along the chord. Split a returning edge before use.
+
+In each knot cell substitute the UV spline in the homogeneous
+Bernstein basis. For requested orders k and h the cross degree is
+n = 1 + k + h. From either end, take rows j = 0 through its order
+using H + j DH/n + j(j−1) D²H/(2n(n−1)), omitting zero terms.
+D differentiates the support along the scaled outward vector.
+The finish rows enter in reverse order. On a crease use the cell on
+the retained side. The tests check position, both first derivatives,
+both pure second derivatives and twist at 33 stations.
+
+With a native build, set `EXE` to the `native_cad` executable.
+Choose an empty output directory for exchange.
+
+```sh
+jq '.objects[0].shape[2][1][1]' fixtures/kernel/trim-bridge.scene.json > blend.sheet.json
+"$EXE" sheet-joins blend.sheet.json joins.json
+"$EXE" sheet-face blend.sheet.json face.json
+"$EXE" exchange fixtures/kernel/trim-bridge.scene.json blend-output
+```
+
+`moonmold.sheet-joins.v1` reports maxima at nine stations per span.
+These are sampled diagnostics. The construction sets the derivatives
+algebraically. The fold check uses the separate cell projection and
+separation tests. Neither check proves clearance against the rest
+of the two parents or solves a junction with a third surface.
+
+#### Independent quantities
+
+The first 28 cases cover an inclined plane, a rise between parallel
+planes and a bowed partial interval with a rise. The left trim is
+x = 2 + 8(b − 0.5)t(1 − t), y = 8t. The right edge has x = 10.
+For the [native fixture](../../fixtures/kernel/trim-bridge.scene.json)
+b = 0.71, the interval runs from 0.06 to 0.92 and the rise is 1.2 mm.
+The independent evaluator interpolates scalar polynomials and integrates
+the full area Jacobian J. For thickness d it integrates
+J |d| (1 − H d + K d²/3) with signed mean curvature H and Gaussian
+curvature K. A sloping chord changes both X and Y derivatives.
+The largest area difference was below 1.1 × 10⁻¹⁰ mm². The largest
+volume difference from the ideal offset was 0.002094 mm³ or less
+with a 0.001 mm normal fit setting. The tolerance is a length.
+
+Another 28 cases start from the workbench's crowned parents and vary
+the bow, weights, intervals, traversal and thickness. Across all 56,
+the largest sampled gap was below 1.5 × 10⁻¹⁴ mm. Where requested,
+normal angle was below 1.6 × 10⁻¹³ degrees and bending difference
+below 4.2 × 10⁻¹⁵ mm⁻¹. Open CASCADE accepted all 56 solids.
+All AP214 rewrites reopened with zero boundary, nonmanifold and
+misoriented edges. The largest volume difference across readers was
+below 6.5 × 10⁻⁸ mm³. These cases cover embedded open sheets.
+Live solid references, retargeting after an edge split or reorder,
+and coupled corner conditions remain open.
 
 ### Blend two separated rational sheets and add thickness
 

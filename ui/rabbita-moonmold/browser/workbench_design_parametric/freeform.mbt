@@ -56,6 +56,11 @@ fn ShapeOp::freeform(
   match op {
     HeightGrid(h, u, w) => network_pad(trims, h, u, w)
     Panel(h, u, w, spec) => spec.construct(network_pad(trims, h, u, w))
+    Transition(spec) => {
+      let recipe = spec.recipe(trims)
+      ignore(recipe.build())
+      SheetSkin(recipe, spec.thickness, PANEL_FIT_MM)
+    }
     Sleeve(rise, spec) => spec.sleeve(trims, rise)
     SmoothSweep(path, twist, scale) => {
       guard path.length() >= 2 &&
@@ -159,6 +164,7 @@ fn ShapeOp::revise_freeform(op : ShapeOp, step : Instruction) -> ShapeOp raise {
       op.grid_edit(heights, u, w)
     }
     (Panel(h, u, w, p), _, _) => Panel(h, u, w, p.revise(step))
+    (Transition(spec), _, _) => Transition(spec.revise(step))
     (Sleeve(_, p), "bulge", [rise]) if rise.is_finite() => Sleeve(rise, p)
     (Sleeve(rise, p), _, _) => Sleeve(rise, p.revise(step))
     (SmoothSweep(p, _, s), "twist", [a]) if a.abs() <= 360 =>

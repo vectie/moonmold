@@ -3,8 +3,27 @@
 /// by degree elevation and knot insertion. The input
 /// parameters remain the v coordinates of both boundaries.
 pub fn ruled(a : Curve, b : Curve) -> Surface raise {
-  let pair = if a.basis == b.basis { [a, b] } else { compatible([a, b]) }
-  surface(bezier(1), pair[0].basis, pair.map(c => c.poles))
+  bezier_rows([a, b])
+}
+
+///|
+/// Build a Bézier surface in U from control curves in V. Preserve
+/// each row's rational weights and its parameter under refinement.
+///
+/// ```mbt check
+/// test {
+///   let build : (Array[@nurbs.Curve]) -> @nurbs.Surface raise = @nurbs.bezier_rows
+///   ignore(build)
+/// }
+/// ```
+pub fn bezier_rows(rows : Array[Curve]) -> Surface raise {
+  guard rows.length() >= 2 else { fail("Provide at least two control rows") }
+  let net = if rows.all(c => c.basis == rows[0].basis) {
+    rows
+  } else {
+    compatible(rows)
+  }
+  surface(bezier(net.length() - 1), net[0].basis, net.map(c => c.poles))
 }
 
 ///|

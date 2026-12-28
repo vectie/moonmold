@@ -387,14 +387,17 @@ pub(all) enum Sheet {
   Extend(Sheet, Double)
   Match(Sheet, Sheet, Int32)
   Blend(Sheet, @nurbs.Join, Sheet, @nurbs.Join)
+  BlendTrims(Sheet, TrimJoin, Sheet, TrimJoin)
   MatchBoundary(Sheet, @nurbs.Side, Sheet, @nurbs.Side, Bool, Int32, Double)
   Offset(Sheet, Double, Double)
+  Shift(Sheet, @solid.Vec)
   Swap(Sheet)
 }
 pub fn Sheet::build(Self) -> @nurbs.Surface raise
 pub fn Sheet::charts(Self) -> Array[SheetChart] raise
 pub fn Sheet::check_trims(Self) -> Unit raise
 pub fn Sheet::face(Self) -> SheetFace raise
+pub fn Sheet::trim_joins(Self) -> Array[@nurbs.Continuity] raise
 
 #derive(@json.ToJson)
 pub struct SheetChart {
@@ -453,6 +456,16 @@ pub(all) enum Surface {
   Torus(@solid.Frame, Double, Double)
   Extrusion(Curve, @solid.Vec)
   Spline(@nurbs.Surface)
+}
+
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub(all) struct TrimJoin {
+  loop_name : String
+  edge : Int32
+  from_t : Double
+  to_t : Double
+  order : Int32
+  scale : Double
 }
 
 #derive(@json.ToJson)

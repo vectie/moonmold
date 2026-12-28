@@ -6,6 +6,8 @@ fn SectionEditor::select_layer(e : SectionEditor, i : Int32) -> Unit {
   e.index = i
   e.board = Board::new()
   e.active = 0
+  e.bridge_end = false
+  e.bridge_sketch = false
   e.station = 0
   e.guide = 0
   e.span = 1
@@ -47,8 +49,10 @@ fn SectionEditor::render(e : SectionEditor) -> Unit {
       e.board_fields(d)
     }
     e.form_fields()
-    e.drawing_entry()
-    e.relation_fields()
+    if !(e.current().form is Transition(_)) || e.bridge_sketch {
+      e.drawing_entry()
+      e.relation_fields()
+    }
     e.plane_fields()
     let downstream = e.g.dependents(e.state, "g" + e.current().id.to_string())
     if !downstream.is_empty() {
@@ -62,6 +66,7 @@ fn SectionEditor::render(e : SectionEditor) -> Unit {
     }
   }
   if !e.current().derived() &&
+    (!(e.current().form is Transition(_)) || e.bridge_sketch) &&
     !e.current().has_regions() &&
     e.linked_section() is None {
     e.point_fields()
@@ -171,6 +176,9 @@ fn section_editor(
   })
   set(apply, "className", v("primary"))
   let e : SectionEditor = {
+    bridge_end: false,
+    bridge_sketch: false,
+    bridge_edges: [],
     draft,
     surgery: None,
     contact: None,
@@ -416,6 +424,14 @@ fn describe_geometry(block : V, raw : V) -> Unit {
         })
       HeightGrid(_, _, _) =>
         l("3 sections · 3 guides", "3 个截面 · 3 条导线")
+      Transition(spec) =>
+        "G" +
+        spec.first.join.order.to_string() +
+        " → G" +
+        spec.last.join.order.to_string() +
+        " · " +
+        spec.thickness.to_string() +
+        " mm"
       Panel(_, _, _, p) | Sleeve(_, p) =>
         p.thickness.to_string() +
         " mm · " +

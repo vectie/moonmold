@@ -88,8 +88,13 @@ priv struct BasisJet {
 }
 
 ///|
-fn Basis::jet(b : Basis, t : Double) -> BasisJet {
-  let k = b.span(t)
+fn Basis::jet(b : Basis, t : Double, left~ : Bool = false) -> BasisJet {
+  let mut k = b.span(t)
+  if left {
+    while k > b.degree && t == b.knots[k] {
+      k -= 1
+    }
+  }
   let p = b.degree
   let value = Array::make(p + 1, 0.0)
   let first = Array::make(p + 1, 0.0)

@@ -11,6 +11,8 @@ pub fn basis(Int32, Array[Double]) -> Basis raise
 
 pub fn bezier(Int32) -> Basis raise
 
+pub fn bezier_rows(Array[Curve]) -> Surface raise
+
 pub fn curve(Basis, Array[Pole]) -> Curve raise
 
 pub fn fill(Curve, Curve, Curve, Curve) -> Surface raise
@@ -129,6 +131,7 @@ pub fn Surface::split(Self, Double) -> (Self, Self) raise
 pub fn Surface::tangent_strip(Self, Double) -> Self raise
 pub fn Surface::transpose(Self) -> Self
 pub fn Surface::trim(Self, Double, Double, Double, Double) -> Self raise
+pub fn Surface::trim_continuity(Self, Bool, Self, Curve, @solid.Vec) -> Continuity raise
 pub fn Surface::validate(Self) -> Unit raise
 
 // Type aliases

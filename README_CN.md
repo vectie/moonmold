@@ -4,6 +4,8 @@
 
 [English](README.md)
 
+打开[裁剪边过渡](fixtures/geometry/transition.design.json)，选择「编辑轮廓」，点选父曲面 2 的接缝。把「裁剪弯度 %」从 −12 改为 −8，检查两端间隙、夹角和曲率差。点一次「反向区间」查看交错的起点，再点一次恢复。「来源曲面」可以载入从其他设计保存的开放曲面。只有[过渡面](docs/project/FREEFORM_TO_DELIVERY.md#blend-independent-trim-edges)会加厚。
+
 打开[回转套筒](fixtures/geometry/sleeve.design.json)，下载 `model.step`。在「编辑轮廓」中选择「核对 STEP 副本」，查看 L1 对应的各个面。将 L1 的 X 从 105% 改为 95%，孔会移过接缝。再次核对旧文件时，工作台会提示不匹配。
 
 保持孔的位置不变，试试[把 14 张面拆成 15 张](docs/project/FREEFORM_TO_DELIVERY.md#recovering-an-opening-after-a-face-split)，或[转动接缝，让 14 张面变成 12 张](docs/project/FREEFORM_TO_DELIVERY.md#changing-the-partition-on-both-sides)。后一份副本中有四张面属于 L1，恢复一次就能填回整个孔。

@@ -1,5 +1,8 @@
 ///|
 priv struct SectionEditor {
+  mut bridge_end : Bool
+  mut bridge_sketch : Bool
+  mut bridge_edges : Array[(Bool, String, Int32, Array[V3])]
   draft : RepairDraft
   mut surgery : FaceView?
   mut contact : GridContact?
@@ -77,6 +80,20 @@ fn SectionEditor::paint(e : SectionEditor) -> Unit {
   set(c, "height", v((h * ratio).floor()))
   call_void(ctx, "setTransform", [v(ratio), v(0), v(0), v(ratio), v(0), v(0)])
   let s = e.current()
+  if s.form is Transition(spec) && !e.bridge_sketch {
+    set(
+      c,
+      "ariaLabel",
+      v(l("Transition and trim edges", "过渡面和裁剪边")),
+    )
+    e.paint_transition(ctx, w, h, spec)
+    return
+  }
+  set(
+    c,
+    "ariaLabel",
+    v(l("Section sketch in millimetres", "截面草图，单位毫米")),
+  )
   if e.display_drawing() is Some(d) {
     e.paint_drawing(ctx, w, h, d)
     return
@@ -456,6 +473,10 @@ fn SectionEditor::refresh(e : SectionEditor) -> Unit {
           "Drag to orbit. Change the edit in the inspector.", "拖动旋转视图，在属性栏修改操作。",
         )
     }
+  } else if e.current().form is Transition(_) && !e.bridge_sketch {
+    l(
+      "Tap an edge to use it. Only the transition receives thickness.", "点选边作为接缝。仅过渡面会加厚。",
+    )
   } else if e.linked_section() is Some(k) {
     l("Edit the outline in g", "请在源草图中修改轮廓 g") +
     k.to_string()
@@ -530,6 +551,10 @@ fn SectionEditor::bind(e : SectionEditor) -> Unit {
     c,
     "onpointerdown",
     v(fn(event : V) {
+      if e.current().form is Transition(_) && !e.bridge_sketch {
+        e.pick_trim(scalar(event, "offsetX"), scalar(event, "offsetY"))
+        return
+      }
       if e.surgery is Some(state) {
         state.begin(e, event)
         return

@@ -185,6 +185,7 @@ fn Sheet::sheet_input(
         s
       }
       Offset(base, d, tol) => resolve(base).normal_offset(d, tol)
+      Shift(base, delta) => resolve(base).placed(@solid.translation(delta))
       Swap(base) => {
         let s = resolve(base)
         for i, w in loops {

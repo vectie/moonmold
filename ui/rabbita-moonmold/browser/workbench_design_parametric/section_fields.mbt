@@ -11,6 +11,7 @@ fn shape_op_name(op : ShapeOp) -> String {
     PathLoft(_, _, _) => l("Path loft", "路径放样")
     HeightGrid(_, _, _) => l("Network pad", "曲线网格凸台")
     Panel(_, _, _, _) => l("Trimmed sheet", "裁剪曲面")
+    Transition(_) => l("Blend trim edges", "裁剪边过渡")
     Sleeve(_, _) => l("Wrapped sleeve", "回转套筒")
     Loft(_, _) => l("Loft", "放样")
     Rib(_, _) => l("Rib", "加强筋")
@@ -497,6 +498,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
     GuidedLoft([], []),
     Panel([6, 8, 6, 6, 9, 6, 6, 8, 6], 0.5, 0.5, PanelSpec::new()),
     Sleeve(0, PanelSpec::new()),
+    Transition(TransitionSpec::initial()),
   ]
   let k = match s.form {
     Direct(_) => return
@@ -511,6 +513,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
     GuidedLoft(_, _) | PathLoft(_, _, _) => 8
     Panel(_, _, _, _) => 9
     Sleeve(_, _) => 10
+    Transition(_) => 11
   }
   if s.form is PathLoft(_, _, _) {
     kinds[8] = s.form
@@ -563,6 +566,8 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
           )
           return
         }
+        e.bridge_end = false
+        e.bridge_sketch = false
         e.update({ ..current, form, suggestion: None, })
         e.render()
       },
@@ -621,6 +626,12 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
   }
   match s.form {
     Direct(_) => return
+    Transition(spec) => {
+      e.transition_fields(spec)
+      if s.offset == 0 {
+        return
+      }
+    }
     GuidedLoft(rows, bends) | PathLoft(rows, bends, _) => {
       e.loft_fields(rows, bends)
       if s.offset == 0 {
@@ -692,6 +703,7 @@ fn SectionEditor::form_fields(e : SectionEditor) -> Unit {
         }
       }
       if s.form is Panel(_, _, _, p) {
+        e.save_sheet(e.fields)
         e.panel_fields(p)
         return
       }

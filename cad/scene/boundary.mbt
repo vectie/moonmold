@@ -243,6 +243,23 @@ pub fn inspect_sheet(text : String) -> Json raise {
 }
 
 ///|
+/// Inspect both joins of an open transition against its parents.
+///
+/// ```mbt check
+/// test {
+///   let f : (String) -> Json raise = @scene.inspect_joins
+///   ignore(f)
+/// }
+/// ```
+pub fn inspect_joins(text : String) -> Json raise {
+  let source = @json.parse(text)
+  let recipe : @brep.Sheet = @json.from_json(source)
+  guard source == Json(recipe) else { fail("Expected a sheet recipe") }
+  let ends = recipe.trim_joins()
+  { "schema": "moonmold.sheet-joins.v1", "start": ends[0], "finish": ends[1] }
+}
+
+///|
 /// Inspect every regular chart with segment-level lineage.
 ///
 /// ```mbt check

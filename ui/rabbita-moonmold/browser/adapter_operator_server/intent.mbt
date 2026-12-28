@@ -370,6 +370,7 @@ async fn plan_freeform(input : V, signal : V) -> V {
       same(surface, v("guided")) ||
       same(surface, v("path_loft")) ||
       same(surface, v("network")) ||
+      same(surface, v("trim_bridge")) ||
       same(surface, v("panel")) ||
       same(surface, v("sleeve")) ||
       same(surface, v("regions")) ||
@@ -383,6 +384,8 @@ async fn plan_freeform(input : V, signal : V) -> V {
       ["twist", "end_scale", "point"]
     } else if same(surface, v("network")) {
       ["height"]
+    } else if same(surface, v("trim_bridge")) {
+      ["trim_join", "trim_interval", "trim_bow", "sheet_rise", "thickness"]
     } else if same(surface, v("sleeve")) {
       ["bulge", "restore_loop", "trim_loop", "thickness"]
     } else if same(surface, v("panel")) {
@@ -425,7 +428,13 @@ async fn plan_freeform(input : V, signal : V) -> V {
     #|Example 切除区域 2 => {"steps":[{"op":"cut_region","args":[2]}],"question":""}
     #|Example Keep region 3 => {"steps":[{"op":"keep_region","args":[3]}],"question":""}
   infer_plan(
-    if same(surface, v("sleeve")) {
+    if same(surface, v("trim_bridge")) {
+      let instructions =
+        #|Translate one explicit numeric change to a trim blend. End number is 1 for start or 2 for finish. For continuity AND tangent scale use trim_join[end,order,scale] with G0=0, G1=1, G2=2. Other operations are trim_interval[end,from_percent,to_percent], trim_bow[end,percent], sheet_rise[end,z_mm], thickness[mm]. If any needed number is missing ask a question in the user's language with empty steps.
+        #|Set end 2 to G2 with scale 0.8 => {"steps":[{"op":"trim_join","args":[2,2,0.8]}],"question":""}
+        #|第 1 端裁剪弯度改为 12% => {"steps":[{"op":"trim_bow","args":[1,12]}],"question":""}
+      instructions
+    } else if same(surface, v("sleeve")) {
       let sleeve =
         #|Translate one explicit sleeve edit. Restore L1 means restore_loop[1]. Trim again L2 means trim_loop[2]. Copy the loop number exactly. Signed thickness in mm uses thickness[d]. The change of middle radius from the end radius in mm is bulge[d], positive outward and negative inward. Never invent values. Ask a short question with empty steps when ambiguous.
         #|Set the middle radius change to 2 mm => {"steps":[{"op":"bulge","args":[2]}],"question":""}

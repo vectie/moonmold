@@ -224,6 +224,22 @@ fn check_walls(
   start : Patch,
   finish : Patch,
 ) -> Unit raise {
+  // Sweeps already separate transported spans and their end planes.
+  let caps = if swept {
+    []
+  } else {
+    [end_plane(walls, start, true), end_plane(walls, finish, false)]
+  }
+  check_surface_cells(walls, swept, true, caps)
+}
+
+///|
+fn check_surface_cells(
+  walls : Array[@nurbs.Surface],
+  swept : Bool,
+  closed : Bool,
+  caps : Array[EndPlane],
+) -> Unit raise {
   let end = walls.length().to_double()
   let mut remaining = 32768
   fn clear(a : WallCell, b : WallCell, depth : Int32) -> Bool raise {
@@ -234,8 +250,8 @@ fn check_walls(
       b.u0 <= a.u1 &&
       (
         (a.v0 <= b.v1 && b.v0 <= a.v1) ||
-        (a.v0 == 0 && b.v1 == end) ||
-        (b.v0 == 0 && a.v1 == end)
+        (closed && a.v0 == 0 && b.v1 == end) ||
+        (closed && b.v0 == 0 && a.v1 == end)
       )
     if adjacent {
       if joint_projection(a, b) {
@@ -284,12 +300,6 @@ fn check_walls(
     let (l, r) = a.halve()
     clears_cap(cap, l, depth + 1) && clears_cap(cap, r, depth + 1)
   }
-  // The transport check already separates sweep spans and their end planes.
-  let caps = if swept {
-    []
-  } else {
-    [end_plane(walls, start, true), end_plane(walls, finish, false)]
-  }
   let groups : Array[Array[(Int32, WallCell)]] = Array::makei(
     if swept {
       walls[0].u.breaks().length() - 1
@@ -300,7 +310,7 @@ fn check_walls(
   )
   for j, s in walls {
     let next = walls[(j + 1) % walls.length()]
-    guard same_rail(s.transpose().iso(1), next.transpose().iso(0)) else {
+    guard !closed || same_rail(s.transpose().iso(1), next.transpose().iso(0)) else {
       fail(
         "Wall rails disagree. Align the section weights or supply a common guide",
       )

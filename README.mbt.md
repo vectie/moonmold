@@ -29,6 +29,14 @@ to move a closed trim. The [two-surface example](fixtures/kernel/trimmed-pair.sc
 uses different UV coordinates for the same edge. See the
 [intersection and STEP checks](docs/project/FREEFORM_TRIMMING.md).
 
+Open the [trim blend](fixtures/geometry/transition.design.json) and
+select **Edit profile**. Tap the seam on sheet 2. Change **Trim bow %**
+from −12 to −8 and check the gap, angle and curvature at both ends.
+Try **Reverse interval** once to see the crossed starts. Reverse it
+again to recover. **Source sheets** accepts an open sheet saved from
+another design. Only the [transition](docs/project/FREEFORM_TO_DELIVERY.md#blend-independent-trim-edges)
+receives thickness.
+
 Open the [wrapped sleeve](fixtures/geometry/sleeve.design.json) and
 download `model.step`. In **Edit profile** use **Check STEP copy** to
 locate L1 on the exported faces. Change **L1 X %** from 105 to 95.

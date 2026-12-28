@@ -23,8 +23,10 @@ pub(all) enum Sheet {
   Extend(Sheet, Double)
   Match(Sheet, Sheet, Int32)
   Blend(Sheet, @nurbs.Join, Sheet, @nurbs.Join)
+  BlendTrims(Sheet, TrimJoin, Sheet, TrimJoin)
   MatchBoundary(Sheet, @nurbs.Side, Sheet, @nurbs.Side, Bool, Int32, Double)
   Offset(Sheet, Double, Double)
+  Shift(Sheet, Vec)
   Swap(Sheet)
 }
 
@@ -105,9 +107,11 @@ pub fn Sheet::build(recipe : Sheet) -> @nurbs.Surface raise {
     Extend(base, d) => base.build().extended(d)
     Match(base, prev, k) => base.build().match_seam(prev.build(), k)
     Blend(a, start, b, finish) => a.build().bridge(start, b.build(), finish)
+    BlendTrims(a, start, b, finish) => trim_bridge(a, start, b, finish).0
     MatchBoundary(base, edge, prev, other, flip, k, ratio) =>
       base.build().match_boundary(edge, prev.build(), other, flip, k, ratio)
     Offset(base, d, tol) => base.build().normal_offset(d, tol)
+    Shift(base, delta) => base.build().placed(@solid.translation(delta))
     Swap(base) => base.build().transpose()
   }
 }

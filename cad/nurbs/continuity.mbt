@@ -189,10 +189,61 @@ pub fn Surface::continuity(
 ) -> Continuity raise {
   let a = s.oriented(edge, true, false)
   let b = reference.oriented(other, false, flip)
+  seam_error(a, [a.v.breaks(), b.v.breaks()], t => b.at(1, t))
+}
+
+///|
+/// Compare a transition end to the original support along a directed
+/// UV interval. Use the chain rule in both tangent directions.
+///
+/// ```mbt check
+/// test {
+///   let f : (@nurbs.Surface, Bool, @nurbs.Surface, @nurbs.Curve, @solid.Vec) -> @nurbs.Continuity raise = @nurbs.Surface::trim_continuity
+///   ignore(f)
+/// }
+/// ```
+pub fn Surface::trim_continuity(
+  s : Surface,
+  finish : Bool,
+  parent : Surface,
+  uv : Curve,
+  outward : Vec,
+) -> Continuity raise {
+  let a = if finish { s.reverse_u() } else { s }
+  seam_error(a, [a.v.breaks()], t => {
+    let j = uv.at(t)
+    // If the trim follows a crease, inspect its retained side.
+    let f = parent.one_sided(j.point.x, j.point.y, outward.x > 0, outward.y > 0)
+    fn first(x : Vec) {
+      f.du.scale(x.x).add(f.dv.scale(x.y))
+    }
+    fn second(x : Vec, y : Vec) {
+      f.duu
+      .scale(x.x * y.x)
+      .add(f.duv.scale(x.x * y.y + x.y * y.x))
+      .add(f.dvv.scale(x.y * y.y))
+    }
+    {
+      point: f.point,
+      du: first(outward),
+      dv: first(j.tangent),
+      duu: second(outward, outward),
+      duv: second(outward, j.tangent),
+      dvv: second(j.tangent, j.tangent).add(first(j.acceleration)),
+    }
+  })
+}
+
+///|
+fn seam_error(
+  a : Surface,
+  intervals : Array[Array[Double]],
+  reference : (Double) -> Frame,
+) -> Continuity raise {
   let mut gap = 0.0
   let mut angle = 0.0
   let mut curvature = 0.0
-  for knots in [a.v.breaks(), b.v.breaks()] {
+  for knots in intervals {
     for i in 1..<knots.length() {
       for j in 0..<=8 {
         let t = if j == 8 {
@@ -201,7 +252,7 @@ pub fn Surface::continuity(
           knots[i - 1] + (knots[i] - knots[i - 1]) * j.to_double() / 8
         }
         let p = a.at(0, t)
-        let q = b.at(1, t)
+        let q = reference(t)
         let x = p.normal()
         let y = q.normal()
         gap = gap.max(p.point.sub(q.point).length())

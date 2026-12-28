@@ -2,6 +2,16 @@
 
 ## Exact geometry
 
+- [Trim blends](FREEFORM_TO_DELIVERY.md#blend-independent-trim-edges)
+  use the verified loop order. Reversing the interval changes traversal.
+  Keep the transverse derivative on the same material side. Along a
+  crease, use the retained cell both for construction and inspection.
+  When a partial bowed interval has an oblique chord the end curves
+  can move in both X and Y. A width-only area calculation then gives
+  a false discrepancy. Compare the full Jacobian, the fitted offset
+  and the STEP copy separately. A valid transition can still collide
+  with a parent away from the seam.
+
 - [Moving a meridian](FREEFORM_TO_DELIVERY.md#changing-the-partition-on-both-sides)
   can change every vertex of a rim. Split at a verified common point.
   Snap a projected station to an existing knot only when its parameter

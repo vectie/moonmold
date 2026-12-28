@@ -61,9 +61,11 @@ fn Surface::jets(
   u : Double,
   t : Double,
   second : Bool,
+  left_u~ : Bool = false,
+  left_v~ : Bool = false,
 ) -> (Sum, Sum, Sum, Sum, Sum, Sum) {
-  let x = s.u.jet(u.max(0).min(1))
-  let y = s.v.jet(t.max(0).min(1))
+  let x = s.u.jet(u.max(0).min(1), left=left_u)
+  let y = s.v.jet(t.max(0).min(1), left=left_v)
   let a = sum()
   let b = sum()
   let c = sum()
@@ -104,7 +106,18 @@ pub fn Surface::area_sample(s : Surface, u : Double, t : Double) -> (Vec, Vec) {
 
 ///|
 pub fn Surface::at(s : Surface, u : Double, t : Double) -> Frame {
-  let (a, b, c, d, e, f) = s.jets(u, t, true)
+  s.one_sided(u, t, false, false)
+}
+
+///|
+fn Surface::one_sided(
+  s : Surface,
+  u : Double,
+  t : Double,
+  left_u : Bool,
+  left_v : Bool,
+) -> Frame {
+  let (a, b, c, d, e, f) = s.jets(u, t, true, left_u~, left_v~)
   let point = a.point()
   let du = b.derivative(point, a.w)
   let dv = c.derivative(point, a.w)
