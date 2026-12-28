@@ -1,0 +1,160 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+#derive(FromJson)
+struct Point {
+  x : Double
+  y : Double
+  z : Double
+}
+
+///|
+fn Point::mix(p : Point, q : Point, u : Double) -> Point {
+  {
+    x: p.x * (1 - u) + q.x * u,
+    y: p.y * (1 - u) + q.y * u,
+    z: p.z * (1 - u) + q.z * u,
+  }
+}
+
+///|
+// Read the published cubic representation without importing the kernel.
+fn at(points : Array[Point], t : Double) -> Point {
+  let n = points.length() / 3
+  let u = t * n.to_double()
+  let i = u.floor().to_int().min(n - 1)
+  let a = u - i.to_double()
+  let k = 3 * i
+  let x = points[k].mix(points[k + 1], a)
+  let y = points[k + 1].mix(points[k + 2], a)
+  let z = points[k + 2].mix(points[k + 3], a)
+  x.mix(y, a).mix(y.mix(z, a), a)
+}
+
+///|
+async fn main {
+  guard @env.args() is [_, bin, dir] && !@fs.exists(dir) else {
+    fail("Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY")
+  }
+  let plan = @json.parse(@fs.read_text("fixtures/kernel/fold.drawings.json"))
+  guard plan
+    is {
+      "scene": {
+        "objects": [
+          {
+            "shape": [
+              "Feature",
+              _,
+              [
+                "SplinePad",
+                { "net": [_, [_, { "point": Object(pole), .. }, _], _], .. },
+              ],
+            ],
+            ..
+          },
+        ],
+        ..
+      },
+      ..
+    } else {
+    fail("Expected the weighted crown")
+  }
+  @fs.mkdir(dir)
+  for z in [8, 11, 12, 13, 14, 15, 16, 17, 18, 22, 24, 30, 44] {
+    let output = dir + "/" + z.to_string()
+    let input = output + ".json"
+    pole["z"] = Json(z)
+    @fs.write_text(input, plan.stringify())
+    ignore(
+      @process.run(bin + "/moonmold-native-cad", ["drawings", input, output]),
+    )
+    let raw = @json.parse(@fs.read_text(output + "/drawings.json"))
+    guard raw
+      is {
+        "visibility": {
+          "sampled_views": 0,
+          "policy": "boundary",
+          "views": [
+            { "view": "assembly", "intervals": Array(rows), .. },
+            _,
+            _,
+            _,
+          ],
+          ..
+        },
+        ..
+      } else {
+      fail("Missing report")
+    }
+    // Invert the rational X coordinate at each independent height
+    // query. Y varies linearly and the centre row has weight 0.6.
+    fn roof(x : Double, y : Double) -> Double {
+      let k = 6.0 + 0.8 * x
+      let u = 2.0 * x / (k + (k * k + 4 * x * (4 - 0.8 * x)).sqrt())
+      let v = y / 8
+      let w = 1.0 - 0.8 * u * (1 - u)
+      2 + 2.4 * (z.to_double() - 2) * u * (1 - u) * v * (1 - v) / w
+    }
+    let mut error = 0.0
+    let mut slope = 0.0
+    let mut cases = 0
+    let mut issues = 0
+    let mut margin = 1.0e30
+    for row in rows {
+      if row
+        is {
+          "contour": ["Trace", data],
+          "start": Number(a, ..),
+          "end": Number(b, ..),
+          "hidden": hidden,
+          ..
+        } {
+        let ps : Array[Point] = @json.from_json(data)
+        for i in 0..<9 {
+          let t = a + (b - a) * (i.to_double() + 0.5) / 9
+          let p = at(ps, t)
+          let h = 0.00001
+          let g = (roof(p.x + h, p.y - h) - roof(p.x - h, p.y + h)) / (2 * h)
+          slope = slope.max((g - 1).abs())
+          error = error.max((p.z - roof(p.x, p.y)).abs())
+          // Start on the actual roof. Starting from the fitted Z can
+          // shift the ray enough to flip the result near a cusp.
+          let actual = roof(p.x, p.y)
+          let mut height = -1.0e30
+          for j in 1..<=32768 {
+            let d = p.y.min(10 - p.x) * j.to_double() / 32768
+            height = height.max(roof(p.x + d, p.y - d) - actual - d)
+          }
+          if Json(height > 0.0) != hidden {
+            issues += 1
+            println("Mismatch " + Json([p.x, p.y, height]).stringify())
+          }
+          margin = margin.min(height.abs())
+          cases += 1
+        }
+      }
+    }
+    let report : Json = {
+      "pole_mm": z,
+      "samples": cases,
+      "disagreements": issues,
+      "max_height_error_mm": error,
+      "max_slope_error": slope,
+    }
+    println(report.stringify())
+    guard issues == 0 &&
+      (cases > 0) == (z >= 13) &&
+      margin > 1.0e-12 &&
+      error < 1.0e-8 &&
+      slope < 1.0e-7 else {
+      fail("Unexpected crown visibility at pole height " + z.to_string())
+    }
+  }
+}

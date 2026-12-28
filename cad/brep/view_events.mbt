@@ -70,16 +70,31 @@ fn image_spans(c : Curve) -> Array[ImageSpan] {
 }
 
 ///|
-fn ImageSpan::event(a : ImageSpan, p : Vec, cuts : Array[Double]) -> Unit {
+// Two consecutive image spans which continue along both coordinates
+// can meet only at their common end. A fitted knot there is not a
+// visibility change. Retain reversals, cusps and intervening gaps.
+fn ImageSpan::continues(a : ImageSpan, b : ImageSpan) -> Bool {
+  if (a.end - b.start).abs() > 1.0e-12 {
+    return false
+  }
+  let d = a.c.at(1).sub(a.c.at(0))
+  let e = b.c.at(1).sub(b.c.at(0))
+  d.x * e.x >= 0 && d.y * e.y >= 0 && d.dot(e) > 0
+}
+
+///|
+fn ImageSpan::address(a : ImageSpan, p : Vec) -> Double? {
   if p.x < a.low.x - EPS ||
     p.y < a.low.y - EPS ||
     p.x > a.high.x + EPS ||
     p.y > a.high.y + EPS {
-    return
+    return None
   }
   let t = a.c.root(0, 1, a.axis, p.dot(a.axis)).clamp(min=0, max=1)
   if near(a.c.at(t), p) {
-    cuts.push(a.start + t * (a.end - a.start))
+    Some(a.start + t * (a.end - a.start))
+  } else {
+    None
   }
 }
 
@@ -126,8 +141,10 @@ fn ImageSpan::split_pair(
     return
   }
   fn add(p : Vec) {
-    a.event(p, left)
-    b.event(p, right)
+    if a.address(p) is Some(t) && b.address(p) is Some(k) {
+      left.push(t)
+      right.push(k)
+    }
   }
   // Ends of a partial overlap must survive even if its implicit
   // equation vanishes identically along both curves.
@@ -140,6 +157,16 @@ fn ImageSpan::split_pair(
     }
   } else if a.straight || a.c is Arc(_, _, _, _) {
     for t in b.intersections(a) {
+      add(b.c.at(t))
+    }
+  } else if b.c is Bezier(_, _, _, _) {
+    // The implicit cubic also isolates tangencies at a stationary
+    // endpoint, where overlapping boxes need not separate.
+    for t in a.c.pierce(Extrusion(b.c, v(0, 0, 1))) {
+      add(a.c.at(t))
+    }
+  } else if a.c is Bezier(_, _, _, _) {
+    for t in b.c.pierce(Extrusion(a.c, v(0, 0, 1))) {
       add(b.c.at(t))
     }
   } else {

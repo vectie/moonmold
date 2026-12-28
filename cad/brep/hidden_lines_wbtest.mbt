@@ -231,3 +231,80 @@ test "a sliced ring clips the two tangent branches at the cut plane" {
   let limit = 0.7 * 0.6 / (0.8 * (4.0 - 0.7 * 0.7).sqrt())
   close(sweep, 4 * (@math.PI - @math.acos(limit)))
 }
+
+///|
+test "a weighted parabolic fold follows the surface across knots" {
+  // S=(x,y,2+(x-y²)²) with independent rational changes of speed.
+  // The apparent contour for a view along X is x=y², z=2.
+  let s = @nurbs.surface(
+    @nurbs.bezier(2),
+    @nurbs.bezier(4),
+    Array::makei(3, i => {
+      Array::makei(5, j => {
+        let x = i.to_double() / 2
+        let y = j.to_double() / 4
+        let z = 2.0 +
+          (if i == 2 { 1 } else { 0 }) -
+          2 * x * (j * (j - 1)).to_double() / 12 +
+          (if j == 4 { 1 } else { 0 })
+        {
+          point: v(x, y, z),
+          weight: @math.pow(2, i.to_double()) * @math.pow(0.7, j.to_double()),
+        }
+      })
+    }),
+  )
+  for
+    net in [
+      s,
+      s.refine(along_u=true, knot=0.32).refine(along_u=false, knot=0.51),
+    ] {
+    let curves = []
+    assert_true(spline_folds(net, v(1, 0, 0), (c, _) => curves.push(c)))
+    let mut width = 0.0
+    for c in curves {
+      width += (c.at(1).y - c.at(0).y).abs()
+      for i in 0..<=23 {
+        let p = c.at(i.to_double() / 23)
+        close(p.x, p.y * p.y)
+        close(p.z, 2)
+      }
+    }
+    close(width, 1)
+  }
+}
+
+///|
+test "a tangent ray can meet the same folded face again" {
+  // z=2+(x-1/4)²(x-5/8). The first fold at x=1/4 is hidden
+  // behind x=5/8 and the second at x=1/2 is visible from +X.
+  let s = @nurbs.surface(
+    @nurbs.bezier(3),
+    @nurbs.bezier(1),
+    [-0.0390625, 0.0859375, -0.1640625, 0.2109375].mapi((i, h) => {
+      [0.0, 1].map(y => { point: v(i.to_double() / 3, y, 2 + h), weight: 1, })
+    }),
+  )
+  let patch : Patch = {
+    surface: Spline(s),
+    positive: true,
+    loops: [spline_wire(s)],
+    sources: ["wave"],
+  }
+  let d = patch.domain()
+  let curves = []
+  assert_true(spline_folds(s, v(1, 0, 0), (c, _) => curves.push(c)))
+  let mut width = 0.0
+  for c in curves {
+    let p = c.at(0.5)
+    width += (c.at(0).y - c.at(1).y).abs()
+    assert_true((p.x - 0.25).abs() < EPS || (p.x - 0.5).abs() < EPS)
+    for dir in [1.0, -1] {
+      assert_eq(
+        d.spline_blocks(s, p, v(dir, 0, 0), true, true),
+        (dir > 0) == (p.x < 0.375),
+      )
+    }
+  }
+  close(width, 2)
+}

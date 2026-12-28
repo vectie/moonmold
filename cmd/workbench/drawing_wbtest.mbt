@@ -243,20 +243,31 @@ test "removing a stale tolerance only clears the absent measurement" {
 }
 
 ///|
-test "drawing visibility can be changed without losing a linked plan or applying an unresolved view" {
+test "a linked handle resolves every boundary view before switching to mesh and undoing" {
   let d = sizes_demo("linked-handle")
   revision(d, "action=drawings")
   guard d.book is Some(book) else { fail("Missing drawing") }
   let original = book.current.source
   assert_true(d.page(None).contains("Assembly views"))
   let args = "action=preview&number=MM-001&revision=A&detail=keep&section=0.5&nx=0&ny=1&nz=0&visibility="
-  let refused = try {
-    revision(d, args + "boundary")
-    false
-  } catch {
-    _ => true
+  revision(d, args + "boundary")
+  guard book.draft is Some(next) &&
+    next.report
+    is Some(
+      {
+        "visibility": {
+          "policy": "boundary",
+          "sampled_views": 0,
+          "views": Array(views),
+          ..
+        },
+        ..
+      },
+    ) else {
+    fail("Missing boundary-only handle projection")
   }
-  assert_true(refused && book.draft is None)
+  assert_eq(views.length(), 10)
+  assert_eq(book.current.source, original)
   revision(d, args + "mesh")
   assert_true(
     book.view().source

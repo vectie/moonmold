@@ -1,0 +1,300 @@
+///|
+// A line on a supporting plane of the control hull may touch a whole
+// trim instead of piercing the patch. Positive basis functions on each
+// open knot cell (and knot line) confine those contacts to the rim.
+fn Curve::rim_hits(c : Curve, s : @nurbs.Surface) -> Array[Double]? raise {
+  guard c is Line(p, q) else { return None }
+  let delta = q.sub(p)
+  fn stations(b : @nurbs.Basis) {
+    let cuts = b.breaks()
+    let out = []
+    for i in 1..<cuts.length() {
+      out.push((cuts[i - 1] + cuts[i]) / 2)
+      if i + 1 < cuts.length() {
+        out.push(cuts[i])
+      }
+    }
+    out
+  }
+  for axis in [v(1, 0, 0), v(0, 1, 0), v(0, 0, 1)] {
+    if axis.dot(delta).abs() > 1.0e-10 {
+      continue
+    }
+    let mut low = 1.0e40
+    let mut high = -1.0e40
+    for row in s.net {
+      for pole in row {
+        let h = pole.point.sub(p).dot(axis)
+        low = low.min(h)
+        high = high.max(h)
+      }
+    }
+    if low > EPS || high < -EPS {
+      return Some([])
+    }
+    if low.abs().min(high.abs()) > 1.0e-10 {
+      continue
+    }
+    let vs = stations(s.v)
+    if stations(s.u).any(u => {
+        vs.any(t => s.area_sample(u, t).0.sub(p).dot(axis).abs() < EPS)
+      }) {
+      continue
+    }
+    let hits = []
+    let normal = axis.cross(delta).unit()
+    for edge in spline_wire(s) {
+      let stops = edge.extrema(delta.unit()) +
+        edge.pierce(Plane(p, normal)) +
+        edge.pierce(Plane(p, axis))
+      for t in stops {
+        if c.parameter(edge.at(t)) is Some(k) {
+          hits.push(k)
+        }
+      }
+    }
+    return Some(hits)
+  }
+  None
+}
+
+///|
+fn Curve::view_hits(c : Curve, s : Surface) -> Array[Double] raise {
+  if s is Spline(net) && c.rim_hits(net) is Some(ts) {
+    return ts
+  }
+  c.pierce(s)
+}
+
+///|
+fn Net::range(a : Net) -> Array[Double] {
+  let mut low = 1.0e40
+  let mut high = -1.0e40
+  for row in a.0 {
+    for x in row {
+      low = low.min(x)
+      high = high.max(x)
+    }
+  }
+  [low, high]
+}
+
+///|
+// If A = 0 at both ends of a chart chord, its slope k = du/dv
+// lies between the extrema of -Av/Au. Bound the second derivative
+// of the other coordinate along every such chord. B has zero value
+// and derivative at a contour point, so a strict curvature sign
+// excludes any further zero along the chord.
+fn Net::single_fold(a : Net, b : Net) -> Bool {
+  let u = a.du().range()
+  if u[0] * u[1] <= 0 {
+    return false
+  }
+  let mut lo = 1.0e40
+  let mut hi = -1.0e40
+  for v0 in a.transpose().du().range() {
+    for x in u {
+      lo = lo.min(-v0 / x)
+      hi = hi.max(-v0 / x)
+    }
+  }
+  let bu = b.du()
+  let uu = if bu.0.length() == 1 { [0.0] } else { bu.du().range() }
+  let bv = b.transpose().du()
+  let vv = if bv.0.length() == 1 { [0.0] } else { bv.du().range() }
+  let uv = bu.transpose().du().range()
+  let mut low = 1.0e40
+  let mut high = -1.0e40
+  for x in uu {
+    for y in uv {
+      let ks = [lo, hi]
+      if x != 0 {
+        ks.push((-y / x).clamp(min=lo, max=hi))
+      }
+      for k in ks {
+        let value = k * (x * k + 2 * y)
+        low = low.min(value)
+        high = high.max(value)
+      }
+    }
+  }
+  low + vv[0] > 0 || high + vv.last().unwrap() < 0
+}
+
+///|
+fn isolated_fold(s : @nurbs.Surface, p : Vec, n : Vec, eye : Vec) -> Bool {
+  if s.net.length() != s.u.degree + 1 || s.net[0].length() != s.v.degree + 1 {
+    return false
+  }
+  fn component(d : Vec) -> Net {
+    Net(s.net.map(row => row.map(q => q.point.sub(p).dot(d) * q.weight)))
+  }
+  let a = component(eye.cross(n))
+  let b = component(n)
+  a.single_fold(b) || a.transpose().single_fold(b.transpose())
+}
+
+///|
+// A drawing ray needs only one forward witness. Clip the surface
+// directly against the ray in the image plane, without subdividing
+// the empty interval between the source and a remote patch.
+fn Domain::spline_blocks(
+  d : Domain,
+  net : @nurbs.Surface,
+  p : Vec,
+  eye : Vec,
+  source : Bool,
+  complete : Bool,
+) -> Bool raise {
+  let x = perpendicular(eye)
+  let y = eye.cross(x)
+  let mut remaining = 16384
+  let origin = if source {
+    let (u, t) = pullback(net, p)
+    let f = net.at(u, t)
+    if near(f.point, p) {
+      Some((u, t, f.normal()))
+    } else {
+      None
+    }
+  } else {
+    None
+  }
+  // Opposite rims can coincide in projection over an entire interval.
+  // A forward point on either trim is already a visibility witness.
+  if origin is Some((i, j, _)) && i.min(1 - i).min(j).min(1 - j) < 1.0e-10 {
+    for wire in d.patch.loops {
+      for edge in wire {
+        for axis in [x, y] {
+          for t in edge.pierce(Plane(p, axis)) {
+            let delta = edge.at(t).sub(p)
+            if delta.dot(eye) > EPS && delta.cross(eye).length() < 1.0e-10 {
+              return true
+            }
+          }
+        }
+      }
+    }
+  }
+  let mut excluded = None
+  if origin is Some((i, j, n)) && n.dot(eye).abs() < 1.0e-11 {
+    let (l, r) = trim_cell(net.u.breaks(), i)
+    let (b, t) = trim_cell(net.v.breaks(), j)
+    let mut step = 1.0
+    for _ in 0..<16 {
+      let a0 = l.max(i - step * (r - l))
+      let a1 = r.min(i + step * (r - l))
+      let b0 = b.max(j - step * (t - b))
+      let b1 = t.min(j + step * (t - b))
+      if isolated_fold(net.trim(a0, a1, b0, b1), p, n, eye) {
+        excluded = Some((a0, a1, b0, b1))
+        break
+      }
+      step *= 0.5
+    }
+  }
+  fn accepts(q : Vec) -> Bool {
+    complete || d.contains(q) || d.border(q)
+  }
+  fn visit(
+    s : @nurbs.Surface,
+    u : Double,
+    v0 : Double,
+    w : Double,
+    depth : Int32,
+  ) -> Bool raise {
+    if excluded is Some((a0, a1, b0, b1)) &&
+      u >= a0 &&
+      u + w <= a1 &&
+      v0 >= b0 &&
+      v0 + w <= b1 {
+      return false
+    }
+    remaining -= 1
+    guard remaining > 0 else { fail("Unresolved projected spline contact") }
+    if s.net.all(row => row.all(q => q.point.sub(p).dot(eye) <= EPS)) {
+      return false
+    }
+    fn misses(axis : Vec) {
+      s.net.all(row => row.all(q => q.point.sub(p).dot(axis) > 2.0e-14)) ||
+      s.net.all(row => row.all(q => q.point.sub(p).dot(axis) < -2.0e-14))
+    }
+    if misses(x) || misses(y) {
+      return false
+    }
+    let f = s.at(0.5, 0.5)
+    for tangent in [f.du, f.dv] {
+      let a = eye.cross(tangent)
+      if a.length() > 1.0e-15 && misses(a.unit()) {
+        return false
+      }
+    }
+    if origin is Some((i, j, n)) &&
+      i >= u - 1.0e-12 &&
+      i <= u + w + 1.0e-12 &&
+      j >= v0 - 1.0e-12 &&
+      j <= v0 + w + 1.0e-12 {
+      if n.dot(eye).abs() < 1.0e-11 && isolated_fold(s, p, n, eye) {
+        return false
+      }
+      if single_hit(s, Line(p, p.add(eye))) {
+        return false
+      }
+    }
+    // A shared rim can lie just outside the Newton step after
+    // rounding. Resolve it geometrically once the entire remaining
+    // control hull fits within a small fraction of model tolerance.
+    if depth >= 12 &&
+      s.net.all(row => row.all(q => q.point.sub(f.point).length() < EPS / 32)) {
+      return f.point.sub(p).dot(eye) > EPS &&
+        f.point.sub(p).cross(eye).length() < EPS / 16 &&
+        accepts(f.point)
+    }
+    let mut a = 0.5
+    let mut b = 0.5
+    for _ in 0..<12 {
+      let g = s.at(a, b)
+      let h = g.du.cross(g.dv).dot(eye)
+      if h.abs() < 1.0e-13 * g.du.length() * g.dv.length() || h == 0 {
+        break
+      }
+      let delta = p.sub(g.point)
+      let da = delta.cross(g.dv).dot(eye) / h
+      let db = g.du.cross(delta).dot(eye) / h
+      if delta.cross(eye).length() < 1.0e-10 &&
+        da.abs() * g.du.length() + db.abs() * g.dv.length() < 1.0e-9 {
+        if delta.dot(eye) < -EPS && accepts(g.point) {
+          return true
+        }
+        if single_hit(s, Line(p, p.add(eye))) {
+          return false
+        }
+        break
+      }
+      a += da
+      b += db
+      if a < 0 || a > 1 || b < 0 || b > 1 {
+        break
+      }
+    }
+    guard depth < 36 else { fail("Unresolved spline sightline") }
+    let half = w / 2
+    let (left, right) = split_hit_box(s)
+    for i, column in [left, right] {
+      let (low, high) = split_hit_box(column.transpose())
+      for j, row in [low, high] {
+        if visit(
+            row.transpose(),
+            u + i.to_double() * half,
+            v0 + j.to_double() * half,
+            half,
+            depth + 1,
+          ) {
+          return true
+        }
+      }
+    }
+    false
+  }
+  visit(net, 0, 0, 1, 0)
+}

@@ -82,12 +82,7 @@ fn RingView::trace(
     angles.push(b)
   }
   fit(start, end, 0)
-  add(Trace(poles), t => {
-    let n = angles.length() - 1
-    let u = t * n.to_double()
-    let i = u.floor().to_int().min(n - 1)
-    r.jet(angles[i] + (angles[i + 1] - angles[i]) * (u - i.to_double())).0
-  })
+  add(Trace(poles), t => r.jet(trace_station(angles, t)).0)
 }
 
 ///|

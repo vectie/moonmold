@@ -256,7 +256,10 @@ fn Domain::contours(
         2 => {
           guard (complete_tensor(s, d.patch) && tensor_contours(s, eye, out)) ||
             uniform_view(s, eye, 6) != 2 else {
-            fail("Unresolved spline silhouette")
+            guard complete_tensor(s, d.patch) else {
+              fail("Unresolved trimmed spline silhouette")
+            }
+            return spline_folds(s, eye, fit)
           }
         }
         _ => ()

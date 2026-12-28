@@ -71,6 +71,11 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    [inclined ring](fixtures/kernel/ring.drawings.json), the rail
    reappears for 2 mm in the plan on sheet 3.
 
+10. [Follow a fold on a weighted surface](fixtures/kernel/fold.drawings.json).
+    Compare the far edges of the isometric view with the front view.
+    The [visibility record](docs/project/FREEFORM_TO_DELIVERY.md#visibility-on-folded-spline-faces)
+    explains how to check which portion of the roof hides the other.
+
 Start on a specific model or compile a fresh output directory directly.
 
 ```sh

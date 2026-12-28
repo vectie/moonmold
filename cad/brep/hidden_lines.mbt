@@ -29,6 +29,7 @@ priv struct ViewSupport {
   domain : Domain
   far : Double
   single : Bool
+  spline : (@nurbs.Surface, Bool)?
 }
 
 ///|
@@ -50,7 +51,8 @@ fn ViewSupport::blocks(
     return s.domain.ring_blocks(f, major, p, eye)
   }
   if s.owner == path.body {
-    if path.face == Some(s.face) && !(support is Torus(_, _, _)) {
+    if path.face == Some(s.face) &&
+      !(support is Torus(_, _, _) || support is Spline(_)) {
       return false
     }
     if s.single &&
@@ -60,7 +62,23 @@ fn ViewSupport::blocks(
     }
   }
   let ray = Curve::Line(p, p.add(eye.scale(depth + 1.0)))
-  for t in ray.pierce(support) {
+  let ts = if s.spline is Some((net, complete)) {
+    guard ray.rim_hits(net) is Some(contacts) else {
+      let own = s.owner == path.body &&
+        (
+          path.face == Some(s.face) ||
+          (
+            path.edge is Some(e) &&
+            bodies[s.owner].edges[e].faces.contains(s.face)
+          )
+        )
+      return s.domain.spline_blocks(net, p, eye, own, complete)
+    }
+    contacts
+  } else {
+    ray.pierce(support)
+  }
+  for t in ts {
     if t * (depth + 1.0) <= EPS {
       continue
     }
@@ -136,9 +154,11 @@ pub fn visibility(
         return
       }
       let cuts = [0.0, 1.0]
-      for span in spans {
-        cuts.push(span.start)
-        cuts.push(span.end)
+      for k in 1..<spans.length() {
+        if !spans[k - 1].continues(spans[k]) {
+          cuts.push(spans[k - 1].end)
+          cuts.push(spans[k].start)
+        }
       }
       paths.push({ body: owner, curve: c, edge, face, sample, spans, cuts, })
     }
@@ -155,7 +175,12 @@ pub fn visibility(
             contours.is_empty() &&
             view_sign(net, eye) != 2
           )
-        surfaces.push({ owner, face: i, domain: d, far, single, })
+        let spline = if f.surface is Spline(net) {
+          Some((net, complete_tensor(net, d.patch)))
+        } else {
+          None
+        }
+        surfaces.push({ owner, face: i, domain: d, far, single, spline, })
       }
       for c in contours {
         if !paths.any(p => {
@@ -193,13 +218,16 @@ pub fn visibility(
           if j == i && m >= k {
             continue
           }
+          if j == i && m + 1 == k && w.continues(u) {
+            continue
+          }
           u.split_pair(w, a.cuts, b.cuts)
         }
       }
     }
     for s in surfaces {
       if s.owner != a.body {
-        a.cuts.append(a.curve.pierce(s.domain.patch.surface))
+        a.cuts.append(a.curve.view_hits(s.domain.patch.surface))
       }
     }
   }
@@ -224,7 +252,8 @@ pub fn visibility(
       })
     }
     for t in path.cuts {
-      if t - last <= 1.0e-12 {
+      if t - last <= 1.0e-12 ||
+        (t < 1 && near(path.curve.at(last), path.curve.at(t))) {
         continue
       }
       let p = (path.sample)((last + t) / 2)

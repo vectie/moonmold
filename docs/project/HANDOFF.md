@@ -2,6 +2,16 @@
 
 ## Native runtime
 
+- [Folded spline visibility](FREEFORM_TO_DELIVERY.md#visibility-on-folded-spline-faces)
+  must test other parts of the source face. A tangent ray starts
+  at a known root and can meet a second sheet of that face. Keep
+  exact evaluation stations alongside the equal-time fitted cubics.
+  A whole rim where the projected Jacobian vanishes can also have
+  a branch leaving it. Factor out that rim and preserve internal
+  knot contours once. Directional splitting changed near-grazing
+  intervals on the right view of the linked grip. Compare the
+  recorded spans as well as projection counts before switching.
+
 - On an [inclined ring](FREEFORM_TO_DELIVERY.md#visibility-through-an-inclined-ring)
   classify from the analytic tangent point and factor the known double
   root out of the ray equation on every matching torus chart. Sending

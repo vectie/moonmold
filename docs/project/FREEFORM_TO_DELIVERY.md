@@ -371,7 +371,7 @@ stated geometry and operation.
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table) in one revision. | Numeric overrides are editable. Add rows, new links and suppression changes in the source document. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
-| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries) and [tilt a ring](#visibility-through-an-inclined-ring). | Resolve general folded spline silhouettes. Full geometric tolerancing remains open. |
+| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring) and [follow a fold on a weighted surface](#visibility-on-folded-spline-faces). | Resolve non-isoparametric folds across partial trims and singular branches. Check near-coincident silhouettes independently. Full geometric tolerancing remains open. |
 
 ## Priorities after the v37 pass
 
@@ -5184,6 +5184,8 @@ choice. Earlier formats retain the sampled path and report schema.
    bound the projected derivative directions. Subdivide wide cones.
    For a fold along a constant parameter on a complete tensor, require
    opposite one-sided signs before using the rational isocurve.
+   For other folds isolate the [projected Jacobian](#visibility-on-folded-spline-faces)
+   on each knot rectangle.
 2. **Split in parameter space.** Use [monotone image spans](../../cad/brep/view_events.mbt)
    to handle a projection that doubles back. Invert the conjugate
    radii for a projected ellipse and solve the circle equation. Intersect
@@ -5221,7 +5223,7 @@ Each matched the analytic chord or the empty interval within 10⁻⁸ mm.
 These numbers test the recorded intervals. A short interval may be
 too small to distinguish at the printed scale.
 
-| Packaged v5 drawing | Boundary views | Display views |
+| Initial v5 baseline before spline tracing | Boundary views | Display views |
 | --- | ---: | ---: |
 | Plate and rail | 10 | 0 |
 | Bracket and two rails | 13 | 0 |
@@ -5229,8 +5231,8 @@ too small to distinguish at the printed scale.
 | Linked handle at 100 mm | 3 | 7 |
 | Linked handle at 95 mm | 3 | 7 |
 
-The crown front view uses a rational contour. Its isometric view still
-needs the mesh. On the linked handle, the three plate views resolve
+The crown front view used a rational contour. Its isometric view
+needed the mesh. On the linked handle, the three plate views resolved
 directly. Switching to strict mode refused the unresolved assembly
 and the applied ZIP stayed byte-identical. All five PDFs passed qpdf,
 28 SVGs parsed and ezdxf reported no errors on 28 DXFs.
@@ -5276,6 +5278,83 @@ hidden intervals extend from there to X = ±5 mm.
 
 The supported surface is a ring torus with R &gt; r. Spindle and horn
 tori stay outside the supported revolution profiles.
+
+### Visibility on folded spline faces
+
+The [raised crown](../../fixtures/kernel/fold.drawings.json) keeps the
+10 × 8 mm footprint and 0.6 middle weights of the [earlier crown](../../fixtures/kernel/oblique.drawings.json).
+Only the middle pole rises from 11 to 17 mm. The first sheet shows
+where the far rim disappears behind the roof. The report records
+both visible and hidden parts of the apparent contours. The
+[workbench guide](NATIVE_WORKBENCH.md#inspect-hidden-lines) describes
+how to compare them.
+
+1. **Locate the folds.** On each rational Bézier rectangle transform
+   the poles to homogeneous image coordinates H = (X, Y, W). The
+   [projected area](../../cad/brep/spline_view.mbt) has the sign of
+   det(H, Hᵤ, Hᵥ) because W is positive. Form the determinant by
+   Bernstein products. A uniform sign excludes a fold in the interior.
+   Keep a contour on a shared knot or subdivision line once. Factor
+   out known rim zeros before isolating the remaining branches.
+2. **Trace each regular branch.** Subdivide until one derivative has
+   a strict sign and the transverse derivative is bounded relative
+   to it. Split at boundary roots. Solve the monotone coordinate
+   by bisection in Bernstein form. For each accepted cubic, compare
+   five interior points with the original branch within 2 × 10⁻⁹ mm.
+   This is a sample check. Keep the original parameters for visibility
+   rays and use the fitted curve for projected crossings and strokes.
+   The engineering surface and its trims are unchanged.
+3. **Check the same face.** A ray starting on a silhouette may meet
+   the surface again. [Clip its projected coordinates](../../cad/brep/view_rays.mbt)
+   against control hulls. At the source use bounds on the slope
+   of a possible chart chord and on its normal curvature to exclude
+   a second hit locally. Continue searching the rest of the patch.
+   A positive result needs a forward point in the retained region.
+   For a supporting plane shared with a trim, include the rim contacts.
+   Refuse unresolved subdivision in strict mode.
+4. **Check against separate constructions.** The [kernel cases](../../cad/brep/hidden_lines_wbtest.mbt)
+   change the weights and insert two knots on z = 2 + (x − y²)².
+   Along X the contour must still cover x = y², z = 2. A second
+   surface z = 2 + (x − ¼)²(x − ⅝) has folds at ¼ and ½. Reversing
+   the eye swaps their visibility. On the raised crown the isometric
+   eye at the X = 0 rim gives 6v(1 − v) = 1. Both endpoints in the
+   [packaged report](../../scripts/verify_native.mbtx) agree with
+   Y = 4(1 ± 1/√3) mm within 10⁻⁸ mm.
+
+| Native v5 plan, boundary only | Boundary views | Display views | Sheets |
+| --- | ---: | ---: | ---: |
+| Original crown with v5 policy | 4 | 0 | 2 |
+| Raised crown | 4 | 0 | 2 |
+| Linked handle, 100 mm plate | 10 | 0 | 4 |
+| Linked handle, 95 mm plate | 10 | 0 | 4 |
+
+The 13 pole heights 8, 11–18, 22, 24, 30 and 44 mm each produced
+four boundary views. The isometric view first showed an interior
+contour at 13 mm in this sweep. [Run the height check](../../scripts/verify_fold.mbtx)
+with the [native verification commands](NATIVE_WORKBENCH.md#build-and-verify).
+It inverts X to recover the roof height without calling the modelling
+kernel. At nine interior stations per reported trace interval, compare
+height and directional slope, then sample 32,768 forward positions
+from the roof until the ray leaves the footprint. Across 810 stations
+the maximum height error was 2.05 × 10⁻⁹ mm rounded up. The maximum
+slope error was below 1.11 × 10⁻⁹. All sampled visibility flags agreed.
+This test does not bound the error between stations or detect a
+branch missing from both the report and the selected endpoint checks.
+
+The 95 and 100 mm handle drawings
+took about 15 seconds each on the test machine. Their automatic and
+strict runs produced identical view records and paper files. The
+raised crown downloaded from the native workbench replayed byte for
+byte. All four PDFs passed qpdf. The 12 SVGs parsed and ezdxf found
+no errors on 12 DXFs.
+
+The count measures projection coverage. It does not certify every
+visibility transition. Changes to subdivision altered short intervals
+near grazing contact in the handle's right view. Keep the equal
+subdivisions in both directions pending independent checks there.
+General folded partial faces and unresolved singularities can still
+require a whole-view display fallback in automatic mode. Sections
+remain sampled. All these drawings are for review.
 
 ### First contact inside a hollow handle
 

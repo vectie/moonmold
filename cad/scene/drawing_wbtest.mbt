@@ -336,7 +336,7 @@ test "boundary visibility records the actual aperture and does not consume a dis
 }
 
 ///|
-test "a folded rational crown has a true front contour and discloses unresolved views" {
+test "raising the weighted crown adds oblique folds while keeping the exact front curve" {
   let raw = @json.parse(
     @fs.read_file_to_string("fixtures/kernel/oblique.drawings.json"),
   )
@@ -349,10 +349,10 @@ test "a folded rational crown has a true front contour and discloses unresolved 
     is Some({ "visibility": { "views": Array(views), .. }, .. }) else {
     fail("No report")
   }
-  assert_true(
-    views[0]
-    is { "method": "display", "reason": "Unresolved spline silhouette", .. },
-  )
+  guard views[0] is { "method": "boundary", "intervals": Array(initial), .. } else {
+    fail("Shallow crown needs no interior contour")
+  }
+  assert_false(initial.any(s => s is { "face": _, .. }))
   guard views[2]
     is { "view": "front", "method": "boundary", "intervals": Array(spans), .. } else {
     fail("Missing front view")
@@ -360,9 +360,104 @@ test "a folded rational crown has a true front contour and discloses unresolved 
   assert_true(
     spans.any(s => s is { "hidden": false, "contour": ["Rational", ..], .. }),
   )
-  plan["visibility"] = "boundary"
-  let strict = Some(drawing_review(raw)) catch { _ => None }
-  assert_true(strict is None)
+  let folded = drawing_review(
+    @json.parse(@fs.read_file_to_string("fixtures/kernel/fold.drawings.json")),
+  )
+  guard folded.report
+    is Some(
+      {
+        "visibility": {
+          "sampled_views": 0,
+          "views": [{ "method": "boundary", "intervals": Array(rows), .. }, ..],
+          ..
+        },
+        ..
+      },
+    ) else {
+    fail("Missing folded view")
+  }
+  for hidden in [false, true] {
+    assert_true(
+      rows.any(row => {
+        row is { "contour": ["Trace", _], "hidden": value, .. } &&
+        value == Json(hidden)
+      }),
+    )
+  }
+  // Independently invert x=(6u+4u²)/W. A forward ray blocks the
+  // point if it passes under the roof before leaving the XY rectangle.
+  fn roof(x : Double, y : Double) -> Double {
+    let k = 6.0 + 0.8 * x
+    let u = 2.0 * x / (k + (k * k + 4 * x * (4 - 0.8 * x)).sqrt())
+    let v0 = y / 8
+    let w = 1.0 - 0.8 * u * (1 - u)
+    2 + 36 * u * (1 - u) * v0 * (1 - v0) / w
+  }
+  for row in rows {
+    if row
+      is {
+        "contour": c,
+        "hidden": hidden,
+        "start": Number(a, ..),
+        "end": Number(b, ..),
+        ..
+      } {
+      let curve : @brep.Curve = @json.from_json(c)
+      let p = curve.at((a + b) / 2)
+      assert_true((p.z - roof(p.x, p.y)).abs() < 1.0e-8)
+      let h = 0.00001
+      let slope = (roof(p.x + h, p.y - h) - roof(p.x - h, p.y + h)) / (2 * h)
+      assert_true((slope - 1).abs() < 1.0e-7)
+      let mut tallest = 0.0
+      for i in 1..<=2048 {
+        let t = p.y.min(10 - p.x) * i.to_double() / 2048
+        tallest = tallest.max(roof(p.x + t, p.y - t) - p.z - t)
+      }
+      assert_eq(hidden, Json(tallest > 1.0e-8))
+    }
+  }
+  // At x=0 the eye is tangent where 6v(1-v)=1.
+  for sign in [-1.0, 1] {
+    let expected = 4.0 * (1 + sign / 3.0.sqrt())
+    assert_true(
+      rows.any(row => {
+        row
+        is {
+          "face": _,
+          "from_mm": { "x": Number(x, ..), "y": Number(y, ..), .. },
+          ..
+        } &&
+        x.abs() < 1.0e-8 &&
+        (y - expected).abs() < 1.0e-8
+      }),
+    )
+  }
+}
+
+///|
+test "unresolved visibility falls back for the entire view and strict mode refuses" {
+  let proof = drawing_review(
+    @json.parse(@fs.read_file_to_string("fixtures/kernel/fold.drawings.json")),
+  )
+  let meshes = proof.bodies.map(body => body.display())
+  let job : DrawingProjection = { mode: "auto", views: [], sampled: 0, }
+  let strict : DrawingProjection = { mode: "boundary", views: [], sampled: 0, }
+  fn degenerate(q : Vec) {
+    v(q.x, q.y, 0)
+  }
+  ignore(job.lines("bad", proof.objects, proof.bodies, meshes, degenerate))
+  assert_eq(job.sampled, 1)
+  assert_true(
+    job.views[0]
+    is { "method": "display", "reason": "Invalid view direction", .. },
+  )
+  let refused = try {
+    ignore(strict.lines("bad", proof.objects, proof.bodies, meshes, degenerate))
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(refused && strict.views.is_empty())
 }
 
 ///|

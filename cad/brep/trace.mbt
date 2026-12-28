@@ -109,11 +109,32 @@ fn Pair::approximate(pair : Pair, point : (Double) -> Vec) -> Curve raise {
 }
 
 ///|
+fn trace_station(stations : Array[Double], t : Double) -> Double {
+  let n = stations.length() - 1
+  let u = t * n.to_double()
+  let i = u.floor().to_int().min(n - 1)
+  stations[i] + (stations[i + 1] - stations[i]) * (u - i.to_double())
+}
+
+///|
 fn fit_shared_curve(
   first : Surface,
   second : Surface,
   point : (Double) -> Vec raise,
 ) -> Curve raise {
+  fit_space_trace(point, r => first.on(r) && second.on(r), [])
+}
+
+///|
+// The curve parameter assigns equal time to each accepted cubic.
+// Keep the original stations for consumers which also evaluate the
+// exact branch between those knots.
+fn fit_space_trace(
+  point : (Double) -> Vec raise,
+  accepts : (Vec) -> Bool,
+  stations : Array[Double],
+) -> Curve raise {
+  stations.push(0)
   let poles = [point(0)]
   fn visit(
     a : Double,
@@ -130,10 +151,9 @@ fn fit_shared_curve(
     let c = Curve::Bezier(x, p, q, y)
     if [0.125, 0.25, 0.5, 0.75, 0.875].all(t => {
         let r = c.at(t)
-        r.sub(point(a + (b - a) * t)).length() < EPS * 0.02 &&
-        first.on(r) &&
-        second.on(r)
+        r.sub(point(a + (b - a) * t)).length() < EPS * 0.02 && accepts(r)
       }) {
+      stations.push(b)
       poles.append([p, q, y])
       return
     }

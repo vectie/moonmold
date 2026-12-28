@@ -1031,4 +1031,50 @@ async fn main {
     )
   }
   println("inclined ring visibility passed")
+  let fold = dir + "/fold"
+  run("moonmold-native-cad", [
+    "drawings", "fixtures/kernel/fold.drawings.json", fold,
+  ])
+  guard @json.parse(@fs.read_text(fold + "/drawings.json"))
+    is {
+      "construction_release": false,
+      "visibility": {
+        "policy": "boundary",
+        "sampled_views": 0,
+        "views": [
+          { "view": "assembly", "intervals": Array(paths), .. },
+          _,
+          _,
+          _,
+        ],
+        ..
+      },
+      ..
+    } &&
+    paths.any(row => row is { "hidden": true, "contour": ["Trace", _], .. }) else {
+    fail("Expected a self-occluded crown")
+  }
+  // At x=0 the two points of tangency solve 6v(1-v)=1.
+  for sign in [-1.0, 1] {
+    let y = 4.0 * (1 + sign / 3.0.sqrt())
+    guard paths.any(row => {
+      row
+      is {
+        "contour": ["Trace", _],
+        "from_mm": {
+          "x": Number(x, ..),
+          "y": Number(w, ..),
+          "z": Number(z, ..),
+          ..
+        },
+        ..
+      } &&
+      x.abs() < 1.0e-8 &&
+      (y - w).abs() < 1.0e-8 &&
+      (z - 2).abs() < 1.0e-8
+    }) else {
+      fail("Missing crown tangency")
+    }
+  }
+  println("weighted fold visibility passed")
 }

@@ -504,6 +504,21 @@ Compare the dashed portions with the front view, where the ring sits
 above the rail. The [calculation record](FREEFORM_TO_DELIVERY.md#visibility-through-an-inclined-ring)
 explains the fitted face contours in the downloaded report.
 
+Open the [raised crown](../../fixtures/kernel/fold.drawings.json)
+to see a fold whose position changes across a weighted surface.
+Compare the far edges of the isometric view on sheet 1 with the
+front view on sheet 2. In the download, open `drawings.json` and
+inspect the first entry under `visibility.views`. Each face interval
+has a contour, start, end and hidden flag. A `Trace` follows a fitted
+branch. The [calculation record](FREEFORM_TO_DELIVERY.md#visibility-on-folded-spline-faces)
+gives independent checks and the remaining limits.
+
+To inspect a hollow part, open the [linked handle](../../fixtures/kernel/linked-handle.configurations.json)
+and create a drawing. Examine the right view on the assembly sheet.
+Switch to **Boundary only** and preview the drawing. Both the 100 mm
+plate and the 95 mm revision resolved all ten views in the tested
+plans. Allow about 15 seconds per rebuild on the test machine.
+
 ```sh
 moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/boundary.drawings.json
 ```
@@ -581,8 +596,13 @@ moon test --target native --release --strip
 run=$(mktemp -d /Users/kq/moonsuite/moonmold.XXXXXX)
 moon run scripts/package_native_scene.mbtx "$run/package"
 moon run scripts/verify_native.mbtx "$run/package/bin" "$run/checks"
+moon run scripts/verify_fold.mbtx "$run/package/bin" "$run/folds"
 "$run/package/bin/moonmold" serve 8080
 ```
+
+The [fold check](../../scripts/verify_fold.mbtx) rebuilds a drawing
+at 13 pole heights. It compares reported cubic contours with a separate
+height calculation and tests occlusion along the eye direction.
 
 The package includes the three executables and their digests. The verifier
 checks the checkout, compiles both building fixtures, the Gordon crown,
