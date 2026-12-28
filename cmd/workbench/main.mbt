@@ -63,6 +63,25 @@ async fn serve(d : Desk, port : String) -> Unit {
     }
     match (req.meth, req.path) {
       (Get, "/") => send(200, html, @utf8.encode(d.page(None)))
+      (Get, path) if path == "/pair.json" ||
+        path == "/a.sheet.json" ||
+        path == "/b.sheet.json" => {
+        guard d.study is Some(s) else {
+          send(404, "text/plain", b"No open sheet pair")
+          return
+        }
+        let value = if path == "/pair.json" {
+          Json(s.source)
+        } else {
+          guard s.source.selected(s.division, path == "/b.sheet.json")
+            is Some(chosen) else {
+            send(404, "text/plain", b"Choose a sheet piece")
+            return
+          }
+          Json(chosen)
+        }
+        send(200, "application/json", @utf8.encode(value.stringify(indent=2)))
+      }
       (Get, "/model.step") =>
         send(
           200,

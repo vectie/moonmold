@@ -131,6 +131,21 @@ pub fn sheet_intersection(
       boundary_points: contacts.filter(c => !c.interior).map(c => c.point),
     }
   }
+  guard section_chart(left, right) is Some(field) else {
+    fail("Sheets need a shared regular projection and distinct supports")
+  }
+  let touches = []
+  let curves = field.traces(touches~)
+  { curves, touches, boundary_points: [], }
+}
+
+///|
+// Both open-face trimming and contact inspection need the same
+// certified chart to classify a stationary four-way junction.
+fn section_chart(
+  left : @nurbs.Surface,
+  right : @nurbs.Surface,
+) -> SectionField? raise {
   let mut independent : SectionField? = None
   let sides : Array[@nurbs.Side] = [U0, U1, V0, V1]
   for side in sides {
@@ -167,17 +182,10 @@ pub fn sheet_intersection(
         injective_projection(left, axis) else {
         continue
       }
-      let touches = []
-      let curves = field.traces(touches~)
-      return { curves, touches, boundary_points: [], }
+      return Some(field)
     }
   }
-  guard independent is Some(field) else {
-    fail("Sheets need a shared regular projection and distinct supports")
-  }
-  let touches = []
-  let curves = field.traces(touches~)
-  { curves, touches, boundary_points: [], }
+  independent
 }
 
 ///|

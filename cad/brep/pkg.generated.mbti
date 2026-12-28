@@ -390,6 +390,7 @@ pub(all) enum Sheet {
   Network(Array[Double], Array[@nurbs.Curve], Array[Double], Array[@nurbs.Curve])
   Trim(Sheet, Double, Double, Double, Double)
   Bound(Sheet, Array[SheetLoop])
+  Divide(Sheet, Sheet, Bool, SheetPieceKey)
   Restore(Sheet, String)
   Untrim(Sheet)
   Extend(Sheet, Double)
@@ -404,6 +405,7 @@ pub(all) enum Sheet {
 pub fn Sheet::build(Self) -> @nurbs.Surface raise
 pub fn Sheet::charts(Self) -> Array[SheetChart] raise
 pub fn Sheet::check_trims(Self) -> Unit raise
+pub fn Sheet::divide(Self, Self) -> SheetDivision raise
 pub fn Sheet::face(Self) -> SheetFace raise
 pub fn Sheet::trim_joins(Self) -> Array[@nurbs.Continuity] raise
 
@@ -416,6 +418,13 @@ pub struct SheetChart {
   wires : Array[Array[Curve]]
   support : @nurbs.Surface
   area_mm2 : Double
+}
+
+#derive(@json.ToJson)
+pub struct SheetDivision {
+  seams : Array[SheetSeam]
+  first : Array[SheetPiece]
+  second : Array[SheetPiece]
 }
 
 #derive(@json.ToJson)
@@ -441,12 +450,36 @@ pub(all) struct SheetLoop {
   edges : Array[@nurbs.Curve]
 }
 
+#derive(@json.ToJson)
+pub struct SheetPiece {
+  key : SheetPieceKey
+  label_uv : @solid.Vec
+  loops : Array[SheetLoop]
+  area_mm2 : Double
+}
+
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub struct SheetPieceKey {
+  rim : Array[(String, Int32, Int32, Int32)]
+  path : Array[LoopPosition]
+  holes : Int32
+  count : Int32
+  side : Int32
+}
+
 pub struct SheetRegion {
   pick : RegionPick
   first : Array[Array[Curve]]
   second : Array[Array[Curve]]
   projected_area_mm2 : Double
   projected_centroid : @solid.Vec
+}
+
+#derive(@json.ToJson)
+pub struct SheetSeam {
+  edge : Curve
+  first : @nurbs.Curve
+  second : @nurbs.Curve
 }
 
 #derive(@json.ToJson)

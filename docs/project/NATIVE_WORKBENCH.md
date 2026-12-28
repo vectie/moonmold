@@ -114,6 +114,41 @@ downloads still address the accepted model. A review covers one
 Other unresolved references still reject the edit. Opening a STEP file
 recovers geometry without the original editable operator history.
 
+## Intersect open sheets
+
+Choose **Intersect sheets → Open example** or start the native
+workbench on a [sheet pair](../../fixtures/kernel/crossing.sheet-pair.json).
+You can also choose two sheet sources from a scene. The workbench
+uses the source of a pad, vertical thickening or skin, including its
+translation. Place the objects so that the section divides both sheets.
+
+```sh
+moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/crossing.sheet-pair.json
+```
+
+1. The orange line is the common section. Switch views to inspect its
+   shape. Select A1 and B2 using the numbered UV diagrams or area rows.
+   The example starts at about 141.353 and 240.633 mm² respectively.
+2. Under B, choose **Move sheet** and enter 0.5 for ΔX. Then under A,
+   choose **Move pole** and enter 0.4 for ΔZ at U2 V2. Expect areas of
+   approximately 131.718 and 242.578 mm². Undo and redo within the
+   sheet document. A failed division preserves the previous pair.
+3. **Save sheet pair** keeps both choices, including a reference
+   awaiting reselection. **Save open piece** embeds both inputs
+   and a single resolved key. A piece has area and no volume.
+   Use **Edit both sheet recipes** for other Sheet operations.
+4. Save your pair before **Back to scene** or **Thicken in a new scene**.
+   Either action leaves the sheet editor. A file opened directly
+   starts with the sample scene in the background. Thickening creates
+   an editable solid from one chosen side. A 0.25 mm normal thickness
+   at 0.001 mm fitting tolerance gives about 33.082 mm³ for the revised A1.
+   Use the original pair to keep working on both sides together.
+
+The diagrams sample the curves for drawing. Their areas come from
+the open faces. A branch ending inside the opposite chart cannot
+separate that sheet. The editor rejects this case. One active choice
+on each side is supported. See [the exchange contract](../NATIVE_SCENE.md#open-sheet-pairs).
+
 ## Build and verify
 
 From the repository root, choose a fresh directory under the suite root.
@@ -137,7 +172,9 @@ files to an independent cold rebuild from each saved scene, and reopens
 all three STEP files to verify counts and the analytic crown volume. The two original plans produce
 three and four objects respectively. The workbench tests check a hole edit,
 STEP reopening, rejection without mutation, undo and redo, translation,
-localized pages, projection changes and building placement.
+localized pages, projection changes and building placement. The verifier
+also integrates the four crossing regions independently and reads both
+selected sheet recipes back through the packaged CLI.
 
 ## Restoration order
 

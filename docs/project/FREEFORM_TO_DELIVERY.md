@@ -44,9 +44,52 @@ Its analytic volume is 4,800 × (10 + 24 × 25/64 + 12 × 15/64) =
 
 The [kernel tests](../../cad/nurbs/edit_wbtest.mbt) and
 [interaction tests](../../cmd/workbench/surface_wbtest.mbt) establish
-these cases. Open work includes arbitrary intersecting open sheets,
-repair beneath arbitrary nested features, drag gestures and native
-proposal review. Keep the larger release gates below open.
+these cases. The next phases cover intersecting open sheets. Keep
+the larger release gates open for unresolved cases.
+
+### Follow an intersection on two open sheets
+
+Start with the [crossing pair](../../fixtures/kernel/crossing.sheet-pair.json)
+and follow the [native walkthrough](NATIVE_WORKBENCH.md#intersect-open-sheets).
+Each input has its own coordinates and a finite active boundary.
+Both can change. Each output is a surface with area and no volume.
+
+1. **Trace once.** [Divide the active faces](../../cad/brep/open_divide.mbt)
+   using events from both rims. Retain the shared spatial edge.
+   Use the common chart when a regular projection exists, including
+   at an isolated saddle. Otherwise use the spatial section routines.
+   Check the lifted image of each directed parameter curve against
+   the section. The two parameter speeds can differ.
+2. **Walk each chart.** Insert the section twice in each UV graph
+   with opposite directions. Split the original boundaries at events.
+   Follow the left-hand cell around each vertex and assign holes to
+   enclosing regions. Verify loops and conserve physical surface area
+   separately on each input. A dangling branch cannot define both cuts.
+3. **Bind the choice.** Keep original rim intervals, nesting, incident
+   side, hole count and partition size. A region may move past the
+   previous pick. An unresolved key needs another choice. A numbered
+   button is meaningful only for the revision that rendered it.
+   [Test](../../cad/brep/open_divide_wbtest.mbt) moving branches,
+   rational speeds, a punctured face, a closed interior section,
+   a four-way junction, exchange of operands and loss of the split.
+4. **Revise and deliver.** The [scene contract](../NATIVE_SCENE.md#open-sheet-pairs)
+   saves both source recipes. Either selected piece can become a normal
+   skin. [Check STEP reopening](../../cad/scene/open_pair_wbtest.mbt)
+   on both, and [test undo, repair and reopening the pair](../../cmd/workbench/study_wbtest.mbt).
+
+**Independent measurement.** With y between −10 and 10, set
+f = 1 − y²/100. Sheet A has z = 2f and sheet B has x = 1 + 3.2f.
+Integrate each side of A with widths 10 ± (1 + 3.2f) and area factor
+√(1 + (0.04y)²). For B use widths 10 ± 2f and factor √(1 + (0.064y)²).
+The [package test](../../scripts/verify_native.mbtx) integrates all
+four strips independently, compares areas within 10⁻⁵ mm² and replays
+one choice from each chart through the sheet reader.
+
+**Still open.** Permit one-sided slits ending in a face, cross periodic
+seams between charts, and represent coincident patches and tangent
+intervals. A single unambiguous transverse partition on two regular
+charts does not establish those capabilities. The panel currently
+keeps one connected piece per side and projects outlines for display.
 
 ## Execution order
 
@@ -81,7 +124,7 @@ stated geometry and operation.
 
 | Passing case | Remaining limit |
 | --- | --- |
-| v31 · [Rebuild a guided part](#v31-construction-record) and change a network crossing in the workbench. | Revise two open sheets whose moving intersection trims both. |
+| v31 · [Rebuild a guided part](#v31-construction-record) and [revise two open sheets](#follow-an-intersection-on-two-open-sheets) on either side of a moving intersection. | Retain pieces across periodic charts and partial cuts with interior ends. |
 | v32 · [Detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle) and recover by editing a guide. | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut) on right-angle stock after changing a bore. | [Follow and round a moving spatial intersection](#two-curves-between-the-same-faces). Both trial rounds were refused. |
 | v34 · [Compile a set of sizes](#v34-spatial-sketches-and-batch-compilation) and preview a selected row. | Review all failed rows and change linked settings across sizes in one edit. |
@@ -3709,9 +3752,9 @@ and touch gave 3159.56487471 and 3160.10535265 mm³ respectively.
 This is a closed-solid workflow. For comparison, the
 [SolidCraft.mbt surface inventory](https://github.com/bobzhang/solidcraft.mbt/blob/927a2c7d66e1cba9c787db80b0d489b7da8a7e2b/PARITY.md#surfaces)
 lists browser controls for trimming and unstitching sheets, with
-limits on which pieces can be kept. MoonMold still needs a way to
-select a pair of open sheets, preview each resulting region and
-preserve the user's choice through a revision. The inventory does
+limits on which pieces can be kept. The native
+[open sheet workflow](#follow-an-intersection-on-two-open-sheets) now
+previews each partition and retains one choice per side. The inventory does
 not establish how the other kernel handles this bore.
 
 1. **Find both contacts.** Retain a separate pair of parameters for

@@ -1,5 +1,6 @@
 ///|
 priv struct Desk {
+  mut study : Study?
   mut pending : Review?
   mut model : Model
   mut branch : Int32
@@ -15,9 +16,15 @@ priv struct Desk {
 
 ///|
 fn Desk::open(source : Json) -> Desk raise {
+  let study = if source is { "schema": "moonmold.sheet-pair.v1", .. } {
+    Some(Study::open(@scene.sheet_pair(source)))
+  } else {
+    None
+  }
   {
+    study,
     pending: None,
-    model: compile_model(source),
+    model: compile_model(if study is Some(_) { sample() } else { source }),
     branch: 0,
     focus: None,
     show: true,
@@ -104,6 +111,11 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
     fail("Stale revision")
   }
   let action = field("action")
+  if d.study is Some(s) {
+    d.study_edit(s, action, fields)
+    d.version += 1
+    return
+  }
   if d.pending is Some(r) {
     match action {
       "cancel" => ()
@@ -166,7 +178,24 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
       d.branch = 0
       d.focus = None
     }
-    "source" => d.commit(read_source(field("text")), 0)
+    "demo-pair" => d.study = Some(Study::open(crossing_example()))
+    "divide" =>
+      d.study = Some(
+        Study::open(
+          d.model.open_pair(
+            @string.parse_int(field("first")),
+            @string.parse_int(field("second")),
+          ),
+        ),
+      )
+    "source" => {
+      let value = read_source(field("text"))
+      if value is { "schema": "moonmold.sheet-pair.v1", .. } {
+        d.study = Some(Study::open(@scene.sheet_pair(value)))
+      } else {
+        d.commit(value, 0)
+      }
+    }
     "sample" => d.commit(sample(), 0)
     _ => {
       guard d.model.source is Object(root) &&

@@ -22,10 +22,13 @@ moon run --target native cmd/workbench
 
 4. 展开 **＋ 曲面**，选择 NURBS 控制网或 Gordon 曲线网。可新建曲面场景，也可添加到当前场景。点击控制点或交点，调整局部 Z 坐标。用 **厚度** 选择闭合方式，用 **保存场景** 保留可编辑的曲线。
 
+5. 展开 **曲面相交**，选择 **打开相交示例**。橙线是两张曲面的公共交线。在两侧分别选择区域，移动曲面或控制点后检查面积。**保存曲面对** 保留两张源曲面和选区。也可单独保存开放曲面，或把选区加厚成实体。
+
 打开已有文件或批量构建两个示例时，分别运行下面的命令。构建输出目录必须尚不存在。
 
 ```sh
 moon run --target native cmd/workbench -- serve 8080 fixtures/kernel/gordon-crown.scene.json
+moon run --target native --release cmd/workbench -- serve 8080 fixtures/kernel/crossing.sheet-pair.json
 moon run --target native cmd/workbench -- build fixtures/habitat-a.json out-habitat
 moon run --target native cmd/workbench -- build fixtures/tower-b.json out-tower
 ```

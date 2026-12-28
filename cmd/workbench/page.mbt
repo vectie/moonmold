@@ -16,6 +16,9 @@ fn Desk::page(d : Desk, error : String?) -> String {
       en
     }
   }
+  if d.study is Some(s) {
+    return d.study_page(s, error)
+  }
   let active = d.model.parts[d.selected]
   let html = StringBuilder()
   fn put(s : String) {
@@ -134,6 +137,39 @@ fn Desk::page(d : Desk, error : String?) -> String {
   button("newbox", l("Box", "长方体"), "")
   button("newcylinder", l("Cylinder", "圆柱"), "")
   button("sample", l("Drilled plate", "双孔板"), "")
+  put(
+    "</form></details><details><summary>" +
+    l("Intersect sheets", "曲面相交") +
+    "</summary>",
+  )
+  let sources = d.model.parts
+    .mapi((i, p) => (i, p))
+    .filter(row => open_support(row.1.shape) is Some(_))
+  if sources.length() >= 2 {
+    start()
+    for (key, title, k) in [("first", "A", 0), ("second", "B", 1)] {
+      put("<label>" + title + "<select name=" + key + ">")
+      for j, item in sources {
+        let state = if k == j { "selected" } else { "" }
+        put(
+          "<option value='\{item.0}' \{state}>" + safe(item.1.id) + "</option>",
+        )
+      }
+      put("</select></label>")
+    }
+    button("divide", l("Divide sheets", "分割曲面"), "class=primary")
+    put("</form>")
+  } else {
+    put(
+      "<p>" +
+      l(
+        "Add two intersecting sheets or try the example.", "添加两张相交曲面，或打开示例。",
+      ) +
+      "</p>",
+    )
+  }
+  start()
+  button("demo-pair", l("Open example", "打开相交示例"), "")
   put("</form></details></aside><section>")
   start()
   for

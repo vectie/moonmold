@@ -1,0 +1,305 @@
+///|
+fn diagram_number(x : Double) -> String {
+  ((x * 1000).round() / 1000).to_string()
+}
+
+///|
+fn sheet_outline(
+  piece : @brep.SheetPiece,
+  project : (@solid.Vec) -> (Double, Double),
+) -> String {
+  let path = StringBuilder()
+  for w in piece.loops {
+    for j, c in w.edges {
+      let steps = (c.poles.length() * 3).clamp(min=24, max=512)
+      for k in 0..<=steps {
+        let (x, y) = project(c.at(k.to_double() / steps.to_double()).point)
+        path.write_string(if j == 0 && k == 0 { "M" } else { "L" })
+        path.write_string(diagram_number(x) + " " + diagram_number(y))
+      }
+    }
+    path.write_string("Z")
+  }
+  path.to_string()
+}
+
+///|
+// This is a projection of the open supports and their actual shared
+// section, independent of any offset or downstream solid.
+fn Desk::sheet_view(d : Desk, s : Study) -> String raise {
+  let (eye, up) = d.camera()
+  let a = s.source.first.face().support
+  let b = s.source.second.face().support
+  let ps = []
+  for net in [a, b] {
+    for row in net.net {
+      for p in row {
+        ps.push(p.point)
+      }
+    }
+  }
+  let camera = @format.viewport([], 720, 620, eye, up, handles=ps)
+  let svg = StringBuilder()
+  svg.write_string(
+    "<svg viewBox='0 0 720 620' aria-hidden=true fill-rule='evenodd'>",
+  )
+  for
+    (net, pieces, key, color) in [
+      (a, s.division.first, s.source.keep_first, "#087961"),
+      (b, s.division.second, s.source.keep_second, "#315d9b"),
+    ] {
+    fn xy(p : @solid.Vec) {
+      camera.project(net.at(p.x, p.y).point)
+    }
+    for piece in pieces {
+      let fill = if key == Some(piece.key) { "0.48" } else { "0.12" }
+      let path = sheet_outline(piece, xy)
+      svg.write_string(
+        "<path fill='\{color}' fill-opacity='\{fill}' stroke='\{color}' stroke-width='2' d='\{path}'/>",
+      )
+    }
+  }
+  for seam in s.division.seams {
+    let path = StringBuilder()
+    for k in 0..<=96 {
+      let (x, y) = camera.project(seam.edge.at(k.to_double() / 96))
+      path.write_string(if k == 0 { "M" } else { "L" })
+      path.write_string(diagram_number(x) + " " + diagram_number(y))
+    }
+    let line = path.to_string()
+    svg.write_string(
+      "<path fill='none' stroke='white' stroke-width='6' d='\{line}'/><path fill='none' stroke='#ab490c' stroke-width='3' d='\{line}'/>",
+    )
+  }
+  svg.write_string("</svg>")
+  svg.to_string()
+}
+
+///|
+fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
+  fn l(en : String, zh : String) {
+    if d.zh {
+      zh
+    } else {
+      en
+    }
+  }
+  let html = StringBuilder()
+  fn put(text : String) {
+    html.write_string(text)
+  }
+  fn form(key : String) {
+    put(
+      "<form method=post action=/edit><input type=hidden name=version value='\{d.version}'>",
+    )
+    if key != "" {
+      put("<input type=hidden name=sheet value='\{key}'>")
+    }
+  }
+  fn button(action : String, label : String, attr : String) {
+    put(
+      "<button name=action value='\{action}' \{attr}>" +
+      safe(label) +
+      "</button>",
+    )
+  }
+  fn shift() {
+    put("<div class=shift>")
+    for (k, title) in [("dx", "ΔX"), ("dy", "ΔY"), ("dz", "ΔZ")] {
+      put(
+        "<label>\{title}<input type=number required step=any name='\{k}' value=0></label>",
+      )
+    }
+    put("</div>")
+  }
+  put(
+    "<!doctype html><html lang='" +
+    l("en", "zh-CN") +
+    "'><head><meta charset=utf-8><meta name=viewport content='width=device-width, initial-scale=1'><title>MoonMold · " +
+    l("Sheet intersection", "曲面相交") +
+    "</title><style>" +
+    style +
+    study_style +
+    "</style></head><body class=study>",
+  )
+  put("<header><strong>MoonMold</strong>")
+  form("")
+  button(
+    "undo",
+    l("Undo", "撤销"),
+    if s.undo.is_empty() {
+      "disabled"
+    } else {
+      ""
+    },
+  )
+  button(
+    "redo",
+    l("Redo", "重做"),
+    if s.redo.is_empty() {
+      "disabled"
+    } else {
+      ""
+    },
+  )
+  button("language", l("中文", "English"), "")
+  put("</form><nav>")
+  form("")
+  button("close", l("Back to scene", "返回场景"), "")
+  put(
+    "</form><a class=primary download href=/pair.json>" +
+    l("Save sheet pair", "保存曲面对") +
+    "</a></nav></header>",
+  )
+  if error is Some(msg) {
+    put(
+      "<div role=alert>" +
+      l("Change rejected. ", "修改未应用。") +
+      safe(msg) +
+      "</div>",
+    )
+  }
+  put("<main>")
+  for
+    (key, name, recipe, cells, choice) in [
+      ("a", "A", s.source.first, s.division.first, s.source.keep_first),
+      ("b", "B", s.source.second, s.division.second, s.source.keep_second),
+    ] {
+    put(
+      "<article class='\{key}'><h1>" +
+      l("Sheet ", "曲面 ") +
+      name +
+      "</h1><p>" +
+      l("Pick a region in UV", "在 UV 图中选择区域") +
+      "<b>mm²</b></p>",
+    )
+    form(key)
+    put(
+      "<input type=hidden name=action value=keep><div class=chart><svg viewBox='0 0 1 1' aria-hidden=true fill-rule='evenodd'>",
+    )
+    for piece in cells {
+      let path = sheet_outline(piece, p => (p.x, 1 - p.y))
+      let alpha = if choice == Some(piece.key) { "0.68" } else { "0.14" }
+      put(
+        "<path fill='currentColor' fill-opacity='\{alpha}' stroke='currentColor' stroke-width='.006' d='\{path}'/>",
+      )
+    }
+    put("</svg>")
+    for i, piece in cells {
+      let q = piece.label_uv
+      let label = l("Region ", "区域 ") + name + (i + 1).to_string()
+      put(
+        "<button name=index value='\{i}' title='\{label}' aria-label='\{label}' aria-pressed='\{choice==Some(piece.key)}' style='left:\{q.x*100}%;top:\{100.0-q.y*100}%'>\{i+1}</button>",
+      )
+    }
+    put("</div>")
+    for i, piece in cells {
+      put(
+        "<button class=area name=index value='\{i}' aria-pressed='\{choice==Some(piece.key)}'>\{name}\{i+1}<b>" +
+        diagram_number(piece.area_mm2) +
+        "</b></button>",
+      )
+    }
+    put("</form>")
+    if s.source.selected(s.division, key == "b") is Some(_) {
+      put(
+        "<a download href='/\{key}.sheet.json'>" +
+        l("Save open piece", "保存开放曲面") +
+        " · \{name}</a>",
+      )
+      put(
+        "<details><summary>" +
+        l("Thicken in a new scene", "加厚并新建场景") +
+        "</summary>",
+      )
+      form(key)
+      put(
+        "<label>" +
+        l("Normal", "法向厚度") +
+        "<input type=number required name=distance step=any value=0.25></label><label>" +
+        l("Fit", "拟合公差") +
+        "<input type=number required name=tol step=any value=0.001></label>",
+      )
+      button("solid", l("Create solid", "创建实体"), "class=primary")
+      put("</form></details>")
+    } else if choice is Some(_) {
+      put(
+        "<p class=lost>" +
+        l(
+          "Boundary changed. Pick again.", "边界已变化，请重新选择。",
+        ) +
+        "</p>",
+      )
+    }
+    put(
+      "<details><summary>" +
+      l("Move sheet", "移动曲面") +
+      " · mm</summary>",
+    )
+    form(key)
+    shift()
+    button("offset", l("Move sheet", "移动曲面") + " " + name, "")
+    put("</form></details>")
+    let list = editors(Json(recipe)) catch { _ => [] }
+    for k, e in list {
+      let (m, n) = e.grid.size()
+      let title = if e.grid is Net(_) {
+        l("Move pole", "移动控制点")
+      } else {
+        l("Move crossing", "移动交点")
+      }
+      put("<details><summary>" + title + " · \{m} × \{n}</summary>")
+      form(key)
+      put(
+        "<input type=hidden name=net value='\{k}'><div class=pair><label>U<input type=number name=u required min=1 max='\{m}' value='\{m/2+1}'></label><label>V<input type=number name=v required min=1 max='\{n}' value='\{n/2+1}'></label></div>",
+      )
+      shift()
+      button("adjust", title + " · mm", "")
+      put("</form></details>")
+    }
+    put("</article>")
+    if key == "a" {
+      put("<section>")
+      form("")
+      for
+        (action, title) in [
+          ("iso", l("Isometric", "轴测")),
+          ("top", l("Top", "俯视")),
+          ("front", l("Front", "前视")),
+          ("right", l("Right", "右视")),
+        ] {
+        button(action, title, "aria-pressed='\{d.angle==action}'")
+      }
+      put(
+        "</form><div class=view>" +
+        (d.sheet_view(s) catch {
+          _ => l("View unavailable", "无法生成视图")
+        }) +
+        "</div><p><i></i>" +
+        l("Shared section", "公共交线") +
+        "</p></section>",
+      )
+    }
+  }
+  put(
+    "</main><details class=source><summary>" +
+    l("Edit both sheet recipes", "编辑两张曲面的源文件") +
+    "</summary>",
+  )
+  form("")
+  put(
+    "<textarea name=text required aria-label='" +
+    l("Sheet pair", "曲面对") +
+    "'>" +
+    safe(Json(s.source).stringify(indent=2)) +
+    "</textarea>",
+  )
+  button("source", l("Rebuild pair", "重建曲面对"), "class=primary")
+  put("</form></details></body></html>")
+  html.to_string()
+}
+
+///|
+let study_style : String =
+  #|.study main{grid-template-columns:270px minmax(0,1fr) 270px}.study h1{border-left:4px solid var(--accent);padding-left:9px}.study .a{--accent:#8cd6c3}.study .b{--accent:#99c6f6}.chart{position:relative;aspect-ratio:1;margin:16px 4px 12px;color:var(--accent);background:#0e1822}.chart svg{width:100%;height:100%;overflow:visible}.chart button{position:absolute;transform:translate(-50%,-50%);padding:0;border-radius:50%;background:#dae7ef;color:#10202f;width:29px;height:29px;margin:0;border-color:#132430;font-weight:600}.chart button[aria-pressed=true]{color:#fff;background:#0c2636;border:2px solid white}.study article a{display:block;margin:12px 0;color:var(--accent);text-align:center}.area{margin:4px 0;text-align:left}.study .area[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}.study details{border-top:1px solid var(--line);margin-top:6px}.study .view svg{width:100%;max-height:calc(100dvh - 220px)}.shift{display:flex;gap:6px}.shift label{display:block;min-width:0}.shift input{width:100%;margin-top:6px;padding:7px}.lost{color:#ffcc93}.study section p{padding:0 16px;justify-content:start;gap:10px}.study i{display:inline-block;background:#e1803c;width:24px;height:3px}
+  #|@media(max-width:930px){.study main{display:grid;grid-template-columns:1fr 1fr}.study section{grid-column:1/-1;grid-row:1;position:static;height:auto}.study .view svg{max-height:36vh}.study article{overflow:visible;max-height:none}}@media(max-width:530px){.study article{padding:10px}.study .area{padding:8px}.study article a{padding:8px 4px}.study input{padding:6px 3px}.chart button{width:25px;height:25px}.study article form label{display:block}.study article input{width:100%}.study section p{margin:7px 0}.study header form{margin:0}.study header{justify-content:space-between}}

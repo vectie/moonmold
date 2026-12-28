@@ -60,7 +60,7 @@ async fn main {
   }
   guard args is [_, command, input, output] else {
     fail(
-      "usage: moonmold-native-cad version | factory-version | factory JOB OUTPUT_DIR | scene-version | scene REQUEST OUTPUT_DIR | recover-sheet SCENE INPUT.step REPORT.json | restore-sheet SCENE INPUT.step LOOP OUTPUT.scene.json | sheet-charts RECIPE OUTPUT.json | sheet-joins RECIPE OUTPUT.json | sheet-face RECIPE OUTPUT.json | material-regions FORM OUTPUT.json | drawings PLAN OUTPUT_DIR | motion PLAN OUTPUT.json | configure TABLE OUTPUT.json | history BEFORE AFTER OUTPUT.json | import-step INPUT.step OUTPUT_DIR | exchange-assembly TREE OUTPUT_DIR | exchange REQUEST OUTPUT_DIR | batch REQUEST OUTPUT_DIR | verify REQUEST OUTPUT_DIR | verify-editable REQUEST OUTPUT_DIR | preview INPUT OUTPUT.json | recipe INPUT OUTPUT.3mf",
+      "usage: moonmold-native-cad version | factory-version | factory JOB OUTPUT_DIR | scene-version | scene REQUEST OUTPUT_DIR | recover-sheet SCENE INPUT.step REPORT.json | restore-sheet SCENE INPUT.step LOOP OUTPUT.scene.json | sheet-charts RECIPE OUTPUT.json | sheet-joins RECIPE OUTPUT.json | sheet-divide PAIR OUTPUT.json | sheet-face RECIPE OUTPUT.json | material-regions FORM OUTPUT.json | drawings PLAN OUTPUT_DIR | motion PLAN OUTPUT.json | configure TABLE OUTPUT.json | history BEFORE AFTER OUTPUT.json | import-step INPUT.step OUTPUT_DIR | exchange-assembly TREE OUTPUT_DIR | exchange REQUEST OUTPUT_DIR | batch REQUEST OUTPUT_DIR | verify REQUEST OUTPUT_DIR | verify-editable REQUEST OUTPUT_DIR | preview INPUT OUTPUT.json | recipe INPUT OUTPUT.3mf",
     )
   }
   match command {
@@ -68,6 +68,7 @@ async fn main {
     | "motion"
     | "material-regions"
     | "sheet-face"
+    | "sheet-divide"
     | "sheet-joins"
     | "sheet-charts" => {
       guard !@fs.path_exists(output) else { fail("Report already exists") }
@@ -76,6 +77,7 @@ async fn main {
         "motion" => @scene.motion(source)
         "material-regions" => @scene.inspect_material(source)
         "sheet-face" => @scene.inspect_sheet(source)
+        "sheet-divide" => @scene.inspect_division(source)
         "sheet-joins" => @scene.inspect_joins(source)
         "sheet-charts" => @scene.inspect_charts(source)
         _ => @scene.configure(source)

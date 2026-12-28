@@ -38,6 +38,8 @@ pub fn import_step_file(String, String) -> Unit raise
 
 pub fn inspect_charts(String) -> @json.Json raise
 
+pub fn inspect_division(String) -> @json.Json raise
+
 pub fn inspect_joins(String) -> @json.Json raise
 
 pub fn inspect_material(String) -> @json.Json raise
@@ -54,6 +56,8 @@ pub fn plan_factory(String) -> (@json.Json, @json.Json, Array[(String, String)])
 
 pub fn recover_sheet(String, String, String?) -> @json.Json raise
 
+pub fn sheet_pair(@json.Json) -> SheetPair raise
+
 pub fn step_text(String) -> String raise
 
 pub fn trim_source(@json.Json, @brep.Reference, @solid.Frame) -> (@brep.Body, @brep.TrimSource) raise
@@ -66,6 +70,16 @@ pub struct Compiler {
 }
 pub fn Compiler::build(Self, String, String) -> @json.Json raise
 pub fn Compiler::new() -> Self
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct SheetPair {
+  schema : String
+  first : @brep.Sheet
+  second : @brep.Sheet
+  keep_first : @brep.SheetPieceKey?
+  keep_second : @brep.SheetPieceKey?
+}
+pub fn SheetPair::selected(Self, @brep.SheetDivision, Bool) -> @brep.Sheet?
 
 // Type aliases
 

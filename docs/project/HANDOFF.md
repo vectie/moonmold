@@ -25,6 +25,16 @@
 
 ## Exact geometry
 
+- Keep the shared spatial edge when dividing two open sheets. Their
+  p-curves can run at different speeds. Compare complete lifted images.
+  Use the certified common chart for saddle junctions when available.
+  Compute trim extrema on the original parameter range before isolating
+  Bezier spans for pairwise checks. Recomputing extrema independently
+  on the local spans can create a false collapsed interval at a knot.
+- In a sheet pair, absent picks are omitted. In a division report a
+  missing output is null. A selected output must decode directly as a
+  Sheet. Check both directions through the packaged commands.
+
 - A seam can become a knot inside a STEP face without moving any
   material. If a whole-face comparison fails, [compare knot cells](FREEFORM_TO_DELIVERY.md#recovering-a-join-inside-a-face)
   and map the verified pairs back to the authors' original faces.

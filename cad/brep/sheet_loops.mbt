@@ -81,6 +81,10 @@ fn SheetLoop::check(
       }
       let curve = if uv.basis.degree == 1 {
         Curve::Line(p, q)
+        // Keep the global stations (including near-knot extrema), but
+        // isolate each exact Bezier span for the pairwise tests.
+      } else if uv.spans(a, b) is [(_, _, row)] {
+        Rational(@nurbs.curve(@nurbs.bezier(uv.basis.degree), row), 0, 1)
       } else {
         c.trim(a, b)
       }
@@ -89,6 +93,13 @@ fn SheetLoop::check(
     }
   }
   guard parts.length() >= 2 else { fail("Missing closed loop " + name) }
+  // Since both coordinates are monotone, endpoints bound the
+  // entire fragment, including on a rational trim.
+  let limits = parts.map(e => {
+    let a = e.curve.at(0)
+    let b = e.curve.at(1)
+    (a.x.min(b.x), a.x.max(b.x), a.y.min(b.y), a.y.max(b.y))
+  })
   for i, part in parts {
     let c = part.curve
     guard c.at(1).sub(parts[(i + 1) % parts.length()].curve.at(0)).length() <=
@@ -96,6 +107,11 @@ fn SheetLoop::check(
       fail("Open sheet trim " + name)
     }
     for j in 0..<i {
+      let (l, r, b, t) = limits[i]
+      let (x, y, u, w) = limits[j]
+      if l > y + EPS || x > r + EPS || b > w + EPS || u > t + EPS {
+        continue
+      }
       let other = parts[j].curve
       let mut invalid = false
       crossings(c, other, p => {
@@ -162,6 +178,24 @@ fn Sheet::sheet_input(
   let names = []
   fn resolve(sheet : Sheet) -> @nurbs.Surface raise {
     match sheet {
+      Divide(first, second, use_second, key) => {
+        let a = first.face()
+        let b = second.face()
+        let division = a.divide_faces(b)
+        let pieces = if use_second { division.second } else { division.first }
+        guard pieces.filter(item => item.key == key) is [piece] else {
+          fail("Open sheet regions changed. Choose the piece again")
+        }
+        for w in piece.loops {
+          names.push(w.name)
+          loops.push(w)
+        }
+        if use_second {
+          b.support
+        } else {
+          a.support
+        }
+      }
       Bound(base, added) => {
         let s = resolve(base)
         guard !added.is_empty() else { fail("Provide a sheet boundary") }

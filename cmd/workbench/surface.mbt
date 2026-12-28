@@ -93,7 +93,8 @@ fn editors(shape : Json) -> Array[Editor] raise {
           visit(child, frame, name, wrapped(list, children, k), None)
         }
       }
-      ["FollowTrim", _, _, _]
+      ["Divide", _, _, _, _]
+      | ["FollowTrim", _, _, _]
       | ["MutualTrim", _, _, _]
       | ["TrimMaterial", _, _, _]
       | ["Common", _, _]

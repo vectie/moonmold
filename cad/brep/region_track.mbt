@@ -103,48 +103,14 @@ fn TrimMap::keys(m : TrimMap) -> Array[RegionKey] raise {
     children[p].push(i)
     boxes[i] = region_box(wire)
   }
-  let steps : Map[Int32, LoopPosition] = Map([])
-  for siblings in children {
-    for i in siblings {
-      let b = boxes[i]
-      let mut left = 0
-      let mut right = 0
-      let mut below = 0
-      let mut above = 0
-      for j in siblings {
-        if i == j {
-          continue
-        }
-        let q = boxes[j]
-        if q.x1 <= b.x0 + EPS {
-          left += 1
-        }
-        if q.x0 >= b.x1 - EPS {
-          right += 1
-        }
-        if q.y1 <= b.y0 + EPS {
-          below += 1
-        }
-        if q.y0 >= b.y1 - EPS {
-          above += 1
-        }
-      }
-      steps[i] = { count: siblings.length(), left, right, below, above, }
-    }
-  }
+  let paths = loop_paths(parent, children, boxes)
   let unique : Map[RegionKey, Bool] = Map([])
   m.cells.mapi((i, c) => {
-    let path = []
-    let mut root = i
-    while parent[root] >= 0 {
-      guard path.length() < n else { fail(why) }
-      path.push(steps[root])
-      root = parent[root]
-    }
+    let (root, path) = paths[i]
     let key = RegionKey::{
       first_above: c.pick.first_above,
       rim: rims[root],
-      path: path.rev(),
+      path,
     }
     guard !unique.contains(key) else { fail(why) }
     unique[key] = true
@@ -190,5 +156,55 @@ fn TrimMap::follow(
     guard by_key.get(k) is Some(use_second) else { fail(why) }
     let cell = m.cells[i]
     { ..cell, pick: { ..cell.pick, use_second, }, }
+  })
+}
+
+///|
+// Both graph roofs and independent sheet charts identify enclosed
+// siblings by relative order, never by the order in a tracing pass.
+fn loop_paths(
+  parent : Array[Int32],
+  children : Array[Array[Int32]],
+  boxes : Map[Int32, RegionBox],
+) -> Array[(Int32, Array[LoopPosition])] raise {
+  let n = parent.length()
+  let steps : Map[Int32, LoopPosition] = Map([])
+  for siblings in children {
+    for i in siblings {
+      let b = boxes[i]
+      let mut left = 0
+      let mut right = 0
+      let mut below = 0
+      let mut above = 0
+      for j in siblings {
+        if i == j {
+          continue
+        }
+        let q = boxes[j]
+        if q.x1 <= b.x0 + EPS {
+          left += 1
+        }
+        if q.x0 >= b.x1 - EPS {
+          right += 1
+        }
+        if q.y1 <= b.y0 + EPS {
+          below += 1
+        }
+        if q.y0 >= b.y1 - EPS {
+          above += 1
+        }
+      }
+      steps[i] = { count: siblings.length(), left, right, below, above, }
+    }
+  }
+  Array::makei(n, i => {
+    let path = []
+    let mut root = i
+    while parent[root] >= 0 {
+      guard path.length() < n else { fail("Cycle in trim ownership") }
+      path.push(steps[root])
+      root = parent[root]
+    }
+    (root, path.rev())
   })
 }

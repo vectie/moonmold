@@ -16,6 +16,39 @@ centred boxes and cylinders. It preserves the input for review. Reference
 image validation, operator receipts and older interactive workflows
 described below apply to the [earlier release](https://github.com/vectie/moonmold/tree/c108707).
 
+## Open sheet pairs
+
+The [crossing example](../fixtures/kernel/crossing.sheet-pair.json)
+is a `moonmold.sheet-pair.v1` document. Fields `first` and `second`
+hold independent Sheet recipes in millimetres. Omit `keep_first` and
+`keep_second` until the user chooses a piece. Each optional field
+takes a complete key from the corresponding partition.
+
+```sh
+moon run --target native --release cmd/native_cad -- sheet-divide \
+  fixtures/kernel/crossing.sheet-pair.json division.json
+```
+
+The `moonmold.sheet-division.v1` report contains the following data.
+
+| Field | Meaning |
+| --- | --- |
+| `division.seams` | One spatial edge per branch together with directed `first` and `second` parameter curves. |
+| `division.first`, `division.second` | Arrays of regions with `area_mm2`, original-chart `loops`, a suggested `label_uv` and a structural `key`. |
+| `first`, `second` | Selected Sheet recipes, or null when unselected or unresolved. |
+| `repair_first`, `repair_second` | True if the corresponding saved key failed to resolve. |
+
+Save the document with the two choices to edit both sides together.
+A selected recipe has the form
+`["Divide", first, second, use_second, key]`. It replays both inputs,
+then resolves one region on the requested side. Pass that recipe to
+`sheet-face` for an open sheet report or embed it in `SheetSkin` with
+an explicit signed distance and fitting tolerance. A missing key
+rejects that dependent operation. The original pair can still be
+inspected and reselected while both sheets admit a regular partition.
+The workbench's [two-sheet editor](project/NATIVE_WORKBENCH.md#intersect-open-sheets)
+also produces these files.
+
 ## Analytic exchange
 
 Use the [example scene](../fixtures/compiler.scene.json) or download

@@ -188,14 +188,19 @@ fn Desk::points(d : Desk) -> Array[@solid.Vec] {
 }
 
 ///|
-fn Desk::viewport(d : Desk) -> @format.Viewport raise {
+fn Desk::camera(d : Desk) -> (@solid.Vec, @solid.Vec) {
   let z = @solid.v(0, 0, 1)
-  let (eye, up) = match d.angle {
+  match d.angle {
     "top" => (z, @solid.v(0, 1, 0))
     "front" => (@solid.v(0, -1, 0), z)
     "right" => (@solid.v(1, 0, 0), z)
     _ => (@solid.v(1.2, -1.5, 0.9), z)
   }
+}
+
+///|
+fn Desk::viewport(d : Desk) -> @format.Viewport raise {
+  let (eye, up) = d.camera()
   let meshes = d.model.parts.mapi((i, p) => {
     (p.mesh, if i == d.selected { 0x3c9688 } else { p.color })
   })

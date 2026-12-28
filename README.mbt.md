@@ -33,6 +33,10 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    a pole or crossing, change its local height and apply. See the
    [surface and trim walkthrough](docs/project/NATIVE_WORKBENCH.md#edit-a-surface).
 
+5. Choose **Intersect sheets → Open example** to move either of two
+   open surfaces, keep one region from each and save the pair.
+   [Try the moving intersection](docs/project/NATIVE_WORKBENCH.md#intersect-open-sheets).
+
 Start on a specific model or compile a fresh output directory directly.
 
 ```sh
