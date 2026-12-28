@@ -4,7 +4,9 @@
 
 [English](README.md)
 
-打开[回转套筒](fixtures/geometry/sleeve.design.json)，下载 `model.step`。在「编辑轮廓」中选择「核对 STEP 副本」，查看 L1 对应的各个面。将 L1 的 X 从 105% 改为 95%，孔会移过接缝。再次核对旧文件时，工作台会提示不匹配。也可以试试[把 14 张面拆成 15 张后找回原孔](docs/project/FREEFORM_TO_DELIVERY.md#recovering-an-opening-after-a-face-split)。
+打开[回转套筒](fixtures/geometry/sleeve.design.json)，下载 `model.step`。在「编辑轮廓」中选择「核对 STEP 副本」，查看 L1 对应的各个面。将 L1 的 X 从 105% 改为 95%，孔会移过接缝。再次核对旧文件时，工作台会提示不匹配。
+
+保持孔的位置不变，试试[把 14 张面拆成 15 张](docs/project/FREEFORM_TO_DELIVERY.md#recovering-an-opening-after-a-face-split)，或[转动接缝，让 14 张面变成 12 张](docs/project/FREEFORM_TO_DELIVERY.md#changing-the-partition-on-both-sides)。后一份副本中有四张面属于 L1，恢复一次就能填回整个孔。
 
 打开[双开口曲面](fixtures/geometry/panel.design.json)，选择「编辑轮廓」→「恢复 L1」。椭圆孔消失，平滑轮廓 L2 仍然保留。把 X2 Y2 改为 10 mm，再点「重新裁剪 L1」，拖动椭圆中心调整孔位。法向厚度填负值即可反向加厚。从零开始时，在矩形轮廓的「操作」中选择「裁剪曲面」。[查看构造步骤与实测误差](docs/project/FREEFORM_TO_DELIVERY.md#restoring-a-single-sheet-loop)。
 

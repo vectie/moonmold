@@ -23,7 +23,7 @@ fn equivalent_weights(
     for j, p in ps {
       let q = b[i][j]
       if !(factor > 0 && factor.is_finite()) ||
-        p.point.sub(q.point).length() > 1.0e-7 ||
+        p.point.sub(q.point).length() > EPS ||
         (p.weight - factor * q.weight).abs() > 1.0e-10 * p.weight {
         return false
       }

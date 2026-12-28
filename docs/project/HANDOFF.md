@@ -2,6 +2,19 @@
 
 ## Exact geometry
 
+- [Moving a meridian](FREEFORM_TO_DELIVERY.md#changing-the-partition-on-both-sides)
+  can change every vertex of a rim. Split at a verified common point.
+  Snap a projected station to an existing knot only when its parameter
+  and 3D point agree. Do this for trim curves as well as support
+  patches. A near-duplicate knot can collapse on restriction.
+  Check the tangent plane before propagating a station. A transverse
+  wall may touch a chart edge only on one side of the comparison.
+  Match disconnected islands separately after removing unchanged faces.
+  Distinguish a tangent extremum from two nearby crossings. Treating
+  roundoff on either side as two roots produced a fictitious strip.
+  Count incident faces on the same side of a coincident seam. A shared
+  edge or endpoint by itself gives no positive-area correspondence.
+
 - For [a divided wall](FREEFORM_TO_DELIVERY.md#recovering-an-opening-after-a-face-split),
   the last edge in one perimeter can start in the middle of its
   counterpart. Start at a shared vertex before splitting the longer

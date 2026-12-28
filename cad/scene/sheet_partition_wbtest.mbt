@@ -127,8 +127,15 @@ test "curved support tiles with changed UV orientation retain the actual skin an
   let plain = boundary_for(parent)
   let split = boundary_for(part)
   assert_eq(split.faces.length(), 22)
-  assert_eq(sheet_matches(split, plain).length(), 22)
+  assert_eq(split.sheet_correspondence(plain).length(), 22)
   let step = exported([part])
+  guard match_sheet(Json(part), exported([parent]))
+    is { "source_count": 22, "step_count": 6, .. } else {
+    fail("missing merged patches")
+  }
+  assert_true(
+    (Some(part.recovered_sheet(Some("window"))) catch { _ => None }) is None,
+  )
   guard match_sheet(Json(parent), step)
     is { "source_count": 6, "step_count": 22, .. } else {
     fail("missing skin tiles")

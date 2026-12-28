@@ -33,8 +33,10 @@ Open the [wrapped sleeve](fixtures/geometry/sleeve.design.json) and
 download `model.step`. In **Edit profile** use **Check STEP copy** to
 locate L1 on the exported faces. Change **L1 X %** from 105 to 95.
 The opening moves across the seam. Checking the old file again
-shows the mismatch. To try a file with the same opening divided
-into more faces, use the [14 to 15 face example](docs/project/FREEFORM_TO_DELIVERY.md#recovering-an-opening-after-a-face-split).
+shows the mismatch. Keep the opening fixed and try
+[splitting one face](docs/project/FREEFORM_TO_DELIVERY.md#recovering-an-opening-after-a-face-split)
+or [moving the seam](docs/project/FREEFORM_TO_DELIVERY.md#changing-the-partition-on-both-sides).
+The second copy has 12 faces instead of 14. L1 still selects one opening.
 
 Open the [two-opening panel](fixtures/geometry/panel.design.json)
 and choose **Edit profile** → **Restore L1**. The smooth outline L2

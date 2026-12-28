@@ -89,7 +89,7 @@ Three other differences guide the ordering.
 
 | Order | User outcome and demonstrated path | Next acceptance case |
 | --- | --- | --- |
-| 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations. [Periodic sheets](#moving-an-opening-across-a-periodic-seam) retain named openings through [changes of face partition and parameter speed](#recovering-an-opening-after-a-face-split). | Recover overlapping trims on both sides of a changed partition. Require repair if the evidence cannot distinguish the openings. |
+| 1 | Preserve a valid solid on edit. [Selective cuts](#selecting-material-on-a-folded-wall) separate branches at the same projected point. The [cylinder test](#moving-a-cylindrical-seam) keeps both choices in 49 rotations. [Periodic sheets](#moving-an-opening-across-a-periodic-seam) retain named openings through [changes of parameter speed](#recovering-an-opening-after-a-face-split) and [different trimmed partitions](#changing-the-partition-on-both-sides). | Match independently authored sheets where the supports extend by different amounts outside the same trim. Distinguish a changed hole from a changed chart. Refuse ambiguous ownership. |
 | 2 | Keep design intent editable. Linked profiles follow a path. Both ends of a transition can retain G2 through a change of slope. | Attach the transition to a trimmed edge on a housing. Revise the parent cut, then verify the new trim and both joins. |
 | 3 | Make composed features survive a change. A single variable-radius edge, named bores and planar opening sets have quantitative checks. | Rebuild a variable-radius corner shared by three edges after changing its parent cut. Confirm the references, failure location and recovered dimensions. |
 | 4 | Exchange other people's designs. Rational trims, plane p-curves, repeated products and two independent readers are covered. | Preserve periodic seams, curved p-curves and appearance in a versioned AP203/214/242 corpus from more authors. |
@@ -418,7 +418,7 @@ STEP path for the corresponding desktop and touch browser test.
    `moonmold.sheet-recovery.v1` shape and ordering remain available
    for a bijection. Collect unmatched faces from both bodies.
 2. **Check the entire support.** Invert opposite corners of a child
-   [patch](../../cad/scene/sheet_partition.mbt) on a candidate parent.
+   [patch](../../cad/brep/sheet_partition.mbt) on a candidate parent.
    Use those parameters to crop the parent and align the chart axes,
    accounting for face orientation. Bring both rational nets onto
    common bases by degree elevation and knot insertion. Compare every
@@ -430,11 +430,12 @@ STEP path for the corresponding desktop and touch browser test.
    common vertex and split the longer directed curve at each new
    endpoint. Compare both complete perimeters including holes. Try
    both directions to account for splits and merges in one file.
-4. **Compare different divisions.** For residual full tensor faces,
-   [refine both charts](../../cad/scene/sheet_tiles.mbt) at the union
-   of the boundary stations. Each oriented cell must have exactly one
-   unused mate. Only positive-area pairs of owners enter the report.
-   Keep these temporary cells out of the model.
+4. **Compare different divisions.** For the remaining faces,
+   [refine both charts](../../cad/brep/sheet_tiles.mbt) at the union
+   of support stations. Each oriented cell needs a compatible
+   counterpart. Several trims can share that support. Resolve the
+   [actual owners](#changing-the-partition-on-both-sides) before
+   reporting any pairs. Keep temporary cells out of the model.
 5. **Restore the producer.** A `moonmold.sheet-recovery.v2` report
    gives `source_count`, `step_count` and a sorted `faces` array. Each
    row retains the zero-based `source_face`, `step_face` and `sources`.
@@ -474,7 +475,7 @@ earlier one-to-one reports are byte-identical.
 **Changing parameter speed.** For a Bézier span, replacing t by
 `r t / (1 − t + r t)` for positive r multiplies homogeneous control
 point i by rⁱ after cancelling the common denominator. A tensor
-patch allows two factors. [Compare the ratios](../../cad/scene/sheet_parameters.mbt)
+patch allows two factors. [Compare the ratios](../../cad/brep/sheet_parameters.mbt)
 against `c rⁱ sʲ` over every pole of each corresponding Bézier
 rectangle. Positive factors preserve both endpoints and their order.
 This also permits corresponding spans with different knot intervals.
@@ -513,14 +514,109 @@ A third drawing using the deleted `ring/loop/round/0` reference
 stopped with a missing topology diagnostic. All three plans used
 the same original feature identifiers.
 
-**Limits.** The restricted surfaces must agree after an affine or
-supported projective change of each parameter, chart reversal or
-transpose, and compatible basis refinement. One-to-many groups can
-contain trims. Many-to-many matching currently requires complete
-tensor faces with a common grid
-recoverable from edge vertices. A general nonlinear parameter change,
-an arbitrary new cut crossing existing trims on both sides or
-unresolved face ownership still calls for repair.
+### Changing the partition on both sides
+
+Moving a CAD seam should leave a physical hole in place. Open
+[the sleeve](../../fixtures/geometry/sleeve.design.json) in the
+workbench. Export the [alternate construction](../../fixtures/kernel/rotated-sleeve.scene.json)
+and use **Edit profile → Check STEP copy** to select the result.
+
+```sh
+native_cad exchange fixtures/kernel/rotated-sleeve.scene.json rotated
+```
+
+The second meridian starts a quarter turn later. Subtract 0.25
+from the unwrapped U coordinates to leave L1 fixed. The two
+partitions have 14 and 12 faces. The report contains 22 pairs.
+Six original wall fragments identify four distinct STEP faces for
+L1. A single restore still fills the entire opening. Set
+`MOONMOLD_ROTATED_STEP` to the absolute path of `rotated/model.step`
+to exercise this case in the desktop and touch browser test.
+
+1. **Compare bodies.** [Body::sheet_correspondence](../../cad/brep/sheet_recovery.mbt)
+   takes two bodies in the same frame. Use it for either direction.
+   The scene adapter can inspect a sewn source. Restoring a named
+   loop requires the original sheet and its thickness recipe.
+2. **Separate regions.** Build candidate pairs from oriented rational
+   support cells. Only project a division between patches with
+   matching tangent planes at that point. The corner of a hole wall
+   can lie on the boundary of one chart and inside another. Using it
+   to split the skin would add a spurious station on one side.
+   A projected cut very close to an existing knot on a support or a
+   trim uses that knot only if both stations agree within 10⁻¹¹ in
+   parameter and 10⁻⁷ mm in space. Split disconnected groups left
+   by already matched faces. Cancel paired internal edge uses in
+   each group. Require one counterpart for each oriented perimeter
+   including its holes. When no vertices coincide, split a curve at
+   a verified point of the other perimeter before comparing spans.
+3. **Identify positive area.** [Walk the internal seams](../../cad/brep/partition_owners.mbt)
+   of both partitions. Between crossings, a divider strictly inside
+   a face puts both its incident faces in contact with that face
+   over positive area. On coincident intervals, pair only the same
+   side, accounting for direction. At a straight divider use two
+   normal projections and their extrema to separate a tangent from
+   a double crossing. For curved pairs, bisect overlapping boxes
+   of coordinate-monotone intervals. Require complete coverage on
+   both sides and a unique interior owner for each unshared span.
+4. **Try to invalidate the match.** The [perforated roof](../../cad/brep/sheet_correspondence_test.mbt)
+   has a 10 × 8 mm footprint, a 2 mm vertical wall and a 0.5 × 1.6 mm
+   window. Two oblique cuts and a common divider give eight of
+   sixteen possible top-face pairs. Moving the window 0.2 mm leaves
+   the volume at 158.4 mm³ and invalidates the match. Other cases
+   keep a middle band fixed or change one seam from touching to
+   crossing twice. A pair of curved seams crossing on the left and
+   two disjoint curved seams on the right give seven top-face pairs.
+5. **Replay across a second reader.** Use the same 28 two-opening
+   parts as above, including reversed revolution and swapped axes.
+   MoonMold constructs both versions. Open CASCADE validates and
+   rewrites them. Compare each design to the opposite rewrite and
+   convert the file indices through the two same-design reports.
+   All 720 pairs agree in both directions. Eight of the 56 reports
+   remain bijective. The other 48 carry repeated face indices.
+
+   Check the count independently from the locations of the cuts.
+   Four parts retain a common pair of meridians. Each gives two
+   pairs for each skin and each end rim, plus four for each opening,
+   or 16 in total. Four have different meridians outside both
+   openings, giving 24 pairs each. For the other twenty, the old
+   meridians cross both openings. Each crossing divides two wall
+   segments, giving 28 pairs per part. Thus
+   `4 × 16 + 4 × 24 + 20 × 28 = 720`. The check also counts the
+   pairs per named segment, accounting for the swapped chart axes.
+
+| Check | Result |
+| --- | ---: |
+| Rephased parts read, validated and written | 28 of 28 |
+| Largest volume difference between readers | 2.95 × 10⁻⁸ mm³ |
+| First restoration retaining the slot | 56 of 56 |
+| Largest difference between the two restored volumes | 1.34 × 10⁻¹¹ mm³ |
+| Largest difference from independent normal integration after filling the oval | 0.04056 mm³ |
+| Outdated files refused on the next edit | 28 of 28 |
+| Second restoration with the matching revision | 28 of 28 |
+| Largest difference from integration after filling both openings | 0.04119 mm³ |
+
+6. **Combine two changes.** Change the parameter speed on every
+   oval arc as well as moving the seam. Initially only 16 of the
+   56 comparisons succeeded. In one rejected example an extra knot
+   appeared at 0.9999999999999994 after splitting a trim. Applying
+   the same station rule to both curves and supports and excluding
+   transverse walls gives 56 byte-identical reports compared with
+   changing the seam alone. Open CASCADE validated all 28 new
+   parts. The reader volumes differ by at most 9.60 × 10⁻⁸ mm³.
+   Now increase the middle weight on just the first arc by 1%.
+   The volume changes by 0.00578 to 0.01122 mm³. All 28 altered
+   openings require repair, even though each difference is below
+   the 0.1 mm³ tolerance used to test the offset.
+
+**Limits.** Restricted supports must still agree after affine or
+supported projective changes of each parameter, chart reversal or
+transpose, and compatible basis refinement. Different extensions
+outside the trim or an undefined normal at a candidate support
+corner can prevent a match. A general nonlinear change,
+unresolved contacts between nearly coincident curves or ambiguous
+owners require repair. This comparison recovers correspondence to
+a known design. A STEP file alone does not identify the generating
+operations.
 
 ### Independent example
 

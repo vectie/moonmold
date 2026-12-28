@@ -115,6 +115,17 @@ async fn check_sleeve(
     ready(locate(edit, ".sheet-result small:has-text('L1')"))
     shot(page, path + "-partition")
   }
+  let rotated = text(global_value("process"), "env.MOONMOLD_ROTATED_STEP")
+  if !rotated.is_empty() {
+    wait(() => call(picker, "setInputFiles", [v(rotated)])) |> ignore
+    ready(locate(edit, ".sheet-matched:has-text('14 → 12')"))
+    let slots = locate(edit, ".sheet-result small:has-text('L1')")
+    ready(slots)
+    assert_true(
+      string(wait(() => call(slots, "innerText", []))).has_suffix("7, 10, 9, 8"),
+    )
+    shot(page, path + "-meridian")
+  }
   fill(edit, middle, "0")
   assert_true(@host.number(wait(() => call(matched, "count", []))) == 0)
   wait(() => call(picker, "setInputFiles", [v(file_name)])) |> ignore

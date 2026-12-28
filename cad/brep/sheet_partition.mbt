@@ -1,7 +1,7 @@
 ///|
 // The corner inversion only proposes a rectangular restriction. Compare
 // the complete rational nets, including weights, on a common basis.
-fn sheet_restriction(parent : @brep.Face, child : @brep.Face) -> Bool raise {
+fn sheet_restriction(parent : Face, child : Face) -> Bool raise {
   guard parent.surface is Spline(s) && child.surface is Spline(t) else {
     return false
   }
@@ -14,20 +14,20 @@ fn sheet_restriction(parent : @brep.Face, child : @brep.Face) -> Bool raise {
   for point in [p, q] {
     for axis in [v(1, 0, 0), v(0, 1, 0), v(0, 0, 1)] {
       let x = point.dot(axis)
-      if !s.net.any(r => r.any(w => w.point.dot(axis) <= x + 1.0e-7)) ||
-        !s.net.any(r => r.any(w => w.point.dot(axis) >= x - 1.0e-7)) {
+      if !s.net.any(r => r.any(w => w.point.dot(axis) <= x + EPS)) ||
+        !s.net.any(r => r.any(w => w.point.dot(axis) >= x - EPS)) {
         return false
       }
     }
   }
   let (u, w) = s.project(p)
-  if s.at(u, w).point.sub(p).length() > 1.0e-7 {
+  if s.at(u, w).point.sub(p).length() > EPS {
     return false
   }
   let (x, y) = s.project(q)
   if (u - x).abs() < 1.0e-11 ||
     (w - y).abs() < 1.0e-11 ||
-    s.at(x, y).point.sub(q).length() > 1.0e-7 {
+    s.at(x, y).point.sub(q).length() > EPS {
     return false
   }
   let crop = s.trim(u.min(x), u.max(x), w.min(y), w.max(y))
@@ -41,7 +41,7 @@ fn sheet_restriction(parent : @brep.Face, child : @brep.Face) -> Bool raise {
   if a.net[0][a.net[0].length() - 1].point
     .sub(t.net[0][t.net[0].length() - 1].point)
     .length() >
-    1.0e-7 {
+    EPS {
     return false
   }
   equivalent_patch(a, t)
@@ -51,7 +51,7 @@ fn sheet_restriction(parent : @brep.Face, child : @brep.Face) -> Bool raise {
 // A directed edge may have acquired new vertices on export. Keep
 // exact segments so a chord, bulge or reversed use cannot match merely
 // because its endpoints coincide.
-fn recovery_spans(c : @brep.Curve) -> Array[@nurbs.Curve] raise {
+fn recovery_spans(c : Curve) -> Array[@nurbs.Curve] raise {
   fn bezier(ps : Array[Vec]) -> @nurbs.Curve raise {
     @nurbs.curve(
       @nurbs.bezier(ps.length() - 1),
@@ -102,36 +102,67 @@ fn recovery_spans(c : @brep.Curve) -> Array[@nurbs.Curve] raise {
 
 ///|
 fn sheet_perimeter(
-  body : @brep.Body,
+  body : Body,
   ids : Array[Int32],
 ) -> Array[@nurbs.Curve] raise {
+  guard sheet_islands(body, ids) is [(_, perimeter)] else {
+    fail("Disconnected sheet faces")
+  }
+  perimeter
+}
+
+///|
+fn sheet_islands(
+  body : Body,
+  ids : Array[Int32],
+) -> Array[(Array[Int32], Array[@nurbs.Curve])] raise {
   // Cancel only actual paired uses of the same topological edge.
-  let outer = []
-  let seen = [ids[0]]
-  for i = 0; i < seen.length(); i = i + 1 {
-    let f = seen[i]
-    for wire in body.faces[f].loops {
-      for e in wire {
-        let edge = body.edges[e.edge]
-        guard edge.faces is [a, b] && a != b else {
-          fail("Unpaired sheet edge")
-        }
-        let other = if a == f { b } else { a }
-        if ids.contains(other) {
-          if !seen.contains(other) {
-            seen.push(other)
+  let parts = []
+  let visited = []
+  for seed in ids {
+    if visited.contains(seed) {
+      continue
+    }
+    let outer = []
+    let seen = [seed]
+    for i = 0; i < seen.length(); i = i + 1 {
+      let f = seen[i]
+      for wire in body.faces[f].loops {
+        for e in wire {
+          let edge = body.edges[e.edge]
+          guard edge.faces is [a, b] && a != b else {
+            fail("Unpaired sheet edge")
           }
-        } else {
-          let c = if e.forward { edge.curve } else { edge.curve.reverse() }
-          outer.append(recovery_spans(c))
+          let other = if a == f { b } else { a }
+          if ids.contains(other) {
+            if !seen.contains(other) {
+              seen.push(other)
+            }
+          } else {
+            let c = if e.forward { edge.curve } else { edge.curve.reverse() }
+            outer.append(recovery_spans(c))
+          }
         }
       }
     }
+    guard !outer.is_empty() else { fail("Missing sheet perimeter") }
+    visited.append(seen)
+    parts.push((seen, outer))
   }
-  guard seen.length() == ids.length() && !outer.is_empty() else {
-    fail("Disconnected sheet faces")
+  parts
+}
+
+///|
+// Splitting a few ulps away from a saturated knot leaves an extra
+// span after normalization, sometimes with an invalid multiplicity.
+fn recovery_station(c : @nurbs.Curve, p : Vec) -> Double {
+  let u = c.project(p)
+  for t in c.basis.knots {
+    if (t - u).abs() < 1.0e-11 && near(c.at(t).point, p) {
+      return t
+    }
   }
-  outer
+  u
 }
 
 ///|
@@ -139,13 +170,11 @@ fn recovery_prefix(
   c : @nurbs.Curve,
   end : Vec,
 ) -> (@nurbs.Curve, @nurbs.Curve?)? raise {
-  if c.poles[c.poles.length() - 1].point.sub(end).length() <= 1.0e-7 {
+  if c.poles[c.poles.length() - 1].point.sub(end).length() <= EPS {
     return Some((c, None))
   }
-  let t = c.project(end)
-  guard t > 1.0e-12 &&
-    t < 1 - 1.0e-12 &&
-    c.at(t).point.sub(end).length() <= 1.0e-7 else {
+  let t = recovery_station(c, end)
+  guard t > 1.0e-12 && t < 1 - 1.0e-12 && c.at(t).point.sub(end).length() <= EPS else {
     return None
   }
   let (first, rest) = c.split(t)
@@ -158,18 +187,33 @@ fn sheet_boundaries_agree(
   b : Array[@nurbs.Curve],
 ) -> Bool raise {
   while !a.is_empty() {
-    guard a.search_by(c => {
-        b.any(d => c.poles[0].point.sub(d.poles[0].point).length() <= 1.0e-7)
+    let k = if a.search_by(c => {
+        b.any(d => near(c.poles[0].point, d.poles[0].point))
       })
-      is Some(k) else {
-      return false
+      is Some(i) {
+      i
+    } else {
+      // Moving a periodic chart cut can change every vertex on an
+      // otherwise identical rim. Make one common start on that wire.
+      let first = a[0].poles[0].point
+      let mut split = false
+      for i, c in b {
+        if recovery_prefix(c, first) is Some((head, Some(tail))) {
+          b[i] = head
+          b.push(tail)
+          split = true
+          break
+        }
+      }
+      guard split else { return false }
+      0
     }
     let p = a[k]
     ignore(a.remove(k))
     let start = p.poles[0].point
     let indices = []
     for i, q in b {
-      if start.sub(q.poles[0].point).length() <= 1.0e-7 {
+      if start.sub(q.poles[0].point).length() <= EPS {
         indices.push(i)
       }
     }
@@ -208,14 +252,14 @@ fn sheet_boundaries_agree(
 fn straight_portion(c : @nurbs.Curve) -> Bool {
   let a = c.poles[0].point
   let d = c.poles[c.poles.length() - 1].point.sub(a)
-  if d.length() < 1.0e-7 {
+  if d.length() < EPS {
     return false
   }
   let axis = d.unit()
   let mut last = -1.0
   for p in c.poles {
     let r = p.point.sub(a)
-    if r.cross(axis).length() > 1.0e-7 || r.dot(axis) <= last {
+    if r.cross(axis).length() > EPS || r.dot(axis) <= last {
       return false
     }
     last = r.dot(axis)
@@ -227,8 +271,8 @@ fn straight_portion(c : @nurbs.Curve) -> Bool {
 // Discover all candidates in both directions before accepting a group.
 // A competing cover is a repair case, never a choice by face order.
 fn sheet_covers(
-  parent : @brep.Body,
-  child : @brep.Body,
+  parent : Body,
+  child : Body,
   parents : Array[Int32],
   children : Array[Int32],
 ) -> Array[(Int32, Array[Int32])] {
