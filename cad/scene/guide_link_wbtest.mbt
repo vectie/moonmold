@@ -261,3 +261,95 @@ test "configure the plate, preserve the live source and reuse after failed rows"
     (cold.exact.boundary(1).properties().volume_mm3 - volume).abs() < 1.0e-7,
   )
 }
+
+///|
+test "author two rails, configure the plate, reopen the selected row and release" {
+  let plate = link_item("plate", Feature("base", Box(4, 2, 12)))
+  let grip = link_item("part", guided_block())
+  let source = Json(step_scene([plate, grip]))
+  let links = block_links()
+  fn edit(session : Json, cmd : GuideCommand) -> Json raise {
+    guard session is { "document": doc, "selected": String(id), .. } else {
+      fail("Missing source")
+    }
+    edit_guides(doc, id, Json(cmd))
+  }
+  let first = edit_guides(source, "", Json(GuideCommand::Bind(links[0])))
+  let both = edit(first, Bind(links[1]))
+  let copy = edit(both, CopyTo("long"))
+  let change : Override = {
+    object: "plate",
+    feature: "base",
+    setting: Height(20),
+  }
+  let long = edit(copy, Set(change))
+  let longer = edit(long, Set({ ..change, setting: Height(24), }))
+  guard longer is { "document": table, "active": active, "scene": resolved, .. } &&
+    table
+    is {
+      "schema": "vectie.moonmold.configurations.v2",
+      "variants": [{ "changes": [_], .. }],
+      ..
+    } &&
+    configure(table.stringify())
+    is { "rows": [{ "ok": true, "scene": selected, .. }], .. } else {
+    fail("Expected editable row")
+  }
+  assert_eq(active, selected)
+  let live = decode_scene(resolved.stringify()).compile(None)
+  assert_true(
+    (live.exact.boundary(1).properties().volume_mm3 - 288).abs() < 1.0e-6,
+  )
+  assert_eq(edit_guides(table, "long", "Inspect"), longer)
+  let base = edit(longer, Select(""))
+  guard base is { "active": original, .. } && both is { "active": saved, .. } else {
+    fail("Missing original")
+  }
+  assert_eq(original, saved)
+  let single = edit(base, Release("part", "loft", 1))
+  let free = edit(single, Release("part", "loft", 2))
+  guard free
+    is {
+      "document": { "schema": "vectie.moonmold.configurations.v1", .. },
+      "active": plain,
+      ..
+    } else {
+    fail("Expected unlinked scene")
+  }
+  assert_eq(plain, source)
+  // Both links fit a 4 mm row but disagree on a 5 mm original.
+  let wider = edit(free, Set({ ..change, setting: Width(5), }))
+  let narrow = edit(
+    edit(wider, Select("long")),
+    Set({ ..change, setting: Width(4), }),
+  )
+  let one = edit(narrow, Bind(links[0]))
+  let conflict = try {
+    ignore(edit(one, Bind(links[1])))
+    false
+  } catch {
+    e => e.to_string().contains("Conflicting")
+  }
+  assert_true(conflict)
+  guard edit(single, Bind(links[0])) is { "scene": fixed, .. } &&
+    base is { "scene": original_scene, .. } else {
+    fail("Missing repair")
+  }
+  assert_eq(fixed, original_scene)
+  for
+    bad in [
+      GuideCommand::Select("unknown"),
+      CopyTo("long"),
+      Set({ ..change, setting: Width(10), }),
+      Release("part", "loft", 3),
+    ] {
+    let accepted = try {
+      ignore(edit(longer, bad))
+      true
+    } catch {
+      _ => false
+    }
+    assert_false(accepted)
+  }
+  assert_eq(edit_guides(table, "long", "Inspect"), longer)
+}

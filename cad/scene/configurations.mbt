@@ -133,6 +133,21 @@ fn Form::configured(form : Form, changes : Array[Override]) -> Form raise {
 }
 
 ///|
+fn setting_key(setting : Setting) -> String {
+  match setting {
+    Width(_) => "Width"
+    Height(_) => "Height"
+    Diameter(_) => "Diameter"
+    Depth(_) => "Depth"
+    Twist(_) => "Twist"
+    Thickness(_) => "Thickness"
+    PathConstraint(i, _) => "Path" + i.to_string()
+    RadiusProfile(_) => "RadiusProfile"
+    Suppress => "Suppress"
+  }
+}
+
+///|
 fn Configuration::instantiate(
   row : Configuration,
   source : Scene,
@@ -145,17 +160,7 @@ fn Configuration::instantiate(
     }
     let key = (c.object, c.feature)
     let tags = keys.get(key).unwrap_or([])
-    let tag = match c.setting {
-      Width(_) => "Width"
-      Height(_) => "Height"
-      Diameter(_) => "Diameter"
-      Depth(_) => "Depth"
-      Twist(_) => "Twist"
-      Thickness(_) => "Thickness"
-      PathConstraint(i, _) => "Path" + i.to_string()
-      RadiusProfile(_) => "RadiusProfile"
-      Suppress => "Suppress"
-    }
+    let tag = setting_key(c.setting)
     guard !tags.contains(tag) &&
       !tags.contains("Suppress") &&
       (tags.is_empty() || tag != "Suppress") else {

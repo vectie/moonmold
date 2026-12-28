@@ -18,6 +18,8 @@ pub fn boundary(@json.Json) -> @brep.Body raise
 
 pub fn configure(String) -> @json.Json raise
 
+pub fn edit_guides(@json.Json, String, @json.Json) -> @json.Json raise
+
 pub fn export_assembly(String, String) -> Unit raise
 
 pub fn export_drawings(String, String) -> Unit raise
