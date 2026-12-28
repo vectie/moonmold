@@ -1,7 +1,7 @@
 ----
 import {
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/process",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
   "moonbitlang/core/math",
@@ -257,10 +257,10 @@ async fn main {
   guard !@fs.exists(dir) else { fail("Choose a new result directory") }
   @fs.mkdir(dir)
   async fn run(args : Array[String]) -> Unit {
-    guard @process.run(exe, args) == 0 else { fail(args.join(" ")) }
+    guard @process.run(exe, args).exit_code == 0 else { fail(args.join(" ")) }
   }
   async fn volume(path : String, expected : Double) -> Unit {
-    guard @json.parse(@fs.read_file(path).text())
+    guard @json.parse(@fs.read_text(path))
       is { "objects": [{ "volume_mm3": Number(x, ..), .. }], .. } &&
       (x - expected).abs() < 1.0e-8 else {
       fail("Incorrect volume in " + path)
@@ -273,20 +273,18 @@ async fn main {
     let d = (9.0 + 1.5 * i.to_double()) / 10
     let slab = 80.0 * d
     let source = base + ".json"
-    @fs.write_file(source, panel(d, false).stringify())
-    @fs.write_file(base + "-split.json", panel(d, true).stringify())
+    @fs.write_text(source, panel(d, false).stringify())
+    @fs.write_text(base + "-split.json", panel(d, true).stringify())
     run(["exchange", base + "-split.json", base + "-split"])
     run(["import-step", base + "-split/model.step", base + "-copy"])
-    let copy = @json.parse(
-      @fs.read_file(base + "-copy/model.scene.json").text(),
-    )
+    let copy = @json.parse(@fs.read_text(base + "-copy/model.scene.json"))
     warp(copy, h, grid)
-    @fs.write_file(base + "-warped.json", copy.stringify())
+    @fs.write_text(base + "-warped.json", copy.stringify())
     run(["exchange", base + "-warped.json", base + "-warped"])
     volume(base + "-warped/exchange.json", slab * (1 - vent - drain))
     let step = base + "-warped/model.step"
     run(["recover-sheet", source, step, base + ".map"])
-    guard @json.parse(@fs.read_file(base + ".map").text())
+    guard @json.parse(@fs.read_text(base + ".map"))
       is {
         "schema": "moonmold.sheet-recovery.v2",
         "source_count": 14,
@@ -336,9 +334,7 @@ async fn main {
     ] {
     let path = dir + "/" + rev
     guard plan is Object(fields) else { fail("Missing plan") }
-    fields["scene"] = @json.parse(
-      @fs.read_file(dir + "/" + model + ".json").text(),
-    )
+    fields["scene"] = @json.parse(@fs.read_text(dir + "/" + model + ".json"))
     fields["revision"] = Json(rev)
     fields["details"] = if detail == "" {
       []
@@ -356,9 +352,9 @@ async fn main {
         },
       ]
     }
-    @fs.write_file(path + ".json", plan.stringify())
+    @fs.write_text(path + ".json", plan.stringify())
     run(["drawings", path + ".json", path])
-    guard @json.parse(@fs.read_file(path + "/drawings.json").text())
+    guard @json.parse(@fs.read_text(path + "/drawings.json"))
       is {
         "pages": [_, _],
         "parts": [{ "section_y_mm": 4, .. }],
@@ -376,19 +372,26 @@ async fn main {
         "drawings.json", "review.pdf", "sheet-1.svg", "sheet-2.svg", "sheet-1.dxf",
         "sheet-2.dxf",
       ] {
-      guard @fs.read_file(path + "/" + name).text() ==
-        @fs.read_file(path + "-replay/" + name).text() else {
+      guard @fs.read_text(path + "/" + name) ==
+        @fs.read_text(path + "-replay/" + name) else {
         fail("Replay changed " + name)
       }
     }
-    plan = @json.parse(@fs.read_file(saved).text())
+    plan = @json.parse(@fs.read_text(saved))
     println("Reopened drawing revision " + rev)
   }
   if grid {
     // A crash or an unrelated reader error must not pass a refusal.
     async fn require_repair(args : Array[String], owner : String) -> Unit {
-      let (code, reason) = @process.collect_output_merged(exe, args)
-      let message = reason.text()
+      let reason = @process.run(
+        exe,
+        args,
+        stdout=Collect,
+        stderr=DuplicateStdout,
+        accepted_exit_code=_ => true,
+      )
+      let code = reason.exit_code
+      let message = reason.stdout_text()
       guard code != 0 &&
         !@fs.exists(args[args.length() - 1]) &&
         message.contains("Repair unmatched or ambiguous sheet faces") &&
@@ -413,7 +416,7 @@ async fn main {
     let path = dir + "/saddle"
     @fs.mkdir(path)
     run(["import-step", dir + "/4-vent-filled/model.step", path + "/plain"])
-    let raw = @fs.read_file(path + "/plain/model.scene.json").text()
+    let raw = @fs.read_text(path + "/plain/model.scene.json")
     let tags = ["roof", "raised", "opposite"]
     for
       (tag, h, bump) in [
@@ -424,11 +427,11 @@ async fn main {
       ] {
       let target = path + "/" + tag
       let shape = saddle(@json.parse(raw), h, bump)
-      @fs.write_file(target + ".json", shape.stringify())
+      @fs.write_text(target + ".json", shape.stringify())
       run(["exchange", target + ".json", target])
       if bump == 0 {
         volume(target + "/exchange.json", 140)
-        guard @json.parse(@fs.read_file(target + "/exchange.json").text())
+        guard @json.parse(@fs.read_text(target + "/exchange.json"))
           is {
             "objects": [
               {
@@ -465,8 +468,7 @@ async fn main {
           path + "/" + dst + "/model.step",
           report,
         ])
-        guard @json.parse(@fs.read_file(report).text())
-          is { "faces": Array(rows), .. } &&
+        guard @json.parse(@fs.read_text(report)) is { "faces": Array(rows), .. } &&
           rows.length() == 6 else {
           fail("Expected six matched faces")
         }

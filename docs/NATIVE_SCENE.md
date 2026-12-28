@@ -1,29 +1,20 @@
 # Native scene builds
 
-MoonMold evaluates a finite solid model, validates each component, and renders
-an orthographic view using a MoonBit CPU rasterizer. The native executable
-needs no Blender, OpenSCAD, Python, or GPU. The building adapter additionally
-uses Node 20+ and the local MoonBit build toolchain. From a checkout run
+MoonBit evaluates a finite solid model, validates each component and
+renders orthographic views with the CPU rasterizer. Run these commands
+from the repository root with fresh output directories.
 
 ```sh
-node bin/moonmold.mjs build --workspace-root "$PWD" \
-  --input fixtures/habitat-a.json --output evidence/generated/native-habitat
-moon run --target native --release cmd/native_cad -- scene \
-  evidence/generated/native-habitat/model.scene.json evidence/generated/rebuilt-habitat
+moon run --target native cmd/workbench -- build fixtures/habitat-a.json out-habitat
+moon run --target native cmd/workbench -- build fixtures/tower-b.json out-tower
+moon run --target native cmd/native_cad -- scene out-habitat/model.scene.json rebuilt-habitat
 ```
 
-Use an empty destination for the scene CLI. For an image-referenced plan
-set the workspace root to the directory containing `inputs/`, and give paths
-under that workspace. The building adapter checks the image digest and uses
-the supplied dimensions. It never infers scale from image pixels. Building
-plans contain 2–32 boxes and cylinders, with centered positions in mm.
-A repeated build verifies the original files. A changed input or artifact
-requires a fresh destination.
-
-The [workbench](EDITABLE_DESIGN.md) opens either the input plan or the
-editable scene. Use `npm run demo` and `npm run demo:transfer` for the two
-native fixture builds. The original deterministic semantic checks are
-`npm run demo:reference` and `npm run demo:reference:transfer`.
+The [native workbench](project/NATIVE_WORKBENCH.md) also accepts exact
+scene JSON and supported STEP parts. For building plans it converts
+centred boxes and cylinders. It preserves the input for review. Reference
+image validation, operator receipts and older interactive workflows
+described below apply to the [earlier release](https://github.com/vectie/moonmold/tree/c108707).
 
 ## Analytic exchange
 

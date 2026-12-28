@@ -1,5 +1,7 @@
 # Space existing references evenly between fixed endpoints
 
+> Historical reference client. See [native migration status](project/NATIVE_WORKBENCH.md).
+
 Place differently sized panels, signs or display elements with equal projected
 edge gaps, without measuring and typing every translation. Choose the existing
 references in their intended order along a world axis. The first and last stay
@@ -82,14 +84,8 @@ have tiny roundoff adjustments.
 
 ## Function and operation evidence
 
-```js
-import { distributeReferenceLayout } from './adapter/reference-distribution.mjs';
-const result = distributeReferenceLayout({
-  layout,
-  instance_ids: ['left', 'wide', 'tall', 'right'],
-  axis: 'x',
-});
-```
+The operation took `layout`, `instance_ids` and `axis`. The original
+example distributed `left`, `wide`, `tall` and `right` along X.
 
 Those three fields are required and no others are accepted. The result is the
 normal layout composition plus `distribution`, with contract

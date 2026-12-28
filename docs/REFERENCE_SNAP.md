@@ -1,5 +1,7 @@
 # Place a reference by matching vertices
 
+> Historical reference client. See [native migration status](project/NATIVE_WORKBENCH.md).
+
 Use point placement to attach a chosen reference vertex to a vertex on another
 instance, optionally leaving a signed world XYZ millimetre offset. This is useful
 when bounding-box alignment cannot identify the desired mounting corner.
@@ -31,13 +33,9 @@ and composition reports to inspect them. `--expect-layout-sha256` and
 inspection. Omitting both binds them to the current input file. Changed source
 bytes or placements invalidate supplied identities.
 
-The reusable API is `snapReferenceLayout` in `adapter/reference-snap.mjs`:
-
-```js
-snapReferenceLayout({ layout, endpoint_a: { instance_id, vertex_index },
-  endpoint_b: { instance_id, vertex_index }, offset_mm: [x,y,z],
-  expected_layout_sha256, expected_geometry_sha256 });
-```
+The old `snapReferenceLayout` operation took `layout`, `endpoint_a`,
+`endpoint_b`, `offset_mm`, `expected_layout_sha256` and
+`expected_geometry_sha256`. Each endpoint named an instance and vertex index.
 
 A and B must belong to different instances. Offset requires exactly three finite
 numbers within ±1e9. Existing composition limits apply to final translations and

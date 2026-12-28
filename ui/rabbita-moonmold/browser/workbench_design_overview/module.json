@@ -1,9 +1,0 @@
-{
-  "asynchronous": false,
-  "exports": [
-    "transform",
-    "overview"
-  ],
-  "imports": [],
-  "dynamic": {}
-}

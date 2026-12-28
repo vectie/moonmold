@@ -1,5 +1,9 @@
 # Create, revise and inspect a digital model
 
+> These instructions describe the [former browser client](https://github.com/vectie/moonmold/tree/c108707).
+> See the [current native workbench](project/NATIVE_WORKBENCH.md) for
+> supported edits and file formats.
+
 Start the operator from a MoonMold checkout under `/Users/kq/moonsuite`.
 Use Node 20+, a WebGL2 browser and a local MoonBit installation with the native
 target for solid recipes. A profile or reference branch uses the existing Node

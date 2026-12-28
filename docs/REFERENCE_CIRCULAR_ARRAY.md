@@ -1,5 +1,7 @@
 # Make an editable circular reference array
 
+> Historical reference client. See [native migration status](project/NATIVE_WORKBENCH.md).
+
 Repeat one placed reference around a declared world-axis line. A circular array
 turns both its position and orientation. This makes radial panels, spoke-like
 layouts or repeated display elements without calculating each placement by hand.
@@ -59,13 +61,9 @@ hexadecimal, infinities and NaN reject. Unknown or duplicate flags reject.
 
 ## Function and operation lineage
 
-```js
-import { circularArrayReferenceLayout } from './adapter/reference-circular-array.mjs';
-const result = circularArrayReferenceLayout({
-  layout, instance_id: 'panel', axis: 'z', pivot_mm: [10,20,5],
-  step_deg: 90, count: 4,
-});
-```
+The original operation took `layout`, `instance_id`, `axis`, `pivot_mm`,
+`step_deg` and `count`. For example, four instances of `panel` were spaced
+90 degrees around the Z axis through `[10,20,5]` mm.
 
 All six fields are required. Unknown fields reject. `axis` is exactly `x`, `y`
 or `z`. The pivot contains three millimeter coordinates within ±1e9. The step

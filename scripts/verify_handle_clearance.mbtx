@@ -1,7 +1,7 @@
 ----
 import {
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/process",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
 }
@@ -197,7 +197,7 @@ fn grip(shape : Json, d : Double, tol : Double, others : Array[Json]) -> Json {
 
 ///|
 async fn read(path : String) -> Json {
-  @json.parse(@fs.read_file(path).text())
+  @json.parse(@fs.read_text(path))
 }
 
 ///|
@@ -208,7 +208,8 @@ async fn check_pair(
   linked : Bool,
 ) -> Unit {
   let report = b + ".history.json"
-  guard @process.run(exe, ["history", a + ".json", b + ".json", report]) == 0 &&
+  guard @process.run(exe, ["history", a + ".json", b + ".json", report]).exit_code ==
+    0 &&
     read(report)
     is {
       "objects": [
@@ -245,15 +246,18 @@ async fn exchange(
   contact : Bool,
   side~ : String = "inner",
 ) -> Unit {
-  @fs.write_file(base + ".json", scene.stringify())
-  let (code, output) = @process.collect_output_merged(exe, [
-    "exchange",
-    base + ".json",
-    base,
-  ])
+  @fs.write_text(base + ".json", scene.stringify())
+  let output = @process.run(
+    exe,
+    ["exchange", base + ".json", base],
+    stdout=Collect,
+    stderr=DuplicateStdout,
+    accepted_exit_code=_ => true,
+  )
+  let code = output.exit_code
   let step = @fs.exists(base + "/model.step")
   if contact {
-    let message = output.text()
+    let message = output.stdout_text()
     guard code != 0 &&
       !step &&
       message.contains("hollow/" + side + "/handle/wall/2") &&
@@ -262,7 +266,7 @@ async fn exchange(
     }
     println(base + " refused at " + side + " 2 and inner wall 6")
   } else {
-    guard code == 0 && step else { fail(base + " " + output.text()) }
+    guard code == 0 && step else { fail(base + " " + output.stdout_text()) }
   }
 }
 
@@ -361,19 +365,25 @@ async fn split_seat(exe : String, out : String) -> Unit {
   ]
   placement[2] = ["Cut", placement[2], [notch]]
   let base = out + "/split"
-  @fs.write_file(base + ".json", scene.stringify())
-  let (code, message) = @process.collect_output_merged(exe, [
-    "exchange",
-    base + ".json",
-    base,
-  ])
+  @fs.write_text(base + ".json", scene.stringify())
+  let message = @process.run(
+    exe,
+    ["exchange", base + ".json", base],
+    stdout=Collect,
+    stderr=DuplicateStdout,
+    accepted_exit_code=_ => true,
+  )
+  let code = message.exit_code
   guard code != 0 &&
     !@fs.exists(base + "/model.step") &&
     message
-    .text()
+    .stdout_text()
     .contains("grip/handle guide 1 from plate: Split or ambiguous") else {
     fail(
-      "Expected a split at the first guide in " + base + " " + message.text(),
+      "Expected a split at the first guide in " +
+      base +
+      " " +
+      message.stdout_text(),
     )
   }
   println("Split seat stopped before STEP at grip/handle guide 1")
@@ -404,8 +414,8 @@ async fn select_length(
   }
   let input = out + "/sizes.json"
   let output = out + "/results.json"
-  @fs.write_file(input, table.stringify())
-  guard @process.run(exe, ["configure", input, output]) == 0 &&
+  @fs.write_text(input, table.stringify())
+  guard @process.run(exe, ["configure", input, output]).exit_code == 0 &&
     read(output)
     is {
       "schema": "vectie.moonmold.configuration-results.v2",
@@ -445,7 +455,7 @@ async fn select_length(
 
 ///|
 async fn check_labels(drawing : String, long : Bool) -> Unit {
-  let pdf = @fs.read_file(drawing + "/review.pdf").text()
+  let pdf = @fs.read_text(drawing + "/review.pdf")
   let labels = if long {
     [("1", "69387.703"), ("1", "9600"), ("2", "121.243"), ("3", "120")]
   } else {
@@ -453,8 +463,8 @@ async fn check_labels(drawing : String, long : Bool) -> Unit {
   }
   for (page, label) in labels {
     let stem = drawing + "/sheet-" + page
-    guard @fs.read_file(stem + ".svg").text().contains(">" + label + "</text>") &&
-      @fs.read_file(stem + ".dxf").text().contains("\n1\n" + label + "\n") &&
+    guard @fs.read_text(stem + ".svg").contains(">" + label + "</text>") &&
+      @fs.read_text(stem + ".dxf").contains("\n1\n" + label + "\n") &&
       pdf.contains("(" + label + ") Tj") else {
       fail("Missing drawing value " + label + " in " + stem)
     }
@@ -481,7 +491,7 @@ async fn from_workbench(
   let table = prefix + ".configurations.json"
   let rows = out + "/rows.json"
   guard read(table) is { "source": original, .. } &&
-    @process.run(exe, ["configure", table, rows]) == 0 &&
+    @process.run(exe, ["configure", table, rows]).exit_code == 0 &&
     read(rows)
     is { "rows": [{ "ok": true, "id": "long", "scene": active, .. }], .. } &&
     active is { "links": [_, _], .. } &&
@@ -595,9 +605,11 @@ async fn main {
         ],
       }
     }
-    @fs.write_file(base + ".plan.json", plan.stringify())
-    guard @process.run(exe, ["drawings", base + ".plan.json", drawing]) == 0 &&
-      @process.run(exe, ["import-step", base + "/model.step", back]) == 0 else {
+    @fs.write_text(base + ".plan.json", plan.stringify())
+    guard @process.run(exe, ["drawings", base + ".plan.json", drawing]).exit_code ==
+      0 &&
+      @process.run(exe, ["import-step", base + "/model.step", back]).exit_code ==
+      0 else {
       fail("Missing delivery for " + name)
     }
     guard read(base + "/model.scene.json") == scene &&
@@ -665,8 +677,8 @@ async fn main {
       check_labels(drawing, length == 120)
     }
     if linked && name == "I" {
-      guard @fs.read_file(out + "/F/model.step").text() ==
-        @fs.read_file(base + "/model.step").text() else {
+      guard @fs.read_text(out + "/F/model.step") ==
+        @fs.read_text(base + "/model.step") else {
         fail("Changed STEP after restoring the plate")
       }
     }
@@ -676,8 +688,8 @@ async fn main {
     )
   }
   if sizes is Some(_) {
-    guard @fs.read_file(out + "/K/model.step").text() ==
-      @fs.read_file(out + "/review/model.step").text() else {
+    guard @fs.read_text(out + "/K/model.step") ==
+      @fs.read_text(out + "/review/model.step") else {
       fail("Review geometry differs from the active assembly")
     }
   } else if linked {

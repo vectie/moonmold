@@ -1,6 +1,6 @@
 ----
 import {
-  "moonbitlang/async@0.22.4/process",
+  "moonbitlang/core/async/process",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
   "moonbitlang/x/fs",
@@ -9,14 +9,12 @@ import {
 
 ///|
 async fn run(program : String, args : Array[String]) -> String {
-  let (code, out, err) = @process.collect_output(program, args)
-  guard code == 0 else { fail(err.text()) }
-  out.text().trim().to_owned()
+  let result = @process.run(program, args, stdout=Collect)
+  result.stdout_text().trim().to_owned()
 }
 
 ///|
-/// Package only a native executable and the existing reference layout and
-/// drawing clients. Source repositories are never import roots at runtime.
+/// Ship only native MoonBit programs. None requires a source checkout.
 async fn main {
   guard @env.args() is [_, target] &&
     target.has_prefix("/Users/kq/moonsuite/") &&
@@ -27,34 +25,34 @@ async fn main {
     )
   }
   ignore(
-    run("moon", ["build", "--target", "native", "--release", "cmd/native_cad"]),
+    run("moon", [
+      "build", "--target", "native", "--release", "--strip", "cmd/native_cad", "cmd/workbench",
+      "cmd/moonflow_adapter",
+    ]),
   )
   @fs.create_dir(target)
   @fs.create_dir(target + "/bin")
-  @fs.create_dir(target + "/adapter")
-  let files = [
-    "bin/moonmold-native-cad", "bin/moonmold-reference-layout.mjs", "bin/moonmold-reference-drawing.mjs",
-    "adapter/protocol.mjs",
-  ]
-  for
-    name in [
-      "layout", "drawing", "glb", "placements", "layout-section", "mesh", "workbench",
-      "stl", "ply", "glb-import", "rotation", "section", "section-dxf", "section-export",
-    ] {
-    files.push("adapter/reference-" + name + ".mjs")
-  }
   let entries : Array[Json] = []
-  for i, file in files {
-    let source = if i == 0 {
-      "_build/native/release/build/cmd/native_cad/native_cad.exe"
-    } else {
-      file
-    }
+  for
+    (pkg, name) in [
+      ("native_cad", "moonmold-native-cad"),
+      ("workbench", "moonmold"),
+      ("moonflow_adapter", "moonmold-moonflow"),
+    ] {
+    let file = "bin/" + name
+    let source = "_build/native/release/build/cmd/" + pkg + "/" + pkg + ".exe"
     let dest = target + "/" + file
     @fs.write_bytes_to_file(dest, @fs.read_file_to_bytes(source))
-    if i == 0 {
-      ignore(run("chmod", ["755", dest]))
-      assert_eq(run(dest, ["scene-version"]), "vectie.moonmold.native-scene.v1")
+    ignore(run("chmod", ["755", dest]))
+    match pkg {
+      "native_cad" =>
+        assert_eq(
+          run(dest, ["scene-version"]),
+          "vectie.moonmold.native-scene.v1",
+        )
+      "workbench" =>
+        assert_eq(run(dest, ["version"]), "vectie.moonmold.workbench.v1")
+      _ => ignore(@json.parse(run(dest, ["capability"])))
     }
     let sha = run("shasum", ["-a", "256", dest])
       .split(" ")

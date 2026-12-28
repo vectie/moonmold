@@ -1,5 +1,20 @@
 # Working notes
 
+## Native runtime
+
+- The [native workbench](NATIVE_WORKBENCH.md) replaces the browser
+  toolchain. Use the native validation commands in the root guide.
+  Instructions below involving generated client bundles, Node,
+  browser workers or browser test runners are historical. The old
+  sources and tests are available at `c108707`.
+- The workbench shares one in-memory revision between local tabs.
+  Submit edits only against their rendered revision. Rebuild before
+  changing history. A model projection cannot determine dimensions,
+  placement or export geometry.
+- Preserve the distinction between a centred building component and
+  the base plane or lower corner of a scene primitive. Verify both
+  the centres and the derived files when porting an import path.
+
 ## Exact geometry
 
 - A seam can become a knot inside a STEP face without moving any

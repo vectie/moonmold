@@ -1,5 +1,9 @@
 # From freeform construction to engineering delivery
 
+> The [native workbench](NATIVE_WORKBENCH.md) is now the shipping interface.
+> The interface and AI trials below refer to the previous client.
+> The native kernel and exchange checks remain reproducible independently.
+
 Start at [b07a503](FREEFORM_TRIMMING.md). A user should be able to create
 a grip, hollow it, cut it, change its spine and deliver the revised
 assembly without rebuilding the design in another application.

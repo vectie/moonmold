@@ -1,7 +1,7 @@
 ----
 import {
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/process",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
   "moonbitlang/core/string",
@@ -173,8 +173,9 @@ async fn compare(
   step : String,
   report : String,
 ) -> Unit {
-  guard @process.run(exe, ["recover-sheet", source, step, report]) == 0 &&
-    @json.parse(@fs.read_file(report).text())
+  guard @process.run(exe, ["recover-sheet", source, step, report]).exit_code ==
+    0 &&
+    @json.parse(@fs.read_text(report))
     is { "schema": "moonmold.sheet-recovery.v1", "faces": Array(rows), .. } &&
     rows.length() == 6 else {
     fail("Missing faces in " + report)
@@ -206,13 +207,15 @@ async fn main {
     let base = dir + "/" + name
     let source = "fixtures/kernel/" + name + ".scene.json"
     let other = "fixtures/kernel/" + names[1 - i] + ".scene.json"
-    guard @process.run(exe, ["exchange", source, base]) == 0 else { fail(name) }
-    @fs.write_file(
+    guard @process.run(exe, ["exchange", source, base]).exit_code == 0 else {
+      fail(name)
+    }
+    @fs.write_text(
       base + ".step",
-      refit(@fs.read_file(base + "/model.step").text(), i == 0),
+      refit(@fs.read_text(base + "/model.step"), i == 0),
     )
     compare(exe, other, base + ".step", base + ".map.json")
-    guard @process.run(exe, ["import-step", base + ".step", base + "-import"]) ==
+    guard @process.run(exe, ["import-step", base + ".step", base + "-import"]).exit_code ==
       0 else {
       fail("Failed to import " + name)
     }

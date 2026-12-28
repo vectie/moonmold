@@ -1,5 +1,7 @@
 # Make mirrored reference counterparts
 
+> Historical reference client. See [native migration status](project/NATIVE_WORKBENCH.md).
+
 Create a left/right, front/back or above/below counterpart from one or more
 already placed references. Choose a world-axis plane explicitly in millimetres.
 All originals stay in place. Selected mirrored copies are appended as ordinary,
@@ -68,16 +70,9 @@ Without `--output`, the selected format goes to stdout. Output files must not
 already exist. The command never overwrites them. Input errors print a JSON error
 to stderr and exit nonzero.
 
-The Node entry point is `mirrorReferenceLayout` in `adapter/reference-mirror.mjs`:
-
-```js
-mirrorReferenceLayout({
-  layout: savedLayout,
-  instance_ids: ['panel'],
-  plane: { axis: 'x', position_mm: 50 },
-  suffix: '-mirror'
-});
-```
+The old `mirrorReferenceLayout` operation used `layout`, `instance_ids`,
+`plane` and `suffix`. Its example mirrored `panel` across X = 50 mm and
+appended `-mirror`.
 
 Saved recipes additionally declare
 `contract_id: "moonmold.reference-layout-mirror.v1"`. There is no new HTTP route

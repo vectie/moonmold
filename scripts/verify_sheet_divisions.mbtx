@@ -1,7 +1,7 @@
 ----
 import {
-  "moonbitlang/async@0.22.11/fs",
-  "moonbitlang/async@0.22.11/process",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
   "moonbitlang/core/env",
   "moonbitlang/core/json",
 }
@@ -545,10 +545,10 @@ async fn main {
   guard !@fs.exists(dir) else { fail("Choose a new result directory") }
   @fs.mkdir(dir)
   async fn run(args : Array[String]) -> Unit {
-    guard @process.run(exe, args) == 0 else { fail(args.join(" ")) }
+    guard @process.run(exe, args).exit_code == 0 else { fail(args.join(" ")) }
   }
   async fn emit(base : String, shape : Json) -> Unit {
-    @fs.write_file(base + ".json", shape.stringify())
+    @fs.write_text(base + ".json", shape.stringify())
     run(["exchange", base + ".json", base])
   }
   for i in 0..<12 {
@@ -594,7 +594,7 @@ async fn main {
       } else {
         (80.0 * m, 10.0 * cx, 8.0 * cy, vertical)
       }
-      guard @json.parse(@fs.read_file(path + "/exchange.json").text())
+      guard @json.parse(@fs.read_text(path + "/exchange.json"))
         is {
           "objects": [
             {
@@ -632,8 +632,7 @@ async fn main {
           report,
         ])
         let expected = owners(src, dst, grid, p, folded, joined, internal)
-        guard @json.parse(@fs.read_file(report).text())
-          is { "faces": Array(rows), .. } &&
+        guard @json.parse(@fs.read_text(report)) is { "faces": Array(rows), .. } &&
           rows.length() == expected.length() else {
           fail("Incorrect face count in " + report)
         }
@@ -673,15 +672,22 @@ async fn main {
   )
   for src in ["whole", "first", "second"] {
     let report = dir + "/rejected-" + src + ".map"
-    let (code, reason) = @process.collect_output_merged(exe, [
-      "recover-sheet",
-      dir + "/4-" + src + ".json",
-      dir + "/changed/model.step",
-      report,
-    ])
+    let reason = @process.run(
+      exe,
+      [
+        "recover-sheet",
+        dir + "/4-" + src + ".json",
+        dir + "/changed/model.step",
+        report,
+      ],
+      stdout=Collect,
+      stderr=DuplicateStdout,
+      accepted_exit_code=_ => true,
+    )
+    let code = reason.exit_code
     guard code != 0 &&
       !@fs.exists(report) &&
-      reason.text().contains("Repair unmatched or ambiguous sheet faces") else {
+      reason.stdout_text().contains("Repair unmatched or ambiguous sheet faces") else {
       fail("Expected a repair request for " + src)
     }
   }

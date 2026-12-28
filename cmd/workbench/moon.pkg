@@ -1,0 +1,17 @@
+import {
+  "moonbitlang/core/async/http",
+  "moonbitlang/core/async/socket",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+  "moonbitlang/x/fs",
+  "moonbitlang/x/crypto",
+  "vectie/moonmold/cad/scene",
+  "vectie/moonmold/cad/solid",
+  "vectie/moonmold/cad/format",
+}
+
+supported_targets = "native"
+
+pkgtype(kind: "executable")

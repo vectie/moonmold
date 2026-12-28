@@ -46,12 +46,14 @@ Run:
 
 ```sh
 moon fmt
-moon info
-moon check --target all --warn-list +unnecessary_annotation
-moon test --target all
-npm test
+moon info --target native
+moon check --target native --warn-list +unnecessary_annotation
+moon test --target native --release --strip
 ```
 
 Run both demo fixtures when changing operation compilation, representation
-policy, canonicalization, or experiment reporting.
+policy, canonicalization, or experiment reporting. Follow the
+[native package check](docs/project/NATIVE_WORKBENCH.md#build-and-verify)
+for both fixtures. Keep the workbench, adapters and test programs on
+native MoonBit. Do not reintroduce a browser script or Node runtime.
 

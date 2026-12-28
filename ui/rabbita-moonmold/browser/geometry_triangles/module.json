@@ -1,8 +1,0 @@
-{
-  "asynchronous": false,
-  "exports": [
-    "trianglePair"
-  ],
-  "imports": [],
-  "dynamic": {}
-}

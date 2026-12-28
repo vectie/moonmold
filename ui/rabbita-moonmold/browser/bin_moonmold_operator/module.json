@@ -1,9 +1,0 @@
-{
-  "asynchronous": false,
-  "exports": [],
-  "imports": [
-    "node:path",
-    "../adapter/operator-server.mjs"
-  ],
-  "dynamic": {}
-}

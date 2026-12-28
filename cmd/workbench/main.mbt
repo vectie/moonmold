@@ -1,0 +1,134 @@
+///|
+fn decoded(s : StringView) -> String raise {
+  let out = Buffer()
+  let mut i = 0
+  while i < s.length() {
+    match s[i] {
+      '%' => {
+        guard i + 2 < s.length() else { fail("Missing encoded byte") }
+        let n = @string.parse_int(s[i + 1:i + 3], radix=16)
+        guard n >= 0 && n <= 255 else { fail("Bad byte") }
+        out.write_byte(n.to_byte())
+        i += 3
+      }
+      '+' => {
+        out.write_byte(b' ')
+        i += 1
+      }
+      c => {
+        guard c.to_int() < 128 else { fail("Expected encoded form") }
+        out.write_byte(c.to_int().to_byte())
+        i += 1
+      }
+    }
+  }
+  @utf8.decode(out.to_bytes())
+}
+
+///|
+fn fields(body : Bytes) -> Map[String, String] raise {
+  let form : Map[String, String] = Map([])
+  for pair in @utf8.decode(body).split("&") {
+    guard pair.split_once("=") is Some((key, value)) else {
+      fail("Invalid form")
+    }
+    let k = decoded(key)
+    guard !form.contains(k) else { fail("Repeated field") }
+    form[k] = decoded(value)
+  }
+  form
+}
+
+///|
+async fn serve(d : Desk, port : String) -> Unit {
+  let server = @http.Server(@socket.Addr::parse("127.0.0.1:" + port), headers={
+    "Content-Security-Policy": "default-src 'none'; script-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+  })
+  let host = "127.0.0.1:" + server.local_addr().port.to_string()
+  println("http://" + host + "/")
+  server.run_forever(allow_failure=true, max_connections=8) <| ((req, conn) => {
+    async fn send(code : Int32, kind : String, bytes : Bytes) -> Unit {
+      conn.send_response(code, if code == 200 { "OK" } else { "Error" }, extra_headers={
+        "Content-Type": kind,
+      })
+      conn.write(bytes)
+      conn.end_response()
+    }
+    let html = "text/html; charset=utf-8"
+    if req.headers.get("Host") != Some(host) {
+      send(403, "text/plain", b"Loopback only")
+      return
+    }
+    match (req.meth, req.path) {
+      (Get, "/") => send(200, html, @utf8.encode(d.page(None)))
+      (Get, "/model.step") =>
+        send(
+          200,
+          "application/step",
+          @utf8.encode(@scene.step_text(d.model.source.stringify())),
+        )
+      (Get, "/model.scene.json") =>
+        send(
+          200,
+          "application/json",
+          @utf8.encode(d.model.source.stringify(indent=2)),
+        )
+      (Get, path) if path == "/view.png?v=" + d.version.to_string() =>
+        send(200, "image/png", d.model.view(d.angle, d.selected))
+      (Post, "/edit") => {
+        guard req.headers.get("Origin") == Some("http://" + host) &&
+          req.headers.get("Content-Type") ==
+          Some("application/x-www-form-urlencoded") &&
+          req.headers.get("Content-Length") is Some(length) &&
+          (@string.parse_int(length) catch { _ => 99999999 }) <= 16000000 else {
+          send(403, "text/plain", b"Invalid local form")
+          return
+        }
+        let body = conn.read_all()
+        d.edit(fields(body)) catch {
+          e => {
+            let note = e
+              .to_string()
+              .split(" FAILED: ")
+              .to_array()
+              .last()
+              .unwrap()
+              .to_owned()
+            send(422, html, @utf8.encode(d.page(Some(note))))
+            return
+          }
+        }
+        conn.send_response(303, "See Other", extra_headers={ "Location": "/" })
+        conn.end_response()
+      }
+      _ => send(404, "text/plain", b"Not found")
+    }
+  })
+}
+
+///|
+async fn main {
+  match @env.args() {
+    [_, "version"] => println("vectie.moonmold.workbench.v1")
+    [_, "build", input, output] => {
+      guard !@fs.path_exists(output) else {
+        fail("Choose a new output directory")
+      }
+      let text = @fs.read_file_to_string(input)
+      let source = read_source(text).stringify()
+      let step = @scene.step_text(source)
+      ignore(@scene.Compiler::new().build(source, output))
+      @fs.write_string_to_file(output + "/model.scene.json", source)
+      @fs.write_string_to_file(output + "/model.step", step)
+      @fs.write_string_to_file(output + "/source.txt", text)
+      println(output)
+    }
+    [_, "serve", port, input] =>
+      serve(Desk::open(read_source(@fs.read_file_to_string(input))), port)
+    [_, "serve", port] => serve(Desk::open(sample()), port)
+    [_] => serve(Desk::open(sample()), "0")
+    _ => fail("moonmold [serve PORT [INPUT] | build INPUT NEW_DIRECTORY]")
+  }
+}

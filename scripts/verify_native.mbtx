@@ -1,0 +1,72 @@
+----
+import {
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+// Run in the repository root. The binaries can live outside the checkout.
+async fn main {
+  guard @env.args() is [_, bin, dir] && !@fs.exists(dir) else {
+    fail("Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY")
+  }
+  let files = @process.run(
+    "git",
+    ["ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+    stdout=Collect,
+  )
+  for name in files.stdout_text().split("\u0000") {
+    let file = name.to_owned().to_lower()
+    if [
+        ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".cts", ".mts", "package.json",
+        "package-lock.json",
+      ].any(ext => file.has_suffix(ext)) {
+      fail("Unexpected script or package file " + name.to_owned())
+    }
+    if file.has_suffix(".html") || file.has_suffix(".svg") {
+      let content = @fs.read_text(name.to_owned()).to_lower()
+      guard !content.contains("<script") && !content.contains("javascript:") else {
+        fail("Unexpected active content in " + name.to_owned())
+      }
+    }
+  }
+  @fs.mkdir(dir)
+  async fn run(exe : String, args : Array[String]) -> Unit {
+    ignore(@process.run(bin + "/" + exe, args))
+  }
+  for (name, count) in [("habitat-a", 3), ("tower-b", 4)] {
+    let base = dir + "/" + name
+    let input = "fixtures/" + name + ".json"
+    run("moonmold", ["build", input, base])
+    guard @fs.read_binary(input) == @fs.read_binary(base + "/source.txt") else {
+      fail("Changed source")
+    }
+    run("moonmold-native-cad", [
+      "scene",
+      base + "/model.scene.json",
+      base + "-cold",
+    ])
+    for item in ["model.stl", "model.3mf", "model.glb", "render.png"] {
+      guard @fs.read_binary(base + "/" + item) ==
+        @fs.read_binary(base + "-cold/" + item) else {
+        fail("Changed " + item)
+      }
+    }
+    run("moonmold-native-cad", [
+      "import-step",
+      base + "/model.step",
+      base + "-read",
+    ])
+    for path in [base, base + "-cold", base + "-read"] {
+      guard @json.parse(@fs.read_text(path + "/scene-manifest.json"))
+        is { "objects": Array(parts), .. } &&
+        parts.length() == count else {
+        fail("Object count in " + path)
+      }
+    }
+    println(name + " passed")
+  }
+}
