@@ -49,6 +49,7 @@ fn ruling_path(
   chain : Array[RulingSpan],
   first : Bool,
   swap : Bool,
+  adaptive~ : Bool,
 ) -> @nurbs.Curve raise {
   let start = chain[0].lo
   let length = chain[chain.length() - 1].hi - start
@@ -64,6 +65,9 @@ fn ruling_path(
       },
     )
   })
+  if adaptive {
+    return trim_rows_curve(3, rows)
+  }
   let a = rows[0].1[0]
   let b = rows[rows.length() - 1].1[3]
   let d = b.point.sub(a.point)
@@ -191,21 +195,31 @@ fn SheetDomain::winding_sections(
 ) -> Array[SheetSeam]? raise {
   let s = sleeve.support
   let t = tool.support
-  guard sleeve.axis != 0 && tool.axis == 0 && spline_plane(t) is None else {
-    return None
-  }
-  let swap = t.net.length() == 2 ||
-    (t.net[0].length() > 2 && t.u.breaks().length() < t.v.breaks().length())
+  guard sleeve.axis != 0 && spline_plane(t) is None else { return None }
+  let periodic = tool.axis != 0
+  let swap = !periodic &&
+    (
+      t.net.length() == 2 ||
+      (t.net[0].length() > 2 && t.u.breaks().length() < t.v.breaks().length())
+    )
   let oriented = if swap { t.transpose() } else { t }
-  let pieces = if s.net[0].length() == 2 && oriented.net[0].length() == 2 {
-    ruled_spans(s, oriented)
+  let (chains, adaptive) = if periodic {
+    (patch_chains(s, t, adaptive=true, periodic~), true)
   } else {
-    transverse_spans(s, oriented)
+    try {
+      if s.net[0].length() == 2 && oriented.net[0].length() == 2 {
+        (ruling_chains(ruled_spans(s, oriented)), false)
+      } else {
+        (patch_chains(s, oriented, adaptive=false, periodic~), false)
+      }
+    } catch {
+      _ => (patch_chains(s, oriented, adaptive=true, periodic~), true)
+    }
   }
   let result = []
-  for chain in ruling_chains(pieces) {
-    let first = ruling_path(chain, true, false)
-    let second = ruling_path(chain, false, swap)
+  for chain in chains {
+    let first = ruling_path(chain, true, false, adaptive~)
+    let second = ruling_path(chain, false, swap, adaptive~)
     let stops = [0.0, 1]
     let active = sleeve.ruling_limits(first, stops)
     let material = tool.ruling_limits(second, stops)
@@ -219,9 +233,17 @@ fn SheetDomain::winding_sections(
       }
       let x = subcurve_uv(first, lo, hi)
       let y = subcurve_uv(second, lo, hi)
-      let curve = lift_trim(t, y)
+      let curve = if adaptive {
+        joined_trace(s, t, x, y, periodic~)
+      } else {
+        lift_trim(t, y)
+      }
       let p = wrap_point(x.at(0.5).point)
-      let q = y.at(0.5).point
+      let q = if periodic {
+        wrap_point(y.at(0.5).point)
+      } else {
+        y.at(0.5).point
+      }
       let dir = s.at(p.x, p.y).normal().cross(t.at(q.x, q.y).normal())
       guard dir.length() > 1.0e-9 else { fail("Expected transverse rulings") }
       let flip = (dir.dot(curve.at(0.5).tangent) < 0) != reverse

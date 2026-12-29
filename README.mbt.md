@@ -85,6 +85,9 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    [Cut a twisted sleeve](docs/project/NATIVE_WORKBENCH.md#cut-a-twisted-sleeve)
    from two rising rails. Set both rim radii, [bulge the middle](fixtures/kernel/barrel.sheet-pair.json),
    bend the cutter or reverse the turns.
+   [Cut a closed window or cross two pipes](docs/project/NATIVE_WORKBENCH.md#cut-a-window-or-cross-two-pipes).
+   Shorten the cutter to see an imprint on one side and a separated
+   patch on the other.
    [Draw a spiral](docs/project/NATIVE_WORKBENCH.md#draw-a-spiral)
    across two turns, widen it, open a window and export the thickened strip.
 

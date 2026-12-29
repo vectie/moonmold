@@ -1,0 +1,107 @@
+///|
+// In the local radial frame, x = 9.5 + (z-4)^2/8.
+// The window has no intersection with any exterior rim.
+fn window_tool(a : Double, b : Double, left : Double) -> Sheet raise {
+  let radial = [11.5, 7.5, 11.5]
+  Net(
+    @nurbs.surface(
+      @nurbs.bezier(2),
+      @nurbs.bezier(1),
+      radial.mapi((i, x) => {
+        [left, 4.0].map(y => {
+          point: v(a * x - b * y, b * x + a * y, 4 * i.to_double()),
+          weight: 1,
+        })
+      }),
+    ),
+  )
+}
+
+///|
+fn check_patch_edges(d : SheetDivision, n : Int32) -> Unit raise {
+  assert_eq(d.seams.length(), n)
+  for e in d.seams {
+    for i in 0..<=128 {
+      let t = i.to_double() / 128
+      let p = e.edge.at(t)
+      for (second, uv) in [(false, e.first), (true, e.second)] {
+        let q = uv.at(t).point
+        let s = d.support(second)
+        let x = if (if second { d.right } else { d.left }).original.axis == 0 {
+          q.x
+        } else {
+          q.x - q.x.floor()
+        }
+        assert_true(s.at(x, q.y).point.sub(p).length() < EPS)
+      }
+    }
+  }
+}
+
+///|
+test "a closed window reverses in both tool coordinates and survives a seam crossing" {
+  let (tube, _) = wrapped_cut(0)
+  for (a, b) in [(0.8, 0.6), (0.96, 0.28), (1.0, 0.0)] {
+    let tool = window_tool(a, b, -4)
+    let d = tube.divide(tool)
+    check_patch_edges(d, 2)
+    for (parts, area) in [(d.first, 19.931858), (d.second, 20.280990)] {
+      assert_eq(parts.length(), 2)
+      assert_true(parts.any(p => p.loops.length() == 2))
+      assert_true(parts.any(p => (p.area_mm2 - area).abs() < 2.0e-6))
+    }
+    if a == 0.8 {
+      let piece = Sheet::Divide(tube, tool, false, d.first[0].key)
+      let body = construct("window", SheetSkin(piece, 0.25, 0.001)).body()
+      body.validate()
+    }
+  }
+}
+
+///|
+test "a returning cut ends twice on the same tool rim and imprints only the sleeve" {
+  let (tube, _) = wrapped_cut(0)
+  let tool = window_tool(0.8, 0.6, 0.7)
+  let d = tool.divide(tube)
+  check_patch_edges(d, 1)
+  assert_eq(d.imprints(true), [0])
+  assert_eq(d.imprints(false), [])
+  assert_eq(d.first.length(), 2)
+  assert_true(d.first.any(p => (p.area_mm2 - 7.253592).abs() < 2.0e-6))
+  let path = d.seams[0].first
+  assert_true(
+    path.at(0).point.y.abs() < 1.0e-10 && path.at(1).point.y.abs() < 1.0e-10,
+  )
+  assert_true(path.at(0.5).point.y > 0.5)
+}
+
+///|
+fn transverse_pipe(y : Double, z : Double) -> Sheet raise {
+  let rail = @nurbs.spline([0, 1], [v(-14, y, 4 + z), v(14, y, 4 + z)])
+  Turn(rail, v(0, 0, 4), v(1, 0, 0), 360)
+}
+
+///|
+test "two periodic surfaces close on different turns of the two covers" {
+  let (tube, _) = wrapped_cut(0)
+  for (y, z) in [(1.2, 1.6), (2.0, 0.0), (3.0, 0.0)] {
+    let pipe = transverse_pipe(y, z)
+    let d = tube.divide(pipe)
+    check_patch_edges(d, 4)
+    assert_eq(d.first.length(), 3)
+    assert_eq(d.second.length(), 3)
+    let hole = if y == 3 { 28.603688 } else { 12.630165 }
+    let middle = if y == 3 { 368.360032 } else { 248.794967 }
+    assert_eq(
+      d.first.filter(p => (p.area_mm2 - hole).abs() < 2.0e-6).length(),
+      2,
+    )
+    assert_true(d.first.any(p => p.loops.length() == 3))
+    assert_true(d.second.any(p => (p.area_mm2 - middle).abs() < 2.0e-6))
+    if y == 1.2 {
+      let reverse = pipe.divide(tube)
+      check_patch_edges(reverse, 4)
+      assert_true(reverse.first.any(p => (p.area_mm2 - middle).abs() < 2.0e-6))
+    }
+  }
+}

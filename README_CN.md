@@ -35,6 +35,7 @@ moon run --target native cmd/workbench
 
    打开[折返环带](fixtures/kernel/folded-band.sheet-pair.json)，在曲面 A 点 **全选**。在 **环带边界** 中把上沿每行的第二个数增加 0.05，点击 **应用环带**。面积应从 276.46 增到 301.593 平方毫米。撤销后可在折返处[开孔并加厚](docs/project/NATIVE_WORKBENCH.md#edit-a-folded-band)。
    在 **曲面相交 → 扭转切割套筒** 中分别设置上下沿半径和圈数，或单独移动导轨控制点。打开[鼓形套筒](fixtures/kernel/barrel.sheet-pair.json)，将中部鼓量改为 −2 mm 可收腰。调整切面弓高可弯曲两条导轨之间的切割面。软件从[两条导轨和套筒](fixtures/kernel/twisted-rule.sheet-pair.json)求出两条交线。保留 A1，可将切出的带状曲面加厚。
+   打开[曲面开窗](fixtures/kernel/window.sheet-pair.json)，选 A1 保留窗芯。换用[短切面](fixtures/kernel/return.sheet-pair.json)，交线折回同一条边，在 A 上只留下印迹。[横管](fixtures/kernel/pipe.sheet-pair.json)的两张曲面都首尾相接，选 A3 保留带两个孔的筒壁，选 B2 保留穿入筒内的管段。
    也可打开[双圈螺旋带](fixtures/kernel/spiral.sheet-pair.json)，在曲面 A 点 **全选**。在 **绕面轮廓** 中修改四个点，观察带宽和面积变化，再[开孔、加厚并导出 STEP](docs/project/NATIVE_WORKBENCH.md#draw-a-spiral)。
 
 6. 打开[交线分裂示例](fixtures/kernel/split-rim.scene.json)，在 `saddle` 上把中央控制点（U = 3、V = 2）的局部 Z 改为 1.7 mm，保持权重 1。橙色虚线标出原来的圆角路径。点两圈里的数字分别预览，选定一圈后再应用。撤销会一起恢复控制点和原路径。

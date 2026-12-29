@@ -891,6 +891,40 @@ either side are parameter views. Use them to distinguish pieces
 that cover one another in the centre view.
 See the [construction and limits](FREEFORM_TO_DELIVERY.md#find-winding-cuts-from-the-rails).
 
+### Cut a window or cross two pipes
+
+Use **Edit both sheet recipes** to load a pair, or give the workbench its
+path at startup. Open the two parameter diagrams beside the model.
+On a closed surface the left and right edges are the same meridian.
+
+1. Open [window.sheet-pair.json](../../fixtures/kernel/window.sheet-pair.json).
+   Select A1. The patch on the cylinder measures 19.932 mm². B1
+   spans the same spatial boundary on a different sheet and measures
+   20.281 mm². On B use **Move sheet** with X 0.16, Y 0.12, Z 0 mm.
+   A1 shrinks to 11.944 mm². Save the pair, undo, redo and open
+   the saved pair. From the original position, a shift of X 0.8,
+   Y 0.6, Z 0 removes the intersection. The edit is refused and
+   the prior selection remains. Thicken the original A1 by 0.25 mm
+   with tolerance 0.001 mm to export the plug.
+2. Open [return.sheet-pair.json](../../fixtures/kernel/return.sheet-pair.json).
+   The tool ends partway across the window. Its remaining arc
+   returns to the same edge of B and bounds a 7.254 mm² region B2.
+   On A both tips lie inside the sheet. A remains a single region
+   of 502.655 mm² with an imprint.
+3. Open [pipe.sheet-pair.json](../../fixtures/kernel/pipe.sheet-pair.json).
+   Select A3 to keep the large sleeve with two windows. Select B2
+   for the length of the cross pipe inside the sleeve. Shift B by
+   0.5 mm in Z and undo. Both selections survive. Save the pair for
+   editing. Thicken B2 separately to export the inner section.
+4. In [variable-pipes.sheet-pair.json](../../fixtures/kernel/variable-pipes.sheet-pair.json)
+   select A3 and B2. On B move control points (3, 2), (2, 2) and
+   (4, 2) up 0.3 mm each in Z. The first edit alone creates a
+   crease. Apply all three before thickening. B2 should change
+   from 258.011 to 262.455 mm². Keep the pair to preserve both nets.
+
+The [construction record](FREEFORM_TO_DELIVERY.md#follow-a-section-through-a-reversal)
+gives the independent measurements and limits.
+
 ### Draw a spiral
 
 Open [spiral.sheet-pair.json](../../fixtures/kernel/spiral.sheet-pair.json).

@@ -153,12 +153,99 @@ fn patch_span(
 }
 
 ///|
-fn transverse_spans(
+// A regular intersection in (u,v,s,r) has four possible local graph
+// coordinates. Put the selected one first on the temporary second
+// patch. Return all positions to the source UVs before joining.
+fn WallCell::exchanged(c : WallCell) -> WallCell {
+  {
+    ..c,
+    net: c.net.transpose(),
+    along: c.across,
+    across: c.along,
+    u0: c.v0,
+    u1: c.v1,
+    v0: c.u0,
+    v1: c.u1,
+  }
+}
+
+///|
+// In the absence of a graph coordinate, cut the largest parameter
+// direction in physical space. A midpoint plane can be tangent to
+// the trace. Prove isolated crossings on the proposed interface
+// before either child claims a section endpoint.
+fn regular_split(
+  cell : WallCell,
+  opposite : WallCell,
+) -> (WallCell, WallCell) raise {
+  let swap = cell.across.span > cell.along.span
+  let c = if swap { cell.exchanged() } else { cell }
+  for t in [0.5, 1.0 / 3, 2.0 / 3] {
+    patch_crossings(opposite.net, c.net.iso(t), _ => ()) catch {
+      _ => continue
+    }
+    let (l, r) = c.net.split(t)
+    let k = c.u0 + t * (c.u1 - c.u0)
+    let left = wall_cell(c.ring, l, c.u0, k, c.v0, c.v1)
+    let right = wall_cell(c.ring, r, k, c.u1, c.v0, c.v1)
+    return if swap {
+      (left.exchanged(), right.exchanged())
+    } else {
+      (left, right)
+    }
+  }
+  fail("Cannot isolate a regular patch interface")
+}
+
+///|
+fn patch_chains(
   sleeve : @nurbs.Surface,
   tool : @nurbs.Surface,
-) -> Array[RulingSpan] raise {
-  let result = []
+  adaptive~ : Bool,
+  periodic~ : Bool,
+) -> Array[Array[RulingSpan]] raise {
+  let arcs : Array[Array[RulingSpan]] = []
   let corners = []
+  fn trace(
+    a : WallCell,
+    b : WallCell,
+    exchange : Bool,
+    transpose : Bool,
+  ) -> Unit raise {
+    let b = if transpose { b.exchanged() } else { b }
+    fn uv(p : Vec) {
+      if transpose {
+        v(p.y, p.x, 0)
+      } else {
+        p
+      }
+    }
+    for
+      (left, right) in patch_intervals(a.net, b.net, j => {
+        let x = v(a.u0 + (a.u1 - a.u0) * j.p.x, a.v0 + (a.v1 - a.v0) * j.p.y, 0)
+        let y = uv(
+          v(b.u0 + (b.u1 - b.u0) * j.s, b.v0 + (b.v1 - b.v0) * j.p.z, 0),
+        )
+        corners.push(if exchange { (y, x) } else { (x, y) })
+      }) {
+      let arc = []
+      patch_span(a, b, left, right, arc, 0)
+      if !exchange && !transpose {
+        arcs.push(arc)
+      } else {
+        arcs.push(
+          arc.map(part => {
+            let mapped = part.blade.map(p => { ..p, point: uv(p.point), })
+            if exchange {
+              { ..part, sleeve: mapped, blade: part.sleeve, }
+            } else {
+              { ..part, blade: mapped, }
+            }
+          }),
+        )
+      }
+    }
+  }
   fn pair(a : WallCell, b : WallCell, depth : Int32) -> Unit raise {
     if !a.bounds.overlaps(b.bounds) ||
       hulls_apart(a.points(), b.points(), [
@@ -168,20 +255,32 @@ fn transverse_spans(
       return
     }
     if independent_cones(a.along, a.across, b.across) {
-      for
-        (left, right) in patch_intervals(a.net, b.net, j => {
-          corners.push(
-            (
-              v(a.u0 + (a.u1 - a.u0) * j.p.x, a.v0 + (a.v1 - a.v0) * j.p.y, 0),
-              v(b.u0 + (b.u1 - b.u0) * j.s, b.v0 + (b.v1 - b.v0) * j.p.z, 0),
-            ),
-          )
-        }) {
-        patch_span(a, b, left, right, result, 0)
+      return trace(a, b, false, false)
+    }
+    if adaptive {
+      if independent_cones(a.along, a.across, b.along) {
+        return trace(a, b, false, true)
+      }
+      if independent_cones(b.along, b.across, a.across) {
+        return trace(b, a, true, false)
+      }
+      if independent_cones(b.along, b.across, a.along) {
+        return trace(b, a, true, true)
+      }
+    }
+    guard depth < 20 else { fail("Non-transverse winding cell") }
+    if adaptive {
+      if a.along.span.max(a.across.span) >= b.along.span.max(b.across.span) {
+        let (l, r) = regular_split(a, b)
+        pair(l, b, depth + 1)
+        pair(r, b, depth + 1)
+      } else {
+        let (l, r) = regular_split(b, a)
+        pair(a, l, depth + 1)
+        pair(a, r, depth + 1)
       }
       return
     }
-    guard depth < 20 else { fail("Non-transverse winding cell") }
     // Split in the station direction when the cutter's cross curves
     // rotate. Avoid slicing at a potentially constant trim parameter.
     if depth % 2 == 0 {
@@ -217,16 +316,22 @@ fn transverse_spans(
       pair(a, b, 0)
     }
   }
-  // A separate point contact must still reach the contact solver.
+  let result = arcs.flatten()
   for (p, q) in corners {
     guard result.any(part => {
       [0, 3].any(i => {
         let x = part.sleeve[i].point
-        near(x, align_turn(p, x)) && near(q, part.blade[i].point)
+        let y = part.blade[i].point
+        near(x, align_turn(p, x)) &&
+        near(y, if periodic { align_turn(q, y) } else { q })
       })
     }) else {
       fail("Isolated corner contact")
     }
   }
-  result
+  if adaptive {
+    join_patches(arcs, periodic~)
+  } else {
+    ruling_chains(result)
+  }
 }

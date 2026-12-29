@@ -565,11 +565,37 @@ fn SheetDomain::divide_at(
   let children = Array::makei(count, _ => [])
   let boxes : Map[Int32, RegionBox] = Map([])
   for ring in holes {
-    let p = ring[0].curve.at(0.5).point
+    let probe = ring[0].curve.at(0.5).point
     let mut best = -1
     let mut offset = 0.0
     for i, cell in cells {
       let boundary = cell[0].map(e => e.side())
+      // A symmetric hole can put the midpoint exactly on a cut
+      // introduced by connect_rims. Probe between true extrema,
+      // away from both copies of that artificial edge.
+      let mut p = probe
+      if wrap && cell[0].any(e => e.seam == 0 && e.rim is None) {
+        let start = cell[0][0].curve.at(0).point.x
+        fn on_cut(q : Vec) {
+          let x = q.x - start
+          (x - x.round()).abs() <= EPS
+        }
+        if on_cut(p) {
+          for edge in ring {
+            let c = edge.side().curve
+            let ts = c.extrema(v(1, 0, 0))
+            for j in 1..<ts.length() {
+              p = c.at((ts[j - 1] + ts[j]) / 2)
+              if !on_cut(p) {
+                break
+              }
+            }
+            if !on_cut(p) {
+              break
+            }
+          }
+        }
+      }
       let candidates = if f.axis == 0 {
         [0.0]
       } else {

@@ -29,6 +29,7 @@ certification, machine control, robot control or fabrication authority.
 | [Native building plans and scenes](NATIVE_SCENE.md) | geometry conversion, scene export and native rendering |
 | [Native CAD](NATIVE_CAD.md) | recipes, analytic solids, assemblies and derived projections |
 | [Freeform modeling](project/FREEFORM_TO_DELIVERY.md) | native kernel cases with documented limits |
+| [Returning sections](project/FREEFORM_TO_DELIVERY.md#follow-a-section-through-a-reversal) | form a closed window, shorten its cutter to leave an imprint, or divide two transverse periodic sheets and thicken selected regions |
 | [Twisted cuts](project/FREEFORM_TO_DELIVERY.md#find-winding-cuts-from-the-rails) | intersect a periodic sleeve and a transverse sheet, reshape the middle of [both surfaces](project/FREEFORM_TO_DELIVERY.md#bend-both-surfaces), keep and thicken a winding strip |
 | [Spiral strips](project/FREEFORM_TO_DELIVERY.md#cut-a-spiral-across-multiple-turns) | draw a closed outline spanning several turns, split it repeatedly, select individual visits to a cutting plane and export a sewn solid |
 | [Winding bands](project/FREEFORM_TO_DELIVERY.md#join-winding-rims-through-multiple-crossings) | edit two single-turn rims on a periodic sheet, cut, restore openings and thicken with STEP verification |

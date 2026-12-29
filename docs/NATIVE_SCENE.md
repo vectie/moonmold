@@ -138,7 +138,15 @@ row is displaced twice the requested bow. No boundary is supplied. For the perio
 support, the first coordinate of each reported UV trace can span
 several turns. Reduce it modulo one only at evaluation. Preserve the
 reported coordinate and parameter order for joining and clipping.
-See [construction limits](project/FREEFORM_TO_DELIVERY.md#find-winding-cuts-from-the-rails).
+The [window](../fixtures/kernel/window.sheet-pair.json) pairs a
+`Turn` with a quadratic-by-linear `Net`. Its two seam edges close a
+single window. In the [cross pipe](../fixtures/kernel/pipe.sheet-pair.json)
+both inputs are `Turn` recipes. Both UV traces may extend beyond
+one period. Their turns need not agree. Preserve both first coordinates
+when saving the division. Reduce each periodic coordinate separately
+for surface evaluation. The seam count reports edges. A hole can
+have several edges. Check each side's imprints and retained loops.
+See [construction limits](project/FREEFORM_TO_DELIVERY.md#follow-a-section-through-a-reversal).
 
 To draw a [spiral strip](../fixtures/kernel/spiral.sheet-pair.json)
 use `Bound` with one named outer loop. Its last endpoint must equal

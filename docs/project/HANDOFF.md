@@ -539,6 +539,24 @@
   close the diagram of a winding band but must generate no wall.
   Filling the projected outline alone can make a sleeve look capped.
   Project the occupied UV strips and draw only the physical outlines.
+- For [returning sections](FREEFORM_TO_DELIVERY.md#follow-a-section-through-a-reversal),
+  the midpoint of a subdivision can be tangent to a regular closed
+  curve. On the window, cutting again at z = 2 mm hits just such an
+  extremum. Check the proposed interface and move the split when
+  its crossings cannot be isolated. A missed iteration never proves
+  the component absent.
+  On two pipes, put the transverse start at (−14, 2, 4). The first
+  arc midpoint of a hole has U near −4 × 10⁻¹⁷. Adding one gives
+  exactly 1. Neither copy is a usable interior probe at the diagram
+  cut. Choose a point between extrema off the cut. With start
+  (−14, 3, 4), sharing the endpoint without its handle introduced
+  a spurious extremum 10⁻¹¹ before a knot. Move both controls together
+  and verify the joined lifts on the original tensor cells.
+  A cubic UV path on the spiral's bilinear saddle now lifts to a
+  sixth-degree edge. Test the homogeneous implicit residuals instead
+  of assuming a unit-weight cubic. The native package check reuses
+  earlier model.scene.json files for the final cross sections. Leave
+  those scenes available until the entire command exits.
 - For [two curved sheets](FREEFORM_TO_DELIVERY.md#bend-both-surfaces),
   a boundary root can occur in multiple child boxes and on more
   than one box face. Merge in parameter space, including the tool

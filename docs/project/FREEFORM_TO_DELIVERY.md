@@ -475,12 +475,17 @@ box and residual test. The earlier algorithm rejected 25 of 96 pairs.
 
 Now use the bilinear cutter z = 4 + cxy/100 with c = ±0.1 and ±0.2.
 Rotation by π about the line y = 0, z = 4 exchanges the halves, so
-their areas must remain equal. In the four package checks the spatial
-curves have 516 cubic spans in total. For each span multiply Bernstein
-polynomials to degree six. Bound the radial distance by the largest
-absolute coefficient of x² + y² − 100 divided by 10. Bound the vertical
-residual directly from z − 4 − cxy/100. In double precision the bounds
-were below 7.1 × 10⁻⁹ and 2.2 × 10⁻¹⁰ mm respectively.
+their areas must remain equal. The earlier tile solver produced 516
+cubic spans. The [local parameter solver](#follow-a-section-through-a-reversal)
+produces 260 degree-six spans in the four checks. A cubic UV curve
+on a bilinear tool lifts to a degree-six spatial curve. For either
+representation multiply Bernstein polynomials and divide each
+residual coefficient by the corresponding positive coefficient of
+W². Bound the radial distance by the largest absolute coefficient
+ratio for x² + y² − 100 divided by 10. Use z − 4 − cxy/100 for height.
+The current bounds are below 8.51 × 10⁻⁸ and 1.16 × 10⁻¹⁵ mm.
+Displacing a single Z pole by 0.0001 mm at c = −0.2 failed the
+unchanged 0.000001 mm vertical limit.
 
 **Check after exchange.** Thicken at 0.001 mm fit. Export each STEP,
 read and rewrite it with Open CASCADE 7.9.3, then import the rewrite
@@ -763,6 +768,131 @@ join returns control to the general chart solver. Do not infer
 support for arbitrary closed interior components or two periodic
 surfaces from these tests.
 
+### Follow a section through a reversal
+
+**Starting point.** On `b4c9c23` the [window](../../fixtures/kernel/window.sheet-pair.json)
+and [short tool](../../fixtures/kernel/return.sheet-pair.json) failed with
+`Open interior spline section`. The [cross pipe](../../fixtures/kernel/pipe.sheet-pair.json)
+failed with `Unresolved spline cell or tangency`. The window remains
+a regular intersection where it turns back. A change of parameter
+should leave both the region and its physical edge intact.
+
+1. **Choose a local coordinate.** Keep the efficient ruled and
+   fixed-station paths for the cases they resolve. On both periodic
+   supports or a failed fixed-station solve, consider all four
+   three-column minors of the intersection Jacobian. In a
+   [pair of tensor cells](../../cad/brep/patch_trace.mbt), a strict
+   determinant sign over the other three derivative cones lets one
+   parameter advance. Exchange the patches or transpose a patch
+   locally. Map every endpoint, interior pole and corner back to its
+   two original parameter domains.
+2. **Find the curve without an exterior seed.** Exclude disjoint
+   hulls. When no coordinate is certified, subdivide the direction
+   with the largest physical span. Check the proposed interface
+   against the opposite patch first. At a tangent midpoint try the
+   two trisection stations. Unresolved cells fail this method. Each
+   accepted graph must meet the cell boundary, even when its whole
+   connected component lies inside both input sheets.
+3. **Join in both domains.** [Pair interval ends](../../cad/brep/patch_join.mbt)
+   by agreement in all four parameters to 10⁻¹⁰. Account for whole
+   turns on each closed support independently. Walk open chains from
+   physical rims, then walk the remaining cycles. Split each cycle
+   into two edges. Use the summed lengths of the two parameter chords
+   to advance one shared knot sequence. Neither UV coordinate needs
+   to advance monotonically. After clipping, substitute the joined
+   cubics into both original tensor cells and check the full rational
+   difference bound at 10⁻⁷ mm.
+4. **Keep the correct material.** Distinguish an imprint from a
+   separating wire on each side. For a hole on a winding band, move
+   a containment probe off the artificial meridian. Reopen a selected
+   region from its original sheet pair and thicken the window.
+5. **Check independently.** Run the [kernel tests](../../cad/brep/patch_join_wbtest.mbt)
+   and [package checks](../../scripts/verify_native.mbtx). The latter
+   integrate the physical widths using the formulas below. Check the
+   number and area of every region on both sides, including repeated
+   areas and imprints.
+
+#### Independent dimensions
+
+In a frame rotated so its X axis is (0.8, 0.6, 0), the sleeve has
+radius 10 and height 8 mm. The tool is x = 9.5 + h²/8, h = z − 4.
+The intersection has y = ±√(100 − x²), |h| ≤ 2. Integrate the width
+20 acos(x/10) over height on the sleeve. On the tool multiply the
+distance between Y limits by √(1 + h²/16). For the short tool use
+the interval [0.7, √(100 − x²)] only while nonempty. On the sleeve
+the two endpoints are interior, so the trace leaves its area intact.
+
+For the second pipe of radius 2 mm along X, y = 2 sin(t).
+The vertical chord on the first pipe has length 4 cos(t) in one
+quadrant. Its surface element adds the factor 10 / √(100 − y²)
+to dy. The material between the two cuts on the second pipe spans
+2√(100 − y²) axially. Integrate against 2 dt around the full turn.
+
+| Input | Components of the intersection | Areas on A (mm²) | Areas on B (mm²) |
+| --- | --- | --- | --- |
+| Window | One closed loop | 19.931858, 482.722967 | 20.280989, 53.177799 |
+| Short tool | One open arc | 502.654825 | 7.253592, 23.048158 |
+| Cross pipe | Two closed loops | 12.630165 twice, 477.394494 | 51.531705 twice, 248.794967 |
+
+These numbers come from the independent integrals. The package
+checks each reported region to 0.000002 mm².
+
+#### Rebuild and exchange
+
+Move the window tool 0.2 mm outward along its radial axis. The
+selected 19.931858 mm² window shrinks to 11.943986 mm². Reopen
+the pair and move it back by 0.1 mm to get 15.935381 mm².
+A full millimetre outward from the original removes the crossing
+and the workbench refuses that edit. Shifting the transverse pipe
+0.5 mm along Z preserves the two window areas and the middle length.
+The [walkthrough](NATIVE_WORKBENCH.md#cut-a-window-or-cross-two-pipes)
+starts with the typed inputs. The 24 earlier sheet-pair fixtures
+retained byte-identical division reports.
+
+Thicken each selected region by 0.25 mm at a 0.001 mm fit. Open
+CASCADE 7.9.3 read one valid solid before and after each STEP
+rewrite. Both its adaptive measurement and MoonMold's reimport
+agree on the following fitted volumes. Match the rewritten faces
+to the source using `recover-sheet`.
+
+| Selection | Volume (mm³) | Matched faces |
+| --- | ---: | ---: |
+| Window A1 | 5.044694 | 4/4 |
+| Short tool B2 | 1.864857 | 4/4 |
+| Cross pipe B2 | 66.031465 | 13/13 |
+
+The [noncircular pair](../../fixtures/kernel/variable-pipes.sheet-pair.json)
+uses two 9 × 3 rational nets. Both close around one parameter.
+Changing the transverse size along the bore makes the two windows
+different, 14.727269 and 11.396648 mm². A rigid rotation and translation
+changed every area by less than 10⁻¹¹ mm². On `b4c9c23` both versions
+failed at the spline section tolerance.
+
+Retain A3 and B2. On B move pole (3, 2) up 0.3 mm. The two
+windows change to 14.872612 and 11.532692 mm². This changes only
+the middle of three controls spanning a quadrant join. Their
+one-sided tangents no longer agree there. A 0.25 mm normal offset
+at 0.001 mm fit was refused, with no change to the saved pair.
+Apply the same displacement to poles (2, 2) and (4, 2). The two
+windows now measure 14.957420 and 11.611682 mm². The same offset
+succeeds on B2. Open CASCADE found one valid 12-face solid before
+and after the three-pole edit, with fitted volumes of 68.471124
+and 69.586639 mm³ respectively.
+
+For 20 inputs and nine saved selections and edits, independently evaluate
+each spatial seam and both parameter paths with de Boor's algorithm.
+At 83,025 stations the largest discrepancy was below 9.13 × 10⁻⁸ mm.
+Independent quadrature on each complete support agreed with the sum
+of its regions within 6.62 × 10⁻¹¹ mm². The sampled checks complement
+the kernel's bound over each whole joined span.
+
+**Limits.** This covers regular transverse components with isolatable
+boundary crossings. A tangency at an original knot, a singularity,
+coincident patches, an ambiguous join or exhausted subdivision can
+still require a different intersection method. The two supports may
+each close in one parameter. A single sheet periodic in both directions
+is outside this construction.
+
 ## Execution order
 
 | Release | Phases | Acceptance evidence |
@@ -796,7 +926,7 @@ stated geometry and operation.
 
 | Passing case | Remaining limit |
 | --- | --- |
-| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Join winding rims through multiple crossings](#join-winding-rims-through-multiple-crossings). [Cut a spiral across multiple turns](#cut-a-spiral-across-multiple-turns). [Find winding cuts from the rails](#find-winding-cuts-from-the-rails). [Vary the two rims](#vary-the-two-rims). [Bend both surfaces](#bend-both-surfaces). | Resolve winding branches that reverse in the tool coordinate, closed interior components, two periodic supports, general singular loci and overlap outside the verified chart substitutions. |
+| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Join winding rims through multiple crossings](#join-winding-rims-through-multiple-crossings). [Cut a spiral across multiple turns](#cut-a-spiral-across-multiple-turns). [Find winding cuts from the rails](#find-winding-cuts-from-the-rails). [Vary the two rims](#vary-the-two-rims). [Bend both surfaces](#bend-both-surfaces). [Trace returning arcs, closed windows and crossing pipes](#follow-a-section-through-a-reversal). | Resolve tangency at patch interfaces, general singular loci, overlap outside the verified chart substitutions and supports closed in both directions. |
 | v32 · [Open both ends](#open-both-ends), change the signed offset, restore the edited solid and [detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle). | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). [Edit one wall](#change-one-wall-without-refitting-its-neighbours) or [move a blind floor](#stop-a-passage-at-a-planar-floor). [Edit the radius stations](#edit-the-radius-stations). | The table uses existing named producers. Material islands inside holes and splitting or merging passages remain open. |
