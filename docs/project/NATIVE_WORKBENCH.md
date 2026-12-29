@@ -227,6 +227,27 @@ circles. A freeform edge can participate by its endpoints. Its
 interior poles and weights remain directly editable. Remove rules
 and turn off free coordinates before changing the seam count.
 
+## Insert a reference section
+
+1. Open the [offset passage](../../fixtures/kernel/offset-passage.scene.json).
+   Export STEP for comparison. Select **bore1** in profile mode.
+   Under **Insert section** enter 0.375 in **Position t** and
+   choose **Insert on walls**. Repeat at 0.82 and 0.175.
+2. Select section 3 at t = 0.375. Both the outside and the bore
+   have a reference there. Save and reopen the scene. Export STEP
+   again. The files should be identical. **Remove reference**
+   removes that location from both loops. Undo restores it.
+3. To change the part, select **bore1** at t = 0.375. Set its
+   centre to (0, 0), both scales to 90% and rotation to 0°.
+   Applying the edit turns every reference into a driving section
+   on every loop. Recheck the outer wall as well as the opening.
+   The volume should rise from 1466.681875 to 1469.810506 mm³.
+   Undo to return to the reference sections.
+
+Moving the path keeps references attached. Changing profiles,
+section relations or guides uses the current local profiles to
+rebuild the shape. Remove unwanted references before that edit.
+
 ## Draw through passages
 
 1. Create a rectangular loft with two sections, width 20, depth 16
@@ -253,7 +274,8 @@ and turn off free coordinates before changing the seam count.
    select **bore1**, section 2. Transform the local centre to
    (0.5, −0.5) with both scales at 125%. On the outer profile set
    twist to 35°. The bore and the outside follow the same path.
-   Check dimensions after inserting a station, which refits the sweep.
+   [Inspect a reference section](#insert-a-reference-section) before
+   changing another profile.
 
 Close each opening inside the material. Leave clearance to every
 other wall along the entire path. If the draft cannot build, edit
@@ -320,8 +342,8 @@ its own plane, perpendicular to the tangent. Change the centreline
 to move the plane. Under **Twist & orientation**, supply an initial
 X direction transverse to the path, total twist and a fitting
 tolerance in millimetres. The twist follows the normalized path
-parameter. **Insert section** acts on the local profiles before
-transport. A fitted sweep can change slightly on refitting.
+parameter. **Insert section** shows the fitted wall at that parameter.
+Profile edits use local coordinates before transport.
 
 ### Try a quarter bend
 

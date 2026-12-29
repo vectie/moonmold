@@ -2,6 +2,15 @@
 
 ## Native runtime
 
+- [Reference sections](FREEFORM_TO_DELIVERY.md#insert-a-section-without-refitting)
+  belong to the editable scene. Keep the original drivers until an
+  actual profile, guide or relation change. Always draw a reference
+  on the fitted wall. Repeatedly inserting interpolated rows into a
+  transported sweep changes the shape even when all shells stay
+  valid. Compare the STEP bytes after a cold rebuild. Use
+  `moonmold build` for this check. `moonmold-native-cad scene` only
+  writes scene and display artifacts.
+
 - [Through passages](FREEFORM_TO_DELIVERY.md#carry-through-passages-between-sections)
   share the path fit. Fit all walls together before checking swept
   spans. The last edge of one contour and the first of the next
@@ -10,8 +19,8 @@
   A first point inside the outer contour does not certify clearance.
   Test an intermediate guide outside the material with both ends
   valid. Preserve the other loops' source seeds when editing one.
-  Insert sections before transport. A new station can change the
-  fitted volume, so remeasure the delivered faces after the edit.
+  Sample local sections before transport. Recheck every wall after
+  promoting the references, even when the user changed just one bore.
   Expose occurrence-space guides for through lofts only. Check the
   full driven curves again after solving any translated constraints.
 

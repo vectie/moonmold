@@ -92,6 +92,7 @@ fn Program::evaluate(
   p : Program,
   roots : Array[Int32],
   previous : Exact?,
+  retained? : Array[Bool],
 ) -> Exact {
   let index : Map[Instruction, Int32] = Map([])
   let values : Array[Result[@brep.Part, String]] = []
@@ -131,6 +132,13 @@ fn Program::evaluate(
     }
     values.push(result)
     executed += 1
+  }
+  if retained is Some(flags) {
+    for i, root in roots {
+      flags.push(
+        previous is Some(old) && old.roots.get(i) == Some(prior[slots[root]]),
+      )
+    }
   }
   { index, values, executed, reused, roots: roots.map(i => slots[i]), }
 }

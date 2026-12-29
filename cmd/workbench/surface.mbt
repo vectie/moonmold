@@ -18,6 +18,7 @@ priv enum Grid {
 priv struct Editor {
   name : String
   grid : Grid
+  stations : StationSet?
   body : Skin?
   pad : Bool
   frame : @solid.Frame
@@ -116,33 +117,22 @@ fn editors(shape : Json) -> Array[Editor] raise {
       ["Freeform", ["Through" | "Spine" | "GuidedSpine", ..]]
       | ["Sectioned", _, _]
       | ["Coupled", _, _, _]
-      | ["SpatialSweep", ..] => {
-        let (loft, path) = read_sections(node, wrap, frame, name)
-        let walls = if loft.sweep is Some(_) {
-          loft.source().section_walls()
-        } else {
-          []
+      | ["SpatialSweep", ..]
+      | ["Stations", _, _]
+      | ["Passages", _, _] => {
+        let (base, marks, lens) : (Json, Array[Double], (Json) -> Json) = match
+          node {
+          ["Stations", times, child] =>
+            (child, @json.from_json(times), wrapped(wrap, args, 2))
+          _ => (node, [], wrap)
         }
-        out.push({
-          name,
-          grid: Sections(loft),
-          body: None,
-          pad: false,
-          frame,
-          walls,
-          wrap,
-        })
-        if path is Some(e) {
-          out.push(e)
+        guard base is Array(parts) else { fail("Check the reference sections") }
+        let (outer, children, edit_outer) = match base {
+          ["Passages", outer, Array(children)] =>
+            (outer, children, wrapped(lens, parts, 1))
+          _ => (base, [], lens)
         }
-      }
-      ["Passages", outer, Array(children)] => {
-        let (shell, path) = read_sections(
-          outer,
-          wrapped(wrap, args, 1),
-          frame,
-          name,
-        )
+        let (shell, path) = read_sections(outer, edit_outer, frame, name)
         let holes = children.map(child => {
           guard child is [String(key), form] else {
             fail("Check passage source")
@@ -150,23 +140,35 @@ fn editors(shape : Json) -> Array[Editor] raise {
           let (hole, _) = read_sections(form, x => x, frame, key)
           (key, hole)
         })
+        // Keep the accepted world-space fit for display. Editing a sweep
+        // uses the corresponding local profile before path transport.
         let rings = if shell.sweep is Some(_) {
           shell.source().section_rings(holes.map(h => h.1.source()))
         } else {
           []
         }
+        let sampled = shell.sampled(marks)
+        let openings = holes.map(h => (h.0, h.1.sampled(marks)))
         for i in 0..<=holes.length() {
-          let group = WireGroup::{ shell, holes, active: i, }
-          let loft = group.view()
-          let walls = rings.get(i).unwrap_or([])
+          let loft = if holes.is_empty() {
+            sampled
+          } else {
+            WireGroup::{ shell: sampled, holes: openings, active: i, }.view()
+          }
+          let driver = if holes.is_empty() {
+            shell
+          } else {
+            WireGroup::{ shell, holes, active: i, }.view()
+          }
           let label = if i == 0 { name } else { holes[i - 1].0 }
           out.push({
             name: label,
             grid: Sections(loft),
+            stations: Some({ base, marks, driver, }),
             body: None,
             pad: false,
             frame,
-            walls,
+            walls: rings.get(i).unwrap_or([]),
             wrap,
           })
         }
@@ -190,6 +192,7 @@ fn editors(shape : Json) -> Array[Editor] raise {
         out.push({
           name,
           grid: Net(@json.from_json(data)),
+          stations: None,
           body: skin,
           pad: args[0] == "SplinePad" || args[0] == "Thicken",
           frame,
@@ -205,6 +208,7 @@ fn editors(shape : Json) -> Array[Editor] raise {
             @json.from_json(v),
             @json.from_json(g),
           ),
+          stations: None,
           body: skin,
           pad: args[0] == "NetworkPad",
           frame,
@@ -297,7 +301,7 @@ fn Editor::build(e : Editor, grid : Grid) -> Json {
   let node : Json = match grid {
     Path(c) => Json(c)
     Sketch(plan, _) => Json(plan)
-    Sections(s) => s.assembled()
+    Sections(s) => e.edited_sections(s)
     Crossing(us, rows, vs, guides) => {
       let name = if e.pad { "NetworkPad" } else { "Network" }
       [name, Json(us), Json(rows), Json(vs), Json(guides)]
@@ -449,6 +453,7 @@ fn read_sections(
     Some(Editor::{
       name,
       grid: Sketch(plan, solved),
+      stations: None,
       body: None,
       pad: false,
       frame,
@@ -459,6 +464,7 @@ fn read_sections(
     Some({
       name,
       grid: Path(route.path),
+      stations: None,
       body: None,
       pad: false,
       frame,

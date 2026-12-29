@@ -659,6 +659,28 @@ fn Desk::page(d : Desk, error : String?) -> String {
       path_rules(plan, solved, l, put, start, button, field)
     }
     if e.grid is Sections(loft) {
+      if e.stations is Some(set) && !set.marks.is_empty() {
+        if set.marks.contains(loft.ts[i]) {
+          put(
+            "<p>" +
+            l("Reference section", "参考截面") +
+            "<b>t = " +
+            diagram_number(loft.ts[i]) +
+            "</b></p>",
+          )
+          start()
+          button("unmark", l("Remove reference", "移除参考截面"), "")
+          put("</form>")
+        }
+        put(
+          "<p class=stations>" +
+          l(
+            "Editing profiles, links or guides makes all reference sections drive the shape.",
+            "修改轮廓、关联或导轨后，所有参考截面将参与形状重建。",
+          ) +
+          "</p>",
+        )
+      }
       start()
       button("editprofile", l("Edit profile", "编辑轮廓"), "")
       put("</form>")
@@ -775,6 +797,13 @@ fn Desk::page(d : Desk, error : String?) -> String {
         l("Stations", "截面参数") +
         " · " +
         loft.ts.map(t => t.to_string()).join(", ") +
+        "</p>",
+      )
+      put(
+        "<p class=stations>" +
+        l(
+          "Reference sections follow the walls without changing the solid.", "参考截面跟随曲面，插入时保持实体形状。",
+        ) +
         "</p>",
       )
       field("station", l("Position t", "位置 t"), t)

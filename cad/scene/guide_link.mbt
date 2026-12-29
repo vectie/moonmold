@@ -57,6 +57,12 @@ fn Form::link_guides(
   }
   fn visit(f : Form, frame : @solid.Frame) -> Form raise {
     match f {
+      Feature(id, Stations(samples, child)) => {
+        guard visit(Feature(id, child), frame) is Feature(_, moved) else {
+          fail("Expected a named loft")
+        }
+        Feature(id, Stations(samples, moved))
+      }
       Feature(id, Passages(outer, holes)) if outer.through_guides() is Some(_) => {
         let moved = drive(id, outer, frame)
         Feature(

@@ -14,6 +14,7 @@ priv enum Form {
   SplinePad(@nurbs.Surface)
   Freeform(@brep.Construction)
   Passages(Form, Array[(String, Form)])
+  Stations(Array[Double], Form)
   Sectioned(Array[@sketch.SectionPlan], Form)
   Coupled(Array[@sketch.SectionPlan], Array[@sketch.Coupling], Form)
   SpatialSweep(
@@ -131,6 +132,7 @@ fn Form::analytic_form(f : Form) -> Bool {
     Imported(_)
     | SplinePad(_)
     | Freeform(_)
+    | Stations(_, _)
     | Passages(_, _)
     | Sectioned(_, _)
     | Coupled(_, _, _)

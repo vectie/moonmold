@@ -394,6 +394,7 @@ fn independent_sections(shape : Json) -> Bool {
     ["Move", _, child]
     | ["Transform", _, child]
     | ["Shift", child, _]
+    | ["Stations", _, child]
     | ["Feature", _, child] => independent_sections(child)
     ["Freeform", ["Through" | "Spine" | "GuidedSpine", ..]]
     | ["SpatialSweep", ..] => true

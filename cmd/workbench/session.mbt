@@ -97,7 +97,7 @@ fn bore(tool : Json) -> Double? {
 
 ///|
 fn Desk::commit(d : Desk, source : Json, index : Int32) -> Unit raise {
-  d.accept(compile_model(source), index)
+  d.accept(compile_model(source, previous=d.model), index)
 }
 
 ///|
@@ -264,7 +264,7 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
         (d.redo, d.undo)
       }
       guard prev.last() is Some((s, i)) else { fail("No previous revision") }
-      let restored = compile_model(s)
+      let restored = compile_model(s, previous=d.model)
       next.push((d.model.source, d.selected))
       ignore(prev.pop())
       d.model = restored
@@ -327,7 +327,8 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
         action == "route" ||
         action == "contour" ||
         action == "guide" ||
-        action == "station"
+        action == "station" ||
+        action == "unmark"
       match action {
         "newbox"
         | "newcylinder"
@@ -498,6 +499,20 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
           obj["shape"] = b.build(e.grid, mode, thickness, tol)
           rows[i] = Json::object(obj)
         }
+        "station" | "unmark" => {
+          guard d.surface() is Some(e) &&
+            e.grid is Sections(s) &&
+            rows[i] is Object(item) else {
+            fail("Select a loft or sweep")
+          }
+          let (a, b) = d.selected_point(e)
+          let remove = action == "unmark"
+          let t = if remove { s.ts[a] } else { value("station") }
+          let obj = item.copy()
+          obj["shape"] = e.revise_station(t, remove)
+          rows[i] = Json::object(obj)
+          focus = Some((s.ts.filter(x => x < t).length(), b))
+        }
         "point"
         | "insert"
         | "elevate"
@@ -513,8 +528,7 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
         | "fillpassage"
         | "route"
         | "contour"
-        | "guide"
-        | "station" => {
+        | "guide" => {
           guard d.surface() is Some(e) && rows[i] is Object(item) else {
             fail("Select a surface")
           }
@@ -530,6 +544,16 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
             Sketch(updated, updated.solve())
           } else if loft_edit {
             guard e.grid is Sections(s) else { fail("Select a loft") }
+            let s = if (
+                action == "route" ||
+                action == "passage" ||
+                action == "fillpassage"
+              ) &&
+              e.stations is Some(set) {
+              set.driver
+            } else {
+              s
+            }
             fn height(key : String) -> Double raise {
               if s.sweep is Some(_) {
                 0.0
@@ -595,10 +619,6 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
                 tolerance: positive("tolerance"),
               })
               Sections({ ..s, sweep, })
-            } else if action == "station" {
-              let t = value("station")
-              focus = Some((s.ts.filter(x => x < t).length(), b))
-              Sections(s.insert_all(t))
             } else if action == "guide" {
               Sections(
                 s.bend(a, b, @solid.v(value("gx"), value("gy"), height("gz"))),

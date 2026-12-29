@@ -56,6 +56,11 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    on a loft or sweep. In the [two-hole loft](fixtures/kernel/twin-passages.scene.json),
    change the last width of bore1 from 6 to 4 mm. The other opening
    stays round-ended and the volume increases by 72 mm³.
+   On the [offset passage](fixtures/kernel/offset-passage.scene.json),
+   [insert a reference section](docs/project/NATIVE_WORKBENCH.md#insert-a-reference-section)
+   at 0.375. Saving the scene retains the section and exporting STEP
+   preserves every byte. Changing a profile makes all references
+   drive the shape.
 
 5. Choose **Intersect sheets → Open example** to move either of two
    open surfaces, select regions on either side and save the pair.

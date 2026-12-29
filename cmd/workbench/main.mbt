@@ -141,7 +141,13 @@ async fn serve(d : Desk, port : String) -> Unit {
           send(
             200,
             "application/step",
-            @utf8.encode(@scene.step_text(source.stringify())),
+            @utf8.encode(
+              if d.sizes is Some(_) {
+                @scene.step_text(source.stringify())
+              } else {
+                d.model.revision.step
+              },
+            ),
           )
         } else {
           send(

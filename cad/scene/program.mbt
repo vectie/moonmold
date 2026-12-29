@@ -166,6 +166,24 @@ fn Program::lower(
     ArcMember(m) => p.lower(m.lower(), site + "/curve", depth + 1)
     JointPlate(g) => p.lower(g.lower(), site + "/joint", depth + 1)
     SplinePad(s) => p.emit(Roof(s), site)
+    Stations(samples, child) => {
+      // Sampling is a source edit. Preserve the exact instruction number
+      // and analytical cache key for the original solid and its consumers.
+      guard child
+        is (Passages(_, _)
+        | Sectioned(_, _)
+        | Coupled(_, _, _)
+        | Freeform(_)
+        | SpatialSweep(_, _, _, _, _, _)) else {
+        fail("Select a loft or sweep for reference sections")
+      }
+      let id = p.lower(child, site, depth + 1)
+      guard p.ops[id] is Construct(input, _) else {
+        fail("Select a loft or sweep")
+      }
+      input.check_samples(samples)
+      id
+    }
     Passages(outer, holes) => {
       let inner = holes.map(h => {
         guard valid_id(h.0) else { fail("Invalid passage name") }

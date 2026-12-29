@@ -60,6 +60,8 @@ pub fn plan_factory(String) -> (@json.Json, @json.Json, Array[(String, String)])
 
 pub fn recover_sheet(String, String, String?) -> @json.Json raise
 
+pub fn revision(String, Revision?) -> Revision raise
+
 pub fn sheet_pair(@json.Json) -> SheetPair raise
 
 pub fn sheet_plan(@json.Json) -> SheetPlan raise
@@ -107,6 +109,12 @@ pub fn DrawingReview::dxf(Self, Int32) -> String?
 pub fn DrawingReview::pages(Self) -> Int32
 pub fn DrawingReview::pdf(Self) -> String raise
 pub fn DrawingReview::svg(Self, Int32) -> String?
+
+pub struct Revision {
+  step : String
+  // private fields
+}
+pub fn Revision::part(Self, Int32) -> (@brep.Body, Double, Bool) raise
 
 #derive(@json.FromJson, @json.ToJson)
 pub(all) struct SheetPair {

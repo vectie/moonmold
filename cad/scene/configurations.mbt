@@ -49,6 +49,9 @@ fn Form::configured(
 ) -> Form raise {
   let used = Array::make(changes.length(), false)
   fn apply(id : String, original : Form, world : Bool) -> Form raise {
+    if original is Stations(samples, child) {
+      return Stations(samples, apply(id, child, world))
+    }
     if original is Passages(outer, holes) {
       guard !(outer is Passages(_, _)) && !holes.any(h => h.1 is Passages(_, _)) else {
         fail("Use one material region")

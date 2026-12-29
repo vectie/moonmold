@@ -46,20 +46,6 @@ fn Loft::assembled(s : Loft) -> Json {
 }
 
 ///|
-fn Loft::insert_all(s : Loft, t : Double) -> Loft raise {
-  fn add(row : Loft) -> Loft raise {
-    let next = Loft::read(row.source().insert_section(t))
-    { ..row, authored: None, ts: next.ts, rows: next.rows, }
-  }
-  guard s.group is Some(g) else { return add(s) }
-  WireGroup::{
-    ..g,
-    shell: add(g.shell),
-    holes: g.holes.map(h => (h.0, add(h.1))),
-  }.view()
-}
-
-///|
 fn Loft::without_passage(s : Loft) -> Loft raise {
   guard s.group is Some(g) && g.active > 0 else { fail("Select a passage") }
   let holes = g.holes.copy()

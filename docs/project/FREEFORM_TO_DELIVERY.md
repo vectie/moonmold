@@ -368,7 +368,7 @@ stated geometry and operation.
 | v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Open both ends](#open-both-ends), change the signed offset, restore the edited solid and [detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle). | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
-| v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). | The table uses existing named producers. Material islands inside holes, splitting or merging passages and new radius stations remain open. |
+| v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). | The table uses existing named producers. Material islands inside holes, splitting or merging passages and new radius stations remain open. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
 | v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). | Resolve mixtures of repeated branches, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Full geometric tolerancing remains open. |
@@ -756,6 +756,67 @@ arc outside the recognized representation. An incompatible edit
 fails until its dependent rules are removed. Keep the source or
 configuration table for further constraint edits.
 
+## Insert a section without refitting
+
+Inspecting a location on a wall should leave the delivered part
+unchanged. In 4a8b4ad inserting a section at t = 0.375 on the
+[offset passage](../../fixtures/kernel/offset-passage.scene.json)
+changed the volume from 1466.681875 to 1466.648998 mm³. Both
+solids were valid. The extra interpolation condition changed the
+transport fit. A validity test alone missed the regression.
+
+### Implementation and acceptance
+
+1. **Keep the drivers.** Save a sorted list of reference parameters
+   alongside the original construction. Reject duplicate locations,
+   end points, existing driver positions and nested lists. Compute
+   every local profile from the same driver curves. Check that
+   insertion order has no effect on the saved scene.
+2. **Reuse the compiled shape.** Validate the parameters and return
+   the child's instruction. The workbench carries one accepted exact
+   program forward. Retain the body, volume and mesh only for the
+   same exact root in the same position. Refresh occurrence metadata,
+   editors and engineering STEP. Verify zero executed instructions
+   for a reference edit, one for moving an existing part, and cold
+   equivalence after reordering, renaming and changing display roles.
+3. **Make the references editable.** Draw the section on the fitted
+   wall. Edit the corresponding local profile before transport.
+   Check that moving the path updates references and that removing
+   the last one restores the original source. Exercise a constrained
+   sweep, a sleeve, a guide link and a size table. Check a real
+   profile change, undo, redo and reopen in the packaged workbench.
+4. **Compare deliveries.** Follow the [workbench example](NATIVE_WORKBENCH.md#insert-a-reference-section).
+   The package check compares STEP, GLB, STL, 3MF, PNG, drawing JSON,
+   PDF and two sheets each of SVG and DXF byte for byte. Keep the new
+   parameters in the scene and the drawing plan so the next edit
+   survives a restart.
+
+### Replay results and limits
+
+The packaged workbench exported identical STEP after each of 32
+successive insertions on the offset passage. Separate builds from
+all 32 saved scenes reproduced STEP, three mesh formats and PNG.
+The original and marked STEP had the same SHA-256 digest of
+`98cdde088d818bb3b041bb19dc87def2394fefce717fc6046049c1fa7351210b`.
+Open CASCADE 7.9.3 read one valid solid with eight faces, 18 edges
+and all 36 coedges carrying parameter curves. Adaptive integration
+gave 1466.681875 mm³ in both cases.
+
+For five local HTTP trials on this part the median insert including
+redirect fell from 1.572 to 0.175 s. Median STEP retrieval fell from
+0.909 to 0.005 s. Each accepted revision already has its checked
+STEP. A selected size still exports its own result. Background test
+load varied, so these figures only describe this run.
+
+Editing a profile, guide or section relation turns **all** reference
+rows on all loops into drivers. With marks at 0.175, 0.375 and 0.82,
+centring bore1 at (0, 0) and scaling both axes to 90% at 0.375
+gave 1469.810506 mm³. The material area at Z = 15.883686 mm changed
+from 47.077879 to 46.940101 mm². The outer area also moved by about
+0.000206 mm² during the shared refit. Independent wall preservation
+during an actual edit remains open. Undo restored the marked source
+and STEP. Redo reproduced the edited files.
+
 ## Carry through passages between sections
 
 Start with a duct whose outer shape, slot and round-ended channel
@@ -819,11 +880,10 @@ independent STEP reader reports eight faces, 18 edges and
 1496.824296 mm³ with adaptive integration. The horizontal drawing
 cut at Z = 15.941176 mm retains 48.876036 mm². Twist 35°, move
 the middle bore to (0.5, −0.5) mm and increase its radius to
-1.25 mm. The fitted solid measures 1466.681875 mm³. Adding a row
-at 0.375 gives 1466.648998 mm³. These volumes measure the fitted
-surfaces. Station insertion can change the interpolant and the
-transport fit. The fit tolerance is a length, with no promise of
-volume invariance.
+1.25 mm. The fitted solid measures 1466.681875 mm³. A
+[reference at 0.375](#insert-a-section-without-refitting) preserves
+the entire STEP file. After a driver change remeasure the fitted
+surfaces. The fit tolerance is specified in millimetres.
 
 Each passage must continue between the two caps. Keep all loops
 disjoint and leave one connected material region. Cross-loop

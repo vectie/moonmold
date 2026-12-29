@@ -128,12 +128,7 @@ pub fn Construction::section_rings(
   input : Construction,
   holes : Array[Construction],
 ) -> Array[Array[@nurbs.Surface]] raise {
-  let (ts, profiles, rails) = match input {
-    Through(t, rows, guides) | GuidedSpine(t, rows, guides, _, _, _, _) =>
-      (t, rows, guides)
-    Spine(t, rows, _, _, _, _) => (t, rows, [])
-    _ => fail("Expected a loft or sweep")
-  }
+  let (ts, profiles, rails) = input.profile_input()
   let walls = profile_walls(ts, correspond(profiles), rails)
   let offsets = [0, walls.length()]
   for hole in holes {
@@ -158,6 +153,40 @@ pub fn Construction::section_rings(
 }
 
 ///|
+fn Construction::profile_input(
+  input : Construction,
+) -> (Array[Double], Array[Array[@nurbs.Curve]], Array[@nurbs.Curve]) raise {
+  match input {
+    Through(t, rows, guides) | GuidedSpine(t, rows, guides, _, _, _, _) =>
+      (t, rows, guides)
+    Spine(t, rows, _, _, _, _) => (t, rows, [])
+    _ => fail("Expected a loft or sweep")
+  }
+}
+
+///|
+/// Reference parameters must form one increasing set disjoint from
+/// the original drivers. Check them without constructing any surfaces.
+pub fn Construction::check_samples(
+  input : Construction,
+  samples : Array[Double],
+) -> Unit raise {
+  let (ts, _, _) = input.profile_input()
+  guard !samples.is_empty() else { fail("Select a reference section") }
+  let mut i = 0
+  let mut last = 0.0
+  for t in samples {
+    while i < ts.length() && ts[i] < t {
+      i += 1
+    }
+    guard t > last && t < 1 && ts.get(i) != Some(t) else {
+      fail("Choose a new station strictly between 0 and 1")
+    }
+    last = t
+  }
+}
+
+///|
 /// Add a section at a normalized parameter of a loft or sweep. Use the
 /// actual wall isocurves, including the effect of any guide between
 /// stations. On a sweep insert into the local XY net before transport.
@@ -173,21 +202,37 @@ pub fn Construction::insert_section(
   loft : Construction,
   station : Double,
 ) -> Construction raise {
-  let (ts, profiles, rails) = match loft {
-    Through(ts, profiles, rails)
-    | GuidedSpine(ts, profiles, rails, _, _, _, _) => (ts, profiles, rails)
-    Spine(ts, profiles, _, _, _, _) => (ts, profiles, [])
-    _ => fail("Expected a loft or sweep")
+  loft.sample_sections([station])
+}
+
+///|
+/// Evaluate all new editable rows on the same original local walls.
+/// Keep the input as geometry authority until a row is edited. The
+/// returned construction materializes the rows as interpolation inputs.
+pub fn Construction::sample_sections(
+  loft : Construction,
+  samples : Array[Double],
+) -> Construction raise {
+  loft.check_samples(samples)
+  let (ts, profiles, rails) = loft.profile_input()
+  let original = correspond(profiles)
+  let walls = profile_walls(ts, original, rails)
+  let next = []
+  let rows = []
+  let mut i = 0
+  for station in samples {
+    while i < ts.length() && ts[i] < station {
+      next.push(ts[i])
+      rows.push(original[i])
+      i += 1
+    }
+    next.push(station)
+    rows.push(walls.map(s => s.iso(station)))
   }
-  guard station > 0 && station < 1 && !ts.contains(station) else {
-    fail("Choose a new station strictly between 0 and 1")
+  for k in i..<ts.length() {
+    next.push(ts[k])
+    rows.push(original[k])
   }
-  let rows = correspond(profiles)
-  let walls = profile_walls(ts, rows, rails)
-  let next = ts.copy()
-  let k = ts.filter(t => t < station).length()
-  next.insert(k, station)
-  rows.insert(k, walls.map(s => s.iso(station)))
   match loft {
     Spine(_, _, p, x, a, tol) => Spine(next, rows, p, x, a, tol)
     GuidedSpine(_, _, _, p, x, a, tol) =>

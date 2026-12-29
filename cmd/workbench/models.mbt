@@ -2,6 +2,7 @@
 // The source is the sole editable representation. No tessellation or
 // display state crosses the boundary into the exported scene.
 priv struct Model {
+  revision : @scene.Revision
   source : Json
   parts : Array[Item]
 }
@@ -148,13 +149,15 @@ fn read_source(text : String) -> Json raise {
 }
 
 ///|
-fn compile_model(source : Json) -> Model raise {
+fn compile_model(source : Json, previous? : Model) -> Model raise {
   guard source is { "objects": Array(rows), .. } else {
     fail("Expected a native scene")
   }
-  // Run the same strict scene decoder and exact body checks as export.
-  ignore(@scene.step_text(source.stringify()))
-  let parts = rows.map(row => {
+  let revision = @scene.revision(
+    source.stringify(),
+    previous.map(m => m.revision),
+  )
+  let parts = rows.mapi((i, row) => {
     guard row
       is {
         "id": String(id),
@@ -165,7 +168,14 @@ fn compile_model(source : Json) -> Model raise {
       } else {
       fail("Invalid part")
     }
-    let body = @scene.boundary(shape)
+    let (body, volume, retained) = revision.part(i)
+    // A source-only edit still needs new editor lenses. Only the
+    // tessellation can be reused across distinct source trees.
+    let mesh = if retained && previous is Some(old) {
+      old.parts[i].mesh
+    } else {
+      body.mesh(density=48)
+    }
     Item::{
       id,
       shape,
@@ -175,14 +185,14 @@ fn compile_model(source : Json) -> Model raise {
       sleeve: sleeve_target(shape, body, x => x),
       display: flag is True,
       color: rgb.to_int(),
-      mesh: body.mesh(density=48),
+      mesh,
       max_x: body.bounds().1.x,
-      volume: body.properties().volume_mm3,
+      volume,
       faces: body.faces.length(),
       edges: body.edges.length(),
     }
   })
-  { source, parts, }
+  { source, parts, revision, }
 }
 
 ///|

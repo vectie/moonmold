@@ -171,8 +171,10 @@ pub(all) enum Construction {
   NetworkPad(Array[Double], Array[@nurbs.Curve], Array[Double], Array[@nurbs.Curve])
 }
 pub fn Construction::check_drivers(Self, Array[(Int32, @nurbs.Curve)]) -> Unit raise
+pub fn Construction::check_samples(Self, Array[Double]) -> Unit raise
 pub fn Construction::follow_rails(Self, Array[(Int32, @nurbs.Curve)]) -> Self raise
 pub fn Construction::insert_section(Self, Double) -> Self raise
+pub fn Construction::sample_sections(Self, Array[Double]) -> Self raise
 pub fn Construction::section_rings(Self, Array[Self]) -> Array[Array[@nurbs.Surface]] raise
 pub fn Construction::section_walls(Self) -> Array[@nurbs.Surface] raise
 

@@ -307,6 +307,24 @@ with a numeric dimension admits an override. The configuration
 retains the input points. Solve before generating the solid and
 export only the derived geometry in STEP.
 
+## Reference sections in v3
+
+Inside the named feature of the [offset passage](../fixtures/kernel/offset-passage.scene.json),
+replace its complete construction with
+`["Stations",[0.175,0.375,0.82],construction]`. Keep the original
+construction intact. It may be a through loft, spine, guided spine,
+spatial sweep, a sectioned or coupled version, or the complete
+`Passages` group. All loops share the list.
+
+Supply strictly increasing parameters inside (0, 1) distinct from
+all driver positions. Remove the wrapper for an empty list. Nesting
+is invalid. A reference carries no curve, solver seed or edge ID.
+Compilation validates the list and uses the underlying construction
+unchanged. The editor evaluates each reference on the current walls.
+Applying a profile, guide or section relation change replaces the
+wrapper with explicit driving rows across the group. See the
+[editing example](project/NATIVE_WORKBENCH.md#insert-a-reference-section).
+
 ## Through passages in v3
 
 Use `["Passages", outer, [[key, inner], ...]]` inside a named feature.
