@@ -3,7 +3,7 @@
 // created only by the explicit, validated thickening operation.
 priv struct Study {
   mut source : @scene.SheetPlan
-  mut band_draft : (String, String, String)?
+  mut band_draft : RimDraft?
   mut division : @brep.SheetDivision
   mut first : @scene.SheetSelection
   mut second : @scene.SheetSelection
@@ -207,6 +207,7 @@ fn Desk::study_edit(
     | "toggle"
     | "clear"
     | "all"
+    | "sector"
     | "band"
     | "unband"
     | "opening"
@@ -253,17 +254,43 @@ fn Desk::study_edit(
             },
           )
         }
-        "band" | "unband" => {
+        "band" | "unband" | "sector" => {
           let axis = s.division.axis(second)
           guard band_editor(recipe, axis) is Some(editor) else {
             fail("Select a periodic sheet")
           }
           let input : @brep.Sheet = if action == "unband" {
+            guard editor.active else { fail("Select a boundary") }
             editor.base
+          } else if action == "sector" {
+            guard !editor.active || editor.sector is Some(_) else {
+              fail("Remove the band first")
+            }
+            let outline = field("outline")
+            s.band_draft = Some(SectorDraft(sheet, outline))
+            let label = match editor.sector {
+              Some((name, _)) => name
+              None => {
+                let mut name = "sector"
+                let holes = rim_names(recipe, s.division.openings(second))
+                while holes.contains(name) {
+                  name = "rim-" + name
+                }
+                name
+              }
+            }
+            Bound(editor.base, [
+              {
+                name: label,
+                outer: true,
+                edges: band_lines(outline, axis, sector=true),
+              },
+            ])
           } else {
+            guard editor.sector is None else { fail("Remove the sector first") }
             let low = field("lower")
             let high = field("upper")
-            s.band_draft = Some((sheet, low, high))
+            s.band_draft = Some(BandDraft(sheet, low, high))
             let a = band_lines(low, axis)
             let b = band_lines(high, axis)
             if axis == 1 {

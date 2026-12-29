@@ -836,6 +836,42 @@ sheet can also be inspected using `sheet-face` and `sheet-charts`.
 The [construction record](FREEFORM_TO_DELIVERY.md#follow-a-cut-through-a-periodic-seam)
 lists the current limits on winding cuts and additional trims.
 
+### Draw a spiral
+
+Open [spiral.sheet-pair.json](../../fixtures/kernel/spiral.sheet-pair.json).
+The strip turns twice around a cylinder. The plane cuts it in half.
+Choose **All** on A to see the complete 100.531 mm² strip.
+
+1. Under **Wrapped outline** choose **Remove outline** to start from
+   the sleeve. Enter these four rows in **Outline points**, then
+   **Apply outline**. The workbench closes back to the first point.
+
+   ```text
+   -0.125 0.1
+   0.125 0.1
+   2.125 0.9
+   1.875 0.9
+   ```
+
+2. Read each row as a turn in the surface parameter and a fractional
+   height. Keep the heights clear of 0 and 1. Leave the turns unwrapped.
+   To double the width, replace the first column with −0.25, 0.25,
+   2.25 and 1.75. Apply and select both halves for 201.062 mm². If
+   the strip touches itself, correct the draft. The saved model still
+   holds the previous outline.
+3. Undo the width change. Under **Openings** add `port` at U = 0.50,
+   V = 0.70, width 0.06 and height 0.04. Select both pieces again.
+   The remaining area is 99.408 mm². Save the pair to preserve the
+   editable outline. Thicken by 0.25 mm at 0.001 mm fit and export STEP.
+
+For a curved cutter open `spiral-saddle-3.sheet-pair.json` in the
+native verification output. Select A1 and thicken as above. Compare
+the STEP volume with the [exchange measurements](FREEFORM_TO_DELIVERY.md#cut-a-spiral-across-multiple-turns).
+
+Use the [full recipe](../NATIVE_SCENE.md#periodic-sheet-results) for
+curved or weighted edges. Only straight, unweighted segments appear
+in the point editor.
+
 ### Edit a folded band
 
 Open [folded-band.sheet-pair.json](../../fixtures/kernel/folded-band.sheet-pair.json).

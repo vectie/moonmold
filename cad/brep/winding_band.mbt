@@ -340,13 +340,13 @@ fn SheetLoop::contains_hole(
   }) else {
     fail("Opening lies outside the selected winding band")
   }
+  let (lo, hi) = cover_limits(parts)
   for edge in band.edges {
     if band.connector(edge) {
       continue
     }
     let (a, b) = Curve::Rational(edge, 0, 1).cut_range(v(0, 0, 0), v(1, 0, 0))
-    // Checked openings start in [0,1) and span less than one turn.
-    for k in turn_copies(a, b, 0, 2) {
+    for k in turn_copies(a, b, lo, hi) {
       let c = Curve::Rational(remap_u(edge, k, 1), 0, 1)
       for part in parts {
         let mut contact = false

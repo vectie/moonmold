@@ -67,9 +67,10 @@ fn cut_phase(events : Array[Double]) -> Double {
 fn periodic_layout(
   s : @nurbs.Surface,
   input : Array[SheetLoop],
+  cutter? : @nurbs.Surface,
 ) -> PeriodicLayout? raise {
-  let axis = periodic_axis(s)
-  if axis == 0 || input.any(w => w.outer && w.name != "/band") {
+  let axis = covered_sheet(s, input, cutting=cutter is Some(_))
+  if axis == 0 {
     return None
   }
   // Keep orientation when bringing a V seam into the U direction.
@@ -78,7 +79,8 @@ fn periodic_layout(
   let mut band : SheetLoop? = None
   let checked : Array[Array[Side]] = []
   let events = []
-  for w in input {
+  let mut sector = None
+  for w in input.filter(w => w.outer) + input.filter(w => !w.outer) {
     let planar = if axis == 1 {
       w
     } else {
@@ -129,46 +131,18 @@ fn periodic_layout(
         events.push(edge.at(0).point.x)
       }
     }
-    let mut lo = parts[0].curve.at(0).x
-    let mut hi = lo
     for part in parts {
-      let x = part.curve.at(0).x
-      lo = lo.min(x)
-      hi = hi.max(x)
-      events.push(x)
+      events.push(part.curve.at(0).x)
     }
-    guard hi - lo < 1 - EPS else {
-      fail("Trim spans a full period in " + w.name)
+    if w.outer {
+      check_periodic_loop(parts, [], None)
+      sector = Some(parts)
+    } else {
+      check_periodic_loop(parts, checked, sector)
+      checked.push(parts)
     }
-    let shift = -lo.floor()
-    fn moved(dx : Double) {
-      let f = @solid.translation(v(dx, 0, 0))
-      parts.map(a => { ..a, curve: a.curve.placed(f), })
-    }
-    // Every loop starts in [0,1) at its leftmost extremum. Only
-    // neighbouring translates can overlap a previously accepted loop.
-    for prev in checked {
-      for k in [-1.0, 0, 1] {
-        let other = moved(shift + k)
-        let mut conflict = inside(prev, other[0].curve.at(0)) ||
-          inside(other, prev[0].curve.at(0))
-        for a in prev {
-          for b in other {
-            crossings(a.curve, b.curve, _ => conflict = true)
-          }
-        }
-        guard !conflict else {
-          fail(
-            "Check crossing or nested trims " +
-            prev[0].sources[0] +
-            " and " +
-            w.name,
-          )
-        }
-      }
-    }
-    checked.push(moved(shift))
-    loops.push((oriented, shift))
+    let (lo, _) = cover_limits(parts)
+    loops.push((oriented, -lo.floor()))
   }
   if band is Some(rim) {
     for hole in checked {
@@ -180,7 +154,7 @@ fn periodic_layout(
   // ulps. Splitting there adds a vanishing span to the intersection
   // curve. Move only the artificial cut, keeping both rims exact.
   let candidate = cut_phase(events)
-  let phase = if candidate != 0 &&
+  let mut phase = if candidate != 0 &&
     surface.u.knots.any(k => {
       let d = k - candidate
       (d - (2.0 * d).round() * 0.5).abs() < 1.0e-5
@@ -188,6 +162,21 @@ fn periodic_layout(
     cut_phase(events + surface.u.knots)
   } else {
     candidate
+  }
+  // The plane may contain a whole generator. Keep the section inside
+  // the chart instead of tracing it along an artificial boundary.
+  if cutter is Some(tool) &&
+    !input.is_empty() &&
+    spline_plane(tool) is Some(Plane(p, n)) {
+    for _ in 0..<surface.net.length() {
+      if [phase, phase + 0.5].all(u => {
+          surface.iso(u).poles.any(q => q.point.sub(p).dot(n).abs() > EPS)
+        }) {
+        break
+      }
+      events.push(phase)
+      phase = cut_phase(events + surface.u.knots)
+    }
   }
   let bands = [phase, phase + 0.5].map(start => cut_band(start, loops))
   Some({ surface, axis, bands, })
@@ -288,7 +277,11 @@ fn cut_band(
               right.push(p.y)
             }
           }
-          let prefix = if w.outer { "band/" } else { "loop/" + w.name + "/" }
+          let prefix = if w.name == "/band" {
+            "band/"
+          } else {
+            "loop/" + w.name + "/"
+          }
           sides.push({
             curve: Rational(uv, 0, 1),
             sources: [prefix + i.to_string()],
@@ -323,6 +316,16 @@ fn PeriodicBand::support(
   band : PeriodicBand,
   s : @nurbs.Surface,
 ) -> @nurbs.Surface raise {
+  // Fitting a normal offset introduces knots after the cuts were
+  // chosen. Use the exact station for both half turns if either end
+  // coincides with a new knot. A sliver a few ulps wide loses its
+  // tangent when a STEP writer rounds neighbouring control points.
+  for k in s.u.knots {
+    let start = k + (2.0 * (band.start - k)).round() * 0.5
+    if (start - band.start).abs() < 2.0e-15 {
+      return periodic_window(s, start, 0.5)
+    }
+  }
   periodic_window(s, band.start, 0.5)
 }
 

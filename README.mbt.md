@@ -82,6 +82,8 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    and reopen either the editable pair or the resulting sheet.
    [Edit two winding rims](docs/project/NATIVE_WORKBENCH.md#edit-a-folded-band)
    that turn back on themselves, then cut a window in a returning strip.
+   [Draw a spiral](docs/project/NATIVE_WORKBENCH.md#draw-a-spiral)
+   across two turns, widen it, open a window and export the thickened strip.
 
 6. [Round a spatial intersection](docs/project/NATIVE_WORKBENCH.md#round-a-spatial-intersection).
    Change the radius, move a pole on the supporting surface and export STEP.

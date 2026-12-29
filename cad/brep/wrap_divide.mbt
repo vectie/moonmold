@@ -61,7 +61,7 @@ fn division_tiles(
   input : Array[SheetLoop],
   tool : @nurbs.Surface,
 ) -> (SheetDomain, Array[(SheetFace, Double)]) raise {
-  guard periodic_layout(s, input) is Some(layout) else {
+  guard periodic_layout(s, input, cutter=tool) is Some(layout) else {
     let f = open_sheet_face(s, verify_sheet_loops(input))
     return (
       { axis: 0, support: s, loops: f.loops, area_mm2: f.area_mm2, },
@@ -137,8 +137,9 @@ fn SheetDomain::localize(
     }
   }
   let width = hi - lo
-  guard width < 1 - EPS && width > EPS else {
-    fail("Expected a bounded sheet sector")
+  guard width > EPS else { fail("Expected a bounded sheet sector") }
+  if width >= 1 - EPS {
+    return (f.support, loops)
   }
   let support = periodic_window(f.support, lo, width)
   let active = loops.map(w => {
@@ -155,7 +156,7 @@ fn SheetDomain::measure(
 ) -> (Array[SheetLoop], Double, Vec?) raise {
   let checked = if f.axis == 0 { verify_sheet_loops(loops) } else { loops }
   let (support, active) = f.localize(checked)
-  if f.axis != 0 && loops[0].name == "/band" {
+  if f.axis != 0 && covered_sheet(support, active) != 0 && loops[0].name != "" {
     guard periodic_layout(support, active) is Some(layout) else {
       fail("Expected a periodic band")
     }

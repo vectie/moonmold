@@ -24,10 +24,27 @@ fn single_hit(s : @nurbs.Surface, c : Curve) -> Bool raise {
     }
     Bezier(a, b, d, e) => edges([a, b, d, e])
     Trace(ps) => edges(ps)
-    Rational(net, a, b) =>
-      for (_, _, row) in net.spans(a, b) {
+    Rational(net, a, b) => {
+      // A knot a few ulps inside the clip creates control differences
+      // dominated by rounding. Bound the directions on a slightly
+      // larger interval in that case. Keep the actual root box intact.
+      let mut spans = net.spans(a, b)
+      if spans.length() > 1 {
+        let d = (b - a) * 1.0e-4
+        let l = if spans[0].1 < 1.0e-8 { (a - d).max(0).min(1) } else { a }
+        let r = if spans[spans.length() - 1].0 > 1 - 1.0e-8 {
+          (b + d).max(0).min(1)
+        } else {
+          b
+        }
+        if (a != l || b != r) && l.min(r) <= a.min(b) && l.max(r) >= a.max(b) {
+          spans = net.spans(l, r)
+        }
+      }
+      for (_, _, row) in spans {
         edges(row.map(p => p.point))
       }
+    }
   }
   for u in us {
     for t in vs {

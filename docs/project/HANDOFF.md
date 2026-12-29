@@ -539,6 +539,25 @@
   close the diagram of a winding band but must generate no wall.
   Filling the projected outline alone can make a sleeve look capped.
   Project the occupied UV strips and draw only the physical outlines.
+- For [spiral strips](FREEFORM_TO_DELIVERY.md#cut-a-spiral-across-multiple-turns)
+  a narrow outline may fit on one face, yet an intersection can close
+  around the support before clipping. Split the support for tracing.
+  If a plane contains a chart generator, move the artificial cut away
+  from that line. Collapsing every periodic rim interval to (0, 0)
+  made repeated visits indistinguishable. Keep the source interval
+  ranks where the boundary has a fixed start.
+- When a rational span ends a few ulps inside a root box, differences
+  between its clipped controls can round to zero. The regression is
+  a spiral starting at 0 or a quarter turn, cut at Z = 4. Enclose
+  directions over a larger interval for the uniqueness test while
+  keeping the original root box, residual and orientation checks.
+- Check the aligned skin too. A normal offset can add knots after
+  the chart split was chosen. On the three joined axial pieces an
+  extra U interval of 1.94 × 10⁻¹⁶ survived the native round trip.
+  Open CASCADE rewrote adjacent controls to identical coordinates.
+  Reimport then found a zero tangent with zero point residual.
+  Reuse the coincident knot at the artificial boundary. Increasing
+  the point tolerance cannot repair a collapsed derivative.
 - For [folded bands](FREEFORM_TO_DELIVERY.md#join-winding-rims-through-multiple-crossings),
   collect extrema at joins too. Two individually monotone arcs may
   reverse direction exactly at their shared endpoint. A chart split

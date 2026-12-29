@@ -118,11 +118,22 @@ unit square.
 The [sector](../fixtures/kernel/sector.sheet-pair.json) reconstructs
 a bounded support in local coordinates. The [sloped ring](../fixtures/kernel/sleeve.sheet-pair.json)
 stays closed around the axis. `sheet-face` reports an ordinary face for
-a sector and `moonmold.sheet-faces.v1` for a ring. Its two regular
-faces belong to one connected sheet. Use `sheet-charts` to inspect
+a narrow sector and `moonmold.sheet-faces.v1` for a ring or a sector
+that needs several charts. These faces belong to one connected sheet.
+Use `sheet-charts` to inspect
 which edges belong to the chart cut. Only physical rims generate
 thickness walls. The label `/band` in a division diagram identifies a
 generated winding boundary. Rebuild it from the reported recipe.
+
+To draw a [spiral strip](../fixtures/kernel/spiral.sheet-pair.json)
+use `Bound` with one named outer loop. Its last endpoint must equal
+the first in continuous UV. A side may advance several turns before
+another side returns. Keep the other parameter strictly between the
+support rims. The loop must stay simple when projected onto the
+support. The same rule applies to a named inner loop. A hole may be
+written an integer number of turns away if it lies inside the projected
+outline. A contact with a translated copy is invalid. To edit the
+outline, retain its source pair alongside any exported solid.
 
 To supply the rims yourself, use [`["Band", support, lower, upper]`](../fixtures/kernel/folded-band.sheet-pair.json).
 The support must build as a surface closed in one direction. Each rim

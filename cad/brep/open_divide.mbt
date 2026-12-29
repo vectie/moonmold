@@ -586,16 +586,37 @@ fn SheetDomain::divide_at(
   let paths = loop_paths(parent, children, boxes)
   let seen : Map[SheetPieceKey, Bool] = Map([])
   let mut area = 0.0
+  // A bounded outline has a fixed authored start. Its successive
+  // visits to the same cutter are distinct physical intervals.
+  let bounded = wrap &&
+    f.loops.any(w => w.outer && w.name != "" && w.name != "/band")
   let result = cells.mapi((i, cell) => {
     let (root, path) = paths[i]
+    // On a full sleeve a spiral can traverse both natural ends
+    // with the same side signature as its complement. Reference
+    // the intervals on the original rims, never a tile index.
+    let border = cells[root][0]
+    let fixed = if !wrap ||
+      bounded ||
+      border.any(e => e.seam == 0 && e.rim is None) {
+      bounded
+    } else {
+      let (lo, hi) = cover_limits(border.map(e => e.side()))
+      hi - lo >= 1 - EPS
+    }
     let rim = []
     for edge in edges {
       if edge.rim is Some(key) && cells[root][0].any(e => e.rim == Some(key)) {
         if f.axis == 0 {
           rim.push(key)
         } else {
-          let (name, j, _, _) = key
-          let token = ("periodic/" + f.axis.to_string() + "/" + name, j, 0, 0)
+          let (name, j, from, to) = key
+          let label = "periodic/" + f.axis.to_string() + "/" + name
+          let token = if fixed {
+            (label, j, from, to)
+          } else {
+            (label, j, 0, 0)
+          }
           if !rim.contains(token) {
             rim.push(token)
           }

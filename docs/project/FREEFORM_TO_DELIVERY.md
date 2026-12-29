@@ -428,8 +428,87 @@ volume 69.963152 mm³. STEP alone does not carry the authoring history.
 **Still open.** These cases start with supplied winding curves or
 traced sections. They do not establish automatic discovery of every
 intersection between two freeform supports. Each rim winds once.
-Bounded sectors still need to fit within one period. Repeated sectors,
-arbitrary singular sets and general patch overlap remain open.
+A strip that returns to its starting point after several turns uses
+the closed outline below.
+
+### Cut a spiral across multiple turns
+
+A cutter can meet the same side of a strip more than once. The user
+needs to choose which stretch to keep and get the same stretch back
+after editing. The [example](../../fixtures/kernel/spiral.sheet-pair.json)
+uses the existing sheet-pair contract. Earlier builds rejected its
+outer loop as leaving the support.
+
+1. **Draw on a continuous surface.** [Enter four points](NATIVE_WORKBENCH.md#draw-a-spiral)
+   or supply rational edges in `Bound`. Keep an unwrapped coordinate
+   on the closed axis. [Compare each loop](../../cad/brep/sector_cover.mbt)
+   against every integer translation whose range overlaps it. Reject
+   contact with a copy, crossing or nested openings and holes between
+   coils. The named window in the [kernel test](../../cad/brep/spiral_sector_wbtest.mbt)
+   is stored several periods away from the turn it cuts.
+2. **Split and select.** Clip the strip into regular half turns for
+   tracing. Shift artificial boundaries off generators contained in
+   the cutting plane. Keep the ranks of repeated intervals along the
+   authored edges in the selection key. At Z = 4 mm either half can
+   be cut again at its own midpoint. With the starting coordinate moved
+   from −0.125 to 0.125, Y = 0 divides the strip into five pieces of
+   area 4π, 8π, 8π, 8π and 4π mm². The middle three join to 24π mm².
+3. **Check the measure independently.** Two rails a quarter period apart
+   on this rational circle differ in angle by π/2 at every height.
+   Radius 10 mm and axial extent 6.4 mm give 32π mm², including when
+   the weighted rails reverse direction. Swapping U and V preserves
+   area. Two supplied helical traces between the natural rims of
+   the full sleeve enclose complementary areas of 40π and 120π mm².
+4. **Revise and deliver.** The [workbench test](../../cmd/workbench/sector_editor_wbtest.mbt)
+   removes the outline, recreates it, doubles the width, undoes and
+   redoes the edit, then reopens the pair and thickens it. A 0.25 mm
+   outward skin multiplies the area by 0.25 + 0.25²/20 for volume.
+   The [native package check](../../scripts/verify_native.mbtx) reloads
+   each selected half independently and compares its area with 16π.
+
+**Change the cutter.** For 16 starts and six advances (−3, −1, 0.75,
+1, 2, 4), all 192 pieces from horizontal cuts agreed with 16π
+to within 3.1 × 10⁻⁹ mm² per half. A start at a quadrant can put
+a clip boundary within a few ulps of a knot. Bound the directions
+on a slightly wider interval in that case. Keep the original root
+box and residual test. The earlier algorithm rejected 25 of 96 pairs.
+
+Now use the bilinear cutter z = 4 + cxy/100 with c = ±0.1 and ±0.2.
+Rotation by π about the line y = 0, z = 4 exchanges the halves, so
+their areas must remain equal. In the four package checks the spatial
+curves have 516 cubic spans in total. For each span multiply Bernstein
+polynomials to degree six. Bound the radial distance by the largest
+absolute coefficient of x² + y² − 100 divided by 10. Bound the vertical
+residual directly from z − 4 − cxy/100. In double precision the bounds
+were below 7.1 × 10⁻⁹ and 2.2 × 10⁻¹⁰ mm respectively.
+
+**Check after exchange.** Thicken at 0.001 mm fit. Export each STEP,
+read and rewrite it with Open CASCADE 7.9.3, then import the rewrite
+with MoonMold. Every file contained one valid solid. Use the source
+scene and `recover-sheet` to count distinct face pairs.
+
+| Selection | Area (mm²) | Adaptive volume in Open CASCADE (mm³) | Reimport (mm³) | Matched faces |
+| --- | ---: | ---: | ---: | ---: |
+| Both halves with `port` | 99.408173 | 25.156974 | 25.156974 | 32/32 |
+| Three axial pieces | 75.398224 | 19.080860 | 19.080860 | 22/22 |
+| Weighted reversing rails | 100.530965 | 25.441146 | 25.441146 | 26/26 |
+| A1 on the c = 0.2 saddle | 50.265482 | 12.720573 | 12.720573 | 15/15 |
+
+The STEP and import columns measure the same fitted boundary. Against
+the ideal cylinder formula the largest volume difference is 0.005755 mm³
+on the weighted part, within the 0.05 mm³ test allowance.
+
+A normal offset can add knots after chart selection. On the axial
+part a microscopic interval at a new knot lost its tangent after the
+external rewrite. Use the existing station at a coincident artificial
+cut. Repeating the rewrite then preserved all 22 faces. Restoring
+`port` against its rewritten file and original scene returned
+100.530965 mm² and a valid 26-face solid of 25.441146 mm³.
+
+**Scope.** These are simple projected outlines on a support closed
+in one direction. Supplied helical traces test region construction.
+Automatic discovery of arbitrary winding intersections between two
+freeform supports, singular sets and general patch overlap remain open.
 See [contact classification](#distinguish-contact-from-a-cut).
 
 ## Execution order
@@ -465,7 +544,7 @@ stated geometry and operation.
 
 | Passing case | Remaining limit |
 | --- | --- |
-| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Join winding rims through multiple crossings](#join-winding-rims-through-multiple-crossings). | Resolve repeated sectors, general singular loci and overlap outside the verified chart substitutions. |
+| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Join winding rims through multiple crossings](#join-winding-rims-through-multiple-crossings). [Cut a spiral across multiple turns](#cut-a-spiral-across-multiple-turns). | Resolve automatic winding intersections, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Open both ends](#open-both-ends), change the signed offset, restore the edited solid and [detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle). | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). [Edit one wall](#change-one-wall-without-refitting-its-neighbours) or [move a blind floor](#stop-a-passage-at-a-planar-floor). [Edit the radius stations](#edit-the-radius-stations). | The table uses existing named producers. Material islands inside holes and splitting or merging passages remain open. |
@@ -2402,11 +2481,11 @@ maps (u,v) to (start + u/2,v), axis 2 to (1 − v,start + u/2).
 Reduce the periodic coordinate modulo one. Axis 0 is the original
 open chart.
 
-**Limits.** A periodic opening must be contractible, span less than
-one turn and stay off the axial ends. This path covers one closed
-direction with the natural end rims. A custom outer wire uses the
-open chart. Reconnection needs the matching design in the same
-coordinates. A shifted part or an unresolved change of parameters
+**Limits.** A periodic opening must be contractible, avoid its
+translated copies and stay off the axial ends. This barrel has one
+closed direction with natural end rims. For a custom outer wire see
+[spiral strips](#cut-a-spiral-across-multiple-turns).
+Reconnection needs the matching design in the same coordinates. A shifted part or an unresolved change of parameters
 requires repair. The checked correspondence links
 one design to its copy. A STEP file on its own supplies no history.
 

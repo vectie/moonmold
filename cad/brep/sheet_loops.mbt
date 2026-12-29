@@ -365,8 +365,7 @@ fn sheet_patch(
 /// ```
 pub fn Sheet::face(recipe : Sheet) -> SheetFace raise {
   let (support, input) = recipe.sheet_input()
-  if periodic_axis(support) != 0 &&
-    !input.any(w => w.outer && w.name != "/band") {
+  if covered_sheet(support, input) != 0 {
     fail("Inspect a closed sheet with Sheet::charts")
   }
   let active = verify_sheet_loops(input)

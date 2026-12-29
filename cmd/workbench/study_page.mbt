@@ -138,7 +138,7 @@ fn Desk::sheet_view(d : Desk, s : Study) -> String raise {
 ///|
 // A filled opening keeps its name in the construction history. A new
 // division starts a fresh scope with just the retained boundaries.
-fn opening_label(sheet : @brep.Sheet, active : Array[String]) -> String {
+fn rim_names(sheet : @brep.Sheet, active : Array[String]) -> Array[String] {
   let used = active.copy()
   fn collect(s : @brep.Sheet) -> Unit {
     match s {
@@ -159,6 +159,12 @@ fn opening_label(sheet : @brep.Sheet, active : Array[String]) -> String {
     }
   }
   collect(sheet)
+  used
+}
+
+///|
+fn opening_label(sheet : @brep.Sheet, active : Array[String]) -> String {
+  let used = rim_names(sheet, active)
   let mut serial = 1
   while used.contains("opening-" + serial.to_string()) {
     serial += 1
@@ -300,6 +306,24 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
           "Enter turn and height per line" =>
             l(
               "Enter two numbers per line, separated by a space.", "每行填写两个数，中间用空格分隔。",
+            )
+          "Provide three sector vertices" =>
+            l(
+              "Enter at least three points. The last connects back to the first.",
+              "请至少输入三个点。末点会自动连回起点。",
+            )
+          "Crossing trims on a periodic support" =>
+            l(
+              "Separate the outlines on every turn. Check the spacing between turns.",
+              "边界不能相交或接触，请检查各圈之间的间距。",
+            )
+          "Opening lies outside the selected sector" =>
+            l(
+              "Place the whole opening inside the outline.", "请把整个孔洞放在轮廓内。",
+            )
+          "Nested openings on a periodic support" =>
+            l(
+              "Keep each opening outside the other openings.", "孔洞之间不能嵌套。",
             )
           "Provide two winding rims" =>
             l(msg, "请同时填写下沿和上沿。")
@@ -564,46 +588,83 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
       put("</form></details>")
     }
     if band_editor(recipe, s.division.axis(key == "b")) is Some(editor) {
-      let (a, b, state) = match s.band_draft {
-        Some((side, a, b)) if side == key => (a, b, " open")
-        _ => (editor.low, editor.high, if editor.active { " open" } else { "" })
-      }
-      put(
-        "<details class='recut belt'\{state}><summary>" +
-        l("Winding band", "环带边界") +
-        "</summary>",
-      )
-      form(key)
-      put(
-        "<p>" +
-        l(
-          "One turn and height per line. Heights run from 0 to 1. The last point repeats the first one turn later.",
-          "每行填写周向位置和高度，用空格分隔。高度取 0 到 1。末点自动接到下一圈的起点。",
-        ) +
-        "</p>",
-      )
-      for
-        (field, title, text) in [
-          ("lower", l("Lower rim", "下沿"), a),
-          ("upper", l("Upper rim", "上沿"), b),
-        ] {
+      if !editor.active || editor.sector is Some(_) {
+        let (text, show) = match (s.band_draft, editor.sector) {
+          (Some(SectorDraft(side, raw)), _) if side == key => (raw, " open")
+          (_, Some((_, saved))) => (saved, " open")
+          _ => ("-0.125 0.1\n0.125 0.1\n2.125 0.9\n1.875 0.9", "")
+        }
         put(
-          "<label>" +
-          title +
-          "<textarea name=\{field} spellcheck=false required>" +
+          "<details class='recut belt'\{show}><summary>" +
+          l("Wrapped outline", "绕面轮廓") +
+          "</summary>",
+        )
+        form(key)
+        put(
+          "<p>" +
+          l(
+            "Enter turn and height (0–1) per line. Turns can exceed 1. The last point connects to the first.",
+            "每行填写圈数和高度，空格分隔。圈数可超过 1，高度取 0 到 1。末点自动连回起点。",
+          ) +
+          "</p><label>" +
+          l("Outline points", "轮廓点") +
+          "<textarea name=outline spellcheck=false required>" +
           safe(text) +
           "</textarea></label>",
         )
+        button("sector", l("Apply outline", "应用轮廓"), "class=primary")
+        if editor.active {
+          button(
+            "unband",
+            l("Remove outline", "移除轮廓"),
+            "formnovalidate",
+          )
+        }
+        put("</form></details>")
       }
-      button("band", l("Apply band", "应用环带"), "class=primary")
-      if editor.active {
-        button(
-          "unband",
-          l("Remove band limits", "移除环带边界"),
-          "formnovalidate",
+      if editor.sector is None {
+        let (a, b, state) = match s.band_draft {
+          Some(BandDraft(side, a, b)) if side == key => (a, b, " open")
+          _ =>
+            (editor.low, editor.high, if editor.active { " open" } else { "" })
+        }
+        put(
+          "<details class='recut belt'\{state}><summary>" +
+          l("Winding band", "环带边界") +
+          "</summary>",
         )
+        form(key)
+        put(
+          "<p>" +
+          l(
+            "One turn and height per line. Heights run from 0 to 1. The last point repeats the first one turn later.",
+            "每行填写周向位置和高度，用空格分隔。高度取 0 到 1。末点自动接到下一圈的起点。",
+          ) +
+          "</p>",
+        )
+        for
+          (field, title, text) in [
+            ("lower", l("Lower rim", "下沿"), a),
+            ("upper", l("Upper rim", "上沿"), b),
+          ] {
+          put(
+            "<label>" +
+            title +
+            "<textarea name=\{field} spellcheck=false required>" +
+            safe(text) +
+            "</textarea></label>",
+          )
+        }
+        button("band", l("Apply band", "应用环带"), "class=primary")
+        if editor.active {
+          button(
+            "unband",
+            l("Remove band limits", "移除环带边界"),
+            "formnovalidate",
+          )
+        }
+        put("</form></details>")
       }
-      put("</form></details>")
     }
     let openings = s.division.openings(key == "b")
     put(
