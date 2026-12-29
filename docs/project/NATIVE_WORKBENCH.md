@@ -143,11 +143,58 @@ positions. It does not create a new source sketch or a new rail curve.
    to scene** returns to the independent parts. Exporting a single
    generated row captures only that result.
 
+## Draw a section
+
+In **+ Guided loft** or **+ Path sweep**, choose **Draw profile…**.
+Use **Add** to keep the other parts or **Start new scene** to replace
+them on acceptance. Width and depth set the initial grid spacing.
+The exact section comes from the points you place. The initial path
+or scale centre is the local origin. A nonzero top ΔX moves the end.
+
+1. Try a loft with two sections, height 12 mm, top scale 100% and
+   zero shift. Place (−5, −2), (5, −2), (5, 2), (−5, 2) in order.
+   Click **Close profile** or return to the first point. Grid clicks
+   snap to the displayed spacing. Use the X and Y fields for exact
+   values. Changing grid spacing or centre leaves the points alone.
+2. Choose edge 2, enter 180° and choose **Make circular arc**.
+   Positive angles turn counterclockwise from the selected start to
+   the next vertex. Negative angles turn clockwise. The area is now
+   46.283 mm². Choose **Build loft** and compare the saved
+   [round end](../../fixtures/kernel/round-end.scene.json).
+3. Select vertex 2 in the 3D view. Under **Split edge 2**, set
+   t = 0.5 and add the vertex to all sections. There are five side
+   walls. Check that the volume stays at 555.398 mm³. Undo and
+   reopen the original arc with **Edit profile**. **Raise degree**
+   and **Insert knot** add control without creating another wall.
+4. In the editor orange marks the edge. Select **Start** to move
+   its shared vertex or select an interior pole to edit its position
+   and weight. **Move point** accepts exact numbers. Clicking a free
+   grid position moves the selection to a snapped point. **Undo**
+   and **Redo** act on the draft until **Apply section**. Cancel a
+   draft to keep the last accepted body. Open or crossed contours
+   need correction before acceptance.
+
+To test a curved path, open the [palm grip](../../fixtures/kernel/palm-grip.scene.json).
+Choose section 3, vertex 3 and **Edit profile**. Select P2 and move
+it from (1.72, 4.3) to (2, 6), keeping weight 1.25. Apply and compare
+6951.263 and 7047.253 mm³. [See the measurements](FREEFORM_TO_DELIVERY.md#draw-and-revise-a-section).
+The [arch](../../fixtures/kernel/arch-path.scene.json) instead has a
+length set by rule 2 of its path sketch. Change 18 to 12 mm and
+compare 720 and 480 mm³.
+
+The draft supports one simple planar loop. Whole edges, including
+their weights and knots, survive in the native scene. An arc edit
+stores rational geometry. It does not add a persistent radius rule.
+Use the plane of the section for a sloped loft and local XY for a
+sweep. Split an independent wall before adding dependent features.
+Once a downstream operation refers to a wall, edit the existing
+curves without renumbering them.
+
 ## Sweep a profile along a path
 
-Expand **+ Path sweep**. Choose a rectangular or elliptical section.
+Expand **+ Path sweep**. Choose a rectangle, ellipse or [draw a section](#draw-a-section).
 Set the number of profiles and the number of path points separately.
-Width and depth describe the first profile. Top % scales both axes
+For either preset, width and depth describe the first profile. Top % scales both axes
 of the last one. Height and top ΔX locate the other end of the path.
 The initial profile centre is (width / 2, depth / 2, 0). Angles are
 in degrees. Choose one of three path types.
@@ -984,12 +1031,13 @@ picks are checked at the minimum, the peak and the upper rim.
 
 The package includes the three executables and their digests. The verifier
 checks the checkout, compiles both building fixtures, the Gordon crown,
-the quarter bend, straight tube, saddle, cut crown, pocket pair and
+the quarter bend, straight tube, round end, arch, palm grip, saddle, cut crown, pocket pair and
 two rounded solids. It compares four derived files to a cold rebuild
 from each saved scene and reopens the STEP files to check counts,
 volumes and topology. It checks the annulus and the two separate
 strips on the [tube sections](FREEFORM_TO_DELIVERY.md#regenerate-two-tube-sections)
-using boundary visibility and section curves. It then rebuilds the
+using boundary visibility and section curves. For the three drawn
+profiles it also checks the area and owner of every cut edge. It then rebuilds the
 closed and open rounds from saved picks. When checking a small round
 in another tool, use adaptive volume on the original solid. See the
 [external measurements](FREEFORM_TO_DELIVERY.md#independent-open-round-measurements)

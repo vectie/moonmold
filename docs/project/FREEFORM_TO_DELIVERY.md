@@ -368,7 +368,7 @@ stated geometry and operation.
 | v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Open both ends](#open-both-ends), change the signed offset, restore the edited solid and [detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle). | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
-| v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Create a row, change its producers and bind shared guides](#author-a-size-in-the-native-table). [Author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep) and start a table from the scene. | The table uses existing named producers. Arbitrary sketch profiles and new radius stations still need source edits. |
+| v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep) and [draw and revise the section](#draw-and-revise-a-section). | The table uses existing named producers. Persistent section constraints, nested section loops and new radius stations remain open. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
 | v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). | Resolve mixtures of repeated branches, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Full geometric tolerancing remains open. |
@@ -448,9 +448,9 @@ and left the saved scene byte-identical.
 
 ### Scope
 
-The workbench seeds two profile types. It can also edit the seams
-of an existing through loft. It does not draw an arbitrary constrained
-sketch. For a centreline see [path sweeps](#edit-a-path-sweep).
+The workbench seeds two preset profiles and accepts
+[drawn sections](#draw-and-revise-a-section). It can edit the seams
+of an independent through loft. For a centreline see [path sweeps](#edit-a-path-sweep).
 Insertion samples the current walls
 and rebuilds the interpolant. The checks above do not establish
 pointwise invariance for every rational network. A new section
@@ -557,9 +557,113 @@ The fitted rectangular examples on this path were within 0.025 mm³.
 Twist, arbitrary spatial paths and unrecognized conics retain
 sampled fit checks. This is evidence for those examples, without
 a global error bound. Sketch edits preserve the original point IDs
-and rail type. Changing the number of sketch points after creation,
-arbitrary profile sketches, and general folded-wall contact remain
+and rail type. Changing the number of path sketch points after creation,
+persistent constraints on section curves and general folded-wall contact remain
 open. STEP carries geometry. Keep the scene or table for editing.
+
+## Draw and revise a section
+
+A profile has three jobs. It carries design coordinates, supplies
+the cross sections for interpolation and names the seams that later
+features can reference. Adding control to an edge should leave its
+identity intact. Splitting a wall deliberately adds a new identity.
+The [workbench exercise](NATIVE_WORKBENCH.md#draw-a-section) covers
+both operations.
+
+### Phase plan and checks
+
+1. **Draw.** Share one [draft](../../cmd/workbench/outline.mbt) between
+   loft and sweep creation. Accept exact millimetres and snapped
+   clicks. Tie the image and its form to the same revision. Keep
+   sketch undo separate until acceptance. Close a concave loop in
+   either order and refuse a bow tie without changing the saved model.
+2. **Validate.** Share [monotone pieces and intersection checks](../../cad/brep/sheet_loops.mbt)
+   with trim loops. A section uses physical coordinates without a UV
+   rim. Integrate signed area on the original rational spans, recentered
+   at the seam. Reverse a clockwise new contour about its first point.
+   Preserve existing guide order when revising. A tilted section uses
+   a local frame. Unchanged poles return to their original coordinates.
+3. **Edit.** Keep the section curves, their knots and weights in the
+   existing construction. Share a vertex between incident edges.
+   Change an interior pole independently. Insert a knot or elevate
+   degree without creating a new face. Exercise the [same operations](../../cmd/workbench/outline_wbtest.mbt)
+   under a dimensioned spatial path.
+4. **Split.** Split the selected edge at the same parameter on every
+   section. For a guided wall, use the longitudinal isocurve before
+   transport for the added guide. In the 984 mm³ example above, split
+   edge 2 at 0.25. Halfway through the first station interval the new
+   rail passes through (11.5, 2, 3) mm. A chord would miss by 1.5 mm.
+5. **Deliver.** Rebuild, cold replay and reimport each fixture with
+   the [packaged tools](../../scripts/verify_native.mbtx). Check face
+   and edge counts, manifold incidence, volume and the lineage of
+   every edge on a transverse cut. Reopen the drawing plans and
+   compare the report, SVG, DXF and PDF output.
+
+### Independent quantities
+
+The [round end](../../fixtures/kernel/round-end.scene.json) replaces
+a 4 mm side of a 10 × 4 rectangle with a circular arc. A 180° arc
+needs two positive-weight quadratic spans but still supplies one
+edge. Its 12 mm loft encloses 12(40 + 2π) = 555.398223686 mm³.
+Insertion and elevation retained six faces. Splitting at the arc
+midpoint gave seven. The two sections at Z = 6 mm had four and five
+edges respectively, both with area 46.283185301 mm².
+
+For a signed angle θ in radians, r² = 4 / sin²(θ/2). The volume is
+12[40 + r²(θ − sin θ)/2]. Exercise −135°, −90°, 45°, 90°, 135°,
+180°, 225° and 270° for a loft and each of the three sweep drivers.
+Use three identical profiles and straight paths with four points.
+Open CASCADE 7.9.3 read all 32 solids as valid. The largest absolute
+volume differences were below 2 × 10⁻¹⁰ mm³ for adaptive integration
+and 1.5 × 10⁻⁷ mm³ for Gauss–Kronrod. These numbers describe that
+matrix. They do not bound the error of an arbitrary spline fit.
+
+The [arch](../../fixtures/kernel/arch-path.scene.json) starts as an
+8 × 4 rectangle. Raise the bottom edge to degree two. Moving its
+middle pole down 3 mm adds 8 × 3 × ∫₀¹ 2t(1−t) dt = 8 mm².
+Splitting at t = 0.375 leaves the area at 40 mm². Change path
+rule 2 from 12 to 18 mm. The resulting volumes are 480 and 720 mm³.
+The independent reader also measured 336 and 504 mm³ on a six-edge
+concave profile with area 28 mm² at the same lengths.
+
+The [palm grip](../../fixtures/kernel/palm-grip.scene.json) combines
+three circular edges of −32°, 145° and 180° with a rational cubic.
+It has five sections, 36° twist, 72% final scale, a 90 mm rise and
+18 mm lateral shift. Moving only the first interior pole of edge 3
+at the middle section from (1.72, 4.3) to (2, 6) kept weight 1.25.
+Only its two coordinates changed in the scene. The following volumes
+come from independent integration on the fitted STEP bodies. Areas
+come from native boundary sections.
+
+| Revision | Volume in mm³ | Area at Z = 45 mm in mm² |
+| --- | ---: | ---: |
+| A | 6951.263486838 | 76.280952399 |
+| B | 7047.253274122 | 80.852815659 |
+
+Undo reproduced A and redo reproduced B. The extracted application
+reproduced B again after loading A. All ten drawing plans in this
+exercise rebuilt byte for byte. Each used boundary visibility and
+boundary cuts.
+
+The native importer and Open CASCADE also read the same 43 STEP
+files, including the 32 angles above. Their face and edge counts
+agreed on every solid. Native import reported no boundary edges,
+nonmanifold edges or orientation errors. The maximum difference
+between imported volume and independent adaptive integration was
+below 1.8 × 10⁻¹⁰ mm³. The largest sampled gap between an edge and
+its parameter curve on a face was below 1.05 × 10⁻⁹ mm. These were
+MoonMold exports. Independent authorship and periodic assemblies
+remain part of the v35 exchange gate.
+
+### Remaining section limits
+
+One closed planar loop is editable. Circular input persists as
+rational geometry. Continuous radius, tangent and equality rules on
+section edges need a persistent planar sketch producer. Interior
+loops need correspondence across multiple wires. Positional wall
+names cannot safely be renumbered beneath consuming features, so
+splitting is available on independent constructions. The split
+examples do not establish invariance under every guided refit.
 
 ## Open both ends
 

@@ -40,6 +40,10 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    or drive the path with sketch dimensions. On the
    [straight tube](fixtures/kernel/straight-tube.scene.json), change
    the wall from 1 to −1 mm, extend the path and restore the solid.
+   [Draw a section](docs/project/NATIVE_WORKBENCH.md#draw-a-section)
+   with lines, arcs and weighted curves. The [palm grip](fixtures/kernel/palm-grip.scene.json)
+   has five editable profiles. In section 3, edit edge 3 and move P2
+   to (2, 6) mm. Check for 7047.253 mm³.
 
 5. Choose **Intersect sheets → Open example** to move either of two
    open surfaces, select regions on either side and save the pair.

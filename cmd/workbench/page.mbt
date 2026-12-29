@@ -87,12 +87,14 @@ fn Desk::page(d : Desk, error : String?) -> String {
   put(
     "<!doctype html><html lang='\{lang}'><head><meta charset=utf-8><meta name=viewport content='width=device-width, initial-scale=1'><title>MoonMold · \{active.id}</title><style>" +
     style +
+    (if d.pending is Some(Profile(_)) { outline_style } else { "" }) +
     rim_style +
     "</style></head>",
   )
   if d.pending is Some(proposal) {
     return html.to_string() +
       (match proposal {
+        Profile(b) => d.profile_page(b, error)
         Regions(r) => d.review_page(r, error)
         Rims(r) => d.rim_page(r, error)
       })
@@ -132,6 +134,10 @@ fn Desk::page(d : Desk, error : String?) -> String {
   )
   if error is Some(msg) {
     let note = match msg {
+      "Use an interior edge parameter" =>
+        l(msg, "请在 0 和 1 之间选择边参数。")
+      "Select a planar section" | "Select a horizontal section" =>
+        l("Select a planar section.", "请选择平面截面。")
       "Choose a new station strictly between 0 and 1" =>
         l(msg, "请在 0 和 1 之间输入未使用的截面参数。")
       "Use 3–8 path points" => l(msg, "请输入 3 到 8 个路径点。")
@@ -267,12 +273,22 @@ fn Desk::page(d : Desk, error : String?) -> String {
       l("Rectangle", "矩形") +
       "</option><option value=ellipse>" +
       l("Ellipse", "椭圆") +
+      "</option><option value=draw>" +
+      l("Draw profile…", "绘制轮廓…") +
       "</option></select>",
     )
     put(
       "<label>" +
       l("Sections", "截面数") +
       "<input type=number name=count min=2 max=8 required value=3></label>",
+    )
+    put(
+      "<p class=draw-note>" +
+      l(
+        "For a drawn profile, width and depth set the starting grid. Scaling is about the origin.",
+        "绘制轮廓时，宽度和深度设定初始网格，原点为缩放中心。",
+      ) +
+      "</p>",
     )
     field("width", l("Width", "宽度"), if sweep { 12 } else { 40 })
     field("depth", l("Depth", "深度"), if sweep { 8 } else { 28 })
@@ -609,6 +625,9 @@ fn Desk::page(d : Desk, error : String?) -> String {
       path_rules(plan, solved, l, put, start, button, field)
     }
     if e.grid is Sections(loft) {
+      start()
+      button("editprofile", l("Edit profile", "编辑轮廓"), "")
+      put("</form>")
       if loft.sweep is Some(p) {
         put(
           "<details><summary>" +
@@ -704,11 +723,23 @@ fn Desk::page(d : Desk, error : String?) -> String {
         l("Insert on walls", "沿曲面插入"),
         "class=primary",
       )
-      put(
-        "</form></details><h2>" +
-        l("Local vertex · mm", "局部顶点 · mm") +
-        "</h2>",
-      )
+      put("</form></details>")
+      if independent_sections(active.shape) {
+        put(
+          "<details><summary>" +
+          l("Split edge ", "拆分边 ") +
+          "\{j+1}</summary>",
+        )
+        start()
+        field("knot", l("Position t", "位置 t"), 0.5)
+        button(
+          "seam",
+          l("Add vertex to all profiles", "为所有截面添加顶点"),
+          "class=primary",
+        )
+        put("</form></details>")
+      }
+      put("<h2>" + l("Local vertex · mm", "局部顶点 · mm") + "</h2>")
     }
     start()
     if net || !e.pad {
@@ -911,7 +942,7 @@ fn Desk::page(d : Desk, error : String?) -> String {
 
 ///|
 let style : String =
-  #|.stations{display:block;overflow-wrap:anywhere}.locate .pair label{font-size:12px;white-space:nowrap;gap:4px}.locate .pair input{min-width:0}
+  #|.create form:not(:has(option[value=draw]:checked)) .draw-note{display:none}.stations{display:block;overflow-wrap:anywhere}.locate .pair label{font-size:12px;white-space:nowrap;gap:4px}.locate .pair input{min-width:0}
   #|main>*,label input,section .view{min-width:0}.view{grid-template-columns:minmax(0,1fr)}.unit{margin-left:5px}aside small{margin-left:6px}h1{overflow-wrap:anywhere}
   #|:root{font:14px/1.45 system-ui,'PingFang SC',sans-serif;color-scheme:dark;color:#eaf1f6;background:#10171f;--line:#34424f;--a:#a6d6c9;--sub:#afbecb}
   #|*{box-sizing:border-box}body,form,h1,h2{margin:0}button,a,textarea,input,select{border-radius:6px;font:inherit;color:inherit;border:1px solid var(--line);background:#1a242e;padding:8px 12px}button,a,summary{cursor:pointer;text-decoration:none;font-size:13px}button:disabled{opacity:.55;cursor:default}button:not(:disabled):hover,a:hover{background:#30424e;color:white}button[aria-current],button[aria-pressed=true]{background:#22473f;color:#b7ebdd;border-color:#376459}.primary{background:var(--a);color:#122a25;font-weight:600}.danger{color:#ffc1b7}

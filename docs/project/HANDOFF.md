@@ -2,6 +2,16 @@
 
 ## Native runtime
 
+- A [drawn section](FREEFORM_TO_DELIVERY.md#draw-and-revise-a-section)
+  is a loop of directed curves. One half circle has two spans and
+  one wall. Inserting a knot keeps that wall. Splitting the edge
+  creates a new seam on every row. For a bent guide, derive the seam
+  from the local wall before path transport. Preserve unedited poles
+  through plane changes to avoid microscopic guide edits. Existing
+  wall names are positional, so never renumber them beneath a consumer.
+  Keep grid scale and the image submit coordinates in sync at both
+  display sizes. Only the pointer path snaps to the grid.
+
 - For a [path sweep](FREEFORM_TO_DELIVERY.md#edit-a-path-sweep), insert
   sections in the local profile plane before transport. Draw them on
   the final walls. When removing a sketch relation, seed released

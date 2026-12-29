@@ -72,18 +72,25 @@ fn Loft::node(s : Loft) -> Json {
 }
 
 ///|
-fn new_loft(
-  profile : String,
-  count : Int32,
-  width : Double,
-  depth : Double,
-  height : Double,
-  top : Double,
-  shift : Double,
-  sweep : (Double, String, Int32)?,
+priv struct LoftSeed {
+  profile : String
+  count : Int32
+  width : Double
+  depth : Double
+  height : Double
+  top : Double
+  shift : Double
+  sweep : (Double, String, Int32)?
+}
+
+///|
+fn LoftSeed::build(
+  seed : LoftSeed,
+  custom : Array[@nurbs.Curve]?,
 ) -> Json raise {
+  let { profile, count, width, depth, height, top, shift, sweep, } = seed
   guard count >= 2 && count <= 8 else { fail("Use 2–8 sections") }
-  guard profile == "rectangle" || profile == "ellipse" else {
+  guard custom is Some(_) || profile == "rectangle" || profile == "ellipse" else {
     fail("Choose a closed profile")
   }
   let ts = Array::makei(count, i => i.to_double() / (count - 1).to_double())
@@ -99,7 +106,25 @@ fn new_loft(
         height * t,
       )
     }
-    if profile == "rectangle" {
+    if custom is Some(edges) {
+      edges.map(c => {
+        @nurbs.curve(
+          c.basis,
+          c.poles.map(q => {
+            let point = q.point
+              .scale(scale)
+              .add(
+                if sweep is Some(_) {
+                  @solid.v(0, 0, 0)
+                } else {
+                  @solid.v(shift * t, 0, height * t)
+                },
+              )
+            { ..q, point, }
+          }),
+        )
+      })
+    } else if profile == "rectangle" {
       let corners = [vertex(-1, -1), vertex(1, -1), vertex(1, 1), vertex(-1, 1)]
       corners.mapi((j, p) => {
         @nurbs.curve(@nurbs.bezier(1), [
@@ -128,8 +153,13 @@ fn new_loft(
       @nurbs.bezier(2),
       [0.0, 0.5, 1.0].map(t => {
         let point = @solid.v(
-          width / 2 + (if t == 1 { shift } else { 0 }),
-          depth / 2,
+          (if custom is Some(_) { 0.0 } else { width / 2 }) +
+          (if t == 1 { shift } else { 0 }),
+          if custom is Some(_) {
+            0.0
+          } else {
+            depth / 2
+          },
           height * t,
         )
         { point, weight: 1, }
@@ -183,7 +213,7 @@ fn new_loft(
   let rails = if route is Some({ guided: false, .. }) {
     []
   } else {
-    Array::makei(4, j => {
+    Array::makei(rows[0].length(), j => {
       @nurbs.spline(ts, rows.map(row => row[j].poles[0].point))
     })
   }
@@ -279,4 +309,44 @@ fn Loft::bend(s : Loft, i : Int32, j : Int32, p : @solid.Vec) -> Loft raise {
   let rails = s.rails.copy()
   rails[j] = c.move_station(ts, k, p.sub(c.at(t).point))
   { ..s, rails, }
+}
+
+///|
+// Positional wall names can be referenced by later features. Never
+// renumber them under a cut, a dimension or a finish.
+fn independent_sections(shape : Json) -> Bool {
+  match shape {
+    ["Move", _, child]
+    | ["Transform", _, child]
+    | ["Shift", child, _]
+    | ["Feature", _, child] => independent_sections(child)
+    ["Freeform", ["Through" | "Spine" | "GuidedSpine", ..]]
+    | ["SpatialSweep", ..] => true
+    _ => false
+  }
+}
+
+///|
+// For a guided part the new seam follows an isocurve of the original
+// wall in local coordinates. Interpolating only through the vertices
+// would erase the displacement between two guide stations.
+fn Loft::split_wall(s : Loft, j : Int32, t : Double) -> Loft raise {
+  guard t > 0 && t < 1 else { fail("Use an interior edge parameter") }
+  let rows = s.rows.map(row => {
+    let (a, b) = row[j].split(t)
+    let next = row.copy()
+    next[j] = a
+    next.insert(j + 1, b)
+    next
+  })
+  let rails = s.rails.copy()
+  if !rails.is_empty() {
+    let k = (j + 1) % rails.length()
+    let wall = @nurbs.network(s.ts, s.rows.map(r => r[j]), [0, 1], [
+      rails[j],
+      rails[k],
+    ])
+    rails.insert(j + 1, wall.transpose().iso(t))
+  }
+  { ..s, rows, rails, }
 }

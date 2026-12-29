@@ -1,5 +1,6 @@
 ///|
 priv enum Draft {
+  Profile(SketchBoard)
   Regions(Review)
   Rims(RimReview)
 }
@@ -168,7 +169,31 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
     d.version += 1
     return
   }
+  let action = if d.pending is Some(Profile(board)) {
+    if action != "useprofile" {
+      match action {
+        "cancel" => d.pending = None
+        "language" => d.zh = !d.zh
+        _ => board.edit(action, field, value)
+      }
+      d.version += 1
+      return
+    }
+    match board.target {
+      Revise(_) => "profile"
+      Create(_, cmd) => cmd
+    }
+  } else {
+    action
+  }
   match action {
+    "editprofile" => {
+      guard d.surface() is Some(e) && e.grid is Sections(s) else {
+        fail("Select a section")
+      }
+      let (i, j) = d.selected_point(e)
+      d.pending = Some(Profile(SketchBoard::open(Revise(i), s.rows[i], j)))
+    }
     "table" =>
       d.sizes = read_sizes({
         "schema": "vectie.moonmold.configurations.v1",
@@ -269,7 +294,9 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
       let sketch_edit = action == "dimension" ||
         action == "relation" ||
         action == "unrule"
-      let loft_edit = action == "route" ||
+      let loft_edit = action == "profile" ||
+        action == "seam" ||
+        action == "route" ||
         action == "contour" ||
         action == "guide" ||
         action == "station"
@@ -297,26 +324,41 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
           }
           let shape : Json = match kind {
             "loft" | "sweep" if adding_loft =>
-              new_loft(
-                field("profile"),
-                @string.parse_int(field("count")),
-                positive("width"),
-                positive("depth"),
-                positive("height"),
-                positive("top"),
-                value("shift"),
-                if adding_sweep {
-                  Some(
-                    (
-                      value("twist"),
-                      fields.get("driver").unwrap_or("guided"),
-                      @string.parse_int(fields.get("pathcount").unwrap_or("3")),
-                    ),
+              if d.pending is Some(Profile(board)) &&
+                board.target is Create(seed, _) {
+                seed.build(Some(board.now.accepted(true)))
+              } else {
+                let seed = LoftSeed::{
+                  profile: field("profile"),
+                  count: @string.parse_int(field("count")),
+                  width: positive("width"),
+                  depth: positive("depth"),
+                  height: positive("height"),
+                  top: positive("top"),
+                  shift: value("shift"),
+                  sweep: if adding_sweep {
+                    Some(
+                      (
+                        value("twist"),
+                        fields.get("driver").unwrap_or("guided"),
+                        @string.parse_int(
+                          fields.get("pathcount").unwrap_or("3"),
+                        ),
+                      ),
+                    )
+                  } else {
+                    None
+                  },
+                }
+                if seed.profile == "draw" {
+                  d.pending = Some(
+                    Profile(SketchBoard::open(Create(seed, action), [], 0)),
                   )
-                } else {
-                  None
-                },
-              )
+                  d.version += 1
+                  return
+                }
+                seed.build(None)
+              }
             "net" | "network" =>
               new_surface(
                 kind == "network",
@@ -336,6 +378,7 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
               scene_of([part(kind + "-1", "alloy", 0x528092, shape)], analytic~),
               0,
             )
+            d.pending = None
             d.show = true
             d.version += 1
             return
@@ -430,6 +473,8 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
         | "dimension"
         | "relation"
         | "unrule"
+        | "seam"
+        | "profile"
         | "route"
         | "contour"
         | "guide"
@@ -456,7 +501,21 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
                 value(key)
               }
             }
-            if action == "route" {
+            if action == "seam" {
+              guard independent_sections(base) else {
+                fail("Keep the existing seams")
+              }
+              focus = Some((a, b + 1))
+              Sections(s.split_wall(b, value("knot")))
+            } else if action == "profile" {
+              guard d.pending is Some(Profile(board)) &&
+                board.target is Revise(i) &&
+                i == a else {
+                fail("Select a section")
+              }
+              focus = Some((i, board.now.edge))
+              Sections(s.with_row(i, board.restore(s.rows[i])))
+            } else if action == "route" {
               guard s.sweep is Some(p) else { fail("Select a sweep") }
               let x = @solid.v(value("xx"), value("xy"), value("xz"))
               let sweep = Some({
@@ -606,6 +665,7 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
           return
         }
       }
+      d.pending = None
       if grid_edit ||
         action == "skin" ||
         action == "apply" ||

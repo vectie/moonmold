@@ -158,6 +158,9 @@ async fn serve(d : Desk, port : String) -> Unit {
       (Get, path) if path == "/rim.png?v=" + d.version.to_string() &&
         d.pending is Some(Rims(r)) =>
         send(200, "image/png", r.view(d.selected).png())
+      (Get, path) if path == "/outline.svg?v=" + d.version.to_string() &&
+        d.pending is Some(Profile(board)) =>
+        send(200, "image/svg+xml", @utf8.encode(board.svg()))
       (Get, path) if path == "/view.png?v=" + d.version.to_string() =>
         send(200, "image/png", d.viewport().png())
       (Post, "/edit") => {

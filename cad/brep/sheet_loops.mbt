@@ -42,10 +42,11 @@ fn reversed_uv(curve : @nurbs.Curve) -> @nurbs.Curve raise {
 ///|
 // Split into monotone pieces for intersection tests only. Otherwise
 // even a single Bezier can cross itself between its endpoints.
-fn SheetLoop::check(
+fn SheetLoop::checked_parts(
   loop_ : SheetLoop,
   wrap~ : Bool = false,
-) -> (SheetLoop, Array[Side]) raise {
+  planar~ : Bool = false,
+) -> (Array[@nurbs.Curve], Array[Side]) raise {
   let parts = []
   let edges = []
   let name = loop_.name
@@ -73,6 +74,9 @@ fn SheetLoop::check(
       let q = c.at(b)
       guard !near(p, q) else { fail("Collapsed trim in " + name) }
       for point in [p, q] {
+        if planar {
+          continue
+        }
         let margin = if loop_.outer { -1.0e-12 } else { EPS }
         guard (wrap || (point.x >= margin && point.x <= 1 - margin)) &&
           point.y >= margin &&
@@ -145,6 +149,16 @@ fn SheetLoop::check(
       guard !invalid else { fail("Self-intersecting sheet trim " + name) }
     }
   }
+  (edges, parts)
+}
+
+///|
+fn SheetLoop::check(
+  loop_ : SheetLoop,
+  wrap~ : Bool = false,
+) -> (SheetLoop, Array[Side]) raise {
+  let (edges, parts) = loop_.checked_parts(wrap~)
+  let name = loop_.name
   let area = winding(parts)
   guard area.abs() > 1.0e-14 else { fail("Empty sheet trim " + name) }
   let oriented = if (area > 0) == loop_.outer {
@@ -153,6 +167,38 @@ fn SheetLoop::check(
     edges.rev().map(reversed_uv)
   }
   ({ ..loop_, edges: oriented, }, parts)
+}
+
+///|
+/// Check a horizontal rational section in model units. Return the
+/// signed area in mm². Keep the original seam and direction available
+/// to editors that must preserve existing guide correspondence.
+pub fn profile_area(edges : Array[@nurbs.Curve]) -> Double raise {
+  guard edges.length() >= 2 else { fail("Close the section first") }
+  for c in edges {
+    c.validate()
+  }
+  let z = edges[0].poles[0].point.z
+  let flat = edges.map(c => {
+    @nurbs.curve(
+      c.basis,
+      c.poles.map(q => {
+        guard (q.point.z - z).abs() <= EPS else {
+          fail("Select a horizontal section")
+        }
+        { ..q, point: v(q.point.x, q.point.y, 0), }
+      }),
+    )
+  })
+  let loop_ = SheetLoop::{ name: "profile", outer: true, edges: flat, }
+  ignore(loop_.checked_parts(planar=true))
+  let origin = flat[0].poles[0].point
+  let mut area = 0.0
+  for c in flat {
+    area += Curve::Rational(c, 0, 1).section_area(origin, v(0, 0, 1))
+  }
+  guard area.abs() > 1.0e-14 else { fail("Empty sheet trim profile") }
+  area
 }
 
 ///|

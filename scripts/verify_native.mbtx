@@ -77,6 +77,9 @@ async fn main {
       ("gordon-crown", 1),
       ("quarter-bend", 1),
       ("straight-tube", 1),
+      ("round-end", 1),
+      ("arch-path", 1),
+      ("palm-grip", 1),
       ("split-rim", 1),
       ("open-rim", 1),
       ("cutter-pair", 1),
@@ -144,6 +147,20 @@ async fn main {
       if name == "straight-tube" {
         // An inward 1 mm offset leaves an annulus of area 9π.
         check_boundary(manifest, path, 24 * 9 * @math.PI, 32, faces=16)
+      }
+      if name == "round-end" {
+        // A single semicircular edge has two rational spans but
+        // produces one wall. The other three edges are straight.
+        check_boundary(manifest, path, 12 * (40 + 2 * @math.PI), 12, faces=6)
+      }
+      if name == "arch-path" {
+        // The quadratic's midpoint pole is 3 mm below the baseline.
+        // The extra seam at t = 0.375 has no effect on section area.
+        check_boundary(manifest, path, 18 * (8 * 4 + 8 * 3 / 3), 15, faces=7)
+      }
+      if name == "palm-grip" {
+        // Open CASCADE 7.9.3, adaptive integration over the fitted STEP body.
+        check_boundary(manifest, path, 6951.263486838253, 12, faces=6)
       }
       if cut_crown {
         // With X=x-5, Y=y-4 the overlap is [-2,1/4] x [-3,4].
@@ -958,21 +975,22 @@ async fn main {
     fail("Missing assembly section or dimension limits")
   }
   println("drawing limits passed")
-  let tube = @json.parse(
-    @fs.read_text(dir + "/straight-tube/model.scene.json"),
-  )
   // Across the axis the hole subtracts area. Along it both strips add.
+  // Single loops after editing must retain a trace to each original wall.
   for
-    (label, y, z, offset, expected) in [
-      ("cross", 0.0, 1.0, 12.0, 9.0 * @math.PI),
-      ("axial", 1.0, 0.0, 5.0, 48.0),
+    (name, label, y, z, offset, expected, walls) in [
+      ("straight-tube", "tube-cross", 0.0, 1.0, 12.0, 9.0 * @math.PI, 0),
+      ("straight-tube", "tube-axial", 1.0, 0.0, 5.0, 48.0, 0),
+      ("round-end", "round-cross", 0.0, 1.0, 6.0, 40 + 2 * @math.PI, 4),
+      ("arch-path", "arch-cross", 0.0, 1.0, 6.0, 40.0, 5),
+      ("palm-grip", "grip-cross", 0.0, 1.0, 45.0, 76.28095239912224, 4),
     ] {
-    let out = dir + "/tube-" + label
+    let out = dir + "/" + label
     let plan : Json = {
       "schema": "vectie.moonmold.drawing-plan.v6",
-      "number": "MM-TUBE",
+      "number": if walls == 0 { "MM-TUBE" } else { "MM-PROFILE" },
       "revision": "A",
-      "scene": tube,
+      "scene": @json.parse(@fs.read_text(dir + "/" + name + "/model.scene.json")),
       "details": [],
       "section_normal": { "x": 0, "y": Json(y), "z": Json(z) },
       "section_offset_mm": Json(offset),
@@ -990,10 +1008,7 @@ async fn main {
           {
             "section": {
               "method": "boundary",
-              "loops": [
-                { "signed_area_mm2": Number(a, ..), .. },
-                { "signed_area_mm2": Number(b, ..), .. },
-              ],
+              "loops": Array(loops),
               "area_mm2": Number(area, ..),
               ..
             },
@@ -1002,11 +1017,29 @@ async fn main {
         ],
         ..
       } &&
-      (a * b < 0) == (label == "cross") &&
       (area - expected).abs() < 1.0e-7 else {
-      fail("Unexpected tube section " + label)
+      fail("Unexpected section " + label)
     }
-    println(label + " tube section passed")
+    if walls == 0 {
+      guard loops is [
+          { "signed_area_mm2": Number(a, ..), .. },
+          { "signed_area_mm2": Number(b, ..), .. },
+        ] &&
+        (a * b < 0) == (label == "tube-cross") else {
+        fail("Unexpected tube loops " + label)
+      }
+    } else {
+      guard loops is [{ "edges": Array(edges), .. }] &&
+        edges.length() == walls else { fail("Unexpected section edge count " + label) }
+      let feature = if name == "round-end" { "loft" } else { "sweep" }
+      for j in 0..<walls {
+        let key = feature + "/wall/" + j.to_string()
+        guard edges.any(edge => {
+          edge is { "sources": [String(owner)], .. } && owner == key
+        }) else { fail("Missing " + key + " in " + label) }
+      }
+    }
+    println(label + " section passed")
   }
   let sight = dir + "/sight"
   run("moonmold-native-cad", [
