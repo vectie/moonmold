@@ -541,12 +541,14 @@ fn separate_returns(a : Curve, b : Curve) -> Bool raise {
 // A straight arm can lie on the tangent, or both arms can bend
 // to the same side. If a strictly monotone coordinate agrees
 // throughout, compare the other coordinate at equal parameters.
-// A quadratic departure has two vanishing leading coefficients.
+// Require strict separation at every internal knot too.
 fn separated_graph_arms(p : @nurbs.Curve, q : @nurbs.Curve) -> Bool {
-  guard p.spans(0, 1) is [(_, _, a)] && q.spans(1, 0) is [(_, _, b)] else {
+  let left = p.spans(0, 1)
+  let right = q.spans(1, 0)
+  guard left.length() == right.length() && !left.is_empty() else {
     return false
   }
-  let gap = Profile(a).gap(Profile(b))
+  let gaps = left.mapi((i, row) => Profile(row.2).gap(Profile(right[i].2)))
   for swap in [false, true] {
     fn x(v : Vec) {
       if swap {
@@ -562,9 +564,14 @@ fn separated_graph_arms(p : @nurbs.Curve, q : @nurbs.Curve) -> Bool {
         v.y
       }
     }
+    let dir = x(p.poles[p.poles.length() - 1].point) - x(p.poles[0].point)
+    if dir.abs() <= EPS {
+      continue
+    }
     fn directed(row : Array[@nurbs.Pole]) {
-      let dir = x(row[row.length() - 1].point) - x(row[0].point)
-      guard dir.abs() > EPS else { return false }
+      guard (x(row[row.length() - 1].point) - x(row[0].point)) * dir > 0 else {
+        return false
+      }
       for k in 1..<row.length() {
         if (x(row[k].point) - x(row[k - 1].point)) * dir < 0 {
           return false
@@ -572,14 +579,22 @@ fn separated_graph_arms(p : @nurbs.Curve, q : @nurbs.Curve) -> Bool {
       }
       true
     }
-    if !directed(a) || !directed(b) || !gap.all(g => x(g).abs() <= 1.0e-13) {
+    if !left.all(row => directed(row.2)) ||
+      !right.all(row => directed(row.2)) ||
+      !gaps.all(gap => gap.all(g => x(g).abs() <= 1.0e-13)) {
       continue
     }
-    let end = y(gap[gap.length() - 1])
+    let gap = gaps[0]
+    let tail = gaps[gaps.length() - 1]
+    let end = y(tail[tail.length() - 1])
+    // The first nonzero gap can occur after the curvature jet.
+    // Only the common prefix can vanish. Every following pole
+    // must separate the arms in the same direction.
     if end.abs() > EPS &&
-      y(gap[0]).abs() <= 1.0e-13 &&
-      y(gap[1]).abs() <= 1.0e-13 &&
-      gap[2:].all(g => y(g) * end > 0) {
+      gap.search_by(g => y(g).abs() > 1.0e-13) is Some(k) &&
+      k >= 2 &&
+      gap[k:].all(g => y(g) * end > 0) &&
+      gaps[1:].all(span => span.all(g => y(g) * end > 0)) {
       return true
     }
   }

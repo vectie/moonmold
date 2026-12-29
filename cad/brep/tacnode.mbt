@@ -263,6 +263,7 @@ priv struct JunctionBend {
   curvature : Double
   straight : Bool
   departure : () -> Int32
+  arm : (() -> Profile)?
 }
 
 ///|
@@ -280,6 +281,8 @@ fn junction_bend(
   let h = j.tangent.length()
   guard h > EPS else { return None }
   let k = j.tangent.cross(j.acceleration).dot(n) / (h * h * h)
+  let dir = j.tangent.scale(if reverse { -1.0 / h } else { 1.0 / h })
+  let axis = n.cross(dir)
   Some({
     straight: net.basis.degree == 1,
     curvature: if reverse {
@@ -288,19 +291,25 @@ fn junction_bend(
       k
     },
     departure: () => {
-      let axis = n
-        .cross(j.tangent)
-        .scale(if reverse { -1.0 / h } else { 1.0 / h })
       guard net.spans(a, b) is [(_, _, row), ..] else { return 0 }
       departure_side(row, j.point, axis)
     },
+    arm: Some(() => {
+      let row = net.spans(a, b)[0].2
+      Profile(
+        row.map(p => {
+          let d = p.point.sub(j.point)
+          { ..p, point: v(d.dot(dir), d.dot(axis), 0), }
+        }),
+      )
+    }),
   })
 }
 
 ///|
 fn Curve::section_bend(c : Curve, n : Vec, end : Bool) -> JunctionBend? {
   if c is Line(_, _) {
-    return Some({ curvature: 0, straight: true, departure: () => 0, })
+    return Some({ curvature: 0, straight: true, departure: () => 0, arm: None, })
   }
   guard c is Rational(net, a, b) else { return None }
   if end {
@@ -326,10 +335,26 @@ fn greater_bend(a : JunctionBend?, b : JunctionBend?) -> Bool raise {
   }
   let first = (x.departure)()
   let second = (y.departure)()
-  guard first * second < 0 else {
-    fail("Ambiguous tangent at contour junction")
+  if first * second < 0 {
+    return first > 0
   }
-  first > 0
+  // Equal curvature does not imply that the common tangent lies
+  // between the arms. Compare both in their outgoing frames. A
+  // gap separated from every chord on one arm fixes their order.
+  if x.arm is Some(f) && y.arm is Some(g) {
+    let a = f()
+    let b = g()
+    let gap = a.gap(b)
+    if gap.search_by(p => p.x.abs().max(p.y.abs()) > 1.0e-12) is Some(i) &&
+      i >= 3 &&
+      gap[i].y.abs() > 1.0e-12 {
+      let rest = gap[i:].to_owned()
+      if a.separated(rest) || b.separated(rest) {
+        return gap[i].y > 0
+      }
+    }
+  }
+  fail("Ambiguous tangent at contour junction")
 }
 
 ///|

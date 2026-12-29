@@ -237,7 +237,7 @@ fn Domain::contours(
   eye : Vec,
   out : Array[Curve],
   fit : (Curve, (Double) -> Vec) -> Unit,
-  separated~ : ((Curve) -> Unit)? = None,
+  separated~ : ((Curve, FoldFamily) -> Unit)? = None,
 ) -> Bool raise {
   match d.patch.surface {
     Plane(_, n) => return n.dot(eye).abs() > 1.0e-12

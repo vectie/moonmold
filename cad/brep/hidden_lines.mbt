@@ -12,8 +12,14 @@ pub struct VisibilitySpan {
 }
 
 ///|
+priv enum FoldFamily {
+  SingleTurn
+  TwoTurns
+}
+
+///|
 priv struct ViewPath {
-  separated : Bool
+  family : FoldFamily?
   body : Int32
   edge : Int32?
   face : Int32?
@@ -99,6 +105,11 @@ fn ViewSupport::blocks(
     return s.domain.ring_blocks(f, major, p, eye)
   }
   if s.owner == path.body {
+    // Only the generating face is clear. Other faces, trims and
+    // other bodies still take part in the depth test.
+    if path.family is Some(SingleTurn) && path.face == Some(s.face) {
+      return false
+    }
     if path.face == Some(s.face) &&
       !(support is Torus(_, _, _) || support is Spline(_)) {
       return false
@@ -205,7 +216,7 @@ pub fn visibility(
       edge : Int32?,
       face : Int32?,
       sample : (Double) -> Vec,
-      separated : Bool,
+      family : FoldFamily?,
     ) {
       // A fitted trim belongs to its own shell within modelling
       // tolerance. Two independently projected components share no
@@ -220,7 +231,7 @@ pub fn visibility(
       }
       let cuts = [0.0, 1.0]
       for k in 1..<spans.length() {
-        if !separated && !spans[k - 1].continues(spans[k]) {
+        if family is None && !spans[k - 1].continues(spans[k]) {
           cuts.push(spans[k - 1].end)
           cuts.push(spans[k].start)
         }
@@ -231,7 +242,7 @@ pub fn visibility(
         spans
       }
       paths.push({
-        separated,
+        family,
         body: owner,
         curve: c,
         edge,
@@ -243,7 +254,7 @@ pub fn visibility(
       })
     }
     for i, e in body.edges {
-      add(e.curve, Some(i), None, t => e.curve.at(t), false)
+      add(e.curve, Some(i), None, t => e.curve.at(t), None)
     }
     for i, f in body.faces {
       let d = body.patch(f).domain(cache_trims=true)
@@ -251,8 +262,10 @@ pub fn visibility(
       if d.contours(
           eye,
           contours,
-          (c, sample) => add(c, None, Some(i), sample, false),
-          separated=Some(c => add(c, None, Some(i), t => c.at(t), true)),
+          (c, sample) => add(c, None, Some(i), sample, None),
+          separated=Some((c, family) => {
+            add(c, None, Some(i), t => c.at(t), Some(family))
+          }),
         ) {
         let single = f.surface is Plane(_, _) ||
           (
@@ -273,7 +286,7 @@ pub fn visibility(
             p.face is Some(_) &&
             (p.curve.same(c) || p.curve.same(c.reverse()))
           }) {
-          add(c, None, Some(i), t => c.at(t), false)
+          add(c, None, Some(i), t => c.at(t), None)
         }
       }
     }
@@ -283,7 +296,10 @@ pub fn visibility(
   for i, a in paths {
     for j in 0..<=i {
       let b = paths[j]
-      if a.separated && b.separated && a.body == b.body && a.face == b.face {
+      if a.family is Some(_) &&
+        b.family is Some(_) &&
+        a.body == b.body &&
+        a.face == b.face {
         continue
       }
       // On a ring the only distinct silhouettes sharing a ray are

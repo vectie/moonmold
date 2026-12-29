@@ -1461,6 +1461,8 @@ moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "
 moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/junctions" --junctions
 moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/triple" --triple
 moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/pinch" --pinch
+moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/cubic" --cubic
+moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/quartic" --quartic
 moon run scripts/verify_stationary.mbtx "$run/package/bin" "$run/stationary"
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/singular"
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/quadratic" --quadratic
@@ -1535,6 +1537,13 @@ selected regions. Cases 3 through 5 invert the height and request
 repair. The selected faces are written separately so each can be
 reopened using `sheet-face`.
 
+For [higher-order contact](FREEFORM_TO_DELIVERY.md#follow-a-higher-order-contact)
+open `cubic/3/review.pdf` and `quartic/3/review.pdf`. On sheet 3
+compare the two wedges. Their combined areas are 2.5 and 1 mm².
+The distinction is easiest to see in the material left of the
+contact. Check `division.seams` in the corresponding JSON for the
+four exact arms. Case 1 moves their common endpoint to x = 5.7 mm.
+
 To [test a second STEP writer](FREEFORM_TO_DELIVERY.md#recover-a-repeated-curve-after-a-second-step-writer),
 open each `branches/N-step/model.step` in the second kernel and
 save it as `N.step.stp` under `$run/exchange` for N from 0 to 7.
@@ -1551,12 +1560,14 @@ Rewrite each `junctions/N-step/model.step` as `N.step.stp` for N from 0 to 5.
 moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/recut" --junctions --rewritten "$run/junction-exchange"
 ```
 
-Repeat for `triple` and `pinch`, keeping the same numeric names
-in separate `triple-exchange` and `pinch-exchange` directories.
+Repeat for `triple`, `pinch`, `cubic` and `quartic`, keeping the
+same numeric names in the corresponding exchange directories below.
 
 ```sh
 moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/triple-recut" --triple --rewritten "$run/triple-exchange"
 moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/pinch-recut" --pinch --rewritten "$run/pinch-exchange"
+moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/cubic-recut" --cubic --rewritten "$run/cubic-exchange"
+moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/quartic-recut" --quartic --rewritten "$run/quartic-exchange"
 ```
 
 The [stationary line check](../../scripts/verify_stationary.mbtx)

@@ -2,6 +2,28 @@
 
 ## Native runtime
 
+- [Higher-order contacts](FREEFORM_TO_DELIVERY.md#follow-a-higher-order-contact)
+  need a well-conditioned estimate **before** the product check.
+  The weighted cubic at x = 5.7 mm passed the coefficient check
+  with a root at 5.6992153 mm when the simple root was reconstructed
+  by itself. Prefer the sum of roots in the physical chart. Always
+  verify the resulting product on the original cells. Compare the
+  signed gap on every paired trim span, including the interior knots.
+  In the inverted quartic, a stationary inflection defeats the
+  convexity test for an otherwise unique visible maximum. Carry
+  the verified single turn through to visibility. A second face
+  on the same ray can still hide the rear edge.
+  A second STEP writer rounded the height controls to 12 decimal
+  places. That was enough to lose the cubic even after recovery
+  by the sum of roots. For a pure power gap, check the geometric
+  progression against every original control and the observed
+  variation of the leading coefficient. Keep the signed near-miss
+  tests alongside the exchange cases.
+  In the weighted quartic at t = 0.57 the adjacent wall hit
+  y = 3.040729539 mm instead of 3.04 mm. The edge was a single
+  Bezier span. Use Bernstein stations for single and subdivided
+  cubic or higher rims so the wall closes against the roof.
+
 - [Multiple cuts and a pinched strip](FREEFORM_TO_DELIVERY.md#separate-multiple-cuts-and-a-pinched-strip)
   need different treatment of vertex count and material direction.
   A curve passing two other curves at the same point has one split

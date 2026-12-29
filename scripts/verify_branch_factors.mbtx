@@ -13,7 +13,7 @@ enum Family {
   Mixed
   Cross
   Triple
-  Pinch
+  Pinch(Int32)
 }
 
 ///|
@@ -37,14 +37,19 @@ fn tracks(shift : Double, passing : Bool, family : Family) -> Tracks {
       family,
     }
   }
-  if family is Pinch {
-    return {
-      a: [0.38, 0.04, 0],
-      b: [0.38 + t * t, 0.04 - 2 * t, 1],
-      upper: 0.6,
-      meet: Some(t),
-      family,
+  if family is Pinch(n) {
+    let mut b = [1.0]
+    for _ in 0..<n {
+      let next = Array::make(b.length() + 1, 0.0)
+      for i, z in b {
+        next[i] -= t * z
+        next[i + 1] += z
+      }
+      b = next
     }
+    b[0] += 0.38
+    b[1] += 0.04
+    return { a: [0.38, 0.04, 0], b, upper: 0.6, meet: Some(t), family, }
   }
   if passing {
     {
@@ -67,7 +72,20 @@ fn tracks(shift : Double, passing : Bool, family : Family) -> Tracks {
 
 ///|
 fn height(row : Array[Double], u : Double) -> Double {
-  row[0] + u * (row[1] + u * row[2])
+  let mut h = 0.0
+  for i = row.length() - 1; i >= 0; i = i - 1 {
+    h = h * u + row[i]
+  }
+  h
+}
+
+///|
+fn slope(row : Array[Double], u : Double) -> Double {
+  let mut h = 0.0
+  for i = row.length() - 1; i >= 1; i = i - 1 {
+    h = h * u + i.to_double() * row[i]
+  }
+  h
 }
 
 ///|
@@ -78,7 +96,7 @@ fn Tracks::factors(paths : Tracks) -> Array[Array[Double]] {
     Mixed => [a, a, b, b, b]
     Cross => [a, a, a, b, b, b]
     Triple => [a, a, a, b, a.mapi((i, x) => 2 * x - b[i])]
-    Pinch => [a, a, a, b]
+    Pinch(_) => [a, a, a, b]
   }
 }
 
@@ -91,7 +109,11 @@ fn roof(paths : Tracks, gain : Double, ratio : Double) -> (Json, Double) {
   let terms = paths.factors()
   let m = terms.length()
   for i, term in terms {
-    let d = if paths.family is Mixed || term[2] != 0 { 2 } else { 1 }
+    let d = if paths.family is Mixed || term[2] != 0 {
+      term.length() - 1
+    } else {
+      1
+    }
     let next = Array::makei(powers.length() + d, _ => Array::make(i + 2, 0.0))
     for p, row in powers {
       for q, x in row {
@@ -220,7 +242,7 @@ fn check_path(
   let hi = x0.max(x1)
   let split = match paths.family {
     Mixed => contour
-    Cross | Pinch => !contour
+    Cross | Pinch(_) => !contour
     Triple => true
   }
   let side = if split && paths.meet is Some(t) {
@@ -272,7 +294,7 @@ fn check_path(
         Mixed => (3 * a + 2 * b) / 5
         Cross => (a + b) / 2
         Triple => 2 * a - b
-        Pinch => (a + 3 * b) / 4
+        Pinch(_) => (a + 3 * b) / 4
       }
     }
     let dz = factors.fold(init=gain, (z, f) => z * (v - height(f, u)))
@@ -303,7 +325,7 @@ fn Tracks::side_areas(paths : Tracks) -> (Double, Double) {
   let t = paths.meet.unwrap()
   fn area(d : Double) -> Double {
     match paths.family {
-      Pinch => 80 * d * d * d / 3
+      Pinch(n) => 80 * @math.pow(d, (n + 1).to_double()) / (n + 1).to_double()
       Triple => 20 * d * d
       Cross | Mixed => 40 * d * d
     }
@@ -343,7 +365,9 @@ async fn check_drawing(
   // A graph of degree d on an (n,m) chart lifts to degree at
   // most (n+m)d. Projective column speed can cost one extra degree
   // in the graph. A STEP rewrite must preserve this bound.
-  let degree = if paths.meet is Some(_) && !(paths.family is Pinch) {
+  let degree = if paths.family is Pinch(n) {
+    n
+  } else if paths.meet is Some(_) {
     1
   } else {
     2
@@ -352,7 +376,7 @@ async fn check_drawing(
     Cross => 12
     Mixed => 15
     Triple => 10
-    Pinch => 9
+    Pinch(n) => 7 + n
   }
   let limit = chart * (if ratio == 1 { degree } else { degree + 1 })
   for wire in loops {
@@ -377,7 +401,7 @@ async fn check_drawing(
       near(area, if gain > 0 { 46 } else { 34 }) else {
       fail("Incorrect triple section at " + path)
     }
-  } else if paths.family is Cross || paths.family is Pinch {
+  } else if paths.family is Cross || paths.family is Pinch(_) {
     let (l, r) = paths.side_areas()
     let sides = l + r
     guard loops.length() == 2 &&
@@ -419,7 +443,7 @@ async fn check_drawing(
         } else {
           name == "locator" && kind.has_prefix("upper")
         }
-      } else if paths.family is Cross || paths.family is Pinch {
+      } else if paths.family is Cross || paths.family is Pinch(_) {
         gain < 0
       } else if paths.meet is Some(_) {
         name == "front" && (kind == "a-left" || kind == "c-right")
@@ -435,7 +459,7 @@ async fn check_drawing(
     }
     let expected = if paths.family is Triple {
       ["lower-left", "lower-right", "upper-left", "upper-right"]
-    } else if paths.family is Cross || paths.family is Pinch {
+    } else if paths.family is Cross || paths.family is Pinch(_) {
       ["c"]
     } else if paths.meet is Some(_) {
       ["a-left", "a-right", "c-left", "c-right"]
@@ -479,7 +503,7 @@ fn strip_area(paths : Tracks, gain : Double, n : Int32) -> Double {
       let b = height(paths.b, u)
       let (start, width) = match paths.family {
         Mixed => (b, 1.0 - b)
-        Cross | Pinch => (b, a - b)
+        Cross | Pinch(_) => (b, a - b)
         Triple => (a, -(a - b).abs())
       }
       let mut row = 0.0
@@ -490,7 +514,7 @@ fn strip_area(paths : Tracks, gain : Double, n : Int32) -> Double {
         let mut dy = 0.0
         for f in factors {
           let h = v - height(f, u)
-          dx = dx * h - z * (f[1] + 2 * f[2] * u) / 10
+          dx = dx * h - z * slope(f, u) / 10
           dy = dy * h + z / 8
           z *= h
         }
@@ -543,7 +567,12 @@ fn check_sectors(
   let expected = match paths.family {
     Triple =>
       [left, left, right, right, 34.0 - left - right, 46.0 - left - right]
-    Pinch => [left, right, 32.0, 48.0 - left - right]
+    Pinch(n) =>
+      if n % 2 == 0 {
+        [left, right, 32.0, 48.0 - left - right]
+      } else {
+        [left, right, 32.0 - left, 48.0 - right]
+      }
     Cross | Mixed => [left, right, 34.0 - right, 80.0 * paths.upper - right]
   }
   areas.sort()
@@ -566,10 +595,12 @@ async fn main {
     [_, bin, dir] => (bin, dir, Mixed)
     [_, bin, dir, "--junctions"] => (bin, dir, Cross)
     [_, bin, dir, "--triple"] => (bin, dir, Triple)
-    [_, bin, dir, "--pinch"] => (bin, dir, Pinch)
+    [_, bin, dir, "--pinch"] => (bin, dir, Pinch(2))
+    [_, bin, dir, "--cubic"] => (bin, dir, Pinch(3))
+    [_, bin, dir, "--quartic"] => (bin, dir, Pinch(4))
     _ =>
       fail(
-        "Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY [--junctions|--triple|--pinch] [--rewritten DIRECTORY]",
+        "Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY [--junctions|--triple|--pinch|--cubic|--quartic] [--rewritten DIRECTORY]",
       )
   }
   let junction = !(family is Mixed)
@@ -593,7 +624,9 @@ async fn main {
     Mixed => "MM-MIXED"
     Cross => "MM-JUNCTION"
     Triple => "MM-TRIPLE"
-    Pinch => "MM-PINCH"
+    Pinch(3) => "MM-CUBIC"
+    Pinch(4) => "MM-QUARTIC"
+    Pinch(_) => "MM-PINCH"
   }
   options["section_offset_mm"] = 3
   // Replay the same rim selections on both faces. Inverting the

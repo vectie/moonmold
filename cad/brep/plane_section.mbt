@@ -321,11 +321,9 @@ pub fn Body::section_with_contacts(
       return [e.curve.at(0), e.curve.at(1)]
     }
     // Both adjacent faces consume this event. A conversion to powers
-    // can displace a multiple zero on a subdivided rim far enough
-    // to open the wire even when its residual height is microscopic.
-    let pts = if e.curve is Rational(net, a, b) &&
-      net.basis.degree >= 3 &&
-      net.poles.length() > net.basis.degree + 1 {
+    // can displace a multiple zero far enough to open the wire,
+    // even on a single span rounded by another STEP writer.
+    let pts = if e.curve is Rational(net, a, b) && net.basis.degree >= 3 {
       let hits = []
       for (u, w, ps) in net.spans(a, b) {
         let row = ps.map(p => p.point.sub(o).dot(n) * p.weight)

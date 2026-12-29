@@ -114,6 +114,7 @@ test "equal curvature has no second order arm ordering" {
     straight: false,
     curvature: 0.125,
     departure: () => 1,
+    arm: None,
   })
   let refused = try {
     ignore(greater_bend(bend, bend))

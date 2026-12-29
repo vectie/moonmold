@@ -138,6 +138,10 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
     with the [pinched strip](fixtures/kernel/pinch.drawings.json).
     [Inspect the regions](docs/project/FREEFORM_TO_DELIVERY.md#separate-multiple-cuts-and-a-pinched-strip)
     on sheet 3 and select the pieces that share only a vertex.
+    Compare the [cubic](fixtures/kernel/contact-cubic.drawings.json) and
+    [quartic](fixtures/kernel/contact-quartic.drawings.json) cuts. Both have
+    a common tangent. [Only one crosses](docs/project/FREEFORM_TO_DELIVERY.md#follow-a-higher-order-contact)
+    at x = 5 mm.
 
 11. Open the [drilled crown](fixtures/kernel/port.drawings.json).
     The 2 mm bore interrupts the front silhouette on sheet 2.

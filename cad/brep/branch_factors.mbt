@@ -192,6 +192,17 @@ fn factored_branches(
     charts.push((ru, rv))
   }
   charts.push((1.0, 1.0))
+  fn accept(
+    graphs : Array[RootGraph],
+    q : Double,
+  ) -> Array[SingularBranch]? raise {
+    guard verified_factors(s, graphs, q, projected) is Some(initial) &&
+      orient_factors(base, graphs, initial, flip, projected) is Some(lines) &&
+      (repeated || lines.length() > graphs.length()) else {
+      return None
+    }
+    Some(lines)
+  }
   for (r, q) in charts {
     // Try lower degrees first. A rounded interior slice can give a
     // high-degree fit for a simple quadratic. After lifting, each
@@ -242,16 +253,14 @@ fn factored_branches(
         is Some(graphs) else {
         continue
       }
-      guard verified_factors(s, graphs, q, projected) is Some(initial) else {
-        continue
-      }
-      if orient_factors(base, graphs, initial, flip, projected) is Some(lines) &&
-        (repeated || lines.length() > graphs.length()) {
+      if accept(graphs, q) is Some(lines) {
         return Some(lines)
       }
     }
   }
-  None
+  endpoint_proposals(s, first, last, ru, rv, projected, gs => {
+    accept(gs, charts[0].1)
+  })
 }
 
 ///|
@@ -269,10 +278,9 @@ fn factor_meetings(
   if positive_controls(gap.mapi((k, x) => x - 1.0e-12 * scale[k]), 8) {
     return Some([])
   }
-  // A quadratic meeting splits the wire but preserves its
-  // material side. Require a common derivative root within
-  // roundoff and a resolved second derivative. A nearby
-  // extremum alone cannot replace two distinct crossings.
+  // All lower differences must vanish at the same station.
+  // The first resolved difference gives the order of contact.
+  // Near misses and close pairs cannot be rounded into one cut.
   let noise = scale.fold(init=scale[0], (a, b) => a.min(b)) * 5.0e-14
   let ts = station_roots(gap, noise~)
   let n = gap.length() - 1
@@ -287,24 +295,38 @@ fn factor_meetings(
       let distance = view_value(gap, t).abs()
       if distance <= 1.0e-12 * w {
         guard distance <= noise && ts.contains(t) else { return None }
-        let bend = Array::makei(n - 1, k => {
-          (slope[k + 1] - slope[k]) * (n * (n - 1)).to_double()
-        })
-        guard view_value(bend, t).abs() > 1.0e-9 * w else { return None }
-        contacts.push(t)
+        let mut diff = slope
+        let mut bound = 2.0 * noise
+        let mut scale = n.to_double()
+        for order in 2..<=n {
+          diff = Array::makei(diff.length() - 1, i => diff[i + 1] - diff[i])
+          bound *= 2
+          scale *= (n - order + 1).to_double()
+          let z = view_value(diff, t).abs()
+          if z <= bound && station_roots(diff, noise=bound).contains(t) {
+            continue
+          }
+          guard z > bound && z * scale > 1.0e-9 * w else { return None }
+          contacts.push((t, order % 2 == 1))
+          break
+        } nobreak {
+          return None
+        }
       }
     }
   }
   let result = []
   for t in ts {
-    let changes = !contacts.contains(t)
-    guard projected ||
-      !changes ||
-      n.to_double() * view_value(slope, t).abs() >
-      1.0e-10 * view_value(scale, t) else {
-      return None
+    if contacts.search_by(pair => pair.0 == t) is Some(i) {
+      result.push(contacts[i])
+    } else {
+      guard projected ||
+        n.to_double() * view_value(slope, t).abs() >
+        1.0e-10 * view_value(scale, t) else {
+        return None
+      }
+      result.push((t, true))
     }
-    result.push((t, changes))
   }
   Some(result)
 }
@@ -428,6 +450,13 @@ fn root_ratio(values : Array[Double]) -> (Array[Double], Array[Double])? {
     })
     basis + basis[1:].to_owned().map(b => -b * y) + [basis[0] * y]
   })
+  guard solve_branch_rows(rows) is Some(xs) else { return None }
+  Some(([1.0] + xs[n + 1:].to_owned(), xs[:n + 1].to_owned()))
+}
+
+///|
+fn solve_branch_rows(rows : Array[Array[Double]]) -> Array[Double]? {
+  let size = rows.length()
   for i in 0..<size {
     let mut pivot = i
     for k in (i + 1)..<size {
@@ -452,9 +481,7 @@ fn root_ratio(values : Array[Double]) -> (Array[Double], Array[Double])? {
       }
     }
   }
-  let a = [1.0] + Array::makei(n, i => rows[n + 1 + i][size])
-  let b = Array::makei(n + 1, i => rows[i][size])
-  Some((a, b))
+  Some(rows.map(row => row[size]))
 }
 
 ///|

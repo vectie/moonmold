@@ -162,7 +162,7 @@ fn Net::grid_folds(
   cell : @nurbs.Surface,
   eye : Vec,
   add : (Curve, (Double) -> Vec) -> Unit raise,
-  separated : (Curve) -> Unit raise,
+  separated : (Curve, FoldFamily) -> Unit raise,
 ) -> Bool raise {
   let gap = field.fold_field(scale)
   guard sign_grid(gap) is Some((us, vs, signs)) else {
@@ -177,13 +177,15 @@ fn Net::grid_folds(
       // At each u the image height is strictly monotone between
       // adjacent turning points. With just two folds the only common
       // image points are the chart encounters already split above.
-      let simple = lines.filter(l => l.edge is Rational(_, 0.0, _)).length() ==
-        2 &&
-        longitudinal_view(chart, eye)
+      // With a single turn, its height is the unique extremum on
+      // each profile. Even factors are stationary inflections and
+      // cannot supply a second point on that ray.
+      let count = lines.filter(l => l.edge is Rational(_, 0.0, _)).length()
+      let simple = (count == 1 || count == 2) && longitudinal_view(chart, eye)
       for item in lines {
         let c = item.edge
         if simple {
-          separated(c)
+          separated(c, if count == 1 { SingleTurn } else { TwoTurns })
         } else {
           add(c, t => c.at(t))
         }
@@ -220,7 +222,7 @@ fn spline_folds(
   s : @nurbs.Surface,
   eye : Vec,
   add : (Curve, (Double) -> Vec) -> Unit raise,
-  separated~ : ((Curve) -> Unit)? = None,
+  separated~ : ((Curve, FoldFamily) -> Unit)? = None,
 ) -> Bool raise {
   let mut projects = false
   let us = s.u.breaks()
@@ -299,9 +301,9 @@ fn spline_folds(
           extrema[1] > tol &&
           !input.fold_axis(tol) &&
           !input.transpose().fold_axis(tol) &&
-          input.grid_folds(scale, cell, eye, add, c => {
+          input.grid_folds(scale, cell, eye, add, (c, family) => {
             if us.length() == 2 && vs.length() == 2 && separated is Some(emit) {
-              emit(c)
+              emit(c, family)
             } else {
               add(c, t => c.at(t))
             }
