@@ -92,6 +92,8 @@ fn injective_projection(a : @nurbs.Surface, axis : Vec) -> Bool raise {
 /// Matching projected rims also permit independent parameter speeds
 /// for regular sections, including closed components between knots.
 /// Curved rims need matching profiles over every knot interval.
+/// With different footprints a verified height on one surface can
+/// also be restricted to its own projected boundary. The other may fold.
 /// Independent XY grids are restricted to their common rectangle.
 /// A resolved saddle gives four branches ending at the same point.
 /// Singular lines, coincident cells and uncertain contacts raise.
@@ -136,6 +138,14 @@ pub fn sheet_intersection(
     }
   }
   guard section_chart(left, right) is Some(field) else {
+    if partial_section(left, right) is Some(result) &&
+      result.contacts.is_empty() {
+      return {
+        curves: result.cuts,
+        touches: result.touches,
+        boundary_points: [],
+      }
+    }
     fail("Sheets need a shared regular projection and distinct supports")
   }
   if field.separators() is Some(edges) {

@@ -248,7 +248,11 @@ pub fn Sheet::divide(first : Sheet, second : Sheet) -> SheetDivision raise {
           }
         }
         let hit = SheetContacts::{ points: [], lines: [], patches: [], }
-        seams.append(f.intersection(g, hit).map(lift))
+        seams.append(
+          f
+          .intersection(g, hit, natural_rims=a.axis == 0 && b.axis == 0)
+          .map(lift),
+        )
         for point in hit.points {
           if !touches.any(t => near(t.point, point.point)) {
             touches.push(point)
@@ -289,6 +293,7 @@ fn SheetFace::intersection(
   a : SheetFace,
   b : SheetFace,
   hit : SheetContacts,
+  natural_rims~ : Bool,
 ) -> Array[SheetSeam] raise {
   if a.ruling_section(b, false) is Some(c) {
     return [c]
@@ -342,6 +347,29 @@ fn SheetFace::intersection(
         } else {
           hit.lines.push(a.shared_edge(b, e))
         }
+      }
+    }
+    return cuts
+  }
+  // A periodic tile ends at an artificial seam. It must be lifted
+  // into the cover before deciding where a section can terminate.
+  if natural_rims &&
+    chart is None &&
+    partial_section(a.support, b.support) is Some(result) {
+    let cuts = []
+    for t in result.touches {
+      if a.domain().interior(t.point) && b.domain().interior(t.point) {
+        hit.points.push(t)
+      }
+    }
+    for edge in result.cuts {
+      for c in a.clip_contact(b, edge) {
+        cuts.push(a.shared_edge(b, c))
+      }
+    }
+    for edge in result.contacts {
+      for c in a.clip_contact(b, edge) {
+        hit.lines.push(a.shared_edge(b, c))
       }
     }
     return cuts

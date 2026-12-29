@@ -2,6 +2,30 @@
 
 ## Native runtime
 
+- A [periodic tile](../../cad/brep/wrap_divide.mbt) has open-looking
+  sides even when the parent sheet closes in both directions. Testing
+  the tile alone clipped the equatorial and tilted torus cuts at an
+  artificial seam and opened the diagonal band in the workbench.
+  Carry the parent domain axes through division. Only a pair with
+  both axes zero has four natural sides on each support.
+
+- With [different natural rims](FREEFORM_TO_DELIVERY.md#cut-different-natural-footprints),
+  the verified equation can extend past the target. Clip its branches
+  against the four actual projected sides before applying active trims.
+  On the narrow saddle interval [0.45, 0.59], extrapolation across the
+  remote end spans lost the central contact. Exclude whole knot strips
+  only on positive-weight hull separation.
+
+- A folded tracing surface can return the wrong UV even for a point on
+  the surface. At (3.6, 4, 2.18) the central seed converged near u = 0.2,
+  almost 0.03 mm away. The active trim silently dropped the second cut.
+  [Seed both sides of a reversal](../../cad/nurbs/surface.mbt), compare
+  residuals and check [both operand orders](../../cad/brep/partial_chart_wbtest.mbt).
+  A single selected region downloads as `/a.sheet.json` or `/b.sheet.json`.
+  The plural routes are for selections of several regions.
+  The division report omits `tangencies` when there are no contact
+  arcs. Both imprint arrays can be present even when one is empty.
+
 - [Two trims on a bowed saddle](FREEFORM_TO_DELIVERY.md#compare-curved-projected-rims)
   can share a fold of their full support. The front ray at x ≈ 1.417 mm
   never enters the right wedge. Tracing that fold against the untrimmed

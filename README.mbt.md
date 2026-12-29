@@ -143,6 +143,10 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
     Open the [bowed pair](fixtures/kernel/bowed-arc.sheet-pair.json)
     and [shorten the cut](docs/project/FREEFORM_TO_DELIVERY.md#compare-curved-projected-rims)
     to see why only one sheet splits.
+    With [different natural boundaries](fixtures/kernel/partial-arc.sheet-pair.json),
+    keep the right roof panel and the left saddle panel. [Cut both with
+    one plane](docs/project/FREEFORM_TO_DELIVERY.md#cut-different-natural-footprints)
+    and tilt it to split the roof section in two.
     On the [crossed roof](fixtures/kernel/junction.drawings.json)
     both curves cut the plate. Check [which two regions form the section](docs/project/FREEFORM_TO_DELIVERY.md#split-two-crossing-cuts).
     Compare the [three-way crossing](fixtures/kernel/triple.drawings.json)

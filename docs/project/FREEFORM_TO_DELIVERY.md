@@ -1401,13 +1401,13 @@ stated geometry and operation.
 
 | Passing case | Remaining limit |
 | --- | --- |
-| v31 · [Compare curved projected rims](#compare-curved-projected-rims). [Cut a rational height field](#cut-a-rational-height-field). [Transfer a cut between curved grids](#transfer-a-cut-between-curved-grids). [Follow a shared arc](#follow-a-shared-arc). [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Join winding rims through multiple crossings](#join-winding-rims-through-multiple-crossings). [Cut a spiral across multiple turns](#cut-a-spiral-across-multiple-turns). [Find winding cuts from the rails](#find-winding-cuts-from-the-rails). [Vary the two rims](#vary-the-two-rims). [Bend both surfaces](#bend-both-surfaces). [Trace returning arcs, closed windows and crossing pipes](#follow-a-section-through-a-reversal). [Keep a selection at four tangent knots](#keep-the-window-when-a-knot-touches-its-edge). [Keep a window at fourth-order contact](#keep-a-window-at-fourth-order-contact). [Derive the contact order from the patches](#derive-the-contact-order-from-the-patches). [Close a turn at a knot corner](#close-a-turn-at-a-knot-corner). [Close both parameters](#close-a-surface-in-both-directions). [Pierce a winding band](#cut-through-both-parameter-seams). [Divide two closed sheets](#divide-a-sheet-with-two-periods). [Keep a cut beside a tangent curve](#separate-mixed-stationary-branches). [Pass the cut through the contact](#follow-a-cut-through-a-tangent-curve). | Resolve contacts beyond the isolated orders tested here and coincident arcs outside a common knot partition, general singular loci, overlap outside the verified chart substitutions and ambiguous multi-branch cuts on doubly closed supports. |
+| v31 · [Cut different footprints](#cut-different-natural-footprints). [Compare curved projected rims](#compare-curved-projected-rims). [Cut a rational height field](#cut-a-rational-height-field). [Transfer a cut between curved grids](#transfer-a-cut-between-curved-grids). [Follow a shared arc](#follow-a-shared-arc). [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Join winding rims through multiple crossings](#join-winding-rims-through-multiple-crossings). [Cut a spiral across multiple turns](#cut-a-spiral-across-multiple-turns). [Find winding cuts from the rails](#find-winding-cuts-from-the-rails). [Vary the two rims](#vary-the-two-rims). [Bend both surfaces](#bend-both-surfaces). [Trace returning arcs, closed windows and crossing pipes](#follow-a-section-through-a-reversal). [Keep a selection at four tangent knots](#keep-the-window-when-a-knot-touches-its-edge). [Keep a window at fourth-order contact](#keep-a-window-at-fourth-order-contact). [Derive the contact order from the patches](#derive-the-contact-order-from-the-patches). [Close a turn at a knot corner](#close-a-turn-at-a-knot-corner). [Close both parameters](#close-a-surface-in-both-directions). [Pierce a winding band](#cut-through-both-parameter-seams). [Divide two closed sheets](#divide-a-sheet-with-two-periods). [Keep a cut beside a tangent curve](#separate-mixed-stationary-branches). [Pass the cut through the contact](#follow-a-cut-through-a-tangent-curve). | Resolve contacts beyond the isolated orders tested here and coincident arcs outside a common knot partition, general singular loci, overlap outside the verified chart substitutions and ambiguous multi-branch cuts on doubly closed supports. |
 | v32 · [Open both ends](#open-both-ends), change the signed offset, restore the edited solid and [detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle). [Fit and reopen both window patches](#fit-and-reopen-the-two-window-patches). | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). [Edit one wall](#change-one-wall-without-refitting-its-neighbours) or [move a blind floor](#stop-a-passage-at-a-planar-floor). [Edit the radius stations](#edit-the-radius-stations). | The table uses existing named producers. Material islands inside holes and splitting or merging passages remain open. |
 | v35 · [Recover a repeated curve after a second STEP writer](#recover-a-repeated-curve-after-a-second-step-writer). [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. [Exchange degree-39 and degree-51 window walls as checked copies](#send-a-high-degree-window-to-a-second-kernel). [Move one occurrence of an independently authored periodic part](#move-one-occurrence-of-a-closed-spline-part). [Reopen a one-face ring](#close-a-surface-in-both-directions). | [External exchange](#remaining-exchange-limits) still needs trimmed periodic walls, general cyclic bases, independently authored freeform blends and more assembly encodings. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
-| v37 · [Section a bowed pair](#compare-curved-projected-rims). [Section the transformed pair](#cut-a-rational-height-field). [Draw both end regions](#draw-both-end-regions). [Follow a shared arc](#follow-a-shared-arc). [Follow a higher-order contact](#follow-a-higher-order-contact). [Separate multiple cuts and a pinched strip](#separate-multiple-cuts-and-a-pinched-strip). [Split two crossing cuts](#split-two-crossing-cuts). [Follow a cut through a tangent curve](#follow-a-cut-through-a-tangent-curve). [Separate mixed stationary branches](#separate-mixed-stationary-branches). [Intersect high degree profiles](#intersect-high-degree-profiles). [Reuse geometry across sightlines](#reuse-geometry-across-sightlines). [Section a ring along a seam](#close-a-surface-in-both-directions). [Compare sections before and after piercing a winding band](#cut-the-diagonal-band-at-y--0). [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). [Control form and orientation on an editable face](#geometric-controls-on-freeform-parts). | Resolve overlapping branches that turn inside a span, higher-order grazing cuts, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check steep coincident arcs with nonmonotone control polygons and singular folds on coupled surfaces. Multiple-datum systems, position and runout remain open. |
+| v37 · [Section a mixed pair](#cut-different-natural-footprints). [Section a bowed pair](#compare-curved-projected-rims). [Section the transformed pair](#cut-a-rational-height-field). [Draw both end regions](#draw-both-end-regions). [Follow a shared arc](#follow-a-shared-arc). [Follow a higher-order contact](#follow-a-higher-order-contact). [Separate multiple cuts and a pinched strip](#separate-multiple-cuts-and-a-pinched-strip). [Split two crossing cuts](#split-two-crossing-cuts). [Follow a cut through a tangent curve](#follow-a-cut-through-a-tangent-curve). [Separate mixed stationary branches](#separate-mixed-stationary-branches). [Intersect high degree profiles](#intersect-high-degree-profiles). [Reuse geometry across sightlines](#reuse-geometry-across-sightlines). [Section a ring along a seam](#close-a-surface-in-both-directions). [Compare sections before and after piercing a winding band](#cut-the-diagonal-band-at-y--0). [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). [Control form and orientation on an editable face](#geometric-controls-on-freeform-parts). | Resolve overlapping branches that turn inside a span, higher-order grazing cuts, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check steep coincident arcs with nonmonotone control polygons and singular folds on coupled surfaces. Multiple-datum systems, position and runout remain open. |
 
 ## Close a surface in both directions
 
@@ -2268,9 +2268,120 @@ drawings had matching coordinates. The page four section crops
 matched after both STEP paths at four pixels per millimetre.
 
 The comparison applies to matching projected supports. The windows
-are editable trims on those supports. Different natural footprints,
-overhangs and rims that double back in the chosen direction still
-need another construction. The height and branch limits above apply.
+are editable trims on those supports. When the supports themselves
+end at different stations, use the following construction.
+
+## Cut different natural footprints
+
+Open the [partial pair](../../fixtures/kernel/partial-arc.sheet-pair.json).
+The roof ends first on the right. The saddle ends first on the left.
+Only the right cuts enclose a new region on the roof. The left cuts
+stop inside that sheet and leave two open imprints. The saddle has
+the opposite result. The contact between x = 3 and 6.5 mm stays
+connected and creates no extra region. Keep the small panel on each
+sheet and change either boundary without redrawing the cut.
+
+### Implementation and acceptance plan
+
+1. **Find a usable projection.** Check the original domains before
+   subdividing. Periodic charts keep their winding and seam handling.
+   For two open sheets preserve the matching-grid and
+   matching-boundary paths. For different supports try each as the
+   target. Require a one-to-one projection of that target and verify
+   its rational height on every knot cell. The numerator has total
+   degree at most four and the positive denominator has degree at
+   most three, below the numerator's degree bound. Check homogeneous
+   coefficients to 5 × 10⁻¹³ mm. Trace in the other sheet's own
+   parameters so its projection may fold.
+2. **Restrict the result.** Exclude distant knot strips by disjoint
+   projected control hulls. Factor the transferred gap or trace the
+   regular field. Intersect the projected branches with all four
+   natural sides of the target, refine both parameters and classify
+   the intervals. Apply any additional face trims, then recover both
+   parameter curves on the original supports. A mathematical extension
+   of the height cannot supply material outside the target.
+3. **Edit the two regions.** Run the [native check](NATIVE_WORKBENCH.md)
+   with `--partial`. Change the roof and saddle ranges together as in
+   the table. Undo twice and redo twice. At all seven states compare
+   the pair and both individual sheet downloads with the corresponding
+   cold builds. Replay each selection with `sheet-face`.
+4. **Deliver the pair.** Thicken each original selection by 0.25 mm at
+   a fit tolerance of 0.001 mm. Compare the two individual workbench
+   exports with cold exports. Reopen the combined STEP directly and
+   after a second writer using `--partial --rewritten DIRECTORY`.
+   Regenerate both oblique sections and check each connected region.
+
+| Roof U | Saddle U | Right roof area (mm²) | Left saddle area (mm²) |
+| --- | --- | ---: | ---: |
+| 0.10–0.79 | 0.19–0.93 | 0.120181749 | 0.206465438 |
+| 0.08–0.87 | 0.12–0.95 | 0.466794276 | 0.537682090 |
+| 0.14–0.82 | 0.23–0.98 | 0.215253316 | 0.097006775 |
+
+The roof retains all of V. The saddle uses V from 0.07 to 0.92.
+For a saddle start station s, the first physical abscissa is
+10(s − 0.27s(1 − s)) mm. The first pair therefore starts its left
+cuts at x = 1.48447 mm and ends the right cuts at x = 7.9 mm.
+The [verifier](../../scripts/verify_shared_arc.mbtx) evaluates each
+of the four cuts and the contact at 49 stations, including both UV
+curves. It integrates the two retained strips independently at 96
+and 192 subdivisions. The largest difference from the rebuilt surface
+areas was below 2.1 × 10⁻⁸ mm². All selections replayed without repair.
+
+Now place a second trim on the first roof in its local coordinates.
+The window from 0.2 to 0.9 ends the cuts at x = 2.38 and 7.21 mm.
+It leaves three regions on the roof and only imprints on the saddle.
+A window from 0.35 to 0.57 retains just the contact from 3.415 to
+4.933 mm. Opening a hole from 0.4 to 0.5 removes the contact from
+3.76 to 4.45 mm while keeping both original end panels.
+
+The [kernel cases](../../cad/brep/partial_chart_wbtest.mbt) rotate
+the pair, reverse the grid and swap the operands. Shortening the
+saddle can leave four cuts, two cuts or just contact. Moving the rim
+past all branches leaves none. The [folded pair](../../fixtures/kernel/folded-saddle.sheet-pair.json)
+turns back with
+x = 10(2u − 1)² mm. It meets a shorter saddle at u = 0.25 and 0.8.
+Both operand orders recover x = 2.5 and 3.6 mm from y = 1.6 to
+6.4 mm. Starting inversion only at the centre lost the second line.
+
+Keep the central strip of the saddle. Its area is 5.291256797 mm².
+Changing the two roots of the height difference to (0.30, 0.85)
+widens the strip to 3.3 mm. With (0.28, 0.81) it narrows to 1.908 mm.
+The [folded saddle verifier](../../scripts/verify_folded_saddle.mbtx)
+checks both orders and integrates √(1 + (x² + y²)/6400) on the
+physical rectangle of each strip. The largest difference from
+the six rebuilt areas was below 3.1 × 10⁻⁹ mm². The original order
+also retained its selection through two edits, two undos and two
+redos in the packaged workbench.
+
+### Independent exchange and drawing checks
+
+The individual STEP exports matched the cold exports byte for byte.
+Open CASCADE validated both individual solids and the combined pair
+before and after rewriting the pair. The ten faces had 36 oriented
+edge uses. Sampling 4,097 points per use gave a maximum edge to
+surface gap below 9.1 × 10⁻¹⁰ mm. Adaptive volume integration on the
+pair gave 0.081085185626 mm³. This measures the fitted solids.
+
+| Plane in mm | Roof sections (mm²) | Saddle section (mm²) |
+| --- | --- | ---: |
+| y − 0.10x = 3.25 | 0.191940165 | 0.135545431 |
+| y − 0.12x = 3.18 | 0.005262356 and 0.098523976 | 0.072240731 |
+
+On page 4 the second inclination cuts the roof twice. Follow the
+small triangle at the left of section A–A. Across both import paths
+the largest change in an individual section was below 6 × 10⁻¹⁰ mm².
+All ten views per drawing and both part sections used the boundaries.
+The six five-page sets had 303,745 matching SVG and DXF line pairs.
+At four pixels per millimetre the page 4 section crop matched exactly
+for the split case. At the first inclination one channel of one pixel
+changed by one level on each import.
+
+**Limits.** The construction requires a verified target, resolvable
+branches and recoverable UV curves. Two arbitrary overhangs, a branch
+running along a natural side and general singular or coincident patches
+remain open. Use `Sheet::divide` for contact arcs. The simpler
+`sheet_intersection` result only carries curves and point events and
+cannot distinguish an arc of contact from a cutting edge.
 
 ## Follow a higher-order contact
 

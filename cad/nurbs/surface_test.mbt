@@ -35,6 +35,30 @@ test "tensor surface on weighted quarter cylinder" {
 }
 
 ///|
+test "inverting either arm of a folded knot span after transposition" {
+  let sheet = @nurbs.surface(
+    @nurbs.bezier(2),
+    @nurbs.bezier(1),
+    [10.0, -10, 10].mapi((i, x) => {
+      let h = [0.2, -0.325, 0.15][i]
+      [0.0, 1].map(t => {
+        point: @solid.v(x, 8 * t, 2 + x * t / 10 + h),
+        weight: 1,
+      })
+    }),
+  )
+  for u in [0.2, 0.25, 0.75, 0.8] {
+    for w in [0.2, 0.5, 0.8] {
+      let p = sheet.at(u, w).point
+      let (x, y) = sheet.project(p)
+      let (v, t) = sheet.transpose().project(p)
+      assert_true((u - x).abs() + (y - w).abs() < 1.0e-10)
+      assert_true((u - t).abs() + (v - w).abs() < 1.0e-10)
+    }
+  }
+}
+
+///|
 test "doubly curved saddle has mixed derivatives and negative Gaussian curvature" {
   let b = @nurbs.bezier(1)
   let s = @nurbs.surface(

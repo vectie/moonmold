@@ -221,6 +221,21 @@ fn point(c : Json, t : Double) -> (Double, Double, Double) raise {
 }
 
 ///|
+// Each sheet has its own natural domain. The roof is rational in V,
+// the saddle has a nonlinear parametrization in both directions.
+struct Window {
+  roof_start : Double
+  roof_end : Double
+  saddle_start : Double
+  saddle_end : Double
+}
+
+///|
+fn Window::left(w : Window) -> Double {
+  w.saddle_start - 0.27 * w.saddle_start * (1 - w.saddle_start)
+}
+
+///|
 fn Model::check_curve(
   m : Model,
   edge : Json,
@@ -228,6 +243,7 @@ fn Model::check_curve(
   fold~ : Bool = false,
   warp~ : Double = 0,
   frame~ : SurfaceMap = identity,
+  window? : Window,
 ) -> String raise {
   guard edge is ["Rational", c, Number(a, ..), Number(b, ..)] else {
     fail("Missing rational edge")
@@ -242,11 +258,15 @@ fn Model::check_curve(
   let y = original(b).0 / 10
   let l = x.min(y)
   let h = x.max(y)
+  let (start, end) = match window {
+    None => (0.0, 1.0)
+    Some(w) => (w.left(), w.roof_end)
+  }
   let side = if fold && near(l, 0) && near(h, 1) {
     "turn"
-  } else if near(l, 0) && near(h, m.left) {
+  } else if near(l, start) && near(h, m.left) {
     "left"
-  } else if near(l, m.right) && near(h, 1) {
+  } else if near(l, m.right) && near(h, end) {
     "right"
   } else if near(l, m.left) && near(h, m.right) {
     "shared"
@@ -272,7 +292,17 @@ fn Model::check_curve(
       fail("Wrong " + side + " at " + x.to_string())
     }
     for index, path in traces {
-      let (r, s, _) = point(path, t)
+      let (p, q, _) = point(path, t)
+      let (r, s) = match window {
+        None => (p, q)
+        Some(w) if index == 0 =>
+          (w.roof_start + (w.roof_end - w.roof_start) * p, q)
+        Some(w) =>
+          (
+            w.saddle_start + (w.saddle_end - w.saddle_start) * p,
+            0.07 + 0.85 * q,
+          )
+      }
       if warp != 0 && index == 1 {
         if frame.bow != 0 {
           let e = -0.27 * warp
@@ -323,6 +353,7 @@ fn Model::skin(
   n : Int32,
   saddle~ : Bool = false,
   frame~ : SurfaceMap = identity,
+  strips? : Array[(Double, Double)],
 ) -> Double {
   fn weight(i : Int32) -> Double {
     if i == 0 || i == n {
@@ -335,7 +366,7 @@ fn Model::skin(
   }
   let h = 1.0 / n.to_double()
   let mut total = 0.0
-  for (x, y) in [(0.0, m.left), (m.right, 1.0)] {
+  for (x, y) in strips.unwrap_or([(0.0, m.left), (m.right, 1.0)]) {
     for i in 0..<=n {
       let u = x + (y - x) * i.to_double() * h
       let (d, dd) = m.gap(u)
@@ -429,12 +460,21 @@ async fn main {
   let (bin, dir, source, mode) = match @env.args() {
     [_, b, d] => (b, d, None, "")
     [_, b, d, "--rewritten", src] => (b, d, Some(src), "")
-    [_, b, d, "--perspective" | "--bowed" as mode] => (b, d, None, mode)
-    [_, b, d, "--perspective" | "--bowed" as mode, "--rewritten", src] =>
-      (b, d, Some(src), mode)
+    [_, b, d, "--perspective" | "--bowed" | "--partial" as mode] =>
+      (b, d, None, mode)
+    [
+      _,
+      b,
+      d,
+      "--perspective"
+      | "--bowed"
+      | "--partial" as mode,
+      "--rewritten",
+      src,
+    ] => (b, d, Some(src), mode)
     _ =>
       fail(
-        "Expected BIN NEW_DIRECTORY [--perspective|--bowed] [--rewritten DIRECTORY]",
+        "Expected BIN NEW_DIRECTORY [--perspective|--bowed|--partial] [--rewritten DIRECTORY]",
       )
   }
   guard !@fs.exists(dir) else { fail("Choose a fresh directory") }
@@ -447,33 +487,51 @@ async fn main {
   }
   // Cutting only part of the roof can leave imprints on the full
   // saddle, a single shortened contact, or two arcs around a hole.
-  async fn windows(pair : Json) {
+  async fn windows(pair : Json, limits : Window?) {
     guard pair is { "first": a, "second": b, .. } else {
       fail("Expected two sheets")
     }
     fn pole(x : Double, y : Double) -> Json {
       { "point": { "x": x, "y": y, "z": 0 }, "weight": 1 }
     }
+    fn station(t : Double) -> Double {
+      match limits {
+        None => 10 * t
+        Some(w) => 10 * (w.roof_start + (w.roof_end - w.roof_start) * t)
+      }
+    }
+    let (left_end, high, pieces) = match limits {
+      None => (0.0, 0.8, 3)
+      Some(w) => (10 * w.left(), 0.9, 2)
+    }
     for
       (name, l, h, outer, regions, arms, arcs) in [
         (
           "through",
           0.2,
-          0.8,
+          high,
           true,
           (3, 1),
-          [(2.0, 3.0), (6.5, 8.0)],
+          [(station(0.2), 3.0), (6.5, station(high))],
           [(3.0, 6.5)],
         ),
-        ("contact", 0.35, 0.57, true, (1, 1), [], [(3.5, 5.7)]),
+        (
+          "contact",
+          0.35,
+          0.57,
+          true,
+          (1, 1),
+          [],
+          [(station(0.35), station(0.57))],
+        ),
         (
           "hole",
           0.4,
           0.5,
           false,
-          (3, 3),
-          [(0.0, 3.0), (6.5, 10.0)],
-          [(3.0, 4.0), (5.0, 6.5)],
+          (pieces, pieces),
+          [(left_end, 3.0), (6.5, station(1))],
+          [(3.0, station(0.4)), (station(0.5), 6.5)],
         ),
       ] {
       let corners = [pole(l, 0.1), pole(h, 0.1), pole(h, 0.9), pole(l, 0.9)]
@@ -542,7 +600,15 @@ async fn main {
     let side = if support == "roof" { "a" } else { "b" }
     let bodies : Array[Json] = recipes.mapi((j, recipe) => {
       let part : Json = {
-        "id": "sheet-" + side + "-" + (j + 1).to_string(),
+        "id": if support == "partial" {
+          if j == 0 {
+            "sheet-a-1"
+          } else {
+            "sheet-b-1"
+          }
+        } else {
+          "sheet-" + side + "-" + (j + 1).to_string()
+        },
         "material": "alloy",
         "rgb": 5406866,
         "presentation_only": false,
@@ -612,9 +678,15 @@ async fn main {
       assert_true(near(total, 0.25 * m.area()))
     }
   }
-  // Two small regions on the same supporting surface. The two
+  // Two small retained regions. The two
   // bodies are disjoint but their projected edges can still overlap.
-  async fn wedges(path : String, side : String, section : Double) {
+  async fn wedges(
+    path : String,
+    side : String,
+    section : Double,
+    slope : Double,
+    split : Bool,
+  ) {
     let mut reference : Array[Double] = []
     for suffix in ["", "-read"] {
       let input = if suffix == "" {
@@ -627,15 +699,15 @@ async fn main {
         "schema": "vectie.moonmold.drawing-plan.v6",
         "number": "MM-SADDLE-" + side,
         "revision": "A",
-        "section_normal": { "x": 0, "y": 1, "z": 0 },
-        "section_offset_mm": section,
+        "section_normal": { "x": 0.0 - slope, "y": 1, "z": 0 },
+        "section_offset_mm": section / (1.0 + slope * slope).sqrt(),
         "visibility": "boundary",
         "section_method": "boundary",
         "scene": scene,
         "details": [],
         "tolerances": [],
       }
-      let out = path + suffix + "-paper"
+      let out = path + suffix + (if split { "-split-paper" } else { "-paper" })
       @fs.write_text(out + ".drawings.json", plan.stringify())
       run("drawings", out + ".drawings.json", out)
       guard @json.parse(@fs.read_text(out + "/drawings.json"))
@@ -657,17 +729,41 @@ async fn main {
           fail("Missing visible edge at " + out)
         }
       }
-      let areas = parts.map(p => {
+      let areas = []
+      for p in parts {
         guard p
           is {
-            "section": { "area_mm2": Number(area, ..), "loops": [_], .. },
+            "section": {
+              "area_mm2": Number(area, ..),
+              "loops": Array(loops),
+              ..
+            },
             ..
           } &&
-          area > 0 else {
-          fail("Expected one section on each wedge")
+          area > 0 &&
+          !loops.is_empty() else {
+          fail("Missing section at " + out)
         }
-        area
-      })
+        // STEP writers may rename or reorder the solids. The right
+        // panel lies entirely beyond x = 6 and is the one that splits.
+        if split {
+          guard p is { "limits_mm": [{ "x": Number(x, ..), .. }, _], .. } else {
+            fail("Missing panel bounds at " + out)
+          }
+          assert_eq(loops.length(), if x > 6 { 2 } else { 1 })
+        }
+        let mut sum = 0.0
+        for boundary in loops {
+          guard boundary is { "signed_area_mm2": Number(value, ..), .. } &&
+            value > 0 else {
+            fail("Expected disjoint section regions at " + out)
+          }
+          areas.push(value)
+          sum += value
+        }
+        assert_true(near(area, sum))
+      }
+      assert_eq(areas.length(), if split { 3 } else { 2 })
       areas.sort()
       if suffix == "" {
         reference = areas
@@ -678,6 +774,127 @@ async fn main {
       }
       println(out + " sections " + Json::Json(areas).stringify())
     }
+  }
+  if mode == "--partial" {
+    let fixture = @json.parse(
+      @fs.read_text("fixtures/kernel/partial-arc.sheet-pair.json"),
+    )
+    guard fixture
+      is {
+        "first": ["Trim", roof, ..],
+        "second": ["Trim", saddle, ..],
+        "keep_first": right,
+        "keep_second": left,
+        ..
+      } else {
+      fail("Expected two trimmed supports")
+    }
+    let m : Model = { left: 0.3, right: 0.65, gain: 5, ratio: 0.8, }
+    let frame : SurfaceMap = { ..identity, bow: 0.32, }
+    for
+      i, (x, y, l, h) in [
+        (0.1, 0.79, 0.19, 0.93),
+        (0.08, 0.87, 0.12, 0.95),
+        (0.14, 0.82, 0.23, 0.98),
+      ] {
+      if source is Some(_) && i > 0 {
+        break
+      }
+      let window : Window = {
+        roof_start: x,
+        roof_end: y,
+        saddle_start: l,
+        saddle_end: h,
+      }
+      let base = dir + "/partial-" + i.to_string()
+      let pair : Json = {
+        "schema": "moonmold.sheet-pair.v2",
+        "first": ["Trim", roof, x, y, 0, 1],
+        "second": ["Trim", saddle, l, h, 0.07, 0.92],
+        "keep_first": right,
+        "keep_second": left,
+      }
+      if i == 0 {
+        assert_true(fixture == pair)
+      }
+      @fs.write_text(base + ".sheet-pair.json", pair.stringify())
+      run("sheet-divide", base + ".sheet-pair.json", base + ".json")
+      guard @json.parse(@fs.read_text(base + ".json"))
+        is {
+          "division": {
+            "seams": Array(cuts),
+            "tangencies": [arc],
+            "first": [_, _],
+            "second": [_, _],
+            "first_imprints": Array(on_a),
+            "second_imprints": Array(on_b),
+            ..
+          },
+          "first": { "recipes": [a], "area_mm2": Number(roof_area, ..), .. },
+          "second": { "recipes": [b], "area_mm2": Number(saddle_area, ..), .. },
+          "repair_first": false,
+          "repair_second": false,
+          ..
+        } else {
+        fail("Missing retained panels at " + base)
+      }
+      fn trace(item : Json) -> String raise {
+        guard item is { "edge": edge, "first": f, "second": s, .. } else {
+          fail("Missing overlap p-curves")
+        }
+        m.check_curve(edge, [f, s], warp=1, frame~, window~)
+      }
+      let arms = cuts.map(trace)
+      check_arms(arms)
+      assert_eq(trace(arc), "shared")
+      // Only the rim that ends a cut bounds a new region on that
+      // sheet. The opposite sheet carries an open imprint.
+      assert_eq(on_a.length(), 2)
+      assert_eq(on_b.length(), 2)
+      for j, name in arms {
+        assert_eq(on_a.contains(Json::Json(j)), name.has_prefix("left"))
+        assert_eq(on_b.contains(Json::Json(j)), name.has_prefix("right"))
+      }
+      for
+        (name, recipe, area, gain, strip) in [
+          ("roof", a, roof_area, 5.0, (m.right, y)),
+          ("saddle", b, saddle_area, 0.0, (window.left(), m.left)),
+        ] {
+        let model = Model::{ ..m, gain, }
+        let expected = model.skin(192, saddle=true, frame~, strips=[strip])
+        assert_true(
+          near(expected, model.skin(96, saddle=true, frame~, strips=[strip])),
+        )
+        let path = base + "." + name
+        @fs.write_text(path + ".sheet.json", recipe.stringify())
+        run("sheet-face", path + ".sheet.json", path + ".json")
+        guard @json.parse(@fs.read_text(path + ".json"))
+          is { "face": { "area_mm2": Number(value, ..), .. }, .. } else {
+          fail("Missing area at " + path)
+        }
+        println(
+          path +
+          " area " +
+          area.to_string() +
+          " replay " +
+          value.to_string() +
+          " integral " +
+          expected.to_string(),
+        )
+        assert_true(near(value, area) && (area - expected).abs() < 1.0e-6)
+      }
+      if i == 0 {
+        if source is None {
+          windows(pair, Some(window))
+        }
+        thicken(base, [a, b], m, "partial")
+        wedges(base, "partial", 3.25, 0.1, false)
+        // The upper roof edge now dips below the plane between
+        // two crossings. Both disjoint sections must survive the trip.
+        wedges(base, "partial", 3.18, 0.12, true)
+      }
+    }
+    return
   }
   let plan = @json.parse(
     @fs.read_text("fixtures/kernel/profiles.drawings.json"),
@@ -765,7 +982,7 @@ async fn main {
       check_arms(cuts.map(trace))
       assert_eq(trace(arc), "shared")
       if mode == "--bowed" && i == 0 && source is None {
-        windows(pair)
+        windows(pair, None)
       }
       for
         (side, recipes, area, gain) in [
@@ -811,7 +1028,7 @@ async fn main {
           } else {
             3.88
           }
-          wedges(path, side, section)
+          wedges(path, side, section, 0, false)
         }
       }
     }

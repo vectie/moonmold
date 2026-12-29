@@ -1618,6 +1618,37 @@ Compare both sections against fresh builds.
 moon run --target native scripts/verify_shared_arc.mbtx "$run/package/bin" "$run/bowed-recut" --bowed --rewritten "$run/bowed-exchange"
 ```
 
+Open the [partial pair](../../fixtures/kernel/partial-arc.sheet-pair.json)
+to keep the right roof panel and left saddle panel. Each sheet has two
+regions. Download the selected recipes separately. Change the ranges in
+the source, then undo and redo. Compare the results with the three
+[natural boundary cases](FREEFORM_TO_DELIVERY.md#cut-different-natural-footprints).
+
+```sh
+moon run --target native scripts/verify_shared_arc.mbtx "$run/package/bin" "$run/partial" --partial
+```
+
+Open `partial/partial-0-step/model.step` in the second STEP writer.
+Save both solids together as `$run/partial-exchange/partial.step.stp`.
+The second run cuts the reimported pair at both inclinations. Inspect
+page 4 of `partial-0-read-paper/review.pdf` and
+`partial-0-read-split-paper/review.pdf` under `$run/partial-recut`.
+The small second section must survive the change of writer.
+
+```sh
+moon run --target native scripts/verify_shared_arc.mbtx "$run/package/bin" "$run/partial-recut" --partial --rewritten "$run/partial-exchange"
+```
+
+Open the [folded saddle](../../fixtures/kernel/folded-saddle.sheet-pair.json)
+to inspect a different case. Both cuts pass through the shorter
+saddle and stop inside the folded sheet. Select the central strip
+on the saddle. The following check generates `keep0` through `keep2`
+and repeats each edit with the surfaces swapped.
+
+```sh
+moon run --target native scripts/verify_folded_saddle.mbtx "$run/package/bin" "$run/folded-saddle"
+```
+
 To [test a second STEP writer](FREEFORM_TO_DELIVERY.md#recover-a-repeated-curve-after-a-second-step-writer),
 open each `branches/N-step/model.step` in the second kernel and
 save it as `N.step.stp` under `$run/exchange` for N from 0 to 7.

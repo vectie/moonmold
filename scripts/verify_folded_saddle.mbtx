@@ -1,0 +1,185 @@
+----
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/json",
+  "moonbitlang/x/fs",
+}
+----
+
+///|
+async fn main {
+  guard @env.args() is [_, tools, out] else {
+    fail("Expected BIN NEW_DIRECTORY")
+  }
+  guard !@fs.path_exists(out) else { fail("Choose a fresh directory") }
+  let fixture = @json.parse(
+    @fs.read_file_to_string("fixtures/kernel/folded-saddle.sheet-pair.json"),
+  )
+  @fs.create_dir(out)
+  let dir = out + "/"
+  let linear : Json = { "degree": 1, "knots": [0, 0, 1, 1] }
+  let square : Json = { "degree": 2, "knots": [0, 0, 0, 1, 1, 1] }
+  fn pole(x : Double, t : Double, h : Double) -> Json {
+    {
+      "point": { "x": 10.0 * x, "y": 8.0 * t, "z": 2.0 + x * t + h },
+      "weight": 1,
+    }
+  }
+  let bin = tools + "/moonmold-native-cad"
+  // x = 10(2u-1)². Add (u-l)(u-r) to the saddle height in
+  // Bernstein form, so each half of the fold meets it once.
+  for k, (l, r) in [(0.25, 0.8), (0.3, 0.85), (0.28, 0.81)] {
+    let lift = [l * r, l * r - (l + r) / 2, (1.0 - l) * (1.0 - r)]
+    let folded = [1.0, -1, 1].mapi((i, x) => {
+      [0.0, 1].map(t => pole(x, t, lift[i]))
+    })
+    let a : Json = ["Net", { "u": square, "v": linear, "net": Json(folded) }]
+    let saddle = [0.12, 0.58].map(x => [0.2, 0.8].map(t => pole(x, t, 0)))
+    let b : Json = ["Net", { "u": linear, "v": linear, "net": Json(saddle) }]
+    let x0 = (2.0 * l - 1) * (2.0 * l - 1) * 10
+    let x1 = (2.0 * r - 1) * (2.0 * r - 1) * 10
+    // Integrate the physical strip on z = 2 + xy/80, independently
+    // of all boundary curves and reported surface parameters.
+    fn area(n : Int32) {
+      let mut sum = 0.0
+      let dx = (x1 - x0) / n.to_double()
+      let dy = 4.8 / n.to_double()
+      for i in 0..<n {
+        let x = x0 + (i.to_double() + 0.5) * dx
+        for j in 0..<n {
+          let y = 1.6 + (j.to_double() + 0.5) * dy
+          sum += (1.0 + (x * x + y * y) / 6400).sqrt()
+        }
+      }
+      sum * dx * dy
+    }
+    let expected = area(1024)
+    assert_true((expected - area(512)).abs() < 1.0e-7)
+    for
+      (name, first, second, reverse) in [
+        ("keep", a, b, false),
+        ("swap", b, a, true),
+      ] {
+      let key : Json = [
+        {
+          "rim": [["", 0, 1, 1], ["", 2, 1, 1]],
+          "path": [],
+          "holes": 0,
+          "count": 3,
+          "side": if reverse {
+            2
+          } else {
+            1
+          },
+        },
+      ]
+      let pair : Json = {
+        "schema": "moonmold.sheet-pair.v2",
+        "first": first,
+        "second": second,
+        "keep_first": if reverse {
+          key
+        } else {
+          []
+        },
+        "keep_second": if reverse {
+          []
+        } else {
+          key
+        },
+      }
+      let base = dir + name + k.to_string()
+      if k == 0 && !reverse {
+        assert_true(fixture == pair)
+      }
+      @fs.write_string_to_file(base + ".sheet-pair.json", pair.stringify())
+      assert_eq(
+        @process.run(bin, [
+          "sheet-divide",
+          base + ".sheet-pair.json",
+          base + ".json",
+        ]).exit_code,
+        0,
+      )
+      let result = @json.parse(@fs.read_file_to_string(base + ".json"))
+      guard result
+        is {
+          "division": {
+            "seams": Array(edges),
+            "first": Array(f),
+            "second": Array(s),
+            "first_imprints": Array(left),
+            "second_imprints": Array(right),
+            ..
+          },
+          "first": one,
+          "second": two,
+          "repair_first": false,
+          "repair_second": false,
+          ..
+        } else {
+        fail("missing cut")
+      }
+      assert_false(result is { "division": { "tangencies": [_, ..], .. }, .. })
+      assert_eq(edges.length(), 2)
+      assert_eq(left.length(), if reverse { 0 } else { 2 })
+      assert_eq(right.length(), if reverse { 2 } else { 0 })
+      assert_eq(f.length(), if reverse { 3 } else { 1 })
+      assert_eq(s.length(), if reverse { 1 } else { 3 })
+      let xs = []
+      for e in edges {
+        guard e
+          is {
+            "edge": [
+              "Line",
+              { "x": Number(x, ..), "y": Number(y, ..), "z": Number(z, ..), .. },
+              { "x": Number(u, ..), "y": Number(v, ..), "z": Number(w, ..), .. },
+            ],
+            ..
+          } else {
+          fail("missing line")
+        }
+        assert_true(
+          (u - x).abs() < 1.0e-7 &&
+          (y.min(v) - 1.6).abs() < 1.0e-7 &&
+          (y.max(v) - 6.4).abs() < 1.0e-7,
+        )
+        assert_true(
+          (z - 2 - x * y / 80).abs() < 1.0e-7 &&
+          (w - 2 - u * v / 80).abs() < 1.0e-7,
+        )
+        xs.push(x)
+      }
+      xs.sort()
+      assert_true((xs[0] - x0).abs() < 1.0e-7 && (xs[1] - x1).abs() < 1.0e-7)
+      let selected = if reverse { one } else { two }
+      guard selected
+        is { "recipes": [recipe], "area_mm2": Number(value, ..), .. } else {
+        fail("lost strip")
+      }
+      @fs.write_string_to_file(base + ".sheet.json", recipe.stringify())
+      assert_eq(
+        @process.run(bin, [
+          "sheet-face",
+          base + ".sheet.json",
+          base + ".face.json",
+        ]).exit_code,
+        0,
+      )
+      guard @json.parse(@fs.read_file_to_string(base + ".face.json"))
+        is { "face": { "area_mm2": Number(check, ..), .. }, .. } else {
+        fail("lost replay")
+      }
+      println(
+        name +
+        k.to_string() +
+        " x / area / integral / replay " +
+        Json::Json([x0, x1, value, expected, check]).stringify(),
+      )
+      assert_true(
+        (value - expected).abs() < 1.0e-7 && (value - check).abs() < 1.0e-7,
+      )
+    }
+  }
+}
