@@ -911,6 +911,11 @@ On a closed surface the left and right edges are the same meridian.
    as the original 3 × 2 net. The same two areas and selections
    should survive the four added knot lines. Moving B outward again
    leaves A1 at 11.944 mm².
+   For a flatter turn, open [quartic-window.sheet-pair.json](../../fixtures/kernel/quartic-window.sheet-pair.json).
+   A1 measures 22.191 mm² and B1 measures 22.793 mm². In the pole
+   editor on B, the middle column lies on the knot that touches the
+   opening. Select A1, repeat the 0.16 and 0.12 mm move and undo.
+   The same region should return with its original area.
 2. Open [return.sheet-pair.json](../../fixtures/kernel/return.sheet-pair.json).
    The tool ends partway across the window. Its remaining arc
    returns to the same edge of B and bounds a 7.254 mm² region B2.

@@ -1002,14 +1002,70 @@ subdivision can still require a different intersection method.
 Each support may close in one parameter. A single sheet periodic
 in both directions remains outside this construction.
 
-**Next acceptance case.** Change the cutter to x = 9.5 + h⁴/32.
+### Keep a window at fourth-order contact
+
+Change the cutter to x = 9.5 + h⁴/32 with h = z − 4.
 Its degree-four radial controls are 17.5, 1.5, 17.5, 1.5 and 17.5
 at heights 0, 2, 4, 6 and 8. The width still spans −4 to 4.
 The unsplit cutter gives A1 = 22.190919 and B1 = 22.792587 mm².
-Inserting V = 0.5 + √9.75/8 yields `Open interior spline section`.
-Here the second derivative vanishes at the contact. Resolve the
-order and side, then repeat the selection and exchange checks above.
-Do not classify this case by the sign of a rounded second derivative.
+Inserting V = 0.5 + √9.75/8 used to yield `Open interior spline section`.
+The two sheets still cross. Only the contact between the section
+and the inserted parameter line has changed the tracing problem.
+
+1. **Identify the contact.** Keep the regular and quadratic paths.
+   On an unresolved boundary box, expand the homogeneous difference
+   between a surface and an edge in three local parameters. Project
+   onto the tangent plane to recover the surface path one coefficient
+   at a time. For candidate order m from 3 through 8, solve for a
+   zero of the normal coefficient of order m − 1. Check position and
+   all lower coefficients before using the first nonzero term.
+2. **Separate events.** Substitute the polynomial path back into the
+   original difference. Keep the entire residual above order m.
+   Bound the two surface derivative columns and the residual divided
+   by the mth power of the increment over the candidate box and path.
+   Require strict diagonal dominance after scaling each column in a
+   local basis. This is a floating-point test with explicit residual
+   tolerances. A nearby separate crossing must survive. The saddle
+   tests move the contact to t = 1/3 by changing the rational weights.
+3. **Route and fit.** Use the sign of the leading term and the chart
+   direction. Odd order switches sides. Even order gives two arms
+   inside one cell and a point on its neighbour. A cubic Hermite fit
+   to t⁴ overshoots the turn at every scale. Shorten the shared tangent
+   in both parameter planes and check the complete lifted spans again
+   against 10⁻⁷ mm. Check interior stationary points too.
+4. **Rebuild and exchange.** Compare keys and areas before and after
+   inserting one or both width knots. Run the serialized
+   [quartic window](../../fixtures/kernel/quartic-window.sheet-pair.json)
+   in the native verifier. Integrate cylinder arc length and cutter
+   width times √(1 + h⁶/64) independently over height. Compare all
+   four pieces within 0.000002 mm². Move the cutter, undo, thicken
+   the retained patches and check the STEP round trip.
+
+**Packaged checks.** Nine variants cover zero, one and two width
+knots, two rational speed changes, reversal, transposition and two
+translations. At 18,450 stations the largest sampled error against
+either original surface was 9.14 × 10⁻⁸ mm. Independent integration
+gave a maximum window area difference of 5.77 × 10⁻⁷ mm².
+Translation and positive reparameterization kept both selections.
+Reversing one parameter or swapping U and V changes the orientation
+of the cutter. The A1 key then needs repair. B1 still resolves.
+
+On the original, outward-shifted and reweighted pairs, thicken each
+small region by 0.25 mm with a 0.001 mm fit tolerance. Open CASCADE
+read and rewrote all six solids. Each had four faces, twelve directed
+edge uses and both parameter curves per edge. All four face mappings
+survived every rewrite. Across 2,205,862 sampled skin points the
+largest difference from the ideal normal offset was 0.000531 mm
+rounded up. This measures the approximation separately from exchange.
+
+**Limits and next case.** This handles isolated parameter-line events
+on regular patches. It does not decide a singular surface intersection,
+a shared arc, or arbitrary multiplicity. Test x = 9.5 + (h/2)^m / 2.
+Orders six and eight also preserve both pieces after inserting the
+positive width knot. For m = 10 the unrefined window measures
+23.965434 and 25.229910 mm², but the refined pair is refused. A
+generalization must control coefficient growth as well as establish
+a contact order. Preserve the separate-crossing test when doing so.
 
 ## Execution order
 
@@ -1044,7 +1100,7 @@ stated geometry and operation.
 
 | Passing case | Remaining limit |
 | --- | --- |
-| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Join winding rims through multiple crossings](#join-winding-rims-through-multiple-crossings). [Cut a spiral across multiple turns](#cut-a-spiral-across-multiple-turns). [Find winding cuts from the rails](#find-winding-cuts-from-the-rails). [Vary the two rims](#vary-the-two-rims). [Bend both surfaces](#bend-both-surfaces). [Trace returning arcs, closed windows and crossing pipes](#follow-a-section-through-a-reversal). [Keep a selection at four tangent knots](#keep-the-window-when-a-knot-touches-its-edge). | Resolve higher contact and coincident arcs at patch interfaces, general singular loci, overlap outside the verified chart substitutions and supports closed in both directions. |
+| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Join winding rims through multiple crossings](#join-winding-rims-through-multiple-crossings). [Cut a spiral across multiple turns](#cut-a-spiral-across-multiple-turns). [Find winding cuts from the rails](#find-winding-cuts-from-the-rails). [Vary the two rims](#vary-the-two-rims). [Bend both surfaces](#bend-both-surfaces). [Trace returning arcs, closed windows and crossing pipes](#follow-a-section-through-a-reversal). [Keep a selection at four tangent knots](#keep-the-window-when-a-knot-touches-its-edge). [Keep a window at fourth-order contact](#keep-a-window-at-fourth-order-contact). | Resolve contacts beyond the isolated orders tested here and coincident arcs at patch interfaces, general singular loci, overlap outside the verified chart substitutions and supports closed in both directions. |
 | v32 · [Open both ends](#open-both-ends), change the signed offset, restore the edited solid and [detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle). | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). [Edit one wall](#change-one-wall-without-refitting-its-neighbours) or [move a blind floor](#stop-a-passage-at-a-planar-floor). [Edit the radius stations](#edit-the-radius-stations). | The table uses existing named producers. Material islands inside holes and splitting or merging passages remain open. |

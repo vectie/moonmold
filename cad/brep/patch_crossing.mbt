@@ -66,9 +66,10 @@ fn patch_crossings(
   surface : @nurbs.Surface,
   edge : @nurbs.Curve,
   emit : (Vec) -> Unit raise,
-  touch? : (Vec) -> Unit raise,
+  touch? : (Vec, PatchOrder?) -> Unit raise,
 ) -> Unit raise {
   let hits : Array[Vec] = []
+  let flat : Array[PatchOrder] = []
   fn record(p : Vec) -> Unit raise {
     if !hits.any(other => other.sub(p).length() < 1.0e-12) {
       hits.push(p)
@@ -86,6 +87,28 @@ fn patch_crossings(
     let n = cell.along.mean.cross(cell.across.mean)
     if hulls_apart(cell.points(), pts, [n, n.scale(-1)]) {
       return
+    }
+    fn covers(root : PatchOrder) -> Bool raise {
+      guard root.isolated(cell, lo, hi) && touch is Some(accept) else {
+        return false
+      }
+      let p = root.p
+      if p.x >= cell.u0 - 1.0e-13 &&
+        p.x <= cell.u1 + 1.0e-13 &&
+        p.y >= cell.v0 - 1.0e-13 &&
+        p.y <= cell.v1 + 1.0e-13 &&
+        p.z >= lo - 1.0e-13 &&
+        p.z <= hi + 1.0e-13 &&
+        !hits.any(other => other.sub(p).length() < 1.0e-12) {
+        hits.push(p)
+        accept(p, Some(root))
+      }
+      true
+    }
+    for root in flat {
+      if covers(root) {
+        return
+      }
     }
     let along = directions(c.poles.map(p => [p]))
     if independent_cones(cell.along, cell.across, along) &&
@@ -115,9 +138,25 @@ fn patch_crossings(
       if isolated_patch_touch(cell.net, c, f.du.cross(f.dv).unit(), f.du.unit()) {
         if !hits.any(other => other.sub(p).length() < 1.0e-12) {
           hits.push(p)
-          accept(p)
+          accept(p, None)
         }
         return
+      }
+    }
+    if touch is Some(_) && (depth == 21 || depth == 30) {
+      let seed = v(
+        (cell.u0 + cell.u1) / 2,
+        (cell.v0 + cell.v1) / 2,
+        (lo + hi) / 2,
+      )
+      for order in [4, 3, 6, 5, 8, 7] {
+        if patch_order(surface, edge, seed, order) is Some(root) &&
+          !flat.any(r => r.p.sub(root.p).length() < 1.0e-12) {
+          flat.push(root)
+          if covers(root) {
+            return
+          }
+        }
       }
     }
     guard depth < 30 else { fail("Unresolved crossing at patch boundary") }

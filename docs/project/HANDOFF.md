@@ -2,6 +2,16 @@
 
 ## Native runtime
 
+- [Fourth-order window](FREEFORM_TO_DELIVERY.md#keep-a-window-at-fourth-order-contact).
+  Test the serialized net as well as inserting the knot in memory.
+  Rounding a pole differently exposed a microscopic reversal at the
+  opposite, unsplit extremum. A cubic Hermite fit to t⁴ overshoots at
+  every scale. Shorten the common tangent on both parameter curves,
+  then check both complete lifts. Keep the collapsed-trim check.
+  For a rational change of speed, scale the three isolation columns
+  separately. The leading normal term scales with speed to the power
+  of the contact order.
+
 - [A straight generator](FREEFORM_TO_DELIVERY.md#follow-the-straight-edge-on-a-weighted-wall)
   between rails of different weights is generally nonlinear in UV
   time. Comparing endpoints, matching faces and reopening the STEP

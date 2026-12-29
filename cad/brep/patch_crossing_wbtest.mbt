@@ -50,7 +50,7 @@ test "a rational boundary can touch and pierce the same patch" {
   )
   let hits = []
   let turns = []
-  patch_crossings(s, c, p => hits.push(p), touch=p => {
+  patch_crossings(s, c, p => hits.push(p), touch=(p, _) => {
     turns.push(p)
     hits.push(p)
   })
@@ -59,4 +59,104 @@ test "a rational boundary can touch and pierce the same patch" {
   assert_eq(hits.length(), 2)
   assert_true(hits[0].sub(v(0.25, 0.36, 1.0 / 7)).length() < 1.0e-11)
   assert_true(hits[1].sub(v(0.75, 0.36, 0.6)).length() < 1.0e-11)
+}
+
+///|
+test "separate odd and even contacts after a rational change of parameter on a saddle" {
+  let s = @nurbs.surface(
+    @nurbs.bezier(1),
+    @nurbs.bezier(1),
+    [0.0, 1].map(x => [0.0, 1].map(y => { point: v(x, y, x * y), weight: 1, })),
+  )
+  for m in 3..<=8 {
+    // Before the change, y=0.2+0.6x, z=xy+(2x-1)^m.
+    // The geometric contact at x=1/2 moves to t=1/3.
+    let c = @nurbs.curve(
+      @nurbs.bezier(m),
+      Array::makei(m + 1, i => {
+        let x = i.to_double() / m.to_double()
+        let z = x * (0.2 + 0.6 * (i - 1).to_double() / (m - 1).to_double())
+        let h = if (m - i) % 2 == 0 { 1.0 } else { -1.0 }
+        {
+          point: v(x, 0.2 + 0.6 * x, z + h),
+          weight: @math.pow(2.0, i.to_double()),
+        }
+      }),
+    )
+    let hits = []
+    patch_crossings(s, c, _ => fail("unexpected simple root"), touch=(p, order) => {
+      guard order is Some(root) else { fail("unexpected double root") }
+      assert_eq(root.order, m)
+      assert_true(p.sub(v(0.5, 0.5, 1.0 / 3)).length() < 1.0e-11)
+      hits.push(p)
+    })
+    assert_eq(hits.length(), 1)
+  }
+}
+
+///|
+test "odd contact passes through an interface and even contact only splits the inside" {
+  let s = @nurbs.surface(
+    @nurbs.bezier(1),
+    @nurbs.bezier(1),
+    [0.0, 1].map(x => [0.0, 1].map(y => { point: v(x, y, 0), weight: 1, })),
+  )
+  for m in 3..<=8 {
+    for sign in [1.0, -1] {
+      let wall = @nurbs.surface(
+        @nurbs.bezier(m),
+        @nurbs.bezier(1),
+        Array::makei(m + 1, i => {
+          let x = 0.1 + 0.8 * i.to_double() / m.to_double()
+          let h = if (m - i) % 2 == 0 { 0.125 } else { -0.125 }
+          [0.0, 1].map(r => {
+            point: v(x, 0.36 + r * 0.2, sign * r - h),
+            weight: 1,
+          })
+        }),
+      )
+      let corners = []
+      let spans = patch_intervals(s, wall, j => corners.push(j))
+      if m % 2 == 0 {
+        assert_eq(spans.length(), if sign > 0 { 2 } else { 0 })
+        assert_eq(corners.length(), if sign > 0 { 0 } else { 1 })
+      } else {
+        guard spans is [(a, b)] else { fail("one half of a crossing") }
+        let k = if sign > 0 { a } else { b }
+        assert_true((k.s - 0.5).abs() < 1.0e-11)
+        assert_eq(k.slope.z, 0.0)
+      }
+    }
+  }
+}
+
+///|
+test "isolating a flat contact cannot hide a separate simple crossing" {
+  let s = @nurbs.surface(
+    @nurbs.bezier(1),
+    @nurbs.bezier(1),
+    [0.0, 1].map(x => [0.0, 1].map(y => { point: v(x, y, 0), weight: 1, })),
+  )
+  // z = (2t - 1)^4 (t - 3/4)
+  let heights = bernstein_product([1.0, -1, 1, -1, 1], [-0.75, 0.25])
+  let c = @nurbs.curve(
+    @nurbs.bezier(5),
+    heights.mapi((i, h) => { point: v(i.to_double() / 5, 0.36, h), weight: 1, }),
+  )
+  let hits = []
+  patch_crossings(
+    s,
+    c,
+    p => {
+      assert_true((p.z - 0.75).abs() < 1.0e-11)
+      hits.push(1)
+    },
+    touch=(p, order) => {
+      guard order is Some(root) else { fail("expected fourth order") }
+      assert_true((p.z - 0.5).abs() < 1.0e-11)
+      hits.push(root.order)
+    },
+  )
+  hits.sort()
+  assert_true(hits == [1, 4])
 }

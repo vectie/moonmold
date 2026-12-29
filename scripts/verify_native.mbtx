@@ -24,6 +24,22 @@ fn transverse_areas(name : String) -> (Array[Double], Array[Double]) {
     sum * h / 3
   }
   let sleeve = 160.0 * @math.PI
+  if name == "quartic-window" {
+    // x = 9.5 + h^4/32, h = z-4. The window ends at |h|=2.
+    let window = quarter((s, c) => {
+      80.0 * @math.acos((9.5 + 0.5 * s * s * s * s) / 10) * c
+    })
+    let patch = quarter((s, c) => {
+      let x = 9.5 + 0.5 * s * s * s * s
+      let slope = s * s * s
+      8.0 * (100.0 - x * x).max(0).sqrt() * (1.0 + slope * slope).sqrt() * c
+    })
+    let tool = quarter((s, c) => {
+      let slope = 8.0 * s * s * s
+      64.0 * (1.0 + slope * slope).sqrt() * c
+    })
+    return ([window, sleeve - window], [patch, tool - patch])
+  }
   if name == "pipe" {
     // y = 2 sin(t), half height 2 cos(t), half length sqrt(100-y²).
     let hole = quarter((s, c) => 160.0 * c * c / (100.0 - 4.0 * s * s).sqrt())
@@ -1261,7 +1277,7 @@ async fn main {
     println(name + " winding sections and cutter area passed")
   }
 
-  for name in ["window", "window-knots", "return", "pipe"] {
+  for name in ["window", "window-knots", "quartic-window", "return", "pipe"] {
     let src = "fixtures/kernel/" + name + ".sheet-pair.json"
     let report = dir + "/" + name + ".json"
     run("moonmold-native-cad", ["sheet-divide", src, report])

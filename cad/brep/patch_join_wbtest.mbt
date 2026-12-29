@@ -143,3 +143,35 @@ test "a turning station on a second pipe's seam is a single event" {
     assert_true(d.second.any(p => (p.area_mm2 - 248.794967).abs() < 2.0e-6))
   }
 }
+
+///|
+test "a width knot at fourth order contact preserves both window selections" {
+  let (tube, _) = wrapped_cut(0)
+  let cutter = @nurbs.surface(
+    @nurbs.bezier(4),
+    @nurbs.bezier(1),
+    [17.5, 1.5, 17.5, 1.5, 17.5].mapi((i, x) => {
+      [-4.0, 4].map(y => {
+        point: v(0.8 * x - 0.6 * y, 0.6 * x + 0.8 * y, 2 * i.to_double()),
+        weight: 1,
+      })
+    }),
+  )
+  let before = tube.divide(Net(cutter))
+  let k = 9.75.sqrt() / 8
+  let first = cutter.refine(along_u=false, knot=0.5 + k)
+  let both = first.refine(along_u=false, knot=0.5 - k)
+  for tool in [first, both] {
+    let d = tube.divide(Net(tool))
+    check_patch_edges(d, 2)
+    for
+      (pieces, old, area) in [
+        (d.first, before.first, 22.190919),
+        (d.second, before.second, 22.792587),
+      ] {
+      assert_eq(pieces.length(), 2)
+      assert_true(pieces.any(p => (p.area_mm2 - area).abs() < 2.0e-6))
+      assert_true(pieces.map(p => p.key) == old.map(p => p.key))
+    }
+  }
+}

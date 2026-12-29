@@ -35,7 +35,7 @@ fn patch_intervals(
 ) -> Array[(PatchStation, PatchStation)] raise {
   let events : Array[PatchStation] = []
   let turns = []
-  fn add(s : Double, p : Vec, turn : Int32) -> Unit raise {
+  fn add(s : Double, p : Vec, turn : (Int32, PatchOrder?)?) -> Unit raise {
     fn snap(x : Double) {
       if x < 1.0e-12 {
         0.0
@@ -47,8 +47,8 @@ fn patch_intervals(
     }
     let s = snap(s)
     let p = v(snap(p.x), snap(p.y), snap(p.z))
-    if turn >= 0 {
-      turns.push((s, p, turn))
+    if turn is Some((i, order)) {
+      turns.push((s, p, i, order))
     }
     if !events.any(e => {
         (e.s - s).abs() < 1.0e-12 && e.p.sub(p).length() < 1.0e-12
@@ -57,36 +57,39 @@ fn patch_intervals(
     }
   }
   for k in [0.0, 1] {
-    patch_crossings(a, b.iso(k), p => add(k, p, -1))
+    patch_crossings(a, b.iso(k), p => add(k, p, None))
     patch_crossings(
       a,
       b.transpose().iso(k),
-      p => add(p.z, v(p.x, p.y, k), -1),
-      touch=p => add(p.z, v(p.x, p.y, k), 2),
+      p => add(p.z, v(p.x, p.y, k), None),
+      touch=(p, order) => add(p.z, v(p.x, p.y, k), Some((2, order))),
     )
-    patch_crossings(b, a.iso(k), p => add(p.x, v(k, p.z, p.y), -1), touch=p => {
-      add(p.x, v(k, p.z, p.y), 0)
-    })
+    patch_crossings(b, a.iso(k), p => add(p.x, v(k, p.z, p.y), None), touch=(
+      p,
+      order,
+    ) => add(p.x, v(k, p.z, p.y), Some((0, order))))
     patch_crossings(
       b,
       a.transpose().iso(k),
-      p => add(p.x, v(p.z, k, p.y), -1),
-      touch=p => add(p.x, v(p.z, k, p.y), 1),
+      p => add(p.x, v(p.z, k, p.y), None),
+      touch=(p, order) => add(p.x, v(p.z, k, p.y), Some((1, order))),
     )
   }
   events.sort_by((a, b) => a.s.compare(b.s))
   let mut start : PatchStation? = None
   let intervals = []
   for event in events {
-    // Only a certified double root can set a derivative to zero.
+    // Only a certified repeated root can set a derivative to zero.
     // Another face of the box can report this same point first.
     let turning = [false, false, false]
+    let orders = Array::make(3, None)
     let slope = [event.slope.x, event.slope.y, event.slope.z]
-    for (s, p, i) in turns {
+    for (s, p, i, order) in turns {
       if (s - event.s).abs() < 1.0e-12 && p.sub(event.p).length() < 1.0e-12 {
         guard slope[i].abs() <= 1.0e-11 else { fail("Inconsistent patch turn") }
         slope[i] = 0
         turning[i] = true
+        orders[i] = order
       }
     }
     let j = { ..event, slope: v(slope[0], slope[1], slope[2]), }
@@ -96,6 +99,35 @@ fn patch_intervals(
       i, (x, dx) in [(j.p.x, j.slope.x), (j.p.y, j.slope.y), (j.p.z, j.slope.z)] {
       if x == 0 || x == 1 {
         if turning[i] {
+          if orders[i] is Some(root) {
+            let (across, speed) = if i == 2 {
+              (b.at(j.s, j.p.z).dv, 1.0)
+            } else {
+              let f = a.at(j.p.x, j.p.y)
+              if i == 0 {
+                (f.du, j.slope.y)
+              } else {
+                (f.dv, j.slope.x)
+              }
+            }
+            let lead = root.residual[root.order]
+            let rate = lead.dot(across)
+            guard rate.abs() > 1.0e-11 * lead.length() * across.length() &&
+              speed.abs() > 1.0e-11 else {
+              fail("Ambiguous higher patch contact")
+            }
+            if root.order % 2 == 1 {
+              if (x == 0) == (rate * speed > 0) {
+                entering = true
+              } else {
+                leaving = true
+              }
+            } else if (x == 0) != (rate > 0) {
+              entering = true
+              leaving = true
+            }
+            continue
+          }
           let dd = j.acceleration(a, b)
           let d = [dd.x, dd.y, dd.z][i]
           guard d.abs() > 1.0e-11 else { fail("Grazing a patch boundary") }
@@ -153,15 +185,53 @@ fn patch_span(
 ) -> Unit raise {
   let gap = right.s - left.s
   let third = gap / 3
+  // For t^m, m > 3, a cubic Hermite handle overshoots the
+  // stationary endpoint at every subdivision depth. Shorten the
+  // tangent in all four coordinates together. Leave room for
+  // roundoff when moving the poles back into the source UVs.
+  // The whole-span lift test below still decides acceptance.
+  fn handle(a : PatchStation, b : PatchStation, step : Double) {
+    let mut scale = 1.0
+    for
+      (p, d, q, e) in [
+        (a.p.x, a.slope.x, b.p.x, b.slope.x),
+        (a.p.y, a.slope.y, b.p.y, b.slope.y),
+        (a.p.z, a.slope.z, b.p.z, b.slope.z),
+      ] {
+      if e.abs() < 1.0e-12 && (p + step * d - q) * (p - q) < 0 {
+        scale = scale.min(0.99 * (q - p) / (step * d))
+      }
+    }
+    step * scale
+  }
+  let l = handle(left, right, third)
+  let r = handle(right, left, -third)
+  fn pole(a : PatchStation, step : Double, limited : Bool) {
+    let p = a.p.add(a.slope.scale(step))
+    guard limited else { return p }
+    fn snap(x : Double, y : Double) {
+      if (x - y).abs() < 1.0e-15 {
+        x
+      } else {
+        y
+      }
+    }
+    v(snap(a.p.x, p.x), snap(a.p.y, p.y), snap(a.p.z, p.z))
+  }
   let ps = [
     left.p,
-    left.p.add(left.slope.scale(third)),
-    right.p.sub(right.slope.scale(third)),
+    pole(left, l, r != -third),
+    pole(right, r, l != third),
     right.p,
   ]
   let x = ps.map(p => @nurbs.Pole::{ point: v(p.x, p.y, 0), weight: 1, })
+  let stations = if l == third && r == -third {
+    Array::makei(4, i => left.s + third * i.to_double())
+  } else {
+    [left.s, left.s + l, right.s + r, right.s]
+  }
   let y = ps.mapi((i, p) => @nurbs.Pole::{
-    point: v(left.s + third * i.to_double(), p.z, 0),
+    point: v(stations[i], p.z, 0),
     weight: 1,
   })
   fn within(t : Double) {
