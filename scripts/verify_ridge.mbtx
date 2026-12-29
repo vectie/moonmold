@@ -58,13 +58,66 @@ fn section(z : Double, n : Int32, splay : Bool) -> Double {
 }
 
 ///|
+// Integrate along Y, independently of the three Y roots used
+// for sheet areas. At fixed Y, (X²-1/4)^4 >= q gives up to three
+// intervals in X. Split at births and deaths of those intervals.
+// The fourth powers make both ends regular at a fourth root.
+fn spur_section(z : Double, n : Int32) -> Double {
+  fn q(y : Double) {
+    2.0 * (z - 2) + y * y * (1 - 1.2 * y)
+  }
+  let mut area = 0.0
+  let turn = 5.0 / 9
+  for (a, b) in [(-1.0, 0.0), (0.0, turn), (turn, 1.0)] {
+    let stops = [a, b]
+    for value in [0.0, 1.0 / 256, 81.0 / 256] {
+      if (q(a) - value) * (q(b) - value) >= 0 {
+        continue
+      }
+      let mut lo = a
+      let mut hi = b
+      for _ in 0..<56 {
+        let y = (lo + hi) / 2
+        if (q(y) < value) == (q(a) < value) {
+          lo = y
+        } else {
+          hi = y
+        }
+      }
+      stops.push((lo + hi) / 2)
+    }
+    stops.sort()
+    for j in 1..<stops.length() {
+      let span = stops[j] - stops[j - 1]
+      for i in 1..<n {
+        let t = i.to_double() / n.to_double()
+        let u = 1.0 - t
+        let h = t * t * t * t
+        let sum = h + u * u * u * u
+        let y = stops[j - 1] + span * h / sum
+        let dy = 4.0 * span * t * t * t * u * u * u / (sum * sum)
+        let d = q(y).max(0).sqrt().sqrt()
+        let width = (0.25 - d).max(0).sqrt() + (1.0 - (0.25 + d).sqrt()).max(0)
+        let w = if i % 2 == 0 { 2.0 } else { 4.0 }
+        area += 40.0 * width * dy * w / (3.0 * n.to_double())
+      }
+    }
+  }
+  area
+}
+
+///|
 // Compare the authored panel and its independently imported STEP
 // faces. Source names change at import, but the witness stays put.
 async fn main {
+  let spur = @env.args() is [_, _, _, _, "--spur"]
   let (bin, source, out, splay) = match @env.args() {
-    [_, b, s, o] => (b, s, o, false)
+    [_, b, s, o] | [_, b, s, o, "--spur"] => (b, s, o, false)
     [_, b, s, o, "--splay"] => (b, s, o, true)
-    _ => fail("Expected BIN_DIRECTORY RIDGE_RESULTS NEW_DIRECTORY [--splay]")
+    _ =>
+      fail(
+        "Expected BIN_DIRECTORY RIDGE_RESULTS NEW_DIRECTORY [--splay|--spur]",
+      )
   }
   guard !@fs.exists(out) else { fail("Expected a new directory") }
   // Cases 4 and 5 only change the speed along the same roof.
@@ -87,7 +140,7 @@ async fn main {
     }
   }
   let peak = 2.0 + 1.0 / 512
-  let peak_y = if splay { 4.0 - 4.0 / 31 } else { 3.875 }
+  let peak_y = if spur { 4.0 } else if splay { 4.0 - 4.0 / 31 } else { 3.875 }
   fn witness(point : Json, normal : Json) -> Bool {
     point is { "x": Number(x, ..), "y": Number(y, ..), "z": Number(z, ..), .. } &&
     normal is { "x": Number(i, ..), "y": Number(j, ..), "z": Number(k, ..), .. } &&
@@ -102,12 +155,25 @@ async fn main {
       kind == (if id == "0" { "Feature" } else { "Imported" }) else {
       fail("Missing panel")
     }
-    for z in [1.99, 1.9999, 1.999999, 2, 2.000001, 2.0001, peak, 2.01, 2.1] {
+    let heights = if spur {
+      [1.94, 1.95, 1.9999, 2, 2.0001, peak, 2.01, 2.1, 2.11]
+    } else {
+      [1.99, 1.9999, 1.999999, 2, 2.000001, 2.0001, peak, 2.01, 2.1]
+    }
+    for i, z in heights {
       plan["section_offset_mm"] = Json(z)
       let path = out + "/" + id + "-" + z.to_string()
       @fs.write_text(path + ".drawings.json", Json::object(plan).stringify())
       run("drawings", path + ".drawings.json", path)
-      let expected = if z < 2 { 1 } else if z < peak { 3 } else { 2 }
+      let expected = if spur {
+        [1, 3, 2, 2, 2, 1, 1, 3, 4][i]
+      } else if z < 2 {
+        1
+      } else if z < peak {
+        3
+      } else {
+        2
+      }
       guard @json.parse(@fs.read_text(path + "/drawings.json"))
         is {
           "visibility": { "policy": "boundary", "sampled_views": 0, .. },
@@ -120,6 +186,13 @@ async fn main {
         cut["area_mm2"] is Number(actual, ..) else {
         fail("Wrong section at " + path)
       }
+      let holes = loops
+        .filter(r => {
+          r is { "signed_area_mm2": Number(value, ..), .. } && value < 0
+        })
+        .length()
+      let expected_holes = if spur && z < 2 { expected - 1 } else { 0 }
+      guard holes == expected_holes else { fail("Wrong winding at " + path) }
       if z == peak {
         guard cut["contacts"]
           is [{ "point": p, "normal": n, "sources": [String(name), ..], .. }] &&
@@ -136,8 +209,15 @@ async fn main {
           fail("Unexpected contact at " + path)
         }
       }
-      let area = section(z, 4096, splay)
-      let change = (area - section(z, 2048, splay)).abs()
+      fn measure(n : Int32) {
+        if spur {
+          spur_section(z, n)
+        } else {
+          section(z, n, splay)
+        }
+      }
+      let area = measure(4096)
+      let change = (area - measure(2048)).abs()
       let width_error = (actual - area).abs() / 10
       guard change < 1.0e-9 && width_error < 1.0e-7 else {
         fail("Area mismatch at " + path)
@@ -146,6 +226,7 @@ async fn main {
         "model": kind,
         "height_mm": z,
         "loops": loops.length(),
+        "holes": holes,
         "point": z == peak,
         "area_mm2": actual,
         "reference_mm2": area,
@@ -165,8 +246,47 @@ async fn main {
     guard row is Array(poles) else { fail("Missing poles") }
     for pole in poles {
       guard pole is { "point": Object(p), .. } else { fail("Missing point") }
-      p["z"] = Json(peak)
+      p["z"] = Json(if spur { 2.1 } else { peak })
     }
+  }
+  if spur {
+    // At the upper rim both contacts move to the perimeter. The
+    // region count stays four but the interior picks no longer exist.
+    let file = out + "/rim.sheet-pair.json"
+    @fs.write_text(file, pair.stringify())
+    run("sheet-divide", file, out + "/rim.json")
+    guard @json.parse(@fs.read_text(out + "/rim.json"))
+      is {
+        "repair_first": true,
+        "repair_second": true,
+        "division": {
+          "seams": [_, _, _],
+          "first": [_, _, _, _],
+          "second": Array(regions),
+          ..
+        },
+        ..
+      } &&
+      regions.length() == 4 else {
+      fail("Missing rim contact or stale island")
+    }
+    let mut total = 0.0
+    let mut count = 0
+    for p in regions {
+      if p
+        is {
+          "key": { "side": 2, "rim": [_, ..], .. },
+          "area_mm2": Number(value, ..),
+          ..
+        } {
+        total += value
+        count += 1
+      }
+    }
+    guard count == 3 && (total - spur_section(2.1, 4096)).abs() < 1.0e-7 else {
+      fail("Wrong rim area")
+    }
+    return
   }
   @fs.write_text(out + "/peak.sheet-pair.json", pair.stringify())
   run("sheet-divide", out + "/peak.sheet-pair.json", out + "/peak.json")

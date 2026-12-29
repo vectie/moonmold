@@ -666,10 +666,24 @@ to generate the sheet pairs. Replace `splay/0.sheet-pair.json`
 with `splay/2.sheet-pair.json` to widen the middle selection.
 The selected plane area grows from 1.370 to 4.248 mm².
 
-For a failure case, open [an extra branch](../../fixtures/kernel/spur-cut.drawings.json).
-Keep **Boundary only** and preview 2 mm. The applied plan remains
-available when this cut fails. Choose **Automatic** to see the
-sampled panel or move to 1.9 mm for a regular boundary cut.
+Open [an extra branch](../../fixtures/kernel/spur-cut.drawings.json).
+Preview 1.95 mm with **Boundary only** to see two holes. At
+2 mm the two material loops total 16.246 mm². At 2.1 mm there
+are three narrow regions against the straight upper edge, totalling
+1.704 mm². The smallest is easier to measure than to see on paper.
+
+Run [the return checks](FREEFORM_TO_DELIVERY.md#a-third-transverse-branch).
+Open `spur/0.sheet-pair.json` and replace it with
+`spur/2.sheet-pair.json`. B3 grows from 1.336 to 4.128 mm².
+Undo and replace the pair with `spur-levels/rim.sheet-pair.json`.
+Both sheets still have four regions but neither has an enclosed
+middle region. Select 2, 3 and 4 on each side. After the first
+click restores a selection the next clicks extend it. Undo seven
+times to return to the original pair.
+
+To check refusal, preview 1.948559670781893 mm. The applied
+plan remains available. Choose **Automatic** to see the sampled
+panel or move to 1.9 mm for a regular boundary cut.
 
 ### Inspect hidden lines
 
@@ -807,6 +821,8 @@ moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/bent" --bent
 moon run scripts/verify_ridge.mbtx "$run/package/bin" "$run/bent" "$run/bent-levels"
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/splay" --splay
 moon run scripts/verify_ridge.mbtx "$run/package/bin" "$run/splay" "$run/splay-levels" --splay
+moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/spur" --spur
+moon run scripts/verify_ridge.mbtx "$run/package/bin" "$run/spur" "$run/spur-levels" --spur
 "$run/package/bin/moonmold" serve 8080
 ```
 
@@ -849,6 +865,7 @@ The [ridge check](../../scripts/verify_ridge.mbtx) consumes all six
 verification cases from the matching run. It compares the section
 DXF across three parameterizations, then checks nine cut heights
 on the original and imported panels and tests both missing picks.
+For `--spur` the missing picks are checked at the upper rim.
 
 The package includes the three executables and their digests. The verifier
 checks the checkout, compiles both building fixtures, the Gordon crown,

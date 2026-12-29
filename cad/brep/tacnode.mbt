@@ -261,6 +261,7 @@ fn departure_side(row : Array[@nurbs.Pole], origin : Vec, axis : Vec) -> Int32 {
 ///|
 priv struct JunctionBend {
   curvature : Double
+  straight : Bool
   departure : () -> Int32
 }
 
@@ -280,6 +281,7 @@ fn junction_bend(
   guard h > EPS else { return None }
   let k = j.tangent.cross(j.acceleration).dot(n) / (h * h * h)
   Some({
+    straight: net.basis.degree == 1,
     curvature: if reverse {
       -k
     } else {
@@ -297,6 +299,9 @@ fn junction_bend(
 
 ///|
 fn Curve::section_bend(c : Curve, n : Vec, end : Bool) -> JunctionBend? {
+  if c is Line(_, _) {
+    return Some({ curvature: 0, straight: true, departure: () => 0, })
+  }
   guard c is Rational(net, a, b) else { return None }
   if end {
     junction_bend(net, n, b, a)
@@ -308,6 +313,13 @@ fn Curve::section_bend(c : Curve, n : Vec, end : Bool) -> JunctionBend? {
 ///|
 fn greater_bend(a : JunctionBend?, b : JunctionBend?) -> Bool raise {
   guard a is Some(x) && b is Some(y) else { fail("Missing regular tangent") }
+  // For a straight rim the side of the departing span determines
+  // the order even when rounding perturbs its vanishing curvature.
+  if x.straight || y.straight {
+    let sign = if x.straight { -(y.departure)() } else { (x.departure)() }
+    guard sign != 0 else { fail("Ambiguous straight contact") }
+    return sign > 0
+  }
   let delta = x.curvature - y.curvature
   if delta.abs() > 1.0e-9 * (1 + x.curvature.abs() + y.curvature.abs()) {
     return delta > 0

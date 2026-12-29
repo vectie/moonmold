@@ -359,17 +359,92 @@ fn nearby_area(
 }
 
 ///|
+// For the returning cubic use physical X>=0 and reflect Y when
+// the skew changes sign. The transverse minimum is at h. The
+// roots on either side coalesce at b, so use squared distance
+// from b when integrating. Classify by sign and rim incidence.
+fn returning_regions(
+  a : Double,
+  skew : Double,
+  n : Int32,
+) -> Array[(Double, Double)] {
+  let s = skew.abs()
+  let h = 1.0 / (3 * s)
+  let b = (a * a + (h / 3.0.sqrt()).sqrt()).sqrt()
+  let flat = Array::make(4, 0.0)
+  let roof = Array::make(4, 0.0)
+  let dt = 1.0 / n.to_double()
+  fn weight(i : Int32) {
+    if i == 0 || i == n {
+      1.0
+    } else if i % 2 == 0 {
+      2.0
+    } else {
+      4.0
+    }
+  }
+  for (start, stop) in [(0.0, a), (a, b), (b, 1.0)] {
+    for i in 0..<=n {
+      let t = 1.0 - i.to_double() * dt
+      let x = stop - (stop - start) * t * t
+      let d = x * x - a * a
+      let dx = 4.0 * x * d * d * d / 5
+      let q = d * d * d * d
+      let scale = 80.0 * (stop - start) * t * weight(i) * dt / 3
+      fn root(l : Double, r : Double, increasing : Bool) {
+        let mut lo = l
+        let mut hi = r
+        for _ in 0..<56 {
+          let y = (lo + hi) / 2
+          if (q - y * y * (1 - 2 * s * y) < 0) == increasing {
+            lo = y
+          } else {
+            hi = y
+          }
+        }
+        (lo + hi) / 2
+      }
+      fn add(k : Int32, lo : Double, hi : Double) {
+        let mut sum = 0.0
+        for j in 0..<=n {
+          let y = lo + (hi - lo) * j.to_double() * dt
+          let dy = y * (3 * s * y - 1) / 4
+          sum += weight(j) * (1.0 + dx * dx + dy * dy).sqrt()
+        }
+        let measure = scale * (hi - lo)
+        flat[k] += measure
+        roof[k] += measure * sum * dt / 3
+      }
+      let bottom = root(-1, 0, true)
+      add(0, -1, bottom)
+      if start == b {
+        add(1, bottom, 1)
+      } else {
+        let lower = root(0, h, false)
+        let upper = root(h, 1, true)
+        add(if start == 0 { 2 } else { 1 }, bottom, lower)
+        add(3, lower, upper)
+        add(1, upper, 1)
+      }
+    }
+  }
+  flat.mapi((i, f) => (f, roof[i]))
+}
+
+///|
 // Keep the saved rim picks unchanged while moving the control net.
 // Reopen both returned sheet recipes and compare to a solid cut.
 async fn main {
   let splay = @env.args() is [_, _, _, "--splay"]
   let bent = splay || @env.args() is [_, _, _, "--bent"]
-  let multiple = bent || @env.args() is [_, _, _, "--double"]
+  let spur = @env.args() is [_, _, _, "--spur"]
+  let multiple = spur || bent || @env.args() is [_, _, _, "--double"]
   let (bin, dir, name) = match @env.args() {
     [_, bin, dir] => (bin, dir, "flare")
     [_, bin, dir, "--quadratic"] => (bin, dir, "quartic")
     [_, bin, dir, "--returning"] => (bin, dir, "third")
-    [_, bin, dir, "--splay"]
+    [_, bin, dir, "--spur"]
+    | [_, bin, dir, "--splay"]
     | [_, bin, dir, "--bent"]
     | [_, bin, dir, "--double"]
     | [_, bin, dir, "--eighth"] => (bin, dir, "double")
@@ -378,7 +453,7 @@ async fn main {
     [_, bin, dir, "--coupled"] => (bin, dir, "coupled")
     _ =>
       fail(
-        "Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY [--quadratic|--coupled|--returning|--touch|--osculating|--eighth|--double|--bent|--splay]",
+        "Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY [--quadratic|--coupled|--returning|--touch|--osculating|--eighth|--double|--bent|--splay|--spur]",
       )
   }
   guard !@fs.exists(dir) else { fail("Expected a new directory") }
@@ -415,7 +490,15 @@ async fn main {
   let plan = @json.parse(
     @fs.read_text(
       "fixtures/kernel/" +
-      (if splay { "splay" } else if bent { "bent" } else { name }) +
+      (if spur {
+        "spur"
+      } else if splay {
+        "splay"
+      } else if bent {
+        "bent"
+      } else {
+        name
+      }) +
       "-cut.drawings.json",
     ),
   )
@@ -458,7 +541,21 @@ async fn main {
     } else {
     fail("Expected flared surfaces")
   }
-  let cases = if multiple {
+  let cases = if spur {
+    guard pair is Object(fields) else { fail("Expected saved keys") }
+    for key in ["keep_first", "keep_second"] {
+      guard fields[key] is [Object(pick)] else { fail("Missing middle region") }
+      pick["count"] = 4
+    }
+    [
+      (0.5, 1.0, 0.6),
+      (0.375, 1, 0.625),
+      (0.625, 1, 0.6),
+      (0.5, 1, -0.625),
+      (0.5, 1.25, 0.6),
+      (0.5, 0.8, 0.6),
+    ]
+  } else if multiple {
     [
       (0.5, 1.0, 0.125),
       (0.375, 1, -0.125),
@@ -722,7 +819,15 @@ async fn main {
     @fs.write_text(base + ".drawings.json", plan.stringify())
     run("sheet-divide", base + ".sheet-pair.json", base + ".json")
     run("drawings", base + ".drawings.json", base)
-    let lobe_count = if multiple { 3 } else if touch { 2 } else { 1 }
+    let lobe_count = if spur {
+      2
+    } else if multiple {
+      3
+    } else if touch {
+      2
+    } else {
+      1
+    }
     guard @json.parse(@fs.read_text(base + ".json"))
       is {
         "division": {
@@ -737,7 +842,8 @@ async fn main {
         "second": { "recipes": [plane], "area_mm2": Number(plane_area, ..), .. },
         ..
       } &&
-      seams.length() == (if touch { 2 * lobe_count } else { 1 }) &&
+      seams.length() ==
+      (if spur { 5 } else if touch { 2 * lobe_count } else { 1 }) &&
       seams.all(s => s is { "edge": ["Rational", ..], .. }) &&
       first.length() == (if touch { lobe_count + 2 } else { 2 }) &&
       second.length() == first.length() &&
@@ -768,7 +874,7 @@ async fn main {
           src == name + "/top"
         })
         .length() ==
-        (if touch { 2 } else { 1 })
+        (if spur && edges.length() == 6 { 3 } else if touch { 2 } else { 1 })
       }) else {
       fail("Lost a seam or selection at " + base)
     }
@@ -835,10 +941,22 @@ async fn main {
         integral(g, r, n, quadratic, skew)
       }
     }
-    let (flat, roof) = areas(512)
-    let (a, b) = areas(256)
-    let change = (a - flat).abs().max((b - roof).abs())
-    let (other, other_roof) = if touch {
+    let pieces = if spur { returning_regions(g, skew, 512) } else { [] }
+    let (flat, roof) = if spur { pieces[2] } else { areas(512) }
+    let mut change = 0.0
+    if spur {
+      for i, p in returning_regions(g, skew, 256) {
+        change = change
+          .max((pieces[i].0 - p.0).abs())
+          .max((pieces[i].1 - p.1).abs())
+      }
+    } else {
+      let (a, b) = areas(256)
+      change = (a - flat).abs().max((b - roof).abs())
+    }
+    let (other, other_roof) = if spur {
+      pieces[1]
+    } else if touch {
       integral(
         g,
         if degree > 0 {
@@ -859,7 +977,45 @@ async fn main {
       (0.0, 0.0)
     }
     let mut error = (flat + other - area).abs()
-    if multiple {
+    if spur {
+      for (regions, on_roof) in [(first, true), (second, false)] {
+        let seen = Array::make(4, false)
+        for p in regions {
+          guard p
+            is {
+              "key": { "side": Number(side, ..), "rim": Array(rim), .. },
+              "area_mm2": Number(actual, ..),
+              ..
+            } else {
+            fail("Invalid branch region")
+          }
+          let index = if rim.is_empty() {
+            if side == 2 {
+              2
+            } else {
+              3
+            }
+          } else if side == 2 {
+            1
+          } else {
+            0
+          }
+          seen[index] = true
+          let expected = if on_roof { pieces[index].1 } else { pieces[index].0 }
+          error = error.max((actual - expected).abs())
+        }
+        guard seen.all(x => x) else { fail("Lost a branch region at " + base) }
+      }
+      for ring in loops {
+        guard ring
+          is { "edges": Array(edges), "signed_area_mm2": Number(value, ..), .. } else {
+          fail("Invalid loop")
+        }
+        error = error.max(
+          (value - (if edges.length() == 2 { flat } else { other })).abs(),
+        )
+      }
+    } else if multiple {
       // A correct total could still hide a lost or swapped island.
       for
         (regions, middle, outside) in [

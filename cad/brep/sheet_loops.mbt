@@ -454,6 +454,41 @@ fn separate_returns(a : Curve, b : Curve) -> Bool raise {
 // A whole Bezier span lying on the tangent is not a departure.
 // Require each span to have an interior strictly in its half-plane.
 fn separate_arms(p : @nurbs.Curve, q : @nurbs.Curve) -> Bool {
+  // A section can touch a straight rim to higher order. Strict
+  // interior controls on each span exclude a second intersection
+  // even when the first few poles coincide with the rim.
+  fn off_wall(line : @nurbs.Curve, arm : @nurbs.Curve) {
+    guard line.poles is [a, b] && arm.basis.degree >= 3 else { return false }
+    let axis = if a.point.y == b.point.y {
+      v(0, 1, 0)
+    } else if a.point.x == b.point.x {
+      v(1, 0, 0)
+    } else {
+      return false
+    }
+    let origin = a.point.dot(axis)
+    guard origin == 0 || origin == 1 else { return false }
+    let sign = if origin == 0 { 1.0 } else { -1.0 }
+    fn distance(p : @nurbs.Pole) {
+      sign * (p.point.dot(axis) - origin)
+    }
+    for p in [arm.poles[0], arm.poles[arm.poles.length() - 1]] {
+      if distance(p) == 0 && !near(p.point, a.point) && !near(p.point, b.point) {
+        return false
+      }
+    }
+    for (t, _, row) in arm.spans(0, 1) {
+      if !row.all(p => distance(p) >= 0) ||
+        !row.any(p => distance(p) > 0) ||
+        (t > 0 && distance(row[0]) <= 0) {
+        return false
+      }
+    }
+    true
+  }
+  if off_wall(p, q) || off_wall(q, p) {
+    return true
+  }
   guard p.basis.degree >= 3 && q.basis.degree >= 3 else { return false }
   let tip = p.at(0)
   let last = q.at(1)

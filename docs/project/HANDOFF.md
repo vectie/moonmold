@@ -107,8 +107,33 @@
   tangents alone can leave the separator outside the arms. At a
   half-spacing of 0.375, Newton steps oscillated near 10⁻¹⁴ at
   u = 0.6875. Keep the best proposal and require the same residual
-  and lift checks. The [extra branch](../../fixtures/kernel/spur-cut.drawings.json)
-  still exercises refusal and recovery.
+  and lift checks.
+
+- On the [returning branch](FREEFORM_TO_DELIVERY.md#a-third-transverse-branch)
+  the transverse proof works on a narrow band. The rest of the
+  chart contains two folds that join the arms back together. A
+  real contact can have two incoming and two outgoing paths.
+  Reserve one-to-one stitching for the artificial cuts. The two
+  rimless pieces have opposite signs and distinct keys.
+  A single contact can also have an entire closed return. Its
+  chord has length zero and the displacement to the far point
+  can be normal to the curve. Search the coordinate projections
+  and verify the full point when recovering its parameter.
+
+- At 2.1 mm the upper rim has two fourth-order contacts. Rounding
+  can give an interpolated end the wrong sign of curvature. When
+  the other edge is straight, inspect the departing control hull.
+  Constrain controls to the chart before testing the full span
+  residual. A tiny overshoot caused a fitted inverse and a false
+  self-intersection on the rim. Test missing picks even when the
+  number of regions is unchanged.
+
+- Keep the two [remaining failures](FREEFORM_TO_DELIVERY.md#isolated-quartic-contacts)
+  separate. The 1.948559670781893 mm cut still exercises automatic
+  sampling. At 2.001953125 mm open-sheet division fails the short
+  monotone span check in SheetLoop::check. The solid section at
+  that height preserves a single point. Do not infer that an
+  open-sheet trim succeeded from the solid result.
 
 - At weights 1.25 and 0.8 the separator also worked directly on
   a reparameterized bent panel. It changed 24 drawing files while

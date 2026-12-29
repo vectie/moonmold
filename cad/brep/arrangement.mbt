@@ -158,22 +158,35 @@ fn Curve::parameter(c : Curve, p : Vec) -> Double? {
       return None
     }
     Bezier(_, _, _, _) | Rational(_, _, _) => {
-      let d = c.at(1).sub(c.at(0)).unit()
-      let knots = c.extrema(d)
-      let k = d.dot(p)
-      for i in 1..<knots.length() {
-        let a = knots[i - 1]
-        let b = knots[i]
-        if near(c.at(a), p) {
-          return Some(a)
-        }
-        if near(c.at(b), p) {
-          return Some(b)
-        }
-        if (c.at(a).dot(d) - k) * (c.at(b).dot(d) - k) < 0 {
-          let t = c.root(a, b, d, k)
-          if near(c.at(t), p) {
-            return Some(t)
+      let a = c.at(0)
+      if near(a, p) {
+        return Some(0)
+      }
+      // A closed return has no chord. Try each axis so that a
+      // stationary projection does not hide a regular point.
+      let b = c.at(1)
+      let directions = if near(a, b) {
+        [v(1, 0, 0), v(0, 1, 0), v(0, 0, 1)]
+      } else {
+        [b.sub(a).unit()]
+      }
+      for d in directions {
+        let knots = c.extrema(d)
+        let k = d.dot(p)
+        for i in 1..<knots.length() {
+          let a = knots[i - 1]
+          let b = knots[i]
+          if near(c.at(a), p) {
+            return Some(a)
+          }
+          if near(c.at(b), p) {
+            return Some(b)
+          }
+          if (c.at(a).dot(d) - k) * (c.at(b).dot(d) - k) < 0 {
+            let t = c.root(a, b, d, k)
+            if near(c.at(t), p) {
+              return Some(t)
+            }
           }
         }
       }

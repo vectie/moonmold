@@ -645,7 +645,28 @@ test "a strict shared plane preserves analytic area, holes and empty parts" {
     fail("Missing touching branches")
   }
   plan["scene"] = scene
-  plan["section_offset_mm"] = 2
+  for (height, count) in [(2.0, 2), (2.1, 3)] {
+    plan["section_offset_mm"] = Json(height)
+    guard drawing_review(Json::object(plan)).report
+      is Some(
+        {
+          "sections": { "sampled_parts": 0, .. },
+          "parts": [
+            {
+              "section": { "method": "boundary", "loops": Array(rings), .. },
+              ..
+            },
+            _,
+          ],
+          ..
+        },
+      ) else {
+      fail("Lost returning section")
+    }
+    assert_eq(rings.length(), count)
+  }
+  // At the transverse minimum there are two isolated quartic contacts.
+  plan["section_offset_mm"] = Json(2.0 - 1.0 / (54 * 0.6 * 0.6))
   assert_true(rejected())
   plan["section_method"] = "auto"
   assert_true(

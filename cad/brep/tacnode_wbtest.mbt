@@ -110,7 +110,11 @@ test "two tangent lobes stay separate on a tilted, refined chart" {
 
 ///|
 test "equal curvature has no second order arm ordering" {
-  let bend = Some(JunctionBend::{ curvature: 0.125, departure: () => 1, })
+  let bend = Some(JunctionBend::{
+    straight: false,
+    curvature: 0.125,
+    departure: () => 1,
+  })
   let refused = try {
     ignore(greater_bend(bend, bend))
     false

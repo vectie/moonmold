@@ -131,8 +131,11 @@ fn CuspWindow::regular(
         let y = edge.y - (row[j].x - edge.x) * dx / dy
         row[j] = v(row[j].x, y, 0)
       }
-      guard row.all(p => p.y >= -1.0e-12 && p.y <= 1.000000000001) else {
-        return None
+      // At a higher-order rim contact interpolation can move a
+      // control point outside the chart. Constrain the hull before
+      // bounding the complete residual, including both end jets.
+      for k, p in row {
+        row[k] = v(p.x, p.y.clamp(min=0, max=1), 0)
       }
       let y = power(row.map(p => p.y))
       let residual = cols
@@ -154,12 +157,14 @@ fn CuspWindow::regular(
 fn stitch_cusp(
   paths : Array[@nurbs.Curve],
   s : @nurbs.Surface,
+  contacts : Array[Vec],
 ) -> Array[@nurbs.Curve] raise {
   let out = []
   let n = paths.length()
   let next = Array::make(n, -1)
   let prior = Array::make(n, -1)
-  fn rim(p : Vec) {
+  fn terminal(p : Vec) {
+    contacts.any(t => t.sub(p).length() < 1.0e-10) ||
     p.x.abs() < 1.0e-10 ||
     p.y.abs() < 1.0e-10 ||
     (p.x - 1).abs() < 1.0e-10 ||
@@ -167,6 +172,9 @@ fn stitch_cusp(
   }
   for i, a in paths {
     let end = a.at(1).point
+    if contacts.any(t => t.sub(end).length() < 1.0e-10) {
+      continue
+    }
     for j, b in paths {
       if end.sub(b.at(0).point).length() < 1.0e-10 {
         guard i != j && next[i] < 0 && prior[j] < 0 else {
@@ -182,7 +190,7 @@ fn stitch_cusp(
     if prior[seed] >= 0 {
       continue
     }
-    guard rim(paths[seed].at(0).point) else { fail("Open cusp chain") }
+    guard terminal(paths[seed].at(0).point) else { fail("Open cusp chain") }
     let poles : Array[@nurbs.Pole] = []
     let knots = [0.0]
     let mut i = seed
@@ -199,7 +207,7 @@ fn stitch_cusp(
       used[i] = true
       i = next[i]
     }
-    guard rim(poles[poles.length() - 1].point) else {
+    guard terminal(poles[poles.length() - 1].point) else {
       fail("Incomplete cusp chain")
     }
     let count = (knots.length() / 5).to_double()
@@ -215,23 +223,66 @@ fn stitch_cusp(
 }
 
 ///|
-fn coupled_paths(
+// Trace every remaining knot rectangle. Only artificial cuts can
+// be joined. Keep all incident half-edges at a certified contact.
+fn complete_branches(
+  paths : Array[@nurbs.Curve],
   s : @nurbs.Surface,
-  separate~ : Bool = true,
-) -> (Array[@nurbs.Curve], Bool)? raise {
-  guard s.v.degree >= 2 && s.u.degree >= 2 && gap_polynomial(s) is Some(g) else {
-    return None
+  contacts : Array[Vec],
+  covered? : CuspWindow,
+) -> Array[@nurbs.Curve] raise {
+  let us = s.u.breaks()
+  let vs = s.v.breaks()
+  if covered is Some(centre) {
+    us.append([centre.a, centre.b])
+    vs.append([centre.c, centre.d])
+    us.sort()
+    vs.sort()
   }
+  for i in 1..<us.length() {
+    for j in 1..<vs.length() {
+      let box = CuspWindow::{ a: us[i - 1], b: us[i], c: vs[j - 1], d: vs[j], }
+      if box.a == box.b ||
+        box.c == box.d ||
+        (
+          covered is Some(centre) &&
+          box.a >= centre.a &&
+          box.b <= centre.b &&
+          box.c >= centre.c &&
+          box.d <= centre.d
+        ) {
+        continue
+      }
+      let part = s.trim(box.a, box.b, box.c, box.d)
+      let net = Net::Net(
+        part.net.map(row => {
+          row.map(p => p.point.z * (p.weight / s.net[0][0].weight))
+        }),
+      )
+      box.regular(net, paths, 10)
+    }
+  }
+  stitch_cusp(paths, s, contacts)
+}
+
+///|
+fn GapPolynomial::touch_charts(
+  g : GapPolynomial,
+  s : @nurbs.Surface,
+  separate : Bool,
+  tips : Array[Vec],
+) -> Array[CoupledCusp]? {
   // A quintic must keep one pole free beyond the contact jet
   // to interpolate the far endpoint of the span.
-  let tips : Array[Vec] = []
   for k in 2..<=4 {
     guard 2 * k <= s.u.degree + s.v.degree else { break }
     for seed in [0.5, 0.2, 0.8] {
       guard g.touch_tip(v(seed, 0.5, 0), k) is Some(tip) else { continue }
-      if separate && k == 2 && s.u.degree + s.v.degree >= 8 {
+      if separate {
         let p = s.at(tip.x, tip.y)
-        if p.point.z.abs() < 1.0e-11 && p.du.z.abs() < 1.0e-10 {
+        if p.point.z.abs() < 1.0e-11 &&
+          p.du.z.abs() + p.dv.z.abs() < 1.0e-10 &&
+          !tips.any(t => (t.x - tip.x).abs() + (t.y - tip.y).abs() < 1.0e-10) {
           tips.push(tip)
         }
       }
@@ -239,24 +290,66 @@ fn coupled_paths(
       // during translation. Test the unshifted ridge first.
       if s.u.degree + s.v.degree >= 8 &&
         g.contacts(Poly([tip.y - tip.z * tip.x, tip.z])) is Some(charts) {
-        return Some((touch_paths(charts, s), true))
+        return Some(charts)
       }
       if g.recognise(tip, contact=k) is Some(c) {
-        return Some((touch_paths([c], s), true))
+        return Some([c])
       }
     }
   }
   if g.curved_contacts() is Some(charts) {
-    return Some((touch_paths(charts, s), true))
+    return Some(charts)
   }
   for i, a in tips {
     for j in 0..<i {
       if g.separator(a, tips[j]) is Some(charts) {
-        return Some((touch_paths(charts, s), true))
+        return Some(charts)
       }
     }
   }
+  None
+}
+
+///|
+fn coupled_paths(
+  s : @nurbs.Surface,
+  separate~ : Bool = true,
+) -> (Array[@nurbs.Curve], Bool)? raise {
+  guard s.v.degree >= 2 && s.u.degree >= 2 && gap_polynomial(s) is Some(g) else {
+    return None
+  }
+  let tips = []
+  if g.touch_charts(s, separate, tips) is Some(charts) {
+    return Some((touch_paths(charts, s), true))
+  }
   guard s.v.degree >= 3 else { return None }
+  // A third transverse branch may turn back into one of the
+  // contact arms. Restrict the two-arm proof to a narrower band.
+  let tried : Array[Double] = []
+  for tip in tips {
+    if tried.any(y => (y - tip.y).abs() < 1.0e-10) {
+      continue
+    }
+    tried.push(tip.y)
+    for radius in [0.16, 0.08, 0.04, 0.02] {
+      let band = CuspWindow::{
+        a: 0,
+        b: 1,
+        c: (tip.y - radius).max(0),
+        d: (tip.y + radius).min(1),
+      }
+      let tile = s.trim(0, 1, band.c, band.d)
+      guard gap_polynomial(tile) is Some(inner) &&
+        inner.touch_charts(tile, true, []) is Some(charts) else {
+        continue
+      }
+      let paths = touch_paths(charts, tile).map(p => band.place(p, false, true))
+      let stops = charts.map(t => {
+        v(t.tip.x, band.c + (band.d - band.c) * t.tip.y, 0)
+      })
+      return Some((complete_branches(paths, s, stops, covered=band), true))
+    }
+  }
   for seed in [0.5, 0.2, 0.8] {
     guard g.candidate(v(seed, 0.5, 0)) is Some(tip) else { continue }
     if g.recognise(tip) is Some(c) {
@@ -284,38 +377,42 @@ fn coupled_paths(
           centre.place(uv, false, cusp.positive == (cusp.direction > 0)),
         )
       }
-      let us = s.u.breaks() + [centre.a, centre.b]
-      let vs = s.v.breaks() + [centre.c, centre.d]
-      us.sort()
-      vs.sort()
-      for i in 1..<us.length() {
-        for j in 1..<vs.length() {
-          let box = CuspWindow::{
-            a: us[i - 1],
-            b: us[i],
-            c: vs[j - 1],
-            d: vs[j],
-          }
-          if box.a == box.b ||
-            box.c == box.d ||
-            (
-              box.a >= centre.a &&
-              box.b <= centre.b &&
-              box.c >= centre.c &&
-              box.d <= centre.d
-            ) {
-            continue
-          }
-          let part = s.trim(box.a, box.b, box.c, box.d)
-          let net = Net::Net(
-            part.net.map(row => {
-              row.map(p => p.point.z * (p.weight / s.net[0][0].weight))
-            }),
-          )
-          box.regular(net, paths, 10)
+      return Some((complete_branches(paths, s, [], covered=centre), true))
+    }
+  }
+  // A high-order zero on a straight rim need not be a singular
+  // point of the surface gap. At a regular transverse derivative,
+  // split the graph at the wall and preserve the rim vertex.
+  if separate && s.u.degree >= 3 {
+    let stops = []
+    for side in [0.0, 1.0] {
+      let wall = if side == 0 {
+        g.cols[0]
+      } else {
+        g.cols.fold(init=Poly([0.0]), (x, y) => x.plus(y))
+      }
+      for x in wall.roots() {
+        guard x > 0 &&
+          x < 1 &&
+          wall.diff().value(x).abs() < 1.0e-10 &&
+          wall.diff().diff().value(x).abs() < 1.0e-9 else {
+          continue
+        }
+        let point = s.at(x, side)
+        if point.point.z.abs() < 1.0e-12 && point.dv.z.abs() > EPS {
+          stops.push(v(x, side, 0))
         }
       }
-      return Some((stitch_cusp(paths, s), true))
+    }
+    if !stops.is_empty() {
+      let pieces = complete_branches([], s, stops)
+      for p in stops {
+        guard pieces.any(c => c.at(0).point.sub(p).length() < 1.0e-10) &&
+          pieces.any(c => c.at(1).point.sub(p).length() < 1.0e-10) else {
+          return None
+        }
+      }
+      return Some((pieces, true))
     }
   }
   None
