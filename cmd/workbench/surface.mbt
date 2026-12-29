@@ -119,7 +119,7 @@ fn editors(shape : Json) -> Array[Editor] raise {
       | ["Coupled", _, _, _]
       | ["SpatialSweep", ..]
       | ["Stations", _, _]
-      | ["Passages", _, _] => {
+      | ["Passages" | "IndependentPassages", _, _] => {
         let (base, marks, lens) : (Json, Array[Double], (Json) -> Json) = match
           node {
           ["Stations", times, child] =>
@@ -128,7 +128,7 @@ fn editors(shape : Json) -> Array[Editor] raise {
         }
         guard base is Array(parts) else { fail("Check the reference sections") }
         let (outer, children, edit_outer) = match base {
-          ["Passages", outer, Array(children)] =>
+          ["Passages" | "IndependentPassages", outer, Array(children)] =>
             (outer, children, wrapped(lens, parts, 1))
           _ => (base, [], lens)
         }
@@ -143,12 +143,28 @@ fn editors(shape : Json) -> Array[Editor] raise {
         // Keep the accepted world-space fit for display. Editing a sweep
         // uses the corresponding local profile before path transport.
         let rings = if shell.sweep is Some(_) {
-          shell.source().section_rings(holes.map(h => h.1.source()))
+          shell
+          .source()
+          .section_rings(
+            holes.map(h => h.1.source()),
+            shared=base is ["Passages", _, _],
+          )
         } else {
           []
         }
-        let sampled = shell.sampled(marks)
-        let openings = holes.map(h => (h.0, h.1.sampled(marks)))
+        // Line up the editor rows without adding interpolation
+        // conditions to any contour that does not own that station.
+        let times = shell.ts + marks
+        for (_, loop_) in holes {
+          for t in loop_.ts {
+            if !times.contains(t) {
+              times.push(t)
+            }
+          }
+        }
+        times.sort()
+        let sampled = shell.sampled(times)
+        let openings = holes.map(h => (h.0, h.1.sampled(times)))
         for i in 0..<=holes.length() {
           let loft = if holes.is_empty() {
             sampled

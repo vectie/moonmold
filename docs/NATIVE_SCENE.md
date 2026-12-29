@@ -314,30 +314,45 @@ replace its complete construction with
 `["Stations",[0.175,0.375,0.82],construction]`. Keep the original
 construction intact. It may be a through loft, spine, guided spine,
 spatial sweep, a sectioned or coupled version, or the complete
-`Passages` group. All loops share the list.
+`Passages` or `IndependentPassages` group. All loops share the list.
 
 Supply strictly increasing parameters inside (0, 1) distinct from
 all driver positions. Remove the wrapper for an empty list. Nesting
 is invalid. A reference carries no curve, solver seed or edge ID.
 Compilation validates the list and uses the underlying construction
 unchanged. The editor evaluates each reference on the current walls.
-Applying a profile, guide or section relation change replaces the
-wrapper with explicit driving rows across the group. See the
+The editor also shows parameters owned by other contours. Direct
+profile edits promote changed rows. Editing section rules or links
+holds explicit intermediate references on that contour as solver
+anchors. Rows used in constraints also become drivers. A promoted
+parameter leaves the shared list. Other contours
+can still display it from its owner's source. A guide can carry a
+knot between sections without adding any driving profile. See the
 [editing example](project/NATIVE_WORKBENCH.md#insert-a-reference-section).
 
 ## Through passages in v3
 
-Use `["Passages", outer, [[key, inner], ...]]` inside a named feature.
+Use `["IndependentPassages", outer, [[key, inner], ...]]` inside a
+named feature for independent station sets. The existing
+`["Passages", outer, [[key, inner], ...]]` keeps its common grid
+and requires identical station lists. The two forms have distinct
+compiler keys. Tables and assembly guide overrides preserve the
+input form. In the workbench, new passages and applied profile edits
+use the independent form. Saving or adding a reference alone
+preserves the input form. The first change of fitting method on an
+older sweep can shift a fitted wall, so compare both deliveries.
+Undo restores the old model and its shared fit.
+
 The [two-hole loft](../fixtures/kernel/twin-passages.scene.json) has
 a driven slot and a semicircular end. The [curved tube](../fixtures/kernel/bent-passage.scene.json)
 uses a single spatial sketch and a two-edge circular opening.
 
 - The outer source is a through loft, spine, guided spine or spatial
   sweep. Each inner source is a local `Freeform(Through)`. Either
-  can carry a `Sectioned` or `Coupled` wrapper. All sources use the
-  same station parameters. Solve each contour separately before
-  carrying every wall on one set of frames. A sweep stores the
-  path, axis, twist and fit tolerance only once.
+  can carry a `Sectioned` or `Coupled` wrapper. Each loop owns a
+  strictly increasing set of drivers from 0 to 1. Interior stations
+  may differ. Solve and fit the contours independently on a shared
+  path. A sweep stores the path, axis, twist and fit tolerance once.
 - Supply at least one inner contour. Keys are distinct scene IDs
   within this feature. Each loop has independent seam correspondence,
   weights and optional guides. Orient each counterclockwise along

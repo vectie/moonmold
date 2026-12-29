@@ -17,31 +17,74 @@ fn with_stations(base : Json, marks : Array[Double]) -> Json {
 }
 
 ///|
-fn Loft::sampled(s : Loft, marks : Array[Double]) -> Loft raise {
+fn Loft::sampled(s : Loft, times : Array[Double]) -> Loft raise {
+  let marks = times.filter(t => !s.ts.contains(t))
   if marks.is_empty() {
     return s
   }
   let sample = Loft::read(s.source().sample_sections(marks))
-  { ..s, authored: None, ts: sample.ts, rows: sample.rows, }
+  { ..s, ts: sample.ts, rows: sample.rows, }
 }
 
 ///|
 fn Editor::edited_sections(e : Editor, next : Loft) -> Json {
-  let materialized = next.assembled()
-  guard e.stations is Some(set) &&
-    !set.marks.is_empty() &&
-    e.grid is Sections(old) else {
-    return materialized
+  guard e.stations is Some(set) && e.grid is Sections(old) else {
+    return next.assembled()
   }
-  // Whole-path edits and changes to the passage list operate directly
-  // on drivers. Recompute the samples on that new source at the next read.
-  if next.ts == set.driver.ts {
-    return with_stations(materialized, set.marks)
+  // Route changes and adding or filling passages already use raw drivers.
+  if next.ts != old.ts ||
+    next.group.map(g => g.holes.length()) !=
+    old.group.map(g => g.holes.length()) {
+    return with_stations(next.assembled(), set.marks)
   }
-  if materialized == old.assembled() {
+  if next.assembled() == old.assembled() {
     return with_stations(set.base, set.marks)
   }
-  materialized
+  // When a solver moves existing drivers it must hold the explicit
+  // intermediate profiles fixed. Direct edits only promote changed rows.
+  // A neighbouring contour may display this parameter without owning it.
+  let promoted = []
+  fn keep(change : Loft, before : Loft, driver : Loft) -> Loft {
+    let ts = []
+    let rows = []
+    let solving = change.bindings != before.bindings ||
+      change.links != before.links
+    for i, t in change.ts {
+      if driver.ts.contains(t) ||
+        (solving && set.marks.contains(t)) ||
+        change.rows[i] != before.rows[i] ||
+        change.bindings.any(p => p.station == t) ||
+        change.links.any(link => link.first == t || link.second == t) {
+        ts.push(t)
+        rows.push(change.rows[i])
+        if set.marks.contains(t) {
+          promoted.push(t)
+        }
+      }
+    }
+    { ..change, ts, rows, }
+  }
+  let selected = keep(next, old, set.driver)
+  let edited = if next.group is Some(group) &&
+    old.group is Some(previous) &&
+    set.driver.group is Some(raw) &&
+    group.active == 0 {
+    // "Include passages" is the only operation that moves sibling rows.
+    let holes = group.holes.mapi((i, h) => {
+      if h.1.authored is Some(_) {
+        h
+      } else {
+        (h.0, keep(h.1, previous.holes[i].1, raw.holes[i].1))
+      }
+    })
+    { ..selected, group: Some({ ..group, holes, }), }
+  } else {
+    selected
+  }
+  with_stations(
+    edited.assembled(),
+    set.marks.filter(t => !promoted.contains(t)),
+  )
 }
 
 ///|

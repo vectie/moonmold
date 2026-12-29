@@ -59,8 +59,9 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    On the [offset passage](fixtures/kernel/offset-passage.scene.json),
    [insert a reference section](docs/project/NATIVE_WORKBENCH.md#insert-a-reference-section)
    at 0.375. Saving the scene retains the section and exporting STEP
-   preserves every byte. Changing a profile makes all references
-   drive the shape.
+   preserves every byte. Reshape the bore at this location to add
+   a driver to the bore alone. The outer walls keep their original
+   control nets.
 
 5. Choose **Intersect sheets → Open example** to move either of two
    open surfaces, select regions on either side and save the pair.

@@ -63,14 +63,18 @@ fn Form::link_guides(
         }
         Feature(id, Stations(samples, moved))
       }
-      Feature(id, Passages(outer, holes)) if outer.through_guides() is Some(_) => {
+      Feature(id, Passages(outer, holes))
+      | Feature(id, IndependentPassages(outer, holes)) if outer.through_guides()
+        is Some(_) => {
         let moved = drive(id, outer, frame)
+        let inner = holes.map(h => (h.0, drive(id + ":" + h.0, h.1, frame)))
         Feature(
           id,
-          Passages(
-            moved,
-            holes.map(h => (h.0, drive(id + ":" + h.0, h.1, frame))),
-          ),
+          if f is Feature(_, Passages(_, _)) {
+            Passages(moved, inner)
+          } else {
+            IndependentPassages(moved, inner)
+          },
         )
       }
       Feature(id, child) =>

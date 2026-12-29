@@ -51,7 +51,35 @@ test "sample twisted passage walls without a second fit, reopen, remove, and edi
   revision(d, "action=useprofile")
   assert_eq(d.model.source, saved)
   revision(d, "action=contour&cx=0&cy=0&sx=90&sy=90&angle=0")
-  assert_false(d.model.source.stringify().contains("Stations"))
+  // The untouched mark and every outer driver survive an inner edit.
+  let parts = d.model.parts[0].surfaces
+  guard parts[0].stations is Some(outer) && parts[1].stations is Some(hole) else {
+    fail("Missing profiles")
+  }
+  assert_eq(outer.driver.ts, [0.0, 0.5, 1])
+  assert_eq(hole.driver.ts, [0.0, 0.175, 0.5, 1])
+  assert_eq(hole.marks, [0.375])
+  assert_true(parts[0].walls == first.surfaces[0].walls)
+  assert_true(parts[1].walls != first.surfaces[1].walls)
+  assert_true(parts[1].walls.all(s => s.v.degree == 6))
+  let cold = Desk::open(d.model.source)
+  assert_true(cold.model.parts[0].surfaces[0].walls == first.surfaces[0].walls)
+  revision(cold, "action=locate&u=2&v=1")
+  assert_true(
+    cold.page(None).contains("由其他轮廓定位") ||
+    cold.page(None).contains("Driven by another contour"),
+  )
+  revision(cold, "action=locate&u=3&v=1")
+  revision(cold, "action=unmark")
+  assert_true(cold.model.revision.step == d.model.revision.step)
+  revision(cold, "action=undo")
+  revision(cold, "action=branch&branch=1")
+  revision(cold, "action=locate&u=3&v=1")
+  revision(cold, "action=contour&cx=0&cy=0&sx=95&sy=95&angle=0")
+  let final_walls = cold.model.parts[0].surfaces
+  assert_true(final_walls[0].walls == first.surfaces[0].walls)
+  assert_true(final_walls[1].walls.all(s => s.v.degree == 6))
+  assert_false(cold.model.source.stringify().contains("Stations"))
   assert_false(d.model.revision.part(0).2)
   assert_true(
     d.model.revision.step == @scene.step_text(d.model.source.stringify()),
@@ -136,4 +164,46 @@ test "reference station preserves a sleeve and downstream cap references" {
   revision(d, "action=locate&u=\{index+1}&v=1")
   revision(d, "action=unmark")
   assert_eq(d.model.source, original)
+}
+
+///|
+test "independent bore drivers, whole-section motion and removing a passage preserve the other loops" {
+  let d = hollow_blank("newloft")
+  revision(d, "action=branch&branch=0")
+  revision(d, "action=drawpassage")
+  lines(d, [(12, 4), (16, 4), (16, 8), (12, 8)])
+  revision(d, "action=useprofile")
+  revision(d, "action=station&station=0.75")
+  revision(d, "action=station&station=0.25")
+  let start = section_set(d)
+  guard start.group is Some(old) else { fail("Missing loops") }
+  revision(d, "action=branch&branch=1")
+  revision(d, "action=locate&u=2&v=1")
+  revision(d, "action=contour&cx=6&cy=6&cz=3&sx=100&sy=100&angle=0")
+  fn drivers(d : Desk, index : Int32) -> Array[Double] raise {
+    guard d.model.parts[d.selected].surfaces[index].stations is Some(owned) else {
+      fail("Missing stations")
+    }
+    owned.driver.ts
+  }
+  assert_eq(drivers(d, 0), [0.0, 1])
+  assert_eq(drivers(d, 1), [0.0, 0.25, 1])
+  assert_eq(drivers(d, 2), [0.0, 1])
+  guard section_set(d).group is Some(g) else { fail("Missing loops") }
+  assert_true(
+    g.shell.authored == old.shell.authored &&
+    g.holes[1].1.authored == old.holes[1].1.authored,
+  )
+  let cold = Desk::open(d.model.source)
+  revision(cold, "action=locate&u=3&v=1")
+  revision(
+    cold, "action=contour&cx=11&cy=8&cz=9&sx=100&sy=100&angle=0&together=yes",
+  )
+  assert_eq(drivers(cold, 0), [0.0, 0.75, 1])
+  assert_eq(drivers(cold, 1), [0.0, 0.25, 0.75, 1])
+  assert_eq(drivers(cold, 2), [0.0, 0.75, 1])
+  revision(cold, "action=branch&branch=1")
+  revision(cold, "action=fillpassage")
+  assert_eq(section_set(cold).ts, [0.0, 0.75, 1])
+  round_trip_volume(cold, 3648)
 }

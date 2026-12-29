@@ -5,7 +5,7 @@
 priv enum Instruction {
   Sew(Array[@brep.InputFace])
   Roof(@nurbs.Surface)
-  Construct(@brep.Construction, Array[(String, @brep.Construction)])
+  Construct(@brep.Construction, Array[(String, @brep.Construction)], Bool)
   Skins(Array[(@nurbs.Surface, @nurbs.Surface)])
   Thickness(@nurbs.Surface, Double)
   Producer(String, Int32)
@@ -171,6 +171,7 @@ fn Program::lower(
       // and analytical cache key for the original solid and its consumers.
       guard child
         is (Passages(_, _)
+        | IndependentPassages(_, _)
         | Sectioned(_, _)
         | Coupled(_, _, _)
         | Freeform(_)
@@ -178,25 +179,31 @@ fn Program::lower(
         fail("Select a loft or sweep for reference sections")
       }
       let id = p.lower(child, site, depth + 1)
-      guard p.ops[id] is Construct(input, _) else {
+      guard p.ops[id] is Construct(input, holes, _) else {
         fail("Select a loft or sweep")
       }
       input.check_samples(samples)
+      for (_, hole) in holes {
+        hole.check_samples(samples)
+      }
       id
     }
-    Passages(outer, holes) => {
+    Passages(outer, holes) | IndependentPassages(outer, holes) => {
       let inner = holes.map(h => {
         guard valid_id(h.0) else { fail("Invalid passage name") }
         (h.0, h.1.section_source(site + "/passage/" + h.0))
       })
       guard !inner.is_empty() else { fail("Supply an inner profile") }
-      p.emit(Construct(outer.section_source(site), inner), site)
+      p.emit(
+        Construct(outer.section_source(site), inner, form is Passages(_, _)),
+        site,
+      )
     }
     Sectioned(_, _)
     | Coupled(_, _, _)
     | Freeform(_)
     | SpatialSweep(_, _, _, _, _, _) =>
-      p.emit(Construct(form.section_source(site), []), site)
+      p.emit(Construct(form.section_source(site), [], false), site)
     Sheets(pairs) => p.emit(Skins(pairs), site)
     Thicken(s, h) => p.emit(Thickness(s, h), site)
     Finish(key, target, op, child) => {

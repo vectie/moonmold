@@ -1,5 +1,5 @@
 ///|
-// Keep a single sweep and station list. Only the active editing view
+// Keep one sweep and a common list of visible locations. Only the active editing view
 // borrows the outer path. Inner sources are local Through contours.
 priv struct WireGroup {
   shell : Loft
@@ -42,7 +42,7 @@ fn Loft::assembled(s : Loft) -> Json {
     }
     (h.0, node)
   })
-  ["Passages", outer, Json(holes)]
+  ["IndependentPassages", outer, Json(holes)]
 }
 
 ///|

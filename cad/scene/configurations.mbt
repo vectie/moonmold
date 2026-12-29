@@ -52,15 +52,19 @@ fn Form::configured(
     if original is Stations(samples, child) {
       return Stations(samples, apply(id, child, world))
     }
-    if original is Passages(outer, holes) {
-      guard !(outer is Passages(_, _)) && !holes.any(h => h.1 is Passages(_, _)) else {
+    if original is (Passages(outer, holes) | IndependentPassages(outer, holes)) {
+      guard !(outer is (Passages(_, _) | IndependentPassages(_, _))) &&
+        !holes.any(h => h.1 is (Passages(_, _) | IndependentPassages(_, _))) else {
         fail("Use one material region")
       }
       let world = outer.through_guides() is Some(_)
-      return Passages(
-        apply(id, outer, true),
-        holes.map(h => (h.0, apply(id + ":" + h.0, h.1, world))),
-      )
+      let shell = apply(id, outer, true)
+      let inner = holes.map(h => (h.0, apply(id + ":" + h.0, h.1, world)))
+      return if original is Passages(_, _) {
+        Passages(shell, inner)
+      } else {
+        IndependentPassages(shell, inner)
+      }
     }
     if inspect is Some(f) {
       f(id, original, world)

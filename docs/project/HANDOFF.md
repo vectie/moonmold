@@ -2,6 +2,32 @@
 
 ## Native runtime
 
+- The native release check writes complete drawings, STEP and mesh
+  outputs for both demo fixtures and the regression scenes. A failed
+  drawing command can leave partial sheets without drawings.json.
+  Check the producing command's exit code before reading a manifest.
+  If storage is tight, run the test build and package verification
+  sequentially and clean the temporary build directory between them.
+
+- [Independent passage edits](FREEFORM_TO_DELIVERY.md#change-one-wall-without-refitting-its-neighbours)
+  align the editor on the union of station parameters. Keep the
+  authored nodes on sampled sibling loops. Distinguish removable
+  marks from positions owned by another loop. A rule endpoint can
+  require a driver even if its current coordinates stay fixed.
+  Changing section rules or couplings must also pin the explicit
+  intermediate rows on that contour. Check both a constrained end
+  and a coupled pair. Retain the fit mode in the instruction key.
+  Compare archived STEP for spatial grips and through passages
+  before switching an older design to independent grids.
+  A sampled Gordon row can already carry every denominator factor.
+  Multiplying by those weights again raised the bore wall degree
+  from 6 to 18 and then 72. Check multiple edits of the same bore.
+  Compare complete rational nets and knots after save and reopen.
+  Equal span indices on two different grids have no geometric
+  significance. Test cross-loop contacts over the whole domain.
+  On a spatial path, accumulating frame rotations at each contour's
+  own knots creates relative twist. Anchor rotations on the path.
+
 - [Reference sections](FREEFORM_TO_DELIVERY.md#insert-a-section-without-refitting)
   belong to the editable scene. Keep the original drivers until an
   actual profile, guide or relation change. Always draw a reference
@@ -12,8 +38,8 @@
   writes scene and display artifacts.
 
 - [Through passages](FREEFORM_TO_DELIVERY.md#carry-through-passages-between-sections)
-  share the path fit. Fit all walls together before checking swept
-  spans. The last edge of one contour and the first of the next
+  share the same path. Fit walls together within each contour and
+  check all contours together. The last edge of one and first of the next
   are never adjacent, even if their flattened indices differ by one.
   Test both directions of containment when inserting another hole.
   A first point inside the outer contour does not certify clearance.

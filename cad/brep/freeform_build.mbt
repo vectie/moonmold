@@ -89,6 +89,7 @@ fn profile_walls(
   ts : Array[Double],
   rows : Array[Array[@nurbs.Curve]],
   rails : Array[@nurbs.Curve],
+  reuse~ : Bool = true,
 ) -> Array[@nurbs.Surface] raise {
   let n = rows[0].length()
   guard rails.is_empty() || rails.length() == n else {
@@ -99,7 +100,13 @@ fn profile_walls(
     if rails.is_empty() {
       @nurbs.loft(ts, curves)
     } else {
-      @nurbs.network(ts, curves, [0, 1], [rails[j], rails[(j + 1) % n]])
+      @nurbs.section_network(
+        ts,
+        curves,
+        [0, 1],
+        [rails[j], rails[(j + 1) % n]],
+        reuse~,
+      )
     }
   })
 }
@@ -122,34 +129,51 @@ pub fn Construction::section_walls(
 }
 
 ///|
-/// Transport every seam on a common set of path frames, including knots
-/// introduced by an inner guide. Passage profiles are local Through rows.
+/// Fit the seams of each contour together. Every contour follows the
+/// same path and orientation, with its own guides and longitudinal knots.
 pub fn Construction::section_rings(
   input : Construction,
   holes : Array[Construction],
+  shared~ : Bool = false,
 ) -> Array[Array[@nurbs.Surface]] raise {
-  let (ts, profiles, rails) = input.profile_input()
-  let walls = profile_walls(ts, correspond(profiles), rails)
-  let offsets = [0, walls.length()]
+  let (outer_ts, _, _) = input.profile_input()
+  let profiles = [input]
   for hole in holes {
-    guard hole is Through(stations, rows, guides) && stations == ts else {
-      fail("Use the same stations and one shared path for every passage")
+    guard hole is Through(ts, _, _) && (!shared || ts == outer_ts) else {
+      fail("Use one shared path for every passage")
     }
-    walls.append(profile_walls(ts, correspond(rows), guides))
-    offsets.push(walls.length())
+    profiles.push(hole)
   }
-  let fitted = match input {
+  let rings = profiles.map(profile => {
+    let (ts, rows, guides) = profile.profile_input()
+    profile_walls(
+      ts,
+      correspond(rows),
+      guides,
+      reuse=!shared && !holes.is_empty(),
+    )
+  })
+  match input {
     Spine(_, _, path, x, twist, tolerance)
     | GuidedSpine(_, _, _, path, x, twist, tolerance) =>
-      transport(walls, path, x, twist, tolerance)
-    _ => walls
+      if shared && !holes.is_empty() {
+        // Existing shared-grid scenes must reproduce their original fit.
+        let walls = []
+        for ring in rings {
+          walls.append(ring)
+        }
+        let all = transport([walls], path, x, twist, tolerance)[0]
+        let mut offset = 0
+        rings.map(ring => {
+          let start = offset
+          offset += ring.length()
+          all[start:offset].to_owned()
+        })
+      } else {
+        transport(rings, path, x, twist, tolerance)
+      }
+    _ => rings
   }
-  if holes.is_empty() {
-    return [fitted]
-  }
-  Array::makei(offsets.length() - 1, i => {
-    fitted[offsets[i]:offsets[i + 1]].to_owned()
-  })
 }
 
 ///|
@@ -347,7 +371,9 @@ fn close_loft(
       }
     }
   }
-  check_walls(all, swept, start, end, rings)
+  // Per-ring span proofs do not cover pairs of walls on different
+  // grids. Check every overlapping cell and both caps across contours.
+  check_walls(all, swept && holes.is_empty(), start, end, rings)
   patches.append([start, end])
   let body = stitch(patches)
   ignore(body.properties())
@@ -360,6 +386,7 @@ pub fn passages(
   id : String,
   outer : Construction,
   holes : Array[(String, Construction)],
+  shared~ : Bool = false,
 ) -> Part raise {
   guard !holes.is_empty() else { fail("Supply an inner profile") }
   let names = Map([])
@@ -369,7 +396,7 @@ pub fn passages(
     }
     names[key] = true
   }
-  let rings = outer.section_rings(holes.map(h => h.1))
+  let rings = outer.section_rings(holes.map(h => h.1), shared~)
   close_loft(
     id,
     rings[0],

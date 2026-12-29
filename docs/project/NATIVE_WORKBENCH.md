@@ -239,14 +239,34 @@ and turn off free coordinates before changing the seam count.
    removes that location from both loops. Undo restores it.
 3. To change the part, select **bore1** at t = 0.375. Set its
    centre to (0, 0), both scales to 90% and rotation to 0°.
-   Applying the edit turns every reference into a driving section
-   on every loop. Recheck the outer wall as well as the opening.
-   The volume should rise from 1466.681875 to 1469.810506 mm³.
-   Undo to return to the reference sections.
+   Only the bore gains a driver at 0.375. Volume rises from
+   1466.681875 to 1470.445391 mm³. Undo restores the removable mark.
+4. Redo and select section 3 on **Outer profile**. **Driven by
+   another contour** means the bore owns this location. It stays
+   visible on the outer wall without changing that wall. Both 0.175
+   and 0.82 are still removable. Save and reopen the scene, or open
+   the [saved edit](../../fixtures/kernel/independent-passage.scene.json).
+5. Select **bore1**, section 5 (0.82). Set the centre to (0, 0),
+   both scales to 92% and rotation to 0°. Repeat at section 2
+   (0.175) with both scales at 95%. The three edits leave six
+   driving profiles on the bore and three on the outside.
 
-Moving the path keeps references attached. Changing profiles,
-section relations or guides uses the current local profiles to
-rebuild the shape. Remove unwanted references before that edit.
+Moving the path affects all contours. On a guided contour the
+nearest displayed sections bound a guide displacement, so choose
+the surrounding references before moving a vertex. Removing a
+reference after the move keeps the revised guide. Changing a profile adds
+drivers to the affected contour. When you edit a dimension or
+relation, explicit intermediate sections hold their positions on
+that contour during the solve. Remove unwanted references first.
+**Include passages** on the outside moves every loop at that
+location. Clear it to keep the other walls fixed. The opening
+and the outer edge must remain coplanar on each end cap.
+
+On older sweeps **Shared fit** indicates a common station grid.
+Inserting or removing a reference keeps this fit. The first applied
+profile change rebuilds using separate fits. Recheck the outside
+and clearances at this transition, especially on spatial paths.
+Undo restores the earlier fit.
 
 ## Draw through passages
 
@@ -269,7 +289,8 @@ rebuild the shape. Remove unwanted references before that edit.
 4. On **Outer profile**, **Include passages** transforms every loop
    about the outer vertex centre. Clear it to edit just the outer
    contour. Keep both end faces planar. Add stations from any loop.
-   All profiles acquire the new station at the same parameter.
+   All profiles show the new location at the same parameter.
+   Each contour keeps its own driving sections.
 5. On the [bent passage](../../fixtures/kernel/bent-passage.scene.json)
    select **bore1**, section 2. Transform the local centre to
    (0.5, −0.5) with both scales at 125%. On the outer profile set

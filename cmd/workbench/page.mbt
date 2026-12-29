@@ -659,7 +659,19 @@ fn Desk::page(d : Desk, error : String?) -> String {
       path_rules(plan, solved, l, put, start, button, field)
     }
     if e.grid is Sections(loft) {
-      if e.stations is Some(set) && !set.marks.is_empty() {
+      if e.stations is Some(set) &&
+        set.base is ["Passages", _, _] &&
+        loft.sweep is Some(_) {
+        put(
+          "<p class=stations>" +
+          l(
+            "Shared fit. The first profile edit fits each contour separately. Check clearances after switching.",
+            "当前为共同拟合。首次修改轮廓后将分别拟合，请复核各壁间隙。",
+          ) +
+          "</p>",
+        )
+      }
+      if e.stations is Some(set) && loft.ts != set.driver.ts {
         if set.marks.contains(loft.ts[i]) {
           put(
             "<p>" +
@@ -671,12 +683,18 @@ fn Desk::page(d : Desk, error : String?) -> String {
           start()
           button("unmark", l("Remove reference", "移除参考截面"), "")
           put("</form>")
+        } else if !set.driver.ts.contains(loft.ts[i]) {
+          put(
+            "<p>" +
+            l("Driven by another contour", "由其他轮廓定位") +
+            "</p>",
+          )
         }
         put(
           "<p class=stations>" +
           l(
-            "Editing profiles, links or guides makes all reference sections drive the shape.",
-            "修改轮廓、关联或导轨后，所有参考截面将参与形状重建。",
+            "Profile edits drive the selected section. Constraint changes hold the other references fixed.",
+            "修改轮廓只驱动当前截面。修改约束时会固定该轮廓的其他参考截面。",
           ) +
           "</p>",
         )

@@ -196,6 +196,19 @@ pub fn network(
   vs : Array[Double],
   guides : Array[Curve],
 ) -> Surface raise {
+  section_network(us, sections, vs, guides, reuse=false)
+}
+
+///|
+/// Interpolate a network whose sections may include isocurves sampled
+/// from an earlier fit. The guide family has independent weights.
+pub fn section_network(
+  us : Array[Double],
+  sections : Array[Curve],
+  vs : Array[Double],
+  guides : Array[Curve],
+  reuse~ : Bool,
+) -> Surface raise {
   check_stations(us, sections.length())
   check_stations(vs, guides.length())
   for c in sections + guides {
@@ -216,7 +229,7 @@ pub fn network(
     })
   })
   let x = gordon_basis(guides, us)
-  let y = gordon_basis(sections, vs)
+  let y = gordon_basis(sections, vs, reuse~)
   // Subtract the crossing interpolant once, in the section basis.
   let residual = grid.mapi((i, row) => {
     y[i].poles.mapi((k, p) => {

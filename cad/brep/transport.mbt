@@ -24,18 +24,70 @@ fn transported(
 }
 
 ///|
+// Successive rotations on a spatial path depend on the subdivision.
+// Integrate a common orientation field using only the path. For a
+// planar rail all tangent rotations share an axis and commute.
+fn path_frames(
+  path : @nurbs.Curve,
+  initial : Frame,
+) -> Array[(Double, Frame)] raise {
+  let offsets = path.poles.map(p => p.point.sub(initial.origin))
+  let mut normal = v(0, 0, 0)
+  for d in offsets {
+    let n = initial.z.cross(d)
+    if n.length() > normal.length() {
+      normal = n
+    }
+  }
+  if normal.length() <= 1.0e-12 ||
+    offsets.all(d => d.dot(normal.unit()).abs() <= 1.0e-12) {
+    return []
+  }
+  let field = [(0.0, initial)]
+  fn integrate(
+    a : Double,
+    b : Double,
+    old : Frame,
+    depth : Int32,
+  ) -> Frame raise {
+    let m = (a + b) / 2
+    let mid = path.at(m)
+    let end = path.at(b)
+    let left = carry(old, mid)
+    let right = carry(left, end)
+    if old.z.dot(left.z) > 0.99 &&
+      left.z.dot(right.z) > 0.99 &&
+      right.x.sub(carry(old, end).x).length() < 1.0e-9 {
+      field.push((b, right))
+      return right
+    }
+    guard depth < 18 else { fail("Sweep orientation unresolved") }
+    let f = integrate(a, m, old, depth + 1)
+    integrate(m, b, f, depth + 1)
+  }
+  let knots = path.basis.breaks()
+  let mut last = initial
+  for i in 1..<knots.length() {
+    last = integrate(knots[i - 1], knots[i], last, 0)
+  }
+  field
+}
+
+///|
 fn transport(
-  profiles : Array[@nurbs.Surface],
+  rings : Array[Array[@nurbs.Surface]],
   path : @nurbs.Curve,
   x : Vec,
   twist : Double,
   tolerance : Double,
-) -> Array[@nurbs.Surface] raise {
+) -> Array[Array[@nurbs.Surface]] raise {
   path.validate()
   guard tolerance > 0 &&
     tolerance.is_finite() &&
     twist.is_finite() &&
-    profiles.all(s => s.net.all(row => row.all(p => p.point.z.abs() <= EPS))) else {
+    rings.all(profiles => {
+      profiles.all(s => s.net.all(row => row.all(p => p.point.z.abs() <= EPS)))
+    }) else {
     fail("Provide planar local sections and a positive fitting tolerance")
   }
   let p = path.at(0)
@@ -44,6 +96,42 @@ fn transport(
   }
   let z = p.tangent.unit()
   let initial = axis(p.point, z.cross(x).cross(z).unit(), z)
+  let field = if rings.length() == 1 { [] } else { path_frames(path, initial) }
+  rings.map(profiles => {
+    fit_ring(profiles, path, initial, field, twist, tolerance)
+  })
+}
+
+///|
+fn fit_ring(
+  profiles : Array[@nurbs.Surface],
+  path : @nurbs.Curve,
+  initial : Frame,
+  field : Array[(Double, Frame)],
+  twist : Double,
+  tolerance : Double,
+) -> Array[@nurbs.Surface] raise {
+  fn orient(t : Double, a : Double, old : Frame) -> Frame raise {
+    if field.is_empty() {
+      return carry(carry(old, path.at((a + t) / 2)), path.at(t))
+    }
+    let mut lo = 0
+    let mut hi = field.length()
+    while lo + 1 < hi {
+      let k = (lo + hi) / 2
+      if field[k].0 <= t {
+        lo = k
+      } else {
+        hi = k
+      }
+    }
+    let (start, f) = field[lo]
+    if start == t {
+      f
+    } else {
+      carry(carry(f, path.at((start + t) / 2)), path.at(t))
+    }
+  }
   // A guide knot may occur only on the two walls incident on it.
   // Carry every section and guide knot, in a common station list.
   let mut ts = []
@@ -77,7 +165,11 @@ fn transport(
       let t = ts[i]
       let mid = (t + u) / 2
       let f = carry(frames[i - 1], path.at(mid))
-      let g = carry(f, path.at(t))
+      let g = if field.is_empty() {
+        carry(f, path.at(t))
+      } else {
+        orient(t, u, frames[i - 1])
+      }
       if (t - u) * twist.abs() > 30 ||
         frames[i - 1].z.dot(f.z) < 0.95 ||
         g.z.dot(f.z) < 0.95 {
@@ -103,7 +195,7 @@ fn transport(
       let mut split = false
       for k in [0.25, 0.5, 0.75] {
         let t = a + (b - a) * k
-        let f = carry(carry(frames[i - 1], path.at((a + t) / 2)), path.at(t))
+        let f = orient(t, a, frames[i - 1])
         for j, s in profiles {
           let target = transported(f, s.iso(t), twist * t)
           let actual = sheets[j].iso(t)

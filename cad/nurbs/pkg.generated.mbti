@@ -27,6 +27,8 @@ pub fn parallel_strips(Array[Surface], Double, Double) -> Array[Surface] raise
 
 pub fn ruled(Curve, Curve) -> Surface raise
 
+pub fn section_network(Array[Double], Array[Curve], Array[Double], Array[Curve], reuse~ : Bool) -> Surface raise
+
 pub fn spline(Array[Double], Array[@solid.Vec]) -> Curve raise
 
 pub fn spline_with_tangents(Array[Double], Array[@solid.Vec], start? : @solid.Vec, end? : @solid.Vec) -> Curve raise

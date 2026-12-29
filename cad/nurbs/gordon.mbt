@@ -49,11 +49,73 @@ fn with_factor(c : Curve, factor : Curve) -> Curve raise {
 fn gordon_basis(
   family : Array[Curve],
   ts : Array[Double],
+  reuse~ : Bool = false,
 ) -> Array[Curve] raise {
   let cardinals = ts.mapi((i, _) => {
     spline(ts, ts.mapi((j, _) => v(if i == j { 1 } else { 0 }, 0, 0)))
   })
-  let rows = compatible(family + cardinals)
+  // A section sampled on the network already carries the common
+  // denominator. Recover it from the original, lower-degree family
+  // before considering products with the elevated sections.
+  let degree = family.fold(init=3, (d, c) => d.max(c.basis.degree))
+  if reuse && degree > 3 {
+    let base = family.filter(c => c.basis.degree < degree)
+    let high = family.filter(c => c.basis.degree == degree)
+    if !base.is_empty() && !high.is_empty() {
+      let lower = common_weights(base + cardinals)
+      let all = compatible(lower + high)
+      let target = all[0]
+      let mut i = 0
+      let mut j = lower.length()
+      let result = []
+      for c in family {
+        if c.basis.degree < degree {
+          result.push(all[i])
+          i += 1
+        } else {
+          let row = all[j]
+          if !shares_denominator(row, target) {
+            return common_weights(family + cardinals)
+          }
+          result.push(
+            curve(
+              target.basis,
+              row.poles.mapi((k, p) => { ..p, weight: target.poles[k].weight, }),
+            ),
+          )
+          j += 1
+        }
+      }
+      result.append(all[base.length():lower.length()].to_owned())
+      return result
+    }
+  }
+  common_weights(family + cardinals)
+}
+
+///|
+// Positive rational basis functions form a partition of unity. A
+// relative perturbation e of each normalized weight moves a point by
+// at most e/(1-e) times the pole diameter. Allow only evaluation
+// roundoff and bound the displacement even for very large profiles.
+fn shares_denominator(row : Curve, target : Curve) -> Bool {
+  let origin = row.poles[0]
+  let mut radius = 0.0
+  let mut error = 0.0
+  for k, p in row.poles {
+    let ratio = target.poles[k].weight /
+      target.poles[0].weight /
+      (p.weight / origin.weight)
+    guard (ratio - 1).abs() <= 4.0e-15 else { return false }
+    error = error.max((ratio - 1).abs())
+    radius = radius.max(p.point.sub(origin.point).length())
+  }
+  2.0 * radius * error <= 1.0e-12 * (1 - error)
+}
+
+///|
+fn common_weights(family : Array[Curve]) -> Array[Curve] raise {
+  let rows = compatible(family)
   let factors : Array[Curve] = []
   let weights : Array[Array[Double]] = []
   let normalized = rows.map(c => {

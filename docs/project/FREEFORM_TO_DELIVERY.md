@@ -368,7 +368,7 @@ stated geometry and operation.
 | v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Open both ends](#open-both-ends), change the signed offset, restore the edited solid and [detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle). | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
-| v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). | The table uses existing named producers. Material islands inside holes, splitting or merging passages and new radius stations remain open. |
+| v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). [Edit one wall](#change-one-wall-without-refitting-its-neighbours). | The table uses existing named producers. Material islands inside holes, splitting or merging passages and new radius stations remain open. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
 | v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). | Resolve mixtures of repeated branches, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Full geometric tolerancing remains open. |
@@ -756,6 +756,97 @@ arc outside the recognized representation. An incompatible edit
 fails until its dependent rules are removed. Keep the source or
 configuration table for further constraint edits.
 
+## Change one wall without refitting its neighbours
+
+Each contour owns its shape. Two contours can share a path, an
+orientation and a pair of end planes without needing the same
+interpolation conditions. Try the [offset passage](../../fixtures/kernel/offset-passage.scene.json)
+in the [native workbench](NATIVE_WORKBENCH.md#insert-a-reference-section).
+
+### Implementation phases
+
+1. **Separate inputs from displayed sections.** Show the sorted
+   union of driver locations and removable marks. Sample missing
+   rows on the local walls. Retain authored curves, solver seeds
+   and guide knots on untouched loops. A direct profile edit adds
+   only changed rows to the interpolation. Constraint changes hold
+   the explicit intermediate sections fixed on the affected loop.
+   A location inherited from another loop alone is never an anchor.
+2. **Preserve old files.** Keep the shared-grid `Passages` fit on
+   replay, table overrides, linked guides and reference insertion.
+   Encode new independently editable groups as `IndependentPassages`.
+   Include the fit choice in compiler equality and invalidation.
+   The workbench warns before an older sweep changes fit. Keep
+   the old source for undo. Recheck clearances on that transition.
+3. **Share orientation.** In an independent group, fit each ring's
+   seams on their own union of knots. For spatial paths integrate
+   tangent rotations on path spans independently of the profiles.
+   Refine using the difference between one step and two half steps.
+   Evaluate both loops from those same anchors. Test a 36° twist
+   with three outer and five inner rows at common parameters.
+4. **Check the whole boundary.** Separate spans within each ring.
+   Test overlapping cells across different ring grids in three
+   dimensions and check both caps. In the
+   [contact regression](../../cad/scene/ring_fit_wbtest.mbt)
+   a 2 × 2 duct inside a radius 3 cylinder shifts on a private
+   guide at 0.69. A displacement of 0.7 mm preserves 24(9π − 4)
+   mm³. A displacement of 2.4 mm crosses the wall even though both
+   end profiles still fit.
+5. **Control rational degree.** An isocurve of the fitted network
+   may already contain the denominator shared by the family. Build
+   that denominator first from the lower-degree rows and compare
+   the normalized weights after knot alignment and elevation.
+   Reuse requires relative agreement within 4 × 10⁻¹⁵ and a pole
+   displacement bound of 10⁻¹² mm. Different weight functions
+   retain their own factors. The [network tests](../../cad/nurbs/gordon_wbtest.mbt)
+   insert and edit ten sections in each of two families and check
+   every driving curve. Their transverse degrees stay at 6 and 9.
+
+### Independent passage delivery
+
+The original 35° sweep has three drivers on each contour. Place
+references at 0.175, 0.375 and 0.82. Keep each new bore centre at
+(0, 0) in the local plane and apply the scales in order. The
+[first saved edit](../../fixtures/kernel/independent-passage.scene.json)
+keeps 0.175 and 0.82 as removable marks.
+
+| Operation on bore1 | Bore drivers | Outside drivers | Volume in mm³ | STEP bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Add the three references | 3 | 3 | 1466.681875 | 294004 |
+| 90% at 0.375 | 4 | 3 | 1470.445391 | 341217 |
+| 92% at 0.82 | 5 | 3 | 1476.351357 | 370187 |
+| 95% at 0.175 | 6 | 3 | 1478.346308 | 379522 |
+
+Open CASCADE 7.9.3 read one valid solid with eight faces and all
+36 coedges carrying parameter curves at each step. The volumes use
+adaptive integration. The packaged STEP importer reproduced each
+volume within 10⁻⁶ mm³, with eight faces and 18 edges. The four
+outer STEP surfaces, including their
+control points, were byte-identical throughout. At Z = 15.883686 mm
+the first edit changed material area from 47.077879 to 46.925276 mm².
+The complete outer drawing loop was identical, with area 52.167838 mm².
+The [package check](../../scripts/verify_native.mbtx) compares the
+entire loop as well as the net area. Setting the centre to (6, 0)
+at 0.375 after the third edit failed the clearance check and retained
+the accepted source and STEP.
+
+Repeat with both sources in independent mode at −60°, 0°, 35° and
+85°, using 0.005, 0.01 and 0.02 mm fitting tolerances. In all 12
+pairs the four outer surfaces compared byte for byte while the
+volume changed. The external reader found 24 valid solids with no
+missing parameter curves. Compare within each pair. Changing the
+fit tolerance itself can change volume.
+
+An initial implementation changed five out of 33 STEP files rebuilt
+from the 0482278 package. For example, applying independent fits on
+load changed the old edited sweep from 1469.810506 to 1469.787839 mm³.
+The final runtime preserves all 33 on replay, byte for byte. This
+comparison covers the saved examples. A deliberate first edit that
+switches a shared fit to independent fits can still change the
+outside. Changing the path, a common orientation or all contours
+together also affects other walls. Different rational denominators
+can still raise the degree.
+
 ## Insert a section without refitting
 
 Inspecting a location on a wall should leave the delivered part
@@ -808,14 +899,13 @@ redirect fell from 1.572 to 0.175 s. Median STEP retrieval fell from
 STEP. A selected size still exports its own result. Background test
 load varied, so these figures only describe this run.
 
-Editing a profile, guide or section relation turns **all** reference
-rows on all loops into drivers. With marks at 0.175, 0.375 and 0.82,
+In 0482278 editing a profile turned all reference rows on every
+loop into drivers. With marks at 0.175, 0.375 and 0.82,
 centring bore1 at (0, 0) and scaling both axes to 90% at 0.375
 gave 1469.810506 mm³. The material area at Z = 15.883686 mm changed
 from 47.077879 to 46.940101 mm². The outer area also moved by about
-0.000206 mm² during the shared refit. Independent wall preservation
-during an actual edit remains open. Undo restored the marked source
-and STEP. Redo reproduced the edited files.
+0.000206 mm² during the shared refit. This is the baseline for
+[independent contour edits](#change-one-wall-without-refitting-its-neighbours).
 
 ## Carry through passages between sections
 
@@ -828,13 +918,13 @@ and keep the [editable source](../NATIVE_SCENE.md#through-passages-in-v3).
 
 ### Implementation phases
 
-1. **Name the contours.** Keep a single station list and path.
+1. **Name the contours.** Keep one path and a common display list.
    Resolve each contour's rational edges, optional guides, section
    constraints and links independently. Use the passage key for
    wall names and configuration addresses. Removing the first
    opening must preserve the second key and its dimensions.
-2. **Construct the boundary.** Gather all guide breaks before
-   transporting the walls. Each ring wraps onto itself. Use
+2. **Construct the boundary.** Gather the guide breaks in each
+   fitting group before transport. Each ring wraps onto itself. Use
    opposite orientation for the void walls and their end wires.
    Check both end planes and containment, including a new opening
    that completely surrounds an earlier one. Subdivide wall cells
