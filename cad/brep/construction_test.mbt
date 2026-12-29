@@ -18,6 +18,20 @@ test "construction retains each profile corner when section counts differ" {
   body.validate()
   assert_eq(body.faces.length(), 8)
   assert_eq(body.mesh(density=12).topology().boundary_edges, 0)
+  let source = @brep.Construction::Through([0, 1], [a, b], [])
+  let refined = source.insert_section(0.375)
+  guard refined is Through([0, 0.375, 1], rows, []) else {
+    fail("Missing intermediate contour")
+  }
+  assert_true(rows.all(row => row.length() == 6))
+  let after = @brep.construct("transition", refined).body()
+  after.validate()
+  assert_true(
+    (after.properties().volume_mm3 - body.properties().volume_mm3).abs() <
+    1.0e-8,
+  )
+  let duplicate = Some(refined.insert_section(0.375)) catch { _ => None }
+  assert_true(duplicate is None)
   let result = Some(@brep.construct("bad", Through([0, 1], [a, b], [a[0]]))) catch {
     _ => None
   }

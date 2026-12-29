@@ -32,6 +32,9 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    **Start new scene** or add the surface beside the active part. Click
    a pole or crossing, change its local height and apply. See the
    [surface and trim walkthrough](docs/project/NATIVE_WORKBENCH.md#edit-a-surface).
+   For a closed body, [start a guided loft](docs/project/NATIVE_WORKBENCH.md#start-a-guided-loft).
+   Change one section or bend a single guide, then insert an editable
+   section on the resulting walls.
 
 5. Choose **Intersect sheets → Open example** to move either of two
    open surfaces, select regions on either side and save the pair.

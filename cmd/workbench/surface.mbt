@@ -1,5 +1,6 @@
 ///|
 priv enum Grid {
+  Sections(Loft)
   Net(@nurbs.Surface)
   Crossing(
     Array[Double],
@@ -130,6 +131,21 @@ fn editors(shape : Json) -> Array[Editor] raise {
           frame,
           wrap: wrapped(wrap, args, 1),
         })
+      ["Through", us, contours, rails] => {
+        let loft = Loft::{
+          ts: @json.from_json(us),
+          rows: @brep.correspond(@json.from_json(contours)),
+          rails: @json.from_json(rails),
+        }
+        out.push({
+          name,
+          grid: Sections(loft),
+          body: None,
+          pad: false,
+          frame,
+          wrap,
+        })
+      }
       ["NetworkPad", u, r, v, g] | ["Network", u, r, v, g] =>
         out.push({
           name,
@@ -154,6 +170,7 @@ fn editors(shape : Json) -> Array[Editor] raise {
 ///|
 fn Grid::size(grid : Grid) -> (Int32, Int32) {
   match grid {
+    Sections(s) => (s.ts.length(), s.rows[0].length())
     Net(s) => (s.net.length(), s.net[0].length())
     Crossing(us, _, vs, _) => (us.length(), vs.length())
   }
@@ -162,6 +179,7 @@ fn Grid::size(grid : Grid) -> (Int32, Int32) {
 ///|
 fn Grid::point(grid : Grid, i : Int32, j : Int32) -> @solid.Vec {
   match grid {
+    Sections(s) => s.rows[i][j].poles[0].point
     Net(s) => s.net[i][j].point
     Crossing(_, rows, vs, _) => rows[i].at(vs[j]).point
   }
@@ -178,6 +196,7 @@ fn Grid::replace(
   along_u : Bool,
 ) -> Grid raise {
   match grid {
+    Sections(s) => Sections(s.corner(i, j, p))
     Crossing(us, sections, vs, guides) => {
       let rows = sections.copy()
       let rails = guides.copy()
@@ -215,6 +234,7 @@ fn Grid::replace(
 ///|
 fn Editor::build(e : Editor, grid : Grid) -> Json {
   let node : Json = match grid {
+    Sections(s) => Json(s.source())
     Crossing(us, rows, vs, guides) => {
       let name = if e.pad { "NetworkPad" } else { "Network" }
       [name, Json(us), Json(rows), Json(vs), Json(guides)]

@@ -167,6 +167,7 @@ pub(all) enum Construction {
   NetworkPad(Array[Double], Array[@nurbs.Curve], Array[Double], Array[@nurbs.Curve])
 }
 pub fn Construction::follow_rails(Self, Array[(Int32, @nurbs.Curve)]) -> Self raise
+pub fn Construction::insert_section(Self, Double) -> Self raise
 
 #derive(Eq, @json.ToJson)
 pub(all) enum Contact {

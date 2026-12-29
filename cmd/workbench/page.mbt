@@ -119,6 +119,9 @@ fn Desk::page(d : Desk, error : String?) -> String {
     },
   )
   button("language", l("中文", "English"), "")
+  if d.model.source is { "schema": "vectie.moonmold.native-scene.v3", .. } {
+    button("table", l("Create size table", "创建配置表"), "")
+  }
   button("drawings", l("Drawings", "工程图"), "")
   put(
     "</form><nav><a download href=/model.scene.json>" +
@@ -128,12 +131,30 @@ fn Desk::page(d : Desk, error : String?) -> String {
     "</a></nav></header>",
   )
   if error is Some(msg) {
+    let note = match msg {
+      "Choose a new station strictly between 0 and 1" =>
+        l(msg, "请在 0 和 1 之间输入未使用的截面参数。")
+      "Use 2–8 sections" => l(msg, "请输入 2 到 8 个截面。")
+      _ if msg.has_suffix("Nonplanar end section") =>
+        msg.replace_all(
+          old="Nonplanar end section",
+          new=l(
+            "Keep the end section planar. Move the whole section to change its height.",
+            "端面顶点必须共面。请用「变换截面」调整整个端面的高度。",
+          ),
+        )
+      "Invalid dimension" =>
+        l(
+          "Enter a positive dimension or scale.", "请输入正数尺寸或缩放比例。",
+        )
+      _ => msg
+    }
     put(
       "<div role=alert>" +
       l(
         "Change not applied. Check the input. ", "修改未应用，请检查输入。 ",
       ) +
-      safe(msg) +
+      safe(note) +
       "</div>",
     )
   }
@@ -175,6 +196,33 @@ fn Desk::page(d : Desk, error : String?) -> String {
   field("rise", l("Rise", "抬升"), 24)
   button("surface", l("Add surface", "添加曲面"), "class=primary")
   button("newsurface", l("Start new scene", "新建曲面场景"), "")
+  put(
+    "</form></details><details class=create><summary>" +
+    l("+ Guided loft", "＋ 导轨放样") +
+    "</summary>",
+  )
+  start()
+  put(
+    "<select name=profile aria-label='" +
+    l("Profile", "截面轮廓") +
+    "'><option value=rectangle>" +
+    l("Rectangle", "矩形") +
+    "</option><option value=ellipse>" +
+    l("Ellipse", "椭圆") +
+    "</option></select>",
+  )
+  put(
+    "<label>" +
+    l("Sections", "截面数") +
+    "<input type=number name=count min=2 max=8 required value=3></label>",
+  )
+  field("width", l("Width", "宽度"), 40)
+  field("depth", l("Depth", "深度"), 28)
+  field("height", l("Height", "高度"), 60)
+  field("top", l("Top %", "顶面比例 %"), 70)
+  field("shift", l("Top ΔX", "顶面偏移 X"), 8)
+  button("loft", l("Add loft", "添加放样"), "class=primary")
+  button("newloft", l("Start new scene", "新建放样场景"), "")
   put(
     "</form></details><details><summary>" +
     l("New scene", "新建场景") +
@@ -236,13 +284,17 @@ fn Desk::page(d : Desk, error : String?) -> String {
       },
     )
   }
+  let mut profiles_visible = false
   if d.surface() is Some(e) {
     let (m, n) = e.grid.size()
     if m * n <= 400 {
+      profiles_visible = d.show && e.grid is Sections(_)
       button(
         "handles",
         if e.grid is Net(_) {
           l("Poles", "控制点")
+        } else if e.grid is Sections(_) {
+          l("Profiles", "截面")
         } else {
           l("Crossings", "交点")
         },
@@ -254,13 +306,26 @@ fn Desk::page(d : Desk, error : String?) -> String {
     "</form><div class=view><div class=board><img src='/view.png?v=\{d.version}' alt='" +
     l("Model preview", "模型预览") +
     "'>" +
-    d.rim_overlay(active) +
+    (if profiles_visible { "" } else { d.rim_overlay(active) }) +
     (match d.surface() {
       Some(e) => d.overlay(e)
       None => ""
     }) +
     "</div></div></section><article><h1>\{active.id}</h1>",
   )
+  let fold_rounds = profiles_visible &&
+    (!active.rounds.is_empty() || !active.rims.is_empty())
+  if fold_rounds {
+    put(
+      "<details><summary>" +
+      l("Edge rounds", "边线倒圆") +
+      "</summary><p>" +
+      l(
+        "Hide Profiles to see path numbers.", "隐藏截面可查看路径编号。",
+      ) +
+      "</p>",
+    )
+  }
   for i, f in active.rounds {
     let title = if active.rounds.length() > 1 {
       l("Round #\{i+1}", "圆角 #\{i+1}") + " · " + safe(f.step.name)
@@ -349,6 +414,9 @@ fn Desk::page(d : Desk, error : String?) -> String {
       put("</form>")
     }
   }
+  if fold_rounds {
+    put("</details>")
+  }
   if trim_target(active.shape, x => x) is Some(_) {
     start()
     button("regions", l("Review trim regions", "检查裁剪区域"), "")
@@ -375,15 +443,107 @@ fn Desk::page(d : Desk, error : String?) -> String {
     let net = e.grid is Net(_)
     let label = if net {
       l("NURBS poles", "NURBS 控制点")
+    } else if e.grid is Sections(_) {
+      l("Section / vertex", "截面 / 顶点")
     } else {
       l("Gordon crossings", "Gordon 交点")
     }
     put("<h2>" + label + "<small>\{m} × \{n}</small></h2>")
     start()
     put("<div class=locate>")
-    indices(i + 1, j + 1, m, n, 1)
+    if e.grid is Sections(_) {
+      put(
+        "<div class=pair><label>" +
+        l("Sec.", "截面") +
+        "<input type=number name=u min=1 max='\{m}' required value='\{i+1}'></label><label>" +
+        l("Pt.", "顶点") +
+        "<input type=number name=v min=1 max='\{n}' required value='\{j+1}'></label></div>",
+      )
+    } else {
+      indices(i + 1, j + 1, m, n, 1)
+    }
     button("locate", l("Select", "选择"), "")
     put("</div></form>")
+    if e.grid is Sections(loft) {
+      let o = loft.centre(i)
+      let (k, t) = loft.midpoint(i)
+      put(
+        "<details><summary>" +
+        l("Transform section ", "变换截面 ") +
+        "\{i+1} · t = " +
+        diagram_number(loft.ts[i]) +
+        "</summary>",
+      )
+      start()
+      put(
+        "<p>" +
+        l("Local centre of vertices · mm", "顶点平均位置 · mm") +
+        "</p>",
+      )
+      field("cx", "X", o.x)
+      field("cy", "Y", o.y)
+      field("cz", "Z", o.z)
+      field("sx", l("Scale X %", "缩放 X %"), 100)
+      field("sy", l("Scale Y %", "缩放 Y %"), 100)
+      field("angle", l("Rotate Z °", "绕 Z 旋转 °"), 0)
+      button(
+        "contour",
+        l("Apply to section", "应用到截面"),
+        "class=primary",
+      )
+      put("</form></details>")
+      if loft.rails.get(j) is Some(rail) {
+        let mid = rail.at(t).point
+        put(
+          "<details><summary>" +
+          l("Bend guide ", "弯曲导轨 ") +
+          "\{j+1} · " +
+          l("span ", "区间 ") +
+          "\{k}–\{k+1}</summary>",
+        )
+        start()
+        put(
+          "<p>" +
+          l("Local midpoint · mm", "参数中点 · mm") +
+          "<b>t = " +
+          diagram_number(t) +
+          "</b></p>",
+        )
+        field("gx", "X", mid.x)
+        field("gy", "Y", mid.y)
+        field("gz", "Z", mid.z)
+        button(
+          "guide",
+          l("Move guide midpoint", "移动导轨中点"),
+          "class=primary",
+        )
+        put("</form></details>")
+      }
+      put(
+        "<details><summary>" +
+        l("Insert section", "插入截面") +
+        "</summary>",
+      )
+      start()
+      put(
+        "<p class=stations>" +
+        l("Stations", "截面参数") +
+        " · " +
+        loft.ts.map(t => t.to_string()).join(", ") +
+        "</p>",
+      )
+      field("station", l("Position t", "位置 t"), t)
+      button(
+        "station",
+        l("Insert on walls", "沿曲面插入"),
+        "class=primary",
+      )
+      put(
+        "</form></details><h2>" +
+        l("Local vertex · mm", "局部顶点 · mm") +
+        "</h2>",
+      )
+    }
     start()
     if net || !e.pad {
       field("px", if e.pad { l("Row X", "行 X") } else { "X" }, q.x)
@@ -408,6 +568,8 @@ fn Desk::page(d : Desk, error : String?) -> String {
       "point",
       if net {
         l("Move pole", "修改控制点")
+      } else if e.grid is Sections(_) {
+        l("Move vertex", "移动顶点")
       } else {
         l("Move crossing", "修改交点")
       },
@@ -542,6 +704,7 @@ fn Desk::page(d : Desk, error : String?) -> String {
 
 ///|
 let style : String =
+  #|.stations{display:block;overflow-wrap:anywhere}.locate .pair label{font-size:12px;white-space:nowrap;gap:4px}.locate .pair input{min-width:0}
   #|main>*,label input,section .view{min-width:0}.view{grid-template-columns:minmax(0,1fr)}.unit{margin-left:5px}aside small{margin-left:6px}h1{overflow-wrap:anywhere}
   #|:root{font:14px/1.45 system-ui,'PingFang SC',sans-serif;color-scheme:dark;color:#eaf1f6;background:#10171f;--line:#34424f;--a:#a6d6c9;--sub:#afbecb}
   #|*{box-sizing:border-box}body,form,h1,h2{margin:0}button,a,textarea,input,select{border-radius:6px;font:inherit;color:inherit;border:1px solid var(--line);background:#1a242e;padding:8px 12px}button,a,summary{cursor:pointer;text-decoration:none;font-size:13px}button:disabled{opacity:.55;cursor:default}button:not(:disabled):hover,a:hover{background:#30424e;color:white}button[aria-current],button[aria-pressed=true]{background:#22473f;color:#b7ebdd;border-color:#376459}.primary{background:var(--a);color:#122a25;font-weight:600}.danger{color:#ffc1b7}

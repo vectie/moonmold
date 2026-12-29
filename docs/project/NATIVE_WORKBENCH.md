@@ -113,6 +113,36 @@ documents are rejected.
 The table editor uses the source's existing producers and station
 positions. It does not create a new source sketch or a new rail curve.
 
+## Start a guided loft
+
+1. Open **+ Guided loft**. Choose **Rectangle**, 3 sections, width 10,
+   depth 8, height 12, top 100% and top ΔX 0. Choose **Start new scene**.
+   Check for 960 mm³. **Add loft** instead places a separate object
+   beside the existing parts. **Ellipse** uses four rational arcs.
+2. Select section 1, vertex 2, either in the projection or with the
+   two number fields. Orange marks the section. Blue marks the guide
+   and its handle halfway through the next parameter interval. At
+   the last section the handle uses the preceding interval. Toggle
+   **Profiles** off to see the numbered paths for edge rounds.
+3. Under **Bend guide**, move the midpoint to (12, 0, 3) mm.
+   The volume increases to 984 mm³. Choose **Insert section** and
+   set t to 0.25. The new section passes through that point. The
+   volume stays at 984 mm³. An occupied parameter is rejected.
+   The parameter runs from 0 to 1 along the loft. It need not
+   measure distance or height.
+4. **Move vertex** updates both incident edges and the guide at
+   that station. **Transform section** scales a whole profile in
+   local X and Y about the mean of its vertices, rotates it around
+   local Z in degrees, then places its centre. End caps must remain
+   planar. Save the scene to keep the editable curves.
+5. To try a shared guide, start a box, then **Add loft** with the
+   rectangular dimensions above. Choose **Create size table** in
+   the v3 scene. Under **Shared guides**, bind guide 1 to the
+   box's back/right edge starting at bottom. It now follows the
+   box height. **Save table** preserves this relationship. **Back
+   to scene** returns to the independent parts. Exporting a single
+   generated row captures only that result.
+
 ## Edit a surface
 
 1. Open **+ Surface**. Pick a NURBS net or a Gordon network. Set the

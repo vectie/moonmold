@@ -87,10 +87,9 @@ pub fn correspond(
 ///|
 fn profile_walls(
   ts : Array[Double],
-  profiles : Array[Array[@nurbs.Curve]],
+  rows : Array[Array[@nurbs.Curve]],
   rails : Array[@nurbs.Curve],
 ) -> Array[@nurbs.Surface] raise {
-  let rows = correspond(profiles)
   let n = rows[0].length()
   guard rails.is_empty() || rails.length() == n else {
     fail("Supply one guide per corresponding seam")
@@ -103,6 +102,36 @@ fn profile_walls(
       @nurbs.network(ts, curves, [0, 1], [rails[j], rails[(j + 1) % n]])
     }
   })
+}
+
+///|
+/// Add a section at a normalized parameter of a through loft. Use the
+/// actual wall isocurves, including the effect of any guide between
+/// stations. Preserve existing contours and their seam correspondence.
+///
+/// ```mbt check
+/// test {
+///   let add : (@brep.Construction, Double) -> @brep.Construction raise = @brep.Construction::insert_section
+///   ignore(add)
+/// }
+/// ```
+pub fn Construction::insert_section(
+  loft : Construction,
+  station : Double,
+) -> Construction raise {
+  guard loft is Through(ts, profiles, rails) else {
+    fail("Expected a through loft")
+  }
+  guard station > 0 && station < 1 && !ts.contains(station) else {
+    fail("Choose a new station strictly between 0 and 1")
+  }
+  let rows = correspond(profiles)
+  let walls = profile_walls(ts, rows, rails)
+  let next = ts.copy()
+  let k = ts.filter(t => t < station).length()
+  next.insert(k, station)
+  rows.insert(k, walls.map(s => s.iso(station)))
+  Through(next, rows, rails)
 }
 
 ///|
@@ -180,14 +209,14 @@ pub fn construct(id : String, input : Construction) -> Part raise {
     NetworkPad(us, sections, vs, guides) =>
       spline_pad(id, @nurbs.network(us, sections, vs, guides))
     Through(ts, profiles, rails) =>
-      close_loft(id, profile_walls(ts, profiles, rails))
+      close_loft(id, profile_walls(ts, correspond(profiles), rails))
     Spine(ts, profiles, path, x, twist, tolerance)
     | GuidedSpine(ts, profiles, _, path, x, twist, tolerance) => {
       let rails = match input {
         GuidedSpine(_, _, guides, _, _, _, _) => guides
         _ => []
       }
-      let locals = profile_walls(ts, profiles, rails)
+      let locals = profile_walls(ts, correspond(profiles), rails)
       close_loft(id, transport(locals, path, x, twist, tolerance), swept=true)
     }
   }

@@ -169,6 +169,12 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
     return
   }
   match action {
+    "table" =>
+      d.sizes = read_sizes({
+        "schema": "vectie.moonmold.configurations.v1",
+        "source": d.model.source,
+        "variants": [{ "id": "base", "changes": [] }],
+      })
     "regions" => d.pending = Some(Regions(review(d.model.source, d.selected)))
     "handles" => d.show = !d.show
     "branch" => {
@@ -254,15 +260,26 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
       let i = d.selected
       let (_, _, _, base) = placement(d.model.parts[i].shape)
       let mut pick = i
-      let analytic = action == "surface" || action == "newsurface"
+      let adding_loft = action == "loft" || action == "newloft"
+      let analytic = adding_loft ||
+        action == "surface" ||
+        action == "newsurface"
+      let mut focus = d.focus
+      let loft_edit = action == "contour" ||
+        action == "guide" ||
+        action == "station"
       match action {
         "newbox"
         | "newcylinder"
         | "box"
         | "cylinder"
+        | "loft"
+        | "newloft"
         | "surface"
         | "newsurface" => {
-          let kind = if analytic {
+          let kind = if adding_loft {
+            "loft"
+          } else if analytic {
             field("kind")
           } else if action.has_suffix("box") {
             "box"
@@ -270,6 +287,16 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
             "cylinder"
           }
           let shape : Json = match kind {
+            "loft" if adding_loft =>
+              new_loft(
+                field("profile"),
+                @string.parse_int(field("count")),
+                positive("width"),
+                positive("depth"),
+                positive("height"),
+                positive("top"),
+                value("shift"),
+              )
             "net" | "network" =>
               new_surface(
                 kind == "network",
@@ -363,12 +390,36 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
           obj["shape"] = b.build(e.grid, mode, thickness, tol)
           rows[i] = Json::object(obj)
         }
-        "point" | "insert" | "elevate" => {
+        "point" | "insert" | "elevate" | "contour" | "guide" | "station" => {
           guard d.surface() is Some(e) && rows[i] is Object(item) else {
             fail("Select a surface")
           }
           let (a, b) = d.selected_point(e)
-          let next = if action == "point" {
+          let next = if loft_edit {
+            guard e.grid is Sections(s) else { fail("Select a loft") }
+            if action == "station" {
+              let t = value("station")
+              guard s.source().insert_section(t) is Through(ts, rows, rails) else {
+                fail("Select a loft")
+              }
+              focus = Some((ts.filter(x => x < t).length(), b))
+              Sections({ ts, rows, rails, })
+            } else if action == "guide" {
+              Sections(
+                s.bend(a, b, @solid.v(value("gx"), value("gy"), value("gz"))),
+              )
+            } else {
+              Sections(
+                s.transform(
+                  a,
+                  @solid.v(value("cx"), value("cy"), value("cz")),
+                  positive("sx"),
+                  positive("sy"),
+                  value("angle"),
+                ),
+              )
+            }
+          } else if action == "point" {
             let q = e.grid.point(a, b)
             let locked = e.pad && e.grid is Crossing(_, _, _, _)
             let x = if locked { q.x } else { value("px") }
@@ -444,12 +495,13 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
         doc["schema"] = "vectie.moonmold.native-scene.v3"
       }
       let branch = d.branch
-      let old_focus = d.focus
+      let grid_edit = loft_edit ||
+        action == "point" ||
+        action == "insert" ||
+        action == "elevate"
       let draft = Json::object(doc)
       if (
-          action == "point" ||
-          action == "insert" ||
-          action == "elevate" ||
+          grid_edit ||
           action == "radius" ||
           action == "sharp" ||
           action == "skin"
@@ -461,9 +513,7 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
       }
       d.commit(draft, pick) catch {
         err => {
-          guard action == "point" || action == "insert" || action == "elevate" else {
-            raise err
-          }
+          guard grid_edit else { raise err }
           let candidate = review(draft, pick) catch { _ => raise err }
           guard candidate.changed() else { raise err }
           d.pending = Some(Regions(candidate))
@@ -471,15 +521,11 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
           return
         }
       }
-      if action == "point" ||
-        action == "skin" ||
-        action == "apply" ||
-        action == "insert" ||
-        action == "elevate" {
+      if grid_edit || action == "skin" || action == "apply" {
         d.branch = branch
       }
-      if action == "point" || action == "skin" || action == "apply" {
-        d.focus = old_focus
+      if loft_edit || action == "point" || action == "skin" || action == "apply" {
+        d.focus = focus
       }
       if analytic {
         d.show = true

@@ -75,7 +75,13 @@ fn Desk::sizes_page(d : Desk, s : Sizes, error : String?) -> String {
       "</a>",
     )
   }
-  put("</div>")
+  put(
+    "</div><p>" +
+    l(
+      "Save this table separately before returning to the original scene.", "返回原场景前，请单独保存配置表。",
+    ) +
+    "</p>",
+  )
   form()
   put(
     "<input type=hidden name=action value=sizes><div class=fill><label>" +

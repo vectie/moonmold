@@ -2,6 +2,15 @@
 
 ## Native runtime
 
+- When [inserting a loft section](FREEFORM_TO_DELIVERY.md#author-a-guided-loft),
+  take an isocurve from every built wall. Interpolating neighboring
+  section vertices misses guide motion between them. Keep local
+  coordinates under placement and persist the directed edge plus
+  start vertex when linking a guide. A fixed integration rule read
+  982.7485 mm³ for the bent 984 mm³ example. Both adaptive checks
+  reproduced the analytic volume. Show section controls before the
+  four candidate edge rounds so they stay in reach.
+
 - A [rounded corner](FREEFORM_TO_DELIVERY.md#keep-the-angle-at-a-rounded-corner)
   can survive native STEP reimport with the correct volume and still
   fail another reader's edge check. Compare the two representations

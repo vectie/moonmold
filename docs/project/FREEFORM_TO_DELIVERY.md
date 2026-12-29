@@ -368,10 +368,93 @@ stated geometry and operation.
 | v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle) and recover by editing a guide. | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
-| v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Create a row, change its producers and bind shared guides](#author-a-size-in-the-native-table). | The table uses existing named producers. Create new sketches, loft guides and station positions in the source model. |
+| v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Create a row, change its producers and bind shared guides](#author-a-size-in-the-native-table). [Author a guided loft](#author-a-guided-loft) and start a table from the scene. | The table uses existing named producers. Arbitrary sketch profiles and new radius stations still need source edits. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
 | v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). | Resolve mixtures of repeated branches, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Full geometric tolerancing remains open. |
+
+## Author a guided loft
+
+The native workbench could open an existing linked assembly. The
+missing operation was earlier in the workflow. A designer starting
+with an empty scene had to supply a producer, rational profiles,
+compatible guide curves and a configuration document by hand.
+The [workbench walkthrough](NATIVE_WORKBENCH.md#start-a-guided-loft)
+starts at the first profile.
+
+### Phase plan and acceptance
+
+1. **Create.** Use a named `Freeform(Through(...))` in a v3 scene.
+   Start with two to eight rectangular or elliptical sections and
+   four interpolating rails. Keep exact quadratic arcs, including
+   the middle weight √½. Save, reopen and check the solid.
+2. **Edit.** Select the same section and seam from a projected point
+   or the number fields. Move a shared vertex, transform one contour
+   or bend one rail at the parameter midpoint of a span. Apply
+   displacements in the feature frame. Keep the incident edges in
+   agreement with the guide. Rebuild before committing a revision.
+3. **Refine.** Split unequal contours at their combined edge stops.
+   Take the new row directly from the wall isocurves. Reuse the
+   original rail curves. An inserted point must lie on the bent
+   guide even where adjacent source vertices share an X coordinate.
+   Reject a repeated station, an endpoint, zero scale or a warped cap
+   without replacing the last good scene.
+4. **Link.** Start a separate configuration table at the current
+   source. Attach a rail to a directed edge on another part by its
+   persistent references. Verify rebuild, save, reopen, release and
+   return to the original scene. A row export is a snapshot.
+5. **Exchange.** Compare a dimensional calculation with native scene
+   and STEP replays. Check the exported bodies in an independent
+   reader and test the extracted workbench with scripting disabled.
+
+### Measured cases
+
+Start with a 10 × 8 × 12 mm box-shaped loft at t = 0, ½ and 1.
+The smooth station displacement integrates to half its support.
+Each edit in the first three rows starts from 960 mm³.
+
+| Edit | Expected volume in mm³ | Check |
+| --- | ---: | --- |
+| Increase middle width by 2 | 1,056 | 2 × 8 × 12 / 2 added |
+| Move one middle corner out by 2 | 1,008 | Half as much area added |
+| Bend one rail out by 2 at t = ¼ | 984 | Half the height affected |
+| Insert a section at the bent point | 984 | Local vertex (12, 0, 3) preserved |
+| Taper an ellipse with semiaxes 5 and 4 to half size over 12 mm | 140π | Shift the top by 3 and insert at t = 0.375 |
+| Attach the rectangular loft to a 60 × 40 × 20 box | 49,600 | 48,000 + 10 × 8 × 20 |
+
+The triangle-to-quadrilateral case produces six corresponding
+edges per row. Its volume changed by less than 10⁻⁸ mm³. The
+workbench cases use a 10⁻⁶ mm³ replay tolerance. Tests live in
+[`construction_test.mbt`](../../cad/brep/construction_test.mbt)
+and [`loft_wbtest.mbt`](../../cmd/workbench/loft_wbtest.mbt).
+
+Open CASCADE read the bent, refined, tapered, rotated and linked
+exports as valid shapes. All coedges had face curves. The largest
+observed gap was below 1.5 × 10⁻¹⁴ mm. For the bent part, fixed
+quadrature gave 982.7485 mm³. Adaptive integration and Gauss–Kronrod
+both gave 984 mm³ before and after insertion. Scaling the new ellipse
+section in X by 105% and rotating by 10° gave 445.772567 mm³.
+Undo and redo reproduced the corresponding STEP bytes. Reopening
+the linked table reproduced its row report and STEP bytes.
+
+The extracted macOS arm64 build also generated the two initial
+profiles at every section count from 2 through 8. With a 10 × 8 mm
+base, 12 mm height, 50% top scale and 3 mm shift, the independent
+reader returned 14 valid solids. Each rectangle gave 560 mm³ and
+each ellipse 140π mm³ to within 10⁻⁶ mm³. The desktop and 390 px
+views were checked with scripting disabled. A nonplanar cap returned
+HTTP 422, preserved the part identifier in the localized message
+and left the saved scene byte-identical.
+
+### Scope
+
+The workbench seeds two profile types. It can also edit the seams
+of an existing through loft. It does not draw an arbitrary constrained
+sketch or create a spine sweep. Insertion samples the current walls
+and rebuilds the interpolant. The checks above do not establish
+pointwise invariance for every rational network. A new section
+belongs to the scene and is shared by all sizes built from it.
+Self-contact on arbitrary folded walls remains a separate gate.
 
 ## Priorities after the v37 pass
 
