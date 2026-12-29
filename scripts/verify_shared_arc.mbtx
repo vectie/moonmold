@@ -19,18 +19,19 @@ struct Model {
 }
 
 ///|
-// Apply the same projective change of space to both grids.
-struct Perspective {
+// Bend the footprint and apply the same projective map to both grids.
+struct SurfaceMap {
   h : Double
   k : Double
+  bow : Double
 }
 
 ///|
-let identity : Perspective = { h: 0, k: 0, }
+let identity : SurfaceMap = { h: 0, k: 0, bow: 0, }
 
 ///|
-fn Perspective::pole(
-  f : Perspective,
+fn SurfaceMap::pole(
+  f : SurfaceMap,
   u : Double,
   t : Double,
   z : Double,
@@ -60,7 +61,7 @@ fn Model::net(
   m : Model,
   g : Double,
   saddle~ : Bool = false,
-  frame~ : Perspective = identity,
+  frame~ : SurfaceMap = identity,
 ) -> Json {
   let ends = [0.0, m.left, m.right, 1]
   let knots = [0.0]
@@ -89,7 +90,9 @@ fn Model::net(
           m.ratio * m.ratio
         }
         let z = 3.0 + g * (h + (t - u) * dh) + (if saddle { t * v } else { 0 })
-        row.push(frame.pole(t, v, z, w))
+        // Cubic Hermite control for U(1-U) on this knot interval.
+        let bend = u * (1 - u) + (t - u) * (1 - 2 * u)
+        row.push(frame.pole(t, v + frame.bow * bend, z, w))
       }
       net.push(Json(row))
     }
@@ -106,7 +109,7 @@ fn Model::net(
 ///|
 // A different grid on z=3+UV. Move both coordinates by multiples of
 // F=s(1-s)t(1-t) and expand UV exactly in the biquartic basis.
-fn saddle_grid(sign : Double, frame : Perspective) -> Json {
+fn saddle_grid(sign : Double, frame : SurfaceMap) -> Json {
   let f = [0.0, 0.25, 1.0 / 3, 0.25, 0]
   let sf = [0.0, 0, 1.0 / 6, 0.25, 0]
   let d : Json = { "degree": 4, "knots": [0, 0, 0, 0, 0, 1, 1, 1, 1, 1] }
@@ -116,6 +119,18 @@ fn saddle_grid(sign : Double, frame : Perspective) -> Json {
     for j in 0..<=4 {
       let s = i.to_double() / 4
       let t = j.to_double() / 4
+      if frame.bow != 0 {
+        // U=s+e f(s), V=t+(2e/3+0.16 f(s)) f(t). In the quartic
+        // basis the only nonzero coefficient of f² is 1/6 at i=2.
+        let e = -0.27 * sign
+        let ff = if i == 2 { 1.0 / 6 } else { 0.0 }
+        let u = s + e * f[i]
+        let v = t + (2 * e / 3 + 0.16 * f[i]) * f[j]
+        let uu = (i * (i - 1)).to_double() / 12 + 2 * e * sf[i] + e * e * ff
+        let uv = u * (t + 2 * e * f[j] / 3) + 0.16 * (sf[i] + e * ff) * f[j]
+        row.push(frame.pole(u, v + frame.bow * (u - uu), 3 + uv, 1))
+        continue
+      }
       let du = 0.7 * sign
       let dv = -0.45 * sign
       let uv = s * t +
@@ -212,7 +227,7 @@ fn Model::check_curve(
   traces : Array[Json],
   fold~ : Bool = false,
   warp~ : Double = 0,
-  frame~ : Perspective = identity,
+  frame~ : SurfaceMap = identity,
 ) -> String raise {
   guard edge is ["Rational", c, Number(a, ..), Number(b, ..)] else {
     fail("Missing rational edge")
@@ -220,7 +235,8 @@ fn Model::check_curve(
   fn original(t : Double) raise {
     let (x, y, z) = point(c, t)
     let d = 1.0 - frame.h * x / 10 - frame.k * y / 8
-    (x / d, y / d, z / d)
+    let u = x / d / 10
+    (x / d, y / d - 8 * frame.bow * u * (1 - u), z / d)
   }
   let x = original(a).0 / 10
   let y = original(b).0 / 10
@@ -258,6 +274,15 @@ fn Model::check_curve(
     for index, path in traces {
       let (r, s, _) = point(path, t)
       if warp != 0 && index == 1 {
+        if frame.bow != 0 {
+          let e = -0.27 * warp
+          let a = r + e * r * (1 - r)
+          let b = s + (2 * e / 3 + 0.16 * r * (1 - r)) * s * (1 - s)
+          guard (a - u).abs() * 10 < 1.0e-6 && (b - v).abs() * 8 < 1.0e-6 else {
+            fail("Mismatched bowed rim p-curve")
+          }
+          continue
+        }
         let h = warp * r * (1 - r) * s * (1 - s)
         guard (r + 0.7 * h - u).abs() * 10 < 1.0e-6 &&
           (s - 0.45 * h - v).abs() * 8 < 1.0e-6 else {
@@ -297,7 +322,7 @@ fn Model::skin(
   m : Model,
   n : Int32,
   saddle~ : Bool = false,
-  frame~ : Perspective = identity,
+  frame~ : SurfaceMap = identity,
 ) -> Double {
   fn weight(i : Int32) -> Double {
     if i == 0 || i == n {
@@ -328,6 +353,10 @@ fn Model::skin(
         let z = 3.0 +
           m.gain * r * (r - 1) * d * d +
           (if saddle { u * v } else { 0 })
+        // The shear has determinant one. Transform the normal
+        // by its inverse transpose before changing perspective.
+        let dx = dx - 0.8 * frame.bow * (1 - 2 * u) * dy
+        let v = v + frame.bow * u * (1 - u)
         let dot = z - 10 * u * dx - 8 * v * dy
         let nx = frame.h * dot / 10 - dx
         let ny = frame.k * dot / 8 - dy
@@ -397,13 +426,16 @@ async fn drawing(m : Model, path : String) -> Double {
 
 ///|
 async fn main {
-  let (bin, dir, source, perspective) = match @env.args() {
-    [_, b, d] => (b, d, None, false)
-    [_, b, d, "--rewritten", src] => (b, d, Some(src), false)
-    [_, b, d, "--perspective"] => (b, d, None, true)
-    [_, b, d, "--perspective", "--rewritten", src] => (b, d, Some(src), true)
+  let (bin, dir, source, mode) = match @env.args() {
+    [_, b, d] => (b, d, None, "")
+    [_, b, d, "--rewritten", src] => (b, d, Some(src), "")
+    [_, b, d, "--perspective" | "--bowed" as mode] => (b, d, None, mode)
+    [_, b, d, "--perspective" | "--bowed" as mode, "--rewritten", src] =>
+      (b, d, Some(src), mode)
     _ =>
-      fail("Expected BIN NEW_DIRECTORY [--perspective] [--rewritten DIRECTORY]")
+      fail(
+        "Expected BIN NEW_DIRECTORY [--perspective|--bowed] [--rewritten DIRECTORY]",
+      )
   }
   guard !@fs.exists(dir) else { fail("Choose a fresh directory") }
   @fs.mkdir(dir)
@@ -411,6 +443,92 @@ async fn main {
     guard @process.run(bin + "/moonmold-native-cad", [cmd, input, output]).exit_code ==
       0 else {
       fail(cmd + " failed at " + input)
+    }
+  }
+  // Cutting only part of the roof can leave imprints on the full
+  // saddle, a single shortened contact, or two arcs around a hole.
+  async fn windows(pair : Json) {
+    guard pair is { "first": a, "second": b, .. } else {
+      fail("Expected two sheets")
+    }
+    fn pole(x : Double, y : Double) -> Json {
+      { "point": { "x": x, "y": y, "z": 0 }, "weight": 1 }
+    }
+    for
+      (name, l, h, outer, regions, arms, arcs) in [
+        (
+          "through",
+          0.2,
+          0.8,
+          true,
+          (3, 1),
+          [(2.0, 3.0), (6.5, 8.0)],
+          [(3.0, 6.5)],
+        ),
+        ("contact", 0.35, 0.57, true, (1, 1), [], [(3.5, 5.7)]),
+        (
+          "hole",
+          0.4,
+          0.5,
+          false,
+          (3, 3),
+          [(0.0, 3.0), (6.5, 10.0)],
+          [(3.0, 4.0), (5.0, 6.5)],
+        ),
+      ] {
+      let corners = [pole(l, 0.1), pole(h, 0.1), pole(h, 0.9), pole(l, 0.9)]
+      let edges : Array[Json] = corners.mapi((i, p) => {
+        "basis": { "degree": 1, "knots": [0, 0, 1, 1] },
+        "poles": [p, corners[(i + 1) % 4]],
+      })
+      let plan : Json = {
+        "schema": "moonmold.sheet-pair.v2",
+        "first": [
+          "Bound",
+          a,
+          [{ "name": "window", "outer": outer, "edges": edges }],
+        ],
+        "second": b,
+        "keep_first": [],
+        "keep_second": [],
+      }
+      let path = dir + "/" + name
+      @fs.write_text(path + ".sheet-pair.json", plan.stringify())
+      run("sheet-divide", path + ".sheet-pair.json", path + ".json")
+      guard @json.parse(@fs.read_text(path + ".json"))
+        is {
+          "division": {
+            "first": Array(left),
+            "second": Array(right),
+            "seams": Array(cuts),
+            "tangencies": Array(contacts),
+            ..
+          },
+          ..
+        } else {
+        fail("Missing window division")
+      }
+      assert_eq((left.length(), right.length()), regions)
+      fn interval(item : Json) raise {
+        guard item
+          is { "edge": ["Rational", c, Number(u, ..), Number(v, ..)], .. } else {
+          fail("Expected a clipped edge")
+        }
+        let x = point(c, u).0
+        let y = point(c, v).0
+        (x.min(y), x.max(y))
+      }
+      for (items, expected, count) in [(cuts, arms, 2), (contacts, arcs, 1)] {
+        let spans = items.map(interval)
+        assert_eq(spans.length(), count * expected.length())
+        for (start, end) in expected {
+          assert_eq(
+            spans.filter(s => near(s.0, start) && near(s.1, end)).length(),
+            count,
+          )
+        }
+      }
+      println(name + " clipped intervals verified")
     }
   }
   // Use the actual retained recipes. Each wedge produces a separate
@@ -496,7 +614,7 @@ async fn main {
   }
   // Two small regions on the same supporting surface. The two
   // bodies are disjoint but their projected edges can still overlap.
-  async fn wedges(path : String, side : String) {
+  async fn wedges(path : String, side : String, section : Double) {
     let mut reference : Array[Double] = []
     for suffix in ["", "-read"] {
       let input = if suffix == "" {
@@ -510,11 +628,7 @@ async fn main {
         "number": "MM-SADDLE-" + side,
         "revision": "A",
         "section_normal": { "x": 0, "y": 1, "z": 0 },
-        "section_offset_mm": if perspective {
-          3.4
-        } else {
-          3.88
-        },
+        "section_offset_mm": section,
         "visibility": "boundary",
         "section_method": "boundary",
         "scene": scene,
@@ -581,7 +695,7 @@ async fn main {
   ]
   // Keep older sets of six rewritten panels usable. If either new
   // STEP file is supplied, check both independent pairs.
-  if perspective ||
+  if mode != "" ||
     source is None ||
     (
       source is Some(src) &&
@@ -595,18 +709,26 @@ async fn main {
         (0.3, 0.65, 0.8, 1.0),
         (0.27, 0.73, 1.25, -1.0),
         (0.36, 0.59, 1.0, 1.0),
+        (0.3, 0.65, 0.8, 1.0),
       ] {
-      if source is Some(_) && i > 0 {
+      // Also project the first bowed pair. Only V needs a speed
+      // correction even though both families of weights now vary.
+      let combined = i == 3
+      if (source is Some(_) && i > 0) || (combined && mode != "--bowed") {
         break
       }
       let m = Model::{ left: l, right: h, ratio: q, gain: 5, }
       let base = dir + "/saddle-" + i.to_string()
-      let frame : Perspective = if !perspective {
+      let frame : SurfaceMap = if combined {
+        { h: 0.12, k: 0.05, bow: 0.32, }
+      } else if mode == "--bowed" {
+        { ..identity, bow: if i == 1 { -0.24 } else { 0.32 }, }
+      } else if mode == "" {
         identity
       } else if i == 1 {
-        { h: -0.12, k: 0.15, }
+        { ..identity, h: -0.12, k: 0.15, }
       } else {
-        { h: 0.2, k: 0.1, }
+        { ..identity, h: 0.2, k: 0.1, }
       }
       let pair : Json = {
         "schema": "moonmold.sheet-pair.v2",
@@ -642,6 +764,9 @@ async fn main {
       }
       check_arms(cuts.map(trace))
       assert_eq(trace(arc), "shared")
+      if mode == "--bowed" && i == 0 && source is None {
+        windows(pair)
+      }
       for
         (side, recipes, area, gain) in [
           ("roof", a, roof, 5.0),
@@ -674,15 +799,24 @@ async fn main {
           expected.to_string(),
         )
         assert_true(near(total, area) && (area - expected).abs() < 1.0e-6)
-        if i == 0 {
+        if i == 0 || combined {
           let path = base + "." + side
           thicken(path, recipes, m, side)
-          wedges(path, side)
+          let section = if combined {
+            3.85
+          } else if mode == "--bowed" {
+            4.2
+          } else if mode == "--perspective" {
+            3.4
+          } else {
+            3.88
+          }
+          wedges(path, side, section)
         }
       }
     }
   }
-  if perspective {
+  if mode != "" {
     return
   }
   for i, (l, h, q) in [(0.3, 0.65, 1.0), (0.27, 0.73, 0.8), (0.36, 0.59, 1.25)] {

@@ -89,8 +89,9 @@ fn injective_projection(a : @nurbs.Surface, axis : Vec) -> Bool raise {
 ///|
 /// Intersect two tensor sheets with a shared one-to-one parallel
 /// projection. Resolve parameter swaps, reversal and basis differences.
-/// Straight projected rims also permit independent parameter speeds
+/// Matching projected rims also permit independent parameter speeds
 /// for regular sections, including closed components between knots.
+/// Curved rims need matching profiles over every knot interval.
 /// Independent XY grids are restricted to their common rectangle.
 /// A resolved saddle gives four branches ending at the same point.
 /// Singular lines, coincident cells and uncertain contacts raise.

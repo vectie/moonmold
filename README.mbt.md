@@ -140,6 +140,9 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
     to [follow the same contact across two different grids](docs/project/FREEFORM_TO_DELIVERY.md#transfer-a-cut-between-curved-grids).
     In the [projectively transformed pair](fixtures/kernel/perspective-arc.sheet-pair.json)
     the two end regions survive a [rational change of height](docs/project/FREEFORM_TO_DELIVERY.md#cut-a-rational-height-field).
+    Open the [bowed pair](fixtures/kernel/bowed-arc.sheet-pair.json)
+    and [shorten the cut](docs/project/FREEFORM_TO_DELIVERY.md#compare-curved-projected-rims)
+    to see why only one sheet splits.
     On the [crossed roof](fixtures/kernel/junction.drawings.json)
     both curves cut the plate. Check [which two regions form the section](docs/project/FREEFORM_TO_DELIVERY.md#split-two-crossing-cuts).
     Compare the [three-way crossing](fixtures/kernel/triple.drawings.json)

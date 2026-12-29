@@ -475,6 +475,14 @@ fn factor_charts(base : @nurbs.Surface) -> Array[(Double, Double)] {
   }
   let us = speeds(base.u, i => base.net[i][0].weight)
   let vs = speeds(base.v, j => base.net[0][j].weight)
+  // Projecting a bowed rim can give quadratic weights even if its
+  // parameter is affine. Keep the other direction's speed in that case.
+  if !us.contains(1.0) {
+    us.push(1.0)
+  }
+  if !vs.contains(1.0) {
+    vs.push(1.0)
+  }
   let charts = [(1.0, 1.0)]
   for i, r in us {
     for j, q in vs {

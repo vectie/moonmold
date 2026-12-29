@@ -164,8 +164,104 @@ fn SectionWindow::simple(w : SectionWindow) -> Bool raise {
 }
 
 ///|
-// A nonsingular projection with the same four straight boundary segments
-// covers the same domain, even when the inverse charts differ inside.
+// Compare complete directed rims in a projection normal to axis.
+// The adjacent rim chord is transverse to this side on both grids
+// by the signed direction test. Use it to define a common station.
+fn matching_rims(
+  a : @nurbs.Surface,
+  b : @nurbs.Surface,
+  axis : Vec,
+) -> Bool raise {
+  let transverse = a.net[a.net.length() - 1][0].point.sub(a.net[0][0].point)
+  let station = transverse.cross(axis)
+  guard station.length() > 1.0e-12 else { return false }
+  for last in [false, true] {
+    let first = a.net[if last { a.net.length() - 1 } else { 0 }]
+    let second = b.net[if last { b.net.length() - 1 } else { 0 }]
+    let origin = first[0].point
+    let chord = first[first.length() - 1].point.sub(origin)
+    let normal = chord.cross(axis)
+    guard normal.length() > 1.0e-12 else { return false }
+    fn straight(row : Array[@nurbs.Pole]) {
+      row.all(p => {
+        p.point.sub(origin).dot(normal).abs() <= 1.0e-12 * normal.length()
+      })
+    }
+    if straight(first) && straight(second) {
+      continue
+    }
+    let x = if chord.dot(station) > 0 {
+      station.unit()
+    } else {
+      station.unit().scale(-1)
+    }
+    let y = axis.cross(x)
+    fn profiles(basis : @nurbs.Basis, row : Array[@nurbs.Pole]) raise {
+      @nurbs.curve(basis, row)
+      .spans(0, 1)
+      .map(span => {
+        Profile(
+          span.2.map(p => {
+            let q = p.point.sub(origin)
+            { ..p, point: v(q.dot(x), q.dot(y), 0), }
+          }),
+        )
+      })
+    }
+    let left = profiles(a.v, first)
+    let right = profiles(b.v, second)
+    if !same_projected_path(left, right) {
+      return false
+    }
+  }
+  true
+}
+
+///|
+// Consume both partitions in physical order. Never skip a short
+// knot interval or infer equality from shared endpoints alone.
+fn same_projected_path(left : Array[Profile], right : Array[Profile]) -> Bool {
+  for p in left + right {
+    for k in 1..<p.0.length() {
+      guard p.0[k].point.x > p.0[k - 1].point.x else { return false }
+    }
+  }
+  let mut i = 0
+  let mut j = 0
+  while i < left.length() && j < right.length() {
+    let a = left[i]
+    let b = right[j]
+    let (p, q) = if a.last().sub(b.last()).length() <= 1.0e-12 {
+      i += 1
+      j += 1
+      (a, b)
+    } else if a.last().x < b.last().x {
+      guard a.last().x > b.first().x else { return false }
+      let (head, tail) = b.cut(a.last().x)
+      right[j] = tail
+      i += 1
+      (a, head)
+    } else {
+      guard b.last().x > a.first().x && b.last().x < a.last().x else {
+        return false
+      }
+      let (head, tail) = a.cut(b.last().x)
+      left[i] = tail
+      j += 1
+      (head, b)
+    }
+    if p.timed_gap(q) is Some(gap) &&
+      gap.all(d => d.x * d.x + d.y * d.y <= 1.0e-24) {
+      continue
+    }
+    guard p.same_graph(q, 0) else { return false }
+  }
+  i == left.length() && j == right.length()
+}
+
+///|
+// Two injective projections with matching rims cover the same
+// domain, even when the inverse charts differ inside.
 fn independent_chart(
   a : @nurbs.Surface,
   b : @nurbs.Surface,
@@ -186,17 +282,10 @@ fn independent_chart(
       }
     }
   }
-  for net in [a, b, a.transpose(), b.transpose()] {
-    for row in [net.net[0], net.net[net.net.length() - 1]] {
-      let start = row[0].point
-      let n = row[row.length() - 1].point.sub(start).cross(axis)
-      guard n.length() > 1.0e-12 &&
-        row.all(p => p.point.sub(start).dot(n).abs() <= 1.0e-12 * n.length()) else {
-        return None
-      }
-    }
-  }
-  guard injective_projection(a, axis) && injective_projection(b, axis) else {
+  guard injective_projection(a, axis) &&
+    injective_projection(b, axis) &&
+    matching_rims(a, b, axis) &&
+    matching_rims(a.transpose(), b.transpose(), axis) else {
     return None
   }
   let direction = if b.at(0.5, 0.5).normal().dot(axis) > 0 {

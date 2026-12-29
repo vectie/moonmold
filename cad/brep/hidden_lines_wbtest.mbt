@@ -719,6 +719,20 @@ test "image interval bounds match unrestricted curve subdivision across reversal
 }
 
 ///|
+test "a viewing ray must reach the retained body on all axes at once" {
+  let box : Limits = { low: v(6, 2, 2), high: v(9, 5, 4), }
+  let p = v(1.416682903588833, 3.239883603396633, 2.942155775409259)
+  assert_false(box.meets_ray(p, v(0, -1, 0)))
+  assert_false(box.meets_ray(p, v(-1, 0, 0)))
+  assert_true(box.meets_ray(p, v(1, 0, 0)))
+  // The two slabs are in front but their intervals do not overlap.
+  assert_false(box.meets_ray(v(0, 0, 3), v(1, 1, 0).unit()))
+  assert_true(box.meets_ray(v(0, 0, 3), v(2, 1, 0).unit()))
+  assert_true(box.meets_ray(v(9 + EPS / 2, 6, 3), v(0, -1, 0)))
+  assert_true(box.meets_ray(v(7, 3, 3), v(0, 0, -1)))
+}
+
+///|
 // The two solids retain disjoint regions of one saddle. Their
 // supporting nets coincide, although the actual faces cannot meet.
 test "separated wedges on one spline keep their visible edges in an assembly" {

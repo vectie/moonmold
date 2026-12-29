@@ -2,6 +2,28 @@
 
 ## Native runtime
 
+- [Two trims on a bowed saddle](FREEFORM_TO_DELIVERY.md#compare-curved-projected-rims)
+  can share a fold of their full support. The front ray at x ≈ 1.417 mm
+  never enters the right wedge. Tracing that fold against the untrimmed
+  support exhausted the ray budget. Check the forward ray against the
+  retained body's bounds. Keep the projected crossings. Two disjoint
+  bodies can still obscure one another.
+
+- [Curved projected rims](FREEFORM_TO_DELIVERY.md#compare-curved-projected-rims)
+  can meet at both ends and the midpoint while diverging between them.
+  Split at the union of the projected knot stations and verify both
+  complete curves. On the bowed saddle a triangular polynomial fit
+  extrapolated into the last cell and lost a repeated root. Include
+  both far rims in the QR fit for cubics and higher powers. Keep the
+  direct plane and quadric interpolation. Fitting the straight saddle
+  by QR changed the trims enough for its front view to lose a projected
+  contact. In the combined projection, the correct speed pair (1, 0.8)
+  was absent because the U rim has quadratic weights. Include identity
+  separately on each axis. A short window also leaves a quadratic
+  trim beside a fitted cubic. Use the full parabolic separation test
+  there. Initial curvature alone misses a second meeting at x = 0.5
+  in the [regression](../../cad/brep/projected_rims_wbtest.mbt).
+
 - [Rational heights](FREEFORM_TO_DELIVERY.md#cut-a-rational-height-field)
   couple the rim weights to the geometry. The first weight ratio alone
   gave the wrong branch speeds after a projective change of space.

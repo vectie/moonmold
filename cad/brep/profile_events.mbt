@@ -75,11 +75,7 @@ fn Profile::between(
 // rt/(1-t+rt), preserving the directed locus. Compare the leading
 // X displacement at the start. A ratio of end weights alone would
 // depend on the degree used to represent the same arc.
-fn Profile::synchronize(
-  c : Profile,
-  other : Profile,
-  emit : (Vec) -> Unit,
-) -> Bool {
+fn Profile::timed_gap(c : Profile, other : Profile) -> Array[Vec]? {
   fn coefficient(p : Profile, i : Int32) {
     let q = p.0[i]
     choose(p.0.length() - 1, i) *
@@ -93,26 +89,34 @@ fn Profile::synchronize(
     if a == 0 && b == 0 {
       continue
     }
-    guard a > 0 && b > 0 else { return false }
+    guard a > 0 && b > 0 else { return None }
     let factor = @math.pow(b / a, 1.0 / i.to_double())
     let ps = c.0.mapi((j, p) => @nurbs.Pole::{
       ..p,
       weight: p.weight * @math.pow(factor, j.to_double()),
     })
-    guard ps.all(p => p.weight.is_finite() && p.weight > 0) else {
-      return false
-    }
+    guard ps.all(p => p.weight.is_finite() && p.weight > 0) else { return None }
     let gap = Profile(ps).gap(other)
     let tol = 1.0e-13 * (c.last().x - c.first().x).min(10)
-    guard gap.all(q => q.x.abs() <= tol) else { return false }
-    if !gap.all(q => q.y.abs() < 1.0e-12) {
-      for t in station_roots(gap.map(q => q.y * q.z)) {
-        emit(other.point(t))
-      }
-    }
-    return true
+    guard gap.all(q => q.x.abs() <= tol) else { return None }
+    return Some(gap)
   }
-  false
+  None
+}
+
+///|
+fn Profile::synchronize(
+  c : Profile,
+  other : Profile,
+  emit : (Vec) -> Unit,
+) -> Bool {
+  guard c.timed_gap(other) is Some(gap) else { return false }
+  if !gap.all(q => q.y.abs() < 1.0e-12) {
+    for t in station_roots(gap.map(q => q.y * q.z)) {
+      emit(other.point(t))
+    }
+  }
+  true
 }
 
 ///|

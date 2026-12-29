@@ -1593,6 +1593,31 @@ This run compares the two rewritten pairs with fresh source builds.
 moon run --target native scripts/verify_shared_arc.mbtx "$run/package/bin" "$run/perspective-recut" --perspective --rewritten "$run/perspective-exchange"
 ```
 
+Open the [bowed pair](../../fixtures/kernel/bowed-arc.sheet-pair.json)
+and repeat the two selections. Use y = 4.2 mm for the section.
+Generate the [three clipped cases](FREEFORM_TO_DELIVERY.md#compare-curved-projected-rims)
+with the first command below. Open `through.sheet-pair.json`,
+`contact.sheet-pair.json` and `hole.sheet-pair.json` in the output
+directory. Compare the number of regions on A and B and the ends of
+each contact. The shorter through cut divides only A.
+Open `saddle-3.sheet-pair.json` for the combined bend and perspective
+change. Use y = 3.85 mm for this pair. Check both ends of the front
+view in `saddle-3.saddle-paper/review.pdf`. Compare the same view
+after STEP import under `saddle-3.saddle-read-paper`.
+
+```sh
+moon run --target native scripts/verify_shared_arc.mbtx "$run/package/bin" "$run/bowed" --bowed
+```
+
+In the second STEP writer, open `bowed/saddle-0.roof-step/model.step`
+and `bowed/saddle-0.saddle-step/model.step`. Save the two files as
+`roof.step.stp` and `saddle.step.stp` under `$run/bowed-exchange`.
+Compare both sections against fresh builds.
+
+```sh
+moon run --target native scripts/verify_shared_arc.mbtx "$run/package/bin" "$run/bowed-recut" --bowed --rewritten "$run/bowed-exchange"
+```
+
 To [test a second STEP writer](FREEFORM_TO_DELIVERY.md#recover-a-repeated-curve-after-a-second-step-writer),
 open each `branches/N-step/model.step` in the second kernel and
 save it as `N.step.stp` under `$run/exchange` for N from 0 to 7.

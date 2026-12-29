@@ -93,14 +93,16 @@ fn height_graph(
     x: dy.cross(axis).scale(1 / area),
     y: axis.cross(dx).scale(1 / area),
   }
-  // Q(0,0)=1 fixes scale. On a rational grid several stations
-  // can give dependent rows, so allow pivots from the whole square.
+  // Keep direct interpolation for planes and quadrics. For cubics
+  // and above, extrapolating from half the chart perturbs repeated
+  // roots on the far rim. Rational fits also need the whole square.
+  let direct = divisor == 0 && degree <= 2
   let count = (divisor + 1) * (divisor + 2) / 2
   let steps = degree + divisor
   let n = steps.to_double()
   let rows = []
   for i in 0..<=steps {
-    let last = if divisor == 0 { steps - i } else { steps }
+    let last = if direct { steps - i } else { steps }
     for j in 0..<=last {
       let p = s.at(i.to_double() / n, j.to_double() / n).point
       let z = p.sub(origin).dot(axis)
@@ -112,11 +114,7 @@ fn height_graph(
       rows.push(terms)
     }
   }
-  let fit = if divisor == 0 {
-    solve_branch_rows(rows)
-  } else {
-    quotient_fit(rows)
-  }
+  let fit = if direct { solve_branch_rows(rows) } else { quotient_fit(rows) }
   guard fit is Some(coefficients) else { return None }
   let split = powers.length()
   Some({

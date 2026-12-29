@@ -1,5 +1,6 @@
 import {
   "vectie/moonmold/cad/nurbs",
+  "moonbitlang/core/double",
   "moonbitlang/core/math",
   "vectie/moonmold/cad/solid",
 }

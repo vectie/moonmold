@@ -187,6 +187,30 @@ fn same_view_surface(a : Surface, b : Surface) -> Bool {
 }
 
 ///|
+// A second body may share the entire supporting surface, including
+// a fold under this ray, yet retain only a distant trim. Intersect the
+// forward ray with the retained body's three padded coordinate slabs.
+fn Limits::meets_ray(box : Limits, p : Vec, eye : Vec) -> Bool {
+  let mut start = 0.0
+  let mut end = @double.infinity
+  fn clip(low : Double, high : Double, x : Double, step : Double) {
+    let lo = low - x - EPS
+    let hi = high - x + EPS
+    if step == 0 {
+      return lo <= 0 && hi >= 0
+    }
+    let a = lo / step
+    let b = hi / step
+    start = start.max(a.min(b))
+    end = end.min(a.max(b))
+    start <= end
+  }
+  clip(box.low.x, box.high.x, p.x, eye.x) &&
+  clip(box.low.y, box.high.y, p.y, eye.y) &&
+  clip(box.low.z, box.high.z, p.z, eye.z)
+}
+
+///|
 /// Find visible and occluded intervals directly on the trimmed bodies.
 /// The eye vector points towards the viewer. A direction whose silhouettes
 /// or trim events cannot be resolved raises an error for the whole view.
@@ -371,6 +395,9 @@ pub fn visibility(
       let p = (path.sample)((last + t) / 2)
       let mut hidden = false
       for s in surfaces {
+        if s.owner != path.body && !bounds[s.owner].meets_ray(p, eye) {
+          continue
+        }
         if s.blocks(path, p, eye, bodies) {
           hidden = true
           break

@@ -652,7 +652,11 @@ fn separate_arms(p : @nurbs.Curve, q : @nurbs.Curve) -> Bool {
   if separated_graph_arms(p, q) {
     return true
   }
-  guard p.basis.degree >= 3 && q.basis.degree >= 3 else { return false }
+  // Clipping can leave a quadratic arm beside a cubic fit.
+  // Their homogeneous separator works at either degree.
+  guard p.basis.degree >= 3 && q.basis.degree >= 3 else {
+    return parabolic_separator(p, q)
+  }
   fn side(c : @nurbs.Curve, start : Double) {
     let mut sign = 0
     for (_, _, row) in c.spans(start, 1 - start) {
