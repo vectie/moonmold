@@ -146,10 +146,15 @@ fn Step::support(s : Step, surface : @brep.Surface) -> String raise {
 }
 
 ///|
-fn Step::solids(s : Step, id : String, b : @brep.Body) -> Array[String] raise {
+fn Step::solids(
+  s : Step,
+  id : String,
+  b : @brep.Body,
+  sheet_source? : @brep.Body,
+) -> Array[String] raise {
   let vertices = b.vertices.map(p => s.add("VERTEX_POINT('',\{s.point(p)})"))
   let supports = b.faces.map(f => s.support(f.surface))
-  let edges = b.edges.map(e => {
+  let edges = b.edges.mapi((i, e) => {
     let space = match e.curve {
       Trace(ps) => @brep.Curve::Rational(step_trace(ps), 0, 1)
       c => c
@@ -185,12 +190,26 @@ fn Step::solids(s : Step, id : String, b : @brep.Body) -> Array[String] raise {
             pcurves.push(s.pcurve(supports[j], uv))
           }
         (Spline(surface), _) => {
-          let chart = if space is (Arc(_, _, _, _) | Line(_, _)) {
+          let chart = if sheet_source is Some(source) &&
+            source.edges[i].curve is Rational(rail, _, _) &&
+            rail.basis.degree > 25 &&
+            source.faces[j].surface is Spline(original) {
+            source.edges[i].curve.exchange_pcurve(original)
+          } else if space is (Arc(_, _, _, _) | Line(_, _)) {
             iso_pcurve(space, surface)
           } else if e.curve is Trace(_) {
             space.fitted_pcurve(surface)
           } else {
             space.exchange_pcurve(surface)
+          }
+          if sheet_source is Some(_) {
+            guard chart is Some(uv) &&
+              uv.basis.degree <= 25 &&
+              space.matches_pcurve(surface, uv) else {
+              fail(
+                "Missing or inconsistent parameter curve on sheet face \{j}, edge \{i}",
+              )
+            }
           }
           if chart is Some(path) {
             let uv = s.rational_edge(path, 0, 1, plane=@solid.identity())
@@ -246,6 +265,7 @@ fn encode_step(
   parts : Array[Component],
   bodies : Array[@brep.Body],
   tree? : ProductTree,
+  sheet_source? : @brep.Body,
 ) -> String raise {
   let s : Step = { rows: [], }
   let app = s.add("APPLICATION_CONTEXT('automotive design')")
@@ -274,7 +294,9 @@ fn encode_step(
   if tree is Some(assembly) {
     s.structure(assembly, context, view, def, shape, geo)
   } else {
-    let models = parts.mapi((i, p) => s.solids(p.id, bodies[i])).flatten()
+    let models = parts
+      .mapi((i, p) => s.solids(p.id, bodies[i], sheet_source?))
+      .flatten()
     let rep = s.add(
       "ADVANCED_BREP_SHAPE_REPRESENTATION('',(\{models.join(",")}),\{geo})",
     )
@@ -283,7 +305,9 @@ fn encode_step(
   [
     "ISO-10303-21;",
     "HEADER;",
-    if parts.any(p => p.shape.polygon_sections()) {
+    if sheet_source is Some(_) {
+      "FILE_DESCRIPTION(('MoonMold derived sheet copy, degree limit 25'),'2;1');"
+    } else if parts.any(p => p.shape.polygon_sections()) {
       "FILE_DESCRIPTION(('MoonMold BREP includes polygon sections. Smooth source curves are not reconstructed.'),'2;1');"
     } else {
       "FILE_DESCRIPTION(('MoonMold boundary solids'),'2;1');"

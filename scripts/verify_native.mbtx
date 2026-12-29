@@ -1328,6 +1328,96 @@ async fn main {
     println(name + " transverse regions passed")
   }
 
+  // Pull a single interior pole of a weighted (26,27) panel. Changing
+  // only the sides of the solid cannot satisfy this volume check.
+  let file = "fixtures/kernel/degree-ten-plug.scene.json"
+  let panel_source = @json.parse(@fs.read_text(file))
+  let panel = dir + "/panel.scene.json"
+  guard panel_source is { "objects": [Object(part)], .. } else {
+    fail("Expected one sheet")
+  }
+  fn axis(p : Int32) -> Json {
+    {
+      "degree": p,
+      "knots": Json(Array::make(p + 1, 0.0) + Array::make(p + 1, 1.0)),
+    }
+  }
+  let net = Array::makei(27, i => {
+    Array::makei(28, j => {
+      let u = i.to_double() / 26
+      let v = j.to_double() / 27
+      let h = if i == 13 && j == 14 { 0.15 } else { 0.0 }
+      let z = 1.2 * (u * (1 - u) + v * (1 - v)) + 0.4 * u * v + h
+      let pole : Json = {
+        "point": { "x": 10.0 * u, "y": 8.0 * v, "z": z },
+        "weight": 1.0 + 0.08 * u * v,
+      }
+      pole
+    })
+  })
+  part["shape"] = [
+    "Freeform",
+    [
+      "SheetSkin",
+      ["Net", { "u": axis(26), "v": axis(27), "net": Json(net) }],
+      0.25,
+      0.001,
+    ],
+  ]
+  @fs.write_text(panel, panel_source.stringify())
+  for
+    (name, plug, degree, nfaces, nedges, volume) in [
+      ("sheet-copy", file, 39, 4, 6, 6.687147935419165),
+      ("panel-copy", panel, 27, 6, 12, 20.277812351413342),
+    ] {
+    let relay = dir + "/" + name
+    run("moonmold-native-cad", ["sheet-step", plug, relay])
+    let copy = relay + "/exchange.step"
+    guard @fs.read_binary(plug) == @fs.read_binary(relay + "/source.scene.json") &&
+      @json.parse(@fs.read_text(relay + "/report.json"))
+      is {
+        "schema": "moonmold.sheet-step.v1",
+        "source_degree": original,
+        "exchange_degree": 10,
+        "bound_mm": Number(error, ..),
+        "faces": fc,
+        "edges": ec,
+        ..
+      } &&
+      original == Json(degree) &&
+      fc == Json(nfaces) &&
+      ec == Json(nedges) &&
+      error >= 0 &&
+      error <= 2.0e-9 else {
+      fail("Invalid sheet copy report")
+    }
+    run("moonmold-native-cad", ["import-step", copy, relay + "-read"])
+    check_boundary(
+      @json.parse(@fs.read_text(relay + "-read/scene-manifest.json")),
+      copy,
+      volume,
+      nedges,
+      faces=nfaces,
+    )
+    let mapping = relay + "/faces.json"
+    run("moonmold-native-cad", ["recover-sheet", plug, copy, mapping])
+    guard @json.parse(@fs.read_text(mapping))
+      is { "schema": "moonmold.sheet-recovery.v1", "faces": Array(rows), .. } &&
+      rows.length() == nfaces else {
+      fail("Missing sheet face correspondence")
+    }
+    for i in 0..<nfaces {
+      guard rows
+        .filter(r => r is { "source_face": k, .. } && k == Json(i))
+        .length() ==
+        1 &&
+        rows.filter(r => r is { "step_face": k, .. } && k == Json(i)).length() ==
+        1 else {
+        fail("Ambiguous face correspondence")
+      }
+    }
+    println(name + " degree-limited STEP copy and sheet recovery passed")
+  }
   // Reuse both selections from the unsplit support. Equal areas
   // alone would miss a lost or rebound region after knot insertion.
   guard @json.parse(@fs.read_text(dir + "/window.json"))

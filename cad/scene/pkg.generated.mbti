@@ -34,6 +34,8 @@ pub fn export_history(String, String, String) -> Unit raise
 
 pub fn export_scene(String, String) -> Unit raise
 
+pub fn export_sheet_step(String, String) -> Unit raise
+
 pub fn import_step(String) -> @json.Json raise
 
 pub fn import_step_file(String, String) -> Unit raise
@@ -125,7 +127,9 @@ pub struct Revision {
   step : String
   // private fields
 }
+pub fn Revision::needs_sheet_copy(Self) -> Bool
 pub fn Revision::part(Self, Int32) -> (@brep.Body, Double, Bool) raise
+pub fn Revision::sheet_bundle(Self) -> Array[(String, String)] raise
 
 #derive(@json.FromJson, @json.ToJson)
 pub(all) struct SheetPair {

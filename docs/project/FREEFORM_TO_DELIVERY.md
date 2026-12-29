@@ -1193,12 +1193,9 @@ missed the reflected parameter on a reversed boundary rail.
 The native volume differed from the exported model by less than
 10⁻¹² mm³.
 
-The next exchange test must cover both the edge and its incident
-wall. Keep the source model intact. For an explicitly derived
-exchange copy, bound the discrepancy on each span after common
-degree elevation, retain positive weights and shared endpoints,
-then check the same rails on both incident supports. Require a
-valid independent transfer, rewrite and four recovered face keys.
+The [degree-limited exchange test](#send-a-high-degree-window-to-a-second-kernel)
+covers both the edge and its incident wall. Require a valid
+independent transfer, rewrite and four recovered face keys.
 Parsing the file alone cannot pass this test.
 
 ### Close a turn at a knot corner
@@ -1262,7 +1259,91 @@ point and fall back to projection if neither matches. Import of
 the identical file took 8.29 seconds, face recovery 9.68 seconds.
 The manifest, both skin nets and all four mappings matched the
 earlier run exactly. These single timings measure native replay.
-Independent transfer of the degree-39 geometry remains open.
+The original degree-39 representation exceeds this external reader's
+limit. Use the separate copy below when exchanging with that reader.
+
+### Send a high-degree window to a second kernel
+
+The [editable B1 plug](../../fixtures/kernel/degree-ten-plug.scene.json)
+has a cubic trim on a (10, 3) patch. Its exact lift has degree
+3 × (10 + 3) = 39. On the degree-fourteen tool the same operation
+gives 51. A reader capped at 25 can parse both files and still fail
+to transfer the body. Keep both the editable recipe and the ordinary
+STEP export unchanged.
+
+1. **Make the choice explicit.** From the applied scene choose
+   **Compatible STEP · ZIP** or run the [native command](../NATIVE_SCENE.md#degree-limited-sheet-exchange).
+   Return the original scene, a separately identified STEP copy and a
+   report. Reuse the accepted body in the workbench. Defer reduction to
+   download so that moving a point does not build a second solid.
+2. **Reduce a complete strip.** For each direction over degree 25,
+   express each span in local homogeneous coordinates and interpolate
+   a degree-ten candidate. Keep both end poles and their weights.
+   Split every row at the same parameter if any weight is invalid or
+   the common-basis test fails. Share the resulting knot sequence and
+   use the wall rails for the corresponding spatial edges. Verify
+   incidence and positive volume before writing.
+3. **Check the interior.** Elevate the candidate to the original
+   degree on each span. Let (pᵢ,wᵢ) and (qᵢ,zᵢ) be corresponding
+   Euclidean points and positive weights. For a candidate point Q,
+   the difference multiplied by the original denominator is
+   Σ Bᵢ [wᵢ(pᵢ − qᵢ) + (wᵢ − zᵢ)(qᵢ − Q)]. The basis functions Bᵢ
+   are nonnegative. With D the candidate control box diagonal, take
+   the maximum of ‖pᵢ − qᵢ‖ + D |wᵢ − zᵢ| / wᵢ. This includes all
+   rows and the space between them. Require at most 10⁻⁹ mm per
+   direction. Add the two estimates when both axes change. The
+   calculation uses floating point and excludes upstream normal fit
+   error and downstream text conversion.
+4. **Keep both representations of each trim.** Invert the original
+   spatial edge on its source support before checking the reduced
+   edge against the lifted parameter curve. Inverting the reduced
+   degree directly loses the integral trim degree. Require a verified
+   parameter curve of degree at most 25 on each incident sheet.
+   Decline the copy when any correspondence is unresolved.
+5. **Check the receiver.** Transfer and rewrite with Open CASCADE
+   7.9.3, transfer the rewritten file again, then import and recover
+   it against the original scene. Compare a complete tensor strip
+   one interval at a time when the transverse bases agree. Still
+   require the oriented perimeter and a unique face assignment.
+
+| B1 | Highest spatial degree, original → copy | Reduction estimate in mm | Reopened volume in mm³ |
+| --- | --- | ---: | ---: |
+| Degree ten | 39 → 10 | 6.94 × 10⁻¹⁰ | 6.6871479354 |
+| Moved radially by 0.2 mm | 39 → 10 | 4.85 × 10⁻¹⁰ | 4.7374883215 |
+| Double parameter speed | 39 → 10 | 2.58 × 10⁻¹³ | 6.6869511603 |
+| Degree fourteen | 51 → 14 | 4.57 × 10⁻¹⁰ | 6.9043177507 |
+
+For all four copies the independent reader found one valid solid,
+four faces, twelve directed edge uses and no missing parameter
+curves before and after rewrite. The maximum gap at 4,097 stations
+per use was below 2.99 × 10⁻¹⁰ mm. All four source faces mapped
+uniquely, in the order 0,3,2,1. Volume differed from the original
+by less than 4 × 10⁻¹¹ mm³. A separate de Boor evaluator compared
+the two ruled walls at a 9 × 9 grid per original span against both
+versions. The maximum of 246,726 sampled distances was below
+3.82 × 10⁻¹¹ mm. Sampling is separate from the control-net estimate.
+
+The equal-partition comparison reduced recovery of the degree-51
+case from 72.28 to 8.86 seconds in individual runs on the same Mac.
+It retained the original mapping. The general partition comparison
+remains available when the number of spans changes.
+
+Two further checks rotated the ordinary and double-speed plugs
+about X with cosine 0.8 and sine 0.6, then translated them by
+(120, −36, 70) mm. Both retained the four mappings. Each component
+of the reopened centroid differed from the transformed value by
+less than 6 × 10⁻¹² mm. These are placed single solids.
+
+**Changing both directions.** Build a (26, 27) tensor sheet with
+u = i/26, v = j/27, poles (10u, 8v, 1.2(u(1 − u) + v(1 − v)) + 0.4uv)
+and weights 1 + 0.08uv. Lift pole (13, 14) by 0.15 mm without moving
+any boundary pole. Thicken by 0.25 mm at 0.001 mm tolerance. Each
+revision transferred before and after rewrite as one valid solid,
+six faces and 24 directed uses, with all parameter curves present.
+Volume changed from 20.2727055420 to 20.2778123514 mm³. Each scene
+recovered its own six faces. Comparing the revised source with the
+earlier file rejected the match. The packaged verifier rebuilds
+the revised panel and the original degree-ten plug.
 
 ## Execution order
 
@@ -1301,7 +1382,7 @@ stated geometry and operation.
 | v32 · [Open both ends](#open-both-ends), change the signed offset, restore the edited solid and [detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle). [Fit and reopen both window patches](#fit-and-reopen-the-two-window-patches). | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). [Edit one wall](#change-one-wall-without-refitting-its-neighbours) or [move a blind floor](#stop-a-passage-at-a-planar-floor). [Edit the radius stations](#edit-the-radius-stations). | The table uses existing named producers. Material islands inside holes and splitting or merging passages remain open. |
-| v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. | Transfer the [degree-39 window walls](#window-checks-and-limits). Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
+| v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. [Exchange degree-39 and degree-51 window walls as checked copies](#send-a-high-degree-window-to-a-second-kernel). | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
 | v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). [Control form and orientation on an editable face](#geometric-controls-on-freeform-parts). | Resolve mixtures of repeated branches, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Multiple-datum systems, position and runout remain open. |
 

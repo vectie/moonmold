@@ -524,3 +524,52 @@ test "save and thicken just the common material after changing parameter speed" 
   revision(d, "action=solid&sheet=shared&distance=1&tol=0.001")
   round_trip_volume(d, area)
 }
+
+///|
+test "a high-degree sheet offers a separate copy while keeping exact STEP" {
+  let plain = Desk::open(sample())
+  assert_false(plain.page(None).contains("/sheet.zip"))
+  let d = Desk::open(
+    read_source(
+      @fs.read_file_to_string("fixtures/kernel/degree-ten-plug.scene.json"),
+    ),
+  )
+  let exact = d.model.revision.step
+  assert_true(exact.contains("B_SPLINE_SURFACE(39,1,"))
+  assert_true(d.page(None).contains("/sheet.zip?v=0"))
+  revision(d, "action=language")
+  let page = d.page(None)
+  assert_true(
+    page.contains("兼容 STEP") &&
+    page.contains("/sheet.zip?v=1") &&
+    page.contains("/model.step"),
+  )
+  guard d.model.revision.sheet_bundle()
+    is [
+      ("source.scene.json", source),
+      ("exchange.step", copy),
+      ("report.json", report),
+    ] else {
+    fail("Incomplete sheet download")
+  }
+  assert_eq(@json.parse(source), d.model.source)
+  assert_true(
+    copy.contains("derived sheet copy") &&
+    !copy.contains("B_SPLINE_CURVE(39,") &&
+    !copy.contains("B_SPLINE_SURFACE(39,"),
+  )
+  guard @json.parse(report)
+    is {
+      "source_degree": 39,
+      "exchange_degree": 10,
+      "bound_mm": Number(e, ..),
+      ..
+    } else {
+    fail("Missing reduction result")
+  }
+  assert_true(e > 0 && e < 1.0e-9)
+  assert_true(d.points().is_empty())
+  revision(d, "action=handles")
+  assert_eq(d.points().length(), 33)
+  assert_true(d.model.revision.step == exact)
+}

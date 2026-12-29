@@ -127,6 +127,30 @@ async fn serve(d : Desk, port : String) -> Unit {
         }
         send(200, "application/json", @utf8.encode(data.stringify(indent=2)))
       }
+      (Get, path) if path == "/sheet.zip?v=\{d.version}" &&
+        d.study is None &&
+        d.sizes is None &&
+        d.model.revision.needs_sheet_copy() => {
+        let files = d.model.revision.sheet_bundle() catch {
+          _ => {
+            send(
+              422,
+              html,
+              @utf8.encode(d.page(Some("Sheet copy unavailable"))),
+            )
+            return
+          }
+        }
+        let bytes = @format.zip(
+          files.map(pair => (pair.0, @utf8.encode(pair.1))),
+        )
+        conn.send_response(200, "OK", extra_headers={
+          "Content-Type": "application/zip",
+          "Content-Disposition": "attachment; filename=sheet.zip",
+        })
+        conn.write(bytes)
+        conn.end_response()
+      }
       (Get, path) if path == "/model.step" || path == "/model.scene.json" => {
         let source = if d.sizes is Some(s) {
           guard s.selected() is Some(source) else {

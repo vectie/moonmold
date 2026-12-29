@@ -32,7 +32,7 @@ fn Desk::open(source : Json) -> Desk raise {
   }
   let study = read_study(source)
   let sizes = read_sizes(source)
-  {
+  let desk : Desk = {
     sizes,
     study,
     book,
@@ -54,6 +54,8 @@ fn Desk::open(source : Json) -> Desk raise {
     undo: [],
     redo: [],
   }
+  desk.frame_poles()
+  desk
 }
 
 ///|
@@ -316,6 +318,7 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
         d.pending = Some(Rims(r))
       } else {
         d.commit(value, 0)
+        d.frame_poles()
       }
     }
     "sample" => d.commit(sample(), 0)

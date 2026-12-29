@@ -443,6 +443,7 @@ fn Desk::study_edit(
             part("sheet-" + sheet + suffix, "alloy", 0x528092, shape)
           })
           d.commit(scene_of(parts, analytic=true), 0)
+          d.frame_poles()
           d.study = None
         }
         _ => {

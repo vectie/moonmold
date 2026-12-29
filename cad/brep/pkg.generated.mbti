@@ -88,6 +88,7 @@ pub fn Body::seam_report(Self, Reference, Reference) -> Seam raise
 pub fn Body::section(Self, @solid.Vec, Double) -> Array[SectionLoop] raise
 pub fn Body::section_with_contacts(Self, @solid.Vec, Double) -> (Array[SectionLoop], Array[SectionContact]) raise
 pub fn Body::sheet_correspondence(Self, Self) -> Array[(Int32, Int32)] raise
+pub fn Body::sheet_step_copy(Self) -> (Self, Double) raise
 pub fn Body::solids(Self) -> Array[Array[Int32]] raise
 pub fn Body::transform(Self, @solid.Frame) -> Self raise
 pub fn Body::trim_material(Self, Self, Array[MaterialChoice]) -> Self raise

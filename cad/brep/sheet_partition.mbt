@@ -8,6 +8,10 @@ fn sheet_restriction(parent : Face, child : Face) -> Bool raise {
   if same_support(parent.surface, child.surface) {
     return parent.positive == child.positive
   }
+  if parent.positive == child.positive &&
+    (same_exchange_strip(s, t) || same_exchange_strip(t, s)) {
+    return true
+  }
   let p = t.net[0][0].point
   let q = t.net[t.net.length() - 1][t.net[0].length() - 1].point
   // Positive weights bound the entire image by the control hull.

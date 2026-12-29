@@ -2,6 +2,21 @@
 
 ## Native runtime
 
+- [Degree-limited STEP copies](FREEFORM_TO_DELIVERY.md#send-a-high-degree-window-to-a-second-kernel)
+  need the original edge to recover UV. Inverting a reduced spatial
+  curve can lose the integer relationship between the lift and its
+  parent degrees. Recheck both uses on the copy and retain the
+  original source for recovery. On a long strip compare the entire
+  net in local intervals before attempting a global knot alignment.
+  High-degree controls can be metres outside a small trim. Use the
+  actual part bounds to decide whether to show them on opening.
+  For an unmatched revision the general recovery fallback can
+  spend minutes subdividing internal joins. In the shifted plug
+  comparison, sampling traced that cost to `knot_cells` and
+  `Domain::contains`. Before subdividing, a trim witness outside
+  the opposite body's conservative bounds could rule out the match.
+  Two unequal conservative boxes alone do not prove a difference.
+
 - [Stationary corners](FREEFORM_TO_DELIVERY.md#close-a-turn-at-a-knot-corner)
   can surface as an open interior section in the fallback. Check
   the first trace. Reuse a transverse endpoint before searching

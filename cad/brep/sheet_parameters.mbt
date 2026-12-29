@@ -40,20 +40,23 @@ fn equivalent_weights(
 // Positive projective changes fix both endpoints. Corresponding
 // Bezier spans can therefore have different knot intervals.
 fn equivalent_path(a : @nurbs.Curve, b : @nurbs.Curve) -> Bool raise {
-  if a.basis.degree == b.basis.degree {
-    let left = a.spans(0, 1)
-    let right = b.spans(0, 1)
-    if left.length() == right.length() {
-      let mut same = true
-      for i, span in left {
-        if !equivalent_weights([span.2], [right[i].2]) {
-          same = false
-          break
-        }
+  let left = a.spans(0, 1)
+  let right = b.spans(0, 1)
+  if left.length() == right.length() {
+    let mut same = true
+    for i, span in left {
+      let agrees = if a.basis.degree == b.basis.degree {
+        equivalent_weights([span.2], [right[i].2])
+      } else {
+        bounded_difference(span.2, right[i].2)
       }
-      if same {
-        return true
+      if !agrees {
+        same = false
+        break
       }
+    }
+    if same {
+      return true
     }
   }
   let pair = @nurbs.ruled(a, b)

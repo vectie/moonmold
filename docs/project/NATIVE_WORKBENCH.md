@@ -926,7 +926,15 @@ On a closed surface the left and right edges are the same meridian.
    repeat on B1 for about 6.687 mm³. Save the editable pair before
    sending the solid to another system. The [exchange check](FREEFORM_TO_DELIVERY.md#window-checks-and-limits)
    found that Open CASCADE 7.9.3 could reopen A1 but could not
-   transfer B1's degree-39 spline edges.
+   transfer B1's original degree-39 spline edges. For that reader,
+   open [the B1 solid](../../fixtures/kernel/degree-ten-plug.scene.json)
+   and choose **Compatible STEP · ZIP**. Open `exchange.step` in
+   the receiver. The ZIP also contains the applied scene and the
+   [error report](../NATIVE_SCENE.md#degree-limited-sheet-exchange).
+   The extra download appears for a single eligible spline sheet
+   with a spatial degree above 25. **Export STEP** still returns
+   the original. The initial view hides poles far outside the trim.
+   Click **Poles** to see all 33 handles and click again to fit the part.
    For the [degree-fourteen window](../../fixtures/kernel/degree-fourteen-window.sheet-pair.json)
    the cutter extends over 8 metres. Use the two parameter views
    to select A1 and B1. Check 24.352 and 25.916 mm². Move B by

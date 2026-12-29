@@ -6,6 +6,7 @@ pub struct Revision {
   priv bodies : Array[@brep.Body]
   priv volumes : Array[Double]
   priv retained : Array[Bool]
+  priv sheet : (Component, String)?
   step : String
 }
 
@@ -50,5 +51,28 @@ pub fn revision(text : String, previous : Revision?) -> Revision raise {
       engineering.push(body)
     }
   }
-  { exact, bodies, volumes, retained, step: encode_step(parts, engineering), }
+  // Only retain the recipe for a possible on-demand download. Ordinary
+  // edits and redraws do not compute an exchange approximation.
+  let sheet = if scene.objects is [part] &&
+    !part.presentation_only &&
+    sheet_degree(bodies[0]) > 25 &&
+    bodies[0].faces.all(f => f.surface is Spline(_)) &&
+    (try {
+      ignore(part.shape.recovered_sheet(None))
+      true
+    } catch {
+      _ => false
+    }) {
+    Some((part, text))
+  } else {
+    None
+  }
+  {
+    exact,
+    bodies,
+    volumes,
+    retained,
+    sheet,
+    step: encode_step(parts, engineering),
+  }
 }

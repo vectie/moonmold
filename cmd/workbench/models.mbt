@@ -16,6 +16,7 @@ priv struct Item {
   rounds : Array[Rolling]
   sleeve : Sleeve?
   mesh : @solid.Mesh
+  bounds : (@solid.Vec, @solid.Vec)
   max_x : Double
   volume : Double
   faces : Int32
@@ -176,6 +177,7 @@ fn compile_model(source : Json, previous? : Model) -> Model raise {
     } else {
       body.mesh(density=48)
     }
+    let bounds = body.bounds()
     Item::{
       id,
       shape,
@@ -186,13 +188,28 @@ fn compile_model(source : Json, previous? : Model) -> Model raise {
       display: flag is True,
       color: rgb.to_int(),
       mesh,
-      max_x: body.bounds().1.x,
+      bounds,
+      max_x: bounds.1.x,
       volume,
       faces: body.faces.length(),
       edges: body.edges.length(),
     }
   })
   { source, parts, revision, }
+}
+
+///|
+// Alternating high-degree poles can lie metres from a millimetre
+// trim. Fit the part first when the net would dominate the view.
+// An explicit toggle always shows the whole editable net.
+fn Desk::frame_poles(d : Desk) -> Unit {
+  guard d.surface() is Some(e) && e.grid is Net(_) else { return }
+  let (lo, hi) = d.model.parts[d.selected].bounds
+  let center = lo.add(hi).scale(0.5)
+  let limit = 2.0 * hi.sub(lo).length()
+  if d.points().any(p => p.sub(center).length() > limit) {
+    d.show = false
+  }
 }
 
 ///|

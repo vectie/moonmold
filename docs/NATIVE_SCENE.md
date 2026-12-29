@@ -572,6 +572,28 @@ to recover editable curves, reference identities and driving dimensions.
   It does not compare surfaces point by point. R1 label artwork is flagged
   separately and subject to the same bounds and volume checks.
 
+## Degree-limited sheet exchange
+
+Use this command for a reader limited to degree 25. Supply one
+engineering object containing an editable sheet skin, sewn spline
+sheet or imported spline body. Use a fresh or empty output directory.
+
+```sh
+moonmold-native-cad sheet-step fixtures/kernel/degree-ten-plug.scene.json delivery
+moonmold-native-cad recover-sheet delivery/source.scene.json delivery/exchange.step faces.json
+```
+
+- `source.scene.json` retains the exact input bytes. Continue editing
+  this source. Ordinary `model.step` exports keep the original lift.
+- `exchange.step` is a derived copy with separate spatial and UV
+  checks. It can change spline degree, knots and control points.
+  If the fit, shell or parameter curves fail validation the command
+  stops before creating a delivery.
+- `report.json` uses `moonmold.sheet-step.v1`. The degrees are maxima
+  over spatial edges and surface axes. The [reduction estimate](project/FREEFORM_TO_DELIVERY.md#send-a-high-degree-window-to-a-second-kernel)
+  in `bound_mm` covers the change to the fitted model. Check the
+  original offset tolerance and the receiving reader independently.
+
 ## STEP input
 
 Run the native tool on a closed model and inspect the exact scene.

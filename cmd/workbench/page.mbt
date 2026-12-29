@@ -128,12 +128,31 @@ fn Desk::page(d : Desk, error : String?) -> String {
   put(
     "</form><nav><a download href=/model.scene.json>" +
     l("Save scene", "保存场景") +
-    "</a><a class=primary download href=/model.step>" +
+    "</a>",
+  )
+  if d.model.revision.needs_sheet_copy() {
+    put(
+      "<a href='/sheet.zip?v=\{d.version}' title='" +
+      l(
+        "Download a STEP copy up to degree 25, the source and error report", "下载最高 25 次的 STEP 副本、源场景与误差报告",
+      ) +
+      "'>" +
+      l("Compatible STEP · ZIP", "兼容 STEP · ZIP") +
+      "</a>",
+    )
+  }
+  put(
+    "<a class=primary download href=/model.step>" +
     l("Export STEP", "导出 STEP") +
     "</a></nav></header>",
   )
   if error is Some(msg) {
     let note = match msg {
+      "Sheet copy unavailable" =>
+        l(
+          "Could not verify this copy. Save the scene or export the original STEP.",
+          "无法验证兼容副本。请保存场景或导出原始 STEP。",
+        )
       "Use an interior edge parameter" =>
         l(msg, "请在 0 和 1 之间选择边参数。")
       "Select a planar section" | "Select a horizontal section" =>
