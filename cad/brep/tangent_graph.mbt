@@ -221,6 +221,9 @@ fn branches_in_chart(
   gap : @nurbs.Surface,
   separate~ : Bool,
 ) -> Array[SingularBranch]? raise {
+  if mixed_branches(net, gap) is Some(lines) {
+    return Some(lines)
+  }
   for flip in [false, true] {
     let s = if flip { gap.transpose() } else { gap }
     let (paths, positive, crossing) = if cubic_cusp(s) is Some(c) {

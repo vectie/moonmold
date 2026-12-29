@@ -2,6 +2,16 @@
 
 ## Native runtime
 
+- [Mixed stationary branches](FREEFORM_TO_DELIVERY.md#separate-mixed-stationary-branches)
+  can have zero derivative at both a crossing and a contact. For
+  projection, classify the roots of the image determinant separately.
+  Its stored transverse degree is 3m − 1. Under a projective speed
+  change the derivative consumes two powers of the denominator in
+  W³. Restore the missing powers up to 3m − 2, then elevate once.
+  Using 3m − 1 factors passed the unit weight case and lost the
+  weighted silhouettes. Compare all original knot spans before
+  accepting a factorisation. Station values alone miss local edits.
+
 - [High degree profiles](FREEFORM_TO_DELIVERY.md#intersect-high-degree-profiles)
   can have different parameters at the same image point. Split both
   at a common image coordinate. A knot on one curve can be closer

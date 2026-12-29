@@ -1,0 +1,292 @@
+///|
+// A cross-section only proposes branches. For a generic interior
+// value of u, each repeated zero is shared with successive derivatives.
+// Work on the original Bernstein rows, even at a multiple knot.
+fn branch_slice(s : @nurbs.Surface, u : Double) -> Array[(Double, Int32)] {
+  let path = s.iso(u)
+  let roots = []
+  for (a, b, ps) in path.spans(0, 1) {
+    let row = ps.map(p => p.point.z * p.weight)
+    let ts = station_roots(row)
+    if a > 0 && ps[0].point.z.abs() < 1.0e-12 {
+      ts.insert(0, 0.0)
+    }
+    for t in ts {
+      let mut order = 1
+      let mut r = row
+      while r.length() > 2 {
+        r = Array::makei(r.length() - 1, i => r[i + 1] - r[i])
+        let scale = r.fold(init=0.0, (m, x) => m.max(x.abs()))
+        if view_value(r, t).abs() > 1.0e-9 * scale {
+          break
+        }
+        order += 1
+      }
+      roots.push((a + (b - a) * t, order))
+    }
+  }
+  roots
+}
+
+///|
+// Form P = product (A_i v-B_i)^m_i. F and P may differ by a
+// nonzero factor in u. Compare every coefficient of F_j P_0 -
+// P_j F_0 on every original U interval, including all V knots.
+// A strictly signed pivot is essential: it excludes a missing
+// vertical branch or a whole cell of coincident points.
+fn verified_factors(
+  s : @nurbs.Surface,
+  graphs : Array[RootGraph],
+  speed : Double,
+  determinant : Bool,
+) -> Bool? raise {
+  let mut product = Net::Net([[1.0]])
+  for g in graphs {
+    let term = Net::Net(g.a.mapi((i, x) => [-g.b[i], x - g.b[i]]))
+    for _ in 0..<g.order {
+      product = product.product(term)
+    }
+  }
+  let degree = product.0[0].length() - 1
+  guard degree <= s.v.degree else { return None }
+  // The image determinant in degree m has a formal degree 3m-1.
+  // W³ contributes 3m powers of the projective denominator and
+  // the derivative consumes two. Elevate once after restoring it.
+  let elevate = determinant && s.v.degree > degree
+  let extra = Array::makei(
+    s.v.degree - degree + (if elevate { 0 } else { 1 }),
+    i => @math.pow(speed, i.to_double()),
+  )
+  let extra = if elevate { bernstein_product(extra, [1, 1]) } else { extra }
+  let rows = product.0.map(row => {
+    let vals = bernstein_product(row, extra)
+    if s.net[0].length() == vals.length() {
+      return vals
+    }
+    let mut path = @nurbs.curve(
+      @nurbs.bezier(s.v.degree),
+      vals.map(z => { point: v(0, 0, z), weight: 1, }),
+    )
+    for t in s.v.knots {
+      if t > 0 && t < 1 {
+        path = path.insert(t)
+      }
+    }
+    path.poles.map(p => p.point.z)
+  })
+  let cols = Net::Net(rows).transpose().0
+  let us = s.u.breaks()
+  let positive = s.net[0][0].point.z > 0
+  let sign = if positive { 1.0 } else { -1.0 }
+  for i in 1..<us.length() {
+    let a = us[i - 1]
+    let b = us[i]
+    let block = s.trim(a, b, 0, 1)
+    let g = if us.length() == 2 {
+      cols
+    } else {
+      cols.map(row => {
+        let c = @nurbs.curve(
+          @nurbs.bezier(rows.length() - 1),
+          row.map(z => { point: v(0, 0, z), weight: 1, }),
+        )
+        subcurve_uv(c, a, b).poles.map(p => p.point.z)
+      })
+    }
+    let f = Net::Net(block.net.map(row => row.map(p => p.point.z * p.weight))).transpose().0
+    let w = block.net.map(row => {
+      row.fold(init=row[0].weight, (x, p) => x.min(p.weight))
+    })
+    guard positive_controls(f[0].mapi((k, z) => z * sign - 1.0e-12 * w[k]), 8) else {
+      return None
+    }
+    let pivot = if degree % 2 == 0 { g[0] } else { g[0].map(x => -x) }
+    guard pivot.all(x => x > 0) else { return None }
+    let bound = bernstein_product(pivot, w)
+    for j in 1..<g.length() {
+      let left = bernstein_product(f[j], g[0])
+      let right = bernstein_product(f[0], g[j])
+      for k, z in left {
+        guard (z - right[k]).abs() <= 1.0e-12 * bound[k] else { return None }
+      }
+    }
+  }
+  Some(positive)
+}
+
+///|
+fn mixed_branches(
+  base : @nurbs.Surface,
+  gap : @nurbs.Surface,
+) -> Array[SingularBranch]? raise {
+  if factored_branches(base, gap, false) is Some(lines) {
+    return Some(lines)
+  }
+  factored_branches(base.transpose(), gap.transpose(), true)
+}
+
+///|
+// For ordered graphs the sign just below the first branch is
+// the sign at v=0. Each odd factor changes it once. This orients
+// crossings even when the entire first derivative vanishes.
+fn factored_branches(
+  base : @nurbs.Surface,
+  s : @nurbs.Surface,
+  flip : Bool,
+) -> Array[SingularBranch]? raise {
+  guard s.v.degree >= 3 else { return None }
+  let first = branch_slice(s, 0)
+  guard first.length() >= 2 && first.any(r => r.1 > 1) else { return None }
+  let last = branch_slice(s, 1)
+  let orders = first.map(r => r.1)
+  guard last.map(r => r.1) == orders else { return None }
+  guard orders.fold(init=0, (n, m) => n + m) <= s.v.degree else { return None }
+  // Estimate projective speed from the first derivative of the
+  // weight function. The first knot interval accounts for inserted
+  // rows. These estimates only supply candidates for the product test.
+  let origin = base.net[0][0].weight
+  let ru = 1.0 +
+    (base.net[1][0].weight / origin - 1) / base.u.knots[base.u.degree + 1]
+  let rv = 1.0 +
+    (base.net[0][1].weight / origin - 1) / base.v.knots[base.v.degree + 1]
+  let charts = []
+  if ru > 0 && rv > 0 && (ru != 1 || rv != 1) {
+    charts.push((ru, rv))
+  }
+  charts.push((1.0, 1.0))
+  for (r, q) in charts {
+    for n in 1..<=s.u.degree.min(8) {
+      guard propose_factors(s, orders, n, r, q) is Some(graphs) else {
+        continue
+      }
+      guard verified_factors(s, graphs, q, s.v.degree == 3 * base.v.degree - 1)
+        is Some(initial) else {
+        continue
+      }
+      let mut sign = initial
+      let lines = []
+      for g in graphs {
+        let c = Curve::Rational(lift_trim(base, g.path()), 0, 1)
+        let crossing = g.order % 2 == 1
+        if crossing {
+          sign = !sign
+        }
+        lines.push(SingularBranch::{
+          edge: if !crossing || sign != flip {
+            c
+          } else {
+            c.reverse()
+          },
+          crossing,
+        })
+      }
+      return Some(lines)
+    }
+  }
+  None
+}
+
+///|
+// At degree d, B(t)=h(t) A(t) gives 2d+1 linear equations after
+// fixing A(0)=1. Use the polynomial candidate first: a lower degree
+// graph can have infinitely many rational representations. Neither
+// interpolation nor the conditioning of this system certifies a root.
+fn root_ratio(values : Array[Double]) -> (Array[Double], Array[Double])? {
+  let n = values.length() / 2
+  let samples = Array::makei(n + 1, i => v(0, values[2 * i], 0))
+  let h = bernstein_controls(samples).map(p => p.y)
+  let size = 2 * n + 1
+  fn t(i : Int32) {
+    i.to_double() / (size - 1).to_double()
+  }
+  let mut polynomial = true
+  for i in 0..<n {
+    if (view_value(h, t(2 * i + 1)) - values[2 * i + 1]).abs() > 1.0e-13 {
+      polynomial = false
+      break
+    }
+  }
+  if polynomial {
+    return Some((Array::make(n + 1, 1.0), h))
+  }
+  let rows = values.mapi((i, y) => {
+    let x = t(i)
+    let basis = Array::makei(n + 1, k => {
+      choose(n, k) *
+      @math.pow(x, k.to_double()) *
+      @math.pow(1 - x, (n - k).to_double())
+    })
+    basis + basis[1:].to_owned().map(b => -b * y) + [basis[0] * y]
+  })
+  for i in 0..<size {
+    let mut pivot = i
+    for k in (i + 1)..<size {
+      if rows[k][i].abs() > rows[pivot][i].abs() {
+        pivot = k
+      }
+    }
+    let row = rows[pivot]
+    guard row[i].abs() > 1.0e-13 else { return None }
+    rows[pivot] = rows[i]
+    rows[i] = row
+    for j in (i + 1)..<=size {
+      row[j] /= row[i]
+    }
+    for k in 0..<size {
+      if k == i {
+        continue
+      }
+      let r = rows[k]
+      for j in (i + 1)..<=size {
+        r[j] -= r[i] * row[j]
+      }
+    }
+  }
+  let a = [1.0] + Array::makei(n, i => rows[n + 1 + i][size])
+  let b = Array::makei(n + 1, i => rows[i][size])
+  Some((a, b))
+}
+
+///|
+fn propose_factors(
+  s : @nurbs.Surface,
+  orders : Array[Int32],
+  n : Int32,
+  r : Double,
+  q : Double,
+) -> Array[RootGraph]? {
+  let stations = []
+  for i in 0..<=(2 * n) {
+    let t = i.to_double() / (2 * n).to_double()
+    let row = branch_slice(s, t / (r * (1 - t) + t))
+    guard row.map(p => p.1) == orders else { return None }
+    stations.push(row)
+  }
+  let graphs = []
+  let mut lo = [0.0]
+  let mut denom = [1.0]
+  for j, order in orders {
+    let values = stations.map(row => {
+      let t = row[j].0
+      q * t / (1 - t + q * t)
+    })
+    guard root_ratio(values) is Some((a, b)) else { return None }
+    for i, x in a {
+      guard x.is_finite() && b[i] > 0 && b[i] < x else { return None }
+    }
+    let lower = bernstein_product(a, lo)
+    let upper = bernstein_product(b, denom)
+    guard positive_controls(upper.mapi((i, x) => x - lower[i]), 8) else {
+      return None
+    }
+    graphs.push(RootGraph::{
+      a: a.mapi((i, x) => @math.pow(r, i.to_double()) * (q * (x - b[i]) + b[i])),
+      b: b.mapi((i, y) => @math.pow(r, i.to_double()) * y),
+      order,
+      positive: true,
+    })
+    lo = b
+    denom = a
+  }
+  Some(graphs)
+}

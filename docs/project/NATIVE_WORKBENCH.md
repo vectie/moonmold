@@ -1457,6 +1457,7 @@ moon run scripts/verify_fold.mbtx "$run/package/bin" "$run/folds"
 moon run scripts/verify_sections.mbtx "$run/package/bin" "$run/sections"
 moon run scripts/verify_profiles.mbtx "$run/package/bin" "$run/profiles"
 moon run --target native scripts/verify_high_profiles.mbtx "$run/package/bin" "$run/high"
+moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/branches"
 moon run scripts/verify_stationary.mbtx "$run/package/bin" "$run/stationary"
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/singular"
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/quadratic" --quadratic
@@ -1502,6 +1503,14 @@ rear intervals in `high/0/drawings.json` with the
 [calculated crossing positions](FREEFORM_TO_DELIVERY.md#intersect-high-degree-profiles).
 The gap can be narrower than the printed line. In
 `high/8/drawings.json` the rear contour is hidden throughout.
+
+The [mixed branch check](../../scripts/verify_branch_factors.mbtx)
+compares the [two contacts](FREEFORM_TO_DELIVERY.md#separate-mixed-stationary-branches)
+on five editable roofs. Open `branches/0/review.pdf` and the
+STEP copy in `branches/0-recut/review.pdf`. In `branches/0.json`
+look for one seam and one tangency. Both selections persist after
+the weight edit in case 2. Reversing the height in case 4 requests
+repair on both sides.
 
 The [stationary line check](../../scripts/verify_stationary.mbtx)
 moves a crossing, reverses the normal and compares areas and

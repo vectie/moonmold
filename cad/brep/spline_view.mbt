@@ -136,7 +136,19 @@ fn Net::grid_folds(
   eye : Vec,
   add : (Curve, (Double) -> Vec) -> Unit raise,
 ) -> Bool raise {
-  guard sign_grid(field.fold_field(scale)) is Some((us, vs, signs)) else {
+  let gap = field.fold_field(scale)
+  guard sign_grid(gap) is Some((us, vs, signs)) else {
+    // Subdivision cannot establish a strict derivative on a
+    // repeated branch. Test the whole signed field first.
+    if mixed_branches(cell, gap) is Some(lines) {
+      for item in lines {
+        if item.crossing {
+          let c = item.edge
+          add(c, t => c.at(t))
+        }
+      }
+      return true
+    }
     return false
   }
   fn emit(path : @nurbs.Curve) -> Unit raise {
