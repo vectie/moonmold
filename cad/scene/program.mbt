@@ -166,16 +166,14 @@ fn Program::lower(
     ArcMember(m) => p.lower(m.lower(), site + "/curve", depth + 1)
     JointPlate(g) => p.lower(g.lower(), site + "/joint", depth + 1)
     SplinePad(s) => p.emit(Roof(s), site)
-    Freeform(spec) => p.emit(Construct(spec), site)
-    SpatialSweep(sketch, ts, profiles, x, twist, tolerance) => {
-      let path = sketch.solve() catch {
-        err => fail(site + "/path: " + detail(err))
+    Sectioned(plans, child) => {
+      let spec = @sketch.constrain_sections(plans, child.construction(site)) catch {
+        err => fail(site + "/profile: " + detail(err))
       }
-      p.emit(
-        Construct(Spine(ts, profiles, path.curve, x, twist, tolerance)),
-        site,
-      )
+      p.emit(Construct(spec), site)
     }
+    Freeform(_) | SpatialSweep(_, _, _, _, _, _) =>
+      p.emit(Construct(form.construction(site)), site)
     Sheets(pairs) => p.emit(Skins(pairs), site)
     Thicken(s, h) => p.emit(Thickness(s, h), site)
     Finish(key, target, op, child) => {
@@ -327,5 +325,19 @@ fn Program::lower(
       })
       p.emit(Union(ids), site)
     }
+  }
+}
+
+///|
+fn Form::construction(form : Form, site : String) -> @brep.Construction raise {
+  match form {
+    Freeform(spec) => spec
+    SpatialSweep(sketch, ts, profiles, x, twist, tolerance) => {
+      let path = sketch.solve() catch {
+        err => fail(site + "/path: " + detail(err))
+      }
+      Spine(ts, profiles, path.curve, x, twist, tolerance)
+    }
+    _ => fail("Select a loft or sweep")
   }
 }

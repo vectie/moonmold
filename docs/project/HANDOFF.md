@@ -2,6 +2,16 @@
 
 ## Native runtime
 
+- [Section constraints](FREEFORM_TO_DELIVERY.md#drive-the-section-and-path-together)
+  use the exact station parameter and the directed edge order.
+  Inserting a row changes row numbers. Inserting a seam changes
+  edge references. Never infer an arc from three samples of a
+  NURBS edge. Compare its complete construction. A semicircle is
+  stationary in radius with respect to rise. Seed the intended
+  branch analytically before running the coupled solve. Preserve
+  the sweep path wrapper when editing a constrained section and
+  preserve section plans when replacing the path.
+
 - A [drawn section](FREEFORM_TO_DELIVERY.md#draw-and-revise-a-section)
   is a loop of directed curves. One half circle has two spans and
   one wall. Inserting a knot keeps that wall. Splitting the edge

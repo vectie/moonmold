@@ -192,7 +192,9 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
         fail("Select a section")
       }
       let (i, j) = d.selected_point(e)
-      d.pending = Some(Profile(SketchBoard::open(Revise(i), s.rows[i], j)))
+      d.pending = Some(
+        Profile(SketchBoard::open(Revise(i), s.rows[i], j, plan=s.binding(i))),
+      )
     }
     "table" =>
       d.sizes = read_sizes({
@@ -326,7 +328,10 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
             "loft" | "sweep" if adding_loft =>
               if d.pending is Some(Profile(board)) &&
                 board.target is Create(seed, _) {
-                seed.build(Some(board.now.accepted(true)))
+                seed.build(
+                  Some(board.now.accepted(true)),
+                  binding=board.now.plan,
+                )
               } else {
                 let seed = LoftSeed::{
                   profile: field("profile"),
@@ -514,7 +519,11 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
                 fail("Select a section")
               }
               focus = Some((i, board.now.edge))
-              Sections(s.with_row(i, board.restore(s.rows[i])))
+              Sections(
+                s
+                .with_row(i, board.restore(s.rows[i]))
+                .with_plan(board.now.plan),
+              )
             } else if action == "route" {
               guard s.sweep is Some(p) else { fail("Select a sweep") }
               let x = @solid.v(value("xx"), value("xy"), value("xz"))
@@ -529,7 +538,7 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
               let t = value("station")
               let next = Loft::read(s.source().insert_section(t))
               focus = Some((s.ts.filter(x => x < t).length(), b))
-              Sections({ ..next, sweep: s.sweep, })
+              Sections({ ..next, sweep: s.sweep, bindings: s.bindings, })
             } else if action == "guide" {
               Sections(
                 s.bend(a, b, @solid.v(value("gx"), value("gy"), height("gz"))),

@@ -113,36 +113,28 @@ fn editors(shape : Json) -> Array[Editor] raise {
         descend(1)
         descend(3)
       }
-      ["Freeform", _]
-      | ["SheetSkin", _, _, _]
-      | ["Bound", _, _]
-      | ["Trim", _, _, _, _, _]
-      | ["Offset", _, _, _]
-      | ["Restore", _, _]
-      | ["Swap", _]
-      | ["Untrim", _]
-      | ["Extend", _, _] => descend(1)
-      ["Net", data]
-      | ["SplinePad", data]
-      | ["Thicken", data, _]
-      | ["NormalSkin", data, _, _] =>
-        out.push({
-          name,
-          grid: Net(@json.from_json(data)),
-          body: skin,
-          pad: args[0] == "SplinePad" || args[0] == "Thicken",
-          frame,
-          walls: [],
-          wrap: wrapped(wrap, args, 1),
-        })
-      ["Through", ..]
-      | ["Spine", ..]
-      | ["GuidedSpine", ..]
+      ["Freeform", ["Through" | "Spine" | "GuidedSpine", ..]]
+      | ["Sectioned", _, _]
       | ["SpatialSweep", ..] => {
+        let (bindings, body, body_wrap) : (
+          Array[@sketch.SectionPlan],
+          Json,
+          (Json) -> Json,
+        ) = match node {
+          ["Sectioned", data, child] =>
+            (@json.from_json(data), child, wrapped(wrap, args, 2))
+          _ => ([], node, wrap)
+        }
+        guard body is Array(parts) else { fail("Check section source") }
+        let (raw, inner) = match body {
+          ["Freeform", spec] => (spec, wrapped(body_wrap, parts, 1))
+          _ => (body, body_wrap)
+        }
+        guard raw is Array(slots) else { fail("Check section source") }
         let (input, sketch) : (
           @brep.Construction,
           (@sketch.Spatial, @sketch.Path)?,
-        ) = match node {
+        ) = match raw {
           ["SpatialSweep", raw, ts, rows, x, Number(a, ..), Number(tol, ..)] => {
             let plan : @sketch.Spatial = @json.from_json(raw)
             let solved = plan.solve()
@@ -158,9 +150,14 @@ fn editors(shape : Json) -> Array[Editor] raise {
               Some((plan, solved)),
             )
           }
-          _ => (@json.from_json(node), None)
+          _ => (@json.from_json(raw), None)
         }
-        let loft = Loft::read(input, plan=sketch.map(p => p.0))
+        let input = if bindings.is_empty() {
+          input
+        } else {
+          @sketch.constrain_sections(bindings, input)
+        }
+        let loft = Loft::read(input, bindings~, plan=sketch.map(p => p.0))
         let walls = if loft.sweep is Some(_) {
           input.section_walls()
         } else {
@@ -183,7 +180,7 @@ fn editors(shape : Json) -> Array[Editor] raise {
             pad: false,
             frame,
             walls: [],
-            wrap: wrapped(wrap, args, 1),
+            wrap: wrapped(inner, slots, 1),
           })
         } else if loft.sweep is Some(route) {
           out.push({
@@ -193,10 +190,32 @@ fn editors(shape : Json) -> Array[Editor] raise {
             pad: false,
             frame,
             walls: [],
-            wrap: wrapped(wrap, args, if route.guided { 4 } else { 3 }),
+            wrap: wrapped(inner, slots, if route.guided { 4 } else { 3 }),
           })
         }
       }
+      ["Freeform", _]
+      | ["SheetSkin", _, _, _]
+      | ["Bound", _, _]
+      | ["Trim", _, _, _, _, _]
+      | ["Offset", _, _, _]
+      | ["Restore", _, _]
+      | ["Swap", _]
+      | ["Untrim", _]
+      | ["Extend", _, _] => descend(1)
+      ["Net", data]
+      | ["SplinePad", data]
+      | ["Thicken", data, _]
+      | ["NormalSkin", data, _, _] =>
+        out.push({
+          name,
+          grid: Net(@json.from_json(data)),
+          body: skin,
+          pad: args[0] == "SplinePad" || args[0] == "Thicken",
+          frame,
+          walls: [],
+          wrap: wrapped(wrap, args, 1),
+        })
       ["NetworkPad", u, r, v, g] | ["Network", u, r, v, g] =>
         out.push({
           name,

@@ -185,7 +185,7 @@ test "arc spans keep their circle, sign and area at a nonzero datum" {
   let a = @solid.v(107, 200, 3)
   let b = @solid.v(100, 207, 3)
   for angle in [90.0, -270] {
-    let arc = circular_edge(a, b, angle)
+    let arc = @sketch.circular_edge(a, b, angle)
     for i in 0..<=60 {
       assert_true(
         (arc.at(i.to_double() / 60).point.sub(@solid.v(100, 200, 3)).length() -

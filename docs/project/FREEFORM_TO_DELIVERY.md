@@ -368,7 +368,7 @@ stated geometry and operation.
 | v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Open both ends](#open-both-ends), change the signed offset, restore the edited solid and [detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle). | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
-| v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep) and [draw and revise the section](#draw-and-revise-a-section). | The table uses existing named producers. Persistent section constraints, nested section loops and new radius stations remain open. |
+| v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section) and [drive its dimensions](#drive-the-section-and-path-together). | The table uses existing named producers. Nested section loops, coupled constraints across rows and new radius stations remain open. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
 | v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). | Resolve mixtures of repeated branches, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Full geometric tolerancing remains open. |
@@ -557,8 +557,8 @@ The fitted rectangular examples on this path were within 0.025 mm³.
 Twist, arbitrary spatial paths and unrecognized conics retain
 sampled fit checks. This is evidence for those examples, without
 a global error bound. Sketch edits preserve the original point IDs
-and rail type. Changing the number of path sketch points after creation,
-persistent constraints on section curves and general folded-wall contact remain
+and rail type. Changing the number of path sketch points after creation
+and general folded-wall contact remain
 open. STEP carries geometry. Keep the scene or table for editing.
 
 ## Draw and revise a section
@@ -658,12 +658,99 @@ remain part of the v35 exchange gate.
 ### Remaining section limits
 
 One closed planar loop is editable. Circular input persists as
-rational geometry. Continuous radius, tangent and equality rules on
-section edges need a persistent planar sketch producer. Interior
+rational geometry. [Attach a section plan](#drive-the-section-and-path-together)
+to preserve a radius, tangent or equality relation. Interior
 loops need correspondence across multiple wires. Positional wall
 names cannot safely be renumbered beneath consuming features, so
 splitting is available on independent constructions. The split
 examples do not establish invariance under every guided refit.
+
+## Drive the section and path together
+
+Changing a path length should leave the intended width, alignments
+and radii available to edit. A reviewer should be able to see what
+moved and compare two sizes without modifying the source. Follow
+[the workbench exercise](NATIVE_WORKBENCH.md#drive-a-section-by-dimensions)
+or use the [scene contract](../NATIVE_SCENE.md#section-constraints-in-v3).
+
+### Implementation phases
+
+1. **Name the inputs.** Use the exact station parameter and the
+   ordered seams of a single planar loop. Keep the original source,
+   explicit free coordinates and dimensional relations. Test that
+   an inserted section at 0.375 leaves the last plan at 1.
+2. **Solve before building walls.** Reuse the
+   [planar solver](../../cad/sketch/sections.mbt). Recognize circular
+   arcs by knots, poles and weights. Update adjacent endpoints and
+   guide stations together. Keep other rational curves editable.
+   Check an upright plane and a weighted quadratic. Reject duplicate
+   stations and a reference to an absent station.
+3. **Revise a draft.** [Choose movable coordinates](../../cmd/workbench/profile_rules.mbt),
+   add an alignment and change a length. Check degrees of freedom
+   and redundant equations. A conflict must leave the revision and
+   geometry untouched. Accept, undo and reopen on a loft, guided
+   sweep and spatial sketch sweep. [Regression cases](../../cmd/workbench/profile_rules_wbtest.mbt)
+   include a semicircle, signed angle, taper and tangent side.
+4. **Drive a family.** [Apply numeric overrides](../../cad/scene/configurations.mbt)
+   to a named producer before solving. In the [package checks](../../scripts/verify_native.mbtx),
+   an absent station fails between two valid sizes. The invalid row
+   supplies no scene. The subsequent row still builds. In the packaged
+   workbench an invalid width also disabled STEP download. Undo
+   restored identical table bytes.
+5. **Regenerate delivery.** On the 10 × 4 × 12 mm sweep start a
+   drawing, set the section normal to +Z and fraction to 0.5. Apply,
+   switch to the wide row, reopen drawings and apply the preview.
+   The section moved from 6 to 9 mm and its area from 40 to 48 mm².
+   Compare the 480 and 864 mm³ STEP solids. Reopening the saved
+   table in an extracted package produced identical wide STEP bytes.
+
+### Independent measurements
+
+For the [sweep](../../fixtures/kernel/driven-sweep.scene.json), the stored
+rectangles are 8 mm wide. The solver moves the two right corners to
+10 mm on both profiles. Override the widths independently with a and
+b from {6.25, 10, 16.5} mm and the path end h from {9, 12, 18, 24} mm.
+The quadratic middle pole remains at 6 mm. Thus z(t) = 12t + (h − 12)t².
+The width varies linearly in t. Integrating 4(a + (b − a)t) z′(t)
+gives 4[ah + (b − a)(2h/3 − 2)] mm³. For a = 10, b = 12 and h = 18,
+this gives 800 mm³. Assuming a uniform path speed would give 792 mm³.
+Insert a section at t = 0.375 before lengthening that path. The
+same 800 mm³ result survives. On the half-height drawing cut,
+z = 9 implies t = √2.5 − 1. The measured 44.649110641 mm²
+matches the area 40 + 8t.
+
+For the [round end](../../fixtures/kernel/driven-arc.scene.json) use
+the same radius r at both ends from {2, 2.001, 2.1, 2.5, 2.8, 3, 4,
+6.25, 10, 16} mm. With d = √(r² − 4), the minor segment on a 4 mm
+chord adds r² atan2(2,d) − 2d mm² to the rectangle. Multiply by
+12 mm. At 2.5 mm the volume is 513.547141350 mm³. At 1 mm the
+fixed chord cannot fit the circle. The draft retained its valid arc.
+
+Open CASCADE 7.9.3 read all 46 exported solids as valid. Both adaptive
+and Gauss–Kronrod integration at requested tolerance 10⁻¹² agreed
+with the formulas within 9.1 × 10⁻⁹ mm³ for the sweeps and
+3.5 × 10⁻¹³ mm³ for the round ends. The largest sampled edge to
+face gap was under 1.06 × 10⁻⁹ mm. On native STEP import all 46
+solids had six faces, twelve edges and zero open, nonmanifold or
+misoriented edges. Volume error was below 9.1 × 10⁻⁹ mm³. These
+measurements cover straight paths and the given rational arcs.
+
+Replaying the two sizes, the taper with its extra section and
+the 2.5 mm arc from their drawing plans reproduced the four PDFs,
+eight SVGs, eight DXFs and drawing reports byte for byte. Each PDF
+passed qpdf, the two-dimensional cuts rendered in Poppler, the
+SVGs parsed as XML and the DXF group pairs ended at EOF.
+
+### Limits of this solve
+
+Each station solves independently. Cross-row equations, interior
+loops and links from a constrained loft to an external guide remain
+open. The allowed free variables are vertex X, vertex Y and circular
+rise. A constraint on an arbitrary curve can reference its endpoint.
+Tangency uses supporting lines and circles. Refinement can take an
+arc outside the recognized representation. An incompatible edit
+fails until its dependent rules are removed. Keep the source or
+configuration table for further constraint edits.
 
 ## Open both ends
 

@@ -44,6 +44,10 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    with lines, arcs and weighted curves. The [palm grip](fixtures/kernel/palm-grip.scene.json)
    has five editable profiles. In section 3, edit edge 3 and move P2
    to (2, 6) mm. Check for 7047.253 mm³.
+   [Drive the section](docs/project/NATIVE_WORKBENCH.md#drive-a-section-by-dimensions)
+   and path of the [rectangular sweep](fixtures/kernel/driven-sweep.scene.json)
+   together. Change both widths to 12 mm and the path to 18 mm in
+   one configuration. Check for 864 mm³.
 
 5. Choose **Intersect sheets → Open example** to move either of two
    open surfaces, select regions on either side and save the pair.

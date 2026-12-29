@@ -8,6 +8,7 @@ priv enum SectionTarget {
 
 ///|
 priv struct Outline {
+  plan : @sketch.SectionPlan
   origin : @solid.Vec?
   edges : Array[@nurbs.Curve]
   closed : Bool
@@ -31,8 +32,9 @@ fn SketchBoard::open(
   target : SectionTarget,
   paths : Array[@nurbs.Curve],
   j : Int32,
+  plan~ : @sketch.SectionPlan = { station: 0, free: [], rules: [], },
 ) -> SketchBoard raise {
-  let plane = profile_plane(paths)
+  let plane = @sketch.profile_plane(paths)
   let paths = paths.map(c => c.placed(plane.inverse()))
   let (centre, extent) = match target {
     Create(seed, _) => (@solid.v(0, 0, 0), seed.width.max(seed.depth))
@@ -67,6 +69,7 @@ fn SketchBoard::open(
     target,
     plane,
     now: {
+      plan,
       edges: paths,
       origin: paths.get(0).map(c => c.poles[0].point),
       closed: !paths.is_empty(),
@@ -81,7 +84,13 @@ fn SketchBoard::open(
 }
 
 ///|
-fn SketchBoard::change(b : SketchBoard, next : Outline) -> Unit {
+fn SketchBoard::change(b : SketchBoard, next : Outline) -> Unit raise {
+  let next = if next.plan.active() {
+    let (edges, _) = next.plan.solve(next.edges)
+    { ..next, edges, origin: Some(edges[0].poles[0].point), }
+  } else {
+    next
+  }
   b.undo.push(b.now)
   if b.undo.length() > 80 {
     ignore(b.undo.remove(0))
@@ -97,54 +106,6 @@ fn straight(a : @solid.Vec, b : @solid.Vec) -> @nurbs.Curve raise {
     { point: a, weight: 1, },
     { point: b, weight: 1, },
   ])
-}
-
-///|
-// Split an arc into positive-weight spans of at most a quarter turn.
-// Internal knots are not seams and consume no extra guide.
-fn circular_edge(
-  a : @solid.Vec,
-  b : @solid.Vec,
-  angle : Double,
-) -> @nurbs.Curve raise {
-  guard angle.abs() >= 0.001 && angle.abs() < 360 else {
-    fail("Use an arc angle between 0 and 360 degrees in either direction")
-  }
-  let chord = b.sub(a)
-  let theta = angle * @math.PI / 180
-  let side = @solid.v(-chord.y, chord.x, 0)
-  let mid = a.add(b).scale(0.5)
-  let centre = if angle.abs() == 180 {
-    mid
-  } else {
-    mid.add(side.scale(0.5 * @math.cos(theta / 2) / @math.sin(theta / 2)))
-  }
-  let x = a.sub(centre)
-  let y = @solid.v(-x.y, x.x, 0)
-  let n = @math.ceil(angle.abs() / 90).to_int()
-  let w = @math.cos(theta / (2 * n.to_double()))
-  let knots = [0.0, 0, 0]
-  let poles : Array[@nurbs.Pole] = [{ point: a, weight: 1, }]
-  for i in 1..<=(2 * n) {
-    let t = i.to_double() / (2 * n.to_double())
-    let weight = if i % 2 == 1 { w } else { 1.0 }
-    let point = if i == 2 * n {
-      b
-    } else if angle.abs() == 180 {
-      let normal = side.scale(if angle > 0 { -0.5 } else { 0.5 })
-      (if i == 1 { a } else if i == 2 { mid } else { b }).add(normal)
-    } else {
-      centre
-      .add(x.scale(@math.cos(theta * t) / weight))
-      .add(y.scale(@math.sin(theta * t) / weight))
-    }
-    poles.push({ point, weight, })
-    if i % 2 == 0 {
-      knots.append([t, t])
-    }
-  }
-  knots.push(1)
-  @nurbs.curve(@nurbs.basis(2, knots), poles)
 }
 
 ///|
@@ -192,6 +153,11 @@ fn Outline::shift_pole(
   let k = ps.length() - 1
   ps[k] = { ..ps[k], point: p, }
   next.edges[prev] = @nurbs.curve(before.basis, ps)
+  if s.plan.active() {
+    for j in [prev, s.edge] {
+      next.edges[j] = @sketch.keep_arc(s.edges[j], next.edges[j])
+    }
+  }
   { ..next, origin: Some(next.edges[0].poles[0].point), }
 }
 
@@ -234,6 +200,10 @@ fn SketchBoard::edit(
       to.push(s)
       b.now = next
     }
+    "allow" | "relate" | "dimension" | "unrelate" => {
+      guard s.closed else { fail("Close the section first") }
+      b.change({ ..s, plan: s.revise_rules(action, field, value), })
+    }
     "grid" => {
       let step = value("step")
       guard step >= 1.0e-7 else { fail("Use positive grid spacing") }
@@ -272,6 +242,9 @@ fn SketchBoard::edit(
       let c = s.edges[s.edge]
       let a = c.poles[0].point
       let z = c.at(1).point
+      guard !s.plan.active() || (action != "divide" && action != "drop") else {
+        fail("Clear constraints and free coordinates before changing seams")
+      }
       match action {
         "pickpole" => {
           let edge = @string.parse_int(field("edge"))
@@ -284,7 +257,8 @@ fn SketchBoard::edit(
           b.now = { ..s, edge, pole, }
         }
         "straight" => b.change(s.with_edge(straight(a, z)))
-        "arc" => b.change(s.with_edge(circular_edge(a, z, value("angle"))))
+        "arc" =>
+          b.change(s.with_edge(@sketch.circular_edge(a, z, value("angle"))))
         "raise" => b.change(s.with_edge(c.elevate(), pole=1))
         "refine" => b.change(s.with_edge(c.insert(value("knot")), pole=1))
         "divide" => {
@@ -319,73 +293,9 @@ fn SketchBoard::edit(
 }
 
 ///|
-// Work on a local plane through the first seam, keeping ordinary XY
-// sections in model coordinates. The longest baseline avoids deriving
-// a normal from a near-tangent first span.
-fn profile_plane(paths : Array[@nurbs.Curve]) -> @solid.Frame raise {
-  guard paths.get(0) is Some(c) else { return @solid.identity() }
-  let o = c.poles[0].point
-  let mut u = @solid.v(0, 0, 0)
-  for edge in paths {
-    for p in edge.poles {
-      let v = p.point.sub(o)
-      if u.length() < v.length() {
-        u = v
-      }
-    }
-  }
-  let mut n = @solid.v(0, 0, 0)
-  for edge in paths {
-    for p in edge.poles {
-      let v = u.cross(p.point.sub(o))
-      if n.length() < v.length() {
-        n = v
-      }
-    }
-  }
-  guard n.length() > 1.0e-14 else { fail("Select a planar section") }
-  let z = n.unit()
-  let x = if z.x.abs() < 0.999999 { @solid.v(1, 0, 0) } else { u.unit() }
-  let y = z.cross(x).unit()
-  let plane = @solid.Frame::{ origin: z.scale(o.dot(z)), x: y.cross(z), y, z, }
-  let flat = paths.map(e => e.placed(plane.inverse()))
-  let area = @brep.profile_area(flat)
-  if area < 0 {
-    { ..plane, y: y.scale(-1), z: z.scale(-1), }
-  } else {
-    plane
-  }
-}
-
-///|
-// Keep untouched source points bit-identical. A round trip through
-// a tilted frame must not create a microscopic rail displacement.
 fn SketchBoard::restore(
   b : SketchBoard,
   original : Array[@nurbs.Curve],
 ) -> Array[@nurbs.Curve] raise {
-  b.now
-  .accepted(false)
-  .mapi((i, c) => {
-    let old = original[i]
-    let next = c.placed(b.plane)
-    let last = c.poles.length() - 1
-    @nurbs.curve(
-      c.basis,
-      next.poles.mapi((k, p) => {
-        let previous = if k == last {
-          old.poles.last()
-        } else if k == 0 || old.basis == c.basis {
-          old.poles.get(k)
-        } else {
-          None
-        }
-        if previous is Some(q) && q.point.sub(p.point).length() < 1.0e-12 {
-          { ..p, point: q.point, }
-        } else {
-          p
-        }
-      }),
-    )
-  })
+  @sketch.restore_section(b.plane, b.now.accepted(false), original)
 }

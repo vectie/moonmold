@@ -2,6 +2,7 @@
 // One row per contour, one column per directed seam. Keep whole
 // rational edges so selecting a corner never polygonizes a profile.
 priv struct Loft {
+  bindings : Array[@sketch.SectionPlan]
   ts : Array[Double]
   rows : Array[Array[@nurbs.Curve]]
   rails : Array[@nurbs.Curve]
@@ -21,11 +22,12 @@ priv struct Sweep {
 ///|
 fn Loft::read(
   c : @brep.Construction,
+  bindings~ : Array[@sketch.SectionPlan] = [],
   plan~ : @sketch.Spatial? = None,
 ) -> Loft raise {
   match c {
     Through(ts, profiles, rails) =>
-      { ts, rows: @brep.correspond(profiles), rails, sweep: None, }
+      { bindings, ts, rows: @brep.correspond(profiles), rails, sweep: None, }
     Spine(ts, profiles, path, x, twist, tolerance)
     | GuidedSpine(ts, profiles, _, path, x, twist, tolerance) => {
       let rails = match c {
@@ -34,6 +36,7 @@ fn Loft::read(
       }
       let guided = c is GuidedSpine(_, _, _, _, _, _, _)
       {
+        bindings,
         ts,
         rows: @brep.correspond(profiles),
         rails,
@@ -56,7 +59,7 @@ fn Loft::source(s : Loft) -> @brep.Construction {
 
 ///|
 fn Loft::node(s : Loft) -> Json {
-  if s.sweep is Some(p) && p.plan is Some(plan) {
+  let body : Json = if s.sweep is Some(p) && p.plan is Some(plan) {
     [
       "SpatialSweep",
       Json(plan),
@@ -67,8 +70,33 @@ fn Loft::node(s : Loft) -> Json {
       Json(p.tolerance),
     ]
   } else {
-    Json(s.source())
+    ["Freeform", Json(s.source())]
   }
+  if s.bindings.is_empty() {
+    body
+  } else {
+    ["Sectioned", Json(s.bindings), body]
+  }
+}
+
+///|
+fn Loft::binding(s : Loft, i : Int32) -> @sketch.SectionPlan {
+  for p in s.bindings {
+    if p.station == s.ts[i] {
+      return p
+    }
+  }
+  { station: s.ts[i], free: [], rules: [], }
+}
+
+///|
+fn Loft::with_plan(s : Loft, plan : @sketch.SectionPlan) -> Loft {
+  let bindings = s.bindings.filter(p => p.station != plan.station)
+  if plan.active() {
+    bindings.push(plan)
+  }
+  bindings.sort_by((a, b) => a.station.compare(b.station))
+  { ..s, bindings, }
 }
 
 ///|
@@ -87,6 +115,7 @@ priv struct LoftSeed {
 fn LoftSeed::build(
   seed : LoftSeed,
   custom : Array[@nurbs.Curve]?,
+  binding? : @sketch.SectionPlan,
 ) -> Json raise {
   let { profile, count, width, depth, height, top, shift, sweep, } = seed
   guard count >= 2 && count <= 8 else { fail("Use 2–8 sections") }
@@ -217,13 +246,13 @@ fn LoftSeed::build(
       @nurbs.spline(ts, rows.map(row => row[j].poles[0].point))
     })
   }
-  let loft = Loft::{ ts, rows, rails, sweep: route, }
-  let body : Json = if route is Some({ plan: Some(_), .. }) {
-    loft.node()
+  let bindings = if binding is Some(p) && p.active() {
+    ts.map(t => p.at(t, 1.0 + t * (top / 100 - 1)))
   } else {
-    ["Freeform", loft.node()]
+    []
   }
-  ["Feature", if route is Some(_) { "sweep" } else { "loft" }, body]
+  let loft = Loft::{ ts, rows, rails, sweep: route, bindings, }
+  ["Feature", if route is Some(_) { "sweep" } else { "loft" }, loft.node()]
 }
 
 ///|

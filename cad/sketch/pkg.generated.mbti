@@ -9,7 +9,19 @@ import {
 }
 
 // Values
+pub fn arc_rise(@nurbs.Curve) -> Double?
+
+pub fn circular_edge(@solid.Vec, @solid.Vec, Double) -> @nurbs.Curve raise
+
+pub fn constrain_sections(Array[SectionPlan], @brep.Construction) -> @brep.Construction raise
+
+pub fn keep_arc(@nurbs.Curve, @nurbs.Curve) -> @nurbs.Curve raise
+
+pub fn profile_plane(Array[@nurbs.Curve]) -> @solid.Frame raise
+
 pub fn project_rows(Array[Array[Double]], Array[Double], Int32) -> (Array[Double], Array[Int32], Int32)
+
+pub fn restore_section(@solid.Frame, Array[@nurbs.Curve], Array[@nurbs.Curve]) -> Array[@nurbs.Curve] raise
 
 // Errors
 
@@ -104,6 +116,17 @@ pub(all) struct Rule {
   axis : Int32
   value : Double
 }
+pub fn Rule::dimension(Self) -> Bool
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct SectionPlan {
+  station : Double
+  free : Array[Variable]
+  rules : Array[Rule]
+}
+pub fn SectionPlan::active(Self) -> Bool
+pub fn SectionPlan::at(Self, Double, Double) -> Self
+pub fn SectionPlan::solve(Self, Array[@nurbs.Curve]) -> (Array[@nurbs.Curve], Layout) raise
 
 #derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) enum Shape {

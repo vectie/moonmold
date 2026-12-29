@@ -415,6 +415,9 @@ fn size_label(
     "RadiusProfile" if station is Some(v) =>
       l("Radius", "半径") + " @ " + diagram_number(v)
     "RadiusProfile" => l("Radius profile", "半径序列")
-    key => key.replace_all(old="Path", new=l("Constraint ", "约束 "))
+    key =>
+      key
+      .replace_all(old="Section ", new=l("Section t=", "截面 t="))
+      .replace_all(old="Path", new=l("Constraint ", "约束 "))
   }
 }

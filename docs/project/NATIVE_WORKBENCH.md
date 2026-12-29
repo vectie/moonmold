@@ -184,11 +184,47 @@ compare 720 and 480 mm³.
 
 The draft supports one simple planar loop. Whole edges, including
 their weights and knots, survive in the native scene. An arc edit
-stores rational geometry. It does not add a persistent radius rule.
+stores rational geometry. Add **Arc radius** to drive the radius.
 Use the plane of the section for a sloped loft and local XY for a
 sweep. Split an independent wall before adding dependent features.
 Once a downstream operation refers to a wall, edit the existing
 curves without renumbering them.
+
+## Drive a section by dimensions
+
+Open the [driven sweep](../../fixtures/kernel/driven-sweep.scene.json).
+The 10 × 4 mm section follows a straight 12 mm path. Select section
+2 and **Edit profile**. Each edge starts at the vertex with the same
+number. The active edge or vertex supplies A. Choose B for a pair.
+For symmetry, choose the axis edge as well.
+
+1. Select vertices 2 and 3 in turn. X is enabled on both. The solver
+   may move those two coordinates. All other coordinates stay fixed
+   during a solve. Rule 1 aligns the vertices vertically. Rule 2 sets
+   the length of edge 1. Together they leave zero degrees of freedom.
+2. Change rule 2 to 12 mm and choose **Update**. Both right corners
+   move. Change it back or undo the draft edit. Try adding a second
+   length of 9 mm on edge 1. The draft retains the last solution.
+   **Cancel** leaves the scene untouched.
+3. In the original scene, choose **Create size table**. Add section
+   t=0 #2, section t=1 #2 and path constraint 2 to one row. Set them
+   to 12, 12 and 18 mm. The volume changes from 480 to 864 mm³.
+   Save the table for future edits. Export STEP to exchange the result.
+4. To create these rules from scratch, draw (0, 0), (8, 0), (8, 4),
+   (0, 4) counterclockwise and close the loop. Enable X at vertices
+   2 and 3. At vertex 2 add **Vertices vertical** with B = 3.
+   At edge 1 add **Edge length** with 10 mm. Build the sweep.
+   Each initial section receives its own scaled copy. A later
+   inserted section starts with its interpolated geometry alone.
+
+For a circular end, enable **Arc rise** at the arc before adding a
+radius or diameter. With fixed endpoints 4 mm apart, a radius below
+2 mm has no solution. Starting at a semicircle, a larger radius selects
+the shorter arc. Signed angles use degrees. An offset from a line is
+positive on its left. Tangency refers to the supporting lines and
+circles. A freeform edge can participate by its endpoints. Its
+interior poles and weights remain directly editable. Remove rules
+and turn off free coordinates before changing the seam count.
 
 ## Sweep a profile along a path
 

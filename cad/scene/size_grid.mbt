@@ -63,6 +63,7 @@ fn size_values(
         Diameter(x) => Diameter(number(x, None))
         Thickness(x) => Thickness(number(x, None))
         Twist(x) => Twist(number(x, None))
+        SectionConstraint(t, k, x) => SectionConstraint(t, k, number(x, None))
         PathConstraint(k, x) => PathConstraint(k, number(x, None))
         RadiusProfile(points) =>
           RadiusProfile(points.map(p => (p.0, number(p.1, Some(p.0)))))

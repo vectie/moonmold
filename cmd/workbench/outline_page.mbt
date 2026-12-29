@@ -198,6 +198,7 @@ fn Desk::profile_page(d : Desk, b : SketchBoard, error : String?) -> String {
       }
       pick(j, 0, "\{j+1} · \{desc}", "")
     }
+    profile_rules(s, l, put, form, button, field)
   } else {
     if s.origin is Some(p) {
       for i, q in [p] + s.edges.map(c => c.at(1).point) {
@@ -317,7 +318,7 @@ fn Desk::profile_page(d : Desk, b : SketchBoard, error : String?) -> String {
     form()
     field("knot", l("Position t", "位置 t"), 0.5)
     button("refine", l("Insert knot", "插入节点"), "")
-    if b.target is Create(_, _) {
+    if b.target is Create(_, _) && !s.plan.active() {
       button("divide", l("Split edge", "拆分边"), "")
       if s.edges.length() > 2 {
         button(
@@ -349,6 +350,27 @@ fn Desk::profile_page(d : Desk, b : SketchBoard, error : String?) -> String {
 ///|
 fn profile_error(msg : String, zh : Bool) -> String {
   let text = match msg {
+    _ if msg.has_prefix("Cannot solve constraint #") =>
+      (
+        msg + ". Check dimensions and allow the solver to move a coordinate.",
+        msg.replace_all(
+          old="Cannot solve constraint #",
+          new="无法求解约束 #",
+        ) +
+        "。请检查尺寸，或允许求解器调整相应坐标。",
+      )
+    _ if msg.contains("Choose a line") => (msg, "请选择直线边。")
+    _ if msg.contains("Choose a circle or arc") ||
+      msg.contains("Release a radius or arc rise") =>
+      (msg, "请选择圆弧边。")
+    _ if msg.contains("Missing sketch entity") =>
+      (msg, "请使用直线或圆弧，或对顶点添加约束。")
+    _ if msg.contains("Check sketch dimension") =>
+      (msg, "请输入不超过 20000 的正尺寸。")
+    "Use a counterclockwise profile for constraints" =>
+      (
+        msg, "请先逆时针绘制轮廓，或生成实体后再编辑截面。",
+      )
     "Self-intersecting sheet trim profile"
     | "Empty sheet trim profile"
     | "Collapsed trim in profile" =>
@@ -375,6 +397,9 @@ fn profile_error(msg : String, zh : Bool) -> String {
 
 ///|
 let outline_style : String =
-  #|.outline input[type=number]{font-size:13px}.outline main{min-height:calc(100dvh - 64px)}.outline aside,.outline article{max-height:calc(100dvh - 64px);overflow:auto}.outline section{height:calc(100dvh - 64px)}.caption,.note{padding:14px 18px;color:var(--sub);font-size:13px}.caption{display:flex;gap:14px;align-items:center}.caption b{margin-left:auto}.paper{flex:1;background:#eef5f7;display:grid;place-items:center;overflow:auto}.pad{position:relative;overflow:hidden;width:576px;height:432px}.pad form{display:contents}.pad .plot,.pad .smallplot{cursor:crosshair;width:100%;height:100%;padding:0;border:none;border-radius:0}.pad .smallplot{display:none}.pad .pin{position:absolute;width:24px;height:24px;background:transparent;border:0;padding:0;transform:translate(-50%,-50%);display:grid;place-items:center}.poles{display:flex;flex-wrap:wrap;gap:4px}.poles button{width:auto}.outline h2{margin-top:18px}.outline .paper .pad{outline:1px solid #ccdbe1}.outline .paper{background:#e3edf1}
+  #|@media(min-width:1110px){.outline main{grid-template-columns:245px minmax(0,1fr) 265px}}
+  #|.outline aside form:has(select[name=kind]){display:block;margin-top:16px}.outline aside label:has(select[name=kind]),.outline aside label.measure{display:grid;grid-template-columns:100%;gap:6px}.outline aside select[name=kind],.outline aside .measure input{width:100%}
+  #|.outline form:has(:is(option[value=length],option[value=radius],option[value=diameter]):checked) label:has(select[name=b]),.outline form:not(:has(option[value=symmetry]:checked)) label:has(select[name=mirror]),.outline form:not(:has(:is(option[value=length],option[value=radius],option[value=diameter],option[value=angle],option[value=offset],option[value=distance]):checked)) label.measure{display:none}
+  #|.axes{display:flex;gap:6px}.axes form{display:contents}.outline .axes button{width:auto}.outline aside select{min-width:0;max-width:100%}.outline input[type=number]{font-size:13px}.outline main{min-height:calc(100dvh - 64px)}.outline aside,.outline article{max-height:calc(100dvh - 64px);overflow:auto}.outline section{height:calc(100dvh - 64px)}.caption,.note{padding:14px 18px;color:var(--sub);font-size:13px}.caption{display:flex;gap:14px;align-items:center}.caption b{margin-left:auto}.paper{flex:1;background:#eef5f7;display:grid;place-items:center;overflow:auto}.pad{position:relative;overflow:hidden;width:576px;height:432px}.pad form{display:contents}.pad .plot,.pad .smallplot{cursor:crosshair;width:100%;height:100%;padding:0;border:none;border-radius:0}.pad .smallplot{display:none}.pad .pin{position:absolute;width:24px;height:24px;background:transparent;border:0;padding:0;transform:translate(-50%,-50%);display:grid;place-items:center}.poles{display:flex;flex-wrap:wrap;gap:4px}.poles button{width:auto}.outline h2{margin-top:18px}.outline .paper .pad{outline:1px solid #ccdbe1}.outline .paper{background:#e3edf1}
   #|@media(max-width:1050px),(max-height:600px){.pad{width:288px;height:216px}.pad .plot{display:none}.pad .smallplot{display:block}}
   #|@media(max-width:860px){.outline section{height:auto;position:static}.outline article,.outline aside{max-height:none}.paper{padding:12px}.outline aside button{width:auto}.outline input[type=number]{font-size:16px}.outline .caption,.outline .note{padding:9px 12px}.outline aside{order:2}.outline article{order:1}}

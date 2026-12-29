@@ -274,6 +274,39 @@ Cubic handles are absolute. The scene compiler preserves curve ids through
 placement and clipping. Unsupported freeform operations remain explicit
 polygon targets.
 
+## Section constraints in v3
+
+The [driven sweep](../fixtures/kernel/driven-sweep.scene.json) and
+[round end](../fixtures/kernel/driven-arc.scene.json) use
+`["Sectioned", plans, child]`. The child must be a `Freeform`
+construction with `Through`, `Spine` or `GuidedSpine`, or a
+`SpatialSweep`. An unconstrained source keeps its original shape.
+The same feature name supplies the resulting walls and caps.
+
+Each plan has a unique `station` from the existing parameter list,
+`free` variables and `rules`. Use equal seam counts. A directed edge
+and its start vertex share a one-based index. A variable is a pair
+such as `["X",2]`, `["Y",3]` or `["Size",2]`. Size is the signed
+rise of a circular arc to the left of its chord. A new profile drawn
+with rules uses counterclockwise winding. Coordinates are local to
+the section plane. The supported solver limits are 96 vertices,
+96 variables and 96 rules per plan.
+
+Use the [planar rule contract](../cad/sketch/rules.mbt). For example,
+`{"kind":"Length","a":1,"b":0,"axis":0,"value":10}` drives line 1.
+Set unused numeric fields to zero. Distances are in mm and signed
+angles in degrees. Symmetry uses an axis edge. Exact rational arcs
+from the editor can use radius and tangency rules. General rational
+edges retain their knots and weights as endpoint displacements are
+interpolated over their control points.
+
+In a configuration change on a named feature, use
+`["SectionConstraint",1,2,12]` for the second rule at t = 1 and
+`["PathConstraint",2,18]` for the second path rule. Only a rule
+with a numeric dimension admits an override. The configuration
+retains the input points. Solve before generating the solid and
+export only the derived geometry in STEP.
+
 ## Face and edge operations in v3
 
 `["Direct", producer, face, edit, prefix]` evaluates the complete preceding

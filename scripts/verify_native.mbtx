@@ -78,6 +78,8 @@ async fn main {
       ("quarter-bend", 1),
       ("straight-tube", 1),
       ("round-end", 1),
+      ("driven-sweep", 1),
+      ("driven-arc", 1),
       ("arch-path", 1),
       ("palm-grip", 1),
       ("split-rim", 1),
@@ -152,6 +154,16 @@ async fn main {
         // A single semicircular edge has two rational spans but
         // produces one wall. The other three edges are straight.
         check_boundary(manifest, path, 12 * (40 + 2 * @math.PI), 12, faces=6)
+      }
+      if name == "driven-sweep" {
+        // The two seed rectangles are 8 mm wide. Both constraints
+        // must replay before the path is swept.
+        check_boundary(manifest, path, 10.0 * 4 * 12, 12, faces=6)
+      }
+      if name == "driven-arc" {
+        // Sector less triangle, with 4 mm chord and 2.5 mm radius.
+        let segment = 6.25 * @math.atan2(2, 1.5) - 3
+        check_boundary(manifest, path, 12 * (40 + segment), 12, faces=6)
       }
       if name == "arch-path" {
         // The quadratic's midpoint pole is 3 mm below the baseline.
@@ -801,6 +813,47 @@ async fn main {
     fail("Expected a rejected size between two linked assemblies")
   }
   println("linked configurations passed")
+  let driven = dir + "/driven.configurations.json"
+  let variants : Json = {
+    "schema": "vectie.moonmold.configurations.v1",
+    "source": @json.parse(@fs.read_text("fixtures/kernel/driven-sweep.scene.json")),
+    "variants": [
+      { "id": "base", "changes": [] },
+      {
+        "id": "missing",
+        "changes": [
+          { "object": "sweep-1", "feature": "sweep", "setting": ["SectionConstraint", 0.25, 2, 12] },
+        ],
+      },
+      {
+        "id": "wide",
+        "changes": [
+          { "object": "sweep-1", "feature": "sweep", "setting": ["SectionConstraint", 0, 2, 12] },
+          { "object": "sweep-1", "feature": "sweep", "setting": ["PathConstraint", 2, 18] },
+          { "object": "sweep-1", "feature": "sweep", "setting": ["SectionConstraint", 1, 2, 12] },
+        ],
+      },
+    ],
+  }
+  @fs.write_text(driven, variants.stringify())
+  let result = dir + "/driven-results.json"
+  run("moonmold-native-cad", ["configure", driven, result])
+  guard @json.parse(@fs.read_text(result))
+    is {
+      "rows": [
+        { "ok": true, "parts": [{ "properties": { "volume_mm3": Number(a, ..), .. }, .. }], .. },
+        Object(missing),
+        { "ok": true, "parts": [{ "properties": { "volume_mm3": Number(b, ..), .. }, .. }], .. },
+      ],
+      ..
+    } &&
+    missing.get("ok") is Some(False) &&
+    !missing.contains("scene") &&
+    (a - 480).abs() < 1.0e-6 &&
+    (b - 864).abs() < 1.0e-6 else {
+    fail("Expected two sizes and a rejected section station")
+  }
+  println("section and path configurations passed")
   // Replay the saved picks on both the full loop and the open
   // intersection after a cut. Compare material and topology on import.
   for

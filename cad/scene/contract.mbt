@@ -13,6 +13,7 @@ priv enum Form {
   Dimensioned(Array[Dimension], Form)
   SplinePad(@nurbs.Surface)
   Freeform(@brep.Construction)
+  Sectioned(Array[@sketch.SectionPlan], Form)
   SpatialSweep(
     @sketch.Spatial,
     Array[Double],
@@ -128,6 +129,7 @@ fn Form::analytic_form(f : Form) -> Bool {
     Imported(_)
     | SplinePad(_)
     | Freeform(_)
+    | Sectioned(_, _)
     | SpatialSweep(_, _, _, _, _, _)
     | Sheets(_)
     | Thicken(_, _)

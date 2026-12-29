@@ -10,6 +10,7 @@ priv enum Setting {
   Thickness(Double)
   Twist(Double)
   PathConstraint(Int32, Double)
+  SectionConstraint(Double, Int32, Double)
   RadiusProfile(Array[(Double, Double)])
   Suppress
 }
@@ -55,7 +56,23 @@ fn Form::configured(
       }
       guard !used[i] else { fail("Ambiguous producer " + id) }
       used[i] = true
-      next = match (next, c.setting) {
+      if next is Sectioned(plans, child) &&
+        c.setting is SectionConstraint(t, n, d) {
+        guard plans.search_by(p => p.station == t) is Some(k) &&
+          n > 0 &&
+          plans[k].rules.get(n - 1) is Some(r) &&
+          r.dimension() else {
+          fail("Unknown section dimension")
+        }
+        let edited = plans.copy()
+        let rules = plans[k].rules.copy()
+        rules[n - 1] = { ..r, value: d, }
+        edited[k] = { ..plans[k], rules, }
+        next = Sectioned(edited, child)
+        continue
+      }
+      let target = if next is Sectioned(_, child) { child } else { next }
+      let result : Form = match (target, c.setting) {
         (Box(_, y, z), Width(x)) => Box(x, y, z)
         (Box(x, _, z), Depth(y)) => Box(x, y, z)
         (Box(x, y, _), Height(z)) => Box(x, y, z)
@@ -110,6 +127,11 @@ fn Form::configured(
         (Direct(_, _, _, stock) | Finish(_, _, _, stock), Suppress) => stock
         _ => fail("Wrong setting for " + id)
       }
+      next = if next is Sectioned(plans, _) {
+        Sectioned(plans, result)
+      } else {
+        result
+      }
     }
     next
   }
@@ -148,6 +170,8 @@ fn setting_key(setting : Setting) -> String {
     Depth(_) => "Depth"
     Twist(_) => "Twist"
     Thickness(_) => "Thickness"
+    SectionConstraint(t, i, _) =>
+      "Section " + t.to_string() + " #" + i.to_string()
     PathConstraint(i, _) => "Path" + i.to_string()
     RadiusProfile(_) => "RadiusProfile"
     Suppress => "Suppress"

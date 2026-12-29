@@ -1,0 +1,578 @@
+{
+  "schema": "vectie.moonmold.native-scene.v3",
+  "units": "mm",
+  "coordinate_frame": "z-up-right-handed",
+  "objects": [
+    {
+      "id": "loft-1",
+      "material": "alloy",
+      "rgb": 5406866,
+      "presentation_only": false,
+      "shape": [
+        "Feature",
+        "loft",
+        [
+          "Sectioned",
+          [
+            {
+              "station": 0,
+              "free": [
+                [
+                  "Size",
+                  2
+                ]
+              ],
+              "rules": [
+                {
+                  "kind": "Radius",
+                  "a": 2,
+                  "b": 0,
+                  "axis": 0,
+                  "value": 2.5
+                }
+              ]
+            },
+            {
+              "station": 1,
+              "free": [
+                [
+                  "Size",
+                  2
+                ]
+              ],
+              "rules": [
+                {
+                  "kind": "Radius",
+                  "a": 2,
+                  "b": 0,
+                  "axis": 0,
+                  "value": 2.5
+                }
+              ]
+            }
+          ],
+          [
+            "Freeform",
+            [
+              "Through",
+              [
+                0,
+                1
+              ],
+              [
+                [
+                  {
+                    "basis": {
+                      "degree": 1,
+                      "knots": [
+                        0,
+                        0,
+                        1,
+                        1
+                      ]
+                    },
+                    "poles": [
+                      {
+                        "point": {
+                          "x": 0,
+                          "y": 0,
+                          "z": 0
+                        },
+                        "weight": 1
+                      },
+                      {
+                        "point": {
+                          "x": 10,
+                          "y": 0,
+                          "z": 0
+                        },
+                        "weight": 1
+                      }
+                    ]
+                  },
+                  {
+                    "basis": {
+                      "degree": 2,
+                      "knots": [
+                        0,
+                        0,
+                        0,
+                        0.5,
+                        0.5,
+                        1,
+                        1,
+                        1
+                      ]
+                    },
+                    "poles": [
+                      {
+                        "point": {
+                          "x": 10,
+                          "y": 0,
+                          "z": 0
+                        },
+                        "weight": 1
+                      },
+                      {
+                        "point": {
+                          "x": 11,
+                          "y": 0.7500000000000002,
+                          "z": 0
+                        },
+                        "weight": 0.8944271909999159
+                      },
+                      {
+                        "point": {
+                          "x": 11,
+                          "y": 2,
+                          "z": 0
+                        },
+                        "weight": 1
+                      },
+                      {
+                        "point": {
+                          "x": 11,
+                          "y": 3.25,
+                          "z": 0
+                        },
+                        "weight": 0.8944271909999159
+                      },
+                      {
+                        "point": {
+                          "x": 10,
+                          "y": 4,
+                          "z": 0
+                        },
+                        "weight": 1
+                      }
+                    ]
+                  },
+                  {
+                    "basis": {
+                      "degree": 1,
+                      "knots": [
+                        0,
+                        0,
+                        1,
+                        1
+                      ]
+                    },
+                    "poles": [
+                      {
+                        "point": {
+                          "x": 10,
+                          "y": 4,
+                          "z": 0
+                        },
+                        "weight": 1
+                      },
+                      {
+                        "point": {
+                          "x": 0,
+                          "y": 4,
+                          "z": 0
+                        },
+                        "weight": 1
+                      }
+                    ]
+                  },
+                  {
+                    "basis": {
+                      "degree": 1,
+                      "knots": [
+                        0,
+                        0,
+                        1,
+                        1
+                      ]
+                    },
+                    "poles": [
+                      {
+                        "point": {
+                          "x": 0,
+                          "y": 4,
+                          "z": 0
+                        },
+                        "weight": 1
+                      },
+                      {
+                        "point": {
+                          "x": 0,
+                          "y": 0,
+                          "z": 0
+                        },
+                        "weight": 1
+                      }
+                    ]
+                  }
+                ],
+                [
+                  {
+                    "basis": {
+                      "degree": 1,
+                      "knots": [
+                        0,
+                        0,
+                        1,
+                        1
+                      ]
+                    },
+                    "poles": [
+                      {
+                        "point": {
+                          "x": 0,
+                          "y": 0,
+                          "z": 12
+                        },
+                        "weight": 1
+                      },
+                      {
+                        "point": {
+                          "x": 10,
+                          "y": 0,
+                          "z": 12
+                        },
+                        "weight": 1
+                      }
+                    ]
+                  },
+                  {
+                    "basis": {
+                      "degree": 2,
+                      "knots": [
+                        0,
+                        0,
+                        0,
+                        0.5,
+                        0.5,
+                        1,
+                        1,
+                        1
+                      ]
+                    },
+                    "poles": [
+                      {
+                        "point": {
+                          "x": 10,
+                          "y": 0,
+                          "z": 12
+                        },
+                        "weight": 1
+                      },
+                      {
+                        "point": {
+                          "x": 11,
+                          "y": 0.7500000000000002,
+                          "z": 12
+                        },
+                        "weight": 0.8944271909999159
+                      },
+                      {
+                        "point": {
+                          "x": 11,
+                          "y": 2,
+                          "z": 12
+                        },
+                        "weight": 1
+                      },
+                      {
+                        "point": {
+                          "x": 11,
+                          "y": 3.25,
+                          "z": 12
+                        },
+                        "weight": 0.8944271909999159
+                      },
+                      {
+                        "point": {
+                          "x": 10,
+                          "y": 4,
+                          "z": 12
+                        },
+                        "weight": 1
+                      }
+                    ]
+                  },
+                  {
+                    "basis": {
+                      "degree": 1,
+                      "knots": [
+                        0,
+                        0,
+                        1,
+                        1
+                      ]
+                    },
+                    "poles": [
+                      {
+                        "point": {
+                          "x": 10,
+                          "y": 4,
+                          "z": 12
+                        },
+                        "weight": 1
+                      },
+                      {
+                        "point": {
+                          "x": 0,
+                          "y": 4,
+                          "z": 12
+                        },
+                        "weight": 1
+                      }
+                    ]
+                  },
+                  {
+                    "basis": {
+                      "degree": 1,
+                      "knots": [
+                        0,
+                        0,
+                        1,
+                        1
+                      ]
+                    },
+                    "poles": [
+                      {
+                        "point": {
+                          "x": 0,
+                          "y": 4,
+                          "z": 12
+                        },
+                        "weight": 1
+                      },
+                      {
+                        "point": {
+                          "x": 0,
+                          "y": 0,
+                          "z": 12
+                        },
+                        "weight": 1
+                      }
+                    ]
+                  }
+                ]
+              ],
+              [
+                {
+                  "basis": {
+                    "degree": 3,
+                    "knots": [
+                      0,
+                      0,
+                      0,
+                      0,
+                      1,
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "poles": [
+                    {
+                      "point": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "weight": 1
+                    },
+                    {
+                      "point": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 4
+                      },
+                      "weight": 1
+                    },
+                    {
+                      "point": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 8
+                      },
+                      "weight": 1
+                    },
+                    {
+                      "point": {
+                        "x": 0,
+                        "y": 0,
+                        "z": 12
+                      },
+                      "weight": 1
+                    }
+                  ]
+                },
+                {
+                  "basis": {
+                    "degree": 3,
+                    "knots": [
+                      0,
+                      0,
+                      0,
+                      0,
+                      1,
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "poles": [
+                    {
+                      "point": {
+                        "x": 10,
+                        "y": 0,
+                        "z": 0
+                      },
+                      "weight": 1
+                    },
+                    {
+                      "point": {
+                        "x": 10,
+                        "y": 0,
+                        "z": 4
+                      },
+                      "weight": 1
+                    },
+                    {
+                      "point": {
+                        "x": 10,
+                        "y": 0,
+                        "z": 8
+                      },
+                      "weight": 1
+                    },
+                    {
+                      "point": {
+                        "x": 10,
+                        "y": 0,
+                        "z": 12
+                      },
+                      "weight": 1
+                    }
+                  ]
+                },
+                {
+                  "basis": {
+                    "degree": 3,
+                    "knots": [
+                      0,
+                      0,
+                      0,
+                      0,
+                      1,
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "poles": [
+                    {
+                      "point": {
+                        "x": 10,
+                        "y": 4,
+                        "z": 0
+                      },
+                      "weight": 1
+                    },
+                    {
+                      "point": {
+                        "x": 10,
+                        "y": 4,
+                        "z": 4
+                      },
+                      "weight": 1
+                    },
+                    {
+                      "point": {
+                        "x": 10,
+                        "y": 4,
+                        "z": 8
+                      },
+                      "weight": 1
+                    },
+                    {
+                      "point": {
+                        "x": 10,
+                        "y": 4,
+                        "z": 12
+                      },
+                      "weight": 1
+                    }
+                  ]
+                },
+                {
+                  "basis": {
+                    "degree": 3,
+                    "knots": [
+                      0,
+                      0,
+                      0,
+                      0,
+                      1,
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  "poles": [
+                    {
+                      "point": {
+                        "x": 0,
+                        "y": 4,
+                        "z": 0
+                      },
+                      "weight": 1
+                    },
+                    {
+                      "point": {
+                        "x": 0,
+                        "y": 4,
+                        "z": 4
+                      },
+                      "weight": 1
+                    },
+                    {
+                      "point": {
+                        "x": 0,
+                        "y": 4,
+                        "z": 8
+                      },
+                      "weight": 1
+                    },
+                    {
+                      "point": {
+                        "x": 0,
+                        "y": 4,
+                        "z": 12
+                      },
+                      "weight": 1
+                    }
+                  ]
+                }
+              ]
+            ]
+          ]
+        ]
+      ]
+    }
+  ],
+  "views": [
+    {
+      "name": "render",
+      "width": 640,
+      "height": 480,
+      "eye": {
+        "x": 1.2,
+        "y": -1.5,
+        "z": 0.9
+      },
+      "up": {
+        "x": 0,
+        "y": 0,
+        "z": 1
+      },
+      "hide": []
+    }
+  ]
+}

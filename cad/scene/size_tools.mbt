@@ -173,6 +173,17 @@ fn Form::size_defaults(form : Form) -> Array[Setting] {
     | Direct(_, _, Hollow(d, _), _) => [Thickness(d)]
     Freeform(Spine(_, _, _, _, a, _))
     | Freeform(GuidedSpine(_, _, _, _, _, a, _)) => [Twist(a)]
+    Sectioned(plans, child) => {
+      let values = child.size_defaults()
+      for p in plans {
+        for i, rule in p.rules {
+          if rule.dimension() {
+            values.push(SectionConstraint(p.station, i + 1, rule.value))
+          }
+        }
+      }
+      values
+    }
     SpatialSweep(plan, _, _, _, a, _) => {
       let values : Array[Setting] = [Twist(a)]
       for i, rule in plan.rules {
