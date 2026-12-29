@@ -353,3 +353,44 @@ test "author two rails, configure the plate, reopen the selected row and release
   }
   assert_eq(edit_guides(table, "long", "Inspect"), longer)
 }
+
+///|
+test "assembly drives the constrained inner guides in occurrence space" {
+  guard guided_block() is Feature(_, child) else { fail("Missing profile") }
+  let rules : Array[@sketch.Rule] = [
+    { kind: Vertical, a: 2, b: 3, axis: 0, value: 0, },
+    { kind: Length, a: 1, b: 0, axis: 0, value: 4, },
+  ]
+  let hole = Sectioned([{ station: 1, free: [X(2), X(3)], rules, }], child)
+  let rows = [0.0, 6, 12].map(z => {
+    closed_polygon([v(-1, 0, z), v(6, 0, z), v(6, 8, z), v(-1, 8, z)])
+  })
+  let wall = Freeform(Through([0, 0.5, 1], rows, []))
+  let part = link_item(
+    "part",
+    Feature("loft", Passages(wall, [("slot", hole)])),
+  )
+  let links = block_links().map(link => { ..link, feature: "loft:slot", })
+  for height in [1.0, 2, 3] {
+    let base = link_item("plate", Feature("base", Box(4, height, 12)))
+    let scene = linked_block([base, part], links)
+    let body = scene.compile(None).exact.boundary(1)
+    assert_true((body.properties().volume_mm3 - 528).abs() < 1.0e-7)
+    assert_true(
+      body.vertices.any(p => p.sub(v(4, height, 12)).length() < 1.0e-7),
+    )
+  }
+  let base = link_item("plate", Feature("base", Box(4, 2, 12)))
+  let wrong = link_item(
+    "part",
+    Feature(
+      "loft",
+      Sectioned([{ station: 1, free: [X(2), X(3)], rules, }], child),
+    ),
+  )
+  let scene = linked_block([base, wrong], block_links())
+  assert_true(
+    (scene.compile(None).exact.boundary(1).properties().volume_mm3 - 144).abs() <
+    1.0e-7,
+  )
+}

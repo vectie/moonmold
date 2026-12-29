@@ -17,6 +17,16 @@ priv struct GuidedAssembly {
 }
 
 ///|
+fn Form::through_guides(form : Form) -> Array[@nurbs.Curve]? {
+  match form {
+    Freeform(Through(_, _, rails))
+    | Sectioned(_, Freeform(Through(_, _, rails)))
+    | Coupled(_, _, Freeform(Through(_, _, rails))) => Some(rails)
+    _ => None
+  }
+}
+
+///|
 // Resolve world-space edges into the local coordinates of the named
 // construction. Keep feature order, transforms and downstream finishes.
 fn Form::link_guides(
@@ -24,20 +34,42 @@ fn Form::link_guides(
   drivers : Map[String, Array[(Int32, @nurbs.Curve)]],
 ) -> Form raise {
   let used = Map([])
+  fn drive(id : String, child : Form, frame : @solid.Frame) -> Form raise {
+    guard drivers.get(id) is Some(links) else { return child }
+    guard !used.contains(id) else { fail("Ambiguous guide producer " + id) }
+    used[id] = true
+    guard child.through_guides() is Some(_) else {
+      fail("Expected a loft at " + id)
+    }
+    let inverse = frame.inverse()
+    let paths = links.map(pair => (pair.0, pair.1.placed(inverse)))
+    // Apply the translation field to the solved profiles. The resolved
+    // assembly keeps their dimensions and checks every driven rail again.
+    let loft = child.section_source(id).follow_rails(paths)
+    let moved = Freeform(loft)
+    let result = match child {
+      Sectioned(plans, _) => Sectioned(plans, moved)
+      Coupled(plans, joints, _) => Coupled(plans, joints, moved)
+      _ => return moved
+    }
+    result.section_source(id).check_drivers(paths)
+    result
+  }
   fn visit(f : Form, frame : @solid.Frame) -> Form raise {
     match f {
+      Feature(id, Passages(outer, holes)) if outer.through_guides() is Some(_) => {
+        let moved = drive(id, outer, frame)
+        Feature(
+          id,
+          Passages(
+            moved,
+            holes.map(h => (h.0, drive(id + ":" + h.0, h.1, frame))),
+          ),
+        )
+      }
       Feature(id, child) =>
-        if drivers.get(id) is Some(links) {
-          guard !used.contains(id) else {
-            fail("Ambiguous guide producer " + id)
-          }
-          used[id] = true
-          guard child is Freeform(loft) else {
-            fail("Expected a loft at " + id)
-          }
-          let inverse = frame.inverse()
-          let paths = links.map(pair => (pair.0, pair.1.placed(inverse)))
-          Feature(id, Freeform(loft.follow_rails(paths)))
+        if drivers.contains(id) {
+          Feature(id, drive(id, child, frame))
         } else {
           Feature(id, visit(child, frame))
         }

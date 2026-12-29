@@ -182,7 +182,8 @@ The [arch](../../fixtures/kernel/arch-path.scene.json) instead has a
 length set by rule 2 of its path sketch. Change 18 to 12 mm and
 compare 720 and 480 mm³.
 
-The draft supports one simple planar loop. Whole edges, including
+Each draft edits one planar loop. To add another loop, use
+[Draw through passage](#draw-through-passages). Whole edges, including
 their weights and knots, survive in the native scene. An arc edit
 stores rational geometry. Add **Arc radius** to drive the radius.
 Use the plane of the section for a sloped loft and local XY for a
@@ -225,6 +226,39 @@ positive on its left. Tangency refers to the supporting lines and
 circles. A freeform edge can participate by its endpoints. Its
 interior poles and weights remain directly editable. Remove rules
 and turn off free coordinates before changing the seam count.
+
+## Draw through passages
+
+1. Create a rectangular loft with two sections, width 20, depth 16
+   and height 12 mm. Set shift to zero and end scale to 100%.
+   Choose **Draw through passage**. Dashed lines show the first
+   section and any openings already present.
+2. Enter (3,3), (7,3), (7,9), (3,9) in mm. Close the profile and
+   choose **Create passage**. This cuts 288 mm³ from the block.
+   Initially the opening follows the displacement of the outer
+   vertex centre in each local plane. Select **Outer profile** to
+   add another opening. Try (12,4), (16,4), (16,8), (12,8) and
+   turn edge 2 into a 180° arc. The result is 3284.602 mm³.
+3. Open the [flared version](../../fixtures/kernel/twin-passages.scene.json).
+   On **bore1** select section 2 and vertex 1. Edit the profile
+   and change length rule 2 from 6 to 4 mm. Apply the section.
+   Check the same volume and the unchanged round end on **bore2**.
+   Under **Remove passage**, fill just the selected opening. Undo
+   to restore it. The remaining opening keeps its name.
+4. On **Outer profile**, **Include passages** transforms every loop
+   about the outer vertex centre. Clear it to edit just the outer
+   contour. Keep both end faces planar. Add stations from any loop.
+   All profiles acquire the new station at the same parameter.
+5. On the [bent passage](../../fixtures/kernel/bent-passage.scene.json)
+   select **bore1**, section 2. Transform the local centre to
+   (0.5, −0.5) with both scales at 125%. On the outer profile set
+   twist to 35°. The bore and the outside follow the same path.
+   Check dimensions after inserting a station, which refits the sweep.
+
+Close each opening inside the material. Leave clearance to every
+other wall along the entire path. If the draft cannot build, edit
+the highlighted contour or cancel. For a failed size, adjust its
+dimensions or undo before exporting that row.
 
 ## Link two sections
 

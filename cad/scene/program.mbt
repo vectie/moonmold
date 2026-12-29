@@ -5,7 +5,7 @@
 priv enum Instruction {
   Sew(Array[@brep.InputFace])
   Roof(@nurbs.Surface)
-  Construct(@brep.Construction)
+  Construct(@brep.Construction, Array[(String, @brep.Construction)])
   Skins(Array[(@nurbs.Surface, @nurbs.Surface)])
   Thickness(@nurbs.Surface, Double)
   Producer(String, Int32)
@@ -166,20 +166,19 @@ fn Program::lower(
     ArcMember(m) => p.lower(m.lower(), site + "/curve", depth + 1)
     JointPlate(g) => p.lower(g.lower(), site + "/joint", depth + 1)
     SplinePad(s) => p.emit(Roof(s), site)
-    Sectioned(plans, child) | Coupled(plans, _, child) => {
-      let links = if form is Coupled(_, links, _) {
-        guard !links.is_empty() else { fail("Missing section links") }
-        links
-      } else {
-        []
-      }
-      let spec = @sketch.solve_sections(plans, links, child.construction(site)) catch {
-        err => fail(site + "/profile: " + detail(err))
-      }
-      p.emit(Construct(spec.construction), site)
+    Passages(outer, holes) => {
+      let inner = holes.map(h => {
+        guard valid_id(h.0) else { fail("Invalid passage name") }
+        (h.0, h.1.section_source(site + "/passage/" + h.0))
+      })
+      guard !inner.is_empty() else { fail("Supply an inner profile") }
+      p.emit(Construct(outer.section_source(site), inner), site)
     }
-    Freeform(_) | SpatialSweep(_, _, _, _, _, _) =>
-      p.emit(Construct(form.construction(site)), site)
+    Sectioned(_, _)
+    | Coupled(_, _, _)
+    | Freeform(_)
+    | SpatialSweep(_, _, _, _, _, _) =>
+      p.emit(Construct(form.section_source(site), []), site)
     Sheets(pairs) => p.emit(Skins(pairs), site)
     Thicken(s, h) => p.emit(Thickness(s, h), site)
     Finish(key, target, op, child) => {
@@ -331,6 +330,25 @@ fn Program::lower(
       })
       p.emit(Union(ids), site)
     }
+  }
+}
+
+///|
+fn Form::section_source(form : Form, site : String) -> @brep.Construction raise {
+  match form {
+    Sectioned(plans, child) | Coupled(plans, _, child) => {
+      let links = if form is Coupled(_, links, _) {
+        guard !links.is_empty() else { fail("Missing section links") }
+        links
+      } else {
+        []
+      }
+      let spec = @sketch.solve_sections(plans, links, child.construction(site)) catch {
+        err => fail(site + "/profile: " + detail(err))
+      }
+      spec.construction
+    }
+    _ => form.construction(site)
   }
 }
 

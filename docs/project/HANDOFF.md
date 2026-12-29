@@ -2,6 +2,19 @@
 
 ## Native runtime
 
+- [Through passages](FREEFORM_TO_DELIVERY.md#carry-through-passages-between-sections)
+  share the path fit. Fit all walls together before checking swept
+  spans. The last edge of one contour and the first of the next
+  are never adjacent, even if their flattened indices differ by one.
+  Test both directions of containment when inserting another hole.
+  A first point inside the outer contour does not certify clearance.
+  Test an intermediate guide outside the material with both ends
+  valid. Preserve the other loops' source seeds when editing one.
+  Insert sections before transport. A new station can change the
+  fitted volume, so remeasure the delivered faces after the edit.
+  Expose occurrence-space guides for through lofts only. Check the
+  full driven curves again after solving any translated constraints.
+
 - For [coupled sections](FREEFORM_TO_DELIVERY.md#solve-linked-sections-together),
   determine local freedom in the profile draft and global freedom
   after applying. A row with no local plan can still anchor another.

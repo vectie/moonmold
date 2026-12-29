@@ -180,6 +180,7 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
       return
     }
     match board.target {
+      Passage => "passage"
       Revise(_) => "profile"
       Create(_, cmd) => cmd
     }
@@ -187,13 +188,31 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
     action
   }
   match action {
+    "drawpassage" => {
+      guard d.surface() is Some({ grid: Sections(s), .. }) && !s.inner() else {
+        fail("Select the outer profile")
+      }
+      d.pending = Some(
+        Profile(
+          SketchBoard::open(Passage, s.rows[0], 0, context=s.references(0)),
+        ),
+      )
+    }
     "editprofile" => {
       guard d.surface() is Some(e) && e.grid is Sections(s) else {
         fail("Select a section")
       }
       let (i, j) = d.selected_point(e)
       d.pending = Some(
-        Profile(SketchBoard::open(Revise(i), s.rows[i], j, plan=s.binding(i))),
+        Profile(
+          SketchBoard::open(
+            Revise(i),
+            s.rows[i],
+            j,
+            context=s.references(i),
+            plan=s.binding(i),
+          ),
+        ),
       )
     }
     "table" =>
@@ -293,6 +312,7 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
         action == "surface" ||
         action == "newsurface"
       let mut focus = d.focus
+      let mut branch = d.branch
       let sketch_edit = action == "dimension" ||
         action == "relation" ||
         action == "unrule"
@@ -300,6 +320,8 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
         action == "uncouple" ||
         action == "relink"
       let loft_edit = link_edit ||
+        action == "passage" ||
+        action == "fillpassage" ||
         action == "profile" ||
         action == "seam" ||
         action == "route" ||
@@ -487,6 +509,8 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
         | "relink"
         | "seam"
         | "profile"
+        | "passage"
+        | "fillpassage"
         | "route"
         | "contour"
         | "guide"
@@ -513,7 +537,24 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
                 value(key)
               }
             }
-            if link_edit {
+            if action == "passage" {
+              guard d.pending is Some(Profile(board)) && board.target is Passage else {
+                fail("Draw the inner profile")
+              }
+              let added = s.add_passage(
+                board.now.accepted(true),
+                board.now.plan,
+              )
+              guard added.group is Some(g) else { fail("Missing passage") }
+              branch += g.active
+              focus = Some((0, 0))
+              Sections(added)
+            } else if action == "fillpassage" {
+              guard s.group is Some(g) else { fail("Select a passage") }
+              branch -= g.active
+              focus = Some((a, 0))
+              Sections(s.without_passage())
+            } else if link_edit {
               Sections(
                 s.edit_links(
                   a,
@@ -543,7 +584,9 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
                 .with_plan(board.now.plan),
               )
             } else if action == "route" {
-              guard s.sweep is Some(p) else { fail("Select a sweep") }
+              guard !s.inner() && s.sweep is Some(p) else {
+                fail("Select the outer sweep")
+              }
               let x = @solid.v(value("xx"), value("xy"), value("xz"))
               let sweep = Some({
                 ..p,
@@ -554,14 +597,8 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
               Sections({ ..s, sweep, })
             } else if action == "station" {
               let t = value("station")
-              let next = Loft::read(s.source().insert_section(t))
               focus = Some((s.ts.filter(x => x < t).length(), b))
-              Sections({
-                ..next,
-                sweep: s.sweep,
-                bindings: s.bindings,
-                links: s.links,
-              })
+              Sections(s.insert_all(t))
             } else if action == "guide" {
               Sections(
                 s.bend(a, b, @solid.v(value("gx"), value("gy"), height("gz"))),
@@ -574,6 +611,7 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
                   positive("sx"),
                   positive("sy"),
                   value("angle"),
+                  fields.get("together") == Some("yes"),
                 ),
               )
             }
@@ -669,7 +707,6 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
       if analytic {
         doc["schema"] = "vectie.moonmold.native-scene.v3"
       }
-      let branch = d.branch
       let grid_edit = sketch_edit ||
         loft_edit ||
         action == "point" ||

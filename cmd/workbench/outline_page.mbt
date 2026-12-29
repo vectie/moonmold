@@ -39,6 +39,26 @@ fn SketchBoard::svg(b : SketchBoard) -> String {
     let (a, t) = b.screen(p)
     "\{a} \{t}"
   }
+  for row in b.context {
+    let trace = StringBuilder()
+    trace.write_string("M" + xy(row[0].at(0).point))
+    for c in row {
+      let ts = c.basis.breaks()
+      for k in 1..<ts.length() {
+        let n = if c.basis.degree == 1 { 1 } else { 32 }
+        for i in 1..<=n {
+          let t = ts[k - 1] +
+            (ts[k] - ts[k - 1]) * i.to_double() / n.to_double()
+          trace.write_string("L" + xy(c.at(t).point))
+        }
+      }
+    }
+    add(
+      "<path fill='none' stroke='#527183' stroke-width='2' stroke-dasharray='6 3' d='" +
+      trace.to_string() +
+      "Z'/>",
+    )
+  }
   let path = StringBuilder()
   let active = StringBuilder()
   if s.origin is Some(start) {
@@ -63,7 +83,7 @@ fn SketchBoard::svg(b : SketchBoard) -> String {
     }
     let fill = if s.closed { "#c0e5dc" } else { "none" }
     add(
-      "<path fill='\{fill}' stroke='#104e54' stroke-width='2.3' stroke-linejoin='round' d='\{path.to_string()}'/>",
+      "<path fill='\{fill}' fill-opacity='0.72' stroke='#104e54' stroke-width='2.3' stroke-linejoin='round' d='\{path.to_string()}'/>",
     )
     if s.closed {
       let ps = s.edges[s.edge].poles
@@ -134,6 +154,7 @@ fn Desk::profile_page(d : Desk, b : SketchBoard, error : String?) -> String {
   let title = match b.target {
     Create({ sweep: None, .. }, _) => l("Loft profile", "放样轮廓")
     Create(_, _) => l("Sweep profile", "扫掠轮廓")
+    Passage => l("Through passage · first section", "贯通孔 · 首截面")
     Revise(i) => l("Section ", "截面 ") + (i + 1).to_string()
   }
   put(
@@ -165,6 +186,7 @@ fn Desk::profile_page(d : Desk, b : SketchBoard, error : String?) -> String {
   button(
     "useprofile",
     match b.target {
+      Passage => l("Create passage", "生成贯通孔")
       Revise(_) => l("Apply section", "应用截面")
       Create({ sweep: None, .. }, _) => l("Build loft", "生成放样")
       Create(_, _) => l("Build sweep", "生成扫掠")
@@ -292,6 +314,14 @@ fn Desk::profile_page(d : Desk, b : SketchBoard, error : String?) -> String {
   }
   put(
     "</div></div><div class=note>" +
+    (if b.target is Passage {
+      l(
+        "Draw inside the dashed outline, clear of existing holes. The opening follows every section. ",
+        "在虚线外圈内绘制，避开已有孔。新孔将贯穿所有截面。",
+      )
+    } else {
+      ""
+    }) +
     (if s.closed {
       l(
         "Select a point, then click the grid to move it. Orange marks the active edge.",
@@ -329,7 +359,7 @@ fn Desk::profile_page(d : Desk, b : SketchBoard, error : String?) -> String {
     form()
     field("knot", l("Position t", "位置 t"), 0.5)
     button("refine", l("Insert knot", "插入节点"), "")
-    if b.target is Create(_, _) && !s.plan.active() {
+    if !(b.target is Revise(_)) && !s.plan.active() {
       button("divide", l("Split edge", "拆分边"), "")
       if s.edges.length() > 2 {
         button(
@@ -361,6 +391,16 @@ fn Desk::profile_page(d : Desk, b : SketchBoard, error : String?) -> String {
 ///|
 fn profile_error(msg : String, zh : Bool) -> String {
   let text = match msg {
+    _ if msg.contains("Keep passage") =>
+      (
+        msg + ". Draw inside the outer profile, clear of other holes.",
+        "请将孔画在外轮廓内，与其他孔分开。各端面上的轮廓须共面，孔之间不能嵌套。",
+      )
+    _ if msg.contains("Wall clearance") =>
+      (
+        msg + ". Check the clearance along the entire path.",
+        "无法确认壁面之间有足够间隙。请缩小轮廓或调整导轨，检查整个路径。",
+      )
     _ if msg.contains("Cannot solve section") =>
       (
         msg + ". Check the linked sections.",

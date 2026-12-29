@@ -118,20 +118,43 @@ fn profile_walls(
 pub fn Construction::section_walls(
   input : Construction,
 ) -> Array[@nurbs.Surface] raise {
-  match input {
-    Through(ts, profiles, rails) =>
-      profile_walls(ts, correspond(profiles), rails)
-    Spine(ts, profiles, path, x, twist, tolerance)
-    | GuidedSpine(ts, profiles, _, path, x, twist, tolerance) => {
-      let rails = match input {
-        GuidedSpine(_, _, guides, _, _, _, _) => guides
-        _ => []
-      }
-      let locals = profile_walls(ts, correspond(profiles), rails)
-      transport(locals, path, x, twist, tolerance)
-    }
+  input.section_rings([])[0]
+}
+
+///|
+/// Transport every seam on a common set of path frames, including knots
+/// introduced by an inner guide. Passage profiles are local Through rows.
+pub fn Construction::section_rings(
+  input : Construction,
+  holes : Array[Construction],
+) -> Array[Array[@nurbs.Surface]] raise {
+  let (ts, profiles, rails) = match input {
+    Through(t, rows, guides) | GuidedSpine(t, rows, guides, _, _, _, _) =>
+      (t, rows, guides)
+    Spine(t, rows, _, _, _, _) => (t, rows, [])
     _ => fail("Expected a loft or sweep")
   }
+  let walls = profile_walls(ts, correspond(profiles), rails)
+  let offsets = [0, walls.length()]
+  for hole in holes {
+    guard hole is Through(stations, rows, guides) && stations == ts else {
+      fail("Use the same stations and one shared path for every passage")
+    }
+    walls.append(profile_walls(ts, correspond(rows), guides))
+    offsets.push(walls.length())
+  }
+  let fitted = match input {
+    Spine(_, _, path, x, twist, tolerance)
+    | GuidedSpine(_, _, _, path, x, twist, tolerance) =>
+      transport(walls, path, x, twist, tolerance)
+    _ => walls
+  }
+  if holes.is_empty() {
+    return [fitted]
+  }
+  Array::makei(offsets.length() - 1, i => {
+    fitted[offsets[i]:offsets[i + 1]].to_owned()
+  })
 }
 
 ///|
@@ -201,31 +224,113 @@ fn close_loft(
   id : String,
   walls : Array[@nurbs.Surface],
   swept~ : Bool = false,
+  holes~ : Array[(String, Array[@nurbs.Surface])] = [],
 ) -> Part raise {
   let first = []
   let last = []
   let patches = []
-  for j, s in walls {
-    let w = spline_wire(s)
-    first.push(w[3].reverse())
-    last.push(w[1])
-    patches.push(skin(s, w, false, [id + "/wall/" + j.to_string()]))
+  let all = []
+  let rings = []
+  fn add(
+    key : String,
+    sides : Array[@nurbs.Surface],
+    inner : Bool,
+  ) -> Unit raise {
+    let a = []
+    let b = []
+    for j, s in sides {
+      let w = spline_wire(s)
+      a.push(w[3].reverse())
+      b.push(w[1])
+      patches.push(skin(s, w, inner, [key + "/wall/" + j.to_string()]))
+    }
+    first.push(a)
+    last.push(b)
+    rings.push((all.length(), all.length() + sides.length()))
+    all.append(sides)
   }
-  let start = loft_cap(id + "/start", first, true)
-  let end = loft_cap(id + "/end", last, false)
-  for s in walls {
+  add(id, walls, false)
+  for (key, sides) in holes {
+    add(id + "/passage/" + key, sides, true)
+  }
+  fn cap(
+    key : String,
+    wires : Array[Array[Curve]],
+    reverse : Bool,
+  ) -> Patch raise {
+    let face = loft_cap(key, wires[0], reverse)
+    let d = face.domain()
+    for i in 1..<wires.length() {
+      let wire = wires[i]
+      let inner = loft_cap(key, wire, reverse)
+      let p = wire[0].at(0)
+      guard face.outward(p).dot(inner.outward(p)) > 0 &&
+        wire.all(c => {
+          c
+          .extrema(d.basis.z)
+          .all(t => d.basis.inverse().point(c.at(t)).z.abs() <= EPS)
+        }) &&
+        d.encloses(wires[0], p) else {
+        fail(
+          "Keep passage " +
+          holes[i - 1].0 +
+          " inside the section, coplanar and counterclockwise",
+        )
+      }
+      for j in 1..<i {
+        guard !d.encloses(wires[j], p) && !d.encloses(wire, wires[j][0].at(0)) else {
+          fail("Keep passage contours separate")
+        }
+      }
+      face.loops.push(
+        if reverse {
+          wire
+        } else {
+          wire.rev().map(c => c.reverse())
+        },
+      )
+    }
+    face
+  }
+  let start = cap(id + "/start", first, true)
+  let end = cap(id + "/end", last, false)
+  for s in all {
     for t in [0.0, 0.25, 0.5, 0.75, 1] {
-      guard s.at(0, t).du.dot(start.outward(first[0].at(0))) < -EPS &&
-        s.at(1, t).du.dot(end.outward(last[0].at(0))) > EPS else {
+      guard s.at(0, t).du.dot(start.outward(first[0][0].at(0))) < -EPS &&
+        s.at(1, t).du.dot(end.outward(last[0][0].at(0))) > EPS else {
         fail("Orient each profile counterclockwise along the path")
       }
     }
   }
-  check_walls(walls, swept, start, end)
+  check_walls(all, swept, start, end, rings)
   patches.append([start, end])
   let body = stitch(patches)
   ignore(body.properties())
   { form: Boundary(body), }
+}
+
+///|
+/// Close one material region with named through passages on shared caps.
+pub fn passages(
+  id : String,
+  outer : Construction,
+  holes : Array[(String, Construction)],
+) -> Part raise {
+  guard !holes.is_empty() else { fail("Supply an inner profile") }
+  let names = Map([])
+  for (key, _) in holes {
+    guard !key.is_empty() && !key.contains("/") && !names.contains(key) else {
+      fail("Give each passage a distinct name")
+    }
+    names[key] = true
+  }
+  let rings = outer.section_rings(holes.map(h => h.1))
+  close_loft(
+    id,
+    rings[0],
+    swept=!(outer is Through(_, _, _)),
+    holes=holes.mapi((i, h) => (h.0, rings[i + 1])),
+  )
 }
 
 ///|

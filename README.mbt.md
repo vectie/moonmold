@@ -52,6 +52,10 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    of a [taper](fixtures/kernel/linked-sections.scene.json). Edit the
    first width to 15 mm. The other follows at 18 mm. Check for
    792 mm³ or [link two arc radii](fixtures/kernel/linked-radii.scene.json).
+   [Draw through passages](docs/project/NATIVE_WORKBENCH.md#draw-through-passages)
+   on a loft or sweep. In the [two-hole loft](fixtures/kernel/twin-passages.scene.json),
+   change the last width of bore1 from 6 to 4 mm. The other opening
+   stays round-ended and the volume increases by 72 mm³.
 
 5. Choose **Intersect sheets → Open example** to move either of two
    open surfaces, select regions on either side and save the pair.

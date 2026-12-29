@@ -114,7 +114,7 @@ fn Desk::sizes_page(d : Desk, s : Sizes, error : String?) -> String {
         "<span class=danger>" +
         l("Review", "待修正") +
         "</span></div><div class=why>" +
-        safe(message) +
+        safe(profile_error(message, d.zh)) +
         "</div>",
       )
     } else if row is { "parts": Array(parts), .. } {

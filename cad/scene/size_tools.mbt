@@ -26,18 +26,19 @@ fn SizeTools::collect(
       continue
     }
     ignore(
-      item.shape.configured([], inspect=fn(id, form) {
+      item.shape.configured([], inspect=fn(id, form, world) {
         for setting in form.size_defaults() {
           tools.defaults.push({ object: item.id, feature: id, setting, })
         }
         match form {
           Direct(_, _, _, _) | Finish(_, _, _, _) =>
             tools.features.push((item.id, id))
-          Freeform(Through(_, _, rails)) =>
-            for i in 0..<rails.length() {
-              tools.guides.push((item.id, id, i + 1))
+          _ =>
+            if world && form.through_guides() is Some(rails) {
+              for i in 0..<rails.length() {
+                tools.guides.push((item.id, id, i + 1))
+              }
             }
-          _ => ()
         }
       }),
     )

@@ -45,12 +45,22 @@ priv struct Table[T] {
 fn Form::configured(
   form : Form,
   changes : Array[Override],
-  inspect? : (String, Form) -> Unit,
+  inspect? : (String, Form, Bool) -> Unit,
 ) -> Form raise {
   let used = Array::make(changes.length(), false)
-  fn apply(id : String, original : Form) -> Form raise {
+  fn apply(id : String, original : Form, world : Bool) -> Form raise {
+    if original is Passages(outer, holes) {
+      guard !(outer is Passages(_, _)) && !holes.any(h => h.1 is Passages(_, _)) else {
+        fail("Use one material region")
+      }
+      let world = outer.through_guides() is Some(_)
+      return Passages(
+        apply(id, outer, true),
+        holes.map(h => (h.0, apply(id + ":" + h.0, h.1, world))),
+      )
+    }
     if inspect is Some(f) {
-      f(id, original)
+      f(id, original, world)
     }
     let mut next = original
     for i, c in changes {
@@ -166,9 +176,11 @@ fn Form::configured(
   }
   fn visit(f : Form) -> Form raise {
     match f {
-      Feature(id, child) => Feature(id, apply(id, visit(child)))
-      Direct(id, key, op, child) => apply(id, Direct(id, key, op, visit(child)))
-      Finish(id, key, op, child) => apply(id, Finish(id, key, op, visit(child)))
+      Feature(id, child) => Feature(id, apply(id, visit(child), true))
+      Direct(id, key, op, child) =>
+        apply(id, Direct(id, key, op, visit(child)), true)
+      Finish(id, key, op, child) =>
+        apply(id, Finish(id, key, op, visit(child)), true)
       Dimensioned(d, c) => Dimensioned(d, visit(c))
       Transform(x, c) => Transform(x, visit(c))
       Move(x, c) => Move(x, visit(c))

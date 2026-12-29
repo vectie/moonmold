@@ -117,65 +117,9 @@ fn editors(shape : Json) -> Array[Editor] raise {
       | ["Sectioned", _, _]
       | ["Coupled", _, _, _]
       | ["SpatialSweep", ..] => {
-        let (bindings, links, body, body_wrap) : (
-          Array[@sketch.SectionPlan],
-          Array[@sketch.Coupling],
-          Json,
-          (Json) -> Json,
-        ) = match node {
-          ["Sectioned", data, child] =>
-            (@json.from_json(data), [], child, wrapped(wrap, args, 2))
-          ["Coupled", data, joints, child] =>
-            (
-              @json.from_json(data),
-              @json.from_json(joints),
-              child,
-              wrapped(wrap, args, 3),
-            )
-          _ => ([], [], node, wrap)
-        }
-        guard body is Array(parts) else { fail("Check section source") }
-        let (raw, inner) = match body {
-          ["Freeform", spec] => (spec, wrapped(body_wrap, parts, 1))
-          _ => (body, body_wrap)
-        }
-        guard raw is Array(slots) else { fail("Check section source") }
-        let (input, sketch) : (
-          @brep.Construction,
-          (@sketch.Spatial, @sketch.Path)?,
-        ) = match raw {
-          ["SpatialSweep", raw, ts, rows, x, Number(a, ..), Number(tol, ..)] => {
-            let plan : @sketch.Spatial = @json.from_json(raw)
-            let solved = plan.solve()
-            (
-              Spine(
-                @json.from_json(ts),
-                @json.from_json(rows),
-                solved.curve,
-                @json.from_json(x),
-                a,
-                tol,
-              ),
-              Some((plan, solved)),
-            )
-          }
-          _ => (@json.from_json(raw), None)
-        }
-        let (input, status) = if bindings.is_empty() && links.is_empty() {
-          (input, (0, []))
-        } else {
-          let result = @sketch.solve_sections(bindings, links, input)
-          (result.construction, (result.freedom, result.redundant))
-        }
-        let loft = Loft::read(
-          input,
-          bindings~,
-          links~,
-          status~,
-          plan=sketch.map(p => p.0),
-        )
+        let (loft, path) = read_sections(node, wrap, frame, name)
         let walls = if loft.sweep is Some(_) {
-          input.section_walls()
+          loft.source().section_walls()
         } else {
           []
         }
@@ -188,26 +132,46 @@ fn editors(shape : Json) -> Array[Editor] raise {
           walls,
           wrap,
         })
-        if sketch is Some((plan, solved)) {
+        if path is Some(e) {
+          out.push(e)
+        }
+      }
+      ["Passages", outer, Array(children)] => {
+        let (shell, path) = read_sections(
+          outer,
+          wrapped(wrap, args, 1),
+          frame,
+          name,
+        )
+        let holes = children.map(child => {
+          guard child is [String(key), form] else {
+            fail("Check passage source")
+          }
+          let (hole, _) = read_sections(form, x => x, frame, key)
+          (key, hole)
+        })
+        let rings = if shell.sweep is Some(_) {
+          shell.source().section_rings(holes.map(h => h.1.source()))
+        } else {
+          []
+        }
+        for i in 0..<=holes.length() {
+          let group = WireGroup::{ shell, holes, active: i, }
+          let loft = group.view()
+          let walls = rings.get(i).unwrap_or([])
+          let label = if i == 0 { name } else { holes[i - 1].0 }
           out.push({
-            name,
-            grid: Sketch(plan, solved),
+            name: label,
+            grid: Sections(loft),
             body: None,
             pad: false,
             frame,
-            walls: [],
-            wrap: wrapped(inner, slots, 1),
+            walls,
+            wrap,
           })
-        } else if loft.sweep is Some(route) {
-          out.push({
-            name,
-            grid: Path(route.path),
-            body: None,
-            pad: false,
-            frame,
-            walls: [],
-            wrap: wrapped(inner, slots, if route.guided { 4 } else { 3 }),
-          })
+        }
+        if path is Some(e) {
+          out.push(e)
         }
       }
       ["Freeform", _]
@@ -333,7 +297,7 @@ fn Editor::build(e : Editor, grid : Grid) -> Json {
   let node : Json = match grid {
     Path(c) => Json(c)
     Sketch(plan, _) => Json(plan)
-    Sections(s) => s.node()
+    Sections(s) => s.assembled()
     Crossing(us, rows, vs, guides) => {
       let name = if e.pad { "NetworkPad" } else { "Network" }
       [name, Json(us), Json(rows), Json(vs), Json(guides)]
@@ -415,4 +379,94 @@ fn Skin::build(
     _ => fail("Invalid thickness method")
   }
   (s.wrap)(form)
+}
+
+///|
+fn read_sections(
+  node : Json,
+  wrap : (Json) -> Json,
+  frame : @solid.Frame,
+  name : String,
+) -> (Loft, Editor?) raise {
+  guard node is Array(args) else { fail("Check section source") }
+  let (bindings, links, body, body_wrap) : (
+    Array[@sketch.SectionPlan],
+    Array[@sketch.Coupling],
+    Json,
+    (Json) -> Json,
+  ) = match node {
+    ["Sectioned", data, child] =>
+      (@json.from_json(data), [], child, wrapped(wrap, args, 2))
+    ["Coupled", data, joints, child] =>
+      (
+        @json.from_json(data),
+        @json.from_json(joints),
+        child,
+        wrapped(wrap, args, 3),
+      )
+    _ => ([], [], node, wrap)
+  }
+  guard body is Array(parts) else { fail("Check section source") }
+  let (raw, inner) = match body {
+    ["Freeform", spec] => (spec, wrapped(body_wrap, parts, 1))
+    _ => (body, body_wrap)
+  }
+  guard raw is Array(slots) else { fail("Check section source") }
+  let (input, sketch) : (@brep.Construction, (@sketch.Spatial, @sketch.Path)?) = match
+    raw {
+    ["SpatialSweep", raw, ts, rows, x, Number(a, ..), Number(tol, ..)] => {
+      let plan : @sketch.Spatial = @json.from_json(raw)
+      let solved = plan.solve()
+      (
+        Spine(
+          @json.from_json(ts),
+          @json.from_json(rows),
+          solved.curve,
+          @json.from_json(x),
+          a,
+          tol,
+        ),
+        Some((plan, solved)),
+      )
+    }
+    _ => (@json.from_json(raw), None)
+  }
+  let (input, status) = if bindings.is_empty() && links.is_empty() {
+    (input, (0, []))
+  } else {
+    let result = @sketch.solve_sections(bindings, links, input)
+    (result.construction, (result.freedom, result.redundant))
+  }
+  let loft = Loft::read(
+    input,
+    bindings~,
+    links~,
+    status~,
+    plan=sketch.map(p => p.0),
+  )
+
+  let route_editor = if sketch is Some((plan, solved)) {
+    Some(Editor::{
+      name,
+      grid: Sketch(plan, solved),
+      body: None,
+      pad: false,
+      frame,
+      walls: [],
+      wrap: wrapped(inner, slots, 1),
+    })
+  } else if loft.sweep is Some(route) {
+    Some({
+      name,
+      grid: Path(route.path),
+      body: None,
+      pad: false,
+      frame,
+      walls: [],
+      wrap: wrapped(inner, slots, if route.guided { 4 } else { 3 }),
+    })
+  } else {
+    None
+  }
+  ({ ..loft, authored: Some(node), }, route_editor)
 }

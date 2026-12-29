@@ -3,6 +3,7 @@
 // Through, Spine, GuidedSpine or SpatialSweep.
 priv enum SectionTarget {
   Create(LoftSeed, String)
+  Passage
   Revise(Int32)
 }
 
@@ -19,6 +20,7 @@ priv struct Outline {
 ///|
 priv struct SketchBoard {
   target : SectionTarget
+  context : Array[Array[@nurbs.Curve]]
   plane : @solid.Frame
   mut now : Outline
   mut step : Double
@@ -32,13 +34,14 @@ fn SketchBoard::open(
   target : SectionTarget,
   paths : Array[@nurbs.Curve],
   j : Int32,
+  context~ : Array[Array[@nurbs.Curve]] = [],
   plan~ : @sketch.SectionPlan = { station: 0, free: [], rules: [], },
 ) -> SketchBoard raise {
   let plane = @sketch.profile_plane(paths)
   let paths = paths.map(c => c.placed(plane.inverse()))
   let (centre, extent) = match target {
     Create(seed, _) => (@solid.v(0, 0, 0), seed.width.max(seed.depth))
-    Revise(_) => {
+    Passage | Revise(_) => {
       let first = paths[0].poles[0].point
       let mut x = first.x
       let mut y = first.y
@@ -65,8 +68,14 @@ fn SketchBoard::open(
   while step * 7 >= extent && step > 0.001 {
     step /= 2
   }
+  let context = context.map(row => row.map(c => c.placed(plane.inverse())))
+  if target is Passage {
+    context.push(paths)
+  }
+  let paths = if target is Passage { [] } else { paths }
   {
     target,
+    context,
     plane,
     now: {
       plan,
@@ -262,7 +271,7 @@ fn SketchBoard::edit(
         "raise" => b.change(s.with_edge(c.elevate(), pole=1))
         "refine" => b.change(s.with_edge(c.insert(value("knot")), pole=1))
         "divide" => {
-          guard b.target is Create(_, _) else {
+          guard !(b.target is Revise(_)) else {
             fail("Keep the existing seams")
           }
           let (left, right) = c.split(value("knot"))
@@ -271,7 +280,7 @@ fn SketchBoard::edit(
           b.change({ ..next, edge: s.edge + 1, })
         }
         "drop" => {
-          guard b.target is Create(_, _) && s.edges.length() > 2 else {
+          guard !(b.target is Revise(_)) && s.edges.length() > 2 else {
             fail("Keep at least two edges")
           }
           let edges = s.edges.copy()

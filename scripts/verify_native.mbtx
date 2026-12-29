@@ -81,6 +81,8 @@ async fn main {
       ("driven-sweep", 1),
       ("driven-arc", 1),
       ("linked-sections", 1),
+      ("twin-passages", 1),
+      ("bent-passage", 1),
       ("arch-path", 1),
       ("palm-grip", 1),
       ("split-rim", 1),
@@ -160,6 +162,14 @@ async fn main {
         // The two seed rectangles are 8 mm wide. Both constraints
         // must replay before the path is swept.
         check_boundary(manifest, path, 10.0 * 4 * 12, 12, faces=6)
+      }
+      if name == "twin-passages" {
+        // Average slot width 5. The other hole adds a semicircle of radius 2.
+        check_boundary(manifest, path, 12 * (320 - 6 * 5 - 16 - 2 * @math.PI), 36, faces=14)
+      }
+      if name == "bent-passage" {
+        // Independent adaptive integration of the delivered fitted surfaces.
+        check_boundary(manifest, path, 1496.8242955923761, 18, faces=8)
       }
       if name == "linked-sections" {
         // The width starts at 10 and ends at 1.2 times that value.

@@ -78,6 +78,7 @@ fn directions(rows : Array[Array[@nurbs.Pole]]) -> Directions {
 
 ///|
 priv struct WallCell {
+  ring : (Int32, Int32)
   net : @nurbs.Surface
   bounds : Limits
   u0 : Double
@@ -90,6 +91,7 @@ priv struct WallCell {
 
 ///|
 fn wall_cell(
+  ring : (Int32, Int32),
   net : @nurbs.Surface,
   u0 : Double,
   u1 : Double,
@@ -98,6 +100,7 @@ fn wall_cell(
 ) -> WallCell {
   {
     net,
+    ring,
     bounds: spline_limits(net),
     u0,
     u1,
@@ -149,13 +152,16 @@ fn WallCell::halve(a : WallCell) -> (WallCell, WallCell) raise {
   if a.along.span >= a.across.span {
     let (l, r) = a.net.split(0.5)
     let u = (a.u0 + a.u1) / 2
-    (wall_cell(l, a.u0, u, a.v0, a.v1), wall_cell(r, u, a.u1, a.v0, a.v1))
+    (
+      wall_cell(a.ring, l, a.u0, u, a.v0, a.v1),
+      wall_cell(a.ring, r, u, a.u1, a.v0, a.v1),
+    )
   } else {
     let (l, r) = a.net.transpose().split(0.5)
     let t = (a.v0 + a.v1) / 2
     (
-      wall_cell(l.transpose(), a.u0, a.u1, a.v0, t),
-      wall_cell(r.transpose(), a.u0, a.u1, t, a.v1),
+      wall_cell(a.ring, l.transpose(), a.u0, a.u1, a.v0, t),
+      wall_cell(a.ring, r.transpose(), a.u0, a.u1, t, a.v1),
     )
   }
 }
@@ -242,6 +248,7 @@ fn check_walls(
   swept : Bool,
   start : Patch,
   finish : Patch,
+  rings : Array[(Int32, Int32)],
 ) -> Unit raise {
   // Sweeps already separate transported spans and their end planes.
   let caps = if swept {
@@ -249,7 +256,7 @@ fn check_walls(
   } else {
     [end_plane(walls, start, true), end_plane(walls, finish, false)]
   }
-  check_surface_cells(walls, swept, true, caps)
+  check_surface_cells(walls, swept, true, caps, rings~)
 }
 
 ///|
@@ -259,6 +266,7 @@ fn check_surface_cells(
   closed : Bool,
   caps : Array[EndPlane],
   owners~ : Array[Array[String]] = [],
+  rings~ : Array[(Int32, Int32)] = [],
   bands~ : Int32 = 1,
 ) -> Unit raise {
   fn label(i : Int32) -> String {
@@ -272,7 +280,12 @@ fn check_surface_cells(
   // traverse its offset, far end, original skin and near end. The
   // ordinary loft has just one band, open along its length.
   let count = walls.length() / bands
-  let end = count.to_double()
+  let spans = Array::make(count, (0, count))
+  for span in rings {
+    for j in span.0..<span.1 {
+      spans[j] = span
+    }
+  }
   let length = bands.to_double()
   let ruled = Array::makei(bands, i => {
     bands > 1 &&
@@ -290,9 +303,19 @@ fn check_surface_cells(
         bands > 1 &&
         ((a.u0 == 0 && b.u1 == length) || (b.u0 == 0 && a.u1 == length))
       )
-    let seam = a.v0 == b.v1 ||
-      b.v0 == a.v1 ||
-      (closed && ((a.v0 == 0 && b.v1 == end) || (b.v0 == 0 && a.v1 == end)))
+    // Only a wire can wrap onto itself. The last wall of one passage
+    // and the first wall of another never share a seam.
+    let start = a.ring.0.to_double()
+    let end = a.ring.1.to_double()
+    let seam = a.ring == b.ring &&
+      (
+        a.v0 == b.v1 ||
+        b.v0 == a.v1 ||
+        (
+          closed &&
+          ((a.v0 == start && b.v1 == end) || (b.v0 == start && a.v1 == end))
+        )
+      )
     let transverse = seam || (a.v0 < b.v1 && b.v0 < a.v1)
     // A straight seam can run at different speeds on its two
     // faces. Even disjoint U ranges can share part of that line.
@@ -363,7 +386,9 @@ fn check_surface_cells(
   for j, s in walls {
     let band = j / count
     let column = j % count
-    let next = walls[band * count + (column + 1) % count]
+    let ring = spans[column]
+    let next = walls[band * count +
+      (if column + 1 == ring.1 { ring.0 } else { column + 1 })]
     if closed {
       let a = s.transpose().iso(1)
       let b = next.transpose().iso(0)
@@ -413,6 +438,7 @@ fn check_surface_cells(
         )
         let offset = column.to_double()
         let cell = wall_cell(
+          ring,
           net,
           band.to_double() + us[i - 1],
           band.to_double() + us[i],

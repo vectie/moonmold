@@ -26,6 +26,7 @@ moon run --target native cmd/workbench
    在放样或扫掠中选 **绘制轮廓…**，在网格上点选顶点或填写坐标。闭合后可将边改为圆弧，或升阶、插节点和修改权重。打开[五截面握柄](fixtures/kernel/palm-grip.scene.json)，选第 3 截面、第 3 顶点，点「编辑轮廓」。将 P2 移到 (2, 6) mm，保持权重 1.25。应用后体积应为 7047.253 mm³。
    在[尺寸驱动的扫掠](fixtures/kernel/driven-sweep.scene.json)中，点「编辑轮廓」查看截面约束。创建配置表，将首尾截面的约束 2 都改为 12 mm，路径约束 2 改为 18 mm。体积应从 480 变为 864 mm³。
    在[关联截面](fixtures/kernel/linked-sections.scene.json)中选择截面 1，点「编辑轮廓」，将约束 2 改为 15 mm。应用后另一端宽度应为 18 mm，体积为 792 mm³。也可以在[弧端放样](fixtures/kernel/linked-radii.scene.json)上联动两个圆弧半径。
+   用 **绘制贯通孔** 给放样或扫掠添加独立孔道。打开[双孔放样](fixtures/kernel/twin-passages.scene.json)，选择 bore1 的截面 2，把边长约束 2 从 6 改成 4 mm。体积应增加 72 mm³，另一个圆弧端孔保持原样。也可在[弯曲扫掠](fixtures/kernel/bent-passage.scene.json)中偏移中间截面的圆孔。
 
 5. 展开 **曲面相交**，选择 **打开相交示例**。橙线是两张曲面的公共交线。在两侧分别选择区域，移动曲面或控制点后检查面积。**保存曲面对** 保留两张源曲面和选区。也可单独保存开放曲面，或把选区加厚成实体。
 

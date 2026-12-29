@@ -307,6 +307,36 @@ with a numeric dimension admits an override. The configuration
 retains the input points. Solve before generating the solid and
 export only the derived geometry in STEP.
 
+## Through passages in v3
+
+Use `["Passages", outer, [[key, inner], ...]]` inside a named feature.
+The [two-hole loft](../fixtures/kernel/twin-passages.scene.json) has
+a driven slot and a semicircular end. The [curved tube](../fixtures/kernel/bent-passage.scene.json)
+uses a single spatial sketch and a two-edge circular opening.
+
+- The outer source is a through loft, spine, guided spine or spatial
+  sweep. Each inner source is a local `Freeform(Through)`. Either
+  can carry a `Sectioned` or `Coupled` wrapper. All sources use the
+  same station parameters. Solve each contour separately before
+  carrying every wall on one set of frames. A sweep stores the
+  path, axis, twist and fit tolerance only once.
+- Supply at least one inner contour. Keys are distinct scene IDs
+  within this feature. Each loop has independent seam correspondence,
+  weights and optional guides. Orient each counterclockwise along
+  the path. The compiler reverses the inner material boundary.
+  Both end faces must be planar with disjoint openings strictly
+  inside the outer loop. Through passages cannot nest or split.
+- The existing feature name addresses the outer profile. Use
+  `feature:key` for a passage, for example `loft:bore1` with
+  `["SectionConstraint",1,2,4]` changes the last width to 4 mm.
+  Keep addresses unique. A through loft can bind assembly edges
+  to the outer guides and to each inner set. The section solve
+  must preserve the complete driven rails. Sweep-local guides do
+  not accept world-space edge links.
+
+Keep the scene or configuration table for future edits. STEP
+represents one solid, with one face per wall and two shared caps.
+
 ## Coupled sections in v3
 
 The [linked sweep](../fixtures/kernel/linked-sections.scene.json)

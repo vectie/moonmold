@@ -2,6 +2,8 @@
 // One row per contour, one column per directed seam. Keep whole
 // rational edges so selecting a corner never polygonizes a profile.
 priv struct Loft {
+  authored : Json?
+  group : WireGroup?
   links : Array[@sketch.Coupling]
   status : (Int32, Array[Int32])
   bindings : Array[@sketch.SectionPlan]
@@ -32,6 +34,8 @@ fn Loft::read(
   match c {
     Through(ts, profiles, rails) =>
       {
+        authored: None,
+        group: None,
         links,
         status,
         bindings,
@@ -48,6 +52,8 @@ fn Loft::read(
       }
       let guided = c is GuidedSpine(_, _, _, _, _, _, _)
       {
+        authored: None,
+        group: None,
         links,
         status,
         bindings,
@@ -268,6 +274,8 @@ fn LoftSeed::build(
     []
   }
   let loft = Loft::{
+    authored: None,
+    group: None,
     ts,
     rows,
     rails,
@@ -329,20 +337,34 @@ fn Loft::transform(
   sx : Double,
   sy : Double,
   angle : Double,
+  together : Bool,
 ) -> Loft raise {
   let origin = s.centre(i)
   let frame = @solid.rz(angle)
-  let row = s.rows[i].map(c => {
-    let poles = c.poles.map(q => {
-      let d = q.point.sub(origin)
-      let point = at.add(
-        frame.direction(@solid.v(d.x * sx / 100, d.y * sy / 100, d.z)),
-      )
-      { ..q, point, }
+  fn transform_row(profile : Loft) -> Loft raise {
+    let row = profile.rows[i].map(c => {
+      let poles = c.poles.map(q => {
+        let d = q.point.sub(origin)
+        let point = at.add(
+          frame.direction(@solid.v(d.x * sx / 100, d.y * sy / 100, d.z)),
+        )
+        { ..q, point, }
+      })
+      @nurbs.curve(c.basis, poles)
     })
-    @nurbs.curve(c.basis, poles)
-  })
-  s.with_row(i, row)
+    { ..profile.with_row(i, row), authored: None, }
+  }
+  if !together {
+    return transform_row(s)
+  }
+  guard s.group is Some(g) && g.active == 0 else {
+    fail("Select the outer profile")
+  }
+  WireGroup::{
+    ..g,
+    shell: transform_row(g.shell),
+    holes: g.holes.map(h => (h.0, transform_row(h.1))),
+  }.view()
 }
 
 ///|

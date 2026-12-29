@@ -226,6 +226,8 @@ fn Desk::page(d : Desk, error : String?) -> String {
             "端面顶点必须共面。请用「变换截面」调整整个端面的高度。",
           ),
         )
+      _ if msg.contains("Keep passage") || msg.contains("Wall clearance") =>
+        profile_error(msg, d.zh)
       "Invalid dimension" =>
         l(
           "Enter a positive dimension or scale.", "请输入正数尺寸或缩放比例。",
@@ -581,7 +583,14 @@ fn Desk::page(d : Desk, error : String?) -> String {
       for k, choice in active.surfaces {
         start()
         put("<input type=hidden name=branch value='\{k}'>")
-        let id = if choice.grid is Sketch(_, _) {
+        let id = if choice.grid is Sections(loft) && loft.group is Some(_) {
+          (if loft.inner() {
+            l("Passage", "贯通孔")
+          } else {
+            l("Outer profile", "外轮廓")
+          }) +
+          (if choice.name.is_empty() { "" } else { " · " + choice.name })
+        } else if choice.grid is Sketch(_, _) {
           l("Path sketch", "路径草图") + " · " + choice.name
         } else if choice.grid is Path(_) {
           l("Path", "路径") + " · " + choice.name
@@ -653,8 +662,26 @@ fn Desk::page(d : Desk, error : String?) -> String {
       start()
       button("editprofile", l("Edit profile", "编辑轮廓"), "")
       put("</form>")
+      if loft.inner() {
+        put(
+          "<details><summary>" +
+          l("Remove passage", "移除贯通孔") +
+          "</summary>",
+        )
+        start()
+        button(
+          "fillpassage",
+          l("Fill across all sections", "填平所有截面的此孔"),
+          "",
+        )
+        put("</form></details>")
+      } else {
+        start()
+        button("drawpassage", l("Draw through passage", "绘制贯通孔"), "")
+        put("</form>")
+      }
       section_links(loft, i, j, l, put, start, button, field)
-      if loft.sweep is Some(p) {
+      if !loft.inner() && loft.sweep is Some(p) {
         put(
           "<details><summary>" +
           l("Twist & orientation", "扭转与朝向") +
@@ -695,6 +722,13 @@ fn Desk::page(d : Desk, error : String?) -> String {
       field("sx", l("Scale X %", "缩放 X %"), 100)
       field("sy", l("Scale Y %", "缩放 Y %"), 100)
       field("angle", l("Rotate Z °", "绕 Z 旋转 °"), 0)
+      if loft.group is Some(_) && !loft.inner() {
+        put(
+          "<div class=joins><label class=exchange><input type=checkbox name=together value=yes checked>" +
+          l("Include passages", "同时变换所有孔") +
+          "</label></div>",
+        )
+      }
       button(
         "contour",
         l("Apply to section", "应用到截面"),

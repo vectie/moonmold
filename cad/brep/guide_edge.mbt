@@ -67,15 +67,30 @@ pub fn Construction::follow_rails(
   let (k, after) = links[anchor]
   let before = guides[k - 1]
   let moved = guides.map(c => c.follow(before, after))
-  for (index, edge) in links {
-    guard same_rail(moved[index - 1], edge) else {
-      fail("Conflicting position for guide " + index.to_string())
-    }
-  }
   let shifted = rows.mapi((i, row) => {
     let delta = after.at(ts[i]).point.sub(before.at(ts[i]).point)
     let frame = @solid.translation(delta)
     row.map(c => c.placed(frame))
   })
-  Through(ts, shifted, moved)
+  let result = Through(ts, shifted, moved)
+  result.check_drivers(links)
+  result
+}
+
+///|
+/// Verify that a section solve retained the complete driving curves.
+pub fn Construction::check_drivers(
+  loft : Construction,
+  links : Array[(Int32, @nurbs.Curve)],
+) -> Unit raise {
+  guard loft is Through(_, _, moved) else {
+    fail("Choose a guided through loft")
+  }
+  for (index, edge) in links {
+    guard index > 0 &&
+      moved.get(index - 1) is Some(rail) &&
+      same_rail(rail, edge) else {
+      fail("Conflicting position for guide " + index.to_string())
+    }
+  }
 }
