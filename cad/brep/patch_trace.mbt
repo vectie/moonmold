@@ -32,9 +32,13 @@ fn patch_intervals(
   a : @nurbs.Surface,
   b : @nurbs.Surface,
   corner : (PatchStation) -> Unit,
+  source_span~ : Double = 0,
 ) -> Array[(PatchStation, PatchStation)] raise {
   let events : Array[PatchStation] = []
   let turns = []
+  fn present(s : Double, p : Vec) {
+    events.any(e => (e.s - s).abs() < 1.0e-12 && e.p.sub(p).length() < 1.0e-12)
+  }
   fn add(s : Double, p : Vec, turn : (Int32, PatchOrder?)?) -> Unit raise {
     fn snap(x : Double) {
       if x < 1.0e-12 {
@@ -50,28 +54,53 @@ fn patch_intervals(
     if turn is Some((i, order)) {
       turns.push((s, p, i, order))
     }
-    if !events.any(e => {
-        (e.s - s).abs() < 1.0e-12 && e.p.sub(p).length() < 1.0e-12
-      }) {
+    if !present(s, p) {
       events.push(patch_station(a, b, s, p))
     }
   }
+  // First solve the transverse ends. At a corner these give the
+  // parameter on the adjacent rail without inverting a multiple root.
   for k in [0.0, 1] {
     patch_crossings(a, b.iso(k), p => add(k, p, None))
+  }
+  let ends = events.copy()
+  // Preserve the original face traversal order when two faces
+  // both supply the same vertex at slightly different precision.
+  events.clear()
+  for k in [0.0, 1] {
+    for e in ends {
+      if e.s == k && !present(k, e.p) {
+        events.push(e)
+      }
+    }
     patch_crossings(
       a,
       b.transpose().iso(k),
       p => add(p.z, v(p.x, p.y, k), None),
+      source_span~,
+      endpoints=ends
+        .filter(e => e.p.z == k && e.slope.z.abs() <= 1.0e-11)
+        .map(e => v(e.p.x, e.p.y, e.s)),
       touch=(p, order) => add(p.z, v(p.x, p.y, k), Some((2, order))),
     )
-    patch_crossings(b, a.iso(k), p => add(p.x, v(k, p.z, p.y), None), touch=(
-      p,
-      order,
-    ) => add(p.x, v(k, p.z, p.y), Some((0, order))))
+    patch_crossings(
+      b,
+      a.iso(k),
+      p => add(p.x, v(k, p.z, p.y), None),
+      source_span~,
+      endpoints=ends
+        .filter(e => e.p.x == k && e.slope.x.abs() <= 1.0e-11)
+        .map(e => v(e.s, e.p.z, e.p.y)),
+      touch=(p, order) => add(p.x, v(k, p.z, p.y), Some((0, order))),
+    )
     patch_crossings(
       b,
       a.transpose().iso(k),
       p => add(p.x, v(p.z, k, p.y), None),
+      source_span~,
+      endpoints=ends
+        .filter(e => e.p.y == k && e.slope.y.abs() <= 1.0e-11)
+        .map(e => v(e.s, e.p.z, e.p.x)),
       touch=(p, order) => add(p.x, v(p.z, k, p.y), Some((1, order))),
     )
   }
@@ -330,6 +359,11 @@ fn patch_chains(
 ) -> Array[Array[RulingSpan]] raise {
   let arcs : Array[Array[RulingSpan]] = []
   let corners = []
+  fn span(s : @nurbs.Surface) {
+    let box = spline_limits(s)
+    box.high.sub(box.low).length()
+  }
+  let source_span = span(sleeve).max(span(tool))
   fn trace(
     a : WallCell,
     b : WallCell,
@@ -349,13 +383,22 @@ fn patch_chains(
       }
     }
     for
-      (left, right) in patch_intervals(a.net, b.net, j => {
-        let x = v(a.u0 + (a.u1 - a.u0) * j.p.x, a.v0 + (a.v1 - a.v0) * j.p.y, 0)
-        let y = uv(
-          v(b.u0 + (b.u1 - b.u0) * j.s, b.v0 + (b.v1 - b.v0) * j.p.z, 0),
-        )
-        points.push(if exchange { (y, x) } else { (x, y) })
-      }) {
+      (left, right) in patch_intervals(
+        a.net,
+        b.net,
+        j => {
+          let x = v(
+            a.u0 + (a.u1 - a.u0) * j.p.x,
+            a.v0 + (a.v1 - a.v0) * j.p.y,
+            0,
+          )
+          let y = uv(
+            v(b.u0 + (b.u1 - b.u0) * j.s, b.v0 + (b.v1 - b.v0) * j.p.z, 0),
+          )
+          points.push(if exchange { (y, x) } else { (x, y) })
+        },
+        source_span~,
+      ) {
       let arc = []
       patch_span(a, b, left, right, arc, 0)
       if !exchange && !transpose {

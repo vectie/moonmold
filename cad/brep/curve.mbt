@@ -222,20 +222,25 @@ fn Surface::placed(s : Surface, f : Frame) -> Surface {
 }
 
 ///|
-// A rational rail carries its original parameter through reversal
-// and trimming. Check that point on the boundary before projecting
-// across all spans. Matching degrees alone never establishes incidence.
+// Trimming and directed uses retain the rail parameter. A STEP
+// writer may also reverse the control row and reflect the knots.
+// Both candidates must pass the same spatial check as projection.
 fn Surface::on_edge(s : Surface, c : Curve, t : Double) -> Bool {
   let p = c.at(t)
   if s is Spline(net) && c is Rational(edge, a, b) {
     let r = a * (1 - t) + b * t
     if r >= 0 && r <= 1 {
-      if net.u.degree == edge.basis.degree &&
-        (near(net.at(r, 0).point, p) || near(net.at(r, 1).point, p)) {
-        return true
+      fn on_rim(k : Double) {
+        (
+          net.u.degree == edge.basis.degree &&
+          (near(net.at(k, 0).point, p) || near(net.at(k, 1).point, p))
+        ) ||
+        (
+          net.v.degree == edge.basis.degree &&
+          (near(net.at(0, k).point, p) || near(net.at(1, k).point, p))
+        )
       }
-      if net.v.degree == edge.basis.degree &&
-        (near(net.at(0, r).point, p) || near(net.at(1, r).point, p)) {
+      if on_rim(r) || on_rim(1 - r) {
         return true
       }
     }

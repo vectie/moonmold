@@ -1151,21 +1151,20 @@ An independent spline evaluator checked 38,950 stations on 19 pairs,
 including orders 6, 8, 12 and 14. The maximum separation from either
 support was below 0.000000096 mm. Summing each pair of regions agreed
 with integration over the full support within 0.000000019 mm².
-These samples do not prove a bound between stations. In particular,
-at order 14 the rotated window closes without the additional knot
-and the meridian-aligned example closes with it. Combining rotation
-and the knot still produces an open interior section.
+These samples do not prove a bound between stations. At a64d979
+the rotated order-14 window closed without the additional knot
+and the meridian-aligned example closed with it. Combining rotation
+and the knot produced an open interior section.
 
 To vary the scale independently, use x = 9.5 + K(h/4)¹⁴ mm,
 −4 ≤ h ≤ 4, and rotate the cutter's radial axis to (0.8, 0.6, 0).
 Keep the positive width knot. K = 4, 32, 128, 512, 2,048 and
 4,096 mm all closed with two seams and two regions per support.
-K = 8,192 mm reproduces the failure. These discrete checks do
+K = 8,192 mm reproduced the failure. These discrete checks do
 not establish a cutoff. A second test keeps K = 2ᵐ⁻¹ mm and
 inserts a full multiplicity m knot at h = 0. For even m the
-interior radial controls then all equal 9.5 mm. Order 10 still
-closes, while 12 and 14 fail. Compare the two incident cells at
-that stationary corner before changing any join tolerance.
+interior radial controls then all equal 9.5 mm. Order 10 closed
+while 12 and 14 failed. [All three cases now close](#close-a-turn-at-a-knot-corner).
 
 For the original, shifted and double-speed degree-ten windows, Open
 CASCADE 7.9.3 read and rewrote the A1 solids. All six checks found
@@ -1189,8 +1188,8 @@ The reweighted B1 **build** took 158.51 seconds with Euclidean
 ruling integration and 28.55 seconds after also checking the known
 boundary parameters. The STEP exports matched byte for byte.
 These are individual wall-clock measurements on the same Mac.
-Import and face recovery still project edges without a matching
-boundary parameter. Import took 300.82 seconds on this part.
+Import originally took 300.82 seconds on this part. The reader
+missed the reflected parameter on a reversed boundary rail.
 The native volume differed from the exported model by less than
 10⁻¹² mm³.
 
@@ -1201,6 +1200,69 @@ degree elevation, retain positive weights and shared endpoints,
 then check the same rails on both incident supports. Require a
 valid independent transfer, rewrite and four recovered face keys.
 Parsing the file alone cannot pass this test.
+
+### Close a turn at a knot corner
+
+1. **Reproduce without changing the surface.** Cut the radius-10
+   cylinder with the [rotated degree-fourteen net](../../fixtures/kernel/degree-fourteen-window.sheet-pair.json).
+   In local coordinates x = 9.5 + 2ᵐ⁻¹(h/4)ᵐ, h = z − 4,
+   −4 ≤ y,h ≤ 4 mm. Split at y = √9.75 and again at h = 0.
+   The curve turns on the first line and crosses the second. The
+   sheets remain transverse. The old “Open interior spline section”
+   came from a fallback after the first trace failed.
+2. **Solve the shared station once.** Find the two transverse end
+   sections first. At a stationary corner use their known endpoint
+   on each incident rail. Hold its parameter fixed and solve the
+   tangential coefficients successively up to the degree bound.
+   Check the physical gap, all lower residual coefficients and
+   isolation on the cell before accepting the turn. Replay events
+   in the original traversal order to preserve vertex choice.
+   At the steepest turn the controls cancel down to 9.5 mm.
+   Subdivision left a 2.79 × 10⁻¹³ mm difference. Include the
+   original control box diagonal in the roundoff estimate, retaining
+   the 10⁻¹² mm cap. Joining tolerances are unchanged. A separate
+   crossing at half span must survive in both directions. A gap of
+   2 × 10⁻¹² mm must still fail the contact test.
+3. **Edit and measure.** For each of m = 12 and 14 run the unsplit,
+   width-only and doubly split pairs, restore both selections,
+   change parameter speed in each direction, reverse, transpose
+   and move the tool. Each of the 20 reports has two seams and two
+   regions per support. Compare keys only for unchanged orientation.
+   All 31 earlier fixture reports matched a64d979 byte for byte.
+
+   | Degree | A1 / B1 in mm² | After a radial move of +0.2 mm |
+   | --- | --- | --- |
+   | 12 | 24.189009 / 25.614232 | 17.927124 / 18.383402 |
+   | 14 | 24.352449 / 25.916318 | 18.158123 / 18.672375 |
+
+   Independent integration gave a maximum opening area difference
+   below 5.53 × 10⁻⁷ mm². At 41,000 sampled stations an independent
+   spline evaluator found a maximum separation below 9.57 × 10⁻⁸ mm.
+   The sum of regions differed from the independently integrated
+   support area by less than 3.94 × 10⁻⁸ mm². The packaged check
+   uses 4,096 Simpson intervals for the large cutter's exterior.
+4. **Deliver the selected face.** Thicken the degree-fourteen A1 by
+   0.25 mm at 0.001 mm tolerance. Open CASCADE 7.9.3 transferred
+   one valid solid before and after rewrite, with four faces, twelve
+   directed edge uses and all parameter curves present. The largest
+   sampled gap was below 5.41 × 10⁻¹² mm. MoonMold reopened the
+   rewritten solid at 6.163554 mm³ and mapped source faces 0,1,2,3
+   to 0,3,2,1. Repeat with the height knot and the 0.2 mm move.
+   The solid shrinks to 4.593418 mm³ with the same face mapping.
+   Both independent reads still give one valid solid and a maximum
+   sampled gap below 5.64 × 10⁻¹² mm. Use adaptive volume integration
+   for comparison. Fixed quadrature gave only 4.501580 mm³ on this
+   curved boundary. Preserve the pair as the editable source.
+
+On the separate double-speed **degree-ten B1** test, STEP can
+reverse the control points and reflect the knots while retaining
+an increasing edge parameter. Try both r and 1 − r on matching
+rails in either direction. Require the same spatial check on each
+point and fall back to projection if neither matches. Import of
+the identical file took 8.29 seconds, face recovery 9.68 seconds.
+The manifest, both skin nets and all four mappings matched the
+earlier run exactly. These single timings measure native replay.
+Independent transfer of the degree-39 geometry remains open.
 
 ## Execution order
 
@@ -1235,7 +1297,7 @@ stated geometry and operation.
 
 | Passing case | Remaining limit |
 | --- | --- |
-| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Join winding rims through multiple crossings](#join-winding-rims-through-multiple-crossings). [Cut a spiral across multiple turns](#cut-a-spiral-across-multiple-turns). [Find winding cuts from the rails](#find-winding-cuts-from-the-rails). [Vary the two rims](#vary-the-two-rims). [Bend both surfaces](#bend-both-surfaces). [Trace returning arcs, closed windows and crossing pipes](#follow-a-section-through-a-reversal). [Keep a selection at four tangent knots](#keep-the-window-when-a-knot-touches-its-edge). [Keep a window at fourth-order contact](#keep-a-window-at-fourth-order-contact). [Derive the contact order from the patches](#derive-the-contact-order-from-the-patches). | Resolve contacts beyond the isolated orders tested here and coincident arcs at patch interfaces, general singular loci, overlap outside the verified chart substitutions and supports closed in both directions. |
+| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Join winding rims through multiple crossings](#join-winding-rims-through-multiple-crossings). [Cut a spiral across multiple turns](#cut-a-spiral-across-multiple-turns). [Find winding cuts from the rails](#find-winding-cuts-from-the-rails). [Vary the two rims](#vary-the-two-rims). [Bend both surfaces](#bend-both-surfaces). [Trace returning arcs, closed windows and crossing pipes](#follow-a-section-through-a-reversal). [Keep a selection at four tangent knots](#keep-the-window-when-a-knot-touches-its-edge). [Keep a window at fourth-order contact](#keep-a-window-at-fourth-order-contact). [Derive the contact order from the patches](#derive-the-contact-order-from-the-patches). [Close a turn at a knot corner](#close-a-turn-at-a-knot-corner). | Resolve contacts beyond the isolated orders tested here and coincident arcs at patch interfaces, general singular loci, overlap outside the verified chart substitutions and supports closed in both directions. |
 | v32 · [Open both ends](#open-both-ends), change the signed offset, restore the edited solid and [detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle). [Fit and reopen both window patches](#fit-and-reopen-the-two-window-patches). | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). [Edit one wall](#change-one-wall-without-refitting-its-neighbours) or [move a blind floor](#stop-a-passage-at-a-planar-floor). [Edit the radius stations](#edit-the-radius-stations). | The table uses existing named producers. Material islands inside holes and splitting or merging passages remain open. |

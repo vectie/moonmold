@@ -214,3 +214,74 @@ test "tenth order window keeps both keys under speed changes and a radial move" 
     assert_true((d.second[0].area_mm2 - b).abs() < 2.0e-6)
   }
 }
+
+///|
+// Splitting the alternating Bernstein polynomial at 1/2 leaves
+// only its two outer controls off the x = 9.5 generator. The width
+// knot and the repeated height knot now meet on the window.
+test "a flat turn at four incident cells preserves the same two regions" {
+  let (tube, _) = wrapped_cut(0)
+  let r = 9.75.sqrt()
+  for (m, area, cut) in [(12, 24.189009, 25.614232), (14, 24.352449, 25.916318)] {
+    let amplitude = @math.pow(2, (m - 1).to_double())
+    fn tool(split : Bool, width : Bool) -> Sheet raise {
+      let u = if split {
+        @nurbs.basis(
+          m,
+          Array::make(m + 1, 0.0) +
+          Array::make(m, 0.5) +
+          Array::make(m + 1, 1.0),
+        )
+      } else {
+        @nurbs.bezier(m)
+      }
+      let w = if width {
+        @nurbs.basis(1, [0, 0, 0.5 + r / 8, 1, 1])
+      } else {
+        @nurbs.bezier(1)
+      }
+      let ys = if width { [-4.0, r, 4] } else { [-4.0, 4] }
+      let n = if split { 2 * m } else { m }
+      Net(
+        @nurbs.surface(
+          u,
+          w,
+          Array::makei(n + 1, i => {
+            let x = if split && i > 0 && i < n {
+              9.5
+            } else if i % 2 == 0 {
+              9.5 + amplitude
+            } else {
+              9.5 - amplitude
+            }
+            ys.map(y => {
+              point: v(
+                0.8 * x - 0.6 * y,
+                0.6 * x + 0.8 * y,
+                8 * i.to_double() / n.to_double(),
+              ),
+              weight: 1,
+            })
+          }),
+        ),
+      )
+    }
+    let base = tube.divide(tool(false, false))
+    for split in [false, true] {
+      let d = tube.divide(tool(split, true))
+      check_patch_edges(d, 2)
+      for
+        (regions, old, expected) in [
+          (d.first, base.first, area),
+          (d.second, base.second, cut),
+        ] {
+        assert_eq(regions.length(), 2)
+        assert_true(regions.map(p => p.key) == old.map(p => p.key))
+        assert_true((regions[0].area_mm2 - expected).abs() < 2.0e-6)
+        for i, region in regions {
+          assert_true((region.area_mm2 - old[i].area_mm2).abs() < 2.0e-6)
+        }
+      }
+    }
+  }
+}

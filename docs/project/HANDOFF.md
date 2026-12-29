@@ -2,6 +2,17 @@
 
 ## Native runtime
 
+- [Stationary corners](FREEFORM_TO_DELIVERY.md#close-a-turn-at-a-knot-corner)
+  can surface as an open interior section in the fallback. Check
+  the first trace. Reuse a transverse endpoint before searching
+  the adjacent rail for a multiple root. Subdivision can hide the
+  original control span. Preserve it for the physical roundoff
+  check and keep the residual and isolation checks. Register
+  events in traversal order or the last bits of an existing
+  vertex may change. A reversed STEP spline can still have an
+  increasing interval. Check the reflected rail point in 3D
+  before paying for projection on each sample.
+
 - [A steep cutter](FREEFORM_TO_DELIVERY.md#fit-and-reopen-the-two-window-patches)
   can exhaust the offset grid by repeatedly splitting a straight
   generator. Use edge errors to find the varying parameter and

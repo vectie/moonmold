@@ -51,6 +51,14 @@ test "a reversed partial rail still needs a point on the surface" {
     for y in [0.0, 1.0, 2.0] {
       let c = Curve::Rational(rail(y, 0), 0.875, 0.25)
       assert_true(s.on_edge(c, 0.125))
+      // A reversed STEP edge can arrive with reversed controls
+      // even when its own parameter interval is increasing.
+      let reverse = Curve::Rational(reversed_uv(rail(y, 0)), 0.125, 0.75)
+      assert_true(near(reverse.at(0.125), c.at(0.125)))
+      assert_true(s.on_edge(reverse, 0.125))
+      assert_false(
+        s.on_edge(Rational(reversed_uv(rail(y, 0.01)), 0.125, 0.75), 0.125),
+      )
       assert_false(s.on_edge(Rational(rail(y, 0.01), 0.875, 0.25), 0.125))
     }
   }

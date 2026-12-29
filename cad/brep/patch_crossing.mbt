@@ -67,11 +67,27 @@ fn patch_crossings(
   edge : @nurbs.Curve,
   emit : (Vec) -> Unit raise,
   touch? : (Vec, PatchOrder?) -> Unit raise,
+  endpoints~ : Array[Vec] = [],
+  source_span~ : Double = 0,
 ) -> Unit raise {
   let hits : Array[Vec] = []
   let flat : Array[PatchOrder] = []
   let mut balanced = None
   let mut speed = 1.0
+  // Two generic plane sections on a (p,q) patch meet in at most
+  // 2pq isolated points. Substitution of a degree-r edge gives
+  // at most 2pqr roots counted with multiplicity.
+  let bound = 2 * surface.u.degree * surface.v.degree * edge.basis.degree
+  if !endpoints.is_empty() {
+    let (path, scale) = balanced_edge(edge)
+    balanced = Some(path)
+    speed = scale
+    for p in endpoints {
+      if patch_endpoint(surface, path, p, bound, source_span) is Some(root) {
+        flat.push(root)
+      }
+    }
+  }
   fn balanced_station(t : Double) {
     if speed == 1 {
       t
@@ -200,17 +216,12 @@ fn patch_crossings(
         (cell.v0 + cell.v1) / 2,
         (balanced_station(lo) + balanced_station(hi)) / 2,
       )
-      // Two plane sections of a (p,q) tensor patch have at most
-      // 2pq isolated intersections. The image degree is at most
-      // 2pq, so substitution of a degree-r edge gives at most
-      // 2pqr isolated roots counted with multiplicity.
       if patch_jet(surface, path, seed) is Some(jet) {
-        let bound = 2 * surface.u.degree * surface.v.degree * edge.basis.degree
         for order in 3..<=bound {
           if !jet.advance(order) {
             break
           }
-          if patch_order(surface, path, jet, order) is Some(root) &&
+          if patch_order(surface, path, jet, order, source_span) is Some(root) &&
             !flat.any(r => r.p.sub(root.p).length() < 1.0e-12) {
             flat.push(root)
             if covers(root) {

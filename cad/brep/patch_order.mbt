@@ -194,6 +194,62 @@ fn PatchJet::advance(jet : PatchJet, order : Int32) -> Bool {
 }
 
 ///|
+// Splitting a large control net can lose precision before the local
+// coordinates become small. Account for the original span in model
+// space, with the same absolute ceiling and full homogeneous check.
+fn PatchJet::contact(
+  jet : PatchJet,
+  a : @nurbs.Surface,
+  b : @nurbs.Curve,
+  order : Int32,
+  source_span : Double,
+) -> PatchOrder? {
+  let p = jet.p
+  let x = a.at(p.x, p.y).point
+  let y = b.at(p.z).point
+  let levels = (a.u.degree + a.v.degree + b.basis.degree).to_double()
+  let roundoff = 2.22e-16 * levels * (x.length() + y.length()).max(source_span)
+  guard x.sub(y).length() <= roundoff.clamp(min=1.0e-14, max=1.0e-12) else {
+    return None
+  }
+  let u = jet.powers[1][0]
+  let w = jet.powers[0][1]
+  let degree = order * (a.u.degree + a.v.degree) + b.basis.degree
+  let residual = jet.gap.substitute_path(u, w, degree)
+  for k in 0..<order {
+    guard residual[k].length() <= 1.0e-12 * jet.size else { return None }
+  }
+  Some({ p, order, gap: jet.gap, u: u.copy(), w: w.copy(), residual, })
+}
+
+///|
+// A transverse end already determines the station. Solving again
+// for a free edge parameter can move a flat turn into a neighbour.
+// This is only a candidate until PatchOrder::isolated succeeds.
+fn patch_endpoint(
+  a : @nurbs.Surface,
+  b : @nurbs.Curve,
+  p : Vec,
+  bound : Int32,
+  source_span : Double,
+) -> PatchOrder? {
+  guard (p.z == 0 || p.z == 1) && patch_jet(a, b, p) is Some(jet) else {
+    return None
+  }
+  for order in 1..<=bound {
+    guard jet.advance(order) else { return None }
+    if jet.normal[order].abs() <= 1.0e-12 * jet.size {
+      continue
+    }
+    guard order >= 3 && jet.normal[order].abs() > 1.0e-10 * jet.size else {
+      return None
+    }
+    return jet.contact(a, b, order, source_span)
+  }
+  None
+}
+
+///|
 // Project the edge into the tangent plane and solve for the UV
 // coefficients one order at a time. At an m-fold root the (m-1)st
 // normal coefficient has a simple zero. Iterate on that equation
@@ -204,6 +260,7 @@ fn patch_order(
   b : @nurbs.Curve,
   initial : PatchJet,
   order : Int32,
+  source_span : Double,
 ) -> PatchOrder? {
   let mut jet = initial
   for _ in 0..<12 {
@@ -227,21 +284,7 @@ fn patch_order(
       dh * 0.5,
     )
     if delta.length() < 1.0e-13 {
-      // Each de Casteljau level rounds a convex interpolation. Check
-      // physical position independently of the homogeneous weight scale.
-      let x = a.at(p.x, p.y).point
-      let y = b.at(p.z).point
-      let levels = (a.u.degree + a.v.degree + b.basis.degree).to_double()
-      let roundoff = 2.22e-16 * levels * (x.length() + y.length())
-      guard x.sub(y).length() <= roundoff.clamp(min=1.0e-14, max=1.0e-12) else {
-        return None
-      }
-      let degree = order * (a.u.degree + a.v.degree) + b.basis.degree
-      let residual = g.substitute_path(u, w, degree)
-      for k in 0..<order {
-        guard residual[k].length() <= 1.0e-12 * jet.size else { return None }
-      }
-      return Some({ p, order, gap: g, u: u.copy(), w: w.copy(), residual, })
+      return jet.contact(a, b, order, source_span)
     }
     let next = p.add(delta)
     guard [next.x, next.y, next.z].all(t => {

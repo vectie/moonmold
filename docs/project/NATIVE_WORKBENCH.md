@@ -927,6 +927,15 @@ On a closed surface the left and right edges are the same meridian.
    sending the solid to another system. The [exchange check](FREEFORM_TO_DELIVERY.md#window-checks-and-limits)
    found that Open CASCADE 7.9.3 could reopen A1 but could not
    transfer B1's degree-39 spline edges.
+   For the [degree-fourteen window](../../fixtures/kernel/degree-fourteen-window.sheet-pair.json)
+   the cutter extends over 8 metres. Use the two parameter views
+   to select A1 and B1. Check 24.352 and 25.916 mm². Move B by
+   (0.16, 0.12, 0) mm and check 18.158 and 18.672 mm². Undo,
+   redo and undo again. A move by (0.8, 0.6, 0) mm would lose
+   the opening. Check that the rejected edit preserves both picks.
+   Reopen the original pair and thicken A1 alone by 0.25 mm at
+   0.001 mm tolerance. The [rewritten STEP](FREEFORM_TO_DELIVERY.md#close-a-turn-at-a-knot-corner)
+   reopens at about 6.164 mm³ with four recoverable faces.
 2. Open [return.sheet-pair.json](../../fixtures/kernel/return.sheet-pair.json).
    The tool ends partway across the window. Its remaining arc
    returns to the same edge of B and bounds a 7.254 mm² region B2.

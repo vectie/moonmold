@@ -149,7 +149,12 @@ its first three transverse derivatives vanish. The two retained patches
 measure 22.191 and 22.793 mm². The [degree-ten window](../fixtures/kernel/degree-ten-window.sheet-pair.json)
 keeps the same width knot. The first nine derivatives across that
 line vanish at the turn. Its two interior areas are 23.965 and
-25.230 mm². In the [cross pipe](../fixtures/kernel/pipe.sheet-pair.json)
+25.230 mm². The [degree-fourteen window](../fixtures/kernel/degree-fourteen-window.sheet-pair.json)
+rotates the cutter and retains the width knot. Its opening measures
+24.352 mm² on A and 25.916 mm² on B. A full height knot through
+the stationary point leaves both region selections intact. Keep
+the original knot vectors and control points in the editable pair.
+In the [cross pipe](../fixtures/kernel/pipe.sheet-pair.json)
 both inputs are `Turn` recipes. Both UV traces may extend beyond
 one period. Their turns need not agree. Preserve both first coordinates
 when saving the division. Reduce each periodic coordinate separately

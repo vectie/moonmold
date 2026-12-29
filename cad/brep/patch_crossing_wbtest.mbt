@@ -230,3 +230,47 @@ test "a near miss and a pair of crossings do not become a tenth order contact" {
     }
   }
 }
+
+///|
+test "an end station is a candidate and must still pass the full contact test" {
+  let s = @nurbs.surface(
+    @nurbs.bezier(1),
+    @nurbs.bezier(1),
+    [0.0, 1].map(x => [0.0, 1].map(y => { point: v(x, y, 0), weight: 1, })),
+  )
+  // z = t^6 * (t - 1/2). Keep the endpoint and the separate crossing.
+  for reversed in [false, true] {
+    let poles = Array::makei(8, i => {
+      let z = if i == 7 { 0.5 } else if i == 6 { -0.5 / 7 } else { 0.0 }
+      @nurbs.Pole::{
+        point: v(0.2 + 0.6 * i.to_double() / 7, 0.4, z),
+        weight: 1.0,
+      }
+    })
+    let c = @nurbs.curve(
+      @nurbs.bezier(7),
+      if reversed {
+        poles.rev()
+      } else {
+        poles
+      },
+    )
+    let p = v(0.2, 0.4, if reversed { 1.0 } else { 0.0 })
+    let contacts = []
+    let crossings = []
+    patch_crossings(s, c, q => crossings.push(q.z), endpoints=[p], touch=(q, o) => {
+      guard o is Some(contact) else { fail("expected a high-order contact") }
+      assert_true(q.sub(p).length() < 1.0e-12)
+      contacts.push(contact.order)
+    })
+    assert_true(contacts == [6])
+    guard crossings is [mid] else { fail("lost the separate root") }
+    assert_true((mid - 0.5).abs() < 1.0e-10)
+    let gap = v(0, 0, 2.0e-12)
+    let displaced = @nurbs.curve(
+      c.basis,
+      c.poles.map(q => { ..q, point: q.point.add(gap), }),
+    )
+    assert_true(patch_endpoint(s, displaced, p, 14, 1.0e6) is None)
+  }
+}
