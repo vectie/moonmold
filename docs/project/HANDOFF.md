@@ -2,6 +2,14 @@
 
 ## Native runtime
 
+- [Drawing both wedges](FREEFORM_TO_DELIVERY.md#draw-both-end-regions)
+  exercises three distinct cases. Disjoint bodies can retain a common
+  support. A reversed edge can round across its own knot. A fitted
+  contour can also run beside the natural rim. Keep projected occlusion
+  active even when the world bounds exclude a depth swap. Preserve
+  exact knots for fitted image spans as well as independent profiles.
+  An interior trim still requires the spatial clipping test.
+
 - [Curved parameter grids](FREEFORM_TO_DELIVERY.md#transfer-a-cut-between-curved-grids)
   can change the apparent side of a tangential return. With a roof
   weight ratio of 0.8, fitting only positions gave slopes 0.16163059

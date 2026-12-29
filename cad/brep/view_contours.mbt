@@ -190,6 +190,20 @@ fn Domain::clip_fold(
   let path = CurveCuts::new(c)
   for wire in d.patch.loops {
     for edge in wire {
+      // A fold traced inside a knot cell cannot cross the outer
+      // parameter rectangle. On a one-to-one support its encounter
+      // with a natural rim can only touch or follow it. Retain the
+      // rim vertices where the active boundary can turn inward.
+      if c is Trace(_) &&
+        d.patch.surface is Spline(net) &&
+        (edge.on_chart_rim(net) catch { _ => false }) {
+        for t in [0.0, 1] {
+          if c.parameter(edge.at(t)) is Some(k) {
+            path.cuts.push(k)
+          }
+        }
+        continue
+      }
       curve_events(path, CurveCuts::new(edge), _ => ())
     }
   }
@@ -227,6 +241,22 @@ fn Domain::clip_fold(
   if start is Some(a) {
     emit(a, 1)
   }
+}
+
+///|
+fn Curve::on_chart_rim(edge : Curve, s : @nurbs.Surface) -> Bool raise {
+  let a = trim_coordinates(s, edge.at(0))
+  let b = trim_coordinates(s, edge.at(1))
+  fn wall(x : Double, y : Double) {
+    x == y && (x == 0 || x == 1)
+  }
+  guard !near(a, b) && (wall(a.x, b.x) || wall(a.y, b.y)) else { return false }
+  let line = @nurbs.curve(@nurbs.bezier(1), [
+    { point: a, weight: 1, },
+    { point: b, weight: 1, },
+  ])
+  edge.matches_pcurve(s, line) &&
+  injective_projection(s, s.at(0.5, 0.5).normal())
 }
 
 ///|

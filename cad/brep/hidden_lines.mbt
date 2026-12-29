@@ -208,8 +208,10 @@ pub fn visibility(
   }
   let paths : Array[ViewPath] = []
   let surfaces : Array[ViewSupport] = []
+  let bounds : Array[Limits] = []
   for owner, body in bodies {
     let (lo, hi) = body.bounds()
+    bounds.push({ low: lo, high: hi, })
     let far = lo.add(hi).dot(eye) * 0.5 + hi.sub(lo).length() * 0.5
     fn add(
       c : Curve,
@@ -333,7 +335,10 @@ pub fn visibility(
       }
     }
     for s in surfaces {
-      if s.owner != a.body {
+      // A depth swap requires a spatial intersection. Disjoint trims
+      // can share an entire underlying surface. Keep their projected
+      // crossings above and the ray tests below for occlusion.
+      if s.owner != a.body && bounds[a.body].overlaps(bounds[s.owner]) {
         a.cuts.append(a.curve.view_hits(s.domain.patch.surface))
       }
     }

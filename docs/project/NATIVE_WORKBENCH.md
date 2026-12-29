@@ -1570,6 +1570,11 @@ the pair and compare with the input. In the native shared arc check
 compare `shared/saddle-0.json` through `shared/saddle-2.json` and
 reopen the four individual `.sheet.json` files for each pair. The
 second case mirrors the distortion and changes both end stations.
+For the first pair the same command [draws both retained regions](FREEFORM_TO_DELIVERY.md#draw-both-end-regions)
+after thickening. Open `shared/saddle-0.saddle-paper/review.pdf` and
+`shared/saddle-0.roof-paper/review.pdf`. Compare sheets 4 and 5
+with their counterparts in the two `-read-paper` directories. Check
+the cut at y = 3.88 mm and the hidden edges under the curved lip.
 
 To [test a second STEP writer](FREEFORM_TO_DELIVERY.md#recover-a-repeated-curve-after-a-second-step-writer),
 open each `branches/N-step/model.step` in the second kernel and
@@ -1590,6 +1595,11 @@ moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "
 Repeat for `triple`, `pinch`, `cubic` and `quartic`, keeping the
 same numeric names in the corresponding exchange directories below.
 For `shared`, save the six rewritten parts as `shared-exchange/N.step.stp`.
+To include the curved grids, rewrite `shared/saddle-0.roof-step/model.step`
+and `shared/saddle-0.saddle-step/model.step` into that same directory
+as `roof.step.stp` and `saddle.step.stp`. Supplying either file enables
+both checks. Compare the volumes without relying on solid order, then
+rebuild both drawings and compare the areas of the four sections.
 
 ```sh
 moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/triple-recut" --triple --rewritten "$run/triple-exchange"

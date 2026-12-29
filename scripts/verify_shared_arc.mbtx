@@ -375,9 +375,9 @@ async fn main {
     path : String,
     recipes : Array[Json],
     m : Model,
-    flat : Bool,
+    support : String,
   ) {
-    let side = if flat { "b" } else { "a" }
+    let side = if support == "roof" { "a" } else { "b" }
     let bodies : Array[Json] = recipes.mapi((j, recipe) => {
       let part : Json = {
         "id": "sheet-" + side + "-" + (j + 1).to_string(),
@@ -406,7 +406,11 @@ async fn main {
     }
     @fs.write_text(path + ".scene.json", scene.stringify())
     run("exchange", path + ".scene.json", path + "-step")
-    run("import-step", path + "-step/model.step", path + "-read")
+    let step = match source {
+      None => path + "-step/model.step"
+      Some(src) => src + "/" + support + ".step.stp"
+    }
+    run("import-step", step, path + "-read")
     guard @json.parse(@fs.read_text(path + "-step/exchange.json"))
       is { "objects": Array(native), .. } &&
       @json.parse(@fs.read_text(path + "-read/scene-manifest.json"))
@@ -416,7 +420,13 @@ async fn main {
       fail("Missing solid at " + path)
     }
     let mut total = 0.0
-    for i, item in read {
+    let volumes = native.map(item => {
+      guard item is { "volume_mm3": Number(v, ..), .. } else {
+        fail("Missing wedge volume at " + path)
+      }
+      v
+    })
+    for item in read {
       guard item
         is {
           "geometry": { "faces": 5, "edges": 9, .. },
@@ -429,15 +439,82 @@ async fn main {
           "volume_mm3": Number(v, ..),
           ..
         } &&
-        native[i] is { "volume_mm3": Number(w, ..), .. } &&
         v > 0 &&
-        near(v, w) else {
+        volumes.search_by(w => near(v, w)) is Some(index) else {
         fail("Changed wedge at " + path)
       }
+      ignore(volumes.remove(index))
       total += v
     }
-    if flat {
+    if support == "plane" {
       assert_true(near(total, 0.25 * m.area()))
+    }
+  }
+  // Two small regions on the same supporting surface. The two
+  // bodies are disjoint but their projected edges can still overlap.
+  async fn wedges(path : String, side : String) {
+    let mut reference : Array[Double] = []
+    for suffix in ["", "-read"] {
+      let input = if suffix == "" {
+        path + ".scene.json"
+      } else {
+        path + "-read/model.scene.json"
+      }
+      let scene = @json.parse(@fs.read_text(input))
+      let plan : Json = {
+        "schema": "vectie.moonmold.drawing-plan.v6",
+        "number": "MM-SADDLE-" + side,
+        "revision": "A",
+        "section_normal": { "x": 0, "y": 1, "z": 0 },
+        "section_offset_mm": 3.88,
+        "visibility": "boundary",
+        "section_method": "boundary",
+        "scene": scene,
+        "details": [],
+        "tolerances": [],
+      }
+      let out = path + suffix + "-paper"
+      @fs.write_text(out + ".drawings.json", plan.stringify())
+      run("drawings", out + ".drawings.json", out)
+      guard @json.parse(@fs.read_text(out + "/drawings.json"))
+        is {
+          "construction_release": false,
+          "pages": [_, _, _, _, _],
+          "visibility": { "sampled_views": 0, "views": Array(views), .. },
+          "sections": { "sampled_parts": 0, .. },
+          "parts": Array(parts),
+          ..
+        } &&
+        parts.length() == 2 &&
+        views.length() == 10 else {
+        fail("Incomplete pair drawing at " + out)
+      }
+      for view in views {
+        guard view is { "method": "boundary", "intervals": Array(items), .. } &&
+          items.any(e => e is { "hidden": false, .. }) else {
+          fail("Missing visible edge at " + out)
+        }
+      }
+      let areas = parts.map(p => {
+        guard p
+          is {
+            "section": { "area_mm2": Number(area, ..), "loops": [_], .. },
+            ..
+          } &&
+          area > 0 else {
+          fail("Expected one section on each wedge")
+        }
+        area
+      })
+      areas.sort()
+      if suffix == "" {
+        reference = areas
+      } else {
+        for i, x in areas {
+          assert_true(near(x, reference[i]))
+        }
+      }
+      println(out + " sections " + Json::Json(areas).stringify())
     }
   }
   let plan = @json.parse(
@@ -454,13 +531,25 @@ async fn main {
     { "rim": [["", 3, 1, 1]], "path": [], "holes": 0, "count": 3, "side": 1 },
     { "rim": [["", 1, 1, 1]], "path": [], "holes": 0, "count": 3, "side": 1 },
   ]
-  if source is None {
+  // Keep older sets of six rewritten panels usable. If either new
+  // STEP file is supplied, check both independent pairs.
+  if source is None ||
+    (
+      source is Some(src) &&
+      (
+        @fs.exists(src + "/roof.step.stp") ||
+        @fs.exists(src + "/saddle.step.stp")
+      )
+    ) {
     for
       i, (l, h, q, warp) in [
         (0.3, 0.65, 0.8, 1.0),
         (0.27, 0.73, 1.25, -1.0),
         (0.36, 0.59, 1.0, 1.0),
       ] {
+      if source is Some(_) && i > 0 {
+        break
+      }
       let m = Model::{ left: l, right: h, ratio: q, gain: 5, }
       let base = dir + "/saddle-" + i.to_string()
       let pair : Json = {
@@ -529,6 +618,11 @@ async fn main {
           expected.to_string(),
         )
         assert_true(near(total, area) && (area - expected).abs() < 1.0e-6)
+        if i == 0 {
+          let path = base + "." + side
+          thicken(path, recipes, m, side)
+          wedges(path, side)
+        }
       }
     }
   }
@@ -609,7 +703,7 @@ async fn main {
           }
           assert_true(near(total, target))
           if source is None {
-            thicken(base + "." + name, recipes, m, name == "plane")
+            thicken(base + "." + name, recipes, m, name)
           }
         }
       }

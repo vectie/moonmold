@@ -50,7 +50,7 @@ fn image_spans(c : Curve, profile~ : Bool = true) -> Array[ImageSpan] {
     // A reverse parameter map can round a knot onto the next
     // polynomial piece. Restore the authored knot when the split
     // came from that exact address, including on a subrange.
-    let curve = if profile && c is Rational(net, lo, hi) {
+    let curve = if c is Rational(net, lo, hi) {
       fn station(t : Double) {
         if t > 0 && t < 1 {
           for k in net.basis.knots {
@@ -313,8 +313,9 @@ fn ImageSpan::split_pair(
     b.high.y + EPS < a.low.y {
     return
   }
-  let high = (a.profile && a.c is Rational(u, _, _) && u.basis.degree > 3) ||
-    (b.profile && b.c is Rational(w, _, _) && w.basis.degree > 3)
+  let high_a = a.c is Rational(u, _, _) && u.basis.degree > 3
+  let high_b = b.c is Rational(w, _, _) && w.basis.degree > 3
+  let high = (a.profile && high_a) || (b.profile && high_b)
   fn record(p : Vec, tolerance : Double) {
     if a.address(p, tolerance~) is Some(t) &&
       b.address(p, tolerance~) is Some(k) {
@@ -373,6 +374,10 @@ fn ImageSpan::split_pair(
     for t in roots {
       add(b.c.at(t))
     }
+  } else if !high && (high_a || high_b) && a.profile_hits(b, add) {
+    // Two fitted trims can approach a shared tip on the same side.
+    // Compare at equal projected stations before subdividing boxes.
+    return
   } else {
     crossings(a.c, b.c, add, monotone=true)
   }

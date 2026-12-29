@@ -717,3 +717,48 @@ test "image interval bounds match unrestricted curve subdivision across reversal
     }
   }
 }
+
+///|
+// The two solids retain disjoint regions of one saddle. Their
+// supporting nets coincide, although the actual faces cannot meet.
+test "separated wedges on one spline keep their visible edges in an assembly" {
+  let a = Sheet::Net(saddle_roof(5, 0.8))
+  let b = Sheet::Net(warped_saddle(0.7, 0.45))
+  let parts = a.divide(b).second.filter(piece => piece.area_mm2 < 5)
+  assert_eq(parts.length(), 2)
+  let bodies = parts.mapi((i, piece) => {
+    let part = construct(
+      "wedge" + i.to_string(),
+      SheetSkin(Divide(a, b, true, piece.key), 0.25, 0.001),
+    )
+    part.transform(@solid.ry(-39)).body()
+  })
+  for eye in [v(0, 0, 1), v(0, -1, 0), v(0, 1, 0)] {
+    let together = visibility(bodies, eye)
+    for i, body in bodies {
+      let alone = visibility([body], eye)
+      let spans = together.filter(e => e.body == i)
+      assert_true(alone.any(e => !e.hidden))
+      assert_eq(spans.length(), alone.length())
+      for j, e in spans {
+        assert_eq(e.edge, alone[j].edge)
+        assert_eq(e.hidden, alone[j].hidden)
+        close(e.start, alone[j].start)
+        close(e.end, alone[j].end)
+      }
+    }
+  }
+}
+
+///|
+test "a fitted arm reversed at a nonbinary knot keeps its Bezier interval" {
+  let knot = 0.06250000000000017
+  let row = Array::makei(5, i => {
+    let x = i.to_double() / 4
+    @nurbs.Pole::{ point: v(x, x * x, 0), weight: 1, }
+  })
+  let arm = @nurbs.curve(@nurbs.bezier(4), row).insert(knot)
+  let parts = image_spans(Rational(arm, 1, 0), profile=false)
+  assert_eq(parts.length(), 2)
+  assert_true(parts.all(p => p.c.image_controls() is Some(_)))
+}
