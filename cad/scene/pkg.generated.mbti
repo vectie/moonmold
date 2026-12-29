@@ -98,6 +98,8 @@ pub struct DrawingReview {
   section_offset_mm : Double?
   measures : Map[String, Array[DrawingMeasure]]
   missing_limits : Array[String]
+  controls : Array[SurfaceControl]
+  control_issues : Map[Int32, String]
   objects : Array[String]
   bodies : Array[@brep.Body]
   details : Map[String, @brep.Reference]
@@ -105,6 +107,8 @@ pub struct DrawingReview {
   report : @json.Json?
   // private fields
 }
+pub fn DrawingReview::angle_preview(Self, String) -> String raise
+pub fn DrawingReview::basic_angle(Self, String, @brep.Reference, @brep.Reference) -> Double raise
 pub fn DrawingReview::dxf(Self, Int32) -> String?
 pub fn DrawingReview::pages(Self) -> Int32
 pub fn DrawingReview::pdf(Self) -> String raise
@@ -184,6 +188,26 @@ pub struct SizeTools {
   links : Array[(String, String, Int32, @brep.Reference, @brep.Reference)]
   // private fields
 }
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct SurfaceControl {
+  object : String
+  face : @brep.Reference
+  rule : SurfaceRule
+  zone_mm : Double
+  datum : @brep.Reference?
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) enum SurfaceRule {
+  Profile
+  Flatness
+  Cylindricity
+  Parallelism
+  Perpendicularity
+  Angularity(Double)
+}
+pub fn SurfaceRule::name(Self) -> String
 
 // Type aliases
 

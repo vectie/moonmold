@@ -1126,6 +1126,51 @@ references. T1, T2 and subsequent identifiers are local to one part
 and revision. The table is a design annotation. It does not inspect a
 physical part or assign a tolerance grade.
 
+### Control a face against a datum
+
+Use **Drawings → Geometric tolerances** to add a requirement to
+the selected part. Choose a face and enter the **total** zone
+width in mm. **Preview control** shows the proposed page. Only
+**Apply revision** changes the files available for download.
+
+| Control | Selection | Check |
+| --- | --- | --- |
+| Surface profile | One trimmed face | A 0.12 mm zone gives equal offsets of 0.06 mm about the nominal surface. |
+| Flatness | A plane or a planar rational surface | Every pole must lie in the same plane within the modelling tolerance. |
+| Cylindricity | One patch of an analytic cylinder | Check the complete set of connected cylindrical patches on the page. |
+| Parallelism or perpendicularity | Two different planes | Choose the controlled face first and then the datum. |
+| Angularity | Two different planes and a basic angle | Enter an acute angle or leave it blank to preview the current angle. The plan records that number as a fixed requirement. |
+
+**Try a change.** Open the [sweep plan](../../fixtures/kernel/floor-controls.drawings.json).
+G1 on page 4 marks one wall. G2 on page 5 controls floor flatness.
+G3 on page 6 uses the start face as datum D1. The heavy lines
+locate the boundaries of the selected faces in sampled wire views.
+The right-hand view isolates the boundary for a form control and
+shows the datum for an orientation control.
+
+1. Open the [sweep scene](../../fixtures/kernel/blind-passage.scene.json)
+   in a separate session. Change bore1's floor to 0.625. Copy its
+   saved scene into **Use a revised scene** on the drawing and
+   check references.
+2. The required angle is about 11.31° and the model now measures
+   18.43°. Retain the requirement by discarding the draft and
+   correcting the model. To accept a changed requirement, clear
+   **Angle** on G3 and preview. Check the datum and both other
+   controls before applying revision B.
+3. Changing the opening to **Through** removes the floor. Restore
+   the feature, explicitly select a replacement or remove each
+   affected control. An unresolved standalone plan has no PDF,
+   report or drawing bundle. An unresolved draft leaves the
+   applied set available at its original download URLs.
+
+**Repeat on the [plate](../../fixtures/kernel/plate-controls.drawings.json).**
+Parallelism and perpendicularity share D1. Either half of the left
+bore selects the same cylindrical wall. The separate right bore is
+outside G3. Older anonymous cutters need distinct feature names to
+support persistent annotations. Their diameters remain editable.
+These are nominal design requirements. No deviation of a manufactured
+part is measured.
+
 ## Build and verify
 
 From the repository root, choose a fresh directory under the suite root.

@@ -355,6 +355,94 @@ async fn main {
   }
   println("independent bore edit preserves the complete outer section passed")
   println("blind passage STEP and sections on both sides of its floor passed")
+  // The sweep follows (5 + 8t², 4, 30t). Its floor is normal to
+  // (16t, 0, 30). Compute the required angle from this path alone.
+  let controls = dir + "/surface-controls"
+  let control_plan = "fixtures/kernel/floor-controls.drawings.json"
+  run("moonmold-native-cad", ["drawings", control_plan, controls])
+  let proof = @json.parse(@fs.read_text(controls + "/drawings.json"))
+  guard proof is {
+      "schema": "vectie.moonmold.drawings.v6",
+      "construction_release": false,
+      "pages": [_, _, _, _, _, _],
+      "parts": [{
+        "tolerances": [{ "dimension": "Z", "page": 3, .. }],
+        "controls": [
+          { "ref": "G1", "page": 4, "control": { "rule": "Profile", "zone_mm": 0.12, .. }, .. },
+          { "ref": "G2", "page": 5, "control": { "rule": "Flatness", .. }, .. },
+          {
+            "ref": "G3", "page": 6,
+            "face_sources": ["sweep/passage/bore1/floor"],
+            "datum_sources": ["sweep/start"], "datum_id": "D1",
+            "nominal_angle_deg": Number(deg, ..), ..
+          }
+        ], ..
+      }], ..
+    } && (deg - @math.atan2(6, 30) * 180 / @math.PI).abs() < 1.0e-10 else {
+    fail("Surface control references or floor angle changed")
+  }
+  run("moonmold-native-cad", [
+    "drawings", controls + "/drawing-plan.json", controls + "-again",
+  ])
+  let files = ["drawing-plan.json", "drawings.json", "review.pdf"]
+  for page in 1..=6 {
+    for ext in ["svg", "dxf"] {
+      files.push("sheet-" + page.to_string() + "." + ext)
+    }
+  }
+  for file in files {
+    guard @fs.read_binary(controls + "/" + file) ==
+      @fs.read_binary(controls + "-again/" + file) else {
+      fail("Changed controlled drawing " + file)
+    }
+  }
+  guard @json.parse(@fs.read_text(control_plan)) is Object(floor_plan) else {
+    fail("Missing controlled drawing")
+  }
+  // The through variant still has the wall, but the floor has gone.
+  floor_plan["scene"] = stock
+  let lost = dir + "/lost-floor"
+  @fs.write_text(lost + ".json", Json::object(floor_plan).stringify())
+  let stopped = @process.run(
+    bin + "/moonmold-native-cad",
+    ["drawings", lost + ".json", lost],
+    stdout=Collect,
+    stderr=DuplicateStdout,
+    accepted_exit_code=_ => true,
+  )
+  guard stopped.exit_code != 0 && !@fs.exists(lost) &&
+    stopped.stdout_text().contains("Unresolved surface controls for sweep-1") else {
+    fail("Missing floor should block delivery")
+  }
+  println("geometric controls, measured angle, cold replay and missing floor passed")
+  let plate_set = dir + "/plate-controls"
+  run("moonmold-native-cad", [
+    "drawings", "fixtures/kernel/plate-controls.drawings.json", plate_set,
+  ])
+  guard @json.parse(@fs.read_text(plate_set + "/drawings.json")) is {
+      "parts": [{
+        "controls": [
+          { "datum_id": "D1", "nominal_angle_deg": 0, .. },
+          { "datum_id": "D1", "nominal_angle_deg": 90, .. },
+          {
+            "page": 5,
+            "control": { "rule": "Cylindricity", "zone_mm": 0.015, .. },
+            "face_sources": ["left-bore/barrel/0", "left-bore/barrel/1"],
+            ..
+          }
+        ], ..
+      }], ..
+    } else {
+    fail("Check both bore patches and the shared datum")
+  }
+  for file in ["sheet-5.svg", "sheet-5.dxf"] {
+    let drawing = @fs.read_text(plate_set + "/" + file)
+    guard drawing.contains("left-bore/barrel/0 + left-bore/barrel/1") &&
+      !drawing.contains("right-bore/barrel") else {
+      fail("Incorrect cylinder caption in " + file)
+    }
+  }
+  println("shared datum and connected cylinder across the seam passed")
   // Independently integrate the parabolic strips in crossing.sheet-pair.
   // A is z=2(1-y²/100), B is x=1+3.2(1-y²/100). Check both sides
   // against the physical area element, including each sheet's slope.

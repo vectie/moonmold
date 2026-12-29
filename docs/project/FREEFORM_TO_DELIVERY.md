@@ -371,7 +371,7 @@ stated geometry and operation.
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). [Edit one wall](#change-one-wall-without-refitting-its-neighbours) or [move a blind floor](#stop-a-passage-at-a-planar-floor). | The table uses existing named producers. Material islands inside holes, splitting or merging passages and new radius stations remain open. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
-| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). | Resolve mixtures of repeated branches, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Full geometric tolerancing remains open. |
+| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). [Control form and orientation on an editable face](#geometric-controls-on-freeform-parts). | Resolve mixtures of repeated branches, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Multiple-datum systems, position and runout remain open. |
 
 ## Author a guided loft
 
@@ -6096,6 +6096,96 @@ no errors on 43 DXFs. The [workbench tests](../../cmd/workbench/drawing_wbtest.m
 cover repair and undo. The [packaged check](../../scripts/verify_native.mbtx)
 reads the section and limits from the manifest and vector files.
 
+### Geometric controls on freeform parts
+
+A designer moving a blind floor needs to know which requirements
+still refer to it and which require a decision. Use the
+[native editor](NATIVE_WORKBENCH.md#control-a-face-against-a-datum)
+or the same typed plan from another producer. Keep the nominal
+geometry, the design requirement and the review drawing separate.
+
+#### Implementation and acceptance phases
+
+1. **Bind the face.** The [v7 plan](../../fixtures/kernel/floor-controls.drawings.json)
+   has the v6 view settings, signed dimensional tolerances and a
+   required `controls` array. Each entry has `object`, a persistent
+   face reference `face`, `rule`, and a positive total `zone_mm`.
+   An orientation rule also has a `datum` face on the same part.
+   Use the part-local occurrence `part`. Store a spatial witness
+   only when the plain producer name cannot distinguish fragments.
+   Never persist a drop-down index as the identity.
+2. **Check the nominal support.** [Resolve the controls](../../cad/scene/drawing_controls.mbt)
+   on placed bodies. `Profile` denotes equal offsets of half the
+   width on either side of one nominal face. `Flatness` and the
+   orientation rules require planes. For a rational spline the
+   control net must fit one plane within 10⁻⁷ mm. A tangent plane
+   at one point cannot establish this. `Cylindricity` follows the
+   connected component of an analytic cylinder across shared
+   edges. Check axis, radius and face sense at each step. Reject a
+   second control on the same connected cylinder.
+3. **Check the datum relationship.** Use the acute or right angle
+   between plane normals, independent of their signs.
+   `Parallelism` requires 0°, `Perpendicularity` requires 90°,
+   and `["Angularity", degrees]` specifies an angle strictly
+   between them. Compare the nominal angle to the requirement
+   within 10⁻⁷ degrees of numerical error. The width remains a
+   linear distance in mm. This comparison cannot measure a
+   manufactured part's deviation.
+4. **Preview and repair.** [Review a source change](../../cmd/workbench/controls_wbtest.mbt).
+   Preserve the applied files while a draft is unresolved. Show
+   the revised faces and compare both angles. Explicitly preview
+   a replacement reference, accept a revised basic angle, delete
+   an obsolete requirement or restore the model. Recheck every
+   item before allowing delivery. Exercise both undo and redo.
+5. **Deliver.** Add a [vector sheet](../../cad/scene/control_sheet.mbt)
+   per control. Heavy lines locate face trims on sampled wire
+   views. The right-hand view isolates the trim or locates the
+   datum. The v6 report includes the source requirement, page,
+   resolved face sources, and the datum and nominal angle when
+   applicable. G and D numbers are local to one part and revision.
+   The plan preserves the chosen visibility and section methods,
+   including earlier mesh-based choices.
+
+#### Independent quantities and exchange
+
+The sweep path is **P(t) = (5 + 8t², 4, 30t)** in mm. Its normal
+section at t has normal (16t, 0, 30). The first end has normal
+parallel to Z. Compute the included angle by atan(16t/30) before
+reading either drawing. Moving the floor keeps its name and its
+flatness requirement. It invalidates the previous angularity.
+
+| Revision | Floor | Expected angle | Drawing pages |
+| --- | ---: | ---: | --- |
+| A | 0.375 | 11.309932474° | Z limits on 3, profile on 4, flatness on 5, angularity on 6 |
+| B | 0.625 | 18.434948823° | Same after explicit revision of the basic angle |
+
+Repeat at t = 0.05, 0.175, 0.25, 0.375, 0.5, 0.625, 0.82 and 0.95
+with the opening at either end. All 16 nominal angles agreed with
+the formula to within 4 × 10⁻¹⁴ degrees. For the 14 cases away from
+0.375, retaining A's angle blocked delivery before any output was
+written. Supplying the calculated angle restored page 6 in each case.
+
+The [plate plan](../../fixtures/kernel/plate-controls.drawings.json)
+exercises the other three rules. Resize the left bore from 14 to
+10 mm and translate by (−5, 10, 3) mm. Two independent orientation
+controls retain D1. The 0.015 mm cylindrical zone includes both
+barrel patches of the left hole and neither of the right hole.
+
+Across both revisions of both designs the workbench and CLI
+produced 56 identical files. qpdf checked four PDFs, xmllint parsed
+22 SVGs and ezdxf found no errors in 22 DXFs. Against 5c2896e,
+24 previous plans kept all 308 files byte for byte. The missing
+detail example retained its diagnostic and produced no directory.
+
+**Limits.** This is a design review vocabulary. Datum labels and
+symbols alone cannot establish standards compliance. There is no
+multi-datum reference frame, position or runout control, material
+condition modifier, measured point fit, tolerance stack analysis,
+offset self-contact proof for the profile band or STEP PMI export.
+The [package verifier](../../scripts/verify_native.mbtx) checks
+replay, nominal relationships and delivery, without issuing a
+manufacturing release.
+
 ### Visibility on trimmed boundaries
 
 Start with the [plate and rail](../../fixtures/kernel/boundary.drawings.json).
@@ -7504,7 +7594,9 @@ and all four DXFs passed ezdxf audit without fixes.
 Section cuts, hatching and fallback projections use the display at
 density 64. Each plan has a single section direction and either a shared
 offset or a fraction per part. General non-isoparametric silhouette
-tracing, GD&T and Unicode sheet text remain open. Named dimensions and signed limits are
+tracing, complete geometric tolerancing and Unicode sheet text remain open.
+See [face controls](#geometric-controls-on-freeform-parts) for the
+supported design annotations. Named dimensions and signed limits are
 tabulated. The sheets carry no fabrication authority.
 Existing exchange callers retain their lightweight all-trim SVG.
 Use the separate drawings command when a paginated review is needed.

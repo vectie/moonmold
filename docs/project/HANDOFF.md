@@ -2,6 +2,16 @@
 
 ## Native runtime
 
+- [Geometric controls](FREEFORM_TO_DELIVERY.md#geometric-controls-on-freeform-parts)
+  bind the face and datum before drawing any views. The anonymous
+  `~tool` name cannot distinguish repeated cutters. Keep both
+  producers named when changing the default plate. A cylinder can
+  span two faces. Inspect the highlight and both caption names
+  in the exported files. A direct JSON conversion of an optional
+  value wrapped D1 and its angle in one-element arrays. Insert
+  resolved scalar fields explicitly. Test a moved floor where
+  the producer still exists but its required angle has changed.
+
 - [Blind floors](FREEFORM_TO_DELIVERY.md#stop-a-passage-at-a-planar-floor)
   need their own sweep station before fitting. Keep the full
   profiles for edits and clip only the boundary used for sewing.

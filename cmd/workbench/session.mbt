@@ -58,16 +58,27 @@ fn Desk::open(source : Json) -> Desk raise {
 
 ///|
 fn sample() -> Json {
-  scene_of([
-    part("plate", "alloy", 0x518290, [
-      "Cut",
-      ["Box", 90, 54, 12],
-      [
-        moved(15, 27, -1, ["Cylinder", 14, 14, 14, 64]),
-        moved(75, 27, -1, ["Cylinder", 14, 14, 14, 64]),
-      ],
-    ]),
-  ])
+  scene_of(
+    [
+      part("plate", "alloy", 0x518290, [
+        "Cut",
+        ["Box", 90, 54, 12],
+        [
+          moved(15, 27, -1, [
+            "Feature",
+            "left-bore",
+            ["Cylinder", 14, 14, 14, 64],
+          ]),
+          moved(75, 27, -1, [
+            "Feature",
+            "right-bore",
+            ["Cylinder", 14, 14, 14, 64],
+          ]),
+        ],
+      ]),
+    ],
+    analytic=true,
+  )
 }
 
 ///|
@@ -89,8 +100,12 @@ fn placement(shape : Json) -> (Double, Double, Double, Json) {
 // editing a diameter. Other cutters stay in their original order.
 fn bore(tool : Json) -> Double? {
   match tool {
-    ["Move", _, ["Cylinder", Number(a, ..), Number(b, ..), _, _]] if a == b =>
-      Some(a)
+    ["Move", _, ["Cylinder", Number(a, ..), Number(b, ..), _, _]]
+    | [
+      "Move",
+      _,
+      ["Feature", _, ["Cylinder", Number(a, ..), Number(b, ..), _, _]],
+    ] if a == b => Some(a)
     _ => None
   }
 }
@@ -706,12 +721,18 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
           let shape : Json = match base {
             ["Cut", stock, Array(tools)] => {
               let changed = tools.mapi((k, tool) => {
-                guard bore(tool) is Some(_) &&
-                  tool is ["Move", pos, ["Cylinder", _, _, h, n]] else {
+                guard bore(tool) is Some(_) && tool is ["Move", pos, child] else {
                   return tool
                 }
                 let diameter = positive("bore-" + k.to_string())
-                (["Move", pos, ["Cylinder", diameter, diameter, h, n]] : Json)
+                let revised : Json = match child {
+                  ["Feature", id, ["Cylinder", _, _, h, n]] =>
+                    ["Feature", id, ["Cylinder", diameter, diameter, h, n]]
+                  ["Cylinder", _, _, h, n] =>
+                    ["Cylinder", diameter, diameter, h, n]
+                  _ => return tool
+                }
+                (["Move", pos, revised] : Json)
               })
               ["Cut", stock, Json::array(changed)]
             }

@@ -21,7 +21,8 @@ fn is_drawing(source : Json) -> Bool {
     | "vectie.moonmold.drawing-plan.v3"
     | "vectie.moonmold.drawing-plan.v4"
     | "vectie.moonmold.drawing-plan.v5"
-    | "vectie.moonmold.drawing-plan.v6",
+    | "vectie.moonmold.drawing-plan.v6"
+    | "vectie.moonmold.drawing-plan.v7",
     ..
   }
 }
@@ -76,9 +77,16 @@ fn DrawingDesk::select_part(book : DrawingDesk, id : String) -> Unit {
 }
 
 ///|
-fn DrawingDesk::preview(book : DrawingDesk, source : Json) -> Unit raise {
+fn DrawingDesk::preview(
+  book : DrawingDesk,
+  source : Json,
+  control? : Int32,
+) -> Unit raise {
   let before = book.view()
   let next = @scene.drawing_review(source)
+  if control is Some(i) && next.control_issues.get(i) is Some(issue) {
+    fail("Control " + issue)
+  }
   let changed_limits = next.source is { "tolerances": Array(new_rows), .. } &&
     new_rows != book.tolerance_rows()
   let was_assembly = before.report
@@ -96,7 +104,19 @@ fn DrawingDesk::preview(book : DrawingDesk, source : Json) -> Unit raise {
     book.page + 1 <= b.to_int()
   book.draft = Some(next)
   book.select_part(book.part)
-  if next.report
+  if control is Some(i) && next.report is Some({ "parts": Array(parts), .. }) {
+    let ordinal = next.controls[:i]
+      .to_owned()
+      .filter(c => c.object == book.part)
+      .length()
+    for item in parts {
+      if item is { "object": String(id), "controls": Array(rows), .. } &&
+        id == book.part &&
+        rows.get(ordinal) is Some({ "page": Number(n, ..), .. }) {
+        book.page = n.to_int() - 1
+      }
+    }
+  } else if next.report
     is Some({ "assembly_section": { "first_page": Number(n, ..), .. }, .. }) &&
     (was_assembly || next.section_offset_mm != before.section_offset_mm) {
     book.page = n.to_int() - 1
@@ -242,6 +262,8 @@ fn Desk::drawing_edit(
       guard review.objects.contains(id) else { fail("Unknown part") }
       book.select_part(id)
     }
+    "control" | "drop-control" =>
+      book.edit_control(fields, action == "drop-control")
     "clear-missing" => {
       guard review.missing_limits.contains(book.part) &&
         review.source is Object(values) else {
@@ -309,6 +331,10 @@ fn DrawingDesk::file(
 ) -> (String, String)? raise {
   if path == "/proof.svg?v=\{version}" {
     return book.view().svg(book.page).map(value => ("image/svg+xml", value))
+  }
+  if path == "/angle.svg?v=\{version}" {
+    let svg = book.view().angle_preview(book.part) catch { _ => return None }
+    return Some(("image/svg+xml", svg))
   }
   let current = book.current
   guard current.report is Some(report) else { return None }
@@ -452,7 +478,13 @@ fn DrawingDesk::settings(
     )
   next.remove("visibility")
   next.remove("section_method")
-  if fixed || !limits.is_empty() || policy != "mesh" || section != "mesh" {
+  if next.contains("controls") {
+    next["schema"] = "vectie.moonmold.drawing-plan.v7"
+    next["visibility"] = Json(policy)
+    next["section_method"] = Json(section)
+    next["section_normal"] = normal
+    next["tolerances"] = Json::array(limits)
+  } else if fixed || !limits.is_empty() || policy != "mesh" || section != "mesh" {
     if section != "mesh" {
       next["schema"] = "vectie.moonmold.drawing-plan.v6"
       next["visibility"] = Json(policy)

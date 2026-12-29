@@ -120,7 +120,7 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
           message + ". Try Automatic.",
           "该视图无法完成边界消隐。请改用自动模式。",
         )
-      _ => message
+      _ => control_message(message, d.zh)
     }
     put("<div role=alert>" + safe(note) + "</div>")
   }
@@ -133,6 +133,9 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
   let object = safe(book.part)
   let index = review.objects.search_by(id => id == book.part)
   let stale = review.missing_limits.contains(book.part)
+  let repair_control = review.controls
+    .mapi((i, c) => c.object == book.part && review.control_issues.contains(i))
+    .contains(true)
   if ready {
     form()
     put("<select name=page aria-label='" + l("Sheet", "图纸页") + "'>")
@@ -161,7 +164,15 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
         for part in parts {
           if part is { "object": String(key), "page": Number(n, ..), .. } &&
             n.to_int() <= i + 1 {
-            name = if part is { "tolerances": Array(rows), .. } &&
+            name = if part is { "controls": Array(entries), .. } &&
+              entries.search_by(r => {
+                r is { "page": Number(page, ..), .. } && page.to_int() == i + 1
+              })
+              is Some(k) {
+              key +
+              l(" · Control G", " · 几何公差 G") +
+              (k + 1).to_string()
+            } else if part is { "tolerances": Array(rows), .. } &&
               rows.any(r => {
                 r is { "page": Number(page, ..), .. } && page.to_int() == i + 1
               }) {
@@ -199,6 +210,30 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
       l("A3 sheet", "A3 图纸") +
       " \{book.page+1}'></div>",
     )
+  } else if repair_control {
+    put(
+      "</div><div class=issue role=alert><strong>" +
+      l("Surface control needs repair", "几何公差需要修复") +
+      "</strong> · " +
+      object +
+      l(
+        " · Check the selected face and datum before delivery.", " · 请在交付前核对受控面与基准面。",
+      ) +
+      "</div>",
+    )
+    if index is Some(_) {
+      let angle = review.controls
+        .mapi((i, c) => {
+          c.object == book.part && review.control_issues.get(i) == Some("angle")
+        })
+        .contains(true)
+      let path = if angle { "angle.svg" } else { "detail.png" }
+      put(
+        "<div class=proof><img src='/\{path}?v=\{d.version}' alt='" +
+        l("Revised part", "修订后的零件") +
+        " · \{object}'></div>",
+      )
+    }
   } else if stale {
     put(
       "</div><div class=issue role=alert><strong>" +
@@ -290,7 +325,7 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
   if !ready {
     put(
       "<h1>" +
-      (if stale {
+      (if stale || repair_control {
         l("Repair tolerances", "修复公差")
       } else {
         l("Repair detail", "修复详图")
@@ -312,14 +347,19 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
     button("part", l("Inspect part", "查看零件"), false)
     put("</form>")
   }
-  form()
-  if stale {
+  if ready || repair_control {
+    book.control_panel(d.zh, put, form, selected, repair_control)
+  }
+  if stale && !repair_control {
+    form()
     button(
       "clear-missing",
       l("Remove missing tolerances", "移除失效公差"),
       false,
     )
-  } else {
+    put("</form>")
+  } else if !repair_control {
+    form()
     put("<h2>" + l("Detail · 3×", "详图 · 3 倍") + " · \{object}</h2>")
     if review.details.get(book.part) is Some(key) {
       put("<div class=target>" + safe(detail_label(key)) + "</div>")
@@ -703,9 +743,10 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
       put("</details>")
     }
     button("preview", l("Preview changes", "预览修改"), false)
+    put("</form>")
   }
   put(
-    "</form><details><summary>" +
+    "<details><summary>" +
     l("Use a revised scene", "换用修订场景") +
     "</summary>",
   )

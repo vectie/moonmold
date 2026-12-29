@@ -44,6 +44,9 @@ fn DrawingPlan::tables(
 
 ///|
 fn DrawingReview::deliver(proof : DrawingReview) -> (Array[Sheet], Json) raise {
+  guard proof.control_issues.is_empty() else {
+    fail("Unresolved surface controls for " + proof.unresolved.join(", "))
+  }
   guard proof.missing_limits.is_empty() else {
     fail("Unresolved drawing tolerance for " + proof.missing_limits.join(", "))
   }
@@ -81,6 +84,8 @@ pub struct DrawingReview {
   section_offset_mm : Double?
   measures : Map[String, Array[DrawingMeasure]]
   missing_limits : Array[String]
+  controls : Array[SurfaceControl]
+  control_issues : Map[Int32, String]
   objects : Array[String]
   bodies : Array[@brep.Body]
   details : Map[String, @brep.Reference]
@@ -98,7 +103,8 @@ pub fn drawing_review(raw : Json) -> DrawingReview raise {
       "schema": "vectie.moonmold.drawing-plan.v3"
       | "vectie.moonmold.drawing-plan.v4"
       | "vectie.moonmold.drawing-plan.v5"
-      | "vectie.moonmold.drawing-plan.v6",
+      | "vectie.moonmold.drawing-plan.v6"
+      | "vectie.moonmold.drawing-plan.v7",
       "section_normal": vector,
       "scene": scene,
       ..
@@ -109,10 +115,24 @@ pub fn drawing_review(raw : Json) -> DrawingReview raise {
     let normal = section_normal(direction)
     let values = fields.copy()
     values.remove("section_normal")
-    let section_method = if raw
-      is { "schema": "vectie.moonmold.drawing-plan.v6", .. } {
+    let geometric = raw is { "schema": "vectie.moonmold.drawing-plan.v7", .. }
+    let controls = if geometric {
+      guard values.get("controls") is Some(entries) else {
+        fail("Missing surface controls")
+      }
+      values.remove("controls")
+      read_controls(entries)
+    } else {
+      []
+    }
+    let section_method = if geometric ||
+      raw is { "schema": "vectie.moonmold.drawing-plan.v6", .. } {
       guard values.get("section_method") is Some(String(policy)) &&
-        (policy == "boundary" || policy == "auto") else {
+        (
+          policy == "boundary" ||
+          policy == "auto" ||
+          (geometric && policy == "mesh")
+        ) else {
         fail("Invalid section method")
       }
       values.remove("section_method")
@@ -120,13 +140,14 @@ pub fn drawing_review(raw : Json) -> DrawingReview raise {
     } else {
       "mesh"
     }
-    let mode = if section_method != "mesh" ||
+    let mode = if geometric ||
+      section_method != "mesh" ||
       raw is { "schema": "vectie.moonmold.drawing-plan.v5", .. } {
       guard values.get("visibility") is Some(String(value)) &&
         (
           value == "boundary" ||
           value == "auto" ||
-          (section_method != "mesh" && value == "mesh")
+          ((geometric || section_method != "mesh") && value == "mesh")
         ) else {
         fail("Invalid drawing visibility")
       }
@@ -135,7 +156,8 @@ pub fn drawing_review(raw : Json) -> DrawingReview raise {
     } else {
       "mesh"
     }
-    let advanced = mode != "mesh" ||
+    let advanced = geometric ||
+      mode != "mesh" ||
       section_method != "mesh" ||
       raw is { "schema": "vectie.moonmold.drawing-plan.v4", .. }
     let limits = if advanced {
@@ -173,6 +195,7 @@ pub fn drawing_review(raw : Json) -> DrawingReview raise {
       advanced,
       mode,
       section_method,
+      controls~,
     )
   } else {
     read_drawing_plan(raw).review(raw, None, None, [], false, "mesh", "mesh")
@@ -210,6 +233,7 @@ fn DrawingPlan::review(
   advanced : Bool,
   mode : String,
   section_method : String,
+  controls~ : Array[SurfaceControl] = [],
 ) -> DrawingReview raise {
   guard plan.schema == "vectie.moonmold.drawing-plan.v1" &&
     valid_id(plan.number) &&
@@ -260,7 +284,17 @@ fn DrawingPlan::review(
       }
     }
   }
+  let control_issues = Map([])
+  let resolved = resolve_controls(controls, objects, bodies, control_issues)
+  for i, c in controls {
+    if control_issues.contains(i) && !unresolved.contains(c.object) {
+      unresolved.push(c.object)
+    }
+  }
+  let geometric = source is { "schema": "vectie.moonmold.drawing-plan.v7", .. }
   let review : DrawingReview = {
+    controls,
+    control_issues,
     measures,
     missing_limits,
     section_offset_mm: offset,
@@ -333,6 +367,17 @@ fn DrawingPlan::review(
         plan.limit_tables(p, measures[p.id], tolerances, sheets),
       )
     }
+    if geometric {
+      row["controls"] = Json(
+        plan.control_sheets(
+          p,
+          b,
+          displays[i],
+          resolved.get(p.id).unwrap_or([]),
+          sheets,
+        ),
+      )
+    }
     items.push(Json::object(row))
   }
   let pages = sheets.mapi((i, s) => {
@@ -347,7 +392,9 @@ fn DrawingPlan::review(
     ({ "page": i + 1, "svg": id + ".svg", "dxf": id + ".dxf" } : Json)
   })
   let report : Json = {
-    "schema": if section_method != "mesh" {
+    "schema": if geometric {
+      "vectie.moonmold.drawings.v6"
+    } else if section_method != "mesh" {
       "vectie.moonmold.drawings.v5"
     } else if mode != "mesh" {
       "vectie.moonmold.drawings.v4"

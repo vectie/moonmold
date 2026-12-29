@@ -44,6 +44,7 @@ moon run --target native cmd/workbench
 10. 打开[曲面斜剖示例](fixtures/kernel/oblique.drawings.json)，查看第 2 页。将 **剖切法向量** 从 1、1、1 改成 0、0、1 并预览，观察水平截面。右侧辅助图显示切面和观察方向。
 
 11. 打开[装配剖面与尺寸公差](fixtures/kernel/limits.drawings.json)。在第 2 页把共用平面的偏移从 15 mm 改为 35 mm，预览时只有两根导轨被切到。将支架孔 `mount-b` 的下偏差和上偏差分别改为 −0.01 和 +0.03 mm，检查第 5 页的极限尺寸 5.99 至 6.03 mm。
+    在[盲孔扫掠图纸](fixtures/kernel/floor-controls.drawings.json)里查看第 4 至 6 页的曲面轮廓度、平面度和倾斜度。把孔底参数从 0.375 改为 0.625 后，用修订场景检查参考。若允许采用新的倾斜角度，清空 G3 的基本角度，预览并核对后再应用。在[双孔板](fixtures/kernel/plate-controls.drawings.json)上还可检查基准复用和跨接缝的圆柱度。
 
 12. 打开[边界消隐示例](fixtures/kernel/boundary.drawings.json)，在第 3 页「装配三视图」查看钢板背后的导轨。孔内的可见段是实线。新图纸默认逐视图自动计算，页脚会列出边界消隐的视图数。选「仅边界」可拒绝需要显示网格的投影。剖面计算可单独设置。
 13. 打开[倾斜圆环](fixtures/kernel/ring.drawings.json)，在第 3 页对比俯视图和主视图。圆环倾斜 60°，俯视图中导轨沿孔中心线露出 2 毫米。[计算记录](docs/project/FREEFORM_TO_DELIVERY.md#visibility-through-an-inclined-ring)说明了如何判断内圈自身的遮挡。

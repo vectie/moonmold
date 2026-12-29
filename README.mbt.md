@@ -95,7 +95,10 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    Replace a deleted wall, [cut an inclined section](docs/project/NATIVE_WORKBENCH.md#cut-an-inclined-section)
    and download the applied A3 sheets with their editable plan.
    [Cut an assembly and check dimension limits](docs/project/NATIVE_WORKBENCH.md#cut-an-assembly-and-check-dimension-limits)
-   after changing the height of a linked part.
+   after changing the height of a linked part. [Control a face against
+   a datum](docs/project/NATIVE_WORKBENCH.md#control-a-face-against-a-datum).
+   On the [sweep drawing](fixtures/kernel/floor-controls.drawings.json)
+   move the floor and check which geometric requirement needs revision.
 
 9. [Inspect hidden lines](docs/project/NATIVE_WORKBENCH.md#inspect-hidden-lines).
    Trace the edge of a rail through a hole on the assembly plan and check
