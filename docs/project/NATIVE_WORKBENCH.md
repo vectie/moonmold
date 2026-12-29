@@ -1557,6 +1557,10 @@ Reopen the original pair to repeat on A. The command above also
 saves `shared/0.plane.scene.json` and `shared/0.roof.scene.json`.
 Each file embeds both support recipes. The corresponding STEP files
 are in `shared/0.plane-step` and `shared/0.roof-step`.
+To [shorten the planar cutter](FREEFORM_TO_DELIVERY.md#move-a-cutter-through-a-junction),
+change U on B to 0.05–0.89 and keep V at 0–1. A has one region
+and B has three. Undo and change U to 0.3–0.65 to keep only
+the tangent arc. Undo again before thickening the original picks.
 
 To [test a second STEP writer](FREEFORM_TO_DELIVERY.md#recover-a-repeated-curve-after-a-second-step-writer),
 open each `branches/N-step/model.step` in the second kernel and

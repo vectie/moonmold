@@ -127,10 +127,14 @@ fn span_branches(
 ) -> Array[SingularBranch]? raise {
   guard s.v.degree >= 2 else { return None }
   let us = s.u.breaks()
-  guard us.length() > 2 else { return None }
+  // A clipped support may end exactly at the junction, leaving
+  // a single strip with a merged root on its outer boundary.
+  let tip = us.length() == 2 &&
+    branch_slice(s, 0).length() != branch_slice(s, 1).length()
+  guard us.length() > 2 || tip else { return None }
   let runs : Array[GraphRun] = []
   let mut previous : Array[GraphRun] = []
-  let mut junction = false
+  let mut junction = tip
   for k in 1..<us.length() {
     let x = us[k - 1]
     let y = us[k]

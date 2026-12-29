@@ -1895,6 +1895,38 @@ pixel section crop changed by at most eight pixels after import.
 The earlier cubic and quartic examples retained identical drawing
 data and page renders across all 24 native and direct reread sets.
 
+### Move a cutter through a junction
+
+Use the [sheet pair](../../fixtures/kernel/shared-arc.sheet-pair.json).
+Leave V at 0 to 1. Shorten only B in U. The arms that end inside
+A do not separate the roof, since material can pass around their
+ends. Count the regions separately on each support.
+
+| U on B | A regions | B regions | Cuts | Tangencies |
+| --- | ---: | ---: | ---: | ---: |
+| 0.05 to 0.89 | 1 | 3 | 4 | 1 |
+| 0.18 to 0.46 | 1 | 2 | 2 | 1 |
+| 0.3 to 0.65 | 1 | 1 | 0 | 1 |
+| 0.15 to 0.3 | 1 | 3 | 2 | 0 |
+| 0 to 0.8 | 2 | 3 | 4 | 1 |
+
+For the first case the first normalized interior knot was
+0.2976190476190477 on one support and 0.2976190476190476 on
+the other. Inserting both into both bases created a sliver.
+When each interior knot has full multiplicity, the adjacent
+Bezier spans can change parameter length independently. Check
+all projected poles and proportional weights before using one
+[temporary common basis](../../cad/brep/parallel_chart.mbt).
+Return both parameter curves on the original supports. For the
+fourth case the common chart ends at the merge. Use the unequal
+end counts to test a single strip without inventing an arc.
+
+The [window tests](../../cad/brep/branch_window_wbtest.mbt) cover
+eleven cuts at three speeds. A separate case moves the two full
+knots from 0.3 and 0.65 to 0.18 and 0.86 on B. Check both endpoint
+parameters and both traces. Moving a simple knot can change the
+point set and does not qualify for this substitution.
+
 ### What the proof covers
 
 The [regressions](../../cad/brep/branch_span_wbtest.mbt) include an

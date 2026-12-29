@@ -173,6 +173,29 @@ fn shared_chart(
   b : @nurbs.Surface,
   axis : Vec,
 ) -> SectionField? raise {
+  // A full-multiplicity knot joins independent Bezier spans.
+  // Rescaling their parameter intervals leaves all poles unchanged.
+  fn compatible(x : @nurbs.Basis, y : @nurbs.Basis) {
+    if x == y {
+      return true
+    }
+    guard x.degree == y.degree && x.knots.length() == y.knots.length() else {
+      return false
+    }
+    let spans = x.breaks().length()
+    x.degree * spans + 2 == x.knots.length() && y.breaks().length() == spans
+  }
+  if (a.u != b.u || a.v != b.v) &&
+    compatible(a.u, b.u) &&
+    compatible(a.v, b.v) &&
+    matching_projection(a, b, axis) {
+    return Some({
+      net: a,
+      other: Spline(@nurbs.surface(a.u, a.v, b.net)),
+      axis,
+      common: true,
+    })
+  }
   let (left, right) = a.aligned(b)
   let (x, y) = if matching_projection(left, right, axis) {
     (left, right)

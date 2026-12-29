@@ -239,7 +239,7 @@ fn branches_in_chart(
   if span_branches(net, gap, false) is Some(lines) {
     return Some(lines)
   }
-  if gap.v.knots.length() > 2 * (gap.v.degree + 1) &&
+  if gap.u.degree >= 2 &&
     span_branches(net.transpose(), gap.transpose(), true) is Some(lines) {
     return Some(lines)
   }

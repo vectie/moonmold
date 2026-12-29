@@ -2,6 +2,16 @@
 
 ## Native runtime
 
+- [A shorter cutter](FREEFORM_TO_DELIVERY.md#move-a-cutter-through-a-junction)
+  can normalize a common knot to two different floating-point
+  values. Unioning the knot vectors first created a spurious
+  UV span about 10⁻¹⁶ wide. Reuse one partition only on axes
+  whose interior knots all have full multiplicity, with matching
+  projected poles and proportional weights. Leave an identical
+  basis alone. Moving an ordinary internal knot can change the
+  surface. A cutter ending at the merge has two arms even when
+  the overlap contains just one longitudinal span.
+
 - [An arc shared by two cuts](FREEFORM_TO_DELIVERY.md#follow-a-shared-arc)
   can have one root on the knot and two roots inside the same
   span. Take the multiplicities inside each strip and conserve
