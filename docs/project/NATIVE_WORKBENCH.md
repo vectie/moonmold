@@ -1463,6 +1463,7 @@ moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "
 moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/pinch" --pinch
 moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/cubic" --cubic
 moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/quartic" --quartic
+moon run --target native scripts/verify_shared_arc.mbtx "$run/package/bin" "$run/shared"
 moon run scripts/verify_stationary.mbtx "$run/package/bin" "$run/stationary"
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/singular"
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/quadratic" --quadratic
@@ -1544,6 +1545,19 @@ The distinction is easiest to see in the material left of the
 contact. Check `division.seams` in the corresponding JSON for the
 four exact arms. Case 1 moves their common endpoint to x = 5.7 mm.
 
+For [a shared arc](FREEFORM_TO_DELIVERY.md#follow-a-shared-arc), compare
+sheet 3 in `shared/0/review.pdf` and `shared/3/review.pdf`. The first cut
+leaves one connected section. Reversing the height leaves just two
+wedges. On the [original sheets](../../fixtures/kernel/shared-arc.sheet-pair.json)
+the two wedges can be selected separately. The shared middle arc
+appears under `division.tangencies`. It supplies no cutting edge.
+Choose **All** on B, then undo to recover both wedges.
+Thicken B by 0.25 mm at 0.001 mm tolerance to get two solids.
+Reopen the original pair to repeat on A. The command above also
+saves `shared/0.plane.scene.json` and `shared/0.roof.scene.json`.
+Each file embeds both support recipes. The corresponding STEP files
+are in `shared/0.plane-step` and `shared/0.roof-step`.
+
 To [test a second STEP writer](FREEFORM_TO_DELIVERY.md#recover-a-repeated-curve-after-a-second-step-writer),
 open each `branches/N-step/model.step` in the second kernel and
 save it as `N.step.stp` under `$run/exchange` for N from 0 to 7.
@@ -1562,12 +1576,14 @@ moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "
 
 Repeat for `triple`, `pinch`, `cubic` and `quartic`, keeping the
 same numeric names in the corresponding exchange directories below.
+For `shared`, save the six rewritten parts as `shared-exchange/N.step.stp`.
 
 ```sh
 moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/triple-recut" --triple --rewritten "$run/triple-exchange"
 moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/pinch-recut" --pinch --rewritten "$run/pinch-exchange"
 moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/cubic-recut" --cubic --rewritten "$run/cubic-exchange"
 moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/quartic-recut" --quartic --rewritten "$run/quartic-exchange"
+moon run --target native scripts/verify_shared_arc.mbtx "$run/package/bin" "$run/shared-recut" --rewritten "$run/shared-exchange"
 ```
 
 The [stationary line check](../../scripts/verify_stationary.mbtx)

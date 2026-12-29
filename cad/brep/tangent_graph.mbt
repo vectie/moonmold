@@ -108,7 +108,6 @@ fn repeated_graph(s : @nurbs.Surface) -> (@nurbs.Curve, Bool, Bool)? raise {
   let us = s.u.breaks()
   let vs = s.v.breaks()
   let spans = []
-  let mut degree = 1
   let mut positive = false
   let mut odd = false
   for i in 1..<us.length() {
@@ -131,9 +130,22 @@ fn repeated_graph(s : @nurbs.Surface) -> (@nurbs.Curve, Bool, Bool)? raise {
     positive = g.positive
     odd = g.order % 2 == 1
     let span = remap_u(g.path(), us[i - 1], us[i] - us[i - 1])
-    degree = degree.max(span.basis.degree)
     spans.push(span)
   }
+  guard join_graph_spans(spans) is Some(path) else { return None }
+  Some((path, positive, odd))
+}
+
+///|
+// Each piece is already in the full UV chart. Preserve its u
+// parameter, normalized over the part of the support it covers.
+fn join_graph_spans(spans : Array[@nurbs.Curve]) -> @nurbs.Curve? raise {
+  if spans.length() == 1 {
+    return Some(spans[0])
+  }
+  let degree = spans.fold(init=1, (d, p) => d.max(p.basis.degree))
+  let lo = spans[0].poles[0].point.x
+  let hi = spans[spans.length() - 1].poles.last().unwrap().point.x
   let knots = [0.0]
   let poles : Array[@nurbs.Pole] = []
   for i, span in spans {
@@ -153,10 +165,10 @@ fn repeated_graph(s : @nurbs.Surface) -> (@nurbs.Curve, Bool, Bool)? raise {
         poles.push({ ..p, weight: p.weight * scale, })
       }
     }
-    knots.append(Array::make(degree, us[i]))
+    knots.append(Array::make(degree, (span.poles[0].point.x - lo) / (hi - lo)))
   }
   knots.append(Array::make(degree + 1, 1.0))
-  Some((@nurbs.curve(@nurbs.basis(degree, knots), poles), positive, odd))
+  Some(@nurbs.curve(@nurbs.basis(degree, knots), poles))
 }
 
 ///|
@@ -222,6 +234,13 @@ fn branches_in_chart(
   separate~ : Bool,
 ) -> Array[SingularBranch]? raise {
   if mixed_branches(net, gap) is Some(lines) {
+    return Some(lines)
+  }
+  if span_branches(net, gap, false) is Some(lines) {
+    return Some(lines)
+  }
+  if gap.v.knots.length() > 2 * (gap.v.degree + 1) &&
+    span_branches(net.transpose(), gap.transpose(), true) is Some(lines) {
     return Some(lines)
   }
   for flip in [false, true] {

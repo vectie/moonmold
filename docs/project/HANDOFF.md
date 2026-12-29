@@ -2,6 +2,20 @@
 
 ## Native runtime
 
+- [An arc shared by two cuts](FREEFORM_TO_DELIVERY.md#follow-a-shared-arc)
+  can have one root on the knot and two roots inside the same
+  span. Take the multiplicities inside each strip and conserve
+  their sum across the knot. Keep the knot fixed when recovering
+  a pure power gap after STEP rounding. Interpolating the two
+  separated roots independently lost the first rewritten part.
+  Compare the multi-span volume against the per-span integral
+  and adaptive integration. The fixed external volume differed
+  by 0.02014 mm³ even on a valid six-face solid.
+  Keep the single-turn shortcut on complete supports. Applying
+  it before clipping the trimmed `recut-slot` roof produced a
+  spurious short hidden interval. Run both `verify_fold.mbtx` and
+  `verify_shared_arc.mbtx` when changing this path.
+
 - [Higher-order contacts](FREEFORM_TO_DELIVERY.md#follow-a-higher-order-contact)
   need a well-conditioned estimate **before** the product check.
   The weighted cubic at x = 5.7 mm passed the coefficient check

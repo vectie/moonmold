@@ -218,6 +218,56 @@ fn Net::grid_folds(
 }
 
 ///|
+// For quadratic profiles with a common projective speed q,
+// the derivative vanishes at v = d0/(d0-q d1), where the d's
+// are consecutive height differences in the physical chart.
+// Opposite signs give a unique turn on every profile. Verify
+// the candidate against the actual image determinant per span.
+fn quadratic_turn(s : @nurbs.Surface, eye : Vec) -> Curve? raise {
+  guard s.v.degree == 2 && s.net[0].length() == 3 && longitudinal_view(s, eye) else {
+    return None
+  }
+  let row = s.net[0]
+  let axis = eye.cross(row[2].point.sub(row[0].point))
+  let height = axis.cross(eye).unit()
+  let speed = row[1].weight / row[0].weight
+  let us = s.u.breaks()
+  let spans = []
+  let mut orientation = 0.0
+  for i in 1..<us.length() {
+    let x = us[i - 1]
+    let y = us[i]
+    let cell = s.trim(x, y, 0, 1)
+    let a = []
+    let b = []
+    for ps in cell.net {
+      let l = ps[1].point.sub(ps[0].point).dot(height)
+      let r = ps[2].point.sub(ps[1].point).dot(height)
+      if orientation == 0 {
+        orientation = if l > 0 { 1 } else { -1 }
+      }
+      guard orientation * l > 1.0e-12 && orientation * r < -1.0e-12 else {
+        return None
+      }
+      let w = orientation * ps[0].weight / row[0].weight
+      a.push(w * (l - speed * r))
+      b.push(w * l)
+    }
+    let g = RootGraph::{ a, b, order: 1, positive: true, }
+    let det = view_determinant(cell, eye)
+    let range = det.range()
+    let scale = range[0].abs().max(range[1].abs())
+    guard scale > 0 &&
+      verified_factors(det.fold_field(scale), [g], speed, true) is Some(_) else {
+      return None
+    }
+    spans.push(remap_u(g.path(), x, y - x))
+  }
+  guard join_graph_spans(spans) is Some(path) else { return None }
+  Some(Rational(lift_trim(s, path), 0, 1))
+}
+
+///|
 fn spline_folds(
   s : @nurbs.Surface,
   eye : Vec,
@@ -227,6 +277,20 @@ fn spline_folds(
   let mut projects = false
   let us = s.u.breaks()
   let vs = s.v.breaks()
+  // A trimmed domain still needs its own rim intersections and
+  // depth samples. Only a complete support can take this path.
+  if separated is Some(emit) {
+    for flip in [false, true] {
+      if (if flip { s.u.degree } else { s.v.degree }) != 2 {
+        continue
+      }
+      let net = if flip { s.transpose() } else { s }
+      if quadratic_turn(net, eye) is Some(c) {
+        emit(c, SingleTurn)
+        return true
+      }
+    }
+  }
   let mut remaining = 8192
   for i in 1..<us.length() {
     for j in 1..<vs.length() {

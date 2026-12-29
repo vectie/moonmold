@@ -12,14 +12,14 @@ fn contact_power(
   r : Double,
   q : Double,
   projected~ : Bool = false,
+  at_end~ : Bool = false,
 ) -> (RootGraph, RootGraph)? {
   let m = line.order
   // Differentiation in v consumes one copy of the repeated
   // line. The homogeneous image determinant has degree 3d-1.
   let n = if projected { (s.u.degree + 1) / 3 - 1 - m } else { s.u.degree - m }
   let degree = if projected { 3 * (m + 2) - 1 } else { m + 1 }
-  guard m >= 2 &&
-    n >= 3 &&
+  guard (if at_end { n >= 2 } else { m >= 2 && n >= 3 }) &&
     n <= 8 &&
     s.v.degree == degree &&
     s.net.length() == s.u.degree + 1 &&
@@ -30,7 +30,11 @@ fn contact_power(
   let h = line.b[1] / r
   let d = ends.b[0] - l
   let e = ends.b[1] / r - h
-  guard d != 0 && e != 0 && (d * e < 0) == (n % 2 == 1) else { return None }
+  if at_end {
+    guard (d == 0) != (e == 0) else { return None }
+  } else {
+    guard d != 0 && e != 0 && (d * e < 0) == (n % 2 == 1) else { return None }
+  }
   let raw = s.net.mapi((i, row) => {
     row.mapi((j, p) => {
       p.point.z *
@@ -45,19 +49,31 @@ fn contact_power(
   }
   let scatter = leading.fold(init=0.0, (x, y) => x.max((y - leading[0]).abs()))
   let tol = (scatter / s.net[0][0].weight).max(1.0e-14).min(1.0e-12)
-  let params = [
-    l,
-    h,
-    d,
-    -@math.pow((e / d).abs(), 1.0 / n.to_double()),
-    leading[0],
-  ]
+  // At a strip junction the knot fixes the contact location.
+  // Only the opposite end of the gap has a nonzero ordinate.
+  let params = if at_end {
+    [l, h, d + e, leading[0]]
+  } else {
+    [l, h, d, -@math.pow((e / d).abs(), 1.0 / n.to_double()), leading[0]]
+  }
+  let size = params.length()
   fn tracks(p : Array[Double]) {
     let b = []
     let mut z = p[2]
     for i in 0..<=n {
-      b.push(p[0] + (p[1] - p[0]) * i.to_double() / n.to_double() + z)
-      z *= p[3]
+      let gap = if at_end {
+        if (d == 0 && i == n) || (e == 0 && i == 0) {
+          p[2]
+        } else {
+          0.0
+        }
+      } else {
+        z
+      }
+      b.push(p[0] + (p[1] - p[0]) * i.to_double() / n.to_double() + gap)
+      if !at_end {
+        z *= p[3]
+      }
     }
     ([p[0], p[1]], b)
   }
@@ -75,13 +91,13 @@ fn contact_power(
       let v = bernstein_product(Array::make(s.v.degree - m - 1, 1.0), [1, 1 / q])
       product = product.product(Net(u.map(x => v.map(y => x * y))))
     }
-    product.0.map(row => row.map(z => p[4] * z))
+    product.0.map(row => row.map(z => p[size - 1] * z))
   }
   // Rounding of a STEP writer affects both endpoints. One linear
   // correction from all the original ordinates shares that error
   // across the two line controls, gap, ratio and common gain.
   if projected {
-    params[4] = raw[0][0] / values(params)[0][0]
+    params[size - 1] = raw[0][0] / values(params)[0][0]
   }
   let base = values(params)
   let deltas = params.mapi((k, _) => {
@@ -89,7 +105,7 @@ fn contact_power(
     next[k] += 1.0e-6
     values(next)
   })
-  let rows = Array::makei(5, _ => Array::make(6, 0.0))
+  let rows = Array::makei(size, _ => Array::make(size + 1, 0.0))
   for i, row in raw {
     for j, x in row {
       let ds = deltas.map(net => (net[i][j] - base[i][j]) * 1.0e6)
@@ -97,13 +113,13 @@ fn contact_power(
         for t, dy in ds {
           rows[k][t] += dx * dy
         }
-        rows[k][5] += dx * (x - base[i][j])
+        rows[k][size] += dx * (x - base[i][j])
       }
     }
   }
   guard solve_branch_rows(rows) is Some(step) else { return None }
   let fit = params.mapi((i, x) => x + step[i])
-  guard fit[3] < 0 else { return None }
+  guard at_end || fit[3] < 0 else { return None }
   let (a, b) = tracks(fit)
   fn graph(ys : Array[Double], order : Int32) {
     let b = ys.mapi((i, z) => z * @math.pow(r, i.to_double()))
