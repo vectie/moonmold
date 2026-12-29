@@ -1,4 +1,33 @@
 ///|
+// Integral of |p + t(q-p)| on [0,1]. In coordinates along the segment
+// this is the primitive of sqrt(x²+h²). Factor the endpoint products
+// and use the half-angle identity to avoid subtracting close values.
+fn mean_ruling_normal(p : Vec, q : Vec) -> Double raise {
+  let d = q.sub(p)
+  let len = d.length()
+  let sum = p.length() + q.length()
+  guard sum > 2.0e-14 else { fail("Singular ruled surface") }
+  if len <= 1.0e-12 * sum {
+    return sum / 2
+  }
+  let dir = d.scale(1 / len)
+  let x = p.dot(dir)
+  let y = q.dot(dir)
+  let h = p.cross(dir).length()
+  let mid = (x + y) / sum
+  let base = sum * (1 + mid * mid) / 4
+  if h <= 1.0e-14 * sum {
+    return base
+  }
+  let half_angle = if len < 0.5 * sum {
+    @math.atanh(len / sum)
+  } else {
+    (@math.asinh(y / h) - @math.asinh(x / h)) / 2
+  }
+  base + h * (h / len) * half_angle
+}
+
+///|
 // Integrate along each ruling from its first rail to the UV trim.
 // Green's theorem gives +H dv for U rulings and -H du for V rulings.
 // Keeping the known p-curve avoids projecting the edge onto the wrong
@@ -10,6 +39,13 @@ fn ruled_area(
   let along_u = s.net.length() == 2
   let axis = if along_u { v(0, 1, 0) } else { v(1, 0, 0) }
   let knots = if along_u { s.v.breaks() } else { s.u.breaks() }
+  let rails = if along_u { s } else { s.transpose() }
+  let first = rails.iso(0)
+  let last = rails.iso(1)
+  let equal = first.poles
+    .mapi((i, p) => p.weight == last.poles[i].weight)
+    .all(x => x)
+  let across = rails.transpose()
   fn integral(
     f : (Double) -> Double raise,
     a : Double,
@@ -44,17 +80,30 @@ fn ruled_area(
         if d == 0 {
           return 0
         }
-        fn density(r : Double) -> Double raise {
-          let (_, n) = if along_u {
-            s.area_sample(r, j.point.y)
-          } else {
-            s.area_sample(j.point.x, r)
-          }
-          let h = n.length()
-          guard h > 1.0e-14 else { fail("Singular ruled surface") }
-          h
+        let (station, r) = if along_u {
+          (j.point.y, j.point.x)
+        } else {
+          (j.point.x, j.point.y)
         }
-        d * integral(density, 0, if along_u { j.point.x } else { j.point.y }, 0)
+        if r == 0 {
+          return 0
+        }
+        // The position on a rational ruling is a physical fraction f
+        // of B-A. The derivative of f along the rail is parallel to the
+        // ruling and cancels from the cross product.
+        let f = if equal {
+          r
+        } else {
+          let w = across.iso(station).poles
+          let b = r * w[1].weight
+          b / ((1 - r) * w[0].weight + b)
+        }
+        let a = first.at(station)
+        let b = last.at(station)
+        let line = b.point.sub(a.point)
+        let normal = line.cross(a.tangent)
+        let end = normal.add(line.cross(b.tangent.sub(a.tangent)).scale(f))
+        d * f * mean_ruling_normal(normal, end)
       }
       for i in 1..<stops.length() {
         if stops[i] > stops[i - 1] {

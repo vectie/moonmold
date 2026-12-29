@@ -28,7 +28,7 @@ test "cut a sleeve from two rails, edit, undo and thicken the saved selection" {
   revision(d, "action=undo")
   assert_eq(Json(s.source), Json(selected))
   revision(d, "action=redo")
-  assert_true(twist_dimensions(s.source) == Some((8.0, 8.0, 4.0, 2)))
+  assert_true(twist_dimensions(s.source) == Some((8.0, 8.0, 8.0, 4.0, 2)))
   revision(d, "action=adjust&sheet=b&net=1&u=2&v=1&dx=0&dy=0&dz=0.02")
   assert_true(twist_dimensions(s.source) is None)
   guard s.source.second is Rule(_, b) else { fail("Lost rail") }
@@ -116,4 +116,62 @@ test "clip a multi-turn cut at both sides of an opening in a later turn" {
   revision(d, "action=restore-hole&sheet=a&hole=0")
   assert_eq(s.division.seams.length(), 2)
   assert_eq(s.division.second.length(), 3)
+}
+
+///|
+test "edit either rim, retain a helical region and recover the dimensions" {
+  let d = Desk::open(sample())
+  revision(d, "action=twist-pair")
+  revision(d, "action=twist&sheet=b&radius=10&top=6&height=8&extra=4&turns=2")
+  guard d.study is Some(s) else { fail("No tapered cut") }
+  let fixture = read_source(
+    @fs.read_file_to_string("fixtures/kernel/tapered-cut.sheet-pair.json"),
+  )
+  assert_true(Json(s.source) == fixture)
+  revision(d, "action=keep&sheet=a&index=0")
+  let selected = s.source
+  let area = 8.0 * @math.PI * 80.0.sqrt()
+  assert_true((s.first.area_mm2 - area).abs() < 1.0e-6)
+  revision(d, "action=twist&sheet=b&radius=6&top=10&height=8&extra=4&turns=-2")
+  assert_true((s.first.area_mm2 - area).abs() < 1.0e-6)
+  assert_true(twist_dimensions(s.source) == Some((6.0, 10.0, 8.0, 4.0, -2)))
+  revision(d, "action=undo")
+  assert_eq(Json(s.source), Json(selected))
+  revision(d, "action=redo")
+  let copy = Desk::open(read_source(Json(s.source).stringify()))
+  assert_true(copy.page(None).contains("Top radius"))
+  revision(copy, "action=language")
+  assert_true(copy.page(None).contains("上沿半径"))
+}
+
+///|
+test "changed weights on the upper rim preserve the frustum but move both trims in UV" {
+  let pair = twisted_pair(10, 8, 4, 1, top=6)
+  guard pair.first is Turn(c, origin, axis, angle) else {
+    fail("Missing profile")
+  }
+  let p = c.poles
+  let profile = @nurbs.curve(c.basis, [p[0], { ..p[1], weight: 1.6, }])
+  let sheet = @brep.Sheet::Turn(profile, origin, axis, angle)
+  let d = sheet.divide(pair.second)
+  assert_eq(d.first.length(), 2)
+  assert_eq(d.second.length(), 3)
+  assert_eq(d.seams.length(), 2)
+  for region in d.first {
+    assert_true((region.area_mm2 - 8.0 * @math.PI * 80.0.sqrt()).abs() < 1.0e-5)
+  }
+  for seam in d.seams {
+    assert_true((seam.first.at(0.5).point.y - 1 / 2.6).abs() < 1.0e-7)
+    for i in 0..<=39 {
+      let t = i.to_double() / 39
+      let p = seam.first.at(t).point
+      let q = seam.second.at(t).point
+      let r = seam.edge.at(t)
+      assert_true(
+        d.support(false).at(p.x - p.x.floor(), p.y).point.sub(r).length() <
+        1.0e-7,
+      )
+      assert_true(d.support(true).at(q.x, q.y).point.sub(r).length() < 1.0e-7)
+    }
+  }
 }

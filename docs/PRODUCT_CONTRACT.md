@@ -29,7 +29,7 @@ certification, machine control, robot control or fabrication authority.
 | [Native building plans and scenes](NATIVE_SCENE.md) | geometry conversion, scene export and native rendering |
 | [Native CAD](NATIVE_CAD.md) | recipes, analytic solids, assemblies and derived projections |
 | [Freeform modeling](project/FREEFORM_TO_DELIVERY.md) | native kernel cases with documented limits |
-| [Twisted cuts](project/FREEFORM_TO_DELIVERY.md#find-winding-cuts-from-the-rails) | intersect a translated closed profile and a transverse ruled sheet, revise either rail and keep a winding strip |
+| [Twisted cuts](project/FREEFORM_TO_DELIVERY.md#find-winding-cuts-from-the-rails) | intersect a ruled sleeve and a transverse ruled sheet, change either rim radius or rail and keep a winding strip |
 | [Spiral strips](project/FREEFORM_TO_DELIVERY.md#cut-a-spiral-across-multiple-turns) | draw a closed outline spanning several turns, split it repeatedly, select individual visits to a cutting plane and export a sewn solid |
 | [Winding bands](project/FREEFORM_TO_DELIVERY.md#join-winding-rims-through-multiple-crossings) | edit two single-turn rims on a periodic sheet, cut, restore openings and thicken with STEP verification |
 | [Editable radius stations](project/FREEFORM_TO_DELIVERY.md#edit-the-radius-stations) | add, move and remove interior radii on a size override or a spatial intersection round, retain the directed pick through repair |

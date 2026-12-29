@@ -539,6 +539,15 @@
   close the diagram of a winding band but must generate no wall.
   Filling the projected outline alone can make a sleeve look capped.
   Project the occupied UV strips and draw only the physical outlines.
+- For [unequal rims](FREEFORM_TO_DELIVERY.md#vary-the-two-rims),
+  an upper weight of 1.6 places mid-height at UV height 1/2.6.
+  Interpolate the physical position first, then invert the weights.
+  Using the lower tangent throughout also fails when the upper
+  profile rotates. The two-turn asymmetric test spent most of its
+  time checking distant periodic copies. Bound monotone fragments
+  after extrema splitting, retain wire order and shift the query.
+  A box overlap still needs a curve test. Check all partition areas
+  and both UV lifts, even if the spatial edge looks unchanged.
 - For [winding cuts](FREEFORM_TO_DELIVERY.md#find-winding-cuts-from-the-rails),
   translate the ruled cutter by +1 mm in Z. A rim corner appears in
   two chart copies. Solve the unit coordinate equation once or the

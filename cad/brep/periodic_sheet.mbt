@@ -77,7 +77,7 @@ fn periodic_layout(
   let surface = if axis == 1 { s } else { s.oriented(V0, true, true) }
   let loops = []
   let mut band : SheetLoop? = None
-  let checked : Array[Array[Side]] = []
+  let checked : Array[TrimIndex] = []
   let events = []
   let mut sector = None
   for w in input.filter(w => w.outer) + input.filter(w => !w.outer) {
@@ -123,7 +123,7 @@ fn periodic_layout(
       band = Some(rim)
       continue
     }
-    let (oriented, parts) = planar.check(wrap=true)
+    let (oriented, index) = planar.check(wrap=true)
     // A single closed edge also acquires a vertex at its half
     // parameter. That vertex need not be a coordinate extremum.
     if oriented.edges.length() != planar.edges.length() {
@@ -131,22 +131,22 @@ fn periodic_layout(
         events.push(edge.at(0).point.x)
       }
     }
-    for part in parts {
+    for part in index.parts {
       events.push(part.curve.at(0).x)
     }
     if w.outer {
-      check_periodic_loop(parts, [], None)
-      sector = Some(parts)
+      check_periodic_loop(index, [], None)
+      sector = Some(index)
     } else {
-      check_periodic_loop(parts, checked, sector)
-      checked.push(parts)
+      check_periodic_loop(index, checked, sector)
+      checked.push(index)
     }
-    let (lo, _) = cover_limits(parts)
+    let lo = index.tree.bounds().x0
     loops.push((oriented, -lo.floor()))
   }
   if band is Some(rim) {
     for hole in checked {
-      rim.contains_hole(hole)
+      rim.contains_hole(hole.parts)
     }
     loops.push((rim, 0.0))
   }

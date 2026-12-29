@@ -844,7 +844,7 @@ A is a full sleeve. B runs between two opposite rising rails. Each
 orange intersection follows the sleeve twice. Select A1 or A2 to
 keep one strip of 251.327 mm². The cutter has three selectable regions.
 
-1. In **Twisted cut** on B, change the sleeve radius from 10 to 8 mm.
+1. In **Twisted cut** on B, set both radii to 8 mm.
    Keep the height at 8 mm and the overhang at 4 mm. **Update cut**
    should give 201.062 mm² for the retained strip.
 2. Try −2 turns for the opposite hand. Check the highlighted region
@@ -855,6 +855,13 @@ keep one strip of 251.327 mm². The cutter has three selectable regions.
 4. Restore the original pair. Save it with one A region selected,
    reopen, then thicken A by 0.25 mm with 0.001 mm tolerance.
    Keep the pair for further rail edits. The STEP file carries the solid.
+
+For a taper, open [tapered-cut.sheet-pair.json](../../fixtures/kernel/tapered-cut.sheet-pair.json)
+or set **Base radius** to 10 and **Top radius** to 6. At 8 mm high
+each strip measures 224.794 mm². Change the top radius to 12 to
+flare the sleeve. Overhang is measured from the wider rim. Equal
+radii restore a cylinder. The dimensions are recovered from the
+two source surfaces when you reopen a saved pair.
 
 To test a cut through an opening, start with the default pair.
 On A add an opening called `port`, centred at (0.25, 0.5) with width

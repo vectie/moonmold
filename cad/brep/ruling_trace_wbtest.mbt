@@ -26,7 +26,11 @@ test "ruling fit preserves stationary parameters at both ends of an asymmetric q
   }
   let cell = RulingCell::{
     profile,
-    delta: v(2, 0, 8),
+    top: @nurbs.curve(
+      profile.basis,
+      profile.poles.map(p => { ..p, point: p.point.add(v(2, 0, 8)), }),
+    ),
+    delta: Some(v(2, 0, 8)),
     a: rail(-14, 1.2),
     b: rail(14, 1),
   }

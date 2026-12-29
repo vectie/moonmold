@@ -39,38 +39,33 @@ fn covered_sheet(
 // projection is simple iff it misses every distinct translated copy.
 // Two translated copies of the same bounded disk cannot be nested.
 fn check_periodic_loop(
-  wire : Array[Side],
-  others : Array[Array[Side]],
-  boundary : Array[Side]?,
+  wire : TrimIndex,
+  others : Array[TrimIndex],
+  boundary : TrimIndex?,
 ) -> Unit raise {
-  let (low, high) = cover_limits(wire)
+  let { x0: low, x1: high, .. } = wire.tree.bounds()
   guard (high - low) * EPS < 1 else { fail("Cannot separate winding stations") }
-  fn compare(other : Array[Side], self : Bool, enclosing : Bool) -> Unit raise {
-    let (lo, hi) = cover_limits(other)
+  fn compare(other : TrimIndex, self : Bool, enclosing : Bool) -> Unit raise {
+    let { x0: lo, x1: hi, .. } = other.tree.bounds()
     let mut contained = false
     for dx in turn_copies(low, high, lo, hi) {
       if self && dx <= 0 {
         continue
       }
       let shift = v(dx, 0, 0)
-      let transform = @solid.translation(shift)
-      for a in wire {
-        let c = a.curve.placed(transform)
-        for b in other {
-          let mut contact = false
-          crossings(c, b.curve, _ => contact = true)
-          guard !contact else { fail("Crossing trims on a periodic support") }
-        }
+      guard !wire.touches(other, dx) else {
+        fail("Crossing trims on a periodic support")
       }
       if self {
         continue
       }
-      let within = inside(other, wire[0].curve.at(0).add(shift))
+      let within = inside(other.parts, wire.parts[0].curve.at(0).add(shift))
       if enclosing {
         if within {
           contained = true
         }
-      } else if within || inside(wire, other[0].curve.at(0).sub(shift)) {
+      } else if within ||
+        inside(wire.parts, other.parts[0].curve.at(0).sub(shift)) {
         fail("Nested openings on a periodic support")
       }
     }

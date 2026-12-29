@@ -1154,6 +1154,39 @@ async fn main {
   }
   println("twisted ruled cutter and both automatic winding sections passed")
 
+  let taper = "fixtures/kernel/tapered-cut.sheet-pair.json"
+  let tapered = dir + "/tapered-cut.json"
+  run("moonmold-native-cad", ["sheet-divide", taper, tapered])
+  guard @json.parse(@fs.read_text(tapered))
+    is {
+      "division": {
+        "first": [left, right],
+        "second": [a, b, c],
+        "seams": [_, _],
+        ..
+      },
+      ..
+    } else {
+    fail("Expected two frustum strips and three blade regions")
+  }
+  for strip in [left, right] {
+    guard strip is { "area_mm2": Number(area, ..), .. } &&
+      (area - 8.0 * pi * 80.0.sqrt()).abs() < 1.0e-5 else {
+      fail("Incorrect half-frustum area")
+    }
+  }
+  let mut total = 0.0
+  for part in [a, b, c] {
+    guard part is { "area_mm2": Number(area, ..), .. } else {
+      fail("Missing tapered cut area")
+    }
+    total += area
+  }
+  guard (total - 2 * blade_area(14)).abs() < 1.0e-5 else {
+    fail("Lost cutter area across a tapered cut")
+  }
+  println("tapered winding sections and cutter area passed")
+
   // A shared point, an entire repeated root and an area are different
   // dimensional contacts. None of these four examples separates a sheet.
   for name in ["touch", "tangent", "grazing", "overlap"] {

@@ -7,8 +7,12 @@ fn twisted_pair(
   height : Double,
   extra : Double,
   turns : Int32,
+  top? : Double,
 ) -> @scene.SheetPlan raise {
-  guard radius.is_finite() &&
+  let upper = top.unwrap_or(radius)
+  guard upper.is_finite() &&
+    upper > 0 &&
+    radius.is_finite() &&
     height.is_finite() &&
     extra.is_finite() &&
     radius > 0 &&
@@ -21,10 +25,10 @@ fn twisted_pair(
   }
   let axis = @solid.v(0, 0, 1)
   let origin = @solid.v(0, 0, 0)
-  let profile = @nurbs.curve(
-    @nurbs.bezier(1),
-    [0.0, height].map(z => { point: @solid.v(radius, 0, z), weight: 1, }),
-  )
+  let profile = @nurbs.curve(@nurbs.bezier(1), [
+    { point: @solid.v(radius, 0, 0), weight: 1, },
+    { point: @solid.v(upper, 0, height), weight: 1, },
+  ])
   let count = 4 * turns.abs()
   let x = @solid.v(if turns > 0 { -1 } else { 1 }, 0, 0)
   let y = @solid.v(0, 1, 0)
@@ -59,7 +63,7 @@ fn twisted_pair(
     }
     @nurbs.curve(basis, poles)
   }
-  let reach = radius + extra
+  let reach = radius.max(upper) + extra
   {
     schema: "moonmold.sheet-pair.v2",
     first: Turn(profile, origin, axis, 360),
@@ -74,7 +78,7 @@ fn twisted_pair(
 // surfaces reproduces the exact source, including all rail weights.
 fn twist_dimensions(
   pair : @scene.SheetPlan,
-) -> (Double, Double, Double, Int32)? {
+) -> (Double, Double, Double, Double, Int32)? {
   guard pair.first is Turn(c, _, _, _) &&
     c.poles.length() == 2 &&
     pair.second is Rule(_, b) &&
@@ -82,14 +86,15 @@ fn twist_dimensions(
     return None
   }
   let r = c.poles[0].point.x
+  let top = c.poles[1].point.x
   let h = c.poles[1].point.z
-  let extra = b.poles[0].point.y - r
+  let extra = b.poles[0].point.y - r.max(top)
   let turns = (b.poles.length() - 1) /
     12 *
     (if b.poles[1].point.x < 0 { 1 } else { -1 })
-  let check = twisted_pair(r, h, extra, turns) catch { _ => return None }
+  let check = twisted_pair(r, h, extra, turns, top~) catch { _ => return None }
   if pair.first == check.first && pair.second == check.second {
-    Some((r, h, extra, turns))
+    Some((r, top, h, extra, turns))
   } else {
     None
   }

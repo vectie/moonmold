@@ -46,7 +46,7 @@ fn SheetLoop::checked_parts(
   loop_ : SheetLoop,
   wrap~ : Bool = false,
   planar~ : Bool = false,
-) -> (Array[@nurbs.Curve], Array[Side]) raise {
+) -> (Array[@nurbs.Curve], TrimIndex) raise {
   let parts = []
   let edges = []
   let name = loop_.name
@@ -99,13 +99,8 @@ fn SheetLoop::checked_parts(
     }
   }
   guard parts.length() >= 2 else { fail("Missing closed loop " + name) }
-  // Since both coordinates are monotone, endpoints bound the
-  // entire fragment, including on a rational trim.
-  let limits = parts.map(e => {
-    let a = e.curve.at(0)
-    let b = e.curve.at(1)
-    (a.x.min(b.x), a.x.max(b.x), a.y.min(b.y), a.y.max(b.y))
-  })
+  let index = TrimIndex::monotone(parts)
+  let hits = []
   // A single pair of nearly tangent edges can give many
   // overlapping boxes after splitting at knots. Carry a proven
   // separation across the whole pair, including non-tip spans.
@@ -119,11 +114,11 @@ fn SheetLoop::checked_parts(
       1.0e-11 else {
       fail("Open sheet trim " + name)
     }
-    for j in 0..<i {
-      let (l, r, b, t) = limits[i]
-      let (x, y, u, w) = limits[j]
-      if l > y + EPS || x > r + EPS || b > w + EPS || u > t + EPS {
-        continue
+    hits.clear()
+    index.tree.candidates(index.boxes[i], 0, hits)
+    for j in hits {
+      if j >= i {
+        break
       }
       let u_id = owners[i]
       let v_id = owners[j]
@@ -149,24 +144,24 @@ fn SheetLoop::checked_parts(
       guard !invalid else { fail("Self-intersecting sheet trim " + name) }
     }
   }
-  (edges, parts)
+  (edges, index)
 }
 
 ///|
 fn SheetLoop::check(
   loop_ : SheetLoop,
   wrap~ : Bool = false,
-) -> (SheetLoop, Array[Side]) raise {
-  let (edges, parts) = loop_.checked_parts(wrap~)
+) -> (SheetLoop, TrimIndex) raise {
+  let (edges, index) = loop_.checked_parts(wrap~)
   let name = loop_.name
-  let area = winding(parts)
+  let area = winding(index.parts)
   guard area.abs() > 1.0e-14 else { fail("Empty sheet trim " + name) }
   let oriented = if (area > 0) == loop_.outer {
     edges
   } else {
     edges.rev().map(reversed_uv)
   }
-  ({ ..loop_, edges: oriented, }, parts)
+  ({ ..loop_, edges: oriented, }, index)
 }
 
 ///|
@@ -212,26 +207,20 @@ fn verify_sheet_loops(loops : Array[SheetLoop]) -> Array[SheetLoop] raise {
     outer.push(natural_perimeter())
   }
   let checked : Array[SheetLoop] = []
-  let sides : Array[Array[Side]] = []
+  let sides : Array[TrimIndex] = []
   for w in outer + loops.filter(w => !w.outer) {
-    let (oriented, parts) = w.check()
+    let (oriented, index) = w.check()
     for j, prev in sides {
-      let mut touch = false
-      for a in parts {
-        for b in prev {
-          crossings(a.curve, b.curve, _ => touch = true)
-        }
-      }
-      guard !touch &&
-        inside(prev, parts[0].curve.at(0)) == (j == 0) &&
-        !inside(parts, prev[0].curve.at(0)) else {
+      guard !index.touches(prev, 0) &&
+        inside(prev.parts, index.parts[0].curve.at(0)) == (j == 0) &&
+        !inside(index.parts, prev.parts[0].curve.at(0)) else {
         fail(
           "Check crossing or nested trims " + checked[j].name + " and " + w.name,
         )
       }
     }
     checked.push(oriented)
-    sides.push(parts)
+    sides.push(index)
   }
   checked
 }
@@ -438,15 +427,30 @@ pub fn Sheet::check_trims(sheet : Sheet) -> Unit raise {
 // weight hulls along the common tangent. Only omit a prefix whose
 // complete hull is inside the already accepted vertex ball.
 fn separate_returns(a : Curve, b : Curve) -> Bool raise {
-  guard a is Rational(p, 0, 1) &&
-    b is Rational(q, 0, 1) &&
-    p.basis.degree >= 3 &&
-    q.basis.degree >= 3 else {
-    return false
-  }
+  guard a is Rational(p, 0, 1) && b is Rational(q, 0, 1) else { return false }
   let tip = p.poles[0].point
   let n = q.poles.length()
-  guard near(tip, q.poles[n - 1].point) else { return false }
+  let end = q.poles[n - 1].point
+  guard near(tip, end) else { return false }
+  // A single Bezier lies strictly inside either open half-plane if
+  // its controls lie in the closed half-plane with at least one strict
+  // control. Test both coordinates before the tangential return case.
+  if p.poles.length() == p.basis.degree + 1 && n == q.basis.degree + 1 {
+    for axis in [v(1, 0, 0), v(0, 1, 0)] {
+      let d = p.poles[p.basis.degree].point.sub(tip).dot(axis)
+      if d.abs() <= EPS {
+        continue
+      }
+      let dir = if d > 0 { axis } else { axis.scale(-1) }
+      if tip.sub(end).dot(dir) >= 0 &&
+        q.poles[0].point.sub(end).dot(dir) < -EPS &&
+        p.poles.all(pt => pt.point.sub(tip).dot(dir) >= 0) &&
+        q.poles.all(pt => pt.point.sub(end).dot(dir) <= 0) {
+        return true
+      }
+    }
+  }
+  guard p.basis.degree >= 3 && q.basis.degree >= 3 else { return false }
   let first = p.poles[1].point.sub(tip)
   let last = q.poles[n - 2].point.sub(tip)
   let d = if first.length() <= EPS && last.length() <= EPS {

@@ -595,7 +595,8 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
       }
       put("</form></details>")
     }
-    if key == "b" && twist_dimensions(s.source) is Some((r, h, extra, count)) {
+    if key == "b" &&
+      twist_dimensions(s.source) is Some((r, top, h, extra, count)) {
       put(
         "<details class=recut open><summary>" +
         l("Twisted cut", "扭转切割") +
@@ -604,7 +605,8 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
       form(key)
       for
         (field, label, value) in [
-          ("radius", l("Sleeve radius", "套筒半径"), r),
+          ("radius", l("Base radius", "下沿半径"), r),
+          ("top", l("Top radius", "上沿半径"), top),
           ("height", l("Height", "高度"), h),
           ("extra", l("Overhang", "伸出量"), extra),
         ] {
@@ -624,7 +626,9 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
       }
       put(
         "</select></label><p>" +
-        l("Negative turns reverse the twist.", "负数反向旋转。") +
+        l(
+          "Use equal radii for a cylinder. Negative turns reverse the twist.", "上下半径相同即为圆筒。圈数为负时反向旋转。",
+        ) +
         "</p>",
       )
       button("twist", l("Update cut", "更新切割"), "class=primary")

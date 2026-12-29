@@ -1,34 +1,71 @@
 ///|
-// A profile translated along D meets the line through A(s), B(s)
-// when det(A-C, B-C, D) vanishes. For each profile control C this
-// is a univariate polynomial after clearing positive rail weights.
-// Its roots partition the rail into intervals with a fixed number
-// of sign changes in the profile's Bernstein coefficients.
+// The two rulings PQ and AB can intersect only when the four points
+// are coplanar. Keep the Bernstein basis in the closed coordinate u,
+// and use power polynomials in the tool station s for root isolation.
 priv struct RulingCell {
   profile : @nurbs.Curve
-  delta : Vec
+  top : @nurbs.Curve
+  delta : Vec?
   a : @nurbs.Curve
   b : @nurbs.Curve
 }
 
 ///|
-fn RulingCell::stations(c : RulingCell) -> Array[Double] raise {
-  let n = c.delta.unit()
-  let x = c.b.at(0).point.sub(c.a.at(0).point).cross(n)
-  guard x.length() > EPS else { fail("Parallel rulings") }
-  let u = x.unit()
-  let y = n.cross(u)
+// After clearing positive weights the determinant is multilinear in
+// the four homogeneous points. Products B_i^p B_j^p contribute to
+// control i+j, with the usual Bernstein product factors. For a pure
+// translation the extra profile denominator cancels.
+fn RulingCell::equation(c : RulingCell) -> Array[Poly] {
   let left = homogeneous_span(c.a.poles)
   let right = homogeneous_span(c.b.poles)
+  let degree = c.profile.basis.degree
+  let size = if c.delta is Some(_) { degree } else { 2 * degree }
+  let coefficients = Array::make(size + 1, Poly([0.0]))
+  for i, p in c.profile.poles {
+    fn component(x : Vec, y : Vec) {
+      left
+      .relative(p.point, x)
+      .times(right.relative(p.point, y))
+      .plus(
+        left.relative(p.point, y).times(right.relative(p.point, x)).scale(-1),
+      )
+    }
+    let x = v(1, 0, 0)
+    let y = v(0, 1, 0)
+    let z = v(0, 0, 1)
+    let a = component(y, z)
+    let b = component(z, x)
+    let d = component(x, y)
+    fn det(line : Vec) {
+      a.scale(line.x).plus(b.scale(line.y)).plus(d.scale(line.z))
+    }
+    if c.delta is Some(line) {
+      coefficients[i] = det(line).scale(p.weight)
+    } else {
+      for j, q in c.top.poles {
+        let scale = p.weight *
+          q.weight *
+          choose(degree, i) *
+          choose(degree, j) /
+          choose(size, i + j)
+        coefficients[i + j] = coefficients[i + j].plus(
+          det(q.point.sub(p.point)).scale(scale),
+        )
+      }
+    }
+  }
+  coefficients
+}
+
+///|
+fn RulingCell::stations(
+  c : RulingCell,
+  coefficients : Array[Poly],
+) -> Array[Double] raise {
   let stops = [0.0, 1]
-  for i, pole in c.profile.poles {
-    let p = pole.point
-    let f = left
-      .relative(p, u)
-      .times(right.relative(p, y))
-      .plus(left.relative(p, y).times(right.relative(p, u)).scale(-1))
+  for i, f in coefficients {
     if f.0.all(a => a.abs() < 1.0e-12) {
-      guard i > 0 && i + 1 < c.profile.poles.length() else {
+      guard i > 0 && i + 1 < coefficients.length() else {
         fail("Ruling follows a profile knot")
       }
       continue
@@ -39,16 +76,22 @@ fn RulingCell::stations(c : RulingCell) -> Array[Double] raise {
       }
     }
   }
-  // A contact at a knot or a collapsed projected line cannot be
-  // classified just from the sign changes on the open intervals.
+  // A collapsed projected line or contact at a knot needs the
+  // contact solver, even if both nearby open intervals have no root.
   for t in stops {
     let p = c.a.at(t).point
-    let normal = c.b.at(t).point.sub(p).cross(n)
-    guard normal.length() > EPS else { fail("Parallel rulings") }
+    let d = c.b.at(t).point.sub(p)
     for u in [0.0, 1] {
-      let j = c.profile.at(u)
-      guard j.point.sub(p).dot(normal).abs() > EPS * normal.length() ||
-        j.tangent.dot(normal).abs() > EPS * normal.length() * j.tangent.length() else {
+      let lo = c.profile.at(u)
+      let hi = c.top.at(u)
+      let line = hi.point.sub(lo.point)
+      let n = d.cross(line)
+      guard n.length() > EPS * line.length() else { fail("Parallel rulings") }
+      let q = lo.point.sub(p)
+      let dv = q.cross(d).dot(n) / n.dot(n)
+      let tangent = lo.tangent.add(hi.tangent.sub(lo.tangent).scale(dv))
+      guard q.dot(n).abs() > EPS * n.length() ||
+        tangent.dot(n).abs() > EPS * n.length() * tangent.length() else {
         fail("Ruling tangent to profile knot")
       }
     }
@@ -58,65 +101,116 @@ fn RulingCell::stations(c : RulingCell) -> Array[Double] raise {
 }
 
 ///|
-// Solve on the original rational profile, then recover the two
-// transverse coordinates from a two-by-two system. The physical
-// fraction on a segment is not its parameter for unequal weights.
-fn RulingCell::section_jet(c : RulingCell, s : Double) -> (Vec, Vec) raise {
-  let left = c.a.at(s)
-  let right = c.b.at(s)
-  let p = left.point
-  let d = right.point.sub(p)
-  let n = d.cross(c.delta)
-  let k = n.dot(n)
-  guard k > 1.0e-20 else { fail("Degenerate ruling") }
-  let curve = Curve::Rational(c.profile, 0, 1)
-  let start = curve.at(0).sub(p).dot(n)
-  let end = curve.at(1).sub(p).dot(n)
-  let tol = n.length() * 1.0e-11
-  let u = if start.abs() <= tol {
-    0.0
-  } else if end.abs() <= tol {
-    1.0
-  } else {
-    guard start * end < 0 else { fail("Missing ruling root") }
-    curve.root(0, 1, n, p.dot(n))
+// A single sign change brackets a simple root. Evaluate against the
+// two original rational rails so neither rail needs a plane projection.
+fn RulingCell::root(c : RulingCell, p : Vec, d : Vec) -> Double raise {
+  fn value(u : Double) -> Double raise {
+    let a = c.profile.at(u).point
+    let line = if c.delta is Some(delta) {
+      delta
+    } else {
+      c.top.at(u).point.sub(a)
+    }
+    let n = d.cross(line)
+    guard n.length() > 1.0e-12 else { fail("Degenerate ruling") }
+    a.sub(p).dot(n) / n.length()
   }
-  let q = curve.at(u).sub(p)
-  let v0 = q.cross(d).dot(n) / k
-  let r = q.cross(c.delta).dot(n) / k
-  // Differentiate C(u)+vD = (1.0-r)A + rB. Preserve stationary
-  // parameters at the knots, where unconstrained interpolation can
-  // introduce an extra extremum arbitrarily close to the join.
-  let tangent = c.profile.at(u).tangent
-  let det = tangent.dot(n)
-  guard det.abs() > 1.0e-12 * tangent.length() * n.length() else {
-    fail("Singular ruling root")
+  let start = value(0)
+  let end = value(1)
+  if start.abs() < 1.0e-11 {
+    return 0
   }
-  let velocity = left.tangent.scale(1.0 - r).add(right.tangent.scale(r))
-  let du = velocity.dot(n) / det
-  let dq = tangent.scale(du).sub(velocity)
-  let dv = dq.cross(d).dot(n) / k
-  let dr = dq.cross(c.delta).dot(n) / k
-  // Evaluate each denominator and its first derivative by subdivision.
+  if end.abs() < 1.0e-11 {
+    return 1
+  }
+  guard start * end < 0 else { fail("Missing ruling root") }
+  if c.delta is Some(delta) {
+    let n = d.cross(delta)
+    return Curve::Rational(c.profile, 0, 1).root(0, 1, n, p.dot(n))
+  }
+  let mut lo = 0.0
+  let mut hi = 1.0
+  for _ in 0..<56 {
+    let t = (lo + hi) / 2
+    if value(t) * start > 0 {
+      lo = t
+    } else {
+      hi = t
+    }
+  }
+  (lo + hi) / 2
+}
+
+///|
+// Convert a physical fraction and its derivative to rational trim
+// parameters, including the rate at which the rail weights change.
+fn ruling_parameter(
+  first : @nurbs.Curve,
+  last : @nurbs.Curve,
+  t : Double,
+  dt : Double,
+  r : Double,
+  dr : Double,
+) -> (Double, Double) raise {
   fn weight(rail : @nurbs.Curve) {
     let w = rail.poles.map(p => p.weight)
     let n = w.length() - 1
     for k in 1..<n {
       for j in 0..<(w.length() - k) {
-        w[j] += (w[j + 1] - w[j]) * s
+        w[j] += (w[j + 1] - w[j]) * t
       }
     }
     let d = w[1] - w[0]
-    (w[0] + d * s, d * n.to_double())
+    (w[0] + d * t, d * n.to_double() * dt)
   }
-  let (a, da) = weight(c.a)
-  let (b, db) = weight(c.b)
+  let (a, da) = weight(first)
+  let (b, db) = weight(last)
   let x = r * a
-  let y = (1.0 - r) * b
-  guard x + y > 0 else { fail("Unbounded ruling parameter") }
-  let slope = (dr * a * b + r * (1.0 - r) * (da * b - a * db)) /
-    ((x + y) * (x + y))
-  (v(u, v0, x / (x + y)), v(du, dv, slope))
+  let sum = x + (1.0 - r) * b
+  guard sum > 0 else { fail("Unbounded ruling parameter") }
+  let slope = (dr * a * b + r * (1.0 - r) * (da * b - a * db)) / (sum * sum)
+  (x / sum, slope)
+}
+
+///|
+// Differentiate P(u)+v(Q(u)-P(u)) = A(s)+r(B(s)-A(s)) to preserve
+// stationary parameters at joins, then convert both fractions.
+fn RulingCell::section_jet(c : RulingCell, s : Double) -> (Vec, Vec) raise {
+  let left = c.a.at(s)
+  let right = c.b.at(s)
+  let p = left.point
+  let d = right.point.sub(p)
+  let u = c.root(p, d)
+  let low = c.profile.at(u)
+  let high = c.top.at(u)
+  let line = c.delta.unwrap_or(high.point.sub(low.point))
+  let n = d.cross(line)
+  let k = n.dot(n)
+  guard k > 1.0e-20 else { fail("Degenerate ruling") }
+  let q = low.point.sub(p)
+  let height = q.cross(d).dot(n) / k
+  let r = q.cross(line).dot(n) / k
+  let tangent = if c.delta is Some(_) {
+    low.tangent
+  } else {
+    low.tangent.add(high.tangent.sub(low.tangent).scale(height))
+  }
+  let det = tangent.dot(n)
+  guard det.abs() > 1.0e-12 * tangent.length() * n.length() else {
+    fail("Singular ruling root")
+  }
+  let velocity = left.tangent.scale(1 - r).add(right.tangent.scale(r))
+  let du = velocity.dot(n) / det
+  let dq = tangent.scale(du).sub(velocity)
+  let dv = dq.cross(d).dot(n) / k
+  let dr = dq.cross(line).dot(n) / k
+  let (x, dx) = if c.delta is Some(_) {
+    (height, dv)
+  } else {
+    ruling_parameter(c.profile, c.top, u, du, height, dv)
+  }
+  let (y, dy) = ruling_parameter(c.a, c.b, s, 1, r, dr)
+  (v(u, x, y), v(du, dx, dy))
 }
 
 ///|
@@ -166,8 +260,9 @@ fn RulingCell::trace(
   step : Double,
   out : Array[RulingSpan],
 ) -> Unit raise {
-  let stops = c.stations()
-  let top = c.profile.poles.map(p => { ..p, point: p.point.add(c.delta), })
+  let coefficients = c.equation()
+  let stops = c.stations(coefficients)
+  let top = c.top.poles
   fn fit(lo : Double, hi : Double, depth : Int32) -> Unit raise {
     let ts = Array::makei(4, i => lo + (hi - lo) * i.to_double() / 3)
     let (p, dp) = c.section_jet(lo)
@@ -203,12 +298,10 @@ fn RulingCell::trace(
     let lo = stops[j - 1]
     let hi = stops[j]
     let t = (lo + hi) / 2
-    let p = c.a.at(t).point
-    let n = c.b.at(t).point.sub(p).cross(c.delta)
     let mut prev = 0.0
     let mut changes = 0
-    for pole in c.profile.poles {
-      let d = pole.point.sub(p).dot(n)
+    for polynomial in coefficients {
+      let d = polynomial.value(t)
       if d != 0 {
         if prev * d < 0 {
           changes += 1

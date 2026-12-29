@@ -187,8 +187,11 @@ fn Desk::study_edit(
       guard twist_dimensions(pair) is Some(_) else {
         fail("Check twist dimensions")
       }
+      let radius = number("radius")
+      let top = if fields.contains("top") { number("top") } else { radius }
       let next = twisted_pair(
-        number("radius"),
+        radius,
+        top~,
         number("height"),
         number("extra"),
         @string.parse_int(field("turns")),

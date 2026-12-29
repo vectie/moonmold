@@ -56,8 +56,8 @@ fn winding_boundary(
     outer: true,
     edges: ring.map(e => e.curve),
   }
-  let (_, parts) = rim.check(wrap=true)
-  check_band_copies(rim, parts)
+  let (_, index) = rim.check(wrap=true)
+  check_band_copies(rim, index.parts)
   { ..rim, edges: rim.edges.map(exchange), }
 }
 

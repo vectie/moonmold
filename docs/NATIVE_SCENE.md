@@ -125,9 +125,12 @@ which edges belong to the chart cut. Only physical rims generate
 thickness walls. The label `/band` in a division diagram identifies a
 generated winding boundary. Rebuild it from the reported recipe.
 
-To derive a winding section, supply a full translated profile and
-a ruled sheet as in [twisted-rule](../fixtures/kernel/twisted-rule.sheet-pair.json).
-The pair uses `Turn` and `Rule`. No boundary is supplied. For the periodic
+To derive a winding section, supply a closed ruled sleeve and
+a transverse ruled sheet. [Twisted-rule](../fixtures/kernel/twisted-rule.sheet-pair.json)
+and [tapered-cut](../fixtures/kernel/tapered-cut.sheet-pair.json)
+both use `Turn` and `Rule`. The two profile endpoints set the rim radii.
+A `Net` with two columns can carry independent rational rims on a
+shared basis. No boundary is supplied. For the periodic
 support, the first coordinate of each reported UV trace can span
 several turns. Reduce it modulo one only at evaluation. Preserve the
 reported coordinate and parameter order for joining and clipping.

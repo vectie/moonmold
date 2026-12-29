@@ -184,15 +184,19 @@ fn SheetDomain::winding_sections(
     spline_plane(t) is None else {
     return None
   }
-  let delta = s.net[0][1].point.sub(s.net[0][0].point)
-  guard delta.length() > EPS &&
-    s.net.all(row => {
+  let rise = s.net[0][1].point.sub(s.net[0][0].point)
+  let delta = if s.net.all(row => {
       row[0].weight == row[1].weight &&
-      row[1].point.sub(row[0].point).sub(delta).length() < 1.0e-11
-    }) else {
-    return None
+      row[1].point.sub(row[0].point).sub(rise).length() < 1.0e-11
+    }) {
+    Some(rise)
+  } else {
+    None
   }
-  let profile = s.transpose().iso(0)
+  let ends = s.transpose()
+  let profile = ends.iso(0)
+  let lower = profile.spans(0, 1)
+  let upper = ends.iso(1).spans(0, 1)
   let swap = t.net.length() == 2
   let rails = if swap { t } else { t.transpose() }
   let left = rails.iso(0)
@@ -203,9 +207,10 @@ fn SheetDomain::winding_sections(
     let basis = @nurbs.bezier(left.basis.degree)
     let a = @nurbs.curve(basis, ps)
     let b = @nurbs.curve(basis, spans[i].2)
-    for (u, r, row) in profile.spans(0, 1) {
+    for j, (u, r, row) in lower {
       let arc = @nurbs.curve(@nurbs.bezier(profile.basis.degree), row)
-      let cell = RulingCell::{ profile: arc, delta, a, b, }
+      let top = @nurbs.curve(arc.basis, upper[j].2)
+      let cell = RulingCell::{ profile: arc, top, delta, a, b, }
       cell.trace(u, r - u, lo, hi - lo, pieces)
     }
   }
