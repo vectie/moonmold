@@ -1,4 +1,21 @@
 ///|
+// Substitution t = k*s/(1-s+k*s) multiplies the ith Bernstein
+// weight by k^i. Choose k so the two ends have equal weight.
+fn balanced_edge(c : @nurbs.Curve) -> (@nurbs.Curve, Double) raise {
+  let n = c.basis.degree
+  let k = @math.pow(c.poles[0].weight / c.poles[n].weight, 1.0 / n.to_double())
+  guard k != 1 && k > 0 && k.is_finite() else { return (c, 1.0) }
+  let row = c.poles.mapi((i, q) => {
+    ..q,
+    weight: q.weight * @math.pow(k, i.to_double()),
+  })
+  guard row.all(q => q.weight.is_finite() && q.weight > 0) else {
+    return (c, 1.0)
+  }
+  (@nurbs.curve(c.basis, row), k)
+}
+
+///|
 // Taylor coefficients at t of a vector-valued Bernstein polynomial.
 // At level k of the de Casteljau triangle take the kth difference.
 fn patch_taylor(points : Array[Vec], t : Double) -> Array[Vec] {
@@ -21,17 +38,26 @@ fn patch_taylor(points : Array[Vec], t : Double) -> Array[Vec] {
 
 ///|
 // H(u,v,t) = (A(u,v) - B(t)) WA(u,v) WB(t), expanded in the
-// three increments from p. All degrees belong to the source patches.
+// three increments from p. Use h = 2(t - p.z) so each finite
+// difference in the edge direction is divided by two. Otherwise
+// converting the alternating Bernstein controls of (2t-1)^m puts
+// an artificial factor 2^m into the highest coefficient.
 priv struct PatchGap(Array[Array[Array[Vec]]])
 
 ///|
 fn patch_gap(a : @nurbs.Surface, b : @nurbs.Curve, p : Vec) -> PatchGap {
   let t = a.net.map(row => {
     row.map(q => {
-      patch_taylor(
+      let coeff = patch_taylor(
         b.poles.map(r => q.point.sub(r.point).scale(q.weight * r.weight)),
         p.z,
       )
+      let mut scale = 1.0
+      for k, c in coeff {
+        coeff[k] = c.scale(scale)
+        scale *= 0.5
+      }
+      coeff
     })
   })
   let cols = Array::makei(b.poles.length(), k => {
@@ -88,6 +114,86 @@ priv struct PatchOrder {
 }
 
 ///|
+// One series for all candidate orders at a seed. powers[i][j][k]
+// is the coefficient of h^k in U(h)^i V(h)^j. Since U(0)=V(0)=0,
+// products of degree two and up depend only on earlier coefficients.
+priv struct PatchJet {
+  p : Vec
+  gap : PatchGap
+  powers : Array[Array[Array[Double]]]
+  normal : Array[Double]
+  n : Vec
+  dx : Vec
+  dy : Vec
+  size : Double
+}
+
+///|
+fn patch_jet(a : @nurbs.Surface, b : @nurbs.Curve, p : Vec) -> PatchJet? {
+  let gap = patch_gap(a, b, p)
+  let x = gap.0[1][0][0]
+  let y = gap.0[0][1][0]
+  let cross = x.cross(y)
+  guard cross.length() > 1.0e-10 * x.length() * y.length() else { return None }
+  let n = cross.unit()
+  Some({
+    p,
+    gap,
+    powers: gap.0.map(row => row.map(_ => [0.0])),
+    normal: [0.0],
+    n,
+    dx: y.cross(n).scale(1 / cross.length()),
+    dy: n.cross(x).scale(1 / cross.length()),
+    size: x.length() + y.length(),
+  })
+}
+
+///|
+fn PatchJet::advance(jet : PatchJet, order : Int32) -> Bool {
+  let powers = jet.powers
+  let u = powers[1][0]
+  let w = powers[0][1]
+  for k in u.length()..<=order {
+    let mut c = jet.gap.0[0][0].get(k).unwrap_or(v(0, 0, 0))
+    for i, row in jet.gap.0 {
+      for j, terms in row {
+        let degree = i + j
+        if degree == 0 {
+          continue
+        }
+        let product = powers[i][j]
+        if degree > 1 {
+          let mut x = 0.0
+          if degree <= k {
+            let (left, right) = if i > 0 {
+              (u, powers[i - 1][j])
+            } else {
+              (w, powers[i][j - 1])
+            }
+            for l in 1..<=(k - degree + 1) {
+              x += left[l] * right[k - l]
+            }
+          }
+          product.push(x)
+        }
+        // The only missing products are the two linear terms
+        // containing U[k] and V[k]. Solve for them below.
+        let first = if degree == 1 { 1 } else { 0 }
+        for t in first..<terms.length().min(k + 1) {
+          c = c.add(terms[t].scale(product[k - t]))
+        }
+      }
+    }
+    let lead = jet.n.dot(c)
+    guard lead.is_finite() else { return false }
+    jet.normal.push(lead)
+    u.push(-jet.dx.dot(c))
+    w.push(-jet.dy.dot(c))
+  }
+  true
+}
+
+///|
 // Project the edge into the tangent plane and solve for the UV
 // coefficients one order at a time. At an m-fold root the (m-1)st
 // normal coefficient has a simple zero. Iterate on that equation
@@ -96,48 +202,46 @@ priv struct PatchOrder {
 fn patch_order(
   a : @nurbs.Surface,
   b : @nurbs.Curve,
-  initial : Vec,
+  initial : PatchJet,
   order : Int32,
 ) -> PatchOrder? {
-  let mut p = initial
+  let mut jet = initial
   for _ in 0..<12 {
-    let g = patch_gap(a, b, p)
-    let x = g.0[1][0][0]
-    let y = g.0[0][1][0]
-    let cross = x.cross(y)
-    guard cross.length() > 1.0e-10 * x.length() * y.length() else {
-      return None
-    }
-    let n = cross.unit()
-    let dx = y.cross(n).scale(1 / cross.length())
-    let dy = n.cross(x).scale(1 / cross.length())
-    let u = [0.0]
-    let w = [0.0]
-    let mut prev = 0.0
-    let mut lead = 0.0
-    for k in 1..<=order {
-      let c = g.substitute_path(u, w, k)[k]
-      u.push(-dx.dot(c))
-      w.push(-dy.dot(c))
-      prev = lead
-      lead = n.dot(c)
-    }
-    guard lead.abs() > 1.0e-10 * (x.length() + y.length()) else { return None }
-    let dt = -prev / (order.to_double() * lead)
+    let p = jet.p
+    let g = jet.gap
+    let u = jet.powers[1][0]
+    let w = jet.powers[0][1]
+    let prev = jet.normal[order - 1]
+    let lead = jet.normal[order]
+    guard lead.abs() > 1.0e-10 * jet.size else { return None }
+    // A contact can be an endpoint of a subpatch. Apply the actual
+    // constrained step to the two surface parameters as well.
+    let dh = (-prev / (order.to_double() * lead)).clamp(
+      min=-2 * p.z,
+      max=2 * (1 - p.z),
+    )
     let d = g.0[0][0][0]
-    let delta = v(dt * u[1] - dx.dot(d), dt * w[1] - dy.dot(d), dt)
+    let delta = v(
+      dh * u[1] - jet.dx.dot(d),
+      dh * w[1] - jet.dy.dot(d),
+      dh * 0.5,
+    )
     if delta.length() < 1.0e-13 {
-      guard a.at(p.x, p.y).point.sub(b.at(p.z).point).length() <= 1.0e-14 else {
+      // Each de Casteljau level rounds a convex interpolation. Check
+      // physical position independently of the homogeneous weight scale.
+      let x = a.at(p.x, p.y).point
+      let y = b.at(p.z).point
+      let levels = (a.u.degree + a.v.degree + b.basis.degree).to_double()
+      let roundoff = 2.22e-16 * levels * (x.length() + y.length())
+      guard x.sub(y).length() <= roundoff.clamp(min=1.0e-14, max=1.0e-12) else {
         return None
       }
       let degree = order * (a.u.degree + a.v.degree) + b.basis.degree
       let residual = g.substitute_path(u, w, degree)
       for k in 0..<order {
-        guard residual[k].length() <= 1.0e-12 * (x.length() + y.length()) else {
-          return None
-        }
+        guard residual[k].length() <= 1.0e-12 * jet.size else { return None }
       }
-      return Some({ p, order, gap: g, u, w, residual, })
+      return Some({ p, order, gap: g, u: u.copy(), w: w.copy(), residual, })
     }
     let next = p.add(delta)
     guard [next.x, next.y, next.z].all(t => {
@@ -145,11 +249,15 @@ fn patch_order(
     }) else {
       return None
     }
-    p = v(
+    let next = v(
       next.x.clamp(min=0, max=1),
       next.y.clamp(min=0, max=1),
       next.z.clamp(min=0, max=1),
     )
+    guard patch_jet(a, b, next) is Some(updated) && updated.advance(order) else {
+      return None
+    }
+    jet = updated
   }
   None
 }
@@ -168,7 +276,7 @@ fn PatchOrder::isolated(
 ) -> Bool {
   let p = root.p
   let g = root.gap.0
-  let r = (lo - p.z).abs().max((hi - p.z).abs())
+  let r = 2.0 * (lo - p.z).abs().max((hi - p.z).abs())
   fn radius(c : Array[Double], a : Double, b : Double) {
     let mut m = 0.0
     for x in c.rev() {

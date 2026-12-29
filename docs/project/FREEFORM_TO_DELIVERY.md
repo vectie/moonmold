@@ -1016,7 +1016,7 @@ and the inserted parameter line has changed the tracing problem.
    On an unresolved boundary box, expand the homogeneous difference
    between a surface and an edge in three local parameters. Project
    onto the tangent plane to recover the surface path one coefficient
-   at a time. For candidate order m from 3 through 8, solve for a
+   at a time. For each candidate order m ≥ 3, solve for a
    zero of the normal coefficient of order m − 1. Check position and
    all lower coefficients before using the first nonzero term.
 2. **Separate events.** Substitute the polynomial path back into the
@@ -1058,14 +1058,41 @@ survived every rewrite. Across 2,205,862 sampled skin points the
 largest difference from the ideal normal offset was 0.000531 mm
 rounded up. This measures the approximation separately from exchange.
 
-**Limits and next case.** This handles isolated parameter-line events
-on regular patches. It does not decide a singular surface intersection,
-a shared arc, or arbitrary multiplicity. Test x = 9.5 + (h/2)^m / 2.
-Orders six and eight also preserve both pieces after inserting the
-positive width knot. For m = 10 the unrefined window measures
-23.965434 and 25.229910 mm², but the refined pair is refused. A
-generalization must control coefficient growth as well as establish
-a contact order. Preserve the separate-crossing test when doing so.
+### Derive the contact order from the patches
+
+For x = 9.5 + (h/2)^m / 2, a width knot at V = 0.5 + √9.75/8
+meets the window at order m. The [degree-ten case](../../fixtures/kernel/degree-ten-window.sheet-pair.json)
+used to lose the entire window. Its regions should still measure
+23.965434 mm² and 25.229910 mm² after refinement.
+
+1. **Determine the search range.** A straight edge against a
+   biquartic can have order 16. For example the Y equation can
+   force 2v − 1 = (2u − 1)⁴ / 2 while the height is (2v − 1)⁴.
+   On a regular patch of bidegree (p, q), two generic plane
+   sections have bidegree (p, q) and meet in at most 2pq isolated
+   points. Substituting a degree-r edge into the implicit surface
+   gives a search bound of 2pqr for isolated intersections. This
+   bound cannot classify a shared component. Extend the series
+   by one coefficient per candidate, reusing the products at the
+   same seed. Recompute the full residual for isolation.
+2. **Keep the parameter contract.** Balance rational endpoint
+   weights by a positive fractional linear substitution. Compute
+   the edge expansion in twice the parameter increment to account
+   for the factors of two in repeated differences. Convert stations
+   back before joining. Clamp the edge step before computing both
+   UV corrections. Check position in mm separately from homogeneous
+   residuals. A gap of 2⁻³⁰ mm above the plane must give no events.
+   Moving the same profile below it must give two simple crossings.
+3. **Try another direction.** When a regular chart proves too steep
+   to fit, discard its provisional arcs and corners together. Try
+   another independent parameter or split the patch. Preserve a
+   stationary handle only in the coordinates that limited the
+   opposite tangent. Recheck both full lifts before accepting.
+4. **Rebuild.** Check both region keys after multiplying row i's
+   weights by 2ⁱ and by 2⁻ⁱ. Moving B by (0.16, 0.12, 0) mm should
+   give areas 17.611149 and 18.003682 mm². Independently integrate
+   the arc width and cutter area, including both exterior pieces.
+   Follow the saved selection through undo, redo and STEP exchange.
 
 ## Execution order
 

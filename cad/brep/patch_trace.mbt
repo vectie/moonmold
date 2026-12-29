@@ -192,38 +192,45 @@ fn patch_span(
   // The whole-span lift test below still decides acceptance.
   fn handle(a : PatchStation, b : PatchStation, step : Double) {
     let mut scale = 1.0
+    let mut stationary = 0
     for
-      (p, d, q, e) in [
+      i, (p, d, q, e) in [
         (a.p.x, a.slope.x, b.p.x, b.slope.x),
         (a.p.y, a.slope.y, b.p.y, b.slope.y),
         (a.p.z, a.slope.z, b.p.z, b.slope.z),
       ] {
       if e.abs() < 1.0e-12 && (p + step * d - q) * (p - q) < 0 {
         scale = scale.min(0.99 * (q - p) / (step * d))
+        stationary = stationary.lor(1 << i)
       }
     }
-    step * scale
+    (step * scale, stationary)
   }
-  let l = handle(left, right, third)
-  let r = handle(right, left, -third)
-  fn pole(a : PatchStation, step : Double, limited : Bool) {
+  let (l, at_right) = handle(left, right, third)
+  let (r, at_left) = handle(right, left, -third)
+  // Preserve the zero slope on exactly the coordinates responsible
+  // for limiting the opposite handle, even at a periodic seam.
+  fn pole(a : PatchStation, step : Double, stationary : Int32) {
     let p = a.p.add(a.slope.scale(step))
-    guard limited else { return p }
-    fn snap(x : Double, y : Double) {
-      if (x - y).abs() < 1.0e-15 {
-        x
+    v(
+      if stationary.land(1) != 0 {
+        a.p.x
       } else {
-        y
-      }
-    }
-    v(snap(a.p.x, p.x), snap(a.p.y, p.y), snap(a.p.z, p.z))
+        p.x
+      },
+      if stationary.land(2) != 0 {
+        a.p.y
+      } else {
+        p.y
+      },
+      if stationary.land(4) != 0 {
+        a.p.z
+      } else {
+        p.z
+      },
+    )
   }
-  let ps = [
-    left.p,
-    pole(left, l, r != -third),
-    pole(right, r, l != third),
-    right.p,
-  ]
+  let ps = [left.p, pole(left, l, at_left), pole(right, r, at_right), right.p]
   let x = ps.map(p => @nurbs.Pole::{ point: v(p.x, p.y, 0), weight: 1, })
   let stations = if l == third && r == -third {
     Array::makei(4, i => left.s + third * i.to_double())
@@ -329,6 +336,10 @@ fn patch_chains(
     exchange : Bool,
     transpose : Bool,
   ) -> Unit raise {
+    // A regular graph may still be too steep to fit. Only publish
+    // its arcs and corner contacts after the whole chart succeeds.
+    let staged = []
+    let points = []
     let b = if transpose { b.exchanged() } else { b }
     fn uv(p : Vec) {
       if transpose {
@@ -343,14 +354,14 @@ fn patch_chains(
         let y = uv(
           v(b.u0 + (b.u1 - b.u0) * j.s, b.v0 + (b.v1 - b.v0) * j.p.z, 0),
         )
-        corners.push(if exchange { (y, x) } else { (x, y) })
+        points.push(if exchange { (y, x) } else { (x, y) })
       }) {
       let arc = []
       patch_span(a, b, left, right, arc, 0)
       if !exchange && !transpose {
-        arcs.push(arc)
+        staged.push(arc)
       } else {
-        arcs.push(
+        staged.push(
           arc.map(part => {
             let mapped = part.blade.map(p => { ..p, point: uv(p.point), })
             if exchange {
@@ -362,6 +373,8 @@ fn patch_chains(
         )
       }
     }
+    arcs.append(staged)
+    corners.append(points)
   }
   fn pair(a : WallCell, b : WallCell, depth : Int32) -> Unit raise {
     if !a.bounds.overlaps(b.bounds) ||
@@ -371,19 +384,38 @@ fn patch_chains(
       ]) {
       return
     }
-    if independent_cones(a.along, a.across, b.across) {
-      return trace(a, b, false, false)
+    fn attempt(
+      x : WallCell,
+      y : WallCell,
+      swap : Bool,
+      transpose : Bool,
+    ) -> Bool raise {
+      if !independent_cones(
+          x.along,
+          x.across,
+          if transpose {
+            y.along
+          } else {
+            y.across
+          },
+        ) {
+        return false
+      }
+      trace(x, y, swap, transpose) catch {
+        e => if adaptive { return false } else { raise e }
+      }
+      true
     }
-    if adaptive {
-      if independent_cones(a.along, a.across, b.along) {
-        return trace(a, b, false, true)
-      }
-      if independent_cones(b.along, b.across, a.across) {
-        return trace(b, a, true, false)
-      }
-      if independent_cones(b.along, b.across, a.along) {
-        return trace(b, a, true, true)
-      }
+    if attempt(a, b, false, false) ||
+      (
+        adaptive &&
+        (
+          attempt(a, b, false, true) ||
+          attempt(b, a, true, false) ||
+          attempt(b, a, true, true)
+        )
+      ) {
+      return
     }
     guard depth < 20 else { fail("Non-transverse winding cell") }
     if adaptive {

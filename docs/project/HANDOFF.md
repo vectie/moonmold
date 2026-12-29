@@ -2,6 +2,15 @@
 
 ## Native runtime
 
+- [Contact order](FREEFORM_TO_DELIVERY.md#derive-the-contact-order-from-the-patches)
+  can exceed every individual spline degree. Restrict the proposed
+  edge step before applying it in the surface parameters. Otherwise
+  the edge stays at its endpoint while the surface drifts on every
+  iteration. A cone test guarantees a graph but says little about
+  its speed. Stage all arcs and isolated corners before retrying a
+  steep graph in another direction. Use the original edge parameter
+  for matching and positive weight balancing only for root isolation.
+
 - [Fourth-order window](FREEFORM_TO_DELIVERY.md#keep-a-window-at-fourth-order-contact).
   Test the serialized net as well as inserting the knot in memory.
   Rounding a pole differently exposed a microscopic reversal at the

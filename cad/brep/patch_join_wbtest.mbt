@@ -175,3 +175,42 @@ test "a width knot at fourth order contact preserves both window selections" {
     }
   }
 }
+
+///|
+test "tenth order window keeps both keys under speed changes and a radial move" {
+  let (tube, _) = wrapped_cut(0)
+  let r = 9.75.sqrt()
+  let mut keys = None
+  for (speed, shift) in [(1.0, 0.0), (2.0, 0.0), (0.5, 0.0), (1.0, 0.2)] {
+    let net = @nurbs.surface(
+      @nurbs.bezier(10),
+      @nurbs.basis(1, [0, 0, 0.5 + r / 8, 1, 1]),
+      Array::makei(11, i => {
+        let x = if i % 2 == 0 { 521.5 } else { -502.5 }
+        [-4.0, r, 4].map(y => {
+          point: v(0.8 * x - 0.6 * y, 0.6 * x + 0.8 * y, 8 * i.to_double() / 10),
+          weight: @math.pow(speed, i.to_double()),
+        })
+      }),
+    )
+    let tool = if shift == 0 {
+      Sheet::Net(net)
+    } else {
+      Shift(Net(net), v(0.16, 0.12, 0))
+    }
+    let d = tube.divide(tool)
+    check_patch_edges(d, 2)
+    let pair = (d.first.map(p => p.key), d.second.map(p => p.key))
+    if keys is Some(old) {
+      assert_true(pair == old)
+    }
+    keys = Some(pair)
+    let (a, b) = if shift == 0 {
+      (23.965434, 25.229910)
+    } else {
+      (17.611149, 18.003682)
+    }
+    assert_true((d.first[0].area_mm2 - a).abs() < 2.0e-6)
+    assert_true((d.second[0].area_mm2 - b).abs() < 2.0e-6)
+  }
+}

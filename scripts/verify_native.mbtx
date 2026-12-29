@@ -24,18 +24,21 @@ fn transverse_areas(name : String) -> (Array[Double], Array[Double]) {
     sum * h / 3
   }
   let sleeve = 160.0 * @math.PI
-  if name == "quartic-window" {
-    // x = 9.5 + h^4/32, h = z-4. The window ends at |h|=2.
+  if name == "quartic-window" || name == "degree-ten-window" {
+    // x = 9.5 + (h/2)^m / 2, h = z-4. The window ends at |h|=2.
+    let m = if name == "quartic-window" { 4.0 } else { 10.0 }
+    fn radial(s : Double) { 9.5 + 0.5 * @math.pow(s, m) }
+    fn derivative(s : Double) { m * @math.pow(s, m - 1) / 4 }
     let window = quarter((s, c) => {
-      80.0 * @math.acos((9.5 + 0.5 * s * s * s * s) / 10) * c
+      80.0 * @math.acos(radial(s) / 10) * c
     })
     let patch = quarter((s, c) => {
-      let x = 9.5 + 0.5 * s * s * s * s
-      let slope = s * s * s
+      let x = radial(s)
+      let slope = derivative(s)
       8.0 * (100.0 - x * x).max(0).sqrt() * (1.0 + slope * slope).sqrt() * c
     })
     let tool = quarter((s, c) => {
-      let slope = 8.0 * s * s * s
+      let slope = derivative(2 * s)
       64.0 * (1.0 + slope * slope).sqrt() * c
     })
     return ([window, sleeve - window], [patch, tool - patch])
@@ -1277,7 +1280,9 @@ async fn main {
     println(name + " winding sections and cutter area passed")
   }
 
-  for name in ["window", "window-knots", "quartic-window", "return", "pipe"] {
+  for name in [
+    "window", "window-knots", "quartic-window", "degree-ten-window", "return", "pipe",
+  ] {
     let src = "fixtures/kernel/" + name + ".sheet-pair.json"
     let report = dir + "/" + name + ".json"
     run("moonmold-native-cad", ["sheet-divide", src, report])

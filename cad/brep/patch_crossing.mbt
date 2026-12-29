@@ -70,6 +70,22 @@ fn patch_crossings(
 ) -> Unit raise {
   let hits : Array[Vec] = []
   let flat : Array[PatchOrder] = []
+  let mut balanced = None
+  let mut speed = 1.0
+  fn balanced_station(t : Double) {
+    if speed == 1 {
+      t
+    } else {
+      t / (t + speed * (1 - t))
+    }
+  }
+  fn source(p : Vec) {
+    if speed == 1 {
+      p
+    } else {
+      v(p.x, p.y, speed * p.z / (1 - p.z + speed * p.z))
+    }
+  }
   fn record(p : Vec) -> Unit raise {
     if !hits.any(other => other.sub(p).length() < 1.0e-12) {
       hits.push(p)
@@ -88,11 +104,34 @@ fn patch_crossings(
     if hulls_apart(cell.points(), pts, [n, n.scale(-1)]) {
       return
     }
+    // The broad phase keeps pairs within modelling tolerance. In
+    // the narrow phase, separate near misses using a local origin
+    // and the tighter tolerance used for contact positions.
+    if depth >= 21 && n.length() > EPS {
+      let axis = n.unit()
+      let origin = pts[0]
+      fn range(points : Array[Vec]) {
+        let mut min = points[0].sub(origin).dot(axis)
+        let mut max = min
+        for p in points {
+          let h = p.sub(origin).dot(axis)
+          min = min.min(h)
+          max = max.max(h)
+        }
+        (min, max)
+      }
+      let (a, b) = range(cell.points())
+      let (c, d) = range(pts)
+      if a > d + 1.0e-12 || c > b + 1.0e-12 {
+        return
+      }
+    }
     fn covers(root : PatchOrder) -> Bool raise {
-      guard root.isolated(cell, lo, hi) && touch is Some(accept) else {
+      guard root.isolated(cell, balanced_station(lo), balanced_station(hi)) &&
+        touch is Some(accept) else {
         return false
       }
-      let p = root.p
+      let p = source(root.p)
       if p.x >= cell.u0 - 1.0e-13 &&
         p.x <= cell.u1 + 1.0e-13 &&
         p.y >= cell.v0 - 1.0e-13 &&
@@ -144,17 +183,39 @@ fn patch_crossings(
       }
     }
     if touch is Some(_) && (depth == 21 || depth == 30) {
+      // A positive fractional linear change of speed preserves
+      // multiplicity and side. Balance the two endpoint weights
+      // before forming high powers. All public stations and the
+      // ordinary crossing paths keep the original edge parameter.
+      let path = if balanced is Some(path) {
+        path
+      } else {
+        let (path, scale) = balanced_edge(edge)
+        balanced = Some(path)
+        speed = scale
+        path
+      }
       let seed = v(
         (cell.u0 + cell.u1) / 2,
         (cell.v0 + cell.v1) / 2,
-        (lo + hi) / 2,
+        (balanced_station(lo) + balanced_station(hi)) / 2,
       )
-      for order in [4, 3, 6, 5, 8, 7] {
-        if patch_order(surface, edge, seed, order) is Some(root) &&
-          !flat.any(r => r.p.sub(root.p).length() < 1.0e-12) {
-          flat.push(root)
-          if covers(root) {
-            return
+      // Two plane sections of a (p,q) tensor patch have at most
+      // 2pq isolated intersections. The image degree is at most
+      // 2pq, so substitution of a degree-r edge gives at most
+      // 2pqr isolated roots counted with multiplicity.
+      if patch_jet(surface, path, seed) is Some(jet) {
+        let bound = 2 * surface.u.degree * surface.v.degree * edge.basis.degree
+        for order in 3..<=bound {
+          if !jet.advance(order) {
+            break
+          }
+          if patch_order(surface, path, jet, order) is Some(root) &&
+            !flat.any(r => r.p.sub(root.p).length() < 1.0e-12) {
+            flat.push(root)
+            if covers(root) {
+              return
+            }
           }
         }
       }

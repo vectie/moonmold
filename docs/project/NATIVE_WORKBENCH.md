@@ -916,6 +916,11 @@ On a closed surface the left and right edges are the same meridian.
    editor on B, the middle column lies on the knot that touches the
    opening. Select A1, repeat the 0.16 and 0.12 mm move and undo.
    The same region should return with its original area.
+   Open [degree-ten-window.sheet-pair.json](../../fixtures/kernel/degree-ten-window.sheet-pair.json)
+   and select A1. The 11 × 3 net on B gives a flatter opening.
+   A1 measures 23.965 mm² and B1 measures 25.230 mm². Repeat
+   the same move. The two small pieces now measure 17.611 and
+   18.004 mm². Undo before thickening the original patch.
 2. Open [return.sheet-pair.json](../../fixtures/kernel/return.sheet-pair.json).
    The tool ends partway across the window. Its remaining arc
    returns to the same edge of B and bounds a 7.254 mm² region B2.

@@ -146,7 +146,10 @@ when replacing the net. These contacts with parameter lines leave
 the two sheets transverse. The [quartic window](../fixtures/kernel/quartic-window.sheet-pair.json)
 uses a degree-four radial profile. A width knot meets the loop where
 its first three transverse derivatives vanish. The two retained patches
-measure 22.191 and 22.793 mm². In the [cross pipe](../fixtures/kernel/pipe.sheet-pair.json)
+measure 22.191 and 22.793 mm². The [degree-ten window](../fixtures/kernel/degree-ten-window.sheet-pair.json)
+keeps the same width knot. The first nine derivatives across that
+line vanish at the turn. Its two interior areas are 23.965 and
+25.230 mm². In the [cross pipe](../fixtures/kernel/pipe.sheet-pair.json)
 both inputs are `Turn` recipes. Both UV traces may extend beyond
 one period. Their turns need not agree. Preserve both first coordinates
 when saving the division. Reduce each periodic coordinate separately

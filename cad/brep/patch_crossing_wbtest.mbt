@@ -68,7 +68,7 @@ test "separate odd and even contacts after a rational change of parameter on a s
     @nurbs.bezier(1),
     [0.0, 1].map(x => [0.0, 1].map(y => { point: v(x, y, x * y), weight: 1, })),
   )
-  for m in 3..<=8 {
+  for m in 3..<=14 {
     // Before the change, y=0.2+0.6x, z=xy+(2x-1)^m.
     // The geometric contact at x=1/2 moves to t=1/3.
     let c = @nurbs.curve(
@@ -101,7 +101,7 @@ test "odd contact passes through an interface and even contact only splits the i
     @nurbs.bezier(1),
     [0.0, 1].map(x => [0.0, 1].map(y => { point: v(x, y, 0), weight: 1, })),
   )
-  for m in 3..<=8 {
+  for m in 3..<=14 {
     for sign in [1.0, -1] {
       let wall = @nurbs.surface(
         @nurbs.bezier(m),
@@ -159,4 +159,74 @@ test "isolating a flat contact cannot hide a separate simple crossing" {
   )
   hits.sort()
   assert_true(hits == [1, 4])
+}
+
+///|
+test "contact order belongs to the coupled equations even on a straight edge" {
+  // On the X axis, u=t, 2v-1=(2t-1)^p / 2 and z=(2v-1)^q.
+  // Neither input has degree p*q. Both parities occur.
+  let line = @nurbs.curve(
+    @nurbs.bezier(1),
+    [0.0, 1].map(t => { point: v(t, 0, 0), weight: 1, }),
+  )
+  for (p, q) in [(3, 3), (3, 4), (4, 4)] {
+    let s = @nurbs.surface(
+      @nurbs.bezier(p),
+      @nurbs.bezier(q),
+      Array::makei(p + 1, i => {
+        let y = if (p - i) % 2 == 0 { 0.75 } else { 0.25 }
+        Array::makei(q + 1, j => {
+          let z = if (q - j) % 2 == 0 { 1.0 } else { -1.0 }
+          {
+            point: v(
+              i.to_double() / p.to_double(),
+              j.to_double() / q.to_double() - y,
+              z,
+            ),
+            weight: 1,
+          }
+        })
+      }),
+    )
+    let hits = []
+    patch_crossings(s, line, _ => fail("false simple root"), touch=(
+      point,
+      contact,
+    ) => {
+      guard contact is Some(root) else { fail("false double root") }
+      assert_true(point.sub(v(0.5, 0.5, 0.5)).length() < 1.0e-11)
+      hits.push(root.order)
+    })
+    assert_true(hits == [p * q])
+  }
+}
+
+///|
+test "a near miss and a pair of crossings do not become a tenth order contact" {
+  let s = @nurbs.surface(
+    @nurbs.bezier(1),
+    @nurbs.bezier(1),
+    [0.0, 1].map(x => [0.0, 1].map(y => { point: v(x, y, 0), weight: 1, })),
+  )
+  // z=(2t-1)^10 +/- (1/8)^10.
+  for delta in [1.0 / 1073741824, -1.0 / 1073741824] {
+    let c = @nurbs.curve(
+      @nurbs.bezier(10),
+      Array::makei(11, i => {
+        let z = if i % 2 == 0 { 1.0 } else { -1.0 }
+        { point: v(i.to_double() / 10, 0.36, z + delta), weight: 1, }
+      }),
+    )
+    let hits = []
+    patch_crossings(s, c, p => hits.push(p.z), touch=(_, _) => {
+      fail("false high-order contact")
+    })
+    hits.sort()
+    if delta > 0 {
+      assert_eq(hits.length(), 0)
+    } else {
+      guard hits is [a, b] else { fail("missing crossing") }
+      assert_true((a - 0.4375).abs().max((b - 0.5625).abs()) < 1.0e-8)
+    }
+  }
 }
