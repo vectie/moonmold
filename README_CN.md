@@ -68,6 +68,7 @@ moon run --target native cmd/workbench
     打开[弯边曲面对](fixtures/kernel/bowed-arc.sheet-pair.json)，[缩短裁剪范围](docs/project/FREEFORM_TO_DELIVERY.md#compare-curved-projected-rims)，检查为什么只有屋面被分成三个区域，鞍面只留下印痕。
     换成[边界不同的两张曲面](fixtures/kernel/partial-arc.sheet-pair.json)，保留屋面右端和鞍面左端。[用同一个平面剖切两块薄片](docs/project/FREEFORM_TO_DELIVERY.md#cut-different-natural-footprints)，再转动剖切面，观察屋面截面如何分成两块。
     打开[两张都回弯的曲面](fixtures/kernel/turning-oval.sheet-pair.json)，每张曲面分成三个区域。保留闭环内的区域，将 A 面加厚 0.25 毫米。重新导入 STEP 后，[核对第 2 页的 A–A 剖面](docs/project/FREEFORM_TO_DELIVERY.md#follow-both-turning-surfaces)。
+    打开[相切的两片曲壁](fixtures/kernel/turning-touch.sheet-pair.json)，将 B 沿 X 移动 −0.001 毫米，[观察相切点如何变成闭环](docs/project/FREEFORM_TO_DELIVERY.md#distinguish-an-isolated-touch-from-a-cut)。撤销可恢复两张完整曲面。在[同时相切和相交的样例](fixtures/kernel/turning-mixed.sheet-pair.json)中，只有贯通交线会分割曲面。
 15. 打开[双孔曲顶](fixtures/kernel/port.drawings.json)，第 2 页主视图的顶部轮廓在直径 2 毫米的孔处断开。后方的小孔截断了第 1 页的斜向轮廓。可按[核对方法](docs/project/FREEFORM_TO_DELIVERY.md#clip-a-fold-at-an-opening)检查两个孔缘的交点。
 16. 打开[双孔曲顶剖面](fixtures/kernel/section.drawings.json)，在第 2 页把共用平面的偏移从 2.5 改到 3 毫米。小孔向外缘敞开，剖面面积从 58.266 降为 43.644 平方毫米。新图纸默认从实体边界计算剖面，自动模式会列出需要采样的零件。
 

@@ -96,6 +96,8 @@ fn injective_projection(a : @nurbs.Surface, axis : Vec) -> Bool raise {
 /// also be restricted to its own projected boundary. The other may fold.
 /// For two open sheets a transverse cut can also change the local
 /// tracing coordinate across patch pairs, including inside a closed loop.
+/// An isolated interior contact can accompany the cut when relative
+/// normal curvature has one strict sign on the local tangent plane.
 /// Independent XY grids are restricted to their common rectangle.
 /// A resolved saddle gives four branches ending at the same point.
 /// Singular lines, coincident cells and uncertain contacts raise.
@@ -153,9 +155,10 @@ pub fn sheet_intersection(
     guard periodic_axis(left) == 0 && periodic_axis(right) == 0 else {
       fail("Periodic sheets need a shared regular projection")
     }
+    let touches = []
     return {
-      curves: joint_sections(left, right).map(s => s.edge),
-      touches: [],
+      curves: joint_sections(left, right, touches~).map(s => s.edge),
+      touches,
       boundary_points: [],
     }
   }

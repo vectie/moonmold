@@ -265,17 +265,48 @@ fn joint_sections(
   b : @nurbs.Surface,
   first~ : Array[SheetLoop] = [],
   second~ : Array[SheetLoop] = [],
+  touches~ : Array[SheetTouch] = [],
 ) -> Array[SheetSeam] raise {
   let left = TraceDomain::{ axis: 0, support: a, loops: first, }
   let right = TraceDomain::{ axis: 0, support: b, loops: second, }
+  let contacts = []
   let chains = patch_chains(
     a,
     b,
     adaptive=true,
     periodic=false,
     wrap_sleeve=false,
+    contacts~,
   )
-  left.section_paths(right, chains, adaptive=true, swap=false, reverse=false)
+  let seams = left.section_paths(
+    right,
+    chains,
+    adaptive=true,
+    swap=false,
+    reverse=false,
+  )
+  let points : Array[SheetTouch] = []
+  for t in contacts {
+    if !left.active_touch(t.left) || !right.active_touch(t.right) {
+      continue
+    }
+    // Return a point on both source surfaces. Subdivision and the
+    // local stationary equations use independently rounded nets.
+    let p = a.at(t.left.x, t.left.y).point
+    let q = b.at(t.right.x, t.right.y).point
+    guard p.sub(q).length() < 1.0e-10 && p.sub(t.hit.point).length() < 1.0e-10 else {
+      fail("Contact misses the original patch pair")
+    }
+    if points.search_by(p => near(p.point, t.hit.point)) is Some(i) {
+      guard points[i].normal.dot(t.hit.normal) > 1 - 1.0e-9 else {
+        fail("Inconsistent contact normals")
+      }
+    } else {
+      points.push(t.hit)
+    }
+  }
+  touches.append(points)
+  seams
 }
 
 ///|

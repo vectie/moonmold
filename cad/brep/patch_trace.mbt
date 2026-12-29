@@ -375,6 +375,7 @@ fn patch_chains(
   adaptive~ : Bool,
   periodic~ : Bool,
   wrap_sleeve~ : Bool = true,
+  contacts~ : Array[PairedTouch] = [],
 ) -> Array[Array[RulingSpan]] raise {
   let arcs : Array[Array[RulingSpan]] = []
   let corners = []
@@ -489,6 +490,10 @@ fn patch_chains(
           attempt(b, a, true, true)
         )
       ) {
+      return
+    }
+    if !wrap_sleeve && stationary_pair(a, b) is Some(t) {
+      contacts.push(t)
       return
     }
     guard depth < limit else { fail("Non-transverse patch cell") }

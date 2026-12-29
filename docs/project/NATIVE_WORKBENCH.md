@@ -1632,8 +1632,20 @@ The form names the object `sheet-a` and the verifier uses `sheet-a-1`.
 moon run --target native scripts/verify_turning_pair.mbtx "$run/package/bin" "$run/turning" --delivery
 ```
 
-Omit `--delivery` to run the eleven intersections and both panel
-replays alone. With it, compare page 2 of `oval-paper/review.pdf`
+Open the [touching walls](../../fixtures/kernel/turning-touch.sheet-pair.json).
+Keep both whole pieces, then move B by −0.001 mm along X. The marker
+becomes a lens, and both old selections need review. Undo should
+restore the contact and both original downloads. Moving B outwards
+by 0.001 mm from contact leaves no intersection. The rejected edit
+must leave the current document intact. For the
+[mixed pair](../../fixtures/kernel/turning-mixed.sheet-pair.json),
+repeat the source edits above using `point-0`, `point-1` and `point-2`.
+Start from the region touching the u = 0 side on each sheet.
+
+Omit `--delivery` for just the fifteen pair checks and thirty panel
+replays. With it, compare the [barrel section](FREEFORM_TO_DELIVERY.md#distinguish-an-isolated-touch-from-a-cut)
+on page 2 of `wall/a-paper/review.pdf` and `wall/read-paper/review.pdf`.
+Also compare page 2 of `oval-paper/review.pdf`
 and `read-paper/review.pdf`. For a second writer, re-export
 `step/model.step`, import that STEP, replace only the scene in
 `oval-paper.drawings.json` and check the

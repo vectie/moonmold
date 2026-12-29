@@ -2,6 +2,29 @@
 
 ## Native runtime
 
+- The [mixed contact](../../fixtures/kernel/turning-mixed.sheet-pair.json)
+  is a regression case for assembly visibility. Thicken the selected
+  panels by +0.08 and −0.08 mm respectively at tolerance 0.001 mm.
+  Export both in one scene. With a v6 plan at y = 3.92 mm and both
+  methods set to boundary, the assembly view stops at `Unresolved
+  spline trim contact`. Review `visibility`, `Curve::view_hits` and
+  `Curve::spline_hits`. A curve meeting the other body's underlying
+  surface may follow a shared edge for a whole interval. Verify the
+  failing pair before deciding if that is the cause. Keep the failed
+  plan separate from the single-wall drawing evidence.
+
+- On [nested turning walls](FREEFORM_TO_DELIVERY.md#distinguish-an-isolated-touch-from-a-cut),
+  a small Newton update in local parameters can still leave a
+  resolvable gap. Requiring a small update alone and then rejecting
+  the candidate for its residual caused subdivision to run out of
+  depth on the neighbouring patch. Continue until the spatial gap
+  also converges. Changing the sweep clearance margin did not fix it.
+- Two open 270° walls at centre spacing 8.6 mm touch at an internal
+  angular knot on both sheets. All four adjacent cell pairs can
+  report the same point. Check both UV trims and the direction of
+  the relative curvature before merging. A common normal by itself
+  does not distinguish a tangent line, a saddle or a narrow lens.
+
 - For [two turning supports](FREEFORM_TO_DELIVERY.md#follow-both-turning-surfaces),
   subdividing both grids at identical fractions repeatedly put a
   transverse branch on artificial corners. Stagger the second grid.

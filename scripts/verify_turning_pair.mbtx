@@ -20,7 +20,7 @@ struct Design {
 }
 
 ///|
-fn Design::net(d : Design, tool : Bool) -> Json {
+fn Design::net(d : Design, tool : Bool, point~ : Bool = false) -> Json {
   let basis : Json = { "degree": 2, "knots": [0, 0, 0, 1, 1, 1] }
   let net = [1.0, -1.0, 1.0].mapi((i, h) => {
     let u = i.to_double() / 2
@@ -36,7 +36,7 @@ fn Design::net(d : Design, tool : Bool) -> Json {
           x * x -
           (if i == 1 { 0.25 } else { 0 }) +
           ratio * ratio * (y * y - (if j == 1 { 0.25 } else { 0 })) -
-          d.rx * d.rx
+          (if point { 0 } else { d.rx * d.rx })
         )
       } else {
         2.0 * (u - d.cx - d.cy * t)
@@ -157,14 +157,97 @@ fn Design::gap(d : Design, u : Double, t : Double) -> Double {
 }
 
 ///|
-fn Design::area(d : Design, tool : Bool, n : Int32) -> Double {
+// When the ellipse shrinks to a point, keep the panel from u=0
+// to the cut on the opposite arm. There u=1-s and
+// (s-cx)^2 + (rx/ry)^2 (t-cy)^2 = 2 - 4s.
+fn Design::limit(d : Design, t : Double, tool : Bool) -> Double {
+  let y = (t - d.cy) * d.rx / d.ry
+  let h = 2.0 - d.cx
+  let s = (h * h + 2 - d.cx * d.cx - y * y).sqrt() - h
+  if tool {
+    s
+  } else {
+    1.0 - s
+  }
+}
+
+///|
+fn whole_wall(n : Int32) -> Double {
+  integrate(n, t => {
+    let r = 4.0 + 1.2 * t * (1 - t)
+    let dr = 1.2 * (1 - 2 * t)
+    1.5 * @math.PI * r * (64.0 + dr * dr).sqrt()
+  })
+}
+
+///|
+fn check_contact(report : Json, d : Design?) -> Unit raise {
+  guard report
+    is {
+      "division": {
+        "touches": [
+          {
+            "point": {
+              "x": Number(x, ..),
+              "y": Number(y, ..),
+              "z": Number(z, ..),
+              ..
+            },
+            "normal": {
+              "x": Number(nx, ..),
+              "y": Number(ny, ..),
+              "z": Number(nz, ..),
+              ..
+            },
+            ..
+          },
+        ],
+        ..
+      },
+      ..
+    } else {
+    fail("Expected exactly one isolated contact")
+  }
+  let (px, py, pz, a, b, c) = if d is Some(f) {
+    let k = 2.0 * f.cx - 1
+    let px = 10.0 * k * k
+    let dx = 40.0 * k
+    (
+      px,
+      8.0 * f.cy,
+      3.0 + 4 * f.cx + 0.08 * px * f.cy,
+      -8.0 * (4 + 0.08 * f.cy * dx),
+      -0.08 * px * dx,
+      8.0 * dx,
+    )
+  } else {
+    (4.3, 0.0, 4.0, -1.0, 0.0, 0.0)
+  }
+  let norm = (a * a + b * b + c * c).sqrt()
+  assert_true((x - px).abs().max((y - py).abs()).max((z - pz).abs()) < 1.0e-8)
+  assert_true(
+    (nx - a / norm).abs().max((ny - b / norm).abs()).max((nz - c / norm).abs()) <
+    1.0e-8,
+  )
+}
+
+///|
+fn Design::area(
+  d : Design,
+  tool : Bool,
+  n : Int32,
+  point~ : Bool = false,
+) -> Double {
   integrate(n, v => {
     let theta = 2.0 * @math.PI * v
     let lower = d.cx + d.cy * v
     let s = (4.0 + 2.0 * lower) / 10
     let width = (if tool { s } else { 1.0 - s }) - lower
     integrate(n, r => {
-      let (u, t, jac) = if d.rx > 0 {
+      let (u, t, jac) = if point {
+        let end = d.limit(v, tool)
+        (end * r, v, end)
+      } else if d.rx > 0 {
         (
           d.cx + d.rx * r * @math.cos(theta),
           d.cy + d.ry * r * @math.sin(theta),
@@ -233,6 +316,7 @@ fn check_stations(
   edges : Array[Json],
   design : Design?,
   shift : Double,
+  point~ : Bool,
 ) -> Unit raise {
   for e in edges {
     guard e
@@ -265,9 +349,13 @@ fn check_stations(
         let u = (z - 3.0 - 0.08 * x * t) / 4
         let h = 2.0 * u - 1
         assert_true((x - 10.0 * h * h).abs() < 1.0e-7)
-        let same = d.gap(u, t)
-        let other = 4.0 * (1.0 - 2.0 * u) + d.gap(1.0 - u, t)
-        assert_true(same.abs().min(other.abs()) < 1.0e-7)
+        if point {
+          assert_true((u - d.limit(t, false)).abs() < 1.0e-7)
+        } else {
+          let same = d.gap(u, t)
+          let other = 4.0 * (1.0 - 2.0 * u) + d.gap(1.0 - u, t)
+          assert_true(same.abs().min(other.abs()) < 1.0e-7)
+        }
       } else {
         let t = z / 8
         assert_true((x - shift / 2).abs() < 1.0e-7)
@@ -308,8 +396,29 @@ fn scene(recipe : Json) -> Json {
 }
 
 ///|
-async fn delivery(bin : String, dir : String, recipe : Json) -> Unit {
-  let source = dir + "/oval.scene.json"
+// At a normal distance w the barrel radius becomes R+w/L,
+// L = sqrt(1 + (dR/dz)^2). Its meridian has speed L-w R''/L².
+// Integrate the product analytically in w and numerically in z.
+fn wall_volume(n : Int32) -> Double {
+  integrate(n, t => {
+    let r = 4.0 + 1.2 * t * (1 - t)
+    let slope = 0.15 - 0.3 * t
+    let l = (1.0 + slope * slope).sqrt()
+    let m = 0.0375 / (l * l)
+    let h = 0.25
+    12.0 * @math.PI * h * (r * l + (1.0 + r * m) * h / 2 + m * h * h / (3 * l))
+  })
+}
+
+///|
+async fn delivery(
+  bin : String,
+  dir : String,
+  recipe : Json,
+  wall~ : Bool = false,
+) -> Unit {
+  let label = if wall { "a" } else { "oval" }
+  let source = dir + "/" + label + ".scene.json"
   let step = dir + "/step"
   let restored = dir + "/read"
   @fs.write_string_to_file(source, scene(recipe).stringify())
@@ -336,10 +445,22 @@ async fn delivery(bin : String, dir : String, recipe : Json) -> Unit {
   async fn section(path : String, name : String) -> Double {
     let plan : Json = {
       "schema": "vectie.moonmold.drawing-plan.v6",
-      "number": "MM-DOUBLE-TURN",
+      "number": if wall {
+        "MM-POINT"
+      } else {
+        "MM-DOUBLE-TURN"
+      },
       "revision": "A",
-      "section_normal": { "x": 0, "y": 1, "z": 0 },
-      "section_offset_mm": 3.92,
+      "section_normal": if wall {
+        { "x": 0, "y": 0, "z": 1 }
+      } else {
+        { "x": 0, "y": 1, "z": 0 }
+      },
+      "section_offset_mm": if wall {
+        4.0
+      } else {
+        3.92
+      },
       "visibility": "boundary",
       "section_method": "boundary",
       "scene": @json.parse(@fs.read_file_to_string(path)),
@@ -367,13 +488,25 @@ async fn delivery(bin : String, dir : String, recipe : Json) -> Unit {
     }
     a
   }
-  let a = section(source, "oval")
+  let a = section(source, label)
   let b = section(restored + "/model.scene.json", "read")
   println(
     "Volume (mm³), section (mm²) before and after STEP " +
     Json::Json([original, imported, a, b]).stringify(),
   )
   assert_true((a - b).abs() < 1.0e-8)
+  if wall {
+    let volume = wall_volume(768)
+    let area = 0.75 * @math.PI * (4.55 * 4.55 - 4.3 * 4.3)
+    println(
+      "Ideal barrel volume and section " +
+      Json::Json([volume, area]).stringify(),
+    )
+    assert_true((volume - wall_volume(384)).abs() < 1.0e-9)
+    // The shipped solid fits the offset at 0.001 mm. Check the
+    // modelling error separately from the STEP transfer above.
+    assert_true((volume - original).abs() < 0.01 && (area - a).abs() < 0.001)
+  }
 }
 
 ///|
@@ -395,6 +528,7 @@ async fn main {
     fixture : String,
     design : Design?,
     shift : Double,
+    point : Bool,
   ) {
     let base = out + "/" + name
     let src = base + ".sheet-pair.json"
@@ -426,11 +560,26 @@ async fn main {
       } else {
       fail("Unresolved cut " + name)
     }
-    let count = if design is None { 2 } else { 3 }
+    if point {
+      check_contact(result, design)
+    } else {
+      assert_false(result is { "division": { "touches": [_, ..], .. }, .. })
+    }
+    let count = (if design is None { 2 } else { 3 }) -
+      (if point { 1 } else { 0 })
     assert_eq(f.length(), count)
     assert_eq(s.length(), count)
-    assert_eq(edges.length(), if design is Some(d) && d.rx > 0 { 3 } else { 2 })
-    check_stations(edges, design, shift)
+    assert_eq(
+      edges.length(),
+      if point {
+        count - 1
+      } else if design is Some(d) && d.rx > 0 {
+        3
+      } else {
+        2
+      },
+    )
+    check_stations(edges, design, shift, point~)
     for (side, selected) in [("a", one), ("b", two)] {
       guard selected
         is { "recipes": [recipe], "area_mm2": Number(value, ..), .. } else {
@@ -452,7 +601,9 @@ async fn main {
       }
       fn area(n : Int32) {
         if design is Some(d) {
-          d.area(side == "b", n)
+          d.area(side == "b", n, point~)
+        } else if point {
+          whole_wall(n)
         } else {
           lens_area(shift, n)
         }
@@ -478,7 +629,7 @@ async fn main {
       3 => "cuts"
       _ => ""
     }
-    verify("turn-" + i.to_string(), d.pair(), fixture, Some(d), 0)
+    verify("turn-" + i.to_string(), d.pair(), fixture, Some(d), 0, false)
   }
   for i, x in [8.599999, 8.59999, 8.5999, 8.599, 8.59, 8.5, 8.35] {
     verify(
@@ -491,9 +642,71 @@ async fn main {
       },
       None,
       x,
+      false,
+    )
+  }
+  let original = read("fixtures/kernel/turning-touch.sheet-pair.json")
+  guard original
+    is { "first": a, "second": b, "keep_first": [], "keep_second": [], .. } &&
+    a == shell(false, 8.6) &&
+    b == shell(true, 8.6) else {
+    fail("Unexpected barrel fixture")
+  }
+  let whole : Json = [
+    {
+      "rim": [["", 0, 0, 0], ["", 1, 0, 0], ["", 2, 0, 0], ["", 3, 0, 0]],
+      "path": [],
+      "holes": 0,
+      "count": 1,
+      "side": 0,
+    },
+  ]
+  verify(
+    "touch",
+    {
+      "schema": "moonmold.sheet-pair.v2",
+      "first": a,
+      "second": b,
+      "keep_first": whole,
+      "keep_second": whole,
+    },
+    "",
+    None,
+    8.6,
+    true,
+  )
+  let panel : Json = [
+    {
+      "rim": [["", 0, 0, 1], ["", 2, 1, 0], ["", 3, 0, 0]],
+      "path": [],
+      "holes": 0,
+      "count": 2,
+      "side": 2,
+    },
+  ]
+  for i, d in cases[:3] {
+    verify(
+      "point-" + i.to_string(),
+      {
+        "schema": "moonmold.sheet-pair.v2",
+        "first": d.net(false),
+        "second": d.net(true, point=true),
+        "keep_first": panel,
+        "keep_second": panel,
+      },
+      if i == 0 {
+        "mixed"
+      } else {
+        ""
+      },
+      Some(d),
+      0,
+      true,
     )
   }
   if paper {
+    @fs.create_dir(out + "/wall")
+    delivery(bin, out + "/wall", read(out + "/touch.a.sheet.json"), wall=true)
     delivery(bin, out, read(out + "/turn-0.a.sheet.json"))
   }
 }

@@ -59,28 +59,15 @@ fn PatchRange::times(a : PatchRange, b : PatchRange) -> PatchRange {
 }
 
 ///|
-// H = Wpatch Wedge (patch - edge). Its tensor Bernstein poles are
-// just the weighted pairwise differences. The displacement to any
-// other root must be in the null space of the mean Jacobian along
-// the connecting chord. Project onto two tangent axes and bound
-// the three minors giving that direction. Along every admissible
-// chord the normal component starts with zero value and slope.
-// Strict one-sided curvature therefore excludes a second root.
-fn isolated_patch_touch(
-  a : @nurbs.Surface,
-  b : @nurbs.Curve,
-  n : Vec,
-  axis : Vec,
-) -> Bool {
-  let dims = [a.net.length(), a.net[0].length(), b.poles.length()]
-  let strides = [dims[1] * dims[2], dims[2], 1]
-  let poles = []
-  for row in a.net {
-    for p in row {
-      for q in b.poles {
-        poles.push(p.point.sub(q.point).scale(p.weight * q.weight))
-      }
-    }
+// The axes are independent Bezier coordinates, with the last index
+// varying fastest. j < 0 requests a first derivative.
+fn patch_bounds(
+  dims : Array[Int32],
+  poles : Array[Vec],
+) -> (Int32, Int32, Vec) -> PatchRange {
+  let strides = Array::make(dims.length(), 1)
+  for k = dims.length() - 2; k >= 0; k = k - 1 {
+    strides[k] = strides[k + 1] * dims[k + 1]
   }
   fn bound(i : Int32, j : Int32, direction : Vec) -> PatchRange {
     let d = dims[i] - 1
@@ -108,6 +95,33 @@ fn isolated_patch_touch(
     }
     { lo, hi, }
   }
+  bound
+}
+
+///|
+// H = Wpatch Wedge (patch - edge). Its tensor Bernstein poles are
+// just the weighted pairwise differences. The displacement to any
+// other root must be in the null space of the mean Jacobian along
+// the connecting chord. Project onto two tangent axes and bound
+// the three minors giving that direction. Along every admissible
+// chord the normal component starts with zero value and slope.
+// Strict one-sided curvature therefore excludes a second root.
+fn isolated_patch_touch(
+  a : @nurbs.Surface,
+  b : @nurbs.Curve,
+  n : Vec,
+  axis : Vec,
+) -> Bool {
+  let dims = [a.net.length(), a.net[0].length(), b.poles.length()]
+  let poles = []
+  for row in a.net {
+    for p in row {
+      for q in b.poles {
+        poles.push(p.point.sub(q.point).scale(p.weight * q.weight))
+      }
+    }
+  }
+  let bound = patch_bounds(dims, poles)
   let x = Array::makei(3, i => bound(i, -1, axis))
   let y = Array::makei(3, i => bound(i, -1, n.cross(axis)))
   let minors = Array::makei(3, k => {

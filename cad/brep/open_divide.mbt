@@ -376,7 +376,15 @@ fn SheetFace::intersection(
   }
   if natural_rims &&
     chart is None &&
-    (Some(joint_sections(a.support, b.support, first=a.loops, second=b.loops)) catch {
+    (Some(
+      joint_sections(
+        a.support,
+        b.support,
+        first=a.loops,
+        second=b.loops,
+        touches=hit.points,
+      ),
+    ) catch {
       _ => None
     })
     is Some(seams) {

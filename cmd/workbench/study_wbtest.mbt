@@ -405,6 +405,59 @@ test "changing a curved cutter's limits preserves a partial trace until both she
 }
 
 ///|
+test "an open barrel touch can become a lens and undo without choosing a side" {
+  let pair = read_source(
+    @fs.read_file_to_string("fixtures/kernel/turning-touch.sheet-pair.json"),
+  )
+  let d = Desk::open(pair)
+  guard d.study is Some(s) else { fail("Expected sheet pair") }
+  let page = d.page(None)
+  assert_true(
+    page.contains("Point contact · 1") &&
+    page.contains("Both sheets remain whole."),
+  )
+  assert_false(
+    page.contains("View unavailable") || page.contains("Shared section"),
+  )
+  revision(d, "action=language")
+  assert_true(d.page(None).contains("相切点 · 1"))
+  revision(d, "action=keep&sheet=a&index=0")
+  revision(d, "action=keep&sheet=b&index=0")
+  let selected = Json(s.source)
+  let version = d.version
+  assert_true(
+    try {
+      revision(d, "action=offset&sheet=b&dx=0.001&dy=0&dz=0")
+      false
+    } catch {
+      _ => true
+    },
+  )
+  assert_eq(d.version, version)
+  assert_eq(Json(s.source), selected)
+  revision(d, "action=offset&sheet=b&dx=-0.001&dy=0&dz=0")
+  assert_true(s.division.touches.is_empty())
+  assert_eq(s.division.seams.length(), 2)
+  assert_eq(s.division.first.length(), 2)
+  assert_eq(s.division.second.length(), 2)
+  assert_eq(s.first.missing.length(), 1)
+  assert_eq(s.second.missing.length(), 1)
+  assert_true(d.page(None).contains("公共交线"))
+  revision(d, "action=undo")
+  assert_eq(Json(s.source), selected)
+  let copy = Desk::open(selected)
+  guard copy.study is Some(saved) else { fail("Lost contact") }
+  assert_eq(saved.division.touches.length(), 1)
+  assert_eq(Json(saved.division), Json(s.division))
+  for second in [false, true] {
+    guard saved.selection(second).recipes is [panel] else { fail("Lost panel") }
+    assert_true(panel.face().area_mm2 > 0)
+  }
+  revision(d, "action=redo")
+  assert_eq(s.division.seams.length(), 2)
+}
+
+///|
 test "contact reports preserve both sheets and switch to real cuts only on penetration" {
   for
     (name, en, zh) in [

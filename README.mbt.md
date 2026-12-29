@@ -151,6 +151,11 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
     Each has three regions. Keep the enclosed one, thicken A by 0.25 mm
     and [check section A–A](docs/project/FREEFORM_TO_DELIVERY.md#follow-both-turning-surfaces)
     after STEP import.
+    In the [touching walls](fixtures/kernel/turning-touch.sheet-pair.json),
+    move B by −0.001 mm in X. [Watch a point become a lens](docs/project/FREEFORM_TO_DELIVERY.md#distinguish-an-isolated-touch-from-a-cut).
+    Undo to recover the two intact walls. In the
+    [mixed example](fixtures/kernel/turning-mixed.sheet-pair.json) only the
+    open curve divides the sheets.
     On the [crossed roof](fixtures/kernel/junction.drawings.json)
     both curves cut the plate. Check [which two regions form the section](docs/project/FREEFORM_TO_DELIVERY.md#split-two-crossing-cuts).
     Compare the [three-way crossing](fixtures/kernel/triple.drawings.json)
