@@ -136,6 +136,8 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
     Between x = 3 and 6.5 mm the roof touches the plane. On sheet 3
     [follow the two notches](docs/project/FREEFORM_TO_DELIVERY.md#follow-a-shared-arc)
     and check that the material between them remains connected.
+    Open the [saddle pair](fixtures/kernel/saddle-arc.sheet-pair.json)
+    to [follow the same contact across two different grids](docs/project/FREEFORM_TO_DELIVERY.md#transfer-a-cut-between-curved-grids).
     On the [crossed roof](fixtures/kernel/junction.drawings.json)
     both curves cut the plate. Check [which two regions form the section](docs/project/FREEFORM_TO_DELIVERY.md#split-two-crossing-cuts).
     Compare the [three-way crossing](fixtures/kernel/triple.drawings.json)

@@ -671,5 +671,47 @@ fn separate_arms(p : @nurbs.Curve, q : @nurbs.Curve) -> Bool {
     }
     sign
   }
-  side(p, 0) * side(q, 1) < 0
+  side(p, 0) * side(q, 1) < 0 || parabolic_separator(p, q)
+}
+
+///|
+// Two arms may bend to the same side of the tangent and run at
+// unrelated speeds. Try the parabola midway between their curvatures.
+// Test Y W - k X² on every Bezier span, including both sides of
+// every join. Only the value and tangent at the common tip may vanish.
+fn parabolic_separator(p : @nurbs.Curve, q : @nurbs.Curve) -> Bool {
+  let a = p.at(0)
+  let b = q.at(1)
+  let x = a.tangent.unit()
+  let y = v(-x.y, x.x, 0)
+  fn curvature(f : @nurbs.Jet) {
+    f.acceleration.dot(y) / f.tangent.dot(f.tangent)
+  }
+  let left = curvature(a)
+  let right = curvature(b)
+  let k = (left + right) / 4
+  let sign = if left > right { 1.0 } else { -1.0 }
+  fn apart(c : @nurbs.Curve, start : Double, dir : Double) {
+    for index, span in c.spans(start, 1 - start) {
+      let row = span.2
+      fn component(axis : Vec) {
+        row.map(r => r.point.sub(a.point).dot(axis) * r.weight)
+      }
+      let u = component(x)
+      let w = row.map(r => r.weight)
+      let xx = bernstein_product(u, u)
+      let yw = bernstein_product(component(y), w)
+      let ww = bernstein_product(w, w)
+      for j, value in yw {
+        let r = dir * (value - k * xx[j])
+        if index == 0 && j < 2 {
+          guard r.abs() <= 1.0e-13 * ww[j] else { return false }
+        } else if !(r > 1.0e-13 * ww[j]) {
+          return false
+        }
+      }
+    }
+    true
+  }
+  apart(p, 0, sign) && apart(q, 1, -sign)
 }

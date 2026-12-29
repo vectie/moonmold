@@ -31,7 +31,7 @@ fn Model::gap(m : Model, u : Double) -> (Double, Double) {
 }
 
 ///|
-fn Model::net(m : Model, g : Double) -> Json {
+fn Model::net(m : Model, g : Double, saddle~ : Bool = false) -> Json {
   let ends = [0.0, m.left, m.right, 1]
   let knots = [0.0]
   let net : Array[Json] = []
@@ -62,7 +62,7 @@ fn Model::net(m : Model, g : Double) -> Json {
           "point": {
             "x": 10.0 * t,
             "y": 8.0 * v,
-            "z": 3.0 + g * (h + (t - u) * dh),
+            "z": 3.0 + g * (h + (t - u) * dh) + (if saddle { t * v } else { 0 }),
           },
           "weight": w,
         })
@@ -77,6 +77,39 @@ fn Model::net(m : Model, g : Double) -> Json {
     "v": { "degree": 2, "knots": [0, 0, 0, 1, 1, 1] },
     "net": Json(net),
   }
+}
+
+///|
+// A different grid on z=3+UV. Move both coordinates by multiples of
+// F=s(1-s)t(1-t) and expand UV exactly in the biquartic basis.
+fn saddle_grid(sign : Double) -> Json {
+  let f = [0.0, 0.25, 1.0 / 3, 0.25, 0]
+  let sf = [0.0, 0, 1.0 / 6, 0.25, 0]
+  let d : Json = { "degree": 4, "knots": [0, 0, 0, 0, 0, 1, 1, 1, 1, 1] }
+  let rows : Array[Json] = []
+  for i in 0..<=4 {
+    let row : Array[Json] = []
+    for j in 0..<=4 {
+      let s = i.to_double() / 4
+      let t = j.to_double() / 4
+      let du = 0.7 * sign
+      let dv = -0.45 * sign
+      let uv = s * t +
+        du * f[i] * sf[j] +
+        dv * sf[i] * f[j] +
+        (if i == 2 && j == 2 { du * dv / 36 } else { 0.0 })
+      row.push({
+        "point": {
+          "x": 10.0 * (s + du * f[i] * f[j]),
+          "y": 8.0 * (t + dv * f[i] * f[j]),
+          "z": 3.0 + uv,
+        },
+        "weight": 1,
+      })
+    }
+    rows.push(Json(row))
+  }
+  { "u": d, "v": d, "net": Json(rows) }
 }
 
 ///|
@@ -159,6 +192,7 @@ fn Model::check_curve(
   edge : Json,
   traces : Array[Json],
   fold~ : Bool = false,
+  warp~ : Double = 0,
 ) -> String raise {
   guard edge is ["Rational", c, Number(a, ..), Number(b, ..)] else {
     fail("Missing rational edge")
@@ -188,12 +222,24 @@ fn Model::check_curve(
     let v = 0.36 +
       0.1 * u +
       (if fold { d / 2 } else if upper { d } else { 0.0 })
-    let height = if fold { 3.0 - m.gain * d * d / 4 } else { 3.0 }
+    let height = if fold {
+      3.0 - m.gain * d * d / 4
+    } else {
+      3.0 + (if warp != 0 { u * v } else { 0 })
+    }
     guard near(y, 8 * v) && near(z, height) else {
       fail("Wrong " + side + " at " + x.to_string())
     }
-    for path in traces {
+    for index, path in traces {
       let (r, s, _) = point(path, t)
+      if warp != 0 && index == 1 {
+        let h = warp * r * (1 - r) * s * (1 - s)
+        guard (r + 0.7 * h - u).abs() * 10 < 1.0e-6 &&
+          (s - 0.45 * h - v).abs() * 8 < 1.0e-6 else {
+          fail("Mismatched saddle p-curve")
+        }
+        continue
+      }
       guard near(r, u) && near(m.ratio * s / (1 - s + m.ratio * s), v) else {
         fail("Mismatched p-curve")
       }
@@ -222,7 +268,7 @@ fn Model::area(m : Model) -> Double {
 ///|
 // Integrate each selected strip in physical coordinates using
 // v=a+r*d. The Jacobian of this change of variable is 80*d.
-fn Model::skin(m : Model, n : Int32) -> Double {
+fn Model::skin(m : Model, n : Int32, saddle~ : Bool = false) -> Double {
   fn weight(i : Int32) -> Double {
     if i == 0 || i == n {
       1
@@ -236,12 +282,17 @@ fn Model::skin(m : Model, n : Int32) -> Double {
   let mut total = 0.0
   for (x, y) in [(0.0, m.left), (m.right, 1.0)] {
     for i in 0..<=n {
-      let (d, dd) = m.gap(x + (y - x) * i.to_double() * h)
+      let u = x + (y - x) * i.to_double() * h
+      let (d, dd) = m.gap(u)
       let mut profile = 0.0
       for j in 0..<=n {
         let r = j.to_double() * h
-        let dy = m.gain * d * (2 * r - 1) / 8
-        let dx = -m.gain * d * (0.1 * (2 * r - 1) + r * dd) / 10
+        let dy = (m.gain * d * (2 * r - 1) + (if saddle { u } else { 0 })) / 8
+        let dx = (
+            -m.gain * d * (0.1 * (2 * r - 1) + r * dd) +
+            (if saddle { 0.36 + 0.1 * u + r * d } else { 0 })
+          ) /
+          10
         profile += weight(j) * (1.0 + dx * dx + dy * dy).sqrt()
       }
       total += weight(i) * profile * d * (y - x)
@@ -403,6 +454,84 @@ async fn main {
     { "rim": [["", 3, 1, 1]], "path": [], "holes": 0, "count": 3, "side": 1 },
     { "rim": [["", 1, 1, 1]], "path": [], "holes": 0, "count": 3, "side": 1 },
   ]
+  if source is None {
+    for
+      i, (l, h, q, warp) in [
+        (0.3, 0.65, 0.8, 1.0),
+        (0.27, 0.73, 1.25, -1.0),
+        (0.36, 0.59, 1.0, 1.0),
+      ] {
+      let m = Model::{ left: l, right: h, ratio: q, gain: 5, }
+      let base = dir + "/saddle-" + i.to_string()
+      let pair : Json = {
+        "schema": "moonmold.sheet-pair.v2",
+        "first": ["Net", m.net(m.gain, saddle=true)],
+        "second": ["Net", saddle_grid(warp)],
+        "keep_first": keep,
+        "keep_second": keep,
+      }
+      @fs.write_text(base + ".sheet-pair.json", pair.stringify())
+      run("sheet-divide", base + ".sheet-pair.json", base + ".json")
+      guard @json.parse(@fs.read_text(base + ".json"))
+        is {
+          "division": {
+            "seams": Array(cuts),
+            "tangencies": [arc],
+            "first": [_, _, _],
+            "second": [_, _, _],
+            ..
+          },
+          "first": { "recipes": Array(a), "area_mm2": Number(roof, ..), .. },
+          "second": { "recipes": Array(b), "area_mm2": Number(saddle, ..), .. },
+          "repair_first": false,
+          "repair_second": false,
+          ..
+        } else {
+        fail("Incomplete saddle division at " + base)
+      }
+      fn trace(item : Json) -> String raise {
+        guard item is { "edge": edge, "first": f, "second": s, .. } else {
+          fail("Missing saddle p-curves")
+        }
+        m.check_curve(edge, [f, s], warp~)
+      }
+      check_arms(cuts.map(trace))
+      assert_eq(trace(arc), "shared")
+      for
+        (side, recipes, area, gain) in [
+          ("roof", a, roof, 5.0),
+          ("saddle", b, saddle, 0.0),
+        ] {
+        assert_eq(recipes.length(), 2)
+        let model = Model::{ ..m, gain, }
+        let expected = model.skin(192, saddle=true)
+        assert_true(near(expected, model.skin(96, saddle=true)))
+        let mut total = 0.0
+        for j, recipe in recipes {
+          let path = base + "." + side + j.to_string()
+          @fs.write_text(path + ".sheet.json", recipe.stringify())
+          run("sheet-face", path + ".sheet.json", path + ".json")
+          guard @json.parse(@fs.read_text(path + ".json"))
+            is { "face": { "area_mm2": Number(value, ..), .. }, .. } else {
+            fail("Missing saddle area")
+          }
+          total += value
+        }
+        println(
+          base +
+          " " +
+          side +
+          " area " +
+          area.to_string() +
+          " replay " +
+          total.to_string() +
+          " integral " +
+          expected.to_string(),
+        )
+        assert_true(near(total, area) && (area - expected).abs() < 1.0e-6)
+      }
+    }
+  }
   for i, (l, h, q) in [(0.3, 0.65, 1.0), (0.27, 0.73, 0.8), (0.36, 0.59, 1.25)] {
     for gain in [5.0, -5] {
       let index = i + (if gain > 0 { 0 } else { 3 })

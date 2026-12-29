@@ -1562,6 +1562,15 @@ change U on B to 0.05–0.89 and keep V at 0–1. A has one region
 and B has three. Undo and change U to 0.3–0.65 to keep only
 the tangent arc. Undo again before thickening the original picks.
 
+Open the [saddle pair](../../fixtures/kernel/saddle-arc.sheet-pair.json)
+to [repeat the cut on a curved grid](FREEFORM_TO_DELIVERY.md#transfer-a-cut-between-curved-grids).
+The two sheets use different parameter lines. Keep the two end regions
+on each sheet. Choose **All** on B, undo, redo and undo again. Save
+the pair and compare with the input. In the native shared arc check
+compare `shared/saddle-0.json` through `shared/saddle-2.json` and
+reopen the four individual `.sheet.json` files for each pair. The
+second case mirrors the distortion and changes both end stations.
+
 To [test a second STEP writer](FREEFORM_TO_DELIVERY.md#recover-a-repeated-curve-after-a-second-step-writer),
 open each `branches/N-step/model.step` in the second kernel and
 save it as `N.step.stp` under `$run/exchange` for N from 0 to 7.

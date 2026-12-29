@@ -2,6 +2,21 @@
 
 ## Native runtime
 
+- [Curved parameter grids](FREEFORM_TO_DELIVERY.md#transfer-a-cut-between-curved-grids)
+  can change the apparent side of a tangential return. With a roof
+  weight ratio of 0.8, fitting only positions gave slopes 0.16163059
+  and 0.16163198 at the same saddle tip. Preserve both endpoint
+  derivatives and verify the lifted span. The mirrored grid bends
+  the two arms to the same side of the tangent. Keep the later
+  intersection regression when changing the parabolic separator.
+  A triangular interpolation grid can miss an interior bump, so
+  check every original and transferred homogeneous cell. Only use the
+  transfer to look for shared branches in open-face division. Replacing
+  the inspection chart changed the isolated critical contact in
+  `hidden_pair(8.0 / 45)` from unresolved to accepted. Keep the
+  [independent inspection test](../../cad/brep/independent_sections_wbtest.mbt)
+  alongside the saddle cases.
+
 - [A shorter cutter](FREEFORM_TO_DELIVERY.md#move-a-cutter-through-a-junction)
   can normalize a common knot to two different floating-point
   values. Unioning the knot vectors first created a spurious

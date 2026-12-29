@@ -324,7 +324,13 @@ fn SheetFace::intersection(
     a.parallel_contacts(b, field, hit) is Some(cuts) {
     return cuts
   }
-  if chart is Some(field) && field.singular_branches() is Some(lines) {
+  // A transferred chart can certify a shared branch. Keep regular
+  // tracing and isolated-contact inspection on the original supports.
+  let branch_chart = match chart {
+    Some(field) if !field.common => field.graph_chart() catch { _ => None }
+    _ => chart
+  }
+  if branch_chart is Some(field) && field.singular_branches() is Some(lines) {
     let cuts = []
     // In the common chart (F_v,-F_u) lifts parallel to the
     // second normal crossed with the first. Account for any

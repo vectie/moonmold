@@ -145,7 +145,13 @@ fn fitted_pullback(
       if scale == 0 {
         continue
       }
-      let p = row[j].point
+      // Interpolating only positions can turn a tangential return into
+      // a tiny crossing. Match the spatial derivative at both ends.
+      let p = if (i == 0 && lo == 0) || (i == 3 && hi == 1) {
+        end.add(d.scale(if i == 0 { 1.0 / 3 } else { -1.0 / 3 }))
+      } else {
+        row[j].point
+      }
       fn align(a : Double, b : Double, delta : Double) {
         if delta.abs() <= scale * 1.0e-12 {
           a
