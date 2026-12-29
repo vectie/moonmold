@@ -3,7 +3,11 @@
 // of A-B is a weighted mean of a_i-b_j for i+j=k. All coefficients
 // of WV are positive. Their convex hull bounds the entire difference.
 // Subtract points before summing to avoid subtracting large positions.
-fn bounded_difference(a : Array[@nurbs.Pole], b : Array[@nurbs.Pole]) -> Bool {
+fn bounded_difference(
+  a : Array[@nurbs.Pole],
+  b : Array[@nurbs.Pole],
+  tol~ : Double = EPS,
+) -> Bool {
   let m = a.length() - 1
   let n = b.length() - 1
   let x = a.mapi((i, p) => choose(m, i) * (p.weight / a[0].weight))
@@ -16,7 +20,7 @@ fn bounded_difference(a : Array[@nurbs.Pole], b : Array[@nurbs.Pole]) -> Bool {
       w += t
       d = d.add(a[i].point.sub(b[k - i].point).scale(t))
     }
-    guard w > 0 && w.is_finite() && d.length() <= EPS * w else { return false }
+    guard w > 0 && w.is_finite() && d.length() <= tol * w else { return false }
   }
   true
 }

@@ -87,13 +87,15 @@ fn injective_projection(a : @nurbs.Surface, axis : Vec) -> Bool raise {
 }
 
 ///|
-/// Intersect two tensor sheets with a shared one-to-one parallel
-/// projection. Resolve parameter swaps, reversal and basis differences.
+/// Intersect two tensor sheets. Resolve parameter swaps, reversal and
+/// basis differences on a shared projection when one is available.
 /// Matching projected rims also permit independent parameter speeds
 /// for regular sections, including closed components between knots.
 /// Curved rims need matching profiles over every knot interval.
 /// With different footprints a verified height on one surface can
 /// also be restricted to its own projected boundary. The other may fold.
+/// For two open sheets a transverse cut can also change the local
+/// tracing coordinate across patch pairs, including inside a closed loop.
 /// Independent XY grids are restricted to their common rectangle.
 /// A resolved saddle gives four branches ending at the same point.
 /// Singular lines, coincident cells and uncertain contacts raise.
@@ -138,15 +140,24 @@ pub fn sheet_intersection(
     }
   }
   guard section_chart(left, right) is Some(field) else {
-    if partial_section(left, right) is Some(result) &&
-      result.contacts.is_empty() {
+    if partial_section(left, right) is Some(result) {
+      guard result.contacts.is_empty() else {
+        fail("Use sheet division for contact arcs")
+      }
       return {
         curves: result.cuts,
         touches: result.touches,
         boundary_points: [],
       }
     }
-    fail("Sheets need a shared regular projection and distinct supports")
+    guard periodic_axis(left) == 0 && periodic_axis(right) == 0 else {
+      fail("Periodic sheets need a shared regular projection")
+    }
+    return {
+      curves: joint_sections(left, right).map(s => s.edge),
+      touches: [],
+      boundary_points: [],
+    }
   }
   if field.separators() is Some(edges) {
     return { curves: edges, touches: [], boundary_points: [], }

@@ -2,6 +2,18 @@
 
 ## Native runtime
 
+- For [two turning supports](FREEFORM_TO_DELIVERY.md#follow-both-turning-surfaces),
+  subdividing both grids at identical fractions repeatedly put a
+  transverse branch on artificial corners. Stagger the second grid.
+  A rail and an end face may report the same exit. Compare both
+  lifts at a common end station only after proving uniqueness there.
+  Normalized cell distances change as the cells shrink.
+- At 8.599 mm centre spacing on the open barrels, a UV extremum
+  differed from the neighbouring knot by about 8 × 10⁻¹⁴ in one
+  coordinate. The extra loop index event broke a valid lens. Require
+  agreement in both UV coordinates and in the stationary ordinate
+  when filtering events. Preserve the curve, its knots and both lifts.
+
 - A [periodic tile](../../cad/brep/wrap_divide.mbt) has open-looking
   sides even when the parent sheet closes in both directions. Testing
   the tile alone clipped the equatorial and tilted torus cuts at an

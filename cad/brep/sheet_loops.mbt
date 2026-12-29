@@ -69,9 +69,6 @@ fn SheetLoop::checked_parts(
     // and leave the rational edge used for the lift unchanged.
     fn events(axis : Vec) -> Array[Double] {
       let ts = c.extrema(axis)
-      if !planar {
-        return ts
-      }
       let knots = uv.basis.breaks()
       let mut i = 0
       ts.filter(t => {
@@ -84,7 +81,10 @@ fn SheetLoop::checked_parts(
         let p = c.at(t)
         ![knots[i], knots[i + 1]].any(s => {
           let q = c.at(s)
-          near(q, p) &&
+          // Open charts also see a stationary point rounded onto a
+          // knot. Require agreement at the loop closure tolerance in
+          // both UV coordinates before merging that index event.
+          (if planar { near(q, p) } else { q.sub(p).length() <= 1.0e-11 }) &&
           (q.dot(axis) - p.dot(axis)).abs() <=
           2.0e-15 * p.dot(axis).abs().max(1)
         })

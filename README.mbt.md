@@ -147,6 +147,10 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
     keep the right roof panel and the left saddle panel. [Cut both with
     one plane](docs/project/FREEFORM_TO_DELIVERY.md#cut-different-natural-footprints)
     and tilt it to split the roof section in two.
+    Open the [two turning sheets](fixtures/kernel/turning-oval.sheet-pair.json).
+    Each has three regions. Keep the enclosed one, thicken A by 0.25 mm
+    and [check section A–A](docs/project/FREEFORM_TO_DELIVERY.md#follow-both-turning-surfaces)
+    after STEP import.
     On the [crossed roof](fixtures/kernel/junction.drawings.json)
     both curves cut the plate. Check [which two regions form the section](docs/project/FREEFORM_TO_DELIVERY.md#split-two-crossing-cuts).
     Compare the [three-way crossing](fixtures/kernel/triple.drawings.json)

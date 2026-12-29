@@ -374,6 +374,14 @@ fn SheetFace::intersection(
     }
     return cuts
   }
+  if natural_rims &&
+    chart is None &&
+    (Some(joint_sections(a.support, b.support, first=a.loops, second=b.loops)) catch {
+      _ => None
+    })
+    is Some(seams) {
+    return seams
+  }
   let pair = Pair::new(a.domain(), b.domain())
   let curves = match chart {
     Some(field) => pair.clip_traces(field, None, open_contacts=hit.points)

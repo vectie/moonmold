@@ -1618,6 +1618,27 @@ Compare both sections against fresh builds.
 moon run --target native scripts/verify_shared_arc.mbtx "$run/package/bin" "$run/bowed-recut" --bowed --rewritten "$run/bowed-exchange"
 ```
 
+Open the [turning pair](../../fixtures/kernel/turning-oval.sheet-pair.json).
+Both selected recipes follow the enclosed loop. Load `turn-1` and
+`turn-2` from the run below as source edits. Undo twice and redo
+twice. Compare both sheet downloads with the corresponding
+`.a.sheet.json` and `.b.sheet.json` at every step. Repeat with
+`lens-0`, `lens-1` and `lens-2`. On the original oval, select all of B,
+undo, redo and undo. Thicken A by 0.25 mm at tolerance 0.001 mm and
+export STEP. Compare with the solid in `turning/step` by geometry.
+The form names the object `sheet-a` and the verifier uses `sheet-a-1`.
+
+```sh
+moon run --target native scripts/verify_turning_pair.mbtx "$run/package/bin" "$run/turning" --delivery
+```
+
+Omit `--delivery` to run the eleven intersections and both panel
+replays alone. With it, compare page 2 of `oval-paper/review.pdf`
+and `read-paper/review.pdf`. For a second writer, re-export
+`step/model.step`, import that STEP, replace only the scene in
+`oval-paper.drawings.json` and check the
+[same transverse section](FREEFORM_TO_DELIVERY.md#follow-both-turning-surfaces).
+
 Open the [partial pair](../../fixtures/kernel/partial-arc.sheet-pair.json)
 to keep the right roof panel and left saddle panel. Each sheet has two
 regions. Download the selected recipes separately. Change the ranges in

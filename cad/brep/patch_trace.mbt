@@ -37,7 +37,19 @@ fn patch_intervals(
   let events : Array[PatchStation] = []
   let turns = []
   fn present(s : Double, p : Vec) {
-    events.any(e => (e.s - s).abs() < 1.0e-12 && e.p.sub(p).length() < 1.0e-12)
+    events.any(e => {
+      if (e.s - s).abs() < 1.0e-12 && e.p.sub(p).length() < 1.0e-12 {
+        return true
+      }
+      // A rail and an end face may independently find the same
+      // corner. The cone test proves at most one root at fixed s.
+      // Compare both lifted points in physical units. An absolute
+      // threshold in a subdivided chart shrinks with each split.
+      e.s == s &&
+      (s == 0 || s == 1) &&
+      a.at(e.p.x, e.p.y).point.sub(a.at(p.x, p.y).point).length() < 1.0e-11 &&
+      b.at(s, e.p.z).point.sub(b.at(s, p.z).point).length() < 1.0e-11
+    })
   }
   fn add(s : Double, p : Vec, turn : (Int32, PatchOrder?)?) -> Unit raise {
     fn snap(x : Double) {
@@ -211,6 +223,7 @@ fn patch_span(
   right : PatchStation,
   out : Array[RulingSpan],
   depth : Int32,
+  tol : Double,
 ) -> Unit raise {
   let gap = right.s - left.s
   let third = gap / 3
@@ -276,7 +289,7 @@ fn patch_span(
   if ps.all(p => within(p.x) && within(p.y) && within(p.z)) &&
     tensor_lift(a.net.net, x) is Some(first) &&
     tensor_lift(b.net.net, y) is Some(second) &&
-    bounded_difference(first, second) {
+    bounded_difference(first, second, tol~) {
     fn original(cell : WallCell, row : Array[@nurbs.Pole]) {
       row.map(p => {
         ..p,
@@ -301,8 +314,8 @@ fn patch_span(
     fail("Cannot bound transverse patch intersection")
   }
   let mid = patch_station(a.net, b.net, s, p)
-  patch_span(a, b, left, mid, out, depth + 1)
-  patch_span(a, b, mid, right, out, depth + 1)
+  patch_span(a, b, left, mid, out, depth + 1, tol)
+  patch_span(a, b, mid, right, out, depth + 1, tol)
 }
 
 ///|
@@ -330,10 +343,15 @@ fn WallCell::exchanged(c : WallCell) -> WallCell {
 fn regular_split(
   cell : WallCell,
   opposite : WallCell,
+  stagger~ : Bool = false,
 ) -> (WallCell, WallCell) raise {
   let swap = cell.across.span > cell.along.span
   let c = if swap { cell.exchanged() } else { cell }
-  for t in [0.5, 1.0 / 3, 2.0 / 3] {
+  // Stagger the two grids. On symmetric patches equal dyadic
+  // subdivisions repeatedly force the trace through an artificial
+  // corner, even where the intersection is transverse.
+  let first = if stagger { 2.0.sqrt() - 1 } else { 0.5 }
+  for t in [first, 1.0 / 3, 2.0 / 3] {
     patch_crossings(opposite.net, c.net.iso(t), _ => ()) catch {
       _ => continue
     }
@@ -356,6 +374,7 @@ fn patch_chains(
   tool : @nurbs.Surface,
   adaptive~ : Bool,
   periodic~ : Bool,
+  wrap_sleeve~ : Bool = true,
 ) -> Array[Array[RulingSpan]] raise {
   let arcs : Array[Array[RulingSpan]] = []
   let corners = []
@@ -364,6 +383,9 @@ fn patch_chains(
     box.high.sub(box.low).length()
   }
   let source_span = span(sleeve).max(span(tool))
+  // Near a shallow crossing a small lift discrepancy can still move
+  // a whole oval. Match the fit budget used by open spatial traces.
+  let tol = if wrap_sleeve { EPS } else { 0.02 * EPS }
   fn trace(
     a : WallCell,
     b : WallCell,
@@ -400,7 +422,7 @@ fn patch_chains(
         source_span~,
       ) {
       let arc = []
-      patch_span(a, b, left, right, arc, 0)
+      patch_span(a, b, left, right, arc, 0, tol)
       if !exchange && !transpose {
         staged.push(arc)
       } else {
@@ -419,6 +441,11 @@ fn patch_chains(
     arcs.append(staged)
     corners.append(points)
   }
+  // Four independent parameters share this bisection depth. A small
+  // closed oval can require more than five splits per direction to
+  // isolate a usable graph. Bound total work across the open pair.
+  let limit = if wrap_sleeve { 20 } else { 64 }
+  let mut remaining = 32000
   fn pair(a : WallCell, b : WallCell, depth : Int32) -> Unit raise {
     if !a.bounds.overlaps(b.bounds) ||
       hulls_apart(a.points(), b.points(), [
@@ -426,6 +453,10 @@ fn patch_chains(
         b.along.mean.cross(b.across.mean),
       ]) {
       return
+    }
+    if !wrap_sleeve {
+      remaining -= 1
+      guard remaining >= 0 else { fail("Unresolved open patch intersection") }
     }
     fn attempt(
       x : WallCell,
@@ -460,14 +491,14 @@ fn patch_chains(
       ) {
       return
     }
-    guard depth < 20 else { fail("Non-transverse winding cell") }
+    guard depth < limit else { fail("Non-transverse patch cell") }
     if adaptive {
       if a.along.span.max(a.across.span) >= b.along.span.max(b.across.span) {
         let (l, r) = regular_split(a, b)
         pair(l, b, depth + 1)
         pair(r, b, depth + 1)
       } else {
-        let (l, r) = regular_split(b, a)
+        let (l, r) = regular_split(b, a, stagger=!wrap_sleeve)
         pair(a, l, depth + 1)
         pair(a, r, depth + 1)
       }
@@ -509,14 +540,21 @@ fn patch_chains(
     }
   }
   let result = arcs.flatten()
-  let sleeve_closed = double_period(sleeve)
+  let sleeve_closed = wrap_sleeve && double_period(sleeve)
   let tool_closed = periodic && double_period(tool)
   for (p, q) in corners {
     guard result.any(part => {
       [0, 3].any(i => {
         let x = part.sleeve[i].point
         let y = part.blade[i].point
-        near(x, align_turn(p, x, both=sleeve_closed)) &&
+        near(
+          x,
+          if wrap_sleeve {
+            align_turn(p, x, both=sleeve_closed)
+          } else {
+            p
+          },
+        ) &&
         near(y, if periodic { align_turn(q, y, both=tool_closed) } else { q })
       })
     }) else {
@@ -524,7 +562,7 @@ fn patch_chains(
     }
   }
   if adaptive {
-    join_patches(arcs, periodic~, sleeve_closed~, tool_closed~)
+    join_patches(arcs, periodic~, wrap_sleeve~, sleeve_closed~, tool_closed~)
   } else {
     ruling_chains(result)
   }

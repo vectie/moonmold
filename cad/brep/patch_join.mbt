@@ -5,6 +5,7 @@
 fn join_patches(
   arcs : Array[Array[RulingSpan]],
   periodic~ : Bool,
+  wrap_sleeve~ : Bool = true,
   sleeve_closed~ : Bool = false,
   tool_closed~ : Bool = false,
 ) -> Array[Array[RulingSpan]] raise {
@@ -19,7 +20,12 @@ fn join_patches(
   for i, (x, y) in tips {
     for j in 0..<i {
       let (p, q) = tips[j]
-      if align_turn(p, x, both=sleeve_closed).sub(x).length() < 1.0e-10 &&
+      let left = if wrap_sleeve {
+        align_turn(p, x, both=sleeve_closed)
+      } else {
+        p
+      }
+      if left.sub(x).length() < 1.0e-10 &&
         (if periodic { align_turn(q, y, both=tool_closed) } else { q })
         .sub(y)
         .length() <
@@ -70,7 +76,7 @@ fn join_patches(
           }
           result
         }
-        let sleeve = orient(part.sleeve, true, true)
+        let sleeve = orient(part.sleeve, wrap_sleeve, true)
         let blade = orient(part.blade, periodic, false)
         // One common, strictly increasing knot vector for both lifts.
         let hi = length +
@@ -95,7 +101,8 @@ fn join_patches(
   }
   for i, (x, y) in tips {
     if other[i] < 0 {
-      guard (!sleeve_closed && (x.y == 0 || x.y == 1)) ||
+      guard (!wrap_sleeve && (x.x == 0 || x.x == 1)) ||
+        (!sleeve_closed && (x.y == 0 || x.y == 1)) ||
         (!tool_closed && (y.y == 0 || y.y == 1)) ||
         (!periodic && (y.x == 0 || y.x == 1)) else {
         fail("Loose patch endpoint")
@@ -162,8 +169,9 @@ fn joined_trace(
   x : @nurbs.Curve,
   y : @nurbs.Curve,
   periodic~ : Bool,
+  wrap_sleeve~ : Bool = true,
 ) -> @nurbs.Curve raise {
-  let first = patch_lifts(a, x, periodic=true)
+  let first = patch_lifts(a, x, periodic=wrap_sleeve)
   let second = patch_lifts(b, y, periodic~)
   guard first.length() == second.length() else {
     fail("Mismatched patch spans")

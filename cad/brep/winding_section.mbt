@@ -113,10 +113,33 @@ fn ruling_station(path : Curve, rim : Curve, p : Vec) -> Double raise {
 }
 
 ///|
+// Inspection and division share the surface and the active trims.
+// A measured face is only needed once the regions have been built.
+priv struct TraceDomain {
+  axis : Int32
+  support : @nurbs.Surface
+  loops : Array[SheetLoop]
+}
+
+///|
+fn SheetDomain::trace_domain(f : SheetDomain) -> TraceDomain {
+  { axis: f.axis, support: f.support, loops: f.loops, }
+}
+
+///|
+fn TraceDomain::local_point(f : TraceDomain, p : Vec) -> Vec {
+  if f.axis == 0 {
+    p
+  } else {
+    wrap_point(p, both=f.axis == 3)
+  }
+}
+
+///|
 // Both fitted paths have the same parameter. Clip once in their
 // common interval, including every relevant translated trim loop.
-fn SheetDomain::ruling_limits(
-  f : SheetDomain,
+fn TraceDomain::ruling_limits(
+  f : TraceDomain,
   uv : @nurbs.Curve,
   stops : Array[Double],
 ) -> ((Double) -> Bool) raise {
@@ -173,7 +196,7 @@ fn SheetDomain::ruling_limits(
         let wire = sides.map(e => { ..e, curve: e.curve.placed(shift), })
         wires.push((loop_.outer, wire))
         for j, side in wire {
-          if loop_.connector(loop_.edges[j], both=f.axis == 3) {
+          if f.axis != 0 && loop_.connector(loop_.edges[j], both=f.axis == 3) {
             continue
           }
           let hits = []
@@ -224,6 +247,49 @@ fn SheetDomain::winding_sections(
       _ => (patch_chains(s, oriented, adaptive=true, periodic~), true)
     }
   }
+  let result = sleeve
+    .trace_domain()
+    .section_paths(tool.trace_domain(), chains, adaptive~, swap~, reverse~)
+  if result.is_empty() {
+    None
+  } else {
+    Some(result)
+  }
+}
+
+///|
+// An open surface can turn back just like a sleeve, but both ends
+// of its U range are real boundaries. Never translate an open UV.
+fn joint_sections(
+  a : @nurbs.Surface,
+  b : @nurbs.Surface,
+  first~ : Array[SheetLoop] = [],
+  second~ : Array[SheetLoop] = [],
+) -> Array[SheetSeam] raise {
+  let left = TraceDomain::{ axis: 0, support: a, loops: first, }
+  let right = TraceDomain::{ axis: 0, support: b, loops: second, }
+  let chains = patch_chains(
+    a,
+    b,
+    adaptive=true,
+    periodic=false,
+    wrap_sleeve=false,
+  )
+  left.section_paths(right, chains, adaptive=true, swap=false, reverse=false)
+}
+
+///|
+fn TraceDomain::section_paths(
+  sleeve : TraceDomain,
+  tool : TraceDomain,
+  chains : Array[Array[RulingSpan]],
+  adaptive~ : Bool,
+  swap~ : Bool,
+  reverse~ : Bool,
+) -> Array[SheetSeam] raise {
+  let s = sleeve.support
+  let t = tool.support
+  let periodic = tool.axis != 0
   let result = []
   for chain in chains {
     let first = ruling_path(chain, true, false, adaptive~)
@@ -242,16 +308,12 @@ fn SheetDomain::winding_sections(
       let x = subcurve_uv(first, lo, hi)
       let y = subcurve_uv(second, lo, hi)
       let curve = if adaptive {
-        joined_trace(s, t, x, y, periodic~)
+        joined_trace(s, t, x, y, periodic~, wrap_sleeve=sleeve.axis != 0)
       } else {
         lift_trim(t, y)
       }
-      let p = wrap_point(x.at(0.5).point, both=sleeve.axis == 3)
-      let q = if periodic {
-        wrap_point(y.at(0.5).point, both=tool.axis == 3)
-      } else {
-        y.at(0.5).point
-      }
+      let p = sleeve.local_point(x.at(0.5).point)
+      let q = tool.local_point(y.at(0.5).point)
       let dir = s.at(p.x, p.y).normal().cross(t.at(q.x, q.y).normal())
       guard dir.length() > 1.0e-9 else { fail("Expected transverse rulings") }
       let flip = (dir.dot(curve.at(0.5).tangent) < 0) != reverse
@@ -275,11 +337,7 @@ fn SheetDomain::winding_sections(
       )
     }
   }
-  if result.is_empty() {
-    None
-  } else {
-    Some(result)
-  }
+  result
 }
 
 ///|

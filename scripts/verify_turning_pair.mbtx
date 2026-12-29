@@ -1,0 +1,499 @@
+----
+import {
+  "moonbitlang/core/math",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/async/process",
+  "moonbitlang/x/fs",
+}
+----
+
+///|
+// Both charts turn at U=1/2. The first common branch on u=s is
+// either a diagonal or an ellipse. The opposite arm u=1-s crosses
+// the saddle at a different height and contributes a separate cut.
+struct Design {
+  cx : Double
+  cy : Double
+  rx : Double
+  ry : Double
+}
+
+///|
+fn Design::net(d : Design, tool : Bool) -> Json {
+  let basis : Json = { "degree": 2, "knots": [0, 0, 0, 1, 1, 1] }
+  let net = [1.0, -1.0, 1.0].mapi((i, h) => {
+    let u = i.to_double() / 2
+    [0.0, 0.5, 1.0].mapi((j, t) => {
+      let gap = if !tool {
+        0.0
+      } else if d.rx > 0 {
+        let x = u - d.cx
+        let y = t - d.cy
+        let ratio = d.rx / d.ry
+        2.0 *
+        (
+          x * x -
+          (if i == 1 { 0.25 } else { 0 }) +
+          ratio * ratio * (y * y - (if j == 1 { 0.25 } else { 0 })) -
+          d.rx * d.rx
+        )
+      } else {
+        2.0 * (u - d.cx - d.cy * t)
+      }
+      let pole : Json = {
+        "point": {
+          "x": 10.0 * h,
+          "y": 8.0 * t,
+          "z": 3.0 + 4 * u + 0.8 * h * t + gap,
+        },
+        "weight": 1,
+      }
+      pole
+    })
+  })
+  ["Net", { "u": basis, "v": basis, "net": Json(net) }]
+}
+
+///|
+let cases : Array[Design] = [
+  { cx: 0.245, cy: 0.49, rx: 0.105, ry: 0.105, },
+  { cx: 0.21, cy: 0.53, rx: 0.08, ry: 0.14, },
+  { cx: 0.265, cy: 0.41, rx: 0.085, ry: 0.07, },
+  { cx: 0.22, cy: 0.12, rx: 0, ry: 0, },
+]
+
+///|
+fn Design::pair(d : Design) -> Json {
+  let keep : Json = if d.rx > 0 {
+    [
+      {
+        "rim": [["", 0, 0, 1], ["", 2, 1, 0], ["", 3, 0, 0]],
+        "path": [{ "count": 1, "left": 0, "right": 0, "below": 0, "above": 0 }],
+        "holes": 0,
+        "count": 3,
+        "side": 1,
+      },
+    ]
+  } else {
+    [
+      {
+        "rim": [["", 0, 1, 1], ["", 2, 1, 1]],
+        "path": [],
+        "holes": 0,
+        "count": 3,
+        "side": 2,
+      },
+    ]
+  }
+  {
+    "schema": "moonmold.sheet-pair.v2",
+    "first": d.net(false),
+    "second": d.net(true),
+    "keep_first": keep,
+    "keep_second": keep,
+  }
+}
+
+///|
+// A 270-degree arc cannot project one-to-one onto any line in
+// its cross-section. The two patches also have different V clocks.
+fn shell(right : Bool, shift : Double) -> Json {
+  let w = 0.5.sqrt()
+  let net = [
+    (0.0, -1.0),
+    (1.0, -1.0),
+    (1.0, 0.0),
+    (1.0, 1.0),
+    (0.0, 1.0),
+    (-1.0, 1.0),
+    (-1.0, 0.0),
+  ].mapi((i, xy) => {
+    [0.0, 0.5, 1.0].mapi((j, t) => {
+      let radius = if j == 1 { 4.6 } else { 4.0 }
+      let x = if right { shift - xy.0 * radius } else { xy.0 * radius }
+      let y = xy.1 * radius
+      let weight = (if i % 2 == 0 { 1.0 } else { w }) *
+        (if right { [1.0, 1.2, 1.44][j] } else { 1.0 })
+      let pole : Json = {
+        "point": { "x": x, "y": y, "z": 8.0 * t },
+        "weight": weight,
+      }
+      pole
+    })
+  })
+  let a = 1.0 / 3
+  let b = 2.0 / 3
+  [
+    "Net",
+    {
+      "u": { "degree": 2, "knots": [0, 0, 0, a, a, b, b, 1, 1, 1] },
+      "v": { "degree": 2, "knots": [0, 0, 0, 1, 1, 1] },
+      "net": Json(net),
+    },
+  ]
+}
+
+///|
+// Integrate the analytic patches without the modeller's trims, tessellation
+// or area evaluator. All quadrature parameters run from zero to one.
+fn integrate(n : Int32, f : (Double) -> Double) -> Double {
+  let mut sum = 0.0
+  for i in 0..<=n {
+    let w = if i == 0 || i == n { 1.0 } else if i % 2 == 1 { 4.0 } else { 2.0 }
+    sum += w * f(i.to_double() / n.to_double())
+  }
+  sum / (3.0 * n.to_double())
+}
+
+///|
+fn Design::gap(d : Design, u : Double, t : Double) -> Double {
+  if d.rx == 0 {
+    return 2.0 * (u - d.cx - d.cy * t)
+  }
+  let x = u - d.cx
+  let y = (t - d.cy) * d.rx / d.ry
+  2.0 * (x * x + y * y - d.rx * d.rx)
+}
+
+///|
+fn Design::area(d : Design, tool : Bool, n : Int32) -> Double {
+  integrate(n, v => {
+    let theta = 2.0 * @math.PI * v
+    let lower = d.cx + d.cy * v
+    let s = (4.0 + 2.0 * lower) / 10
+    let width = (if tool { s } else { 1.0 - s }) - lower
+    integrate(n, r => {
+      let (u, t, jac) = if d.rx > 0 {
+        (
+          d.cx + d.rx * r * @math.cos(theta),
+          d.cy + d.ry * r * @math.sin(theta),
+          2.0 * @math.PI * d.rx * d.ry * r,
+        )
+      } else {
+        (lower + width * r, v, width)
+      }
+      let (du, dt) = if !tool {
+        (0.0, 0.0)
+      } else if d.rx > 0 {
+        (4.0 * (u - d.cx), 4.0 * (t - d.cy) * d.rx * d.rx / (d.ry * d.ry))
+      } else {
+        (2.0, -2.0 * d.cy)
+      }
+      let h = 2.0 * u - 1
+      let dx = 40.0 * h
+      let zu = 4.0 + 0.08 * t * dx + du
+      let zt = 0.8 * h * h + dt
+      jac * (64.0 * zu * zu + dx * dx * (64.0 + zt * zt)).sqrt()
+    })
+  })
+}
+
+///|
+fn lens(shift : Double) -> Json {
+  let keep : Json = [
+    {
+      "rim": [["", 0, 0, 0], ["", 1, 0, 0], ["", 2, 0, 0], ["", 3, 0, 0]],
+      "path": [{ "count": 1, "left": 0, "right": 0, "below": 0, "above": 0 }],
+      "holes": 0,
+      "count": 2,
+      "side": 2,
+    },
+  ]
+  {
+    "schema": "moonmold.sheet-pair.v2",
+    "first": shell(false, shift),
+    "second": shell(true, shift),
+    "keep_first": keep,
+    "keep_second": keep,
+  }
+}
+
+///|
+// The angular width vanishes like a square root at either end.
+// Substitution t=1/2+half*sin(angle) regularizes both endpoints.
+fn lens_area(shift : Double, n : Int32) -> Double {
+  let half = ((4.3 - shift / 2) / 1.2).sqrt()
+  integrate(n, v => {
+    let a = @math.PI * (v - 0.5)
+    let z = half * @math.sin(a)
+    let radius = 4.3 - 1.2 * z * z
+    let width = 2.0 * @math.acos((shift / (2.0 * radius)).min(1.0))
+    width *
+    radius *
+    (64.0 + 5.76 * z * z).sqrt() *
+    @math.PI *
+    half *
+    @math.cos(a)
+  })
+}
+
+///|
+fn check_stations(
+  edges : Array[Json],
+  design : Design?,
+  shift : Double,
+) -> Unit raise {
+  for e in edges {
+    guard e
+      is {
+        "edge": [
+          "Rational",
+          { "basis": { "degree": 12, .. }, "poles": Array(poles), .. },
+          ..,
+        ],
+        ..
+      } else {
+      fail("Missing composed curve")
+    }
+    assert_true(poles.length() > 12 && (poles.length() - 1) % 12 == 0)
+    for i = 0; i < poles.length(); i = i + 12 {
+      guard poles[i]
+        is {
+          "point": {
+            "x": Number(x, ..),
+            "y": Number(y, ..),
+            "z": Number(z, ..),
+            ..
+          },
+          ..
+        } else {
+        fail("Missing endpoint")
+      }
+      if design is Some(d) {
+        let t = y / 8
+        let u = (z - 3.0 - 0.08 * x * t) / 4
+        let h = 2.0 * u - 1
+        assert_true((x - 10.0 * h * h).abs() < 1.0e-7)
+        let same = d.gap(u, t)
+        let other = 4.0 * (1.0 - 2.0 * u) + d.gap(1.0 - u, t)
+        assert_true(same.abs().min(other.abs()) < 1.0e-7)
+      } else {
+        let t = z / 8
+        assert_true((x - shift / 2).abs() < 1.0e-7)
+        assert_true(
+          ((x * x + y * y).sqrt() - 4 - 1.2 * t * (1 - t)).abs() < 1.0e-7,
+        )
+      }
+    }
+  }
+}
+
+///|
+fn scene(recipe : Json) -> Json {
+  {
+    "schema": "vectie.moonmold.native-scene.v3",
+    "units": "mm",
+    "coordinate_frame": "z-up-right-handed",
+    "objects": [
+      {
+        "id": "sheet-a-1",
+        "material": "alloy",
+        "rgb": 5406866,
+        "presentation_only": false,
+        "shape": ["Freeform", ["SheetSkin", recipe, 0.25, 0.001]],
+      },
+    ],
+    "views": [
+      {
+        "name": "render",
+        "width": 640,
+        "height": 480,
+        "eye": { "x": 1.2, "y": -1.5, "z": 0.9 },
+        "up": { "x": 0, "y": 0, "z": 1 },
+        "hide": [],
+      },
+    ],
+  }
+}
+
+///|
+async fn delivery(bin : String, dir : String, recipe : Json) -> Unit {
+  let source = dir + "/oval.scene.json"
+  let step = dir + "/step"
+  let restored = dir + "/read"
+  @fs.write_string_to_file(source, scene(recipe).stringify())
+  assert_eq(@process.run(bin, ["exchange", source, step]).exit_code, 0)
+  assert_eq(
+    @process.run(bin, ["import-step", step + "/model.step", restored]).exit_code,
+    0,
+  )
+  fn volume(report : String) -> Double raise {
+    guard @json.parse(@fs.read_file_to_string(report))
+      is {
+        "objects": [{ "volume_mm3": Number(v, ..), .. }],
+        "construction_release": false,
+        ..
+      } &&
+      v > 0 else {
+      fail("Missing solid in " + report)
+    }
+    v
+  }
+  let original = volume(step + "/exchange.json")
+  let imported = volume(restored + "/scene-manifest.json")
+  assert_true((original - imported).abs() < 1.0e-8)
+  async fn section(path : String, name : String) -> Double {
+    let plan : Json = {
+      "schema": "vectie.moonmold.drawing-plan.v6",
+      "number": "MM-DOUBLE-TURN",
+      "revision": "A",
+      "section_normal": { "x": 0, "y": 1, "z": 0 },
+      "section_offset_mm": 3.92,
+      "visibility": "boundary",
+      "section_method": "boundary",
+      "scene": @json.parse(@fs.read_file_to_string(path)),
+      "details": [],
+      "tolerances": [],
+    }
+    let paper = dir + "/" + name + "-paper"
+    @fs.write_string_to_file(paper + ".drawings.json", plan.stringify())
+    assert_eq(
+      @process.run(bin, ["drawings", paper + ".drawings.json", paper]).exit_code,
+      0,
+    )
+    guard @json.parse(@fs.read_file_to_string(paper + "/drawings.json"))
+      is {
+        "construction_release": false,
+        "sections": { "sampled_parts": 0, .. },
+        "visibility": { "sampled_views": 0, .. },
+        "parts": [
+          { "section": { "loops": [_], "area_mm2": Number(a, ..), .. }, .. },
+        ],
+        ..
+      } &&
+      a > 0 else {
+      fail("Missing boundary section in " + paper)
+    }
+    a
+  }
+  let a = section(source, "oval")
+  let b = section(restored + "/model.scene.json", "read")
+  println(
+    "Volume (mm³), section (mm²) before and after STEP " +
+    Json::Json([original, imported, a, b]).stringify(),
+  )
+  assert_true((a - b).abs() < 1.0e-8)
+}
+
+///|
+async fn main {
+  let (tools, out, paper) = match @env.args() {
+    [_, tools, out] => (tools, out, false)
+    [_, tools, out, "--delivery"] => (tools, out, true)
+    _ => fail("Expected BIN NEW_DIRECTORY [--delivery]")
+  }
+  guard !@fs.path_exists(out) else { fail("Choose a fresh directory") }
+  @fs.create_dir(out)
+  let bin = tools + "/moonmold-native-cad"
+  fn read(path : String) raise {
+    @json.parse(@fs.read_file_to_string(path))
+  }
+  async fn verify(
+    name : String,
+    pair : Json,
+    fixture : String,
+    design : Design?,
+    shift : Double,
+  ) {
+    let base = out + "/" + name
+    let src = base + ".sheet-pair.json"
+    if fixture != "" {
+      assert_true(
+        read("fixtures/kernel/turning-" + fixture + ".sheet-pair.json") == pair,
+      )
+    }
+    @fs.write_string_to_file(src, pair.stringify())
+    assert_eq(
+      @process.run(bin, ["sheet-divide", src, base + ".json"]).exit_code,
+      0,
+    )
+    let result = read(base + ".json")
+    assert_false(result is { "division": { "tangencies": [_, ..], .. }, .. })
+    guard result
+      is {
+        "division": {
+          "seams": Array(edges),
+          "first": Array(f),
+          "second": Array(s),
+          ..
+        },
+        "first": one,
+        "second": two,
+        "repair_first": false,
+        "repair_second": false,
+        ..
+      } else {
+      fail("Unresolved cut " + name)
+    }
+    let count = if design is None { 2 } else { 3 }
+    assert_eq(f.length(), count)
+    assert_eq(s.length(), count)
+    assert_eq(edges.length(), if design is Some(d) && d.rx > 0 { 3 } else { 2 })
+    check_stations(edges, design, shift)
+    for (side, selected) in [("a", one), ("b", two)] {
+      guard selected
+        is { "recipes": [recipe], "area_mm2": Number(value, ..), .. } else {
+        fail("Lost panel " + name)
+      }
+      let path = base + "." + side
+      @fs.write_string_to_file(path + ".sheet.json", recipe.stringify())
+      assert_eq(
+        @process.run(bin, [
+          "sheet-face",
+          path + ".sheet.json",
+          path + ".face.json",
+        ]).exit_code,
+        0,
+      )
+      guard read(path + ".face.json")
+        is { "face": { "area_mm2": Number(check, ..), .. }, .. } else {
+        fail("Lost replay " + name)
+      }
+      fn area(n : Int32) {
+        if design is Some(d) {
+          d.area(side == "b", n)
+        } else {
+          lens_area(shift, n)
+        }
+      }
+      let expected = area(768)
+      println(
+        name +
+        "." +
+        side +
+        " area / integral / replay (mm²) " +
+        Json::Json([value, expected, check]).stringify(),
+      )
+      assert_true((area(384) - expected).abs() < 1.0e-7)
+      assert_true(
+        (value - expected).abs() < (expected * 0.00025).min(1.0e-6) &&
+        (value - check).abs() < 1.0e-7,
+      )
+    }
+  }
+  for i, d in cases {
+    let fixture = match i {
+      0 => "oval"
+      3 => "cuts"
+      _ => ""
+    }
+    verify("turn-" + i.to_string(), d.pair(), fixture, Some(d), 0)
+  }
+  for i, x in [8.599999, 8.59999, 8.5999, 8.599, 8.59, 8.5, 8.35] {
+    verify(
+      "lens-" + i.to_string(),
+      lens(x),
+      if i == 0 {
+        "lens"
+      } else {
+        ""
+      },
+      None,
+      x,
+    )
+  }
+  if paper {
+    delivery(bin, out, read(out + "/turn-0.a.sheet.json"))
+  }
+}
