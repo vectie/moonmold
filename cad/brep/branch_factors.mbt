@@ -7,11 +7,7 @@ fn branch_slice(s : @nurbs.Surface, u : Double) -> Array[(Double, Int32)] {
   let roots = []
   for (a, b, ps) in path.spans(0, 1) {
     let row = ps.map(p => p.point.z * p.weight)
-    let ts = station_roots(row)
-    if a > 0 && ps[0].point.z.abs() < 1.0e-12 {
-      ts.insert(0, 0.0)
-    }
-    for t in ts {
+    for t in span_stations(ps, row, a > 0) {
       let mut order = 1
       let mut r = row
       while r.length() > 2 {
@@ -159,9 +155,9 @@ fn mixed_branches(
 }
 
 ///|
-// For ordered graphs the sign just below the first branch is
-// the sign at v=0. Each odd factor changes it once. This orients
-// crossings even when the entire first derivative vanishes.
+// The order of equal-multiplicity roots can reverse across the
+// chart. Endpoint pairings are proposals until the complete field
+// has been checked.
 fn factored_branches(
   base : @nurbs.Surface,
   s : @nurbs.Surface,
@@ -192,70 +188,132 @@ fn factored_branches(
   }
   charts.push((1.0, 1.0))
   for (r, q) in charts {
-    let fits = Array::makei(s.u.degree.min(8), i => (i + 1, false))
-    // Preserve interior fits whenever available. A STEP writer can
-    // round the middle rows enough to separate a repeated root.
-    fits.push((1, true))
-    fits.push((2, true))
-    for (n, boundary) in fits {
-      guard propose_factors(s, orders, n, r, q, projected~, boundary~)
+    // Try lower degrees first. A rounded interior slice can give a
+    // high-degree fit for a simple quadratic. After lifting, each
+    // extra degree adds a full column of poles per transverse degree.
+    let fits = []
+    for n in 1..<=s.u.degree.min(8).max(2) {
+      // At a given degree the endpoint fit is polynomial in the
+      // trial chart. A rational fit can require an extra degree
+      // to represent u with the same denominator.
+      if n <= 2 {
+        fits.push((n, true, 0))
+        if orders == orders.rev() {
+          fits.push((n, true, 1))
+        }
+      }
+      fits.push((n, false, 0))
+      // Two equal orders leave no multiplicity label to follow. Try
+      // a single change of order between adjacent interpolation rows.
+      if orders.length() == 2 && orders[0] == orders[1] {
+        for k in 1..<=(2 * n) {
+          fits.push((n, false, k))
+        }
+      }
+    }
+    let cache = Map([])
+    for (n, boundary, swap) in fits {
+      guard propose_factors(s, orders, n, r, q, swap~, boundary~, cache~)
         is Some(graphs) else {
         continue
       }
       guard verified_factors(s, graphs, q, projected) is Some(initial) else {
         continue
       }
-      let mut sign = initial
-      let lines = []
-      for index, g in graphs {
-        let crossing = g.order % 2 == 1
-        if projected && !crossing {
-          continue
-        }
-        let net = lift_trim(base, g.path())
-        if projected {
-          // A transverse intersection in the chart can have fifth
-          // order contact in projection. Retain the shared vertex
-          // before losing depth.
-          let stops = [1.0]
-          for j, h in graphs {
-            if j == index || h.order % 2 == 0 {
-              continue
-            }
-            let left = bernstein_product(g.a, h.b)
-            let right = bernstein_product(g.b, h.a)
-            stops.append(station_roots(left.mapi((i, v) => v - right[i])))
-          }
-          stops.sort()
-          let mut start = 0.0
-          for end in stops {
-            if end - start > 1.0e-12 {
-              lines.push(SingularBranch::{
-                edge: Rational(net, start, end),
-                crossing: true,
-              })
-              start = end
-            }
-          }
-          continue
-        }
-        let c = Curve::Rational(net, 0, 1)
-        if crossing {
-          sign = !sign
-        }
-        lines.push({
-          edge: if !crossing || sign != flip {
-            c
-          } else {
-            c.reverse()
-          },
-          crossing,
-        })
+      if orient_factors(base, graphs, initial, flip, projected) is Some(lines) {
+        return Some(lines)
       }
-      return Some(lines)
     }
   }
   None
+}
+
+///|
+// A transverse intersection of two odd factors reverses the
+// material side on both. Solve once in the common chart before
+// lifting, since projection can reduce the separation to roundoff.
+fn orient_factors(
+  base : @nurbs.Surface,
+  graphs : Array[RootGraph],
+  initial : Bool,
+  flip : Bool,
+  projected : Bool,
+) -> Array[SingularBranch]? raise {
+  let stops = Array::makei(graphs.length(), _ => [1.0])
+  for i, g in graphs {
+    if g.order % 2 == 0 {
+      continue
+    }
+    for j in (i + 1)..<graphs.length() {
+      let h = graphs[j]
+      if h.order % 2 == 0 {
+        continue
+      }
+      let left = bernstein_product(g.a, h.b)
+      let right = bernstein_product(g.b, h.a)
+      let gap = left.mapi((k, x) => x - right[k])
+      let scale = bernstein_product(g.a, h.a)
+      if positive_controls(gap.mapi((k, x) => x - 1.0e-12 * scale[k]), 8) {
+        continue
+      }
+      let ts = station_roots(gap)
+      if !projected {
+        guard !ts.is_empty() else { return None }
+        let n = gap.length() - 1
+        let slope = Array::makei(n, k => (gap[k + 1] - gap[k]) * n.to_double())
+        // Fitting can move a double zero just above or below zero.
+        // Neither a hairline gap nor two spurious crossings can
+        // decide the topology at a stationary contact.
+        for t in station_roots(slope) {
+          guard view_value(gap, t).abs() > 1.0e-12 * view_value(scale, t) else {
+            return None
+          }
+        }
+        for t in ts {
+          guard view_value(slope, t).abs() > 1.0e-10 * view_value(scale, t) else {
+            return None
+          }
+        }
+      }
+      stops[i].append(ts)
+      stops[j].append(ts)
+    }
+  }
+  let lines : Array[SingularBranch] = []
+  let mut sign = initial
+  for i, g in graphs {
+    let crossing = g.order % 2 == 1
+    if !crossing && projected {
+      continue
+    }
+    let net = lift_trim(base, g.path())
+    if crossing {
+      sign = !sign
+    }
+    let mut side = sign
+    let mut start = 0.0
+    stops[i].sort()
+    for end in stops[i] {
+      if end - start <= 1.0e-12 {
+        if !projected {
+          return None
+        }
+        continue
+      }
+      let c = Curve::Rational(net, start, end)
+      lines.push({
+        edge: if projected || !crossing || side != flip {
+          c
+        } else {
+          c.reverse()
+        },
+        crossing,
+      })
+      side = !side
+      start = end
+    }
+  }
+  Some(lines)
 }
 
 ///|
@@ -384,8 +442,9 @@ fn propose_factors(
   n : Int32,
   r : Double,
   q : Double,
-  projected~ : Bool = false,
+  swap~ : Int32 = 0,
   boundary~ : Bool = false,
+  cache~ : Map[(Int32, Int32), Array[Double]?] = {},
 ) -> Array[RootGraph]? {
   let stations = []
   for i in 0..<=(2 * n) {
@@ -393,13 +452,15 @@ fn propose_factors(
       continue
     }
     let t = i.to_double() / (2 * n).to_double()
-    let row = branch_slice(s, t / (r * (1 - t) + t))
-    guard branch_positions(row, orders) is Some(values) else { return None }
-    stations.push(values)
+    let key = (n, i)
+    if !cache.contains(key) {
+      let row = branch_slice(s, t / (r * (1 - t) + t))
+      cache[key] = branch_positions(row, orders)
+    }
+    guard cache[key] is Some(values) else { return None }
+    stations.push(if swap > 0 && i >= swap { values.rev() } else { values })
   }
   let graphs = []
-  let mut lo = [0.0]
-  let mut denom = [1.0]
   for j, order in orders {
     let values = stations.map(row => {
       let t = row[j]
@@ -430,18 +491,6 @@ fn propose_factors(
     }
     for i, x in a {
       guard x.is_finite() && b[i] > 0 && b[i] < x else { return None }
-    }
-    // Even factors cannot reverse the orientation of a cut. Only
-    // two odd factors passing each other would do so. A projected
-    // fold is an unoriented curve and needs no such restriction.
-    if !projected && order % 2 == 1 {
-      let lower = bernstein_product(a, lo)
-      let upper = bernstein_product(b, denom)
-      guard positive_controls(upper.mapi((i, x) => x - lower[i]), 8) else {
-        return None
-      }
-      lo = b
-      denom = a
     }
     graphs.push(RootGraph::{
       a: a.mapi((i, x) => @math.pow(r, i.to_double()) * (q * (x - b[i]) + b[i])),

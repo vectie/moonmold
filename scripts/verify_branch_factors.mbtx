@@ -14,16 +14,18 @@ struct Tracks {
   b : Array[Double]
   upper : Double
   meet : Double?
+  junction : Bool
 }
 
 ///|
-fn tracks(shift : Double, passing : Bool) -> Tracks {
+fn tracks(shift : Double, passing : Bool, junction : Bool) -> Tracks {
   if passing {
     {
       a: [0.15, 0.55, 0],
       b: [0.65 + shift, -0.45, 0],
       upper: 0.575 - shift,
       meet: Some(0.5 + shift),
+      junction,
     }
   } else {
     {
@@ -31,6 +33,7 @@ fn tracks(shift : Double, passing : Bool) -> Tracks {
       b: [0.72 + shift, -0.42, 0.39],
       upper: 0.36 - shift,
       meet: None,
+      junction: false,
     }
   }
 }
@@ -43,17 +46,20 @@ fn height(row : Array[Double], u : Double) -> Double {
 ///|
 // Build the scalar height in powers independently of Bernstein
 // multiplication in the kernel. Each coefficient of u^p v^q
-// contributes C(i,p)/C(10,p) C(j,q)/C(5,q) to control (i,j).
+// contributes C(i,p)/C(n,p) C(j,q)/C(m,q) to control (i,j).
 fn roof(paths : Tracks, gain : Double, ratio : Double) -> (Json, Double) {
   let mut powers = [[1.0]]
-  for i in 0..<5 {
-    let term = if i < 2 { paths.a } else { paths.b }
-    let next = Array::makei(2 * i + 3, _ => Array::make(i + 2, 0.0))
+  let m = if paths.junction { 6 } else { 5 }
+  let d = if paths.junction { 1 } else { 2 }
+  let n = d * m
+  for i in 0..<m {
+    let term = if i < m - 3 { paths.a } else { paths.b }
+    let next = Array::makei(d * (i + 1) + 1, _ => Array::make(i + 2, 0.0))
     for p, row in powers {
       for q, x in row {
         next[p][q + 1] += x
-        for k, y in term {
-          next[p + k][q] -= y * x
+        for k in 0..<=d {
+          next[p + k][q] -= term[k] * x
         }
       }
     }
@@ -66,16 +72,20 @@ fn roof(paths : Tracks, gain : Double, ratio : Double) -> (Json, Double) {
     }
     value
   }
-  let net = Array::makei(11, i => {
-    Array::makei(6, j => {
+  let net = Array::makei(n + 1, i => {
+    Array::makei(m + 1, j => {
       let mut z = 0.0
       for p, row in powers {
         for q, x in row {
-          z += x * basis(i, p, 10) * basis(j, q, 5)
+          z += x * basis(i, p, n) * basis(j, q, m)
         }
       }
       let pole : Json = {
-        "point": { "x": i, "y": 8.0 * j.to_double() / 5, "z": 3.0 + gain * z },
+        "point": {
+          "x": 10.0 * i.to_double() / n.to_double(),
+          "y": 8.0 * j.to_double() / m.to_double(),
+          "z": 3.0 + gain * z,
+        },
         "weight": @math.pow(ratio, j.to_double()),
       }
       pole
@@ -95,7 +105,7 @@ fn roof(paths : Tracks, gain : Double, ratio : Double) -> (Json, Double) {
       mean += x / ((p + 1) * (q + 1)).to_double()
     }
   }
-  ({ "u": axis(10), "v": axis(5), "net": Json(net) }, 80 * (3 + gain * mean))
+  ({ "u": axis(n), "v": axis(m), "net": Json(net) }, 80 * (3 + gain * mean))
 }
 
 ///|
@@ -149,8 +159,9 @@ fn near(x : Double, y : Double) -> Bool {
 }
 
 ///|
-// b is a seam but not a silhouette. The additional fold is
-// c=(3a+2b)/5 from differentiating (v-a)^2 (v-b)^3.
+// Differentiate the physical height in v. With orders 2 and 3
+// the two folds are a and (3a+2b)/5. With orders 3 and 3 only
+// (a+b)/2 turns. Both branches now split at their meeting.
 fn check_path(
   edge : Json,
   paths : Tracks,
@@ -166,7 +177,8 @@ fn check_path(
   let (x1, _, _) = point(curve, end)
   let lo = x0.min(x1)
   let hi = x0.max(x1)
-  let side = if contour && paths.meet is Some(t) {
+  let split = if paths.junction { !contour } else { contour }
+  let side = if split && paths.meet is Some(t) {
     if near(lo, 0) && near(hi, 10 * t) {
       "-left"
     } else if near(lo, 10 * t) && near(hi, 10) {
@@ -199,11 +211,17 @@ fn check_path(
       a
     } else if kind == "b" {
       b
+    } else if paths.junction {
+      (a + b) / 2
     } else {
       (3 * a + 2 * b) / 5
     }
+    let factor = if paths.junction { v - a } else { 1.0 }
     guard near(v, h) &&
-      near(z, 3 + gain * (v - a) * (v - a) * (v - b) * (v - b) * (v - b)) else {
+      near(
+        z,
+        3 + gain * factor * (v - a) * (v - a) * (v - b) * (v - b) * (v - b),
+      ) else {
       fail("Off surface at " + x.to_string())
     }
     for path in uv {
@@ -217,7 +235,18 @@ fn check_path(
 }
 
 ///|
-async fn check_drawing(path : String, paths : Tracks, gain : Double) -> Double {
+fn complete_arms(arms : Array[String]) -> Bool {
+  arms.length() == 4 &&
+  ["a-left", "a-right", "b-left", "b-right"].all(k => arms.contains(k))
+}
+
+///|
+async fn check_drawing(
+  path : String,
+  paths : Tracks,
+  gain : Double,
+  ratio : Double,
+) -> Double {
   let doc = @json.parse(@fs.read_text(path + "/drawings.json"))
   guard doc
     is {
@@ -231,21 +260,51 @@ async fn check_drawing(path : String, paths : Tracks, gain : Double) -> Double {
       },
       "parts": [
         {
-          "section": {
-            "area_mm2": Number(area, ..),
-            "loops": [{ "edges": Array(edges), .. }],
-            ..
-          },
+          "section": { "area_mm2": Number(area, ..), "loops": Array(loops), .. },
           ..
         },
       ],
       ..
-    } &&
-    near(area, 80 * (if gain > 0 { paths.upper } else { 1 - paths.upper })) &&
-    edges.filter(e => e is { "curve": ["Rational", ..], .. })
-    is [{ "curve": cut, .. }] &&
-    check_path(cut, paths, gain, 1, []) == "b" else {
+    } else {
     fail("Incorrect boundary section at " + path)
+  }
+  let cuts = []
+  // A graph of degree d on an (n,m) chart lifts to degree at
+  // most (n+m)d. Projective column speed can cost one extra degree
+  // in the graph. A STEP rewrite must preserve this bound.
+  let degree = if paths.meet is Some(_) { 1 } else { 2 }
+  let chart = if paths.junction { 12 } else { 15 }
+  let limit = chart * (if ratio == 1 { degree } else { degree + 1 })
+  for wire in loops {
+    guard wire
+      is { "edges": Array(edges), "signed_area_mm2": Number(a, ..), .. } &&
+      a > 0 else {
+      fail("Inverted or missing material loop at " + path)
+    }
+    for edge in edges {
+      if edge is { "curve": ["Rational", ..] as curve, .. } {
+        guard curve is ["Rational", { "poles": Array(ps), .. }, ..] &&
+          ps.length() <= limit + 1 else {
+          fail("Excess section degree at " + path)
+        }
+        cuts.push(check_path(curve, paths, gain, 1, []))
+      }
+    }
+  }
+  if paths.junction {
+    let t = paths.meet.unwrap()
+    let sides = 40.0 * (t * t + (1 - t) * (1 - t))
+    guard loops.length() == 2 &&
+      complete_arms(cuts) &&
+      near(area, if gain > 0 { 80 - sides } else { sides }) else {
+      fail("Wrong junction sectors at " + path)
+    }
+  } else {
+    guard loops.length() == 1 &&
+      cuts == ["b"] &&
+      near(area, 80 * (if gain > 0 { paths.upper } else { 1 - paths.upper })) else {
+      fail("Incorrect branch section at " + path)
+    }
   }
   for name in ["front", "locator"] {
     guard views.filter(v => v is { "view": String(s), .. } && s == name).get(0)
@@ -268,7 +327,9 @@ async fn check_drawing(path : String, paths : Tracks, gain : Double) -> Double {
         fail("Unexpected partial contour at " + path)
       }
       let kind = check_path(edge, paths, gain, 1, [], contour=true)
-      let visible = if paths.meet is Some(_) {
+      let visible = if paths.junction {
+        gain < 0
+      } else if paths.meet is Some(_) {
         name == "front" && (kind == "a-left" || kind == "c-right")
       } else if gain > 0 {
         name == "front" && kind == "a"
@@ -280,22 +341,24 @@ async fn check_drawing(path : String, paths : Tracks, gain : Double) -> Double {
       }
       kinds.push(kind)
     }
-    let expected = if paths.meet is Some(_) {
+    let expected = if paths.junction {
+      ["c"]
+    } else if paths.meet is Some(_) {
       ["a-left", "a-right", "c-left", "c-right"]
     } else {
       ["a", "c"]
     }
     guard kinds.length() == expected.length() &&
       expected.all(k => kinds.contains(k)) else {
-      fail("Expected only the two turning folds at " + path)
+      fail("Incorrect turning folds at " + path)
     }
   }
   area
 }
 
 ///|
-// Independent area of the curved strip b(u) <= v <= 1. Integrate
-// sqrt(1 + z_x² + z_y²) in physical coordinates using Simpson's rule.
+// Integrate sqrt(1 + z_x² + z_y²) in physical coordinates. Split the
+// quadrature at the junction so each sector has a smooth width.
 fn strip_area(paths : Tracks, gain : Double, n : Int32) -> Double {
   fn weight(i : Int32) -> Double {
     if i == 0 || i == n {
@@ -308,34 +371,96 @@ fn strip_area(paths : Tracks, gain : Double, n : Int32) -> Double {
   }
   let mut sum = 0.0
   let step = 1.0 / n.to_double()
-  for i in 0..<=n {
-    let u = i.to_double() * step
-    let a = height(paths.a, u)
-    let b = height(paths.b, u)
-    let da = paths.a[1] + 2 * paths.a[2] * u
-    let db = paths.b[1] + 2 * paths.b[2] * u
-    let mut row = 0.0
-    for j in 0..<=n {
-      let r = (1.0 - b) * j.to_double() * step
-      let p = b + r - a
-      let factor = gain * p * r * r
-      let dx = -factor * (2.0 * r * da + 3.0 * p * db) / 10
-      let dy = factor * (2.0 * r + 3.0 * p) / 8
-      row += weight(j) * (1.0 + dx * dx + dy * dy).sqrt()
+  let stops = if paths.junction {
+    [0.0, paths.meet.unwrap(), 1]
+  } else {
+    [0.0, 1]
+  }
+  for k in 1..<stops.length() {
+    let length = stops[k] - stops[k - 1]
+    for i in 0..<=n {
+      let u = stops[k - 1] + length * i.to_double() * step
+      let a = height(paths.a, u)
+      let b = height(paths.b, u)
+      let da = paths.a[1] + 2 * paths.a[2] * u
+      let db = paths.b[1] + 2 * paths.b[2] * u
+      let width = if paths.junction { a - b } else { 1.0 - b }
+      let mut row = 0.0
+      for j in 0..<=n {
+        let r = width * j.to_double() * step
+        let p = b + r - a
+        let order = if paths.junction { 3.0 } else { 2.0 }
+        let factor = gain * p * r * r * (if paths.junction { p } else { 1.0 })
+        let dx = -factor * (order * r * da + 3.0 * p * db) / 10
+        let dy = factor * (order * r + 3.0 * p) / 8
+        row += weight(j) * (1.0 + dx * dx + dy * dy).sqrt()
+      }
+      sum += weight(i) * row * width.abs() * length
     }
-    sum += weight(i) * row * (1.0 - b)
   }
   80.0 * sum * step * step / 9
 }
 
 ///|
+fn check_sectors(
+  division : Json,
+  paths : Tracks,
+  gain : Double,
+  ratio : Double,
+) -> Unit raise {
+  guard division
+    is {
+      "division": {
+        "seams": Array(seams),
+        "first": [_, _, _, _],
+        "second": Array(pieces),
+        ..
+      },
+      ..
+    } &&
+    !(division is { "division": { "tangencies": [_, ..], .. }, .. }) else {
+    fail("Missing crossed sheets")
+  }
+  let arms = []
+  for item in seams {
+    guard item is { "edge": edge, "first": f, "second": g, .. } else {
+      fail("Missing parameter traces")
+    }
+    arms.push(check_path(edge, paths, gain, ratio, [f, g]))
+  }
+  guard complete_arms(arms) else {
+    fail("Incorrect junction arms " + arms.join(","))
+  }
+  let t = paths.meet.unwrap()
+  let left = 40.0 * t * t
+  let right = 40.0 * (1 - t) * (1 - t)
+  let areas = []
+  for p in pieces {
+    guard p is { "area_mm2": Number(a, ..), .. } else {
+      fail("Missing sector area")
+    }
+    areas.push(a)
+  }
+  let expected = [left, right, 34.0 - right, 80.0 * paths.upper - right]
+  areas.sort()
+  expected.sort()
+  guard areas.length() == 4 else { fail("Missing sector") }
+  for i, a in areas {
+    guard near(a, expected[i]) else { fail("Wrong planar sector area") }
+  }
+}
+
+///|
 async fn main {
-  let (bin, dir, source) = match @env.args() {
-    [_, bin, dir] => (bin, dir, None)
-    [_, bin, dir, "--rewritten", path] => (bin, dir, Some(path))
+  let (bin, dir, junction, source) = match @env.args() {
+    [_, bin, dir] => (bin, dir, false, None)
+    [_, bin, dir, "--junctions"] => (bin, dir, true, None)
+    [_, bin, dir, "--rewritten", path] => (bin, dir, false, Some(path))
+    [_, bin, dir, "--junctions", "--rewritten", path] =>
+      (bin, dir, true, Some(path))
     _ =>
       fail(
-        "Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY [--rewritten DIRECTORY]",
+        "Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY [--junctions] [--rewritten DIRECTORY]",
       )
   }
   guard !@fs.exists(dir) else { fail("Choose a new output directory") }
@@ -354,21 +479,37 @@ async fn main {
     plan is { "scene": { "objects": [Object(part), _], .. }, .. } else {
     fail("Expected a roof drawing")
   }
-  options["number"] = "MM-MIXED"
+  options["number"] = if junction { "MM-JUNCTION" } else { "MM-MIXED" }
   options["section_offset_mm"] = 3
-  // Replay one selected rim on both faces. Inverting the height
-  // reverses the side of the cut and must invalidate this selection.
-  let keep : Json = [
-    {
-      "rim": [["", 1, 1, 0], ["", 2, 0, 0], ["", 3, 0, 1]],
-      "path": [],
-      "holes": 0,
-      "count": 2,
-      "side": 2,
-    },
-  ]
-  for
-    i, (shift, gain, ratio, passing) in [
+  // Replay the same rim selections on both faces. Inverting the
+  // height reverses the material side and invalidates the selection.
+  let keep : Json = if junction {
+    [
+      { "rim": [["", 3, 1, 1]], "path": [], "holes": 0, "count": 4, "side": 1 },
+      { "rim": [["", 1, 1, 1]], "path": [], "holes": 0, "count": 4, "side": 1 },
+    ]
+  } else {
+    [
+      {
+        "rim": [["", 1, 1, 0], ["", 2, 0, 0], ["", 3, 0, 1]],
+        "path": [],
+        "holes": 0,
+        "count": 2,
+        "side": 2,
+      },
+    ]
+  }
+  let trials = if junction {
+    [
+      (0.0, 5.0, 1.0, true),
+      (0.07, 5, 0.8, true),
+      (-0.04, 5, 1.25, true),
+      (0, -5, 1, true),
+      (0.07, -5, 0.8, true),
+      (-0.04, -5, 1.25, true),
+    ]
+  } else {
+    [
       (0.0, 5.0, 1.0, false),
       (0.04, 5, 1.0, false),
       (-0.06, 5, 0.8, false),
@@ -377,8 +518,10 @@ async fn main {
       (0, 5, 1, true),
       (0.07, 5, 0.8, true),
       (-0.04, 5, 1.25, true),
-    ] {
-    let paths = tracks(shift, passing)
+    ]
+  }
+  for i, (shift, gain, ratio, passing) in trials {
+    let paths = tracks(shift, passing, junction)
     let base = dir + "/" + i.to_string()
     let (s, volume) = roof(paths, gain, ratio)
     let pair : Json = {
@@ -394,15 +537,34 @@ async fn main {
     @fs.write_text(base + ".drawings.json", plan.stringify())
     run("sheet-divide", base + ".sheet-pair.json", base + ".json")
     let division = @json.parse(@fs.read_text(base + ".json"))
+    let selected = if junction {
+      check_sectors(division, paths, gain, ratio)
+      let t = paths.meet.unwrap()
+      40.0 * (t * t + (1 - t) * (1 - t))
+    } else {
+      guard division
+        is {
+          "division": {
+            "seams": [seam],
+            "tangencies": [touch],
+            "first": [_, _],
+            "second": [_, _],
+            ..
+          },
+          ..
+        } else {
+        fail("Missing mixed branches at " + base)
+      }
+      for (item, kind) in [(seam, "b"), (touch, "a")] {
+        guard item is { "edge": edge, "first": f, "second": g, .. } &&
+          check_path(edge, paths, gain, ratio, [f, g]) == kind else {
+          fail("Incorrect contact at " + base)
+        }
+      }
+      80.0 * paths.upper
+    }
     guard division
       is {
-        "division": {
-          "seams": [seam],
-          "tangencies": [touch],
-          "first": [_, _],
-          "second": [_, _],
-          ..
-        },
         "repair_first": a,
         "repair_second": b,
         "first": { "recipes": Array(top), "area_mm2": Number(surface, ..), .. },
@@ -415,15 +577,9 @@ async fn main {
       (if a is True {
         top.is_empty() && area == 0 && surface == 0
       } else {
-        top.length() == 1 && near(area, 80 * paths.upper)
+        top.length() == (if junction { 2 } else { 1 }) && near(area, selected)
       }) else {
       fail("Lost a region or stale selection at " + base)
-    }
-    for (item, kind) in [(seam, "b"), (touch, "a")] {
-      guard item is { "edge": edge, "first": f, "second": g, .. } &&
-        check_path(edge, paths, gain, ratio, [f, g]) == kind else {
-        fail("Incorrect contact at " + base)
-      }
     }
     if a is False {
       let expected = strip_area(paths, gain, 256)
@@ -431,20 +587,30 @@ async fn main {
         fail("Area integration did not converge")
       }
       for
-        (name, recipe, measured, target) in [
-          ("roof", top[0], surface, expected),
-          ("plane", plane[0], area, 80 * paths.upper),
+        (name, recipes, measured, target) in [
+          ("roof", top, surface, expected),
+          ("plane", plane, area, selected),
         ] {
-        let path = base + "." + name
-        @fs.write_text(path + ".sheet.json", recipe.stringify())
-        run("sheet-face", path + ".sheet.json", path + ".json")
-        guard @json.parse(@fs.read_text(path + ".json"))
-          is { "face": { "area_mm2": Number(rebuilt, ..), .. }, .. } &&
-          near(rebuilt, target) &&
-          near(measured, target) else {
+        let mut total = 0.0
+        for k, recipe in recipes {
+          let path = base +
+            "." +
+            name +
+            (if junction { k.to_string() } else { "" })
+          @fs.write_text(path + ".sheet.json", recipe.stringify())
+          run("sheet-face", path + ".sheet.json", path + ".json")
+          guard @json.parse(@fs.read_text(path + ".json"))
+            is { "face": { "area_mm2": Number(rebuilt, ..), .. }, .. } else {
+            fail("Missing rebuilt face at " + path)
+          }
+          total += rebuilt
+        }
+        guard near(total, target) && near(measured, target) else {
           fail(
             "Incorrect rebuilt area " +
-            path +
+            base +
+            "." +
+            name +
             " expected " +
             target.to_string() +
             " received " +
@@ -454,7 +620,7 @@ async fn main {
       }
     }
     run("drawings", base + ".drawings.json", base)
-    let cut = check_drawing(base, paths, gain)
+    let cut = check_drawing(base, paths, gain, ratio)
     @fs.write_text(base + ".scene.json", Json::object(scene).stringify())
     run("exchange", base + ".scene.json", base + "-step")
     let step = match source {
@@ -493,7 +659,7 @@ async fn main {
     scene["objects"] = [imported]
     @fs.write_text(base + "-read.drawings.json", plan.stringify())
     run("drawings", base + "-read.drawings.json", base + "-recut")
-    let recut = check_drawing(base + "-recut", paths, gain)
+    let recut = check_drawing(base + "-recut", paths, gain, ratio)
     guard near(cut, recut) else { fail("STEP changed section area") }
     let report : Json = {
       "case": i,

@@ -320,7 +320,23 @@ pub fn Body::section_with_contacts(
       }
       return [e.curve.at(0), e.curve.at(1)]
     }
-    let pts = e.curve.pierce(plane).map(t => e.curve.at(t))
+    // Both adjacent faces consume this event. A conversion to powers
+    // can displace a multiple zero on a subdivided rim far enough
+    // to open the wire even when its residual height is microscopic.
+    let pts = if e.curve is Rational(net, a, b) &&
+      net.basis.degree >= 3 &&
+      net.poles.length() > net.basis.degree + 1 {
+      let hits = []
+      for (u, w, ps) in net.spans(a, b) {
+        let row = ps.map(p => p.point.sub(o).dot(n) * p.weight)
+        for t in span_stations(ps, row, u > 0) {
+          hits.push(e.curve.at(u + t * (w - u)))
+        }
+      }
+      hits
+    } else {
+      e.curve.pierce(plane).map(t => e.curve.at(t))
+    }
     for t in [0.0, 1] {
       let p = e.curve.at(t)
       if plane.on(p) {

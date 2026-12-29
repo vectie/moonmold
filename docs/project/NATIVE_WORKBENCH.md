@@ -1458,6 +1458,7 @@ moon run scripts/verify_sections.mbtx "$run/package/bin" "$run/sections"
 moon run scripts/verify_profiles.mbtx "$run/package/bin" "$run/profiles"
 moon run --target native scripts/verify_high_profiles.mbtx "$run/package/bin" "$run/high"
 moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/branches"
+moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/junctions" --junctions
 moon run scripts/verify_stationary.mbtx "$run/package/bin" "$run/stationary"
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/singular"
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/quadratic" --quadratic
@@ -1515,6 +1516,14 @@ compare `from_mm.x` and `to_mm.x` on the four front-view contour
 intervals before and after importing the solid. Both projected
 curves change visibility at the same physical point.
 
+For [two crossing cuts](FREEFORM_TO_DELIVERY.md#split-two-crossing-cuts),
+compare page 3 of `junctions/0/review.pdf` and `junctions/3/review.pdf`.
+Hatching moves from the upper and lower sectors to the side sectors.
+The section has two loops in both files. Check the four seam pieces
+under `division.seams` in `junctions/0.json`. The two retained faces on
+each support stay separate. Case 3 reverses the height, so both repair
+flags must be true and no selected faces should be rebuilt.
+
 To [test a second STEP writer](FREEFORM_TO_DELIVERY.md#recover-a-repeated-curve-after-a-second-step-writer),
 open each `branches/N-step/model.step` in the second kernel and
 save it as `N.step.stp` under `$run/exchange` for N from 0 to 7.
@@ -1522,6 +1531,13 @@ Run the same check against these independently serialized parts.
 
 ```sh
 moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/reimport" --rewritten "$run/exchange"
+```
+
+For the six junctions use a separate directory named `junction-exchange`.
+Rewrite each `junctions/N-step/model.step` as `N.step.stp` for N from 0 to 5.
+
+```sh
+moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/recut" --junctions --rewritten "$run/junction-exchange"
 ```
 
 The [stationary line check](../../scripts/verify_stationary.mbtx)

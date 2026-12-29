@@ -101,7 +101,17 @@ test "intersecting odd branches require a region split before orientation" {
   let net = product_roof(fs, 5)
   let field = SectionField::new(net, Plane(v(0, 0, 3), v(0, 0, 1)), common=true)
   guard field.numerator() is Some(gap) else { fail("Missing gap") }
-  assert_true(mixed_branches(net, gap) is None)
+  guard mixed_branches(net, gap) is Some(lines) else {
+    fail("Missing junction")
+  }
+  assert_eq(lines.length(), 4)
+  for line in lines {
+    let p = line.edge.at(0)
+    let q = line.edge.at(1)
+    let m = line.edge.at(0.5)
+    let upper = m.y > 3.4
+    assert_eq(q.x > p.x, upper)
+  }
 }
 
 ///|

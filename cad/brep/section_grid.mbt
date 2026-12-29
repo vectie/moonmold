@@ -1,8 +1,25 @@
 ///|
+// Subdividing near a flat zero shrinks the signed coefficients
+// without shrinking the error in the input heights. Carry the
+// same model-space resolution through homogeneous differences.
+fn span_stations(
+  ps : Array[@nurbs.Pole],
+  row : Array[Double],
+  interior_start : Bool,
+) -> Array[Double] {
+  let noise = ps.fold(init=0.0, (m, p) => m.max(p.weight)) * 1.0e-12
+  let ts = station_roots(row, noise~)
+  if interior_start && row[0].abs() <= 1.0e-12 * ps[0].weight {
+    ts.insert(0, 0.0)
+  }
+  ts
+}
+
+///|
 // High-degree projected determinants lose repeated roots on
 // conversion to powers. Isolate derivative roots recursively in
 // Bernstein form and evaluate each bracket on the original row.
-fn station_roots(row : Array[Double]) -> Array[Double] {
+fn station_roots(row : Array[Double], noise~ : Double = 0) -> Array[Double] {
   let scale = row.fold(init=0.0, (m, v) => m.max(v.abs()))
   if row.length() < 2 ||
     scale == 0 ||
@@ -11,8 +28,8 @@ fn station_roots(row : Array[Double]) -> Array[Double] {
     return []
   }
   let diff = Array::makei(row.length() - 1, i => row[i + 1] - row[i])
-  let stops = [0.0] + station_roots(diff) + [1.0]
-  let tol = scale * 2.0e-14
+  let stops = [0.0] + station_roots(diff, noise=2 * noise) + [1.0]
+  let tol = (scale * 2.0e-14).max(noise)
   let roots = []
   let mut left = row[0]
   for i in 1..<stops.length() {

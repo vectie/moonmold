@@ -132,6 +132,8 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
     at z = 3 mm. In the [meeting example](fixtures/kernel/meeting.drawings.json)
     the two contours [exchange visibility](docs/project/FREEFORM_TO_DELIVERY.md#follow-a-cut-through-a-tangent-curve)
     at x = 5 mm.
+    On the [crossed roof](fixtures/kernel/junction.drawings.json)
+    both curves cut the plate. Check [which two regions form the section](docs/project/FREEFORM_TO_DELIVERY.md#split-two-crossing-cuts).
 
 11. Open the [drilled crown](fixtures/kernel/port.drawings.json).
     The 2 mm bore interrupts the front silhouette on sheet 2.

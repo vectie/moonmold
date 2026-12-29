@@ -2,6 +2,18 @@
 
 ## Native runtime
 
+- [Two crossing cuts](FREEFORM_TO_DELIVERY.md#split-two-crossing-cuts)
+  need a common station on both branches. Reversing either entire
+  curve leaves half of the section pointing out of the material.
+  Check the adjacent wall too. Inserting a knot at v = 0.42 on the
+  weighted roof moved a rim event from y = 1.2 to 1.199884709 mm
+  when solved in powers, even though both heights rounded to 3 mm.
+  Use the same Bernstein span solver on the rim and on the slice.
+  The factor identity still has to hold on every original knot span.
+  Check degree as well as area on imported copies. Interpolating
+  all interior degrees before trying endpoint slopes once turned
+  a 31-pole section into a 106-pole curve with the same area.
+
 - [Second-writer STEP copies](FREEFORM_TO_DELIVERY.md#recover-a-repeated-curve-after-a-second-step-writer)
   retained the end derivatives while rounding interior controls.
   At z = 3 mm the original slice proposals failed for all eight
