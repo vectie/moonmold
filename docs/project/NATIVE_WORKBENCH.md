@@ -1646,7 +1646,14 @@ Omit `--delivery` for just the fifteen pair checks and thirty panel
 replays. With it, compare the [barrel section](FREEFORM_TO_DELIVERY.md#distinguish-an-isolated-touch-from-a-cut)
 on page 2 of `wall/a-paper/review.pdf` and `wall/read-paper/review.pdf`.
 Also compare page 2 of `oval-paper/review.pdf`
-and `read-paper/review.pdf`. For a second writer, re-export
+and `read-paper/review.pdf`. The same command makes an assembly
+from both `point-0` panels with thicknesses +0.08 and −0.08 mm.
+Open `mixed/mixed-paper/review.pdf` and `mixed/read-paper/review.pdf`.
+Check the [assembly section and views](FREEFORM_TO_DELIVERY.md#draw-the-shared-cut-in-an-assembly).
+For a second writer, re-export `mixed/step/model.step`, import
+the result and replace only the scene in
+`mixed/mixed-paper.drawings.json`. Keep both methods on `boundary`.
+For the oval case re-export
 `step/model.step`, import that STEP, replace only the scene in
 `oval-paper.drawings.json` and check the
 [same transverse section](FREEFORM_TO_DELIVERY.md#follow-both-turning-surfaces).

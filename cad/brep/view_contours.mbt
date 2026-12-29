@@ -186,6 +186,7 @@ fn Domain::clip_fold(
   c : Curve,
   sample : (Double) -> Vec,
   fit : (Curve, (Double) -> Vec) -> Unit,
+  on_rim : (Curve) -> Bool,
 ) -> Unit raise {
   let path = CurveCuts::new(c)
   for wire in d.patch.loops {
@@ -194,9 +195,7 @@ fn Domain::clip_fold(
       // parameter rectangle. On a one-to-one support its encounter
       // with a natural rim can only touch or follow it. Retain the
       // rim vertices where the active boundary can turn inward.
-      if c is Trace(_) &&
-        d.patch.surface is Spline(net) &&
-        (edge.on_chart_rim(net) catch { _ => false }) {
+      if c is Trace(_) && on_rim(edge) {
         for t in [0.0, 1] {
           if c.parameter(edge.at(t)) is Some(k) {
             path.cuts.push(k)
@@ -255,8 +254,7 @@ fn Curve::on_chart_rim(edge : Curve, s : @nurbs.Surface) -> Bool raise {
     { point: a, weight: 1, },
     { point: b, weight: 1, },
   ])
-  edge.matches_pcurve(s, line) &&
-  injective_projection(s, s.at(0.5, 0.5).normal())
+  edge.matches_pcurve(s, line)
 }
 
 ///|
@@ -337,11 +335,28 @@ fn Domain::contours(
         0 => return false
         2 => {
           let whole = complete_tensor(s, d.patch)
+          // The support and its boundary stay fixed across all fold
+          // fragments. Prove the projection at most once per face.
+          let mut one_chart : Bool? = None
+          fn on_rim(edge : Curve) {
+            if one_chart == Some(false) ||
+              !(edge.on_chart_rim(s) catch { _ => false }) {
+              return false
+            }
+            if one_chart is None {
+              one_chart = Some(
+                injective_projection(s, s.at(0.5, 0.5).normal()) catch {
+                  _ => false
+                },
+              )
+            }
+            one_chart == Some(true)
+          }
           let iso = if whole { out } else { [] }
           if tensor_contours(s, eye, iso) {
             if !whole {
               for c in iso {
-                d.clip_fold(c, t => c.at(t), fit)
+                d.clip_fold(c, t => c.at(t), fit, on_rim)
               }
             }
           } else if uniform_view(s, eye, 6) == 2 {
@@ -352,7 +367,7 @@ fn Domain::contours(
                 if whole {
                   fit(c, sample)
                 } else {
-                  d.clip_fold(c, sample, fit)
+                  d.clip_fold(c, sample, fit, on_rim)
                 }
               },
               separated=if whole { separated } else { None },

@@ -2,16 +2,21 @@
 
 ## Native runtime
 
-- The [mixed contact](../../fixtures/kernel/turning-mixed.sheet-pair.json)
-  is a regression case for assembly visibility. Thicken the selected
-  panels by +0.08 and −0.08 mm respectively at tolerance 0.001 mm.
-  Export both in one scene. With a v6 plan at y = 3.92 mm and both
-  methods set to boundary, the assembly view stops at `Unresolved
-  spline trim contact`. Review `visibility`, `Curve::view_hits` and
-  `Curve::spline_hits`. A curve meeting the other body's underlying
-  surface may follow a shared edge for a whole interval. Verify the
-  failing pair before deciding if that is the cause. Keep the failed
-  plan separate from the single-wall drawing evidence.
+- Run the [two-panel drawing](FREEFORM_TO_DELIVERY.md#draw-the-shared-cut-in-an-assembly)
+  with `scripts/verify_turning_pair.mbtx` and `--delivery`. On
+  [this pair](../../fixtures/kernel/turning-mixed.sheet-pair.json)
+  a single shared cut accounts for four edge/support overlaps.
+  Certify the entire spatial trim before treating a pair as
+  coincident. The two fitted copies differ even before STEP.
+  The second writer also reverses one edge and renames both parts.
+  Compare projected transitions by part and visibility, allowing
+  reversed direction. Counting intervals misses short splits near
+  a fold. The assembly section is page 2, the front view is on
+  page 3 and pages 4 and 5 show the separate parts.
+- A front contour ending close to the neighbouring skin can leave
+  a positive gap below the Newton residual threshold. Check the
+  separating plane on the final box before reporting an unresolved
+  intersection. A small residual alone does not prove a crossing.
 
 - On [nested turning walls](FREEFORM_TO_DELIVERY.md#distinguish-an-isolated-touch-from-a-cut),
   a small Newton update in local parameters can still leave a

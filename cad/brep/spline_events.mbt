@@ -164,8 +164,16 @@ fn Curve::spline_hits(c : Curve, s : @nurbs.Surface) -> Array[Double] raise {
           high = high.max(z)
         }
       }
-      if net.net.all(row => row.all(p => p.point.dot(axis) > high + 1.0e-10)) ||
-        net.net.all(row => row.all(p => p.point.dot(axis) < low - 1.0e-10)) {
+      // A fitted contour can end just short of the neighbouring
+      // support. At the final box distinguish a strict separating
+      // plane from proximity within the Newton residual.
+      let pad = if depth == 20 {
+        1.0e-13 * (1 + bounds.low.length().max(bounds.high.length()))
+      } else {
+        1.0e-10
+      }
+      if net.net.all(row => row.all(p => p.point.dot(axis) > high + pad)) ||
+        net.net.all(row => row.all(p => p.point.dot(axis) < low - pad)) {
         return
       }
     }

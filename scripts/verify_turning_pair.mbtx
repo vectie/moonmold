@@ -368,20 +368,29 @@ fn check_stations(
 }
 
 ///|
-fn scene(recipe : Json) -> Json {
+fn scene(recipe : Json, mate : Json?) -> Json {
+  fn panel(id : String, rgb : Int32, sheet : Json, thickness : Double) -> Json {
+    {
+      "id": id,
+      "material": "alloy",
+      "rgb": rgb,
+      "presentation_only": false,
+      "shape": ["Freeform", ["SheetSkin", sheet, thickness, 0.001]],
+    }
+  }
+  let objects = match mate {
+    Some(b) =>
+      [
+        panel("sheet-a-1", 5406866, recipe, 0.08),
+        panel("sheet-b-1", 13665076, b, -0.08),
+      ]
+    None => [panel("sheet-a-1", 5406866, recipe, 0.25)]
+  }
   {
     "schema": "vectie.moonmold.native-scene.v3",
     "units": "mm",
     "coordinate_frame": "z-up-right-handed",
-    "objects": [
-      {
-        "id": "sheet-a-1",
-        "material": "alloy",
-        "rgb": 5406866,
-        "presentation_only": false,
-        "shape": ["Freeform", ["SheetSkin", recipe, 0.25, 0.001]],
-      },
-    ],
+    "objects": Json(objects),
     "views": [
       {
         "name": "render",
@@ -416,36 +425,44 @@ async fn delivery(
   dir : String,
   recipe : Json,
   wall~ : Bool = false,
+  mate~ : Json? = None,
 ) -> Unit {
-  let label = if wall { "a" } else { "oval" }
+  let mixed = mate is Some(_)
+  let count = if mixed { 2 } else { 1 }
+  let label = if mixed { "mixed" } else if wall { "a" } else { "oval" }
   let source = dir + "/" + label + ".scene.json"
   let step = dir + "/step"
   let restored = dir + "/read"
-  @fs.write_string_to_file(source, scene(recipe).stringify())
+  @fs.write_string_to_file(source, scene(recipe, mate).stringify())
   assert_eq(@process.run(bin, ["exchange", source, step]).exit_code, 0)
   assert_eq(
     @process.run(bin, ["import-step", step + "/model.step", restored]).exit_code,
     0,
   )
-  fn volume(report : String) -> Double raise {
+  fn volumes(report : String) -> Array[Double] raise {
     guard @json.parse(@fs.read_file_to_string(report))
-      is {
-        "objects": [{ "volume_mm3": Number(v, ..), .. }],
-        "construction_release": false,
-        ..
-      } &&
-      v > 0 else {
+      is { "objects": Array(items), "construction_release": false, .. } &&
+      items.length() == count else {
       fail("Missing solid in " + report)
     }
-    v
+    items.map(item => {
+      guard item is { "volume_mm3": Number(v, ..), .. } && v > 0 else {
+        fail("Invalid solid volume")
+      }
+      v
+    })
   }
-  let original = volume(step + "/exchange.json")
-  let imported = volume(restored + "/scene-manifest.json")
-  assert_true((original - imported).abs() < 1.0e-8)
-  async fn section(path : String, name : String) -> Double {
+  let original = volumes(step + "/exchange.json")
+  let imported = volumes(restored + "/scene-manifest.json")
+  for i, v in original {
+    assert_true((v - imported[i]).abs() < 1.0e-8)
+  }
+  async fn section(path : String, name : String) -> Array[Double] {
     let plan : Json = {
       "schema": "vectie.moonmold.drawing-plan.v6",
-      "number": if wall {
+      "number": if mixed {
+        "MM-CUT-TOUCH"
+      } else if wall {
         "MM-POINT"
       } else {
         "MM-DOUBLE-TURN"
@@ -473,28 +490,74 @@ async fn delivery(
       @process.run(bin, ["drawings", paper + ".drawings.json", paper]).exit_code,
       0,
     )
-    guard @json.parse(@fs.read_file_to_string(paper + "/drawings.json"))
+    let report = @json.parse(@fs.read_file_to_string(paper + "/drawings.json"))
+    guard report
       is {
         "construction_release": false,
         "sections": { "sampled_parts": 0, .. },
-        "visibility": { "sampled_views": 0, .. },
-        "parts": [
-          { "section": { "loops": [_], "area_mm2": Number(a, ..), .. }, .. },
-        ],
+        "visibility": { "sampled_views": 0, "views": Array(views), .. },
+        "parts": Array(parts),
         ..
       } &&
-      a > 0 else {
-      fail("Missing boundary section in " + paper)
+      parts.length() == count else {
+      fail("Missing boundary drawing in " + paper)
     }
-    a
+    if mixed {
+      guard report
+        is {
+          "pages": [_, _, _, _, _],
+          "orthographic_page": 3,
+          "assembly_section": {
+            "first_page": 2,
+            "cut": [_, _],
+            "missed": [],
+            ..
+          },
+          ..
+        } else {
+        fail("Incomplete assembly in " + paper)
+      }
+      for
+        key in ["assembly", "assembly-plan", "assembly-front", "assembly-right"] {
+        guard views.any(view => {
+          view
+          is {
+            "view": String(id),
+            "method": "boundary",
+            "objects": [_, _],
+            "intervals": Array(spans),
+            ..
+          } &&
+          id == key &&
+          spans.any(s => s is { "hidden": true, .. }) &&
+          spans.any(s => s is { "hidden": false, .. })
+        }) else {
+          fail("Missing visibility intervals for " + key)
+        }
+      }
+    }
+    parts.map(item => {
+      guard item
+        is { "section": { "loops": [_], "area_mm2": Number(a, ..), .. }, .. } &&
+        a > 0 else {
+        fail("Missing boundary section in " + paper)
+      }
+      a
+    })
   }
   let a = section(source, label)
   let b = section(restored + "/model.scene.json", "read")
-  println(
-    "Volume (mm³), section (mm²) before and after STEP " +
-    Json::Json([original, imported, a, b]).stringify(),
-  )
-  assert_true((a - b).abs() < 1.0e-8)
+  for i, area in a {
+    println(
+      "Volume (mm³), section (mm²) before and after STEP " +
+      Json::Json([original[i], imported[i], area, b[i]]).stringify(),
+    )
+    assert_true((area - b[i]).abs() < 1.0e-8)
+    if mixed {
+      // Independently sectioned bodies at the contact height.
+      assert_true((area - [0.834948472166, 0.820139753047][i]).abs() < 1.0e-7)
+    }
+  }
   if wall {
     let volume = wall_volume(768)
     let area = 0.75 * @math.PI * (4.55 * 4.55 - 4.3 * 4.3)
@@ -505,7 +568,9 @@ async fn delivery(
     assert_true((volume - wall_volume(384)).abs() < 1.0e-9)
     // The shipped solid fits the offset at 0.001 mm. Check the
     // modelling error separately from the STEP transfer above.
-    assert_true((volume - original).abs() < 0.01 && (area - a).abs() < 0.001)
+    assert_true(
+      (volume - original[0]).abs() < 0.01 && (area - a[0]).abs() < 0.001,
+    )
   }
 }
 
@@ -708,5 +773,12 @@ async fn main {
     @fs.create_dir(out + "/wall")
     delivery(bin, out + "/wall", read(out + "/touch.a.sheet.json"), wall=true)
     delivery(bin, out, read(out + "/turn-0.a.sheet.json"))
+    @fs.create_dir(out + "/mixed")
+    delivery(
+      bin,
+      out + "/mixed",
+      read(out + "/point-0.a.sheet.json"),
+      mate=Some(read(out + "/point-0.b.sheet.json")),
+    )
   }
 }

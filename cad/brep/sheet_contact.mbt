@@ -83,7 +83,31 @@ fn injective_projection(a : @nurbs.Surface, axis : Vec) -> Bool raise {
   } else {
     axis.scale(-1)
   }
-  us.all(u => vs.all(w => u.cross(w).dot(direction) > 1.0e-10))
+  // A heavily refined offset can have thousands of rays on each
+  // axis. Bound the dot product against the entire V box first.
+  // A loose bound still gets the original pairwise test.
+  let mut low = vs[0]
+  let mut high = vs[0]
+  for w in vs {
+    low = v(low.x.min(w.x), low.y.min(w.y), low.z.min(w.z))
+    high = v(high.x.max(w.x), high.y.max(w.y), high.z.max(w.z))
+  }
+  let margin = 1.0e-10 + 1.0e-14 * direction.length()
+  for u in us {
+    let n = direction.cross(u)
+    let bound = (n.x * low.x).min(n.x * high.x) +
+      (n.y * low.y).min(n.y * high.y) +
+      (n.z * low.z).min(n.z * high.z)
+    if bound > margin {
+      continue
+    }
+    for w in vs {
+      if !(u.cross(w).dot(direction) > 1.0e-10) {
+        return false
+      }
+    }
+  }
+  true
 }
 
 ///|
