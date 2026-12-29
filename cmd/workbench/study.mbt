@@ -3,6 +3,7 @@
 // created only by the explicit, validated thickening operation.
 priv struct Study {
   mut source : @scene.SheetPlan
+  mut band_draft : (String, String, String)?
   mut division : @brep.SheetDivision
   mut first : @scene.SheetSelection
   mut second : @scene.SheetSelection
@@ -28,6 +29,7 @@ fn Study::open(source : @scene.SheetPlan) -> Study raise {
   let division = source.first.divide(source.second)
   {
     source,
+    band_draft: None,
     division,
     first: source.selection(division, false),
     second: source.selection(division, true),
@@ -58,6 +60,7 @@ fn Study::restore(s : Study, next : @scene.SheetPlan) -> Unit raise {
   s.division = division
   s.first = a
   s.second = b
+  s.band_draft = None
   s.source = next
 }
 
@@ -145,6 +148,7 @@ fn Model::open_pair(m : Model, a : Int32, b : Int32) -> @scene.SheetPlan raise {
 fn sheet_extent(sheet : @brep.Sheet) -> (@brep.Sheet, Array[Double])? {
   match sheet {
     Bound(_, _)
+    | Band(_, _, _)
     | Restore(_, _)
     | Divide(_, _, _, _)
     | Keep(_, _, _, _)
@@ -203,6 +207,8 @@ fn Desk::study_edit(
     | "toggle"
     | "clear"
     | "all"
+    | "band"
+    | "unband"
     | "opening"
     | "restore-hole"
     | "extent"
@@ -244,6 +250,34 @@ fn Desk::study_edit(
               { ..pair, keep_second: keys, }
             } else {
               { ..pair, keep_first: keys, }
+            },
+          )
+        }
+        "band" | "unband" => {
+          let axis = s.division.axis(second)
+          guard band_editor(recipe, axis) is Some(editor) else {
+            fail("Select a periodic sheet")
+          }
+          let input : @brep.Sheet = if action == "unband" {
+            editor.base
+          } else {
+            let low = field("lower")
+            let high = field("upper")
+            s.band_draft = Some((sheet, low, high))
+            let a = band_lines(low, axis)
+            let b = band_lines(high, axis)
+            if axis == 1 {
+              Band(editor.base, a, b)
+            } else {
+              Band(editor.base, b, a)
+            }
+          }
+          let edited = (editor.rebuild)(input)
+          s.apply(
+            if second {
+              { ..pair, second: edited, }
+            } else {
+              { ..pair, first: edited, }
             },
           )
         }

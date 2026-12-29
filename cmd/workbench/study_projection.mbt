@@ -23,7 +23,7 @@ fn wrapped_projection(
         let q = curve.at(i.to_double() / count.to_double()).point
         if p.x != q.x {
           let (a, b) = if p.x < q.x { (p, q) } else { (q, p) }
-          if band && !loop_.outer {
+          if band {
             let shift = (start - a.x).ceil()
             for dx in [shift - 1, shift] {
               if b.x + dx <= start || a.x + dx >= start + 1 {
@@ -41,6 +41,9 @@ fn wrapped_projection(
         p = q
       }
     }
+  }
+  if band {
+    xs.append([start, start + 1])
   }
   xs.sort()
   let path = StringBuilder()

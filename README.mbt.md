@@ -80,6 +80,8 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    lengthwise or keep a continuous band below an inclined plane.
    Add a named window across the seam, cut the retained band again
    and reopen either the editable pair or the resulting sheet.
+   [Edit two winding rims](docs/project/NATIVE_WORKBENCH.md#edit-a-folded-band)
+   that turn back on themselves, then cut a window in a returning strip.
 
 6. [Round a spatial intersection](docs/project/NATIVE_WORKBENCH.md#round-a-spatial-intersection).
    Change the radius, move a pole on the supporting surface and export STEP.

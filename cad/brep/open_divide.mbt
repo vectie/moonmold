@@ -383,15 +383,24 @@ fn SheetDomain::uses(
         continue
       }
       let stations = [0.0, 1.0]
+      let curve = Curve::Rational(c, 0, 1)
+      let (lo, hi) = if f.axis != 0 && !ends.is_empty() {
+        curve.cut_range(v(0, 0, 0), v(1, 0, 0))
+      } else {
+        (0.0, 0.0)
+      }
       for point in ends {
-        let p = if f.axis == 0 {
-          point
+        let shifts = if f.axis == 0 {
+          [0.0]
         } else {
-          align_turn(point, c.at(0.5).point)
+          turn_copies(point.x, point.x, lo, hi)
         }
-        if Curve::Rational(c, 0, 1).parameter(p) is Some(t) &&
-          !stations.any(u => (u - t).abs() < 1.0e-11) {
-          stations.push(t)
+        for shift in shifts {
+          let p = point.add(v(shift, 0, 0))
+          if curve.parameter(p) is Some(t) &&
+            !stations.any(u => (u - t).abs() < 1.0e-11) {
+            stations.push(t)
+          }
         }
       }
       stations.sort()
@@ -548,15 +557,10 @@ fn SheetDomain::divide_at(
     let mut offset = 0.0
     for i, cell in cells {
       let boundary = cell[0].map(e => e.side())
-      let shift = if f.axis == 0 {
-        0.0
-      } else {
-        (boundary[0].curve.at(0).x - p.x).round()
-      }
       let candidates = if f.axis == 0 {
         [0.0]
       } else {
-        [shift, shift - 1, shift + 1]
+        cover_offsets(boundary, p.x)
       }
       if (best < 0 || areas[i] < areas[best]) &&
         !cell[0].any(e => e.seam != 0 && ring.any(h => h.seam == -e.seam)) &&

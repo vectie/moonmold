@@ -293,6 +293,30 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
             l(msg, "请移动切割曲面或指定另一张曲面。")
           "Expected a sheet recipe" =>
             l(msg, "请输入有效的曲面配方。")
+          "Check turn and height" =>
+            l(
+              "Use a finite turn and height from 0 to 1.", "周向位置须为有限数，高度须在 0 到 1 之间。",
+            )
+          "Enter turn and height per line" =>
+            l(
+              "Enter two numbers per line, separated by a space.", "每行填写两个数，中间用空格分隔。",
+            )
+          "Provide two winding rims" =>
+            l(msg, "请同时填写下沿和上沿。")
+          "Collapsed sheet band"
+          | "Rims intersect across the periodic seam"
+          | "Ambiguous winding seam"
+          | "Self-intersecting sheet trim /band"
+          | "Collapsed trim in /band" =>
+            l(
+              "Separate the two rims and check for crossings in adjacent turns.",
+              "请分开两条边界，并检查与相邻一圈是否相交。",
+            )
+          "Opening lies outside the selected winding band"
+          | "Opening crosses a winding rim" =>
+            l(
+              "Keep the opening inside the band.", "请将孔洞完整保留在环带内。",
+            )
           "Invalid trim interval" =>
             l(
               "Set the start below the end, both between 0 and 1.", "起点须小于终点，且均在 0 到 1 之间。",
@@ -339,22 +363,24 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
       // Draw all translates in one even-odd path. The end of an
       // opening across the seam subtracts from the neighbouring turn.
       let path = StringBuilder()
+      let outline = StringBuilder()
       for w in piece.loops {
-        let start = w.edges[0].at(0).point.x.floor()
-        let shifts = if periodic {
-          [-1.0 - start, -start, 1.0 - start]
-        } else {
-          [0.0]
-        }
+        let shifts = if periodic { w.display_turns() } else { [0.0] }
         for offset in shifts {
-          path.write_string(
-            loop_outline(w, p => (p.x + offset, 1 - p.y), false),
+          let data = loop_outline(w, p => (p.x + offset, 1 - p.y), false)
+          path.write_string(data)
+          outline.write_string(
+            if w.name == "/band" {
+              loop_outline(w, p => (p.x + offset, 1 - p.y), true)
+            } else {
+              data
+            },
           )
         }
       }
       let data = path.to_string()
       put(
-        "<path fill='currentColor' fill-opacity='\{alpha}' stroke='currentColor' stroke-width='.006' d='\{data}'/>",
+        "<path fill='currentColor' fill-opacity='\{alpha}' d='\{data}'/><path fill='none' stroke='currentColor' stroke-width='.006' d='\{outline.to_string()}'/>",
       )
     }
     let marks = s.division.imprints(key == "b")
@@ -537,6 +563,48 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
       }
       put("</form></details>")
     }
+    if band_editor(recipe, s.division.axis(key == "b")) is Some(editor) {
+      let (a, b, state) = match s.band_draft {
+        Some((side, a, b)) if side == key => (a, b, " open")
+        _ => (editor.low, editor.high, if editor.active { " open" } else { "" })
+      }
+      put(
+        "<details class='recut belt'\{state}><summary>" +
+        l("Winding band", "环带边界") +
+        "</summary>",
+      )
+      form(key)
+      put(
+        "<p>" +
+        l(
+          "One turn and height per line. Heights run from 0 to 1. The last point repeats the first one turn later.",
+          "每行填写周向位置和高度，用空格分隔。高度取 0 到 1。末点自动接到下一圈的起点。",
+        ) +
+        "</p>",
+      )
+      for
+        (field, title, text) in [
+          ("lower", l("Lower rim", "下沿"), a),
+          ("upper", l("Upper rim", "上沿"), b),
+        ] {
+        put(
+          "<label>" +
+          title +
+          "<textarea name=\{field} spellcheck=false required>" +
+          safe(text) +
+          "</textarea></label>",
+        )
+      }
+      button("band", l("Apply band", "应用环带"), "class=primary")
+      if editor.active {
+        button(
+          "unband",
+          l("Remove band limits", "移除环带边界"),
+          "formnovalidate",
+        )
+      }
+      put("</form></details>")
+    }
     let openings = s.division.openings(key == "b")
     put(
       "<details class=recut><summary>" +
@@ -703,5 +771,6 @@ let study_style : String =
   #|.study .shared{padding:4px 16px 10px;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 18px}.study .shared details{margin:0;border:0}.shared form{padding:0}.shared input{width:82px}.shared details[open]{flex-basis:100%}.shared summary{padding:6px 0}.shared a{color:var(--a)}.study .view{min-height:0}.study .view svg{height:100%;min-height:0}
   #|.study .imprint{display:block;color:#ffbf88;line-height:1.45;margin-bottom:10px}
   #|.fill-hole{overflow-wrap:anywhere;white-space:normal;height:auto}.recut p{display:block;line-height:1.45}.recut textarea{display:block;width:100%;height:92px;margin-top:5px}.recut label:has(textarea){display:block}.recut details summary{font-weight:400}
+  #|.study .belt textarea{height:8.7em;line-height:1.25;resize:vertical;margin:4px 0 6px;padding:7px}.study .belt p{margin-top:0}.study .belt form button{margin-top:4px}
   #|.pick{display:flex;gap:6px;margin-top:5px}.pick button{flex:1;margin:0}.study .total{color:var(--accent);flex-wrap:wrap;gap:4px;font-variant-numeric:tabular-nums}.study .lost{line-height:1.5}
   #|@media(max-width:930px){.study main{display:grid;grid-template-columns:1fr 1fr}.study section{grid-column:1/-1;grid-row:1;position:static;height:auto}.study .view svg{max-height:36vh}.study article{overflow:visible;max-height:none}}@media(max-width:530px){.study article{padding:10px}.study .area{padding:8px}.study article a{padding:8px 4px}.study input{padding:6px 3px}.chart button{width:25px;height:25px}.study article form label{display:block}.study article input{width:100%}.study section p{margin:7px 0}.study header form{margin:0}.study header{justify-content:space-between}}

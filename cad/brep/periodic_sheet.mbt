@@ -98,9 +98,16 @@ fn periodic_layout(
         fail("Expected one winding boundary")
       }
       let (rim, _) = planar.check(wrap=true)
-      for edge in rim.edges {
+      for i, edge in rim.edges {
         if rim.connector(edge) {
           continue
+        }
+        // A turn at a join is an extremum of the whole wire even
+        // when both incident rational segments are monotone there.
+        let prev = rim.edges[(i + rim.edges.length() - 1) % rim.edges.length()]
+        if !rim.connector(prev) &&
+          prev.at(1).tangent.x * edge.at(0).tangent.x <= 0 {
+          events.push(edge.at(0).point.x)
         }
         let c = Curve::Rational(edge, 0, 1)
         let ts = c.extrema(v(1, 0, 0))
@@ -169,7 +176,19 @@ fn periodic_layout(
     }
     loops.push((rim, 0.0))
   }
-  let phase = cut_phase(events)
+  // A midpoint between trim events can miss a support knot by a few
+  // ulps. Splitting there adds a vanishing span to the intersection
+  // curve. Move only the artificial cut, keeping both rims exact.
+  let candidate = cut_phase(events)
+  let phase = if candidate != 0 &&
+    surface.u.knots.any(k => {
+      let d = k - candidate
+      (d - (2.0 * d).round() * 0.5).abs() < 1.0e-5
+    }) {
+    cut_phase(events + surface.u.knots)
+  } else {
+    candidate
+  }
   let bands = [phase, phase + 0.5].map(start => cut_band(start, loops))
   Some({ surface, axis, bands, })
 }
@@ -221,7 +240,15 @@ fn cut_band(
       }
       let c = Curve::Rational(edge, 0, 1)
       let ts = c.extrema(x)
-      for k in [-1.0, 0, 1] {
+      let first = c.at(0).x
+      let mut low = first
+      let mut high = first
+      for t in ts {
+        let u = c.at(t).x
+        low = low.min(u)
+        high = high.max(u)
+      }
+      for k in turn_copies(low + shift, high + shift, start, start + 0.5) {
         let lo = start - shift - k
         let stops = [0.0, 1]
         for j in 1..<ts.length() {

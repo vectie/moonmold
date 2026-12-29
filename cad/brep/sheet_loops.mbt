@@ -278,6 +278,10 @@ fn Sheet::sheet_input(
         let patch = division.overlaps[0].face
         adopt(patch.support, patch.loops)
       }
+      Band(base, low, high) => {
+        let s = base.build()
+        adopt(s, [winding_boundary(s, low, high)])
+      }
       Bound(base, added) => {
         let s = resolve(base)
         guard !added.is_empty() else { fail("Provide a sheet boundary") }

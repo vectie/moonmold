@@ -842,6 +842,79 @@ async fn main {
   }
   println("perforated sleeve passed")
 
+  // The backtracking intervals cover a full turn together. Opposite
+  // half-turn copies cancel their folds in the area integral.
+  let folded = "fixtures/kernel/folded-band.sheet-pair.json"
+  let split = dir + "/folded-band.json"
+  let whole = 88.0 * pi
+  run("moonmold-native-cad", ["sheet-divide", folded, split])
+  let pair = @json.parse(@fs.read_text(folded))
+  guard @json.parse(@fs.read_text(split))
+    is {
+      "division": {
+        "first": [
+          { "area_mm2": Number(a, ..), "key": left, .. },
+          { "area_mm2": Number(b, ..), "key": right, .. },
+        ],
+        ..
+      },
+      ..
+    } &&
+    (a + b - whole).abs() < 1.0e-5 &&
+    pair is Object(inputs) else {
+    fail("Expected both sides of the folded band")
+  }
+  inputs["keep_first"] = [left, right]
+  let both = dir + "/folded-band.sheet-pair.json"
+  let joined = dir + "/folded-band.replay.json"
+  @fs.write_text(both, pair.stringify())
+  run("moonmold-native-cad", ["sheet-divide", both, joined])
+  guard @json.parse(@fs.read_text(joined))
+    is { "first": { "recipes": [saved], .. }, "repair_first": false, .. } else {
+    fail("Expected a single joined band")
+  }
+  let rim = dir + "/folded-band.sheet.json"
+  let surface = dir + "/folded-band.face.json"
+  @fs.write_text(rim, saved.stringify())
+  run("moonmold-native-cad", ["sheet-face", rim, surface])
+  guard @json.parse(@fs.read_text(surface))
+    is { "area_mm2": Number(total, ..), .. } &&
+    (total - whole).abs() < 1.0e-5 else {
+    fail("Folded band area changed after joining")
+  }
+  println("folded winding band passed")
+
+  // Bow the supporting profile without changing either trim. Reference
+  // areas integrate radius times meridian speed between each horizontal
+  // run and the equator, with the return's angular span counted negatively.
+  guard inputs["first"] is ["Band", ["Turn", Object(profile), ..], ..] &&
+    profile["poles"] is [bottom, top] else {
+    fail("Expected a two-pole generating line")
+  }
+  profile["basis"] = { "degree": 2, "knots": [0, 0, 0, 1, 1, 1] }
+  profile["poles"] = [
+    bottom,
+    { "point": { "x": 13, "y": 0, "z": 4 }, "weight": 0.82 },
+    top,
+  ]
+  inputs["keep_first"] = []
+  let bowed = dir + "/bowed-band.sheet-pair.json"
+  let curved = dir + "/bowed-band.json"
+  @fs.write_text(bowed, pair.stringify())
+  run("moonmold-native-cad", ["sheet-divide", bowed, curved])
+  guard @json.parse(@fs.read_text(curved))
+    is { "division": { "first": Array(rows), .. }, .. } &&
+    rows.length() == 2 &&
+    [178.468817696799, 155.312122272891].all(target => {
+      rows.any(row => {
+        row is { "area_mm2": Number(area, ..), .. } &&
+        (area - target).abs() < 1.0e-6
+      })
+    }) else {
+    fail("Incorrect returning strips on the curved support")
+  }
+  println("folded band on a rational profile passed")
+
   // A shared point, an entire repeated root and an area are different
   // dimensional contacts. None of these four examples separates a sheet.
   for name in ["touch", "tangent", "grazing", "overlap"] {

@@ -836,6 +836,39 @@ sheet can also be inspected using `sheet-face` and `sheet-charts`.
 The [construction record](FREEFORM_TO_DELIVERY.md#follow-a-cut-through-a-periodic-seam)
 lists the current limits on winding cuts and additional trims.
 
+### Edit a folded band
+
+Open [folded-band.sheet-pair.json](../../fixtures/kernel/folded-band.sheet-pair.json).
+Choose **All** on A. The cut at Z = 4 mm divides a single sheet into
+148.221 and 128.239 mm². The dark gaps in the chart are outside the
+sheet. Both ends of the chart show the same meridian.
+
+1. Expand **Winding band**. Enter one pair of numbers per line,
+   separated by a space. The first gives the position around the
+   support in turns of its parameter. The second is chart height
+   between 0 and 1. A turn can decrease or go beyond 1. The editor
+   closes each rim at its first position plus one turn.
+2. To start from the full sleeve, copy both lists, choose **Remove
+   band limits**, then paste the lists back and choose **Apply band**.
+   Choose both A regions again if the selection changed. For weighted
+   curves use the [full recipe](../NATIVE_SCENE.md#periodic-sheet-results).
+   The point lists appear only for plain straight segments in UV.
+3. Increase every upper height by 0.05. The joined area changes from
+   276.460 to 301.593 mm². Undo this edit. If a rim crosses another,
+   correct the draft before applying. The saved pair retains the
+   last accepted geometry.
+4. Add an opening named `slot` at (0.60, 0.15), width and height 0.06.
+   Choose both A regions again. The opening is in a returning strip.
+   The remaining area is 274.570 mm². Save the pair. Thicken A outward
+   by 0.25 mm with 0.001 mm tolerance and export STEP.
+
+For a V seam, try [elliptic-band.sheet-pair.json](../../fixtures/kernel/elliptic-band.sheet-pair.json).
+The sleeve is now on **B** and the centre of its elliptical sections
+shifts with height. Choose **All** on B. Reduce every lower height by
+0.05 and choose **Apply band**. The selected area rises from 237.959
+to 259.719 mm². A positive thickness follows the surface normal,
+which points inward on this transposed sheet.
+
 ## Repair a drawing detail
 
 Choose **Drawings** on a scene or a successful size. The first plan

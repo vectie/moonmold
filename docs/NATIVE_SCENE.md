@@ -124,6 +124,17 @@ which edges belong to the chart cut. Only physical rims generate
 thickness walls. The label `/band` in a division diagram identifies a
 generated winding boundary. Rebuild it from the reported recipe.
 
+To supply the rims yourself, use [`["Band", support, lower, upper]`](../fixtures/kernel/folded-band.sheet-pair.json).
+The support must build as a surface closed in one direction. Each rim
+is a nonempty, connected array of rational curves in the **original**
+UV coordinates with Z = 0. Both advance one turn from first to last
+point, with equal transverse coordinates at those endpoints. Advance
+U for a U seam and V for a V seam. Order the two rims by increasing
+transverse coordinate. They can double back and start at unrelated
+phases. They must be simple and disjoint even across period copies.
+The kernel owns the two chart connectors. Omit them from the input.
+For openings, wrap the band in `Bound` and supply named inner loops.
+
 The [perforated sleeve](../fixtures/kernel/perforated.sheet-pair.json)
 retains named holes through a second cut. In a v2 pair, use the single
 selected recipe from `first.recipes` as the next `first` and a shifted

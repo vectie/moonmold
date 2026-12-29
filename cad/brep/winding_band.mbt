@@ -11,14 +11,23 @@ fn split_turns(c : @nurbs.Curve, phase : Double) -> Array[@nurbs.Curve] raise {
     let b = ts[j]
     let left = curve.at(a).x
     let right = curve.at(b).x
-    let u = (left.min(right) - phase).floor() + 1 + phase
-    if u < left.max(right) - 1.0e-12 && u > left.min(right) + 1.0e-12 {
-      stops.push(curve.root(a, b, x, u))
+    let low = left.min(right)
+    guard (right - left).abs() * EPS < 1 else {
+      fail("Cannot separate winding stations")
+    }
+    let mut u = (low - phase).floor() + 1 + phase
+    while u < left.max(right) - 1.0e-12 {
+      if u > low + 1.0e-12 {
+        stops.push(curve.root(a, b, x, u))
+      }
+      guard u + 1 > u else { fail("Cannot separate winding stations") }
+      u += 1
     }
     if b < 1 && (right - phase - (right - phase).round()).abs() < 1.0e-12 {
       stops.push(b)
     }
   }
+  stops.sort()
   stops.push(1)
   let pieces = []
   for i in 1..<stops.length() {
@@ -41,6 +50,7 @@ fn sheet_link(p : Vec, q : Vec) -> SheetUse raise {
 // consecutive projected extrema the number of crossings is constant.
 // Avoid reverse runs, so a fold may pass through the authored U seam.
 fn meridian(rings : Array[Array[SheetUse]]) -> Double raise {
+  let crossings = [0.0, 1]
   let forbidden = []
   let events = [0.0, 1]
   for ring in rings {
@@ -55,6 +65,7 @@ fn meridian(rings : Array[Array[SheetUse]]) -> Double raise {
       for j in 1..<ts.length() {
         let a = c.at(ts[j - 1]).x
         let b = c.at(ts[j]).x
+        crossings.append([a - a.floor(), b - b.floor()])
         if (b - a) * delta > 0 {
           continue
         }
@@ -89,84 +100,161 @@ fn meridian(rings : Array[Array[SheetUse]]) -> Double raise {
       phase = mid
     }
   }
-  guard width > EPS else {
-    fail("Winding rims need a common single-crossing meridian")
+  if width > EPS {
+    return phase
   }
+  // No single crossing. Stay off all vertices and extrema and let
+  // each band choose a local connection between consecutive hits.
+  crossings.sort()
+  for i in 1..<crossings.length() {
+    let a = crossings[i - 1]
+    let b = crossings[i]
+    if b - a > width {
+      width = b - a
+      phase = (a + b) / 2
+    }
+  }
+  guard width > EPS else { fail("Cannot separate winding stations") }
   phase
 }
 
 ///|
-// A walk with winding number one is a rim. Preserve traversal order
-// through folds and rotate only the starting vertex. The two connectors
-// close the display window and carry neither a rim ID nor a section ID.
+// Retain a continuous lift of each rim. Only crossing records are
+// sorted by height. Sorting the edges themselves would reverse folds.
+priv struct TurnRim {
+  pieces : Array[SheetUse]
+  hits : Array[(Double, Int32, Bool)]
+}
+
+///|
+fn turn_rim(ring : Array[SheetUse], phase : Double) -> TurnRim raise {
+  let pieces = []
+  let hits = []
+  for edge in ring {
+    for c in split_turns(edge.curve, phase) {
+      let p = c.at(0).point
+      let dx = p.x - phase
+      if (dx - dx.round()).abs() < 1.0e-10 {
+        hits.push((p.y, pieces.length(), c.at(0.5).point.x > p.x))
+      }
+      pieces.push({ ..edge, curve: c, })
+    }
+  }
+  guard !hits.is_empty() else { fail("Missing winding seam") }
+  hits.sort_by((a, b) => a.0.compare(b.0))
+  { pieces, hits, }
+}
+
+///|
+// Start the traversal at the chosen crossing. Adjacent edges must
+// stay together on the cover even when they leave the display turn.
+fn TurnRim::walk(
+  r : TurnRim,
+  index : Int32,
+  x : Double,
+) -> Array[SheetUse] raise {
+  let out : Array[SheetUse] = []
+  let mut u = x
+  for k in 0..<r.pieces.length() {
+    let item = r.pieces[(index + k) % r.pieces.length()]
+    let e = item.translate_u((u - item.curve.at(0).point.x).round())
+    if out.last() is Some(prev) &&
+      !near(prev.curve.at(1).point, e.curve.at(0).point) {
+      fail("Broken winding rim")
+    }
+    out.push(e)
+    u = e.curve.at(1).point.x
+  }
+  out
+}
+
+///|
+// On a regular meridian each rim toggles sides at each crossing.
+// Join only a consecutive lower exit and upper entry through material.
+// Other branches of the same rim may pass above or below this gap.
+fn connect_rims(
+  low : TurnRim,
+  high : TurnRim,
+  phase : Double,
+) -> Array[SheetUse] raise {
+  let mut j = 0
+  let mut best = EPS
+  let mut picks = None
+  for i, (y, a, right) in low.hits {
+    while j < high.hits.length() && high.hits[j].0 <= y {
+      j += 1
+    }
+    guard right && j < high.hits.length() else { continue }
+    let (z, b, left_to_right) = high.hits[j]
+    if !left_to_right &&
+      z - y > best &&
+      (i + 1 == low.hits.length() || low.hits[i + 1].0 > z) {
+      best = z - y
+      picks = Some((a, b))
+    }
+  }
+  guard picks is Some((a, b)) else { fail("Collapsed sheet band") }
+  let bottom = low.walk(a, phase)
+  let top = high.walk(b, phase + 1)
+  let p = bottom[0].curve.at(0).point
+  let q = top[0].curve.at(0).point
+  let r = bottom[bottom.length() - 1].curve.at(1).point
+  let s = top[top.length() - 1].curve.at(1).point
+  guard near(p.add(v(1, 0, 0)), r) && near(s.add(v(1, 0, 0)), q) else {
+    fail("Broken winding rim")
+  }
+  bottom + [sheet_link(r, q)] + top + [sheet_link(s, p)]
+}
+
+///|
 fn band_cycles(rings : Array[Array[SheetUse]]) -> Array[Array[SheetUse]] raise {
   let phase = meridian(rings)
   let result = []
-  let up : Array[Array[SheetUse]] = []
-  let down : Array[Array[SheetUse]] = []
-  fn first(r : Array[SheetUse]) {
-    r[0].curve.at(0).point
-  }
-  fn last(r : Array[SheetUse]) {
-    r[r.length() - 1].curve.at(1).point
-  }
+  let up : Array[TurnRim] = []
+  let down : Array[TurnRim] = []
   for ring in rings {
-    if near(first(ring), last(ring)) {
+    let start = ring[0].curve.at(0).point
+    let end = ring[ring.length() - 1].curve.at(1).point
+    if near(start, end) {
       result.push(ring)
       continue
     }
-    let delta = last(ring).x - first(ring).x
+    let delta = end.x - start.x
     guard (delta.abs() - 1).abs() < EPS else { fail("Ambiguous sheet winding") }
-    let forward = delta > 0
-    let pieces = []
-    for edge in ring {
-      for c in split_turns(edge.curve, phase) {
-        let item = { ..edge, curve: c, }
-        pieces.push(item.translate_u(-(c.at(0.5).point.x - phase).floor()))
-      }
-    }
-    let origin = if forward { phase } else { phase + 1 }
-    guard pieces.search_by(e => (e.curve.at(0).point.x - origin).abs() < 1.0e-10)
-      is Some(index) else {
-      fail("Missing winding seam")
-    }
-    let edges = pieces[index:].to_owned() + pieces[:index].to_owned()
-    for i in 1..<edges.length() {
-      guard near(edges[i - 1].curve.at(1).point, edges[i].curve.at(0).point) else {
-        fail("Broken winding rim")
-      }
-    }
-    if forward {
-      up.push(edges)
+    let rim = turn_rim(ring, phase)
+    if delta > 0 {
+      up.push(rim)
     } else {
-      down.push(edges)
+      down.push(rim)
     }
   }
   guard up.length() == down.length() else { fail("Unpaired winding rim") }
-  up.sort_by((a, b) => first(a).y.compare(first(b).y))
-  down.sort_by((a, b) => last(a).y.compare(last(b).y))
+  // The first hit from the bottom orders disjoint essential loops,
+  // even when a ray subsequently leaves and re-enters the material.
+  for list in [up, down] {
+    list.sort_by((a, b) => a.hits[0].0.compare(b.hits[0].0))
+  }
   for i, low in up {
-    let high = down[i]
-    guard first(low).y < last(high).y else { fail("Collapsed sheet band") }
-    result.push(
-      low +
-      [sheet_link(last(low), first(high))] +
-      high +
-      [sheet_link(last(high), first(low))],
-    )
+    result.push(connect_rims(low, down[i], phase))
   }
   result
 }
 
 ///|
-// /band is reserved for a closed walk cut open for display. The two
-// depth edges on its meridian do not belong to the physical support.
+// The two artificial sides are reversed translates by one period.
+// A physical vertical trim may now lie farther out than either side.
 fn SheetLoop::cut_start(w : SheetLoop) -> Double {
-  let mut lo = w.edges[0].poles[0].point.x
-  for edge in w.edges {
-    lo = lo.min(edge.poles[0].point.x)
+  for c in w.edges {
+    if w.connector(c) {
+      return c.poles[0].point.x -
+        (if c.poles[0].point.y < c.poles[c.poles.length() - 1].point.y {
+          1
+        } else {
+          0
+        })
+    }
   }
-  lo
+  w.edges[0].poles[0].point.x
 }
 
 ///|
@@ -174,10 +262,62 @@ pub fn SheetLoop::connector(w : SheetLoop, c : @nurbs.Curve) -> Bool {
   if w.name != "/band" {
     return false
   }
-  let x = c.poles[0].point.x
-  let start = w.cut_start()
-  ((x - start).abs() < 1.0e-11 || (x - start - 1).abs() < 1.0e-11) &&
-  c.poles.all(p => (p.point.x - x).abs() < 1.0e-11)
+  let a = c.poles[0].point
+  let b = c.poles[c.poles.length() - 1].point
+  guard c.poles.all(p => (p.point.x - a.x).abs() < 1.0e-11) else {
+    return false
+  }
+  let delta = v(if b.y < a.y { 1 } else { -1 }, 0, 0)
+  w.edges.any(e => {
+    near(e.poles[0].point, b.add(delta)) &&
+    near(e.poles[e.poles.length() - 1].point, a.add(delta)) &&
+    e.poles.all(p => (p.point.x - a.x - delta.x).abs() < 1.0e-11)
+  })
+}
+
+///|
+// All integer translations of [a,b] which can meet [lo,hi].
+// The cover can run through several copies of the same strip.
+fn turn_copies(
+  a : Double,
+  b : Double,
+  lo : Double,
+  hi : Double,
+) -> Array[Double] {
+  let first = (lo - b - EPS).ceil()
+  let count = (hi - a + EPS).floor() - first + 1
+  Array::makei(count.to_int().max(0), i => first + i.to_double())
+}
+
+///|
+fn cover_limits(boundary : Array[Side]) -> (Double, Double) {
+  let mut lo = 1.0e100
+  let mut hi = -1.0e100
+  for e in boundary {
+    let (a, b) = e.curve.cut_range(v(0, 0, 0), v(1, 0, 0))
+    lo = lo.min(a)
+    hi = hi.max(b)
+  }
+  (lo, hi)
+}
+
+///|
+fn cover_offsets(boundary : Array[Side], x : Double) -> Array[Double] {
+  let (lo, hi) = cover_limits(boundary)
+  turn_copies(x, x, lo, hi)
+}
+
+///|
+/// Translates of the loop meeting the normalized periodic UV view.
+/// Use the curve extrema, since a low-weight pole can lie far outside it.
+pub fn SheetLoop::display_turns(w : SheetLoop) -> Array[Double] {
+  if w.edges.is_empty() {
+    return []
+  }
+  let (lo, hi) = cover_limits(
+    w.edges.map(c => { curve: Rational(c, 0, 1), sources: [], }),
+  )
+  turn_copies(lo, hi, 0, 1)
 }
 
 ///|
@@ -192,9 +332,11 @@ fn SheetLoop::contains_hole(
     sources: [],
   })
   let start = band.cut_start()
-  let probe = parts.map(e => align_turn(e.curve.at(0.5), v(start + 0.5, 0, 0)))
-  guard probe.any(p => {
-    p.x > start + EPS && p.x < start + 1 - EPS && inside(outer, p)
+  guard parts.any(e => {
+    let p = e.curve.at(0.5)
+    let x = p.x - start
+    (x - x.round()).abs() > EPS &&
+    cover_offsets(outer, p.x).any(dx => inside(outer, v(p.x + dx, p.y, 0)))
   }) else {
     fail("Opening lies outside the selected winding band")
   }
@@ -202,7 +344,9 @@ fn SheetLoop::contains_hole(
     if band.connector(edge) {
       continue
     }
-    for k in [-1.0, 0.0, 1.0] {
+    let (a, b) = Curve::Rational(edge, 0, 1).cut_range(v(0, 0, 0), v(1, 0, 0))
+    // Checked openings start in [0,1) and span less than one turn.
+    for k in turn_copies(a, b, 0, 2) {
       let c = Curve::Rational(remap_u(edge, k, 1), 0, 1)
       for part in parts {
         let mut contact = false

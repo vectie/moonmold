@@ -326,11 +326,111 @@ by translating B up 0.8 mm. The two areas were 50.265482 mm² and
 the latter carries the new window. Its 1 mm outward skin measured
 208.154541 mm³ on STEP reimport, within 0.05 mm³ of the radial integral.
 
-**Still open.** A bounded sector must fit within one turn. A winding
-pair needs a common meridian crossed once by each rim. Cases without
-one and ambiguous repeated sectors remain outside these checks.
-See [contact classification](#distinguish-contact-from-a-cut) for
-the separate limits on tangencies and coincident patches.
+### Join winding rims through multiple crossings
+
+The [folded sleeve](../../fixtures/kernel/folded-band.sheet-pair.json)
+has two disjoint rims. Each turns back for 0.65 of a period. The
+returns are half a turn apart, so no regular meridian crosses both
+rims just once. The previous kernel rejected this input. The physical
+sheet should be independent of where a chart is cut.
+
+1. **Construct.** Store [two directed UV walks](../../cad/brep/band_recipe.mbt)
+   on the original support. Keep rational poles, weights and knots.
+   Reject open walks, wrong winding and intersections with translated
+   copies. Test both the authored band and the middle of three regions
+   cut from a full sleeve by the same two walks.
+2. **Connect.** Prefer the previous single crossing when available.
+   Otherwise split the walks between projected events. Order the hits
+   by height, leaving each walk in traversal order. [Connect the rims](../../cad/brep/winding_band.mbt)
+   across the widest consecutive pair facing the retained strip.
+   Suppress both copies of the connector when adding thickness.
+   At a direction reversal include the join itself as an extremum.
+   Keep auxiliary cuts clear of nearly coincident support knots.
+3. **Revise.** [Edit either rim](NATIVE_WORKBENCH.md#edit-a-folded-band)
+   and check both charts and the spatial preview. Save the pair,
+   undo, redo and reopen. Reject invalid input without altering the
+   applied selection. [Test](../../cad/brep/folded_band_wbtest.mbt)
+   a second cut, a named opening in the returning strip, filling the
+   opening and swapping U and V. Six shifts of weighted quadratic
+   returns on both axes check the same area.
+4. **Measure and exchange.** The sleeve has radius 10 mm and height
+   8 mm. A half revolution maps the lower profile to the upper one
+   before the 0.55 height shift. The return contributions cancel,
+   giving 160π × 0.55 = 88π mm². Raising the upper rim by 0.05
+   gives 96π mm². [Package verification](../../scripts/verify_native.mbtx)
+   selects both pieces, rebuilds the single sheet and measures it again.
+
+For a separate check of the two areas at Z = 4 mm, put t = 4u − floor(4u).
+Use the unwrapped angle θ(u) = floor(4u)π/2 + 2 atan2(t/√2, 1−t+t/√2).
+Sum height × signed angle increment along the lower rim to get I.
+The lower area is 80(π − I) and the upper area is 88π minus that result.
+Moving the start through 49 positions, including three that previously
+created microscopic knot spans, gave a maximum absolute error below
+2 × 10⁻¹² mm² on either piece. All 18 earlier sheet-pair reports matched
+the outputs from `551bf18` byte for byte.
+
+With a 0.25 mm outward skin the radial reference volume is area ×
+0.25 × 1.0125. Open CASCADE 7.9.3 read one valid solid in each STEP
+file. The fitted offsets used 0.001 mm tolerance. Both volumes fell
+within the existing 0.05 mm³ test allowance.
+
+| Revision | Open area (mm²) | Radial reference (mm³) | STEP (mm³) |
+| --- | ---: | ---: | ---: |
+| Raised upper rim | 301.592895 | 76.340701 | 76.323438 |
+| Original height with 0.06 × 0.06 UV window | 274.570467 | 69.500649 | 69.484967 |
+
+**Change the support.** Repeat the two cuts with the upper radius
+reduced to 6 mm, then with a quadratic profile through the original
+ends and a middle control at radius 13 mm, Z = 4 mm. Use middle
+weights 1 and 0.82. For each of these three supports, compare both
+seam directions against an independent integral. For every horizontal
+run, multiply its signed angle span by the integral of r × speed
+along the profile between the run and mid-height. The vertical edges
+contribute no angle. On the weighted profile this gives 178.468818
+and 155.312122 mm². These two values are checked in the package test.
+
+For outward distance h, the volume element uses (r + h nᵣ) × speed ×
+(1 + h κ), with radial unit normal component nᵣ and meridian curvature
+κ positive on the convex arc. Integrating from 0 to 0.25 mm gives
+85.954990 mm³. The exported fitted skin imported as one valid solid.
+Adaptive and Gauss–Kronrod integration agreed at 85.927671 mm³.
+Preserving knot spacing at the seam also changed the fixed quadrature
+estimate from 86.032624 to 85.925324 mm³. The adaptive result agreed
+to six decimal places before and after this change. Use the converged
+result when checking the 0.05 mm³ allowance.
+
+**Change the axis and lose rotational symmetry.** The
+[elliptic sleeve](../../fixtures/kernel/elliptic-band.sheet-pair.json)
+has coordinates (10 cos θ + 3.2v(1 − v), 7 sin θ, 8v) before
+transposition. The normal points inward after transposition. In
+the B chart, lower the first rim by 0.05. The two reference areas
+become 127.413056 and 132.306207 mm². Integrate the area density
+√(64(100 sin² θ + 49 cos² θ) + (22.4 cos θ (1 − 2v))²) on each
+strip, reversing the angular bounds for a return.
+
+An offset introduces internal knots along the centreline. At the
+chart cut a polynomial trace with equally spaced spans could meet a
+rational copy with its original unequal spans. Preserve those knot
+stations on both sides. The [workbench test](../../cmd/workbench/winding_editor_wbtest.mbt)
+edits the rim, sews the 0.25 mm skin and reopens both source and STEP.
+Integration of the inward normal layers gives 63.978230 mm³. Open
+CASCADE read one valid solid and measured 63.989043 mm³.
+
+**Edit after exchange.** Write the four solids again with the Open
+CASCADE STEP writer, then import each into MoonMold. Use `recover-sheet`
+with the original scene and the rewritten file. The four maps contain
+28, 32, 28 and 28 distinct face pairs. The window has four wall faces.
+With the original recipe present, `restore-sheet` can fill `slot`
+after those correspondences have been checked. Its open area returns
+to 276.460154 mm². Re-exporting produces one valid 28-face solid with
+volume 69.963152 mm³. STEP alone does not carry the authoring history.
+
+**Still open.** These cases start with supplied winding curves or
+traced sections. They do not establish automatic discovery of every
+intersection between two freeform supports. Each rim winds once.
+Bounded sectors still need to fit within one period. Repeated sectors,
+arbitrary singular sets and general patch overlap remain open.
+See [contact classification](#distinguish-contact-from-a-cut).
 
 ## Execution order
 
@@ -365,7 +465,7 @@ stated geometry and operation.
 
 | Passing case | Remaining limit |
 | --- | --- |
-| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
+| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Join winding rims through multiple crossings](#join-winding-rims-through-multiple-crossings). | Resolve repeated sectors, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Open both ends](#open-both-ends), change the signed offset, restore the edited solid and [detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle). | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). [Edit one wall](#change-one-wall-without-refitting-its-neighbours) or [move a blind floor](#stop-a-passage-at-a-planar-floor). [Edit the radius stations](#edit-the-radius-stations). | The table uses existing named producers. Material islands inside holes and splitting or merging passages remain open. |

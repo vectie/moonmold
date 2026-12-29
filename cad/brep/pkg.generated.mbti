@@ -439,6 +439,7 @@ pub(all) enum Sheet {
   Network(Array[Double], Array[@nurbs.Curve], Array[Double], Array[@nurbs.Curve])
   Trim(Sheet, Double, Double, Double, Double)
   Bound(Sheet, Array[SheetLoop])
+  Band(Sheet, Array[@nurbs.Curve], Array[@nurbs.Curve])
   Divide(Sheet, Sheet, Bool, SheetPieceKey)
   Keep(Sheet, Sheet, Bool, Array[SheetPieceKey])
   Shared(Sheet, Sheet, Int32)
@@ -520,6 +521,7 @@ pub(all) struct SheetLoop {
   edges : Array[@nurbs.Curve]
 }
 pub fn SheetLoop::connector(Self, @nurbs.Curve) -> Bool
+pub fn SheetLoop::display_turns(Self) -> Array[Double]
 
 pub struct SheetOverlap {
   area_mm2 : Double

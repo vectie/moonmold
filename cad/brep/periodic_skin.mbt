@@ -42,7 +42,18 @@ fn chart_patch(
   sources : Array[String],
 ) -> Patch raise {
   let loops = wires.map(w => {
-    let cs = w.map(e => spline_edge(e.chart_curve(surface)))
+    let cs = w.map(e => {
+      let c = e.chart_curve(surface)
+      let edge = spline_edge(c)
+      // A trace gives every span the same duration. Its opposite use
+      // can remain rational after knot insertion rounds a weight.
+      // Keep the original stations on both sides of a chart cut.
+      if e.sources.is_empty() && edge is Trace(_) {
+        Rational(c, 0, 1)
+      } else {
+        edge
+      }
+    })
     if positive {
       cs
     } else {

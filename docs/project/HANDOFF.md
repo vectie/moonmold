@@ -539,6 +539,26 @@
   close the diagram of a winding band but must generate no wall.
   Filling the projected outline alone can make a sleeve look capped.
   Project the occupied UV strips and draw only the physical outlines.
+- For [folded bands](FREEFORM_TO_DELIVERY.md#join-winding-rims-through-multiple-crossings),
+  collect extrema at joins too. Two individually monotone arcs may
+  reverse direction exactly at their shared endpoint. A chart split
+  there looked like touching trims on the weighted V case. Preserve
+  traversal order, sort only the meridian hits and use the entire
+  lifted extent for clipping, containment and display. The opening
+  at (0.60, 0.15) tests a returning strip. Editing the number of
+  holes changes selection keys, so pick the retained regions again.
+- The [elliptic V seam](../../fixtures/kernel/elliptic-band.sheet-pair.json)
+  can pair a constant-weight spline on one chart with weights differing
+  by a few ulps on the next. Converting just one to a cubic trace
+  changes the parameter of a nonuniform sequence of spans. It can fail
+  sewing despite coincident geometry. Keep the rational stations at
+  internal chart cuts. Leave edge comparison and closure checks intact.
+- With the original folded `slot` recipe and a rewritten STEP of
+  the taller unperforated part, `restore-sheet` rejected the wrong
+  source without writing a scene. This negative comparison took
+  about 53 seconds while the native tests ran. The partition search
+  still has to rule out splits and merges. A face count mismatch
+  alone is insufficient to reject a rewrite.
 - For [another cut through a winding band](FREEFORM_TO_DELIVERY.md#cut-a-perforated-band-twice),
   keep the directed order even when U reverses. Clip a window and
   the occupied band together. A seam window needs copies on both
