@@ -79,10 +79,24 @@ fn SectionField::quadric_net(g : SectionField) -> @nurbs.Surface? raise {
 // Bernstein blocks with one shared row or column and retain each
 // original parameter break. Chord samples can miss a whole branch.
 fn SectionField::quadric_spans(g : SectionField) -> @nurbs.Surface? raise {
-  let xs = g.net.u.breaks()
-  let ys = g.net.v.breaks()
-  let m = 2 * g.net.u.degree
-  let n = 2 * g.net.v.degree
+  section_blocks(g.net, 2, net => {
+    guard SectionField::{ ..g, net, }.quadric_net() is Some(cell) else {
+      return None
+    }
+    Some(cell.net)
+  })
+}
+
+///|
+fn section_blocks(
+  support : @nurbs.Surface,
+  factor : Int32,
+  build : (@nurbs.Surface) -> Array[Array[@nurbs.Pole]]? raise,
+) -> @nurbs.Surface? raise {
+  let xs = support.u.breaks()
+  let ys = support.v.breaks()
+  let m = factor * support.u.degree
+  let n = factor * support.v.degree
   fn basis(ts : Array[Double], degree : Int32) -> @nurbs.Basis raise {
     let knots = [0.0]
     for t in ts {
@@ -94,13 +108,13 @@ fn SectionField::quadric_spans(g : SectionField) -> @nurbs.Surface? raise {
   let rows = Array::makei((xs.length() - 1) * m + 1, _ => [])
   for i in 1..<xs.length() {
     for j in 1..<ys.length() {
-      let net = g.net.trim(xs[i - 1], xs[i], ys[j - 1], ys[j])
+      let net = support.trim(xs[i - 1], xs[i], ys[j - 1], ys[j])
       guard net.net.length() == net.u.degree + 1 &&
         net.net[0].length() == net.v.degree + 1 &&
-        SectionField::{ ..g, net, }.quadric_net() is Some(cell) else {
+        build(net) is Some(cell) else {
         return None
       }
-      for k, row in cell.net {
+      for k, row in cell {
         if k == 0 && i > 1 {
           continue
         }

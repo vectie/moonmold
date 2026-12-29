@@ -179,19 +179,6 @@ fn factored_branches(
   guard last.length() == orders.length() else { return None }
   let end = branch_positions(last, orders)
   guard orders.fold(init=0, (n, m) => n + m) <= s.v.degree else { return None }
-  // Estimate projective speed from the first derivative of the
-  // weight function. The first knot interval accounts for inserted
-  // rows. These estimates only supply candidates for the product test.
-  let origin = base.net[0][0].weight
-  let ru = 1.0 +
-    (base.net[1][0].weight / origin - 1) / base.u.knots[base.u.degree + 1]
-  let rv = 1.0 +
-    (base.net[0][1].weight / origin - 1) / base.v.knots[base.v.degree + 1]
-  let charts = []
-  if ru > 0 && rv > 0 && (ru != 1 || rv != 1) {
-    charts.push((ru, rv))
-  }
-  charts.push((1.0, 1.0))
   fn accept(
     graphs : Array[RootGraph],
     q : Double,
@@ -203,6 +190,7 @@ fn factored_branches(
     }
     Some(lines)
   }
+  let charts = factor_charts(base)
   for (r, q) in charts {
     // Try lower degrees first. A rounded interior slice can give a
     // high-degree fit for a simple quadratic. After lifting, each
@@ -258,9 +246,8 @@ fn factored_branches(
       }
     }
   }
-  endpoint_proposals(s, first, last, ru, rv, projected, gs => {
-    accept(gs, charts[0].1)
-  })
+  let (ru, rv) = charts[0]
+  endpoint_proposals(s, first, last, ru, rv, projected, gs => accept(gs, rv))
 }
 
 ///|
@@ -452,6 +439,55 @@ fn root_ratio(values : Array[Double]) -> (Array[Double], Array[Double])? {
   })
   guard solve_branch_rows(rows) is Some(xs) else { return None }
   Some(([1.0] + xs[n + 1:].to_owned(), xs[:n + 1].to_owned()))
+}
+
+///|
+// In a fractional chart followed by a projective transform the rim
+// weights are proportional to r^j (1 + j h). The first two normalized
+// Bernstein coefficients therefore satisfy r² - 2 w1 r + w2 = 0.
+// Undo knot insertion at the start before proposing either root.
+// Only verified_factors can accept the resulting branches.
+fn factor_charts(base : @nurbs.Surface) -> Array[(Double, Double)] {
+  let origin = base.net[0][0].weight
+  fn speeds(b : @nurbs.Basis, weight : (Int32) -> Double) {
+    let n = b.degree
+    let t = b.knots[n + 1]
+    let delta = (weight(1) / origin - 1) / t
+    let first = 1.0 + delta
+    let out = [first]
+    if n < 2 {
+      return out
+    }
+    let u = b.knots[n + 2]
+    let second = (weight(2) / origin - 1 - (t + u) * delta) / (t * u)
+    let disc = delta * delta - second
+    if disc > 1.0e-14 {
+      let last = weight(b.knots.length() - n - 2) / origin
+      for r in [first - disc.sqrt(), first + disc.sqrt()] {
+        let end = @math.pow(r, (n - 1).to_double()) *
+          (r + n.to_double() * (first - r))
+        if r > 0 && (last - end).abs() <= 1.0e-10 * last {
+          out.push(r)
+        }
+      }
+    }
+    out
+  }
+  let us = speeds(base.u, i => base.net[i][0].weight)
+  let vs = speeds(base.v, j => base.net[0][j].weight)
+  let charts = [(1.0, 1.0)]
+  for i, r in us {
+    for j, q in vs {
+      if r > 0 && q > 0 && (r != 1 || q != 1) {
+        if i == 0 && j == 0 {
+          charts.insert(0, (r, q))
+        } else {
+          charts.push((r, q))
+        }
+      }
+    }
+  }
+  charts
 }
 
 ///|

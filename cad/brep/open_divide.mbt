@@ -326,11 +326,7 @@ fn SheetFace::intersection(
   }
   // A transferred chart can certify a shared branch. Keep regular
   // tracing and isolated-contact inspection on the original supports.
-  let branch_chart = match chart {
-    Some(field) if !field.common => field.graph_chart() catch { _ => None }
-    _ => chart
-  }
-  if branch_chart is Some(field) && field.singular_branches() is Some(lines) {
+  if chart is Some(field) && field.division_branches() is Some((support, lines)) {
     let cuts = []
     // In the common chart (F_v,-F_u) lifts parallel to the
     // second normal crossed with the first. Account for any
@@ -338,7 +334,7 @@ fn SheetFace::intersection(
     fn along(s : @nurbs.Surface) -> Double raise {
       s.at(0.5, 0.5).normal().dot(field.axis)
     }
-    let reverse = along(field.net) * along(a.support) * along(b.support) > 0
+    let reverse = along(support) * along(a.support) * along(b.support) > 0
     for line in lines {
       for e in a.clip_contact(b, line.edge) {
         if line.crossing {

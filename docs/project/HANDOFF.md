@@ -2,6 +2,16 @@
 
 ## Native runtime
 
+- [Rational heights](FREEFORM_TO_DELIVERY.md#cut-a-rational-height-field)
+  couple the rim weights to the geometry. The first weight ratio alone
+  gave the wrong branch speeds after a projective change of space.
+  Keep the full product test on each proposed speed. Choosing a square
+  subset of the rational interpolation rows turned the cubic-denominator
+  valley into a crossing with both ends at x = 0. Using all stations
+  in the QR fit recovers one tangent from x = 0 to 10 mm. Require the
+  denominator proof even for a zero numerator. Keep one homogeneous
+  scale across all cells of a composed gap.
+
 - [Drawing both wedges](FREEFORM_TO_DELIVERY.md#draw-both-end-regions)
   exercises three distinct cases. Disjoint bodies can retain a common
   support. A reversed edge can round across its own knot. A fitted

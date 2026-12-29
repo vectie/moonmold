@@ -1,5 +1,5 @@
 ///|
-// A polynomial in physical coordinates on the projection plane.
+// A quotient P/Q in physical coordinates on the projection plane.
 // The two surface coordinates can both vary along either grid line.
 priv struct HeightGraph {
   origin : Vec
@@ -9,6 +9,7 @@ priv struct HeightGraph {
   degree : Int32
   powers : Array[(Int32, Int32)]
   coefficients : Array[Double]
+  denominator : Array[Double]
 }
 
 ///|
@@ -26,18 +27,60 @@ fn HeightGraph::terms(g : HeightGraph, p : Vec) -> Array[Double] {
 }
 
 ///|
-// A triangular grid proposes the coefficients. It cannot establish
+// A multiple root is sensitive to noise in the higher powers. Rotate
+// every extra row into the system instead of selecting a square subset
+// or squaring the condition number with normal equations.
+fn quotient_fit(rows : Array[Array[Double]]) -> Array[Double]? {
+  let n = rows[0].length() - 1
+  for i in 0..<n {
+    let a = rows[i]
+    for j in (i + 1)..<rows.length() {
+      let b = rows[j]
+      if b[i] == 0 {
+        continue
+      }
+      let norm = (a[i] * a[i] + b[i] * b[i]).sqrt()
+      let c = a[i] / norm
+      let s = b[i] / norm
+      a[i] = norm
+      for k in (i + 1)..<=n {
+        let p = a[k]
+        a[k] = c * p + s * b[k]
+        b[k] = c * b[k] - s * p
+      }
+    }
+    guard a[i].abs() > 1.0e-13 else { return None }
+  }
+  let result = Array::make(n, 0.0)
+  for i = n - 1; i >= 0; i = i - 1 {
+    let row = rows[i]
+    let mut x = row[n]
+    for j in (i + 1)..<n {
+      x -= row[j] * result[j]
+    }
+    result[i] = x / row[i]
+  }
+  Some(result)
+}
+
+///|
+// A grid proposes the coefficients. It cannot establish
 // equality between supports, even if the entire rim also agrees.
-fn height_graph(s : @nurbs.Surface, axis : Vec, degree : Int32) -> HeightGraph? {
+fn height_graph(
+  s : @nurbs.Surface,
+  axis : Vec,
+  degree : Int32,
+  divisor~ : Int32 = 0,
+) -> HeightGraph? {
   let origin = s.net[0][0].point
   let dx = s.at(1, 0).point.sub(origin)
   let dy = s.at(0, 1).point.sub(origin)
   let area = dx.cross(dy).dot(axis)
   guard area.abs() > 1.0e-10 * dx.length() * dy.length() else { return None }
   let powers = []
-  for i in 0..<=degree {
-    for j in 0..<=(degree - i) {
-      powers.push((i, j))
+  for d in 0..<=degree {
+    for i in 0..<=d {
+      powers.push((i, d - i))
     }
   }
   let g : HeightGraph = {
@@ -46,24 +89,52 @@ fn height_graph(s : @nurbs.Surface, axis : Vec, degree : Int32) -> HeightGraph? 
     degree,
     powers,
     coefficients: [],
+    denominator: [1],
     x: dy.cross(axis).scale(1 / area),
     y: axis.cross(dx).scale(1 / area),
   }
-  let n = degree.to_double()
-  let rows = powers.map(pair => {
-    let p = s.at(pair.0.to_double() / n, pair.1.to_double() / n).point
-    g.terms(p) + [p.sub(origin).dot(axis)]
+  // Q(0,0)=1 fixes scale. On a rational grid several stations
+  // can give dependent rows, so allow pivots from the whole square.
+  let count = (divisor + 1) * (divisor + 2) / 2
+  let steps = degree + divisor
+  let n = steps.to_double()
+  let rows = []
+  for i in 0..<=steps {
+    let last = if divisor == 0 { steps - i } else { steps }
+    for j in 0..<=last {
+      let p = s.at(i.to_double() / n, j.to_double() / n).point
+      let z = p.sub(origin).dot(axis)
+      let terms = g.terms(p)
+      for k in 1..<count {
+        terms.push(-z * terms[k])
+      }
+      terms.push(z)
+      rows.push(terms)
+    }
+  }
+  let fit = if divisor == 0 {
+    solve_branch_rows(rows)
+  } else {
+    quotient_fit(rows)
+  }
+  guard fit is Some(coefficients) else { return None }
+  let split = powers.length()
+  Some({
+    ..g,
+    coefficients: coefficients[:split].to_owned(),
+    denominator: [1.0] + coefficients[split:].to_owned(),
   })
-  guard solve_branch_rows(rows) is Some(coefficients) else { return None }
-  Some({ ..g, coefficients, })
 }
 
 ///|
-// Compare Z W^(d-1) with the sum of c_ij X^i Y^j W^(d-i-j).
-// Bounding the residual by each corresponding positive coefficient
-// of W^d bounds the physical height error everywhere on this cell.
-fn HeightGraph::agrees(g : HeightGraph, cell : @nurbs.Surface) -> Bool {
-  let scale = cell.net[0][0].weight
+// Homogenize P to degree d and Q to degree d-1. Test ZQ-P against
+// WQ, including the positivity of every denominator coefficient.
+// This bounds height error over the cell and excludes hidden poles.
+fn HeightGraph::residual(
+  g : HeightGraph,
+  cell : @nurbs.Surface,
+  scale : Double,
+) -> (Net, Net) {
   let w = Net::Net(cell.net.map(row => row.map(p => p.weight / scale)))
   fn coordinate(axis : Vec) {
     Net::Net(
@@ -82,7 +153,18 @@ fn HeightGraph::agrees(g : HeightGraph, cell : @nurbs.Surface) -> Bool {
   let ws = powers(w)
   let xs = powers(coordinate(g.x))
   let ys = powers(coordinate(g.y))
-  let diff = coordinate(g.axis).product(ws[g.degree - 1])
+  let q = Net::Net(ws[g.degree - 1].0.map(row => row.copy()))
+  for k in 1..<g.denominator.length() {
+    let (i, j) = g.powers[k]
+    let term = xs[i].product(ys[j]).product(ws[g.degree - 1 - i - j])
+    for r, row in term.0 {
+      for c, value in row {
+        q.0[r][c] += g.denominator[k] * value
+      }
+    }
+  }
+  let bound = w.product(q)
+  let diff = coordinate(g.axis).product(q)
   for k, pair in g.powers {
     let (i, j) = pair
     let term = xs[i].product(ys[j]).product(ws[g.degree - i - j])
@@ -92,9 +174,18 @@ fn HeightGraph::agrees(g : HeightGraph, cell : @nurbs.Surface) -> Bool {
       }
     }
   }
+  (diff, bound)
+}
+
+///|
+fn HeightGraph::agrees(g : HeightGraph, cell : @nurbs.Surface) -> Bool {
+  let (diff, bound) = g.residual(cell, cell.net[0][0].weight)
   for i, row in diff.0 {
     for j, value in row {
-      guard value.abs() <= 5.0e-13 * ws[g.degree].0[i][j] else { return false }
+      let scale = bound.0[i][j]
+      guard scale.is_finite() && scale > 0 && value.abs() <= 5.0e-13 * scale else {
+        return false
+      }
     }
   }
   true
@@ -126,7 +217,7 @@ fn HeightGraph::covers(g : HeightGraph, s : @nurbs.Surface) -> Bool raise {
 
 ///|
 // Reproduce the height in the source basis with its original weights.
-// A polynomial in space need not fit the parameter degree. Recheck
+// A quotient in space need not fit the parameter degree. Recheck
 // every assembled block including the shared rows and columns.
 fn HeightGraph::transfer(
   g : HeightGraph,
@@ -175,25 +266,74 @@ fn HeightGraph::transfer(
 }
 
 ///|
-// Only use after independent_chart has proved equal projected domains
-// and one-to-one projection on both. Keep the original operand order.
-fn SectionField::graph_chart(field : SectionField) -> SectionField? raise {
+// If the destination cannot reproduce the quotient, compose just
+// the signed gap. A common scale across cells keeps both copies of
+// each shared homogeneous edge identical. Lift on the original net.
+fn HeightGraph::gap(
+  g : HeightGraph,
+  s : @nurbs.Surface,
+  reverse : Bool,
+) -> @nurbs.Surface? raise {
+  let scale = s.net[0][0].weight
+  section_blocks(s, g.degree, cell => {
+    let (diff, bound) = g.residual(cell, scale)
+    let rows = []
+    for i, row in diff.0 {
+      let poles = []
+      for j, d in row {
+        let weight = bound.0[i][j]
+        guard weight > 0 && weight.is_finite() else { return None }
+        let z = (if reverse { -d } else { d }) / weight
+        poles.push(@nurbs.Pole::{ point: v(0, 0, z), weight, })
+      }
+      rows.push(poles)
+    }
+    Some(rows)
+  })
+}
+
+///|
+fn verified_height(s : @nurbs.Surface, axis : Vec) -> HeightGraph? raise {
+  for divisor in 0..<4 {
+    for degree in (divisor + 1)..<=4 {
+      if height_graph(s, axis, degree, divisor~) is Some(g) && g.covers(s) {
+        return Some(g)
+      }
+    }
+  }
+  None
+}
+
+///|
+// Only divide after independent_chart has proved equal projected
+// domains and one-to-one projection on both. A cut that does not
+// factor in one grid can have a simple representation in the other.
+fn SectionField::division_branches(
+  field : SectionField,
+) -> (@nurbs.Surface, Array[SingularBranch])? raise {
+  if field.common {
+    return field.singular_branches().map(lines => (field.net, lines))
+  }
   guard field.other is Spline(other) else { return None }
-  let axis = field.axis
-  for degree in 1..<=4 {
-    for reversed in [false, true] {
-      let (a, b) = if reversed {
-        (other, field.net)
-      } else {
-        (field.net, other)
+  for reverse in [false, true] {
+    let (a, b) = if reverse { (other, field.net) } else { (field.net, other) }
+    guard (verified_height(b, field.axis) catch { _ => None }) is Some(g) else {
+      continue
+    }
+    if (g.transfer(a) catch { _ => None }) is Some((x, y)) {
+      let (net, target) = if reverse { (y, x) } else { (x, y) }
+      let common = SectionField::{
+        ..field,
+        net,
+        other: Spline(target),
+        common: true,
       }
-      guard height_graph(b, axis, degree) is Some(graph) &&
-        graph.covers(b) &&
-        graph.transfer(a) is Some((x, y)) else {
-        continue
+      if common.singular_branches() is Some(lines) {
+        return Some((net, lines))
       }
-      let (net, target) = if reversed { (y, x) } else { (x, y) }
-      return Some({ net, other: Spline(target), axis, common: true, })
+    } else if g.gap(a, reverse) is Some(gap) &&
+      singular_branches(a, gap) is Some(lines) {
+      return Some((a, lines))
     }
   }
   None
@@ -202,8 +342,13 @@ fn SectionField::graph_chart(field : SectionField) -> SectionField? raise {
 ///|
 fn HeightGraph::height(g : HeightGraph, p : Vec) -> Double {
   let mut h = 0.0
-  for r, value in g.terms(p) {
+  let mut w = 0.0
+  let terms = g.terms(p)
+  for r, value in terms {
     h += value * g.coefficients[r]
   }
-  h
+  for i, c in g.denominator {
+    w += c * terms[i]
+  }
+  h / w
 }

@@ -1464,6 +1464,7 @@ moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "
 moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/cubic" --cubic
 moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/quartic" --quartic
 moon run --target native scripts/verify_shared_arc.mbtx "$run/package/bin" "$run/shared"
+moon run --target native scripts/verify_shared_arc.mbtx "$run/package/bin" "$run/perspective" --perspective
 moon run scripts/verify_stationary.mbtx "$run/package/bin" "$run/stationary"
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/singular"
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/quadratic" --quadratic
@@ -1575,6 +1576,22 @@ after thickening. Open `shared/saddle-0.saddle-paper/review.pdf` and
 `shared/saddle-0.roof-paper/review.pdf`. Compare sheets 4 and 5
 with their counterparts in the two `-read-paper` directories. Check
 the cut at y = 3.88 mm and the hidden edges under the curved lip.
+
+Repeat this selection with the [perspective pair](../../fixtures/kernel/perspective-arc.sheet-pair.json).
+This changes both surfaces, including their weights. The camera stays
+independent. Follow the [rational height check](FREEFORM_TO_DELIVERY.md#cut-a-rational-height-field)
+and compare `perspective/saddle-0.json` through `perspective/saddle-2.json`.
+Keep the two wedges on each side, then thicken by 0.25 mm with
+0.001 mm fitting tolerance. Use a fresh copy of the pair for each side.
+Section the pair at y = 3.4 mm. In a second STEP writer open
+`perspective/saddle-0.roof-step/model.step` and
+`perspective/saddle-0.saddle-step/model.step`. Save them under
+`$run/perspective-exchange` as `roof.step.stp` and `saddle.step.stp`.
+This run compares the two rewritten pairs with fresh source builds.
+
+```sh
+moon run --target native scripts/verify_shared_arc.mbtx "$run/package/bin" "$run/perspective-recut" --perspective --rewritten "$run/perspective-exchange"
+```
 
 To [test a second STEP writer](FREEFORM_TO_DELIVERY.md#recover-a-repeated-curve-after-a-second-step-writer),
 open each `branches/N-step/model.step` in the second kernel and

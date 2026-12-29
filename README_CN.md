@@ -64,6 +64,7 @@ moon run --target native cmd/workbench
     再比较[三次接触](fixtures/kernel/contact-cubic.drawings.json)和[四次接触](fixtures/kernel/contact-quartic.drawings.json)。两组曲线在 x = 5 mm 处的切线和曲率都相同，[为何只有一组交换上下位置](docs/project/FREEFORM_TO_DELIVERY.md#follow-a-higher-order-contact)？
     打开[局部重合的交线](fixtures/kernel/shared-arc.drawings.json)，在第 3 页查看两侧缺口。x 从 3 到 6.5 mm 时，曲面与平面相切，[中间的材料仍然连通](docs/project/FREEFORM_TO_DELIVERY.md#follow-a-shared-arc)。
     打开[鞍面与顶面](fixtures/kernel/saddle-arc.sheet-pair.json)，查看[两张参数网格不同的曲面如何保留同一段相切线](docs/project/FREEFORM_TO_DELIVERY.md#transfer-a-cut-between-curved-grids)。
+    再打开[透视变换后的曲面对](fixtures/kernel/perspective-arc.sheet-pair.json)，检查[高度变为有理函数后](docs/project/FREEFORM_TO_DELIVERY.md#cut-a-rational-height-field)两端选区的形状和面积。
 15. 打开[双孔曲顶](fixtures/kernel/port.drawings.json)，第 2 页主视图的顶部轮廓在直径 2 毫米的孔处断开。后方的小孔截断了第 1 页的斜向轮廓。可按[核对方法](docs/project/FREEFORM_TO_DELIVERY.md#clip-a-fold-at-an-opening)检查两个孔缘的交点。
 16. 打开[双孔曲顶剖面](fixtures/kernel/section.drawings.json)，在第 2 页把共用平面的偏移从 2.5 改到 3 毫米。小孔向外缘敞开，剖面面积从 58.266 降为 43.644 平方毫米。新图纸默认从实体边界计算剖面，自动模式会列出需要采样的零件。
 

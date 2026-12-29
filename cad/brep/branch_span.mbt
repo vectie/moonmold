@@ -39,15 +39,7 @@ fn strip_factors(
     orders.fold(init=0, (sum, m) => sum + m) <= s.v.degree else {
     return None
   }
-  let origin = base.net[0][0].weight
-  let ru = base.net[1][0].weight / origin
-  let rv = 1.0 +
-    (base.net[0][1].weight / origin - 1) / base.v.knots[base.v.degree + 1]
-  let charts = [(1.0, 1.0)]
-  if ru > 0 && rv > 0 && (ru != 1 || rv != 1) {
-    charts.insert(0, (ru, rv))
-  }
-  for (r, q) in charts {
+  for (r, q) in factor_charts(base) {
     let cache = Map([])
     if orders.length() == 2 &&
       propose_factors(
