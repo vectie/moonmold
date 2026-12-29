@@ -63,6 +63,9 @@ fn size_values(
         Diameter(x) => Diameter(number(x, None))
         Thickness(x) => Thickness(number(x, None))
         Twist(x) => Twist(number(x, None))
+        LinkScale(k, x) => LinkScale(k, number(x, None))
+        LinkOffset(k, x) => LinkOffset(k, number(x, None))
+        LinkAngle(k, x) => LinkAngle(k, number(x, None))
         SectionConstraint(t, k, x) => SectionConstraint(t, k, number(x, None))
         PathConstraint(k, x) => PathConstraint(k, number(x, None))
         RadiusProfile(points) =>

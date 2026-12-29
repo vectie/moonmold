@@ -296,7 +296,11 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
       let sketch_edit = action == "dimension" ||
         action == "relation" ||
         action == "unrule"
-      let loft_edit = action == "profile" ||
+      let link_edit = action == "couple" ||
+        action == "uncouple" ||
+        action == "relink"
+      let loft_edit = link_edit ||
+        action == "profile" ||
         action == "seam" ||
         action == "route" ||
         action == "contour" ||
@@ -478,6 +482,9 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
         | "dimension"
         | "relation"
         | "unrule"
+        | "couple"
+        | "uncouple"
+        | "relink"
         | "seam"
         | "profile"
         | "route"
@@ -506,7 +513,18 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
                 value(key)
               }
             }
-            if action == "seam" {
+            if link_edit {
+              Sections(
+                s.edit_links(
+                  a,
+                  b,
+                  action,
+                  fields.get("replace") == Some("yes"),
+                  field,
+                  value,
+                ),
+              )
+            } else if action == "seam" {
               guard independent_sections(base) else {
                 fail("Keep the existing seams")
               }
@@ -538,7 +556,12 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
               let t = value("station")
               let next = Loft::read(s.source().insert_section(t))
               focus = Some((s.ts.filter(x => x < t).length(), b))
-              Sections({ ..next, sweep: s.sweep, bindings: s.bindings, })
+              Sections({
+                ..next,
+                sweep: s.sweep,
+                bindings: s.bindings,
+                links: s.links,
+              })
             } else if action == "guide" {
               Sections(
                 s.bend(a, b, @solid.v(value("gx"), value("gy"), height("gz"))),

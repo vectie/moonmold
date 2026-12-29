@@ -115,15 +115,24 @@ fn editors(shape : Json) -> Array[Editor] raise {
       }
       ["Freeform", ["Through" | "Spine" | "GuidedSpine", ..]]
       | ["Sectioned", _, _]
+      | ["Coupled", _, _, _]
       | ["SpatialSweep", ..] => {
-        let (bindings, body, body_wrap) : (
+        let (bindings, links, body, body_wrap) : (
           Array[@sketch.SectionPlan],
+          Array[@sketch.Coupling],
           Json,
           (Json) -> Json,
         ) = match node {
           ["Sectioned", data, child] =>
-            (@json.from_json(data), child, wrapped(wrap, args, 2))
-          _ => ([], node, wrap)
+            (@json.from_json(data), [], child, wrapped(wrap, args, 2))
+          ["Coupled", data, joints, child] =>
+            (
+              @json.from_json(data),
+              @json.from_json(joints),
+              child,
+              wrapped(wrap, args, 3),
+            )
+          _ => ([], [], node, wrap)
         }
         guard body is Array(parts) else { fail("Check section source") }
         let (raw, inner) = match body {
@@ -152,12 +161,19 @@ fn editors(shape : Json) -> Array[Editor] raise {
           }
           _ => (@json.from_json(raw), None)
         }
-        let input = if bindings.is_empty() {
-          input
+        let (input, status) = if bindings.is_empty() && links.is_empty() {
+          (input, (0, []))
         } else {
-          @sketch.constrain_sections(bindings, input)
+          let result = @sketch.solve_sections(bindings, links, input)
+          (result.construction, (result.freedom, result.redundant))
         }
-        let loft = Loft::read(input, bindings~, plan=sketch.map(p => p.0))
+        let loft = Loft::read(
+          input,
+          bindings~,
+          links~,
+          status~,
+          plan=sketch.map(p => p.0),
+        )
         let walls = if loft.sweep is Some(_) {
           input.section_walls()
         } else {

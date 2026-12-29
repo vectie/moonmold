@@ -25,6 +25,7 @@ moon run --target native cmd/workbench
    展开 **＋ 路径扫掠**，可用加权控制点或空间草图驱动截面。打开[四分之一圆弯件](fixtures/kernel/quarter-bend.scene.json)，在「路径」修改权重，或在「截面」插入新轮廓。打开[直管](fixtures/kernel/straight-tube.scene.json)，在「空心壁」把壁厚从 1 改为 −1 mm，观察外径变化。改长路径后点「恢复实心」，长度会保留。
    在放样或扫掠中选 **绘制轮廓…**，在网格上点选顶点或填写坐标。闭合后可将边改为圆弧，或升阶、插节点和修改权重。打开[五截面握柄](fixtures/kernel/palm-grip.scene.json)，选第 3 截面、第 3 顶点，点「编辑轮廓」。将 P2 移到 (2, 6) mm，保持权重 1.25。应用后体积应为 7047.253 mm³。
    在[尺寸驱动的扫掠](fixtures/kernel/driven-sweep.scene.json)中，点「编辑轮廓」查看截面约束。创建配置表，将首尾截面的约束 2 都改为 12 mm，路径约束 2 改为 18 mm。体积应从 480 变为 864 mm³。
+   在[关联截面](fixtures/kernel/linked-sections.scene.json)中选择截面 1，点「编辑轮廓」，将约束 2 改为 15 mm。应用后另一端宽度应为 18 mm，体积为 792 mm³。也可以在[弧端放样](fixtures/kernel/linked-radii.scene.json)上联动两个圆弧半径。
 
 5. 展开 **曲面相交**，选择 **打开相交示例**。橙线是两张曲面的公共交线。在两侧分别选择区域，移动曲面或控制点后检查面积。**保存曲面对** 保留两张源曲面和选区。也可单独保存开放曲面，或把选区加厚成实体。
 

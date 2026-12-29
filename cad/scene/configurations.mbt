@@ -11,6 +11,9 @@ priv enum Setting {
   Twist(Double)
   PathConstraint(Int32, Double)
   SectionConstraint(Double, Int32, Double)
+  LinkScale(Int32, Double)
+  LinkOffset(Int32, Double)
+  LinkAngle(Int32, Double)
   RadiusProfile(Array[(Double, Double)])
   Suppress
 }
@@ -56,8 +59,31 @@ fn Form::configured(
       }
       guard !used[i] else { fail("Ambiguous producer " + id) }
       used[i] = true
-      if next is Sectioned(plans, child) &&
-        c.setting is SectionConstraint(t, n, d) {
+      if next is Coupled(plans, links, child) {
+        match c.setting {
+          LinkScale(n, d) | LinkOffset(n, d) | LinkAngle(n, d) => {
+            guard n > 0 &&
+              links.get(n - 1) is Some(link) &&
+              (link.metric is Turn) == (c.setting is LinkAngle(_, _)) else {
+              fail("Unknown section link dimension")
+            }
+            let edited = links.copy()
+            edited[n - 1] = if c.setting is LinkScale(_, _) {
+              { ..link, scale: d, }
+            } else {
+              { ..link, offset: d, }
+            }
+            next = Coupled(plans, edited, child)
+            continue
+          }
+          _ => ()
+        }
+      }
+      let (plans, target) = match next {
+        Sectioned(p, f) | Coupled(p, _, f) => (p, f)
+        f => ([], f)
+      }
+      if c.setting is SectionConstraint(t, n, d) {
         guard plans.search_by(p => p.station == t) is Some(k) &&
           n > 0 &&
           plans[k].rules.get(n - 1) is Some(r) &&
@@ -68,10 +94,13 @@ fn Form::configured(
         let rules = plans[k].rules.copy()
         rules[n - 1] = { ..r, value: d, }
         edited[k] = { ..plans[k], rules, }
-        next = Sectioned(edited, child)
+        next = if next is Coupled(_, links, _) {
+          Coupled(edited, links, target)
+        } else {
+          Sectioned(edited, target)
+        }
         continue
       }
-      let target = if next is Sectioned(_, child) { child } else { next }
       let result : Form = match (target, c.setting) {
         (Box(_, y, z), Width(x)) => Box(x, y, z)
         (Box(x, _, z), Depth(y)) => Box(x, y, z)
@@ -127,10 +156,10 @@ fn Form::configured(
         (Direct(_, _, _, stock) | Finish(_, _, _, stock), Suppress) => stock
         _ => fail("Wrong setting for " + id)
       }
-      next = if next is Sectioned(plans, _) {
-        Sectioned(plans, result)
-      } else {
-        result
+      next = match next {
+        Sectioned(_, _) => Sectioned(plans, result)
+        Coupled(_, links, _) => Coupled(plans, links, result)
+        _ => result
       }
     }
     next
@@ -170,6 +199,9 @@ fn setting_key(setting : Setting) -> String {
     Depth(_) => "Depth"
     Twist(_) => "Twist"
     Thickness(_) => "Thickness"
+    LinkScale(i, _) => "Link scale #" + i.to_string()
+    LinkOffset(i, _) => "Link offset #" + i.to_string()
+    LinkAngle(i, _) => "Link angle #" + i.to_string()
     SectionConstraint(t, i, _) =>
       "Section " + t.to_string() + " #" + i.to_string()
     PathConstraint(i, _) => "Path" + i.to_string()

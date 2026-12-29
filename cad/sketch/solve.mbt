@@ -67,6 +67,22 @@ fn State::evaluate(
 /// }
 /// ```
 pub fn Plan::solve(plan : Plan, input : Array[(Int32, Vec)]) -> Layout raise {
+  let s = plan.start(input)
+  let values = plan.free.map(x => s.read(x))
+  let (freedom, extra) = solve_rows(
+    values,
+    (j, n) => s.write(plan.free[j], n),
+    owners => s.evaluate(plan.rules, owners),
+    j => plan.free[j] is Size(_),
+    i => {
+      plan.rules[i - 1].kind is (Parallel | Collinear | Perpendicular | Angle)
+    },
+  )
+  plan.layout(s, input, freedom, extra)
+}
+
+///|
+fn Plan::start(plan : Plan, input : Array[(Int32, Vec)]) -> State raise {
   guard input.length() <= 96 &&
     plan.next > 0 &&
     plan.entities.length() <= 96 &&
@@ -92,21 +108,23 @@ pub fn Plan::solve(plan : Plan, input : Array[(Int32, Vec)]) -> Layout raise {
     s.entities[e.id] = e
     ignore(s.curves(e.id))
   }
-  let values = plan.free.mapi((j, x) => {
+  for j, x in plan.free {
     guard plan.free.search_by(y => x == y) == Some(j) else {
       fail("Duplicate free variable")
     }
-    s.read(x)
-  })
-  let (freedom, extra) = solve_rows(
-    values,
-    (j, n) => s.write(plan.free[j], n),
-    owners => s.evaluate(plan.rules, owners),
-    j => plan.free[j] is Size(_),
-    i => {
-      plan.rules[i - 1].kind is (Parallel | Collinear | Perpendicular | Angle)
-    },
-  )
+    ignore(s.read(x))
+  }
+  s
+}
+
+///|
+fn Plan::layout(
+  plan : Plan,
+  s : State,
+  input : Array[(Int32, Vec)],
+  freedom : Int32,
+  extra : Array[Int32],
+) -> Layout raise {
   let curves = []
   let solved = plan.entities.map(e => s.entities[e.id])
   for e in solved {
@@ -128,6 +146,7 @@ fn solve_rows(
   evaluate : (Array[Int32]?) -> Array[Double] raise,
   positive : (Int32) -> Bool,
   wrapped : (Int32) -> Bool,
+  describe~ : (Int32) -> String = fn(i) { "constraint #" + i.to_string() },
 ) -> (Int32, Array[Int32]) raise {
   let mut worst = 0
   for _ in 0..<48 {
@@ -228,5 +247,5 @@ fn solve_rows(
       break
     }
   }
-  fail("Cannot solve constraint #" + worst.to_string())
+  fail("Cannot solve " + describe(worst))
 }

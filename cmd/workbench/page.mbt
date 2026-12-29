@@ -141,6 +141,31 @@ fn Desk::page(d : Desk, error : String?) -> String {
       "Choose a new station strictly between 0 and 1" =>
         l(msg, "请在 0 和 1 之间输入未使用的截面参数。")
       "Use 3–8 path points" => l(msg, "请输入 3 到 8 个路径点。")
+      "Choose another section and a valid edge" =>
+        l(msg, "请选择另一截面及其有效边。")
+      "Choose one matching length or radius on B" =>
+        l(
+          msg, "请确认 B 只有一个匹配的边长或半径尺寸，或取消替换。",
+        )
+      _ if msg.contains("Cannot solve section") =>
+        l(
+          msg +
+          ". Check conflicting dimensions or release coordinates in Edit profile.",
+          msg
+          .replace_all(
+            old="Cannot solve section link",
+            new="无法求解跨截面约束",
+          )
+          .replace_all(old="Cannot solve section", new="无法求解截面") +
+          "。请检查冲突尺寸，或在「编辑轮廓」中允许调整坐标。",
+        )
+      _ if msg.contains("Check section link") =>
+        l(msg, "请使用非零比例，夹角范围为 −180° 到 180°。")
+      _ if msg.contains("Choose a line") => l(msg, "请选择直线边。")
+      _ if msg.contains("Choose a circle or arc") =>
+        l(msg, "请选择可识别的圆弧。")
+      _ if msg.contains("Missing sketch entity") =>
+        l(msg, "请用直线或圆弧，或关联顶点坐标与弦长。")
       _ if msg.has_prefix("Cannot solve constraint #") =>
         l(
           msg + ". Check the driving dimensions and free axes.",
@@ -628,6 +653,7 @@ fn Desk::page(d : Desk, error : String?) -> String {
       start()
       button("editprofile", l("Edit profile", "编辑轮廓"), "")
       put("</form>")
+      section_links(loft, i, j, l, put, start, button, field)
       if loft.sweep is Some(p) {
         put(
           "<details><summary>" +
@@ -942,7 +968,7 @@ fn Desk::page(d : Desk, error : String?) -> String {
 
 ///|
 let style : String =
-  #|.create form:not(:has(option[value=draw]:checked)) .draw-note{display:none}.stations{display:block;overflow-wrap:anywhere}.locate .pair label{font-size:12px;white-space:nowrap;gap:4px}.locate .pair input{min-width:0}
+  #|.joins label.exchange{justify-content:flex-start}.joins input[type=checkbox]{width:16px;height:16px;flex:none;accent-color:var(--a)}.joins form:has(option[value=turn]:checked) .scalar{display:none}.create form:not(:has(option[value=draw]:checked)) .draw-note{display:none}.stations{display:block;overflow-wrap:anywhere}.locate .pair label{font-size:12px;white-space:nowrap;gap:4px}.locate .pair input{min-width:0}
   #|main>*,label input,section .view{min-width:0}.view{grid-template-columns:minmax(0,1fr)}.unit{margin-left:5px}aside small{margin-left:6px}h1{overflow-wrap:anywhere}
   #|:root{font:14px/1.45 system-ui,'PingFang SC',sans-serif;color-scheme:dark;color:#eaf1f6;background:#10171f;--line:#34424f;--a:#a6d6c9;--sub:#afbecb}
   #|*{box-sizing:border-box}body,form,h1,h2{margin:0}button,a,textarea,input,select{border-radius:6px;font:inherit;color:inherit;border:1px solid var(--line);background:#1a242e;padding:8px 12px}button,a,summary{cursor:pointer;text-decoration:none;font-size:13px}button:disabled{opacity:.55;cursor:default}button:not(:disabled):hover,a:hover{background:#30424e;color:white}button[aria-current],button[aria-pressed=true]{background:#22473f;color:#b7ebdd;border-color:#376459}.primary{background:var(--a);color:#122a25;font-weight:600}.danger{color:#ffc1b7}

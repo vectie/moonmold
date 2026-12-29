@@ -417,6 +417,12 @@ fn size_label(
     "RadiusProfile" => l("Radius profile", "半径序列")
     key =>
       key
+      .replace_all(old="Link scale", new=l("Link scale", "关联比例"))
+      .replace_all(
+        old="Link offset",
+        new=l("Link offset · mm", "关联偏移 · mm"),
+      )
+      .replace_all(old="Link angle", new=l("Link angle °", "关联夹角 °"))
       .replace_all(old="Section ", new=l("Section t=", "截面 t="))
       .replace_all(old="Path", new=l("Constraint ", "约束 "))
   }

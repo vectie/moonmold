@@ -48,6 +48,10 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    and path of the [rectangular sweep](fixtures/kernel/driven-sweep.scene.json)
    together. Change both widths to 12 mm and the path to 18 mm in
    one configuration. Check for 864 mm³.
+   [Link the two ends](docs/project/NATIVE_WORKBENCH.md#link-two-sections)
+   of a [taper](fixtures/kernel/linked-sections.scene.json). Edit the
+   first width to 15 mm. The other follows at 18 mm. Check for
+   792 mm³ or [link two arc radii](fixtures/kernel/linked-radii.scene.json).
 
 5. Choose **Intersect sheets → Open example** to move either of two
    open surfaces, select regions on either side and save the pair.

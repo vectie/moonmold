@@ -2,6 +2,8 @@
 // One row per contour, one column per directed seam. Keep whole
 // rational edges so selecting a corner never polygonizes a profile.
 priv struct Loft {
+  links : Array[@sketch.Coupling]
+  status : (Int32, Array[Int32])
   bindings : Array[@sketch.SectionPlan]
   ts : Array[Double]
   rows : Array[Array[@nurbs.Curve]]
@@ -22,12 +24,22 @@ priv struct Sweep {
 ///|
 fn Loft::read(
   c : @brep.Construction,
+  links~ : Array[@sketch.Coupling] = [],
+  status~ : (Int32, Array[Int32]) = (0, []),
   bindings~ : Array[@sketch.SectionPlan] = [],
   plan~ : @sketch.Spatial? = None,
 ) -> Loft raise {
   match c {
     Through(ts, profiles, rails) =>
-      { bindings, ts, rows: @brep.correspond(profiles), rails, sweep: None, }
+      {
+        links,
+        status,
+        bindings,
+        ts,
+        rows: @brep.correspond(profiles),
+        rails,
+        sweep: None,
+      }
     Spine(ts, profiles, path, x, twist, tolerance)
     | GuidedSpine(ts, profiles, _, path, x, twist, tolerance) => {
       let rails = match c {
@@ -36,6 +48,8 @@ fn Loft::read(
       }
       let guided = c is GuidedSpine(_, _, _, _, _, _, _)
       {
+        links,
+        status,
         bindings,
         ts,
         rows: @brep.correspond(profiles),
@@ -72,7 +86,9 @@ fn Loft::node(s : Loft) -> Json {
   } else {
     ["Freeform", Json(s.source())]
   }
-  if s.bindings.is_empty() {
+  if !s.links.is_empty() {
+    ["Coupled", Json(s.bindings), Json(s.links), body]
+  } else if s.bindings.is_empty() {
     body
   } else {
     ["Sectioned", Json(s.bindings), body]
@@ -251,7 +267,15 @@ fn LoftSeed::build(
   } else {
     []
   }
-  let loft = Loft::{ ts, rows, rails, sweep: route, bindings, }
+  let loft = Loft::{
+    ts,
+    rows,
+    rails,
+    sweep: route,
+    bindings,
+    links: [],
+    status: (0, []),
+  }
   ["Feature", if route is Some(_) { "sweep" } else { "loft" }, loft.node()]
 }
 

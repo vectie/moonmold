@@ -80,6 +80,7 @@ async fn main {
       ("round-end", 1),
       ("driven-sweep", 1),
       ("driven-arc", 1),
+      ("linked-sections", 1),
       ("arch-path", 1),
       ("palm-grip", 1),
       ("split-rim", 1),
@@ -159,6 +160,10 @@ async fn main {
         // The two seed rectangles are 8 mm wide. Both constraints
         // must replay before the path is swept.
         check_boundary(manifest, path, 10.0 * 4 * 12, 12, faces=6)
+      }
+      if name == "linked-sections" {
+        // The width starts at 10 and ends at 1.2 times that value.
+        check_boundary(manifest, path, 11.0 * 4 * 12, 12, faces=6)
       }
       if name == "driven-arc" {
         // Sector less triangle, with 4 mm chord and 2.5 mm radius.
@@ -854,6 +859,131 @@ async fn main {
     fail("Expected two sizes and a rejected section station")
   }
   println("section and path configurations passed")
+  let linked = dir + "/coupled.configurations.json"
+  let family : Json = {
+    "schema": "vectie.moonmold.configurations.v1",
+    "source": @json.parse(@fs.read_text("fixtures/kernel/linked-sections.scene.json")),
+    "variants": [
+      { "id": "initial", "changes": [] },
+      {
+        "id": "incompatible",
+        "changes": [
+          { "object": "sweep-1", "feature": "sweep", "setting": ["LinkAngle", 1, 15] },
+        ],
+      },
+      {
+        "id": "taper",
+        "changes": [
+          { "object": "sweep-1", "feature": "sweep", "setting": ["LinkScale", 1, 1.5] },
+          { "object": "sweep-1", "feature": "sweep", "setting": ["PathConstraint", 2, 18] },
+          { "object": "sweep-1", "feature": "sweep", "setting": ["SectionConstraint", 0, 2, 8] },
+          { "object": "sweep-1", "feature": "sweep", "setting": ["LinkOffset", 1, 2] },
+        ],
+      },
+    ],
+  }
+  @fs.write_text(linked, family.stringify())
+  let linked_report = dir + "/coupled-results.json"
+  run("moonmold-native-cad", ["configure", linked, linked_report])
+  // z(t) = 12t + 6t². Integrate 4(8 + 6t) dz.
+  guard @json.parse(@fs.read_text(linked_report))
+    is {
+      "rows": [
+        { "ok": true, "parts": [{ "properties": { "volume_mm3": Number(initial, ..), .. }, .. }], .. },
+        Object(wrong),
+        { "ok": true, "parts": [{ "properties": { "volume_mm3": Number(taper, ..), .. }, .. }], .. },
+      ],
+      ..
+    } &&
+    wrong.get("ok") is Some(False) &&
+    !wrong.contains("scene") &&
+    (initial - 528).abs() < 1.0e-6 &&
+    (taper - 816).abs() < 1.0e-6 else {
+    fail("Check the coupled section dimensions")
+  }
+  println("coupled section configurations passed")
+  // A valid boundary alone cannot detect a reversed bulge. Compare
+  // both the semicircle and the shallow end of the family to the
+  // analytic circular segment on the requested side of the chord.
+  let radii = [2.0, 2.001, 2.1, 2.5, 2.8, 3, 4, 6.25, 10, 16]
+  let rounded = dir + "/linked-radii.configurations.json"
+  let rounded_results = dir + "/linked-radii-results.json"
+  let radius_table : Json = {
+    "schema": "vectie.moonmold.configurations.v1",
+    "source": @json.parse(@fs.read_text("fixtures/kernel/linked-radii.scene.json")),
+    "variants": Json::array(radii.mapi((i, r) => {
+      {
+        "id": Json("size-" + i.to_string()),
+        "changes": [
+          { "object": "loft-1", "feature": "loft", "setting": ["SectionConstraint", 0, 1, Json(r)] },
+        ],
+      }
+    })),
+  }
+  @fs.write_text(rounded, radius_table.stringify())
+  run("moonmold-native-cad", ["configure", rounded, rounded_results])
+  guard @json.parse(@fs.read_text(rounded_results)) is { "rows": Array(series), .. } &&
+    series.length() == radii.length() else { fail("Missing radius configurations") }
+  for i, r in radii {
+    let distance = ((r - 2) * (r + 2)).sqrt()
+    let area = 40.0 + r * r * @math.atan2(2, distance) - 2 * distance
+    guard series[i] is {
+      "ok": true,
+      "parts": [{ "properties": { "volume_mm3": Number(v, ..), .. }, .. }],
+      ..
+    } && (v - 12 * area).abs() < 1.0e-7 else {
+      fail("Check linked arc direction at radius " + r.to_string())
+    }
+  }
+  println("linked radius branches passed")
+  // Apply both links to the original, unmodified control nets.
+  // Compare against independent STEP measurements after interactive
+  // edits, which reached the same widths in separate operations.
+  let grip_file = "fixtures/kernel/palm-grip.scene.json"
+  guard @json.parse(@fs.read_text(grip_file)) is Object(grip_scene) &&
+    grip_scene.get("objects") is Some([Object(handle)]) &&
+    handle.get("shape") is Some(["Feature", "sweep", child]) else {
+    fail("Expected the palm grip sweep")
+  }
+  handle["shape"] = [
+    "Feature", "sweep", [
+      "Coupled",
+      [
+        { "station": 0.5, "free": [["X", 3]], "rules": [] },
+        { "station": 0.75, "free": [["X", 3]], "rules": [] },
+      ],
+      [
+        { "first": 0, "second": 0.5, "metric": "Chord", "a": 3, "b": 3, "scale": 0.9, "offset": 0 },
+        { "first": 0.5, "second": 0.75, "metric": "Chord", "a": 3, "b": 3, "scale": 0.9, "offset": 0 },
+      ],
+      child,
+    ],
+  ]
+  let grips : Json = {
+    "schema": "vectie.moonmold.configurations.v1",
+    "source": Json::object(grip_scene),
+    "variants": [
+      { "id": "base", "changes": [] },
+      { "id": "wide", "changes": [
+        { "object": "sweep-1", "feature": "sweep", "setting": ["LinkScale", 1, 0.95] },
+      ] },
+    ],
+  }
+  let grip_table = dir + "/linked-grip.configurations.json"
+  let grip_output = dir + "/linked-grip-results.json"
+  @fs.write_text(grip_table, grips.stringify())
+  run("moonmold-native-cad", ["configure", grip_table, grip_output])
+  guard @json.parse(@fs.read_text(grip_output)) is {
+    "rows": [
+      { "ok": true, "parts": [{ "properties": { "volume_mm3": Number(small, ..), .. }, .. }], .. },
+      { "ok": true, "parts": [{ "properties": { "volume_mm3": Number(large, ..), .. }, .. }], .. },
+    ],
+    ..
+  } && (small - 7006.748841146623).abs() < 1.0e-6 &&
+    (large - 7096.059426115058).abs() < 1.0e-6 else {
+    fail("Expected two linked chord widths on the twisted grip")
+  }
+  println("twisted grip chord links passed")
   // Replay the saved picks on both the full loop and the open
   // intersection after a cut. Compare material and topology on import.
   for

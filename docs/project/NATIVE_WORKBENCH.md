@@ -226,6 +226,45 @@ circles. A freeform edge can participate by its endpoints. Its
 interior poles and weights remain directly editable. Remove rules
 and turn off free coordinates before changing the seam count.
 
+## Link two sections
+
+Use the [linked sweep](../../fixtures/kernel/linked-sections.scene.json)
+to try a change, or start at the [driven sweep](../../fixtures/kernel/driven-sweep.scene.json)
+to make the link yourself.
+
+1. On the driven sweep select section 1, vertex 1. Under **Link
+   sections** choose **Line length**, section B = 2, edge B = 1,
+   scale 1.2 and offset 0. The two existing 10 mm length dimensions
+   conflict with the requested taper. **Link A and B** alone leaves
+   the original intact. Select **Replace the matching length or
+   radius on B** and submit those values again. This removes one
+   matching driving dimension in the same edit. Both alignments
+   stay in the model.
+2. The resulting linked sweep has a width of 10 mm at t = 0 and
+   12 mm at t = 1. Select the first section and **Edit profile**.
+   Update rule 2 to 15 mm. The local draft shows 15 mm. **Apply
+   section** solves the two sections together. Inspect the other
+   end at 18 mm. The volume is 792 mm³. Undo this edit.
+3. **Create size table**. Add the first section's rule 2, link
+   scale #1, link offset #1 and path constraint 2. Duplicate the
+   row and set those four values to 8, 1.5, 2 and 18. The end
+   width is 14 mm. Expect 816 mm³. Save the table for reuse.
+4. On a link, **Update** changes the relation. **Remove** releases
+   it at the current solution. Undo restores the complete previous
+   state. To let both ends move, remove the remaining length in
+   **Edit profile**. Keep X enabled on vertices 2 and 3 of both
+   sections. A length difference can now move both ends.
+
+For line length, radius, chord length and vertex X or Y, the
+relation is B = A × scale + offset in local sketch coordinates.
+The chord joins the start of the selected edge to its end, including
+on a spline. **Line angle** uses the signed turn from A to B in
+degrees. Choose the permitted coordinates or arc rise inside each
+profile. The draft reports local freedom. The section panel reports
+the total across plans and flags redundant links. If neither end
+can move far enough, edit the driving dimensions or release a
+coordinate before trying again.
+
 ## Sweep a profile along a path
 
 Expand **+ Path sweep**. Choose a rectangle, ellipse or [draw a section](#draw-a-section).

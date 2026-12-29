@@ -307,6 +307,32 @@ with a numeric dimension admits an override. The configuration
 retains the input points. Solve before generating the solid and
 export only the derived geometry in STEP.
 
+## Coupled sections in v3
+
+The [linked sweep](../fixtures/kernel/linked-sections.scene.json)
+uses `["Coupled", plans, links, child]`. Plans and the permitted
+child constructions follow [section constraints](#section-constraints-in-v3).
+A station without a plan contributes fixed geometry. Use
+`Sectioned` when removing the last link if any plans remain.
+
+Each link has two exact station parameters `first` and `second`,
+one-based seam indices `a` and `b`, a `metric`, a nonzero `scale`
+and an `offset`. `Length` measures straight edges, `Radius` measures
+recognized circular arcs and `Chord` uses the two edge endpoints.
+`X` and `Y` refer to the start vertex in its section frame. The
+residual is B − scale × A − offset in mm. `Turn` measures the
+signed angle between directed straight edges, with scale 1 and
+offset in degrees from −180 to 180. At most 96 links can participate.
+
+The [solver](../cad/sketch/coupling.mbt) evaluates both stations
+in the same iteration. Either may have movable coordinates.
+Each local rule can contribute multiple residuals. A dependent,
+satisfied link is reported by its one-based index. A conflict
+prevents construction. In a size row use `["LinkScale",1,1.5]`
+and `["LinkOffset",1,2]` for the first scalar link, or
+`["LinkAngle",1,15]` for a turn. An absent link or a setting
+incompatible with its metric invalidates the row.
+
 ## Face and edge operations in v3
 
 `["Direct", producer, face, edit, prefix]` evaluates the complete preceding

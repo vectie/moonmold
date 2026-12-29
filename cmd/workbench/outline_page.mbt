@@ -198,6 +198,17 @@ fn Desk::profile_page(d : Desk, b : SketchBoard, error : String?) -> String {
       }
       pick(j, 0, "\{j+1} · \{desc}", "")
     }
+    if b.target is Revise(i) &&
+      d.surface() is Some({ grid: Sections(loft), .. }) &&
+      loft.links.any(c => c.first == loft.ts[i] || c.second == loft.ts[i]) {
+      put(
+        "<p>" +
+        l(
+          "Local draft. Linked sections solve together when you apply.", "当前预览只计算本截面。应用时将联立求解关联截面。",
+        ) +
+        "</p>",
+      )
+    }
     profile_rules(s, l, put, form, button, field)
   } else {
     if s.origin is Some(p) {
@@ -350,6 +361,17 @@ fn Desk::profile_page(d : Desk, b : SketchBoard, error : String?) -> String {
 ///|
 fn profile_error(msg : String, zh : Bool) -> String {
   let text = match msg {
+    _ if msg.contains("Cannot solve section") =>
+      (
+        msg + ". Check the linked sections.",
+        msg
+        .replace_all(
+          old="Cannot solve section link",
+          new="无法求解跨截面约束",
+        )
+        .replace_all(old="Cannot solve section", new="无法求解截面") +
+        "。请检查关联截面的尺寸和自由坐标。",
+      )
     _ if msg.has_prefix("Cannot solve constraint #") =>
       (
         msg + ". Check dimensions and allow the solver to move a coordinate.",

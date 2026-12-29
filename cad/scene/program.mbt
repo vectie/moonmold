@@ -166,11 +166,17 @@ fn Program::lower(
     ArcMember(m) => p.lower(m.lower(), site + "/curve", depth + 1)
     JointPlate(g) => p.lower(g.lower(), site + "/joint", depth + 1)
     SplinePad(s) => p.emit(Roof(s), site)
-    Sectioned(plans, child) => {
-      let spec = @sketch.constrain_sections(plans, child.construction(site)) catch {
+    Sectioned(plans, child) | Coupled(plans, _, child) => {
+      let links = if form is Coupled(_, links, _) {
+        guard !links.is_empty() else { fail("Missing section links") }
+        links
+      } else {
+        []
+      }
+      let spec = @sketch.solve_sections(plans, links, child.construction(site)) catch {
         err => fail(site + "/profile: " + detail(err))
       }
-      p.emit(Construct(spec), site)
+      p.emit(Construct(spec.construction), site)
     }
     Freeform(_) | SpatialSweep(_, _, _, _, _, _) =>
       p.emit(Construct(form.construction(site)), site)

@@ -33,7 +33,7 @@ fn sleeve_target(
       String(id),
       ["Freeform", ["Spine" | "Through" | "GuidedSpine", ..]],
     ]
-    | ["Feature", String(id), ["SpatialSweep" | "Sectioned", ..]] => {
+    | ["Feature", String(id), ["SpatialSweep" | "Sectioned" | "Coupled", ..]] => {
       guard body.faces.search_by(f => f.sources.contains(id + "/start"))
         is Some(i) &&
         body.faces.search_by(f => f.sources.contains(id + "/end")) is Some(j) else {

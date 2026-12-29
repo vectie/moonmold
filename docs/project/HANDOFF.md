@@ -2,6 +2,15 @@
 
 ## Native runtime
 
+- For [coupled sections](FREEFORM_TO_DELIVERY.md#solve-linked-sections-together),
+  determine local freedom in the profile draft and global freedom
+  after applying. A row with no local plan can still anchor another.
+  The order A, B defines a signed equation. Either side may move.
+  When testing an inserted row on a displaced guide, use the
+  quintic station basis. Linear interpolation gives the wrong
+  expected width even when the axis looks straight. Preserve the
+  exact parameters when inserting or removing an unrelated row.
+
 - [Section constraints](FREEFORM_TO_DELIVERY.md#drive-the-section-and-path-together)
   use the exact station parameter and the directed edge order.
   Inserting a row changes row numbers. Inserting a seam changes
@@ -11,6 +20,12 @@
   branch analytically before running the coupled solve. Preserve
   the sweep path wrapper when editing a constrained section and
   preserve section plans when replacing the path.
+
+- A linked radius must retain its signed rise. Even a valid closed
+  STEP solid can have the two bulges on opposite sides of a chord.
+  Propagate known radii before iterating. Check a reversed chain
+  at a semicircle and at a shallow radius. Compare to the signed
+  segment volume as well as the topological checks.
 
 - A [drawn section](FREEFORM_TO_DELIVERY.md#draw-and-revise-a-section)
   is a loop of directed curves. One half circle has two spans and

@@ -173,6 +173,18 @@ fn Form::size_defaults(form : Form) -> Array[Setting] {
     | Direct(_, _, Hollow(d, _), _) => [Thickness(d)]
     Freeform(Spine(_, _, _, _, a, _))
     | Freeform(GuidedSpine(_, _, _, _, _, a, _)) => [Twist(a)]
+    Coupled(plans, links, child) => {
+      let values = Sectioned(plans, child).size_defaults()
+      for i, link in links {
+        if link.metric is Turn {
+          values.push(LinkAngle(i + 1, link.offset))
+        } else {
+          values.push(LinkScale(i + 1, link.scale))
+          values.push(LinkOffset(i + 1, link.offset))
+        }
+      }
+      values
+    }
     Sectioned(plans, child) => {
       let values = child.size_defaults()
       for p in plans {

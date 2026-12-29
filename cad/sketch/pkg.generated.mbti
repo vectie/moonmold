@@ -23,6 +23,8 @@ pub fn project_rows(Array[Array[Double]], Array[Double], Int32) -> (Array[Double
 
 pub fn restore_section(@solid.Frame, Array[@nurbs.Curve], Array[@nurbs.Curve]) -> Array[@nurbs.Curve] raise
 
+pub fn solve_sections(Array[SectionPlan], Array[Coupling], @brep.Construction) -> SectionSolution raise
+
 // Errors
 
 // Types and methods
@@ -31,6 +33,17 @@ pub(all) enum Axis {
   X
   Y
   Z
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct Coupling {
+  first : Double
+  second : Double
+  a : Int32
+  b : Int32
+  metric : Metric
+  scale : Double
+  offset : Double
 }
 
 #derive(Eq, @json.FromJson, @json.ToJson)
@@ -73,6 +86,16 @@ pub struct Layout {
   redundant : Array[Int32]
 }
 pub fn Layout::cells(Self) -> Array[@brep.Cell] raise
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) enum Metric {
+  X
+  Y
+  Length
+  Chord
+  Radius
+  Turn
+}
 
 pub struct Path {
   points : Array[(Int32, @solid.Vec)]
@@ -127,6 +150,12 @@ pub(all) struct SectionPlan {
 pub fn SectionPlan::active(Self) -> Bool
 pub fn SectionPlan::at(Self, Double, Double) -> Self
 pub fn SectionPlan::solve(Self, Array[@nurbs.Curve]) -> (Array[@nurbs.Curve], Layout) raise
+
+pub struct SectionSolution {
+  construction : @brep.Construction
+  freedom : Int32
+  redundant : Array[Int32]
+}
 
 #derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) enum Shape {

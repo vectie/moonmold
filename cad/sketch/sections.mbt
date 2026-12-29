@@ -214,6 +214,18 @@ pub fn keep_arc(
 }
 
 ///|
+fn rise_for_radius(h : Double, half : Double, radius : Double) -> Double {
+  guard radius >= half && half > 0 else { return h }
+  let major = radius + ((radius - half) * (radius + half)).sqrt()
+  let next = if h.abs() > half + 1.0e-10 { major } else { half * half / major }
+  if h < 0 {
+    -next
+  } else {
+    next
+  }
+}
+
+///|
 // Radius has zero derivative in the rise direction at a semicircle.
 // Seed the selected branch analytically, then solve the whole system.
 fn SectionPlan::seed(
@@ -226,15 +238,7 @@ fn SectionPlan::seed(
     for r in p.rules {
       if r.a == id && r.kind is (Radius | Diameter) {
         let radius = if r.kind is Diameter { r.value / 2 } else { r.value }
-        if radius >= half {
-          let major = radius + ((radius - half) * (radius + half)).sqrt()
-          let next = if h.abs() > half + 1.0e-10 {
-            major
-          } else {
-            half * half / major
-          }
-          return if h < 0 { -next } else { next }
-        }
+        return rise_for_radius(h, half, radius)
       }
     }
   }
@@ -246,6 +250,24 @@ pub fn SectionPlan::solve(
   p : SectionPlan,
   edges : Array[@nurbs.Curve],
 ) -> (Array[@nurbs.Curve], Layout) raise {
+  let flat = p.prepare(edges)
+  let layout = flat.plan.solve(flat.input)
+  (flat.rebuild(layout), layout)
+}
+
+///|
+priv struct FlatProfile {
+  edges : Array[@nurbs.Curve]
+  input : Array[(Int32, Vec)]
+  rises : Array[Double?]
+  plan : Plan
+}
+
+///|
+fn SectionPlan::prepare(
+  p : SectionPlan,
+  edges : Array[@nurbs.Curve],
+) -> FlatProfile raise {
   let n = edges.length()
   guard n >= 2 else { fail("Close the section first") }
   let input = edges.mapi((i, c) => {
@@ -268,9 +290,21 @@ pub fn SectionPlan::solve(
     }
     entities.push({ id, shape, construction: false, })
   }
-  let layout = Plan::{ next: n + 1, entities, free: p.free, rules: p.rules, }.solve(
+  {
+    edges,
     input,
-  )
+    rises,
+    plan: { next: n + 1, entities, free: p.free, rules: p.rules, },
+  }
+}
+
+///|
+fn FlatProfile::rebuild(
+  flat : FlatProfile,
+  layout : Layout,
+) -> Array[@nurbs.Curve] raise {
+  let { edges, input, rises, .. } = flat
+  let n = edges.length()
   let out = edges.mapi((i, c) => {
     let j = (i + 1) % n
     let a = layout.points[i]
@@ -300,7 +334,7 @@ pub fn SectionPlan::solve(
   guard @brep.profile_area(out) > 0 else {
     fail("Use a counterclockwise profile for constraints")
   }
-  (out, layout)
+  out
 }
 
 ///|
@@ -308,6 +342,15 @@ pub fn constrain_sections(
   plans : Array[SectionPlan],
   source : @brep.Construction,
 ) -> @brep.Construction raise {
+  solve_sections(plans, [], source).construction
+}
+
+///|
+pub fn solve_sections(
+  plans : Array[SectionPlan],
+  links : Array[Coupling],
+  source : @brep.Construction,
+) -> SectionSolution raise {
   let (ts, profiles, guides) = match source {
     Through(ts, rows, rails) | GuidedSpine(ts, rows, rails, _, _, _, _) =>
       (ts, rows, rails)
@@ -316,44 +359,65 @@ pub fn constrain_sections(
   }
   let rows = @brep.correspond(profiles)
   guard ts.length() == rows.length() &&
-    !plans.is_empty() &&
+    (!plans.is_empty() || !links.is_empty()) &&
     profiles.all(r => r.length() == rows[0].length()) &&
     (guides.is_empty() || guides.length() == rows[0].length()) else {
     fail("Check section correspondence")
   }
   let mut rails = guides
   let mut count = 0
+  let slices : Array[Slice] = []
+  let mut freedom = 0
   for i, t in ts {
     guard t >= 0 && t <= 1 && (i == 0 || ts[i - 1] < t) else {
       fail("Check section stations")
     }
-    guard plans.search_by(p => p.station == t) is Some(k) else { continue }
-    let plan = plans[k]
-    guard plan.active() else { fail("Empty section plan") }
-    count += 1
+    let coupled = links.any(c => c.first == t || c.second == t)
+    let plan : SectionPlan = if plans.search_by(p => p.station == t) is Some(k) {
+      guard plans[k].active() else { fail("Empty section plan") }
+      count += 1
+      plans[k]
+    } else if coupled {
+      { station: t, free: [], rules: [], }
+    } else {
+      continue
+    }
     let row = rows[i]
     let plane = profile_plane(row)
     let flat_row = row.map(c => c.placed(plane.inverse()))
     guard flat_row.all(c => c.poles.all(q => q.point.z.abs() < 1.0e-8)) else {
       fail("Select a planar section")
     }
-    let (edges, _) = plan.solve(flat_row) catch {
+    if coupled {
+      let flat = plan.prepare(flat_row)
+      slices.push({ i, t, plane, flat, state: flat.plan.start(flat.input), })
+      continue
+    }
+    let (edges, layout) = plan.solve(flat_row) catch {
       e => fail("Section t=" + t.to_string() + " " + e.to_string())
     }
-    let solved = restore_section(plane, edges, row)
-    rails = rails.mapi((j, c) => {
-      c.move_station(ts, i, solved[j].poles[0].point.sub(row[j].poles[0].point))
-    })
-    rows[i] = solved
+    freedom += layout.freedom
+    rows[i] = restore_section(plane, edges, row)
   }
   guard count == plans.length() else {
     fail("Unknown or repeated section station")
   }
-  match source {
+  let (remaining, redundant) = solve_together(slices, links, rows)
+  for i, solved in rows {
+    let row = profiles[i]
+    if solved == row {
+      continue
+    }
+    rails = rails.mapi((j, c) => {
+      c.move_station(ts, i, solved[j].poles[0].point.sub(row[j].poles[0].point))
+    })
+  }
+  let construction : @brep.Construction = match source {
     Through(_, _, _) => Through(ts, rows, rails)
     GuidedSpine(_, _, _, path, x, a, tol) =>
       GuidedSpine(ts, rows, rails, path, x, a, tol)
     Spine(_, _, path, x, a, tol) => Spine(ts, rows, path, x, a, tol)
     _ => fail("Select a loft or sweep")
   }
+  { construction, freedom: freedom + remaining, redundant, }
 }

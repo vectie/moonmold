@@ -368,7 +368,7 @@ stated geometry and operation.
 | v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Open both ends](#open-both-ends), change the signed offset, restore the edited solid and [detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle). | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
-| v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section) and [drive its dimensions](#drive-the-section-and-path-together). | The table uses existing named producers. Nested section loops, coupled constraints across rows and new radius stations remain open. |
+| v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together) and [link stations](#solve-linked-sections-together). | The table uses existing named producers. Nested section loops, imported guide links on constrained sections and new radius stations remain open. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
 | v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). | Resolve mixtures of repeated branches, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Full geometric tolerancing remains open. |
@@ -743,14 +743,123 @@ SVGs parsed as XML and the DXF group pairs ended at EOF.
 
 ### Limits of this solve
 
-Each station solves independently. Cross-row equations, interior
-loops and links from a constrained loft to an external guide remain
-open. The allowed free variables are vertex X, vertex Y and circular
+Stations solve independently until the designer
+[links them](#solve-linked-sections-together). Interior loops and links
+from a constrained loft to an external guide remain open.
+The allowed free variables are vertex X, vertex Y and circular
 rise. A constraint on an arbitrary curve can reference its endpoint.
 Tangency uses supporting lines and circles. Refinement can take an
 arc outside the recognized representation. An incompatible edit
 fails until its dependent rules are removed. Keep the source or
 configuration table for further constraint edits.
+
+## Solve linked sections together
+
+When the end of a handle must stay 20% wider than its start, a single
+rule should preserve the proportion through a size change. If the
+user fixes the other end instead, the same relation should work in
+reverse. Try the [linked sweep](../../fixtures/kernel/linked-sections.scene.json)
+or the [round end](../../fixtures/kernel/linked-radii.scene.json).
+
+### Implementation and acceptance phases
+
+1. **Reference existing geometry.** Retain exact station parameters
+   and directed seam indices. [Declare a coupling](../NATIVE_SCENE.md#coupled-sections-in-v3)
+   on local X, Y, chord length, straight length, radius or signed
+   turn. A station can act as a fixed reference with no local plan.
+   Reject a missing station or seam. Check insertion before a link.
+2. **Solve the equations together.** [Assemble the released variables](../../cad/sketch/coupling.mbt)
+   and evaluate local and cross-section residuals in the same
+   iteration. Carry only the active equations into the Jacobian.
+   Build walls after convergence. Update incident edges and rails
+   together. Check a three-row cycle, a redundant equation and a
+   conflicting equation in [the workbench tests](../../cmd/workbench/coupled_wbtest.mbt).
+3. **Make revision reversible.** [Link, change or remove](NATIVE_WORKBENCH.md#link-two-sections)
+   a relation. A second fixed width can conflict with the link.
+   Let the user explicitly replace a single matching dimension.
+   Preserve the accepted shape and version on failure. Show local
+   freedom in the draft and total freedom after application.
+4. **Configure the family.** Expose scale and offset, or a signed
+   angle. Keep the original path and local dimensions addressable.
+   [Check a bad row between two valid rows](../../scripts/verify_native.mbtx).
+   Restore the same table bytes after undo. Test an impossible arc
+   and a change from 2.5 to 16 mm radius on a fixed 4 mm chord.
+5. **Measure the result.** Regenerate the drawings and compare native
+   STEP readback with an independent reader and exact integrals. Check
+   direction as well as boundary closure. Keep source, measurements
+   and exchange files separately for replay.
+
+### Direction and reference checks
+
+Release X at the two right corners on each of two 10 × 4 mm rows.
+Keep each right edge vertical. With the end 4 mm wider, the
+minimum displacement gives widths 8 and 12 mm. One degree of
+freedom remains. Set the end to 14 mm and the start becomes 10 mm.
+This works on a guided loft, a guided sweep and a sketch path.
+Insert at t = 0.375. The bare spine gives width 11.5 mm. On the
+edited guides, the station displacement has zero first and second
+derivatives at the ends. The width is 10 + 4t³(10 − 15t + 6t²),
+or 11.100830078125 mm. Changing the offset to 2 mm moves the start
+to 12 mm while the inserted row and the end stay put.
+
+For the circular case the local rise determines the side of the chord.
+A small radius residual near a semicircle can hide a large rise error.
+Before the fix, a 6.25 mm setting even produced a closed 480 mm³ solid
+whose two ends bulged in opposite directions. Propagate known radii
+across the links in either order and seed each free rise analytically.
+Keep its original sign in the iteration. Check both link orders on a
+three-row chain. Validate every equation after initialization.
+
+### Measurements on the linked family
+
+All widths, heights and radii below are in mm. The STEP files came
+from the native workbench. Open CASCADE 7.9.3 read all 100 as valid
+single solids. The errors below are upper bounds on the observed
+absolute volume differences in mm³ for both adaptive and Gauss–Kronrod
+integration at requested tolerance 10⁻¹².
+
+| Cases | Variables | Independent check | Maximum observed error below |
+| --- | --- | --- | ---: |
+| 81 widths | Start a ∈ {6.25, 10, 14}, scale k ∈ {0.625, 1, 1.5}, offset d ∈ {−2, 0, 2}, height h ∈ {9, 12, 18} | Use b = ka + d in 4[ah + (b − a)(2h/3 − 2)] | 5.84 × 10⁻⁹ |
+| 9 turns | θ ∈ {−65, −45, −20, −5, 0, 2, 10, 15, 20} degrees | See the signed area integral below | 2.57 × 10⁻⁹ |
+| 10 radii | Both ends share the [round-end series](#drive-the-section-and-path-together) | Integrate the same signed circular segment at both ends | 3.5 × 10⁻¹³ |
+
+For the turn series, keep the bottom edge length at 10 mm in both
+sections. Release Y at its end in the second section and keep the right
+edge vertical. Put x = 10(cos θ − 1) and y = 5 sin θ. At station t the
+trapezoid has area (10 + tx)(4 − ty). Multiply its integral from 0 to 1
+by 12 to obtain 12(40 + 2x − 5y − xy/3). The 10° case gives
+424.787028624 mm³. The native importer recovered six faces and twelve
+edges on all 100 cases. Each had zero boundary, nonmanifold and
+misoriented edges. All volume differences were below 5.84 × 10⁻⁹ mm³.
+
+For the half-height sections the base and changed width family gave
+44 and 45.947331922 mm². The signed 10° turn gave 35.387926944 mm².
+The linked 2.5 mm arcs gave 42.795595110 mm². Rebuilding the four
+drawing plans with the extracted package reproduced the reports,
+PDFs, SVGs and DXFs byte for byte. These cases cover straight path
+axes, including nonlinear path speed. They do not establish bounds
+for twisted sweeps, multiple wires or arbitrary curve curvature.
+
+### Link the chords of a twisted grip
+
+On the [five-section grip](../../fixtures/kernel/palm-grip.scene.json)
+release vertex 3 in X at t = 0.5 and 0.75. Link the chord of cubic
+edge 3 at t = 0 to the same chord at 0.5 with scale 0.9. Link that
+chord to 0.75 with the same scale. The root chord is 12 mm. The
+other two become 10.8 and 9.72 mm. Increase the first scale to 0.95.
+The new widths are 11.4 and 10.26 mm. The workbench observed the
+released X coordinates at 6.24 and 5.52 mm. The first interior
+weight remained 1.25 on all five profiles.
+
+Compare sequential edits with [applying both links to the untouched
+grip](../../scripts/verify_native.mbtx). The independent STEP reader
+measured 7006.748841147 and 7096.059426115 mm³ after the interactive
+edits. The two volumes from the fresh family differed by less than
+5 × 10⁻⁹ mm³. At Z = 46.050098488 mm the enlarged grip's drawing
+section measured 79.661125027 mm². This compares two rebuilds of
+one 36° twisted sweep, including its fitted walls. It does not
+establish an analytic error bound for the fit.
 
 ## Open both ends
 
