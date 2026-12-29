@@ -1,4 +1,37 @@
 ///|
+// Both planes contain the sightline. A positive-weight span outside
+// either slab cannot supply an accepted point on that line. Isolate
+// roots on the surviving spans in their original parameter intervals.
+fn Curve::ray_stations(
+  edge : Curve,
+  p : Vec,
+  x : Vec,
+  y : Vec,
+) -> Array[Double] raise {
+  guard edge is Rational(net, a, b) else {
+    return edge.pierce(Plane(p, x)) + edge.pierce(Plane(p, y))
+  }
+  let first = []
+  let second = []
+  for (lo, hi, row) in net.spans(a, b) {
+    fn clear(axis : Vec) {
+      row.all(q => q.point.sub(p).dot(axis) > EPS) ||
+      row.all(q => q.point.sub(p).dot(axis) < -EPS)
+    }
+    if clear(x) || clear(y) {
+      continue
+    }
+    let path = homogeneous_span(row)
+    for (axis, stops) in [(x, first), (y, second)] {
+      for t in path.relative(p, axis).roots() {
+        stops.push(lo + t * (hi - lo))
+      }
+    }
+  }
+  first + second
+}
+
+///|
 // A line on a supporting plane of the control hull may touch a whole
 // trim instead of piercing the patch. Positive basis functions on each
 // open knot cell (and knot line) confine those contacts to the rim.
@@ -45,8 +78,7 @@ fn Curve::rim_hits(c : Curve, s : @nurbs.Surface) -> Array[Double]? raise {
     let normal = axis.cross(delta).unit()
     for edge in spline_wire(s) {
       let stops = edge.extrema(delta.unit()) +
-        edge.pierce(Plane(p, normal)) +
-        edge.pierce(Plane(p, axis))
+        edge.ray_stations(p, normal, axis)
       for t in stops {
         if c.parameter(edge.at(t)) is Some(k) {
           hits.push(k)
@@ -173,17 +205,103 @@ fn clear_profile(
 }
 
 ///|
+// Orthographic rays through a face have the same direction. The
+// split nets and injectivity certificate belong to the view. Depth,
+// first contact, fold exclusions and trim acceptance belong to the ray.
+priv struct ViewCell {
+  net : @nurbs.Surface
+  eye : Vec
+  mut bounds : Limits?
+  mut single : Bool?
+  mut children : Array[ViewCell]?
+}
+
+///|
+fn ViewCell::new(net : @nurbs.Surface, eye : Vec) -> ViewCell {
+  { net, eye, bounds: None, single: None, children: None, }
+}
+
+///|
+// Test the positive-weight control hull in the view frame before
+// solving rim equations. Use a local origin for translated bodies.
+fn ViewCell::misses(cell : ViewCell, p : Vec) -> Bool {
+  let origin = cell.net.net[0][0].point
+  let x = perpendicular(cell.eye)
+  let y = cell.eye.cross(x)
+  fn project(point : Vec) {
+    let d = point.sub(origin)
+    v(d.dot(x), d.dot(y), d.dot(cell.eye))
+  }
+  let box = if cell.bounds is Some(saved) {
+    saved
+  } else {
+    let mut low = v(0, 0, 0)
+    let mut high = low
+    for row in cell.net.net {
+      for pole in row {
+        let q = project(pole.point)
+        low = v(low.x.min(q.x), low.y.min(q.y), low.z.min(q.z))
+        high = v(high.x.max(q.x), high.y.max(q.y), high.z.max(q.z))
+      }
+    }
+    let value = Limits::{ low, high, }
+    cell.bounds = Some(value)
+    value
+  }
+  let q = project(p)
+  q.x < box.low.x - EPS ||
+  q.x > box.high.x + EPS ||
+  q.y < box.low.y - EPS ||
+  q.y > box.high.y + EPS ||
+  q.z > box.high.z + EPS
+}
+
+///|
+fn ViewCell::one_hit(cell : ViewCell) -> Bool raise {
+  if cell.single is Some(ok) {
+    return ok
+  }
+  // Use the direction directly. Subtracting translated endpoints
+  // would make this parallel-ray test depend on the world origin.
+  let ok = single_hit(cell.net, Line(v(0, 0, 0), cell.eye))
+  cell.single = Some(ok)
+  ok
+}
+
+///|
+fn ViewCell::split(cell : ViewCell, depth : Int32) -> Array[ViewCell] raise {
+  if cell.children is Some(children) {
+    return children
+  }
+  let (left, right) = split_hit_box(cell.net)
+  let children = []
+  for column in [left, right] {
+    let (low, high) = split_hit_box(column.transpose())
+    for row in [low, high] {
+      children.push(ViewCell::new(row.transpose(), cell.eye))
+    }
+  }
+  // Keep the shared top of the tree (at most 85 cells per face).
+  // Deep grazing paths are transient and still use the full ray budget.
+  if depth < 3 {
+    cell.children = Some(children)
+  }
+  children
+}
+
+///|
 // A drawing ray needs only one forward witness. Clip the surface
 // directly against the ray in the image plane, without subdividing
 // the empty interval between the source and a remote patch.
 fn Domain::spline_blocks(
   d : Domain,
-  net : @nurbs.Surface,
+  root : ViewCell,
   p : Vec,
-  eye : Vec,
   source : Bool,
   accepts : (Vec) -> Bool,
 ) -> Bool raise {
+  let net = root.net
+  let eye = root.eye
   let x = perpendicular(eye)
   let y = eye.cross(x)
   let mut remaining = 16384
@@ -203,12 +321,10 @@ fn Domain::spline_blocks(
   if origin is Some((i, j, _)) && i.min(1 - i).min(j).min(1 - j) < 1.0e-10 {
     for wire in d.patch.loops {
       for edge in wire {
-        for axis in [x, y] {
-          for t in edge.pierce(Plane(p, axis)) {
-            let delta = edge.at(t).sub(p)
-            if delta.dot(eye) > EPS && delta.cross(eye).length() < 1.0e-10 {
-              return true
-            }
+        for t in edge.ray_stations(p, x, y) {
+          let delta = edge.at(t).sub(p)
+          if delta.dot(eye) > EPS && delta.cross(eye).length() < 1.0e-10 {
+            return true
           }
         }
       }
@@ -243,12 +359,13 @@ fn Domain::spline_blocks(
     }
   }
   fn visit(
-    s : @nurbs.Surface,
+    cell : ViewCell,
     u : Double,
     v0 : Double,
     w : Double,
     depth : Int32,
   ) -> Bool raise {
+    let s = cell.net
     if excluded is Some((a0, a1, b0, b1)) &&
       u >= a0 &&
       u + w <= a1 &&
@@ -258,6 +375,9 @@ fn Domain::spline_blocks(
     }
     remaining -= 1
     guard remaining > 0 else { fail("Unresolved projected spline contact") }
+    if depth > 0 && depth <= 3 && cell.misses(p) {
+      return false
+    }
     if s.net.all(row => row.all(q => q.point.sub(p).dot(eye) <= EPS)) {
       return false
     }
@@ -283,7 +403,7 @@ fn Domain::spline_blocks(
       if n.dot(eye).abs() < 1.0e-11 && isolated_fold(s, p, n, eye) {
         return false
       }
-      if single_hit(s, Line(p, p.add(eye))) {
+      if cell.one_hit() {
         return false
       }
     }
@@ -312,7 +432,7 @@ fn Domain::spline_blocks(
         if delta.dot(eye) < -EPS && accepts(g.point) {
           return true
         }
-        if single_hit(s, Line(p, p.add(eye))) {
+        if cell.one_hit() {
           return false
         }
         break
@@ -325,22 +445,18 @@ fn Domain::spline_blocks(
     }
     guard depth < 36 else { fail("Unresolved spline sightline") }
     let half = w / 2
-    let (left, right) = split_hit_box(s)
-    for i, column in [left, right] {
-      let (low, high) = split_hit_box(column.transpose())
-      for j, row in [low, high] {
-        if visit(
-            row.transpose(),
-            u + i.to_double() * half,
-            v0 + j.to_double() * half,
-            half,
-            depth + 1,
-          ) {
-          return true
-        }
+    for k, child in cell.split(depth) {
+      if visit(
+          child,
+          u + (k / 2).to_double() * half,
+          v0 + (k % 2).to_double() * half,
+          half,
+          depth + 1,
+        ) {
+        return true
       }
     }
     false
   }
-  visit(net, 0, 0, 1, 0)
+  visit(root, 0, 0, 1, 0)
 }

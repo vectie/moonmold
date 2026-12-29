@@ -183,6 +183,43 @@ fn Curve::conic_hits(c : Curve, other : Curve) -> Array[Double]? raise {
 }
 
 ///|
+// Opposite rims of a tensor patch can share an injective image
+// coordinate. Solve the other coordinate on the original Bézier
+// interval. A cubic determinant on a shortened interval can split
+// a stationary triple root into several apparent depth changes.
+fn Curve::aligned_hits(a : Curve, b : Curve) -> Array[Vec]? {
+  guard a is Rational(u, _, _) &&
+    b is Rational(w, _, _) &&
+    u.basis.degree == 3 &&
+    w.basis.degree == 3 &&
+    u.poles.length() == 4 &&
+    w.poles.length() == 4 else {
+    return None
+  }
+  for (axis, height) in [(v(1, 0, 0), v(0, 1, 0)), (v(0, 1, 0), v(1, 0, 0))] {
+    let step = u.poles[3].point.sub(u.poles[0].point).dot(axis)
+    if step == 0 {
+      continue
+    }
+    let reverse = w.poles[3].point.sub(w.poles[0].point).dot(axis) * step < 0
+    let diff = []
+    for i, p in u.poles {
+      let q = w.poles[if reverse { 3 - i } else { i }]
+      if p.weight != q.weight ||
+        p.point.dot(axis) != q.point.dot(axis) ||
+        (i > 0 && p.point.sub(u.poles[i - 1].point).dot(axis) * step < 0) {
+        break
+      }
+      diff.push(p.point.sub(q.point).dot(height) * p.weight)
+    }
+    if diff.length() == 4 {
+      return Some(station_roots(diff).map(t => u.at(t).point))
+    }
+  }
+  None
+}
+
+///|
 // Projective extension of the cubic wall equation. Each Bézout
 // entry is a triple product of two homogeneous power coefficients
 // and the other curve. Use the first pole as a local origin.
@@ -241,7 +278,11 @@ fn ImageSpan::split_pair(
   for p in [a.c.at(0), a.c.at(1), b.c.at(0), b.c.at(1)] {
     add(p)
   }
-  if b.straight || b.c is Arc(_, _, _, _) {
+  if a.c.aligned_hits(b.c) is Some(points) {
+    for p in points {
+      add(p)
+    }
+  } else if b.straight || b.c is Arc(_, _, _, _) {
     for t in a.intersections(b) {
       add(a.c.at(t))
     }
@@ -276,6 +317,6 @@ fn ImageSpan::split_pair(
       add(b.c.at(t))
     }
   } else {
-    crossings(a.c, b.c, add)
+    crossings(a.c, b.c, add, monotone=true)
   }
 }

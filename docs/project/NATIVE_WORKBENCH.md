@@ -1474,6 +1474,11 @@ moon run scripts/verify_ridge.mbtx "$run/package/bin" "$run/spur" "$run/spur-lev
 "$run/package/bin/moonmold" serve 8080
 ```
 
+The package check also writes [two ring drawings](FREEFORM_TO_DELIVERY.md#reuse-geometry-across-sightlines)
+under `ring-pair-a0` and `edited-a0`. Inspect the two positive sectors
+at y = 0 and the hidden lower rims in plan. The adjacent JSON plans
+replay the same selected region before and after moving the second sheet.
+
 The [fold check](../../scripts/verify_fold.mbtx) rebuilds a drawing
 at 13 pole heights. It compares reported cubic contours with a separate
 height calculation and tests occlusion along the eye direction.

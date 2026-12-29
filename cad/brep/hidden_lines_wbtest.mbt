@@ -294,14 +294,16 @@ test "a tangent ray can meet the same folded face again" {
   let d = patch.domain()
   let curves = []
   assert_true(spline_folds(s, v(1, 0, 0), (c, _) => curves.push(c)))
+  let front = ViewCell::new(s, v(1, 0, 0))
+  let back = ViewCell::new(s, v(-1, 0, 0))
   let mut width = 0.0
   for c in curves {
     let p = c.at(0.5)
     width += (c.at(0).y - c.at(1).y).abs()
     assert_true((p.x - 0.25).abs() < EPS || (p.x - 0.5).abs() < EPS)
-    for dir in [1.0, -1] {
+    for (view, dir) in [(front, 1.0), (back, -1)] {
       assert_eq(
-        d.spline_blocks(s, p, v(dir, 0, 0), true, _ => true),
+        d.spline_blocks(view, p, true, _ => true),
         (dir > 0) == (p.x < 0.375),
       )
     }
@@ -513,6 +515,205 @@ test "a stationary inflection adds no outline, including across internal knots" 
       let b = span.curve.at(span.end).x
       close((a - b).abs(), 5)
       assert_eq(span.hidden, (a + b - 10) * sign < 0)
+    }
+  }
+}
+
+///|
+test "the rear rim changes visibility at a displaced stationary inflection" {
+  fn factors(a : Double) {
+    let b = 1.0 - a
+    [-a * a * a, a * a * b, -a * b * b, b * b * b]
+  }
+  let base = contact_roof(3, 3)
+  let u = 0.1
+  let v0 = 0.6
+  let net = base.net.mapi((i, row) => {
+    row.mapi((j, p) => {
+      let z = 2.0 + 4.0 * factors(u)[i] * factors(v0)[j] / p.weight
+      @nurbs.Pole::{ ..p, point: v(p.point.x, p.point.y, z), }
+    })
+  })
+  let s = @nurbs.surface(base.u, base.v, net)
+  let body = spline_pad("cross", s).body()
+  for (rear, sign) in [(0.0, 1.0), (8, -1)] {
+    let back = visibility([body], v(0, sign, 0)).filter(span => {
+      let a = span.curve.at(0)
+      let b = span.curve.at(1)
+      a.y == rear && b.y == rear && a.z > 0 && b.z > 0 && (a.x - b.x).abs() > 9
+    })
+    assert_eq(back.length(), 2)
+    for span in back {
+      let a = span.curve.at(span.start).x
+      let b = span.curve.at(span.end).x
+      let target = s.at(u, v0).point.x
+      let stop = if a.min(b) < 1.0e-10 { a.max(b) } else { a.min(b) }
+      assert_true((stop - target).abs() < 1.0e-7, msg=stop.to_string())
+      assert_eq(span.hidden, ((a + b) / 2 - target) * sign > 0)
+    }
+  }
+}
+
+///|
+test "a sightline near a curved opening refines the same stations independently of probe order" {
+  let linear = @nurbs.bezier(1)
+  let s = @nurbs.surface(
+    linear,
+    linear,
+    [0.0, 1].map(x => {
+      [0.0, 1].map(y => { point: v(10 * x, 10 * y, 2 * x * y), weight: 1, })
+    }),
+  )
+  fn arc(a : Double, b : Double, height : Double) -> Curve raise {
+    let uv = @nurbs.curve(
+      @nurbs.bezier(2),
+      [v(a, 0.5, 0), v(0.5, height, 0), v(b, 0.5, 0)].map(point => {
+        point,
+        weight: 1,
+      }),
+    )
+    Rational(lift_trim(s, uv), 0, 1)
+  }
+  let outer = natural_perimeter().edges.map(e => {
+    Curve::Rational(lift_trim(s, e), 0, 1)
+  })
+  let patch = Patch::{
+    surface: Spline(s),
+    positive: true,
+    sources: [],
+    loops: [outer, [arc(0.25, 0.75, 1), arc(0.75, 0.25, 0)]],
+  }
+  let plain = patch.domain()
+  let indexed = patch.domain(cache_trims=true)
+  guard indexed.trim_uv is Some(cache) && plain.trim_uv is None else {
+    fail("Expected a view-local index")
+  }
+  fn size() {
+    cache.fold(init=0, (count, w) => {
+      w.fold(init=count, (n, m) => n + m.length())
+    })
+  }
+  assert_eq(size(), 0)
+  assert_true(indexed.contains(s.at(0.1, 0.1).point))
+  let initial = size()
+  // At x = .38 the top is .75 - 4(x-.5)^2 and the bottom is its reflection.
+  let cases = [
+    (0.6924002, true),
+    (0.6923998, false),
+    (0.3075998, true),
+    (0.3076002, false),
+    (0.5, false),
+  ]
+  for (y, material) in cases {
+    let p = s.at(0.38, y).point
+    assert_eq(plain.contains(p), material)
+    assert_eq(indexed.contains(p), material)
+  }
+  let refined = size()
+  assert_true(refined > initial)
+  let other = patch.domain(cache_trims=true)
+  for (y, material) in cases.rev() {
+    let p = s.at(0.38, y).point
+    assert_eq(indexed.contains(p), material)
+    assert_eq(other.contains(p), material)
+  }
+  assert_eq(size(), refined)
+  assert_false(indexed.contains(s.at(0.1, 0.1).point.add(v(0, 0, 0.01))))
+}
+
+///|
+test "projected control hulls include boundary rays on translated weighted charts" {
+  let b = @nurbs.bezier(2)
+  let origin = v(100000, -400000, 700000)
+  let net = @nurbs.surface(
+    b,
+    b,
+    [0.0, 1, 2].map(x => {
+      [0.0, 1, 2].map(y => {
+        point: origin.add(v(x, y, x * y)),
+        weight: 1 + x + y,
+      })
+    }),
+  )
+  for eye in [v(0, 0, 1), v(0, 0, -1), v(1, 2, -3).unit()] {
+    let view = ViewCell::new(net, eye)
+    for i in 0..<=12 {
+      for j in 0..<=12 {
+        let p = net.at(i.to_double() / 12, j.to_double() / 12).point
+        assert_false(view.misses(p.sub(eye.scale(10))))
+      }
+    }
+    assert_true(view.misses(origin.add(eye.scale(10))))
+    assert_true(view.misses(origin.add(perpendicular(eye).scale(10))))
+    let cells = view.split(0)
+    assert_eq(cells.length(), 4)
+    for cell in cells {
+      ignore(cell.one_hit())
+    }
+    for cell in view.split(0) {
+      assert_true(cell.single is Some(_))
+    }
+  }
+}
+
+///|
+test "reject only distant rational spans when finding a sightline through a knot" {
+  let net = @nurbs.curve(
+    @nurbs.basis(2, [0, 0, 0, 0.25, 0.25, 0.5, 0.5, 0.75, 0.75, 1, 1, 1]),
+    Array::makei(9, i => {
+      point: v(i.to_double(), if i % 2 == 0 { 0 } else { 1 }, 0),
+      weight: if i % 2 == 0 {
+        1
+      } else {
+        0.5
+      },
+    }),
+  )
+  let x = v(1, 0, 0)
+  let y = v(0, 1, 0)
+  for edge in [Curve::Rational(net, 0, 1), Rational(net, 0.85, 0.17)] {
+    for k in [0.0, 0.123, 0.5, 0.75, 1] {
+      let p = edge.at(k)
+      let hits = edge.ray_stations(p, x, y)
+      assert_true(hits.any(t => near(edge.at(t), p)))
+      let all = edge.pierce(Plane(p, x)) + edge.pierce(Plane(p, y))
+      assert_eq(
+        hits.filter(t => near(edge.at(t), p)),
+        all.filter(t => near(edge.at(t), p)),
+      )
+    }
+    assert_true(edge.ray_stations(v(4, 2, 0), x, y).is_empty())
+  }
+}
+
+///|
+test "image interval bounds match unrestricted curve subdivision across reversals" {
+  let basis = @nurbs.bezier(4)
+  fn path(ys : Array[Double]) -> Curve raise {
+    let poles = ys.mapi((i, y) => @nurbs.Pole::{
+      point: v(i.to_double(), y, 0),
+      weight: if i % 2 == 0 {
+        1
+      } else {
+        0.8
+      },
+    })
+    Rational(@nurbs.curve(basis, poles), 0, 1)
+  }
+  let a = path([0, 3, 5, 3, 0])
+  let b = path([2.5, 1, 0, 1, 2.5])
+  for u in [a, a.reverse()] {
+    for w in [b, b.reverse()] {
+      let left = []
+      let right = []
+      for x in image_spans(u) {
+        for y in image_spans(w) {
+          crossings(x.c, y.c, p => left.push(p))
+          crossings(x.c, y.c, p => right.push(p), monotone=true)
+        }
+      }
+      assert_true(left.any(p => p.x < 2) && left.any(p => p.x > 2))
+      assert_true(left == right)
     }
   }
 }

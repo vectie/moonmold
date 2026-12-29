@@ -243,7 +243,12 @@ fn inside(sides : Array[Side], p : Vec) -> Bool {
 }
 
 ///|
-fn crossings(a : Curve, b : Curve, emit : (Vec) -> Unit) -> Unit raise {
+fn crossings(
+  a : Curve,
+  b : Curve,
+  emit : (Vec) -> Unit,
+  monotone~ : Bool = false,
+) -> Unit raise {
   for p in [a.at(0), a.at(1), b.at(0), b.at(1)] {
     if a.parameter(p) is Some(_) && b.parameter(p) is Some(_) {
       emit(p)
@@ -296,6 +301,13 @@ fn crossings(a : Curve, b : Curve, emit : (Vec) -> Unit) -> Unit raise {
       // Subdivide parameter intervals by analytic bounding boxes. A hit
       // is retained only after both curves agree at modelling tolerance.
       fn bounds(c : Curve) -> (Double, Double, Double, Double) {
+        // Image spans already split at every X and Y extremum.
+        // Restriction preserves monotonicity in either orientation.
+        if monotone {
+          let p = c.at(0)
+          let q = c.at(1)
+          return (p.x.min(q.x), p.y.min(q.y), p.x.max(q.x), p.y.max(q.y))
+        }
         let mut x0 = 1.0e40
         let mut y0 = 1.0e40
         let mut x1 = -1.0e40
@@ -310,11 +322,16 @@ fn crossings(a : Curve, b : Curve, emit : (Vec) -> Unit) -> Unit raise {
         (x0, y0, x1, y1)
       }
       let mut remaining = 12000
-      fn visit(u : Curve, w : Curve) -> Unit raise {
+      fn visit(
+        u : Curve,
+        w : Curve,
+        first : (Double, Double, Double, Double),
+        second : (Double, Double, Double, Double),
+      ) -> Unit raise {
         remaining -= 1
         guard remaining > 0 else { fail("Unresolved coincident spline trims") }
-        let (x, y, r, s) = bounds(u)
-        let (i, j, k, l) = bounds(w)
+        let (x, y, r, s) = first
+        let (i, j, k, l) = second
         if x > k || i > r || y > l || j > s {
           return
         }
@@ -325,14 +342,18 @@ fn crossings(a : Curve, b : Curve, emit : (Vec) -> Unit) -> Unit raise {
           return
         }
         if left >= right {
-          visit(u.trim(0, 0.5), w)
-          visit(u.trim(0.5, 1), w)
+          let lo = u.trim(0, 0.5)
+          let hi = u.trim(0.5, 1)
+          visit(lo, w, bounds(lo), second)
+          visit(hi, w, bounds(hi), second)
         } else {
-          visit(u, w.trim(0, 0.5))
-          visit(u, w.trim(0.5, 1))
+          let lo = w.trim(0, 0.5)
+          let hi = w.trim(0.5, 1)
+          visit(u, lo, first, bounds(lo))
+          visit(u, hi, first, bounds(hi))
         }
       }
-      visit(a, b)
+      visit(a, b, bounds(a), bounds(b))
     }
   }
 }
@@ -464,7 +485,7 @@ pub fn Body::bounds(b : Body) -> (Vec, Vec) {
           lo[i] = lo[i].min(-net.maximum(d.scale(-1)).1)
           hi[i] = hi[i].max(net.maximum(d).1)
         } else {
-          let domain = patch.domain()
+          let domain = patch.domain(cache_trims=true)
           lo[i] = -domain.upper(net, d.scale(-1), -lo[i])
           hi[i] = domain.upper(net, d, hi[i])
         }

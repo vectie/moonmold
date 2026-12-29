@@ -1407,7 +1407,7 @@ stated geometry and operation.
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). [Edit one wall](#change-one-wall-without-refitting-its-neighbours) or [move a blind floor](#stop-a-passage-at-a-planar-floor). [Edit the radius stations](#edit-the-radius-stations). | The table uses existing named producers. Material islands inside holes and splitting or merging passages remain open. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. [Exchange degree-39 and degree-51 window walls as checked copies](#send-a-high-degree-window-to-a-second-kernel). [Move one occurrence of an independently authored periodic part](#move-one-occurrence-of-a-closed-spline-part). [Reopen a one-face ring](#close-a-surface-in-both-directions). | [External exchange](#remaining-exchange-limits) still needs trimmed periodic walls, general cyclic bases, independently authored freeform blends and more assembly encodings. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
-| v37 · [Section a ring along a seam](#close-a-surface-in-both-directions). [Compare sections before and after piercing a winding band](#cut-the-diagonal-band-at-y--0). [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). [Control form and orientation on an editable face](#geometric-controls-on-freeform-parts). | Resolve mixtures of repeated branches, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Multiple-datum systems, position and runout remain open. |
+| v37 · [Reuse geometry across sightlines](#reuse-geometry-across-sightlines). [Section a ring along a seam](#close-a-surface-in-both-directions). [Compare sections before and after piercing a winding band](#cut-the-diagonal-band-at-y--0). [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). [Control form and orientation on an editable face](#geometric-controls-on-freeform-parts). | Resolve mixtures of repeated branches, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Multiple-datum systems, position and runout remain open. |
 
 ## Close a surface in both directions
 
@@ -1687,10 +1687,9 @@ sampled views or parts. The change in fitted area follows the edit.
 | 4 | 8.901179 | 8.894089 | −0.007090 |
 | 2 | 11.203987 | 11.196043 | −0.007943 |
 
-These are offline drawing checks. The second drawing took over six
-minutes while the native suite was running. A profile placed the
-cost in hidden-line classification on trimmed spline faces. Keep
-this calculation out of interactive region selection.
+Keep drawing generation separate from interactive region selection.
+The [visibility measurements](#reuse-geometry-across-sightlines)
+include the time to produce all three sheets after the edit.
 
 ```sh
 moon test --target native cad/brep/closed_divide_wbtest.mbt
@@ -1702,6 +1701,90 @@ moonmold serve 8080 fixtures/kernel/ring-pair.sheet-pair.json
 ambiguous families of parallel cuts. Verify an independently written
 trimmed, doubly periodic support represented as a single STEP face.
 The current examples exchange separate regions as separate faces.
+
+## Reuse geometry across sightlines
+
+Changing the separation of two closed sheets used to make the
+second drawing take several minutes. The section itself has only two
+loops. Profiling the native export showed repeated inversions of
+the same trim points while classifying hidden lines. The unit of reuse
+is a face in one orthographic view. A new model or view starts fresh.
+
+1. **Establish the result.** Select the smaller region of sheet A at
+   g = 4 mm, thicken by 0.5 mm, then replay its key at g = 2 mm.
+   Save both drawing plans. Run the same plans through the original
+   and revised native programs and compare the entire output folders.
+2. **Reuse trim coordinates.** Index the UV pullback by oriented wire,
+   edge and exact curve parameter. Refine each query independently.
+   The same station can participate in opposite crossing decisions
+   on either side of a curved hole.
+3. **Reuse subdivision.** Share the first three splits and the test for
+   at most one hit along the view direction. A face retains at most
+   85 cells. Deeper cells expire with the ray. Each ray still has its
+   own source exclusions, search budget, depth and trim acceptance.
+4. **Reject impossible contacts.** Bound positive-weight control points
+   relative to a local origin. Skip a rational span only if its hull
+   misses one of the two sightline slabs. Keep knot contacts and test
+   all surviving roots against the original geometry.
+5. **Reuse extrema.** Projected curves already split at X and Y extrema.
+   Bound these monotone pieces by their endpoints in either direction.
+   Unrestricted trim intersections still use analytic extrema. Carry
+   the unchanged side's bounds through each subdivision.
+6. **Check a different surface against a formula.** The ring comparison
+   alone missed a pre-existing error in a [stationary crossing](#follow-a-stationary-line).
+   For two cubic rims with the same strictly monotone image coordinate,
+   use the original weighted height difference before shortening either
+   curve. Repeat the independent profile, fold and section checks on
+   the unpacked program.
+
+Elapsed seconds for one native macOS arm64 run per input through step 5
+include writing the PDF, SVG, DXF and JSON files. System load varied.
+These are observations for the two plans, without a timing threshold.
+
+| Cumulative change | g = 4 mm | g = 2 mm |
+| --- | ---: | ---: |
+| Original `350cbc2` | 64.02 | 281.36 |
+| Trim coordinates | 59.25 | 98.84 |
+| Shared cells | 23.13 | 41.92 |
+| Control hulls | 19.95 | 33.69 |
+| Monotone intervals | 15.09 | 23.72 |
+
+All 18 files matched the original bytes at every stage. For the edited
+plan, user plus system CPU time fell from 254.01 to 22.90 seconds.
+Peak resident memory was about 161 MiB in both runs.
+
+After correcting the stationary crossing, repeat both plans with the
+original executable and the final unpacked package. Each run starts a
+new process and writes to a fresh folder. Both executables produced
+the same 18 files byte for byte. The two loops and the fitted section
+areas above were unchanged. Other tests ran concurrently.
+
+| g (mm) | Original elapsed (s) | Final elapsed (s) | Original CPU (s) | Final CPU (s) |
+| ---: | ---: | ---: | ---: | ---: |
+| 4 | 68.82 | 13.70 | 67.29 | 13.53 |
+| 2 | 290.51 | 22.01 | 266.11 | 21.75 |
+
+Run the [native package check](NATIVE_WORKBENCH.md#build-and-verify)
+to generate `ring-pair-a0.json` and `edited-a0.json` in the check
+directory. The verifier derives both plans from the same selection on
+[`ring-pair.sheet-pair.json`](../../fixtures/kernel/ring-pair.sheet-pair.json).
+It requires four boundary views, no sampled parts or views and two
+positive sectors, each within 0.005 mm² of the nominal area above
+divided by two. In plan, the lower rims at z = g/2 must be hidden.
+A fitted outer rim at z ≈ 4.5g/8 must be visible.
+
+```sh
+moon test --target native cad/brep/hidden_lines_wbtest.mbt
+for name in ring-pair-a0 edited-a0
+do
+  "$run/package/bin/moonmold-native-cad" drawings "$run/checks/$name.json" "$run/$name"
+  diff -qr "$run/checks/$name" "$run/$name"
+done
+```
+
+The bounds accelerate classification of known contours. Finding
+singular contours, resolving extended coincidence with trim wires
+and separating close silhouettes of arbitrary degree remain open.
 
 ## Author a guided loft
 
@@ -8125,10 +8208,14 @@ and its source. At Z = 1.5 mm the area is 71.748021 mm².
    from the stationary line.
 3. **Check projected edges.** The same test on the projected
    Jacobian separates a fold from a stationary inflection. A ruling
-   projected onto a point supplies no line. For two rational cubic
-   rims, [eliminate a parameter](../../cad/brep/view_events.mbt)
-   using the homogeneous Bézout determinant and verify both bounded
-   parameters. Preserve the address of a known endpoint before
+   projected onto a point supplies no line. If two rational Bézier
+   cubics have identical weights and one matching, ordered coordinate
+   with distinct ends, that coordinate determines the parameter.
+   Allow reversed pole order. Isolate the weighted difference of the
+   remaining coordinates in the original Bernstein basis. Otherwise
+   [eliminate a parameter](../../cad/brep/view_events.mbt) using the
+   homogeneous Bézout determinant. Verify both bounded parameters
+   in either case. Preserve the address of a known endpoint before
    inverting the projection. The [visibility tests](../../cad/brep/hidden_lines_wbtest.mbt)
    reverse and retime one curve while retaining three crossings.
 4. **Move the crossing.** On the [weighted roof](../../fixtures/kernel/cross-cut.drawings.json)
@@ -8137,6 +8224,12 @@ and its source. At Z = 1.5 mm the area is 71.748021 mm².
    height gap to 4(u−a)³(v−b)³ places the crossing at X(a), Y(b).
    At 2 mm two opposite rectangles meet at this one point.
    The rear rim changes visibility at X(a) in both opposing views.
+
+At a = 0.1 and b = 0.6 the locator view in `350cbc2` changed at
+0.8069335691 mm. Forming the determinant after trimming displaced the
+triple root even though both heights rounded to 2 mm. Solving the
+aligned profiles directly gives 0.80697050938338 mm. The maximum
+absolute discrepancy over the 48 transitions below was 1.60 × 10⁻¹⁴ mm.
 
 The [independent check](../../scripts/verify_stationary.mbtx)
 compared 12 positions with both cutting normals. All 48 individual

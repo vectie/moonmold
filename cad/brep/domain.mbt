@@ -6,6 +6,7 @@ priv struct Domain {
   patch : Patch
   basis : Frame
   meridian : Double
+  trim_uv : Array[Array[Map[Double, Vec]]]?
 }
 
 ///|
@@ -15,7 +16,7 @@ fn perpendicular(n : Vec) -> Vec {
 }
 
 ///|
-fn Patch::domain(p : Patch) -> Domain {
+fn Patch::domain(p : Patch, cache_trims~ : Bool = false) -> Domain {
   let mut meridian = 0.0
   let basis = match p.surface {
     Plane(o, n) => axis(o, perpendicular(n), n)
@@ -60,7 +61,14 @@ fn Patch::domain(p : Patch) -> Domain {
       }
     }
   }
-  { patch: p, basis, meridian, }
+  // Index repeated containment queries by wire and oriented edge.
+  // Identical parameters on adjacent faces need separate pullbacks.
+  let trim_uv = if cache_trims && p.surface is Spline(_) {
+    Some(p.loops.map(w => w.map(_ => Map([]))))
+  } else {
+    None
+  }
+  { patch: p, basis, meridian, trim_uv, }
 }
 
 ///|
@@ -171,12 +179,35 @@ fn Curve::intervals(c : Curve) -> Int32 {
 // Refine the p-curve when chord error can change the crossing parity
 // at the probe. A query far from a trim needs very few subdivisions.
 fn Domain::encloses(d : Domain, wire : Array[Curve], q : Vec) -> Bool {
-  let p = d.uv(q)
+  d.encloses_uv(wire, d.uv(q), None)
+}
+
+///|
+// Cache only the inverse image of an exact curve station. Refinement
+// and crossing parity depend on the probe, including at a shared tip.
+fn Domain::encloses_uv(
+  d : Domain,
+  wire : Array[Curve],
+  p : Vec,
+  cache : Array[Map[Double, Vec]]?,
+) -> Bool {
+  fn station(j : Int32, t : Double) -> Vec {
+    guard cache is Some(maps) else { return d.uv(wire[j].at(t)) }
+    let samples = maps[j]
+    if samples.get(t) is Some(uv) {
+      return uv
+    }
+    let uv = d.uv(wire[j].at(t))
+    samples[t] = uv
+    uv
+  }
   let mut odd = false
   // Adjacent trims share one vertex. Evaluating each end separately
   // can put it on both sides of a ray through the vertex.
-  guard wire is [start, ..] else { return false }
-  let first = d.uv(start.at(0)).sub(p)
+  if wire.is_empty() {
+    return false
+  }
+  let first = station(0, 0).sub(p)
   let mut a = first
   for j, c in wire {
     fn visit(
@@ -187,7 +218,7 @@ fn Domain::encloses(d : Domain, wire : Array[Curve], q : Vec) -> Bool {
       depth : Int32,
     ) -> Unit {
       let t = (lo + hi) / 2
-      let m = d.uv(c.at(t)).sub(p)
+      let m = station(j, t).sub(p)
       let dist = m.sub(a.add(b).scale(0.5)).length()
       if depth < 22 &&
         dist > EPS / 8 &&
@@ -206,7 +237,7 @@ fn Domain::encloses(d : Domain, wire : Array[Curve], q : Vec) -> Bool {
       let b = if j + 1 == wire.length() && i + 1 == n {
         first
       } else {
-        d.uv(c.at(hi)).sub(p)
+        station(j, hi).sub(p)
       }
       visit(lo, hi, a, b, 0)
       a = b
@@ -217,12 +248,13 @@ fn Domain::encloses(d : Domain, wire : Array[Curve], q : Vec) -> Bool {
 
 ///|
 fn Domain::contains(d : Domain, q : Vec) -> Bool {
-  if !near(d.point(d.uv(q)), q) {
+  let p = d.uv(q)
+  if !near(d.point(p), q) {
     return false
   }
   let mut odd = false
-  for w in d.patch.loops {
-    if d.encloses(w, q) {
+  for i, w in d.patch.loops {
+    if d.encloses_uv(w, p, d.trim_uv.map(wires => wires[i])) {
       odd = !odd
     }
   }

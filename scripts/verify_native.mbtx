@@ -1597,18 +1597,21 @@ async fn main {
   println("pierced winding band exchange passed")
   // Y = 0 sees two quarter annuli. The port removes an angular
   // interval of 2*beta from one of them. The outer skin is fitted.
-  let belt_plan : Json = {
-    "schema": "vectie.moonmold.drawing-plan.v6",
-    "number": "MM-BAND",
-    "revision": "A",
-    "scene": @json.parse(@fs.read_text(diagonal)),
-    "details": [],
-    "section_normal": { "x": 0, "y": 1, "z": 0 },
-    "section_offset_mm": 0,
-    "section_method": "boundary",
-    "tolerances": [],
-    "visibility": "boundary",
+  fn section_plan(number : String, scene : Json) -> Json {
+    {
+      "schema": "vectie.moonmold.drawing-plan.v6",
+      "number": Json(number),
+      "revision": "A",
+      "scene": scene,
+      "details": [],
+      "section_normal": { "x": 0, "y": 1, "z": 0 },
+      "section_offset_mm": 0,
+      "section_method": "boundary",
+      "tolerances": [],
+      "visibility": "boundary",
+    }
   }
+  let belt_plan = section_plan("MM-BAND", @json.parse(@fs.read_text(diagonal)))
   let belt_view = belt + "-drawing"
   @fs.write_text(belt_view + ".json", belt_plan.stringify())
   run("moonmold-native-cad", ["drawings", belt_view + ".json", belt_view])
@@ -1639,6 +1642,7 @@ async fn main {
       is [{ "key": key, .. }] else { fail("Missing narrow zone") }
     rings[field] = [key]
   }
+  let original_tool = rings["second"]
   rings["second"] = ["Shift", rings["first"], { "x": 0, "y": 0, "z": 2 }]
   let revised = dir + "/zones.sheet-pair.json"
   @fs.write_text(revised, Json::object(rings).stringify())
@@ -1654,6 +1658,51 @@ async fn main {
     }
   }
   println("two closed sheets retain their zones after translation passed")
+
+  // The same selected rim must drive the section and the plan view.
+  // At y = 0 the two sectors are equal. From above, the original
+  // circular rims at z = gap/2 are behind the fitted outer skin.
+  guard rings["keep_first"] is [rim] else { fail("Missing selected rim") }
+  for (name, gap, tool) in [
+    ("ring-pair-a0", 4.0, original_tool), ("edited-a0", 2.0, rings["second"]),
+  ] {
+    let scene = @json.parse(@fs.read_text(port_source))
+    guard scene is { "objects": [Object(sheet)], .. } else { fail("Expected sheet") }
+    sheet["shape"] = [
+      "Freeform",
+      ["SheetSkin", ["Divide", rings["first"], tool, false, rim], 0.5, 0.005],
+    ]
+    let out = dir + "/" + name
+    @fs.write_text(out + ".json", section_plan("MM-ZONE", scene).stringify())
+    run("moonmold-native-cad", ["drawings", out + ".json", out])
+    let sector = 0.5 * (4.5 * 4.5 - 4 * 4) * (@math.PI - 2 * @math.asin(gap / 8))
+    guard @json.parse(@fs.read_text(out + "/drawings.json")) is {
+      "construction_release": false,
+      "sections": { "sampled_parts": 0, .. },
+      "visibility": { "sampled_views": 0, "views": Array(images), .. },
+      "parts": [{ "section": { "method": "boundary", "loops": Array(loops), .. }, .. }],
+      ..
+    } && loops.length() == 2 && loops.all(wire => {
+      wire is { "signed_area_mm2": Number(area, ..), .. } &&
+        (area - sector).abs() < 0.005
+    }) && images.length() == 4 && images.all(image => image is { "method": "boundary", .. }) &&
+      images.filter(image => image is { "view": "plan", .. })
+        is [{ "intervals": Array(lines), .. }] else {
+      fail("Incorrect annular section or missing boundary views " + name)
+    }
+    fn at_height(row : Json, height : Double, tolerance : Double) {
+      row is {
+        "from_mm": { "z": Number(a, ..), .. },
+        "to_mm": { "z": Number(b, ..), .. }, ..
+      } && (a - height).abs() < tolerance && (b - height).abs() < tolerance
+    }
+    let lower = lines.filter(row => at_height(row, gap / 2, 1.0e-6))
+    guard !lower.is_empty() && lower.all(row => row is { "hidden": true, .. }) &&
+      lines.any(row => row is { "hidden": false, .. } && at_height(row, gap * 4.5 / 8, 0.005)) else {
+      fail("Incorrect rim visibility " + name)
+    }
+    println(name + " boundary drawing passed")
+  }
 
   // Pull a single interior pole of a weighted (26,27) panel. Changing
   // only the sides of the solid cannot satisfy this volume check.

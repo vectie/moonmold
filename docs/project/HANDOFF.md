@@ -20,11 +20,14 @@
   knot times or fit against the spatial parameter. Check reversed
   edges too. A boundary comparison that allows retiming cannot
   establish STEP parameter agreement.
-- For the edited ring pair (g = 2 mm), boundary drawing export can
-  take minutes. A sample of the native drawing process showed
-  `spline_blocks` descending into repeated domain containment and UV
-  inversion. Benchmark that case separately from section area before
-  changing visibility. The section must retain two loops.
+- [Hidden lines on the edited ring pair](FREEFORM_TO_DELIVERY.md#reuse-geometry-across-sightlines)
+  repeatedly query the same trim from opposite sides. Cache exact
+  stations per oriented edge. Sharing a parity result or a fixed
+  polyline can erase a narrow opening. A single-hit certificate is
+  directional. Keep it with its view and use the eye directly to
+  avoid subtracting translated endpoints. Endpoint boxes apply only
+  after splitting at both image extrema. Replay both drawing plans
+  from the package check when changing this traversal.
 
 - The pierced winding band exposes twelve rim paths. Source and
   offset endpoints can project to nearly the same point. Do not
@@ -468,6 +471,12 @@
   A cubic can round to its endpoint over a range of parameters.
   Preserve an exact image endpoint before inverting a monotone
   span or the report can acquire an extra zero-length interval.
+  Also run `verify_stationary.mbtx` with the displaced crossings.
+  At (0.1, 0.6), the old locator gave a plausible single transition
+  displaced by 0.000037 mm. When the two cubics share an injective
+  image coordinate, solve the weighted gap on the original poles
+  before restricting to image spans. The shared axis and weights
+  must match exactly, including after reversing either rim.
 
 - [Two close profiles](FREEFORM_TO_DELIVERY.md#separate-two-close-silhouettes)
   can exhaust two different searches. After solving the projected

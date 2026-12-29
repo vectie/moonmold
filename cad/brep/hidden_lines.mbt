@@ -29,7 +29,7 @@ priv struct ViewSupport {
   domain : Domain
   far : Double
   single : Bool
-  spline : (@nurbs.Surface, Bool)?
+  spline : (ViewCell, Bool)?
 }
 
 ///|
@@ -108,8 +108,11 @@ fn ViewSupport::blocks(
     }
   }
   let ray = Curve::Line(p, p.add(eye.scale(depth + 1.0)))
-  let ts = if s.spline is Some((net, complete)) {
-    guard ray.rim_hits(net) is Some(contacts) else {
+  let ts = if s.spline is Some((root, complete)) {
+    if root.misses(p) {
+      return false
+    }
+    guard ray.rim_hits(root.net) is Some(contacts) else {
       let own = s.owner == path.body &&
         (
           path.face == Some(s.face) ||
@@ -118,7 +121,7 @@ fn ViewSupport::blocks(
             bodies[s.owner].edges[e].faces.contains(s.face)
           )
         )
-      return s.domain.spline_blocks(net, p, eye, own, q => {
+      return s.domain.spline_blocks(root, p, own, q => {
         complete || s.accepts(path, q, bodies[path.body])
       })
     }
@@ -213,7 +216,7 @@ pub fn visibility(
       add(e.curve, Some(i), None, t => e.curve.at(t))
     }
     for i, f in body.faces {
-      let d = body.patch(f).domain()
+      let d = body.patch(f).domain(cache_trims=true)
       let contours = []
       if d.contours(eye, contours, (c, sample) => add(c, None, Some(i), sample)) {
         let single = f.surface is Plane(_, _) ||
@@ -223,7 +226,7 @@ pub fn visibility(
             view_sign(net, eye) != 2
           )
         let spline = if f.surface is Spline(net) {
-          Some((net, complete_tensor(net, d.patch)))
+          Some((ViewCell::new(net, eye), complete_tensor(net, d.patch)))
         } else {
           None
         }
