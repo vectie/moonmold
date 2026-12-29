@@ -999,8 +999,10 @@ on otherwise transverse sheet pairs along the winding path.
 Higher-order contact, an arc lying on a knot, singular surface
 intersections, coincident patches, an ambiguous join or exhausted
 subdivision can still require a different intersection method.
-Each support may close in one parameter. A single sheet periodic
-in both directions remains outside this construction.
+Each support in this intersection may close in one parameter.
+[Double closure](#close-a-surface-in-both-directions) supports
+construction, local openings and exchange. The intersection
+algorithm here still tracks only one winding coordinate per sheet.
 
 ### Keep a window at fourth-order contact
 
@@ -1399,13 +1401,112 @@ stated geometry and operation.
 
 | Passing case | Remaining limit |
 | --- | --- |
-| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Join winding rims through multiple crossings](#join-winding-rims-through-multiple-crossings). [Cut a spiral across multiple turns](#cut-a-spiral-across-multiple-turns). [Find winding cuts from the rails](#find-winding-cuts-from-the-rails). [Vary the two rims](#vary-the-two-rims). [Bend both surfaces](#bend-both-surfaces). [Trace returning arcs, closed windows and crossing pipes](#follow-a-section-through-a-reversal). [Keep a selection at four tangent knots](#keep-the-window-when-a-knot-touches-its-edge). [Keep a window at fourth-order contact](#keep-a-window-at-fourth-order-contact). [Derive the contact order from the patches](#derive-the-contact-order-from-the-patches). [Close a turn at a knot corner](#close-a-turn-at-a-knot-corner). | Resolve contacts beyond the isolated orders tested here and coincident arcs at patch interfaces, general singular loci, overlap outside the verified chart substitutions and supports closed in both directions. |
+| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Join winding rims through multiple crossings](#join-winding-rims-through-multiple-crossings). [Cut a spiral across multiple turns](#cut-a-spiral-across-multiple-turns). [Find winding cuts from the rails](#find-winding-cuts-from-the-rails). [Vary the two rims](#vary-the-two-rims). [Bend both surfaces](#bend-both-surfaces). [Trace returning arcs, closed windows and crossing pipes](#follow-a-section-through-a-reversal). [Keep a selection at four tangent knots](#keep-the-window-when-a-knot-touches-its-edge). [Keep a window at fourth-order contact](#keep-a-window-at-fourth-order-contact). [Derive the contact order from the patches](#derive-the-contact-order-from-the-patches). [Close a turn at a knot corner](#close-a-turn-at-a-knot-corner). [Close both parameters](#close-a-surface-in-both-directions). | Resolve contacts beyond the isolated orders tested here and coincident arcs at patch interfaces, general singular loci, overlap outside the verified chart substitutions and general intersections on supports closed in both directions. |
 | v32 · [Open both ends](#open-both-ends), change the signed offset, restore the edited solid and [detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle). [Fit and reopen both window patches](#fit-and-reopen-the-two-window-patches). | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). [Edit one wall](#change-one-wall-without-refitting-its-neighbours) or [move a blind floor](#stop-a-passage-at-a-planar-floor). [Edit the radius stations](#edit-the-radius-stations). | The table uses existing named producers. Material islands inside holes and splitting or merging passages remain open. |
-| v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. [Exchange degree-39 and degree-51 window walls as checked copies](#send-a-high-degree-window-to-a-second-kernel). [Move one occurrence of an independently authored periodic part](#move-one-occurrence-of-a-closed-spline-part). | [External exchange](#remaining-exchange-limits) still needs trimmed periodic walls, general cyclic bases, independently authored freeform blends and more assembly encodings. |
+| v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. [Exchange degree-39 and degree-51 window walls as checked copies](#send-a-high-degree-window-to-a-second-kernel). [Move one occurrence of an independently authored periodic part](#move-one-occurrence-of-a-closed-spline-part). [Reopen a one-face ring](#close-a-surface-in-both-directions). | [External exchange](#remaining-exchange-limits) still needs trimmed periodic walls, general cyclic bases, independently authored freeform blends and more assembly encodings. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
-| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). [Control form and orientation on an editable face](#geometric-controls-on-freeform-parts). | Resolve mixtures of repeated branches, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Multiple-datum systems, position and runout remain open. |
+| v37 · [Section a ring along a seam](#close-a-surface-in-both-directions). [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). [Control form and orientation on an editable face](#geometric-controls-on-freeform-parts). | Resolve mixtures of repeated branches, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Multiple-datum systems, position and runout remain open. |
+
+## Close a surface in both directions
+
+Preserve one editable support. A seam splits the parameter domain
+for computation. It removes no material. The same rule drives the
+solver, shell construction, STEP reader and drawing checks below.
+
+| Phase | Change | Acceptance |
+| --- | --- | --- |
+| 1 · Create | [Revolve a closed profile](NATIVE_WORKBENCH.md#revolve-an-editable-ring) with the existing `Sewn` and `Turn` operations. | Create radii 13 and 4 mm, move the last pole and check the first, undo and insert a knot. Keep one input profile. Reject overlapping radii and keep the last valid scene. |
+| 2 · Place openings | [Find cuts outside the trim projections](../../cad/brep/closed_sheet.mbt) on each parameter circle. | The [port](../../fixtures/kernel/double-port.scene.json) spans U = 0.95…1.05 and V = 0.94…1.06. Keep one named wire. Check the surface map after exchanging U and V, widening the port to 60% of U and attempting a duplicate at (−1, +1) turns. |
+| 3 · Make material | Fit one offset, cut both layers at identical stations and join only real rims. | A solid ring has four faces. Both signs of a 0.5 mm skin have eight faces in two shells. The port joins them into one shell with 12 faces. Restoring it after a second writer gives the same STEP bytes as the sealed outward skin. |
+| 4 · Exchange | Check both seam rows with proportional weights and all eight directed half edges of a [one-face solid](../../fixtures/kernel/occt-double.step). | Transpose and reverse the support. Reject damage to either seam or the p-curve. Reopen a scaled solid and a two-instance assembly. Preserve shared part identity and both placements. |
+| 5 · Draw | Intersect the boundary on the join and away from it. | Require opposite signs for the two rings in a central section. An axial cut gives two positive disks. Check the same plane after a pole edit. Require zero sampled sections and views. |
+
+### Measurements
+
+For the native solid, 2π²Rr² gives 4105.755431 mm³ and 4π²Rr gives
+2052.877715 mm². The skins below use a 0.005 mm fit tolerance. Their
+reference volumes come from integrating the delivered surfaces. An
+ideal concentric torus gives different volumes.
+
+| Shape | Native volume (mm³) | After Open CASCADE 7.9.3 rewrite and native read (mm³) | Faces |
+| --- | ---: | ---: | ---: |
+| Solid | 4105.755430853 | 4105.755430854 | 4 |
+| Outward | 1089.627702717 | 1089.627702715 | 8 |
+| Inward | 962.878031250 | 962.878031251 | 8 |
+| Pierced outward | 1073.956000939 | 1073.956000936 | 12 |
+| Two openings | 1065.861788637 | 1065.861788635 | 16 |
+
+For the last row duplicate the port, name it `vent` and add (0.5, 0.5)
+to each UV pole. Recover the 16 faces after exchange. Restoring only
+`vent` reproduces the single-port STEP byte for byte.
+
+Check the area before thickening. The rational quarter-circle angle
+at t is atan2(t² + m, (1 − t)² + m), with m = √2 t(1 − t).
+Use t = 0.20 and 0.24 for the two half angles α and β. Integrate
+4(13 + 4 cos v) over the opening. The outer port removes
+16α(13β + 4 sin β) = 29.141247265073 mm². The inner vent covers
+the same UV area yet removes only 16α(13β − 4 sin β) =
+15.655293563983 mm². Both cuts together leave 2008.081174597530 mm².
+
+The independent inputs use a NURBS conversion of a ring centred at
+(23, −12, 8) with unit axis (0, −0.6, 0.8). Scaling world X by 1.5
+gives 6158.633146 mm³. In a separate assembly, rotating a second
+occurrence a quarter turn about Z and shifting by (65, 14, −4)
+puts its centre at (77, 37, 4). All three external inputs and all
+five native builds reopened after a second writer. The second kernel
+reported valid solids, complete p-curves and sampled edge-to-surface
+gaps below 0.00000000001 mm. Sampling does not bound the maximum
+between stations. The external kernel is only a test instrument.
+
+Use a boundary section with normal (0, −0.6, 0.8) and offset
+13.6 mm on the imported ring. The areas are 289π and −81π mm².
+For the new Z-axis ring use Z = 0 and then Z = 2 mm. Expect 208π
+and 52π√12 mm² respectively. Y = 0 produces two disks of area
+16π each. After moving pole 9 from X = 17 to X = 18 the Z = 0
+section grows to 243π mm². The inner loop remains −81π mm².
+
+### Change a closed net without revolving a profile
+
+Open the [raised ring](../../fixtures/kernel/raised-ring.scene.json).
+Its 9 × 9 rational net moves each radial section vertically by 3 sin θ,
+where θ is the angle around Z. This translates every vertical column
+of the solid without changing its height. The volume stays 416π² mm³.
+The surface area increases from 2052.877715 to 2066.772294 mm².
+The plane X = 0 crosses two disks of radius 4 at (0, 13, 3) and
+(0, −13, −3). The boundary drawing reports 100.530964898 mm²,
+within 0.00000002 mm² of 32π.
+
+Select pole (3, 3) using one-based indices. Change Z from 7 to 8 mm
+and the weight from 1 to 1.25. The other poles keep their coordinates
+and weights. The result measures 4154.732263 mm³ both natively and
+by independent Gauss–Kronrod integration of the STEP file. Rebuilding
+the saved scene reproduced the STEP bytes. Undo restored the input.
+
+Using this original net in place of the port's `Turn` also yields
+one solid with 12 faces. All 12 matched after a second writer.
+Volume before and after the rewrite was 1081.898965631 and
+1081.898965629 mm³ respectively.
+
+### Replay the port
+
+From the checkout with the packaged programs on PATH, use fresh
+output names. The source remains necessary for feature recovery.
+
+```sh
+moonmold-native-cad import-step fixtures/kernel/occt-double.step ring
+moonmold build fixtures/kernel/double-port.scene.json open-ring
+moonmold-native-cad restore-sheet fixtures/kernel/double-port.scene.json open-ring/model.step port restored.scene.json
+moonmold build restored.scene.json sealed-ring
+```
+
+**Remaining work.** The [four charts](../NATIVE_SCENE.md#periodic-sheet-results)
+require two free cut positions in each direction. Resolve winding
+trims and openings that cover a parameter circle by splitting their
+actual curves across charts. Carry two winding coordinates through
+sheet division. Verify a trimmed, doubly periodic face written as
+one STEP face. The exchanged pierced example above uses twelve.
 
 ## Author a guided loft
 

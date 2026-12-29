@@ -60,6 +60,9 @@ fn placed_child(
 // sibling tools stay in the original source and are checked on rebuild.
 fn editors(shape : Json) -> Array[Editor] raise {
   let out : Array[Editor] = []
+  // Keep the established pick order of composite sheets. The first
+  // net also decides whether distant poles should be hidden on open.
+  let profiles : Array[Editor] = []
   fn visit(
     node : Json,
     frame : @solid.Frame,
@@ -207,9 +210,25 @@ fn editors(shape : Json) -> Array[Editor] raise {
       | ["Swap", _]
       | ["Untrim", _]
       | ["Extend", _, _] => descend(1)
-      ["Rule", _, _] =>
-        for k in [1, 2] {
-          out.push({
+      ["Sewn", Array(faces)] => {
+        let list = wrapped(wrap, args, 1)
+        for k, entry in faces {
+          guard entry is Array(fields) && fields is [String(id), child, _] else {
+            fail("Invalid sheet entry")
+          }
+          visit(
+            child,
+            frame,
+            id,
+            wrapped(wrapped(list, faces, k), fields, 1),
+            None,
+          )
+        }
+      }
+      ["Rule", _, _] | ["Turn", _, _, _, _] =>
+        for k in (if args[0] == "Rule" { [1, 2] } else { [1] }) {
+          let target = if args[0] == "Turn" { profiles } else { out }
+          target.push({
             name,
             grid: Path(@json.from_json(args[k])),
             stations: None,
@@ -254,7 +273,7 @@ fn editors(shape : Json) -> Array[Editor] raise {
     }
   }
   visit(shape, @solid.identity(), "", x => x, None)
-  out
+  out + profiles
 }
 
 ///|
@@ -280,6 +299,14 @@ fn Grid::point(grid : Grid, i : Int32, j : Int32) -> @solid.Vec {
 }
 
 ///|
+fn Grid::closed_path(grid : Grid) -> Bool {
+  guard grid is Path(c) else { return false }
+  let a = c.poles[0]
+  let b = c.poles[c.poles.length() - 1]
+  a.weight == b.weight && a.point.sub(b.point).length() == 0
+}
+
+///|
 fn Grid::replace(
   grid : Grid,
   i : Int32,
@@ -294,6 +321,10 @@ fn Grid::replace(
     Path(c) => {
       let poles = c.poles.copy()
       poles[i] = { point: p, weight, }
+      let last = poles.length() - 1
+      if (i == 0 || i == last) && grid.closed_path() {
+        poles[last - i] = poles[i]
+      }
       Path(@nurbs.curve(c.basis, poles))
     }
     Sections(s) => Sections(s.corner(i, j, p))
@@ -344,6 +375,44 @@ fn Editor::build(e : Editor, grid : Grid) -> Json {
     Net(s) => Json(s)
   }
   (e.wrap)(node)
+}
+
+///|
+fn revolved_ring(major : Double, minor : Double) -> Json raise {
+  guard major > minor && minor > 0 else {
+    fail("Tube radius must be smaller than ring radius")
+  }
+  let b = @nurbs.basis(2, [0, 0, 0, 0.25, 0.25, 0.5, 0.5, 0.75, 0.75, 1, 1, 1])
+  let profile : Array[(Double, Double)] = [
+    (1, 0),
+    (1, 1),
+    (0, 1),
+    (-1, 1),
+    (-1, 0),
+    (-1, -1),
+    (0, -1),
+    (1, -1),
+    (1, 0),
+  ]
+  let circle = @nurbs.curve(
+    b,
+    profile.mapi((i, p) => {
+      point: @solid.v(major + minor * p.0, 0, minor * p.1),
+      weight: if i % 2 == 0 {
+        1.0
+      } else {
+        0.5.sqrt()
+      },
+    }),
+  )
+  let turn : Json = [
+    "Turn",
+    Json(circle),
+    Json(@solid.v(0, 0, 0)),
+    Json(@solid.v(0, 0, 1)),
+    360,
+  ]
+  ["Freeform", ["Sewn", [["ring", turn, true]]]]
 }
 
 ///|

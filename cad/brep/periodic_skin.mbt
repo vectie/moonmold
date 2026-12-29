@@ -112,15 +112,34 @@ fn PeriodicLayout::thicken(
 /// curve. Empty labels are internal seams. For axis 1, U = start +
 /// u/2 and V = v. For axis 2, V = start + u/2 and U = 1-v. Reduce
 /// the periodic coordinate modulo one. Axis 0 uses the original UV.
-#derive(ToJson)
+/// Axis 3 maps local (u,v) through window = (u0,v0,du,dv).
+/// Both resulting coordinates wrap modulo one on the source.
 pub struct SheetChart {
   axis : Int32
   start : Double
+  window : (Double, Double, Double, Double)?
   sources : Array[Array[String]]
   uv : Array[Array[@nurbs.Curve]]
   wires : Array[Array[Curve]]
   support : @nurbs.Surface
   area_mm2 : Double
+}
+
+///|
+pub impl ToJson for SheetChart with fn to_json(c) {
+  let result : Json = {
+    "axis": c.axis,
+    "start": c.start,
+    "sources": c.sources,
+    "uv": c.uv,
+    "wires": c.wires,
+    "support": c.support,
+    "area_mm2": c.area_mm2,
+  }
+  if c.window is Some(bounds) && result is Object(fields) {
+    fields["window"] = Json(bounds)
+  }
+  result
 }
 
 ///|
@@ -134,6 +153,30 @@ pub struct SheetChart {
 /// ```
 pub fn Sheet::charts(recipe : Sheet) -> Array[SheetChart] raise {
   let (s, loops) = recipe.sheet_input()
+  if closed_layout(s, loops) is Some(tiles) {
+    return tiles.map(tile => {
+      let face = open_sheet_face(tile.support(s), tile.loops)
+      let sources = face.loops.map(w => {
+        w.edges.mapi((i, _) => {
+          if w.name.is_empty() {
+            ""
+          } else {
+            "loop/" + w.name + "/" + i.to_string()
+          }
+        })
+      })
+      {
+        axis: 3,
+        start: tile.u,
+        window: Some((tile.u, tile.v, tile.width, tile.height)),
+        sources,
+        support: face.support,
+        uv: face.loops.map(w => w.edges),
+        wires: face.wires,
+        area_mm2: face.area_mm2,
+      }
+    })
+  }
   guard periodic_layout(s, loops) is Some(layout) else {
     let face = open_sheet_face(s, verify_sheet_loops(loops))
     let sources = face.loops.map(w => {
@@ -150,6 +193,7 @@ pub fn Sheet::charts(recipe : Sheet) -> Array[SheetChart] raise {
       {
         axis: 0,
         start: 0,
+        window: None,
         support: s,
         sources,
         uv: face.loops.map(w => w.edges),
@@ -185,6 +229,7 @@ fn PeriodicLayout::charts(layout : PeriodicLayout) -> Array[SheetChart] raise {
       result.push(SheetChart::{
         axis: layout.axis,
         start: band.start,
+        window: None,
         support,
         sources,
         uv,

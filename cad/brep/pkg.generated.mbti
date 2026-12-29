@@ -465,16 +465,17 @@ pub fn Sheet::face(Self) -> SheetFace raise
 pub fn Sheet::open_faces(Self) -> Array[SheetFace] raise
 pub fn Sheet::trim_joins(Self) -> Array[@nurbs.Continuity] raise
 
-#derive(@json.ToJson)
 pub struct SheetChart {
   axis : Int32
   start : Double
+  window : (Double, Double, Double, Double)?
   sources : Array[Array[String]]
   uv : Array[Array[@nurbs.Curve]]
   wires : Array[Array[Curve]]
   support : @nurbs.Surface
   area_mm2 : Double
 }
+pub impl @json.ToJson for SheetChart
 
 #derive(@json.ToJson)
 pub struct SheetComponent {

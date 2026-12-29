@@ -15,23 +15,25 @@ priv struct PeriodicLayout {
 }
 
 ///|
+fn closes_u(t : @nurbs.Surface) -> Bool {
+  let a = t.net[0]
+  let b = t.net[t.net.length() - 1]
+  let scale = a[0].weight / b[0].weight
+  for i, p in a {
+    if p.point.sub(b[i].point).length() > 1.0e-10 ||
+      (p.weight - scale * b[i].weight).abs() > 1.0e-12 * p.weight {
+      return false
+    }
+  }
+  true
+}
+
+///|
 /// Detect a coincident rational seam in U (1), then V (2), or neither (0).
 pub fn periodic_axis(s : @nurbs.Surface) -> Int32 {
-  fn closed(t : @nurbs.Surface) -> Bool {
-    let a = t.net[0]
-    let b = t.net[t.net.length() - 1]
-    let scale = a[0].weight / b[0].weight
-    for i, p in a {
-      if p.point.sub(b[i].point).length() > 1.0e-10 ||
-        (p.weight - scale * b[i].weight).abs() > 1.0e-12 * p.weight {
-        return false
-      }
-    }
-    true
-  }
-  if closed(s) {
+  if closes_u(s) {
     1
-  } else if closed(s.transpose()) {
+  } else if closes_u(s.transpose()) {
     2
   } else {
     0

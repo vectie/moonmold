@@ -478,6 +478,27 @@ depth 60, base 10 and rise 24. Change U2 V2 from 34 to 46 mm. Expect
 2 mm normal offset with a 0.01 mm fitting tolerance, then move the
 crossing to (41, 31, 43). The measured volume is about 13,806.34 mm³.
 
+### Revolve an editable ring
+
+1. Open **+ Revolved ring**. Set the centreline radius to 13 mm and
+   the tube radius to 4 mm. Keep the second value positive and smaller
+   than the first. **Add ring** keeps the current parts. **Start new
+   scene** creates a single solid of volume 416π² mm³.
+2. In **Path poles**, select pole 9. Enter 18 mm for X and keep the
+   weight at 1. The two ends of the generating circle move together.
+   Pole 1 now has X = 18 mm too. The volume becomes 4531.752 mm³.
+   Undo to restore the circle. Insert a knot at 0.12 to add a control
+   without changing the shape.
+3. Save the scene to keep the rational profile, axis and revolution.
+   Export STEP for geometric exchange. Reopening the STEP gives four
+   connected spline faces. To change the original profile again,
+   reopen the saved scene.
+
+The [pierced shell](../../fixtures/kernel/double-port.scene.json)
+keeps the same profile inside a named trim and a normal thickening.
+The path controls edit its generating curve. For the named opening,
+use [sheet recovery](FREEFORM_TO_DELIVERY.md#close-a-surface-in-both-directions).
+
 ### Round a spatial intersection
 
 Open [the crown](../../fixtures/kernel/rolling.scene.json) with

@@ -415,7 +415,7 @@ fn open_sheet_face(
 /// ```
 pub fn Sheet::check_trims(sheet : Sheet) -> Unit raise {
   let (s, loops) = sheet.sheet_input()
-  if periodic_layout(s, loops) is None {
+  if closed_layout(s, loops) is None && periodic_layout(s, loops) is None {
     ignore(verify_sheet_loops(loops))
   }
 }

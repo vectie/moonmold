@@ -2,6 +2,21 @@
 
 ## Native runtime
 
+- [Two closed parameters](FREEFORM_TO_DELIVERY.md#close-a-surface-in-both-directions)
+  need independent tests. `periodic_axis` returns the first match.
+  A value of 1 does not tell you whether the other direction closes.
+  Check the transpose too. Keep the whole opening on the continuous
+  parameter cover and translate all its controls by the same integer
+  pair. Wrapping each control separately can cut out the complement.
+  Fit a single offset on the original support before making matching
+  tiles. Counting a chart border as a physical rim adds spurious
+  walls. For a 13 × 4 mm ring expect 4 faces for a solid, 8 for the
+  sealed skin and 12 for the skin with a four-edge opening. Check the
+  fitted surface volume independently of the ideal torus formula.
+  Put newly editable revolution profiles after existing branches.
+  The high-degree window opens on a net with 33 distant poles.
+  Selecting its cutter first bypassed the initial viewport fit.
+
 - [External periodic STEP](FREEFORM_TO_DELIVERY.md#move-one-occurrence-of-a-closed-spline-part)
   can use exterior knots on both a surface and its rim. Normalize
   UV by the active knot range. A seam has two p-curves on the same

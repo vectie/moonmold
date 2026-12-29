@@ -295,5 +295,10 @@ pub fn inspect_charts(text : String) -> Json raise {
   for chart in charts {
     area += chart.area_mm2
   }
-  { "schema": "moonmold.sheet-charts.v1", "charts": charts, "area_mm2": area }
+  let schema = if charts.any(c => c.window is Some(_)) {
+    "moonmold.sheet-charts.v2"
+  } else {
+    "moonmold.sheet-charts.v1"
+  }
+  { "schema": schema, "charts": charts, "area_mm2": area }
 }

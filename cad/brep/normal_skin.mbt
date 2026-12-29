@@ -44,13 +44,45 @@ fn normal_skin(
   guard d.abs() > EPS && tol < d.abs() else {
     fail("Thickness must exceed fitting tolerance")
   }
-  if periodic_layout(s, loops) is Some(layout) {
+  let closed = closed_layout(s, loops)
+  if closed is None && periodic_layout(s, loops) is Some(layout) {
     return layout.thicken(id, d, tol)
   }
-  let loops = verify_sheet_loops(loops)
+  let active = if closed is None { verify_sheet_loops(loops) } else { [] }
   let other = s.normal_offset(d, tol)
   check_gap([s], other, d, tol)
+  if closed is Some(tiles) {
+    guard double_period(other) else { fail("Offset opens a closed sheet seam") }
+    let patches = []
+    for tile in tiles {
+      let src = tile.support(s)
+      let dst = tile.support(other)
+      let (a, b) = if d > 0 { (src, dst) } else { (dst, src) }
+      patches.append(normal_patches(id, a, b, d, tile.loops, false))
+    }
+    let body = stitch(patches)
+    guard body.validated_solids().length() == 1 else {
+      fail("Expected a single thickened closed solid")
+    }
+    return { form: Boundary(body), }
+  }
   let (a, b) = if d > 0 { s.aligned(other) } else { other.aligned(s) }
+  let body = stitch(normal_patches(id, a, b, d, active, true))
+  ignore(body.properties())
+  { form: Boundary(body), }
+}
+
+///|
+// Only physical rims acquire a wall. A chart cut is already paired
+// with the next chart on the same side of the material.
+fn normal_patches(
+  id : String,
+  a : @nurbs.Surface,
+  b : @nurbs.Surface,
+  d : Double,
+  loops : Array[SheetLoop],
+  rim : Bool,
+) -> Array[Patch] raise {
   let low : Array[Array[Curve]] = []
   let high : Array[Array[Curve]] = []
   let walls = []
@@ -78,7 +110,9 @@ fn normal_skin(
   if loops.is_empty() || loops[0].name.is_empty() {
     low.insert(0, spline_wire(a).rev().map(c => c.reverse()))
     high.insert(0, spline_wire(b))
-    walls.append(normal_rim(id, a, b))
+    if rim {
+      walls.append(normal_rim(id, a, b))
+    }
   }
   let patches = [
       Patch::{
@@ -95,9 +129,7 @@ fn normal_skin(
       },
     ] +
     walls
-  let body = stitch(patches)
-  ignore(body.properties())
-  { form: Boundary(body), }
+  patches
 }
 
 ///|

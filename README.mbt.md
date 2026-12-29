@@ -32,6 +32,9 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    **Start new scene** or add the surface beside the active part. Click
    a pole or crossing, change its local height and apply. See the
    [surface and trim walkthrough](docs/project/NATIVE_WORKBENCH.md#edit-a-surface).
+   To [revolve a closed profile](docs/project/NATIVE_WORKBENCH.md#revolve-an-editable-ring),
+   open **+ Revolved ring** and start a scene at the default radii.
+   Move pole 9 to X = 18 mm. Pole 1 follows to keep the profile closed.
    For a closed body, [start a guided loft](docs/project/NATIVE_WORKBENCH.md#start-a-guided-loft).
    Change one section or bend a single guide, then insert an editable
    section on the resulting walls.

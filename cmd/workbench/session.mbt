@@ -334,6 +334,8 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
       let adding_sweep = action == "sweep" || action == "newsweep"
       let adding_loft = adding_sweep || action == "loft" || action == "newloft"
       let analytic = adding_loft ||
+        action == "ring" ||
+        action == "newring" ||
         action == "surface" ||
         action == "newsurface"
       let mut focus = d.focus
@@ -357,6 +359,8 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
         action == "unmark"
       match action {
         "newbox"
+        | "ring"
+        | "newring"
         | "newcylinder"
         | "box"
         | "cylinder"
@@ -370,6 +374,8 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
             "sweep"
           } else if adding_loft {
             "loft"
+          } else if action == "ring" || action == "newring" {
+            "ring"
           } else if analytic {
             field("kind")
           } else if action.has_suffix("box") {
@@ -378,6 +384,7 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
             "cylinder"
           }
           let shape : Json = match kind {
+            "ring" => revolved_ring(positive("major"), positive("minor"))
             "loft" | "sweep" if adding_loft =>
               if d.pending is Some(Profile(board)) &&
                 board.target is Create(seed, _) {

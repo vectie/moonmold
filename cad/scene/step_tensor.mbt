@@ -107,11 +107,10 @@ fn Exchange::tensor(
   guard base is [p, q, Group(rows), _, cu, cv, _] &&
     knots is [a, b, x, y, _] &&
     rows is [Group(first), ..] else {
-    fail("Expected an open tensor product")
+    fail("Expected a STEP tensor product")
   }
   let closed_u = cu.yes()
   let closed_v = cv.yes()
-  guard !(closed_u && closed_v) else { fail("Doubly closed STEP surface") }
   let u = read_basis(p, a, x, rows.length(), closed=closed_u)
   let t = read_basis(q, b, y, first.length(), closed=closed_v)
   let net = rows.mapi((i, row) => {
@@ -136,7 +135,7 @@ fn Exchange::tensor(
   })
   let s = @nurbs.surface(u, t, net)
   if (closed_u && @brep.periodic_axis(s) != 1) ||
-    (closed_v && @brep.periodic_axis(s) != 2) {
+    (closed_v && @brep.periodic_axis(s.transpose()) != 1) {
     fail("Open seam on closed STEP surface")
   }
   s

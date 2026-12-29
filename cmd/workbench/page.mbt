@@ -148,6 +148,8 @@ fn Desk::page(d : Desk, error : String?) -> String {
   )
   if error is Some(msg) {
     let note = match msg {
+      "Tube radius must be smaller than ring radius" =>
+        l(msg, "截面半径应小于中心半径。")
       "Sheet copy unavailable" =>
         l(
           "Could not verify this copy. Save the scene or export the original STEP.",
@@ -303,6 +305,24 @@ fn Desk::page(d : Desk, error : String?) -> String {
   field("rise", l("Rise", "抬升"), 24)
   button("surface", l("Add surface", "添加曲面"), "class=primary")
   button("newsurface", l("Start new scene", "新建曲面场景"), "")
+  put("</form></details>")
+  put(
+    "<details class=create><summary>" +
+    l("+ Revolved ring", "＋ 旋转圆环") +
+    "</summary>",
+  )
+  start()
+  field("major", l("Ring radius", "中心半径"), 13)
+  field("minor", l("Tube radius", "截面半径"), 4)
+  put(
+    "<p>" +
+    l(
+      "Keep the tube radius smaller than the ring radius.", "截面半径应小于中心半径。",
+    ) +
+    "</p>",
+  )
+  button("ring", l("Add ring", "添加圆环"), "class=primary")
+  button("newring", l("Start new scene", "新建圆环场景"), "")
   put("</form></details>")
   for sweep in [false, true] {
     put(
@@ -671,6 +691,15 @@ fn Desk::page(d : Desk, error : String?) -> String {
     }
     let extent = if n == 1 { m.to_string() } else { "\{m} × \{n}" }
     put("<h2>" + label + "<small>\{extent}</small></h2>")
+    if e.grid.closed_path() {
+      put(
+        "<p>" +
+        l(
+          "Closed path. The first and last poles move together.", "闭合路径。首尾控制点同步移动。",
+        ) +
+        "</p>",
+      )
+    }
     start()
     put("<div class=locate>")
     if e.grid is Sketch(_, solved) {

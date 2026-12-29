@@ -61,6 +61,10 @@ fn division_tiles(
   input : Array[SheetLoop],
   tool : @nurbs.Surface,
 ) -> (SheetDomain, Array[(SheetFace, Double)]) raise {
+  // SheetDomain carries at most one winding coordinate.
+  guard !double_period(s) else {
+    fail("Divide needs an open or singly closed support")
+  }
   guard periodic_layout(s, input, cutter=tool) is Some(layout) else {
     let f = open_sheet_face(s, verify_sheet_loops(input))
     return (
@@ -218,7 +222,9 @@ fn regular_faces(
   s : @nurbs.Surface,
   input : Array[SheetLoop],
 ) -> Array[SheetFace] raise {
-  if periodic_layout(s, input) is Some(layout) {
+  if closed_layout(s, input) is Some(tiles) {
+    tiles.map(tile => open_sheet_face(tile.support(s), tile.loops))
+  } else if periodic_layout(s, input) is Some(layout) {
     layout.charts().map(chart => chart.as_face())
   } else {
     [open_sheet_face(s, verify_sheet_loops(input))]

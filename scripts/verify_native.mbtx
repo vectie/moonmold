@@ -1427,6 +1427,124 @@ async fn main {
   println("periodic STEP assembly placement edit passed")
   println("periodic STEP assembly boundary drawing passed")
 
+  // One external face with two seams, then a native shell pierced
+  // through both seams. Recovery removes exactly the four hole walls.
+  let torus = dir + "/double"
+  let port_source = "fixtures/kernel/double-port.scene.json"
+  let restored = torus + "-restored.scene.json"
+  run("moonmold-native-cad", [
+    "import-step", "fixtures/kernel/occt-double.step", torus,
+  ])
+  check_boundary(
+    @json.parse(@fs.read_text(torus + "/scene-manifest.json")),
+    torus, 416 * @math.PI * @math.PI, 8, faces=4,
+  )
+  println("doubly closed STEP solid passed")
+  // This inclined section runs along the seam and the opposite divider.
+  // Preserve one positive and one negative loop without a mesh fallback.
+  let equator : Json = {
+    "schema": "vectie.moonmold.drawing-plan.v6",
+    "number": "MM-RING",
+    "revision": "A",
+    "scene": @json.parse(@fs.read_text(torus + "/model.scene.json")),
+    "details": [],
+    "section_normal": { "x": 0, "y": -0.6, "z": 0.8 },
+    "section_offset_mm": 13.6,
+    "section_method": "boundary",
+    "tolerances": [],
+    "visibility": "boundary",
+  }
+  let ring_view = torus + "-drawing"
+  @fs.write_text(ring_view + ".json", equator.stringify())
+  run("moonmold-native-cad", ["drawings", ring_view + ".json", ring_view])
+  guard @json.parse(@fs.read_text(ring_view + "/drawings.json"))
+    is {
+      "sections": { "sampled_parts": 0, .. },
+      "visibility": { "sampled_views": 0, .. },
+      "parts": [
+        {
+          "section": {
+            "area_mm2": Number(area, ..),
+            "loops": [
+              { "signed_area_mm2": Number(a, ..), .. },
+              { "signed_area_mm2": Number(b, ..), .. },
+            ],
+            ..
+          },
+          ..
+        },
+      ],
+      ..
+    } &&
+    (area - 208 * @math.PI).abs() < 1.0e-7 &&
+    (a.min(b) + 81 * @math.PI).abs() < 1.0e-7 &&
+    (a.max(b) - 289 * @math.PI).abs() < 1.0e-7 else {
+    fail("Incorrect inclined ring section")
+  }
+  println("doubly closed STEP boundary drawing passed")
+  // A quadratic quarter circle is not uniform in angle. Integrate
+  // r(R + r cos(v)) over the angular rectangle removed by the port.
+  guard @json.parse(@fs.read_text(port_source))
+    is { "objects": [{ "shape": ["Freeform", ["SheetSkin", support, _, _]], .. }], .. } else {
+    fail("Missing pierced support")
+  }
+  let recipe = torus + ".sheet.json"
+  let atlas = torus + "-charts.json"
+  @fs.write_text(recipe, support.stringify())
+  run("moonmold-native-cad", ["sheet-charts", recipe, atlas])
+  fn quadrant(t : Double) -> Double {
+    let s = 1.0 - t
+    let m = 2.0.sqrt() * t * s
+    @math.atan2(t * t + m, s * s + m)
+  }
+  let alpha = quadrant(0.2)
+  let beta = quadrant(0.24)
+  let removed = 16.0 * alpha * (13.0 * beta + 4.0 * @math.sin(beta))
+  guard @json.parse(@fs.read_text(atlas))
+    is {
+      "schema": "moonmold.sheet-charts.v2",
+      "area_mm2": Number(remaining, ..),
+      "charts": Array(tiles),
+      ..
+    } &&
+    tiles.length() == 4 &&
+    tiles.all(t => t is { "axis": 3, "window": [_, _, _, _], .. }) &&
+    (remaining + removed - 208 * @math.PI * @math.PI).abs() < 1.0e-8 else {
+    fail("Wrong area around double seam port")
+  }
+  println("double seam opening area passed")
+  let port = torus + "-port"
+  run("moonmold", ["build", port_source, port])
+  check_boundary(
+    @json.parse(@fs.read_text(port + "/scene-manifest.json")),
+    port, 1073.9560009386314, 28, faces=12,
+  )
+  run("moonmold-native-cad", [
+    "restore-sheet", port_source, port + "/model.step", "port", restored,
+  ])
+  let filled = torus + "-filled"
+  run("moonmold", ["build", restored, filled])
+  check_boundary(
+    @json.parse(@fs.read_text(filled + "/scene-manifest.json")),
+    filled, 1089.6277027171009, 16, faces=8,
+  )
+  println("double seam port and restored shell passed")
+  // Translating vertical columns by 3 sin(theta) preserves volume
+  // while removing the rotational symmetry of the generating ring.
+  let raised = torus + "-raised"
+  run("moonmold", ["build", "fixtures/kernel/raised-ring.scene.json", raised])
+  let raised_body = @json.parse(@fs.read_text(raised + "/scene-manifest.json"))
+  check_boundary(raised_body, raised, 416 * @math.PI * @math.PI, 8, faces=4)
+  guard raised_body is {
+    "objects": [
+      { "geometry": { "properties": { "area_mm2": Number(surface, ..), .. }, .. }, .. },
+    ],
+    ..
+  } && (surface - 2066.772293821423).abs() < 1.0e-7 else {
+    fail("Missing deformation of the closed control net")
+  }
+  println("raised doubly closed control net passed")
+
   // Pull a single interior pole of a weighted (26,27) panel. Changing
   // only the sides of the solid cannot satisfy this volume check.
   let file = "fixtures/kernel/degree-ten-plug.scene.json"

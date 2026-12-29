@@ -63,7 +63,7 @@ fn Surface::valid_input(s : Surface) -> Bool {
 ///|
 pub fn sew(faces : Array[InputFace]) -> Part raise {
   let seen = Map([])
-  guard faces.length() >= 2 && faces.length() <= 4096 else {
+  guard !faces.is_empty() && faces.length() <= 4096 else {
     fail("Invalid imported shell size")
   }
   let patches : Array[Patch] = []
@@ -84,11 +84,14 @@ pub fn sew(faces : Array[InputFace]) -> Part raise {
     }
     if f.surface is Spline(net) &&
       f.loops is [wire] &&
-      wire.length() == 6 &&
-      periodic_axis(net) != 0 {
+      (
+        (wire.length() == 6 && periodic_axis(net) != 0 && !double_period(net)) ||
+        (wire.length() == 8 && double_period(net))
+      ) {
       patches.append(split_imported_strip(net, wire, f.positive, tag))
       continue
     }
+    guard faces.length() > 1 else { fail("Incomplete one-face STEP solid") }
     // A full periodic wall may also arrive with two independent rims
     // and no explicit seam. Pair opposite arc uses by radial direction.
     let mut walls = f.loops
@@ -150,9 +153,9 @@ pub fn sew(faces : Array[InputFace]) -> Part raise {
 }
 
 ///|
-// A complete singly closed tensor wall has two split rims and a
-// doubled seam. Verify all six incoming uses before adding just the
-// middle isocurve. Keep the imported rim curves shared with the caps.
+// Subdivide a complete wall at half of each closed parameter. Check
+// the entire oriented perimeter before reusing the incoming seams and
+// rims. Only the shared internal isocurves come from the subdivision.
 fn split_imported_strip(
   net : @nurbs.Surface,
   wire : Array[Curve],
@@ -162,44 +165,40 @@ fn split_imported_strip(
   let swap = periodic_axis(net) == 2
   let s = if swap { net.transpose() } else { net }
   let front = positive != swap
-  fn orient(loop_ : Array[Curve]) {
-    if front {
-      loop_
-    } else {
-      loop_.rev().map(c => c.reverse())
-    }
+  let w = if front { wire } else { wire.rev().map(c => c.reverse()) }
+  let tiles = if wire.length() == 8 {
+    closed_tiles([]).map(t => t.support(s))
+  } else {
+    let (a, b) = s.split(0.5)
+    [a, b]
   }
-  let w = orient(wire)
-  let (a, b) = s.split(0.5)
-  let x = spline_wire(a)
-  let y = spline_wire(b)
-  let expected = [x[0], y[0], y[1], y[2], x[2], x[3]]
-  for k in 0..<6 {
-    let uses = Array::makei(6, i => w[(k + i) % 6])
-    if ![0, 1, 2, 3, 4, 5].all(i => near(expected[i].at(0), uses[i].at(0))) {
-      continue
-    }
-    for i, e in expected {
-      guard equivalent_path(planar_edge(e), planar_edge(uses[i])) else {
-        fail("Unexpected periodic STEP boundary")
+  let loops = tiles.map(spline_wire)
+  // Bottom, right, top, left. Each entry names a tile and local edge.
+  let border = if tiles.length() == 4 {
+    [(0, 0), (1, 0), (1, 1), (3, 1), (3, 2), (2, 2), (2, 3), (0, 3)]
+  } else {
+    [(0, 0), (1, 0), (1, 1), (1, 2), (0, 2), (0, 3)]
+  }
+  for k in 0..<w.length() {
+    let mut match_all = true
+    for i, (tile, side) in border {
+      let a = loops[tile][side]
+      let b = w[(k + i) % w.length()]
+      if !near(a.at(0), b.at(0)) ||
+        !near(a.at(1), b.at(1)) ||
+        !equivalent_path(planar_edge(a), planar_edge(b)) {
+        match_all = false
+        break
       }
     }
-    fn patch(
-      surface : @nurbs.Surface,
-      edges : Array[Curve],
-      name : String,
-    ) -> Patch {
-      {
-        sources: [tag + name],
-        surface: Spline(surface),
-        positive: front,
-        loops: [orient(edges)],
+    if match_all {
+      for i, (tile, side) in border {
+        loops[tile][side] = w[(k + i) % w.length()]
       }
+      return tiles.mapi((i, t) => {
+        skin(t, loops[i], front, [tag + "/" + i.to_string()])
+      })
     }
-    return [
-      patch(a, [uses[0], x[1], uses[4], uses[5]], "/0"),
-      patch(b, [uses[1], uses[2], uses[3], x[1].reverse()], "/1"),
-    ]
   }
   fail("Unaligned periodic STEP seams")
 }

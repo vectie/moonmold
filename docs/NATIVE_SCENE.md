@@ -125,6 +125,18 @@ which edges belong to the chart cut. Only physical rims generate
 thickness walls. The label `/band` in a division diagram identifies a
 generated winding boundary. Rebuild it from the reported recipe.
 
+With both parameter directions closed, a complete sheet or a sheet
+with [local openings](../fixtures/kernel/double-port.scene.json)
+uses four regular charts. `sheet-charts` returns
+`moonmold.sheet-charts.v2` for this case. Each chart has `axis = 3`
+and a `window` of [u₀, v₀, Δu, Δv]. Map a local point (u, v) to
+(u₀ + u Δu, v₀ + v Δv) and reduce each coordinate modulo one.
+The `start` field alone gives only u₀. An empty source string marks
+an internal chart edge. `loop/port/0` marks a real edge of the
+opening. Open and singly closed inputs retain their v1 output.
+Both axes need room for two cuts outside the projected openings.
+Full doubly closed supports cannot yet be used by `sheet-divide`.
+
 To derive a winding section, supply a closed sleeve and
 a transverse sheet. [Twisted-rule](../fixtures/kernel/twisted-rule.sheet-pair.json)
 and [tapered-cut](../fixtures/kernel/tapered-cut.sheet-pair.json)
@@ -626,6 +638,12 @@ Use the editable design to keep existing references.
   Save `pair/assembly.json` for edits to the two placements. Run
   `exchange-assembly pair/assembly.json placed` to export both
   occurrences with a single part definition.
+- A [doubly closed rational face](../fixtures/kernel/occt-double.step)
+  may enclose the whole solid. The reader checks both pairs of seam
+  rows, their weights and the directed wire. Half cuts in each
+  parameter produce four patches with source suffixes 0 through 3.
+  Run `import-step fixtures/kernel/occt-double.step ring` to inspect
+  this case. General trimmed one-face tori remain outside this path.
 - On spline faces, [verified parameter curves](project/FREEFORM_TO_DELIVERY.md#recovering-a-curved-trim-on-a-coupled-surface)
   travel alongside their 3D edges. The reader normalizes UV coordinates
   using the file's surface knots. Independent cubic fits have a sampled
