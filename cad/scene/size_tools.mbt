@@ -79,6 +79,7 @@ pub(all) enum SizeChange {
   CopySize(String)
   AddParameter(Int32)
   ResetParameter(Int32)
+  EditRadiusStations(Int32, RadiusEdit)
   SuppressFeature(Int32)
   RestoreFeature(Int32)
   BindGuide(Int32, Int32)
@@ -104,6 +105,15 @@ pub fn SizeGrid::revise(
         fail("Choose an unused parameter")
       }
       d.update(row.id, Set(change)).0
+    }
+    EditRadiusStations(k, edit) => {
+      guard row.changes.get(k) is Some(c) && c.setting is RadiusProfile(points) else {
+        fail("Select a radius profile")
+      }
+      let changes = row.changes.copy()
+      changes[k] = { ..c, setting: RadiusProfile(edit.apply(points)), }
+      rows[index] = { ..row, changes, }
+      d
     }
     ResetParameter(k) => {
       guard row.changes.get(k) is Some(c) && !(c.setting is Suppress) else {

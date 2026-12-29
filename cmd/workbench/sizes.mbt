@@ -102,6 +102,10 @@ fn Desk::size_edit(
         @string.parse_int(text)
       }
       let change : @scene.SizeChange? = match fields.get("structure") {
+        None if fields.get("station") is Some(command) => {
+          let (k, change) = station_action(command, fields)
+          Some(EditRadiusStations(k, change))
+        }
         None if fields.contains("release") =>
           Some(ReleaseGuide(pick("release")))
         None => None
@@ -127,6 +131,7 @@ fn Desk::size_edit(
       }
       s.panel = match change {
         Some(BindGuide(_, _) | ReleaseGuide(_)) => "guides"
+        Some(EditRadiusStations(k, _)) => "stations" + k.to_string()
         Some(_) => "size"
         None => ""
       }

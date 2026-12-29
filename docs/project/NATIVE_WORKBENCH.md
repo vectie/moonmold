@@ -569,6 +569,32 @@ for the control shapes and the limits of the end solve.
 The [solver and checks](FREEFORM_TO_DELIVERY.md#vary-the-ball-radius)
 describe the station coordinates and the construction limits.
 
+### Place radius stations along an edge
+
+1. Open the [three crowns](../../fixtures/kernel/radius-stations.configurations.json).
+   Select **early** and expand **Radius stations** under the active row.
+   The extra 0.18 mm radius occurs at t = 0.25. Compare **late** at
+   0.75. The chart shows the authored samples. Its top line is the
+   largest sample in this profile. The fitted surface can differ
+   between points.
+2. Return to **early**. Change the 0.18 mm cell to 0.19, type 0.30
+   beside its **Move** button and press that button. Now type 0.75
+   and 0.18 in the bottom pair and choose **Insert**. You have five
+   points. **Remove** deletes one interior point. **Undo** restores
+   it. To introduce a profile on **original**, first choose the
+   radius profile under **Edit size** and press **Add**.
+3. **Save variant** and reopen it as a scene. In **Rounded intersection**
+   change any radius with **Update radius**. Move, insert or remove
+   a point in the same way as in the table. You can start directly
+   from a constant or three-value intersection round. Enter the first
+   extra t and R below **Update radius** and press **Insert**.
+4. Positions increase from 0 to 1. Keep both endpoints. To move a
+   point past its neighbour, remove it and insert it on the other side.
+   A loop needs equal endpoint radii. A failed size retains its values
+   for repair. A failed edit in a scene keeps the last applied model.
+   The [construction record](FREEFORM_TO_DELIVERY.md#edit-the-radius-stations)
+   compares the two workflows, STEP and independent measurements.
+
 ### Repair a split round
 
 Run `moonmold serve 8080 fixtures/kernel/split-rim.scene.json` from

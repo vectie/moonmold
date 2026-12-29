@@ -5,10 +5,25 @@ test "varying spatial radius follows a sphere envelope away from fit stations" {
   let stock = ridge_stock(0)
   let (key, guides) = boundary_for(stock).rolling_chains("part")[0]
   let form = Form::Direct("soft", key, VaryRadius(0.2, 0.55, 0.3), stock)
+  check_ridge_law(form, guides[0].at(0).y, [(0, 0.2), (0.5, 0.55), (1, 0.3)])
+  // Change the first part of the transition. A direct triple must
+  // keep its directed edge and witness when lowered to a finish.
+  let values = [(0.0, 0.2), (0.31, 0.29), (0.5, 0.55), (0.78, 0.47), (1, 0.3)]
+  let revised = form.configured([
+    { object: "ridge", feature: "soft", setting: RadiusProfile(values), },
+  ])
+  check_ridge_law(revised, guides[0].at(0).y, values)
+}
+
+///|
+fn check_ridge_law(
+  form : Form,
+  y0 : Double,
+  samples : Array[(Double, Double)],
+) -> Unit raise {
   let body = boundary_for(form)
   let volume = body.properties().volume_mm3
   assert_true(volume > ridge_material(0.55) && volume < ridge_material(0.2))
-  let y0 = guides[0].at(0).y
   for result in [body, replay_round(form, body)] {
     let mut count = 0
     for face in result.faces {
@@ -18,13 +33,11 @@ test "varying spatial radius follows a sphere envelope away from fit stations" {
         continue
       }
       count += 1
-      for i in 0..<=34 {
-        let t = i.to_double() / 34
-        let (a, b, u) = if t < 0.5 {
-          (0.2, 0.55, t * 2)
-        } else {
-          (0.55, 0.3, t * 2 - 1)
-        }
+      for t in samples.map(p => p.0) + Array::makei(35, i => i.to_double() / 34) {
+        let j = samples.search_by(p => p.0 >= t).unwrap().max(1)
+        let (t0, a) = samples[j - 1]
+        let (t1, b) = samples[j]
+        let u = (t - t0) / (t1 - t0)
         let r = a + (b - a) * u * u * u * (10 - 15 * u + 6 * u * u)
         let mut h = 0.0
         for _ in 0..<24 {

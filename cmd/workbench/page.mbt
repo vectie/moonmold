@@ -235,7 +235,7 @@ fn Desk::page(d : Desk, error : String?) -> String {
         l(
           "Enter a positive dimension or scale.", "请输入正数尺寸或缩放比例。",
         )
-      _ => msg
+      _ => station_message(msg, l)
     }
     put(
       "<div role=alert>" +
@@ -468,8 +468,30 @@ fn Desk::page(d : Desk, error : String?) -> String {
       "<form method=post action=/edit aria-labelledby='round-\{i}'><input type=hidden name=version value='\{d.version}'>",
     )
     put("<input type=hidden name=band value='\{i}'>")
-    radii(f.step.radius, f.step.profile)
+    if f.step.law is Some(rows) {
+      put("<div class=radiusvalues>")
+      for j, (t, r) in rows {
+        field("rad\{j}", "R @ \{t} · mm", r)
+      }
+      put("</div>")
+      put(
+        "<p>" +
+        l(
+          "Match ends on loops. Open paths run from square to dot.", "闭环首尾半径须相同。开放路径从方点到圆点。",
+        ) +
+        "</p>",
+      )
+    } else {
+      radii(f.step.radius, f.step.profile)
+    }
     button("radius", l("Update radius", "修改半径"), "class=primary")
+    station_controls(
+      0,
+      f.step.stations(),
+      l,
+      put,
+      expanded=f.step.law is Some(_),
+    )
     button("sharp", l("Remove round", "移除圆角"), "formnovalidate")
     put("</form>")
   }
@@ -1118,6 +1140,7 @@ let style : String =
   #|aside,article{padding:18px;background:#151e28}h1,button,b{overflow-wrap:anywhere}h2{font-size:13px;font-weight:500;color:var(--sub);margin:20px 0 10px}aside h2:first-child{margin-top:0}small,b{float:right;color:#eaf1f6}aside button{width:100%;text-align:left;margin:3px 0}summary{color:var(--a);padding:12px 0}
   #|section{display:flex;flex-direction:column;border-inline:1px solid var(--line)}section form{padding:10px 12px}section button,header button{background:transparent;border-color:transparent}.view{background:#e4ebef;flex:1;display:grid;place-items:center;overflow:hidden}.board{position:relative;aspect-ratio:4/3;width:100%;max-width:max(240px,calc((100dvh - 190px)*4/3))}.board img{display:block;width:100%;height:100%}
   #|label,p{font-size:13px;color:var(--sub);display:flex;justify-content:space-between;align-items:center;margin:8px 0;gap:5px}input{width:65%;color:#edf7fd;font:14px ui-monospace,monospace;background:#0f161e}article button{width:100%;margin-top:10px}b{font-weight:500;font-variant-numeric:tabular-nums}
+  #|.radiusvalues input{width:48%}.radiusvalues label{overflow-wrap:anywhere}.stationedit{margin-top:8px;min-width:0}.stationedit .peak{display:block;font-size:12px;color:var(--sub);text-align:center;margin:0 auto 4px}.stationedit svg{width:100%;max-width:330px;display:block;margin:auto}.stationedit>div{display:flex;gap:5px;align-items:center}.stationedit label{flex:1;min-width:0;overflow-wrap:anywhere}.stationedit input{flex:1;min-width:46px;width:60px;padding:6px}.stationedit button,article details.stationedit button:last-child{margin:0;width:auto;padding:6px 8px;font-size:13px}.stationedit p{display:block;line-height:1.5}.stationedit summary{overflow-wrap:anywhere}
   #|.source{padding:0 18px;border-top:1px solid var(--line)}textarea{width:100%;height:55vh;display:block;margin:0 0 12px;font:13px/1.5 monospace}.source button{margin-bottom:16px}[role=alert]{color:#ffcdc6;padding:12px 18px;background:#4a2325}
   #|.handles,.handles svg{padding:0;position:absolute;inset:0;width:100%;height:100%}.handles svg{fill:none;stroke:#163a46;stroke-width:1.65;stroke-opacity:.75;pointer-events:none}.handles .pin{position:absolute;width:26px;height:26px;transform:translate(-50%,-50%);padding:0;border:0;border-radius:50%;background:transparent;display:grid;place-items:center}.pin:after{content:"";width:9px;height:9px;border-radius:50%;background:#173a43;border:2px solid #edffff}.handles .pin:hover,.handles .pin:focus-visible{background:#14435866;z-index:2;outline-color:#112936}.pin[aria-pressed=true]{z-index:1}.pin[aria-pressed=true]:after{background:#ffb35a;border:3px solid #152f38;width:12px;height:12px;box-shadow:0 0 0 2px #fff}
   #|select{width:65%;min-width:0;padding:7px}.create select{width:100%}.create h2{margin-top:10px}.create summary{padding:9px 12px;background:#1a242e;border:1px solid var(--line);border-radius:6px;font-size:13px;list-style:none;color:inherit;margin:3px 0 8px}.create summary::-webkit-details-marker{display:none}.create summary:hover{background:#30424e}.create[open] summary{color:var(--a)}.pair,.locate{display:flex;gap:8px;align-items:center}.pair,.pair label{flex:1;min-width:0}.pair input{width:100%;padding:8px 5px}.locate button{width:auto;margin:0}.create input{padding-inline:6px}article summary{padding:10px 0}article details{border-bottom:1px solid var(--line)}article details button:last-child{margin-bottom:10px}article form+details{margin-top:10px}

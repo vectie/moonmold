@@ -38,6 +38,7 @@ moon run --target native cmd/workbench
 7. 打开[联动配置表](fixtures/kernel/linked-handle.configurations.json)，勾选 `trial` 和 `tall` 的高度，统一改为 95 mm，点 **重建配置表**。两行的底板体积都应为 7,600 mm³。可保存整张表，也可以单独导出选中行的 STEP。
 
 8. 打开[先切割再倒圆的示例](fixtures/kernel/open-rim.scene.json)，切到俯视并隐藏控制点。金色交线的两端停在同一切面。在 **开放交线** 下输入半径 0.3 mm，点 **倒圆至端面**。移除圆角时，原切口仍然保留。
+   在[变半径配置表](fixtures/kernel/radius-stations.configurations.json)中选 `early`，展开「半径控制点」，将 0.18 mm 对应的位置从 0.25 移到 0.30。再插入 t = 0.75、R = 0.18 mm 的控制点。保存此配置后，重新打开零件仍可逐点编辑。
 
 9. 打开[失效详图示例](fixtures/kernel/missing-detail.drawings.json)，把已消失的排水孔换成通风孔面 `panel/loop/vent/0`。点 **预览修改**，核对剖面与三倍详图后 **应用修订**。整套下载包含可重新打开的图纸计划、报告、PDF 和每页的 SVG、DXF。
 

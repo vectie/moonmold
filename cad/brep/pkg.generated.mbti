@@ -360,6 +360,7 @@ pub struct Reference {
   seams : Array[String]
   witness : Witness?
 }
+pub fn Reference::part_edge(Self) -> Self raise
 pub fn Reference::plain(Self) -> Self
 pub fn Reference::same_supports(Self, Self) -> Bool
 

@@ -6,6 +6,7 @@ priv struct RimStep {
   key : Json
   radius : Double
   profile : (Double, Double)?
+  law : Array[(Double, Double)]?
   stock : Json
   frame : @solid.Frame
   cuts : Int32
@@ -24,6 +25,8 @@ fn rim_operation(radius : Double, profile : (Double, Double)?) -> Json {
 ///|
 fn RimStep::operand(step : RimStep, key : Json?) -> Json {
   match key {
+    Some(pick) if step.law is Some(rows) =>
+      ["Finish", step.name, pick, ["RadiusLaw", Json(rows)], step.stock]
     Some(pick) =>
       [
         "Direct",
@@ -77,16 +80,26 @@ fn rim_steps(shape : Json) -> Array[RimStep] raise {
           )
         }
       }
-      ["Direct", String(name), key, op, stock] => {
+      ["Direct" | "Finish" as kind, String(name), key, op, stock] => {
         walk(stock, frame, cuts, branch, wrapped(wrap, args, 4))
-        let (radius, profile) = match op {
-          ["Fillet", Number(r, ..), []] => (r, None)
-          ["VaryRadius", Number(r, ..), Number(mid, ..), Number(end, ..)] =>
-            (r, Some((mid, end)))
+        let (radius, profile, law) = match (kind, op) {
+          ("Direct", ["Fillet", Number(r, ..), []]) => (r, None, None)
+          (
+            "Direct",
+            ["VaryRadius", Number(r, ..), Number(mid, ..), Number(end, ..)],
+          ) => (r, Some((mid, end)), None)
+          ("Finish", ["RadiusLaw", data]) => {
+            let rows : Array[(Double, Double)] = @json.from_json(data)
+            guard rows.get(0) is Some((_, r)) else {
+              fail("Missing radius profile")
+            }
+            (r, None, Some(rows))
+          }
           _ => return
         }
         steps.push(RimStep::{
           profile,
+          law,
           name,
           key,
           radius,
@@ -111,6 +124,7 @@ priv struct RimReview {
   name : String
   radius : Double
   profile : (Double, Double)?
+  law : Array[(Double, Double)]?
   frame : @solid.Frame
   cuts : Int32
   tools : Array[Int32]
@@ -238,6 +252,7 @@ fn review_step(
     detail: None,
     radius: step.radius,
     profile: step.profile,
+    law: step.law,
     previous,
     previous_count,
     candidates,

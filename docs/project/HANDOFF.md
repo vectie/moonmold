@@ -2,6 +2,17 @@
 
 ## Native runtime
 
+- [Radius stations](FREEFORM_TO_DELIVERY.md#edit-the-radius-stations)
+  cross two naming scopes. A selected edge can belong to the
+  occurrence `crown`. A finish resolves the same reference in `part`.
+  Change only the occurrence and retain the tangent witness. Keep
+  the law through path repair, including after reopening a saved
+  variant. Apply pending cell values before changing the array
+  length. An inserted spatial point resets the transition slope
+  there. Sampling the old value alone cannot preserve that surface.
+  Compare the complete profile and STEP bytes. At three decimals
+  all five tested crowns display 90.830 mm³.
+
 - [Geometric controls](FREEFORM_TO_DELIVERY.md#geometric-controls-on-freeform-parts)
   bind the face and datum before drawing any views. The anonymous
   `~tool` name cannot distinguish repeated cutters. Keep both

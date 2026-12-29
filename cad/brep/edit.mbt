@@ -33,12 +33,21 @@ pub fn Edit::target_kind(op : Edit) -> Kind {
 }
 
 ///|
+/// Keep the witness when a round moves from a selected occurrence
+/// into the part's finish history.
+pub fn Reference::part_edge(key : Reference) -> Reference raise {
+  guard key.kind is Edge && !key.occurrence.is_empty() else {
+    fail("Select an edge")
+  }
+  { ..key, occurrence: "part", }
+}
+
+///|
 /// Convert occurrence-scoped operands into one part-local instruction.
 /// A copied occurrence shares its shape while retaining its own journal.
 pub fn Edit::for_part(op : Edit, key : Reference) -> (Reference, Edit) raise {
   if op is VaryRadius(_, _, _) {
-    guard key.kind is Edge else { fail("Select an edge") }
-    return ({ ..key, occurrence: "part", }, op)
+    return (key.part_edge(), op)
   }
   if op is (Chamfer(d, more) | Fillet(d, more)) {
     guard key.kind is Edge &&

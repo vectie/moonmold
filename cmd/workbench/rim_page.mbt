@@ -145,6 +145,10 @@ fn Desk::rim_page(d : Desk, r : RimReview, error : String?) -> String {
     " / " +
     safe(r.name) +
     (match r.profile {
+      _ if r.law is Some(points) =>
+        "<b>" +
+        points.map(p => "R \{p.1} @ \{p.0}").join(" · ") +
+        " mm</b></p>"
       Some((mid, end)) => "<b>R \{r.radius} → \{mid} → \{end} mm</b></p>"
       None => "<b>R \{r.radius} mm</b></p>"
     }),

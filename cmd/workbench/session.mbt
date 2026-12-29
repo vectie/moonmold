@@ -148,7 +148,13 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
   guard field("version") == d.version.to_string() else {
     fail("Stale revision")
   }
-  let action = field("action")
+  let action = if fields.contains("band") &&
+    fields.contains("station") &&
+    !fields.contains("action") {
+    "radius"
+  } else {
+    field("action")
+  }
   if d.book is Some(book) && book.active {
     d.drawing_edit(book, action, fields)
     d.version += 1
@@ -478,10 +484,16 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
             }
             if action == "sharp" {
               f.step.replace(None)
+            } else if f.step.law is Some(_) {
+              f.step.revised(fields)
             } else {
               let (radius, profile) = radii()
               let step = { ..f.step, radius, profile, }
-              step.replace(Some(step.key))
+              if fields.contains("station") {
+                step.revised(fields)
+              } else {
+                step.replace(Some(step.key))
+              }
             }
           }
           let obj = item.copy()

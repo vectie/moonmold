@@ -176,6 +176,13 @@ fn Form::configured(
           RadiusProfile([(a, x), (b, y), (c, z)]),
         ) if a == 0 && b == 0.5 && c == 1 =>
           Direct(k, r, VaryRadius(x, y, z), stock)
+        (Direct(k, r, op, stock), RadiusProfile(rows)) if op
+          is VaryRadius(_, _, _) => {
+          // A direct triple cannot represent other stations. Use the
+          // same part-local operand as Part::edit, retaining the witness.
+          let (edge, _) = op.for_part(r)
+          Finish(k, edge, RadiusLaw(rows), stock)
+        }
         (Direct(k, r, Hollow(_, q), stock), Thickness(d)) =>
           Direct(k, r, Hollow(d, q), stock)
         (Direct(k, r, Drill(h), stock), Diameter(d)) =>

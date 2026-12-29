@@ -59,7 +59,7 @@ fn Desk::sizes_page(d : Desk, s : Sizes, error : String?) -> String {
           note, "请以字母或数字开头，填写未使用的配置标识。",
         )
       "Stale revision" => l(note, "页面已过期，请刷新。")
-      _ => note
+      _ => station_message(note, l)
     }
     put("<div role=alert>" + safe(message) + "</div>")
   }
@@ -114,7 +114,7 @@ fn Desk::sizes_page(d : Desk, s : Sizes, error : String?) -> String {
         "<span class=danger>" +
         l("Review", "待修正") +
         "</span></div><div class=why>" +
-        safe(profile_error(message, d.zh)) +
+        safe(station_message(profile_error(message, d.zh), l)) +
         "</div>",
       )
     } else if row is { "parts": Array(parts), .. } {
@@ -145,6 +145,23 @@ fn Desk::sizes_page(d : Desk, s : Sizes, error : String?) -> String {
         )
       } else {
         put("<p>\{path}<span>\{tag}</span></p>")
+      }
+    }
+    if i == s.active {
+      for (k, object, feature, field) in s.grid.parameters(i, reset=true) {
+        guard field == "RadiusProfile" else { continue }
+        let points = []
+        for c in s.grid.cells[i] {
+          if c.object == object &&
+            c.feature == feature &&
+            c.station is Some(t) &&
+            c.value is Some(r) {
+            points.push((t, r))
+          }
+        }
+        put("<div class=stations><b>" + safe(object + " / " + feature) + "</b>")
+        station_controls(k, points, l, put, expanded=s.panel == "stations\{k}")
+        put("</div>")
       }
     }
     put("</div>")
@@ -218,6 +235,7 @@ fn Desk::sizes_page(d : Desk, s : Sizes, error : String?) -> String {
 ///|
 let sizes_style : String =
   #|.sizes main{grid-template-columns:minmax(370px,42%) minmax(0,1fr);min-height:calc(100dvh - 62px)}.sizes section{height:calc(100dvh - 62px);overflow:auto}.sizes .view img{display:block;max-height:100%;max-width:100%;width:100%;height:100%;object-fit:contain}.sizes .view{min-height:200px;grid-template-rows:minmax(0,1fr)}
+  #|.stations{margin-top:12px;overflow-wrap:anywhere;font-size:13px}.stations .stationedit{margin-top:4px}.sizes .value label span:nth-child(2){overflow-wrap:anywhere;max-width:44%}
   #|.manage{border-bottom:1px solid var(--line);padding-bottom:8px}.manage:not([open]){padding-bottom:0}.manage>div{display:flex;align-items:center;gap:8px}.manage label{flex:1;min-width:0;gap:10px}.manage select,.manage input{min-width:0;flex:1}.manage summary{overflow-wrap:anywhere}.manage p{margin-top:0}.binding{margin:8px 0;font-size:13px;color:var(--sub)}.binding span{flex:1;min-width:0;overflow-wrap:anywhere}.binding b{float:none}.binding button{color:#eaf1f6}.manage a{color:var(--a);background:none;border:none;padding:6px 0;display:inline-block}#active-size{display:block;scroll-margin-top:66px}
   #|.matrix{background:#151e28;padding:0 18px 24px}.totals,.fill,.line,.value,.selected,.downloads{display:flex;align-items:center;gap:10px}.totals,.selected,.downloads{flex-wrap:wrap}.totals{padding:14px 0 6px}.totals span{color:var(--sub);font-size:13px}.totals a,.line b,.line span,.selected form{margin-left:auto}.fill{position:sticky;top:0;padding:8px 0;background:#151e28;border-bottom:1px solid var(--line);justify-content:space-between;z-index:1}.fill label{justify-content:start;gap:10px}.fill input,.value input[type=number]{width:92px;padding:7px}
   #|.entry{padding:12px 0;border-bottom:1px solid var(--line);scroll-margin-top:72px}.line button{padding:6px 12px}.why,.empty{color:#ffbf99;font-size:13px;overflow-wrap:anywhere}.why{margin:8px 0}.empty{padding:18px}.line b{font-size:14px}.value label{flex:1;min-width:0;margin:4px 0;gap:10px}.value span:first-child{flex:1;overflow-wrap:anywhere}.value input[type=checkbox]{width:16px;height:16px;accent-color:var(--a);margin:0}.selected,.components,.downloads{padding:10px 16px}.selected strong{overflow-wrap:anywhere}.selected form{padding:0}.components{max-height:22vh;overflow:auto}.downloads{padding-top:0}
@@ -414,7 +432,7 @@ fn size_label(
     "Twist" => l("Twist", "扭转角") + " °"
     "Suppress" => l("Suppressed", "已抑制")
     "RadiusProfile" if station is Some(v) =>
-      l("Radius", "半径") + " @ " + diagram_number(v)
+      l("Radius", "半径") + " @ " + v.to_string()
     "RadiusProfile" => l("Radius profile", "半径序列")
     key =>
       key

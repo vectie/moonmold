@@ -29,6 +29,7 @@ certification, machine control, robot control or fabrication authority.
 | [Native building plans and scenes](NATIVE_SCENE.md) | geometry conversion, scene export and native rendering |
 | [Native CAD](NATIVE_CAD.md) | recipes, analytic solids, assemblies and derived projections |
 | [Freeform modeling](project/FREEFORM_TO_DELIVERY.md) | native kernel cases with documented limits |
+| [Editable radius stations](project/FREEFORM_TO_DELIVERY.md#edit-the-radius-stations) | add, move and remove interior radii on a size override or a spatial intersection round, retain the directed pick through repair |
 | [Blind loft and sweep passages](project/FREEFORM_TO_DELIVERY.md#stop-a-passage-at-a-planar-floor) | editable opening side and floor station, planar floors with verified clearance |
 | [Geometric drawing controls](project/FREEFORM_TO_DELIVERY.md#geometric-controls-on-freeform-parts) | profile, flatness, connected analytic cylinders and three plane orientation rules with one datum, for review |
 | Prior browser journals, AI controls, interactive force studies, reference tools and Node services | retired pending native migration |

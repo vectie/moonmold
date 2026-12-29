@@ -114,6 +114,13 @@ pub fn DrawingReview::pages(Self) -> Int32
 pub fn DrawingReview::pdf(Self) -> String raise
 pub fn DrawingReview::svg(Self, Int32) -> String?
 
+pub(all) enum RadiusEdit {
+  InsertRadius(Double, Double)
+  MoveRadius(Int32, Double)
+  RemoveRadius(Int32)
+}
+pub fn RadiusEdit::apply(Self, Array[(Double, Double)]) -> Array[(Double, Double)] raise
+
 pub struct Revision {
   step : String
   // private fields
@@ -164,6 +171,7 @@ pub(all) enum SizeChange {
   CopySize(String)
   AddParameter(Int32)
   ResetParameter(Int32)
+  EditRadiusStations(Int32, RadiusEdit)
   SuppressFeature(Int32)
   RestoreFeature(Int32)
   BindGuide(Int32, Int32)

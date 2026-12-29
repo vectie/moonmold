@@ -1260,6 +1260,35 @@ async fn main {
     }
     println(output + " intersection passed")
   }
+  // The same selected path, with the new radius before or after
+  // the old midpoint. Compare to independent adaptive STEP volumes.
+  let stations = dir + "/radius-stations.json"
+  run("moonmold-native-cad", [
+    "configure", "fixtures/kernel/radius-stations.configurations.json", stations,
+  ])
+  guard @json.parse(@fs.read_text(stations)) is { "rows": Array(models), .. } &&
+    models.length() == 3 else { fail("Missing directed radius profiles") }
+  for i, (position, volume) in [(0.25, 90.8298182946417), (0.75, 90.8298194266336)] {
+    guard models[i + 1] is { "ok": true, "scene": edited, .. } &&
+      edited is { "objects": [{ "shape": [
+        "Finish", "soft", { "occurrence": "part", "witness": _, .. },
+        ["RadiusLaw", Array(points)], ["Cut", _, _],
+      ], .. }], .. } && points.length() == 4 &&
+      points[i + 1] == ([Json(position), 0.18] : Json) else {
+      fail("Lost radius station or edge witness")
+    }
+    let rolled = dir + "/station-" + i.to_string()
+    @fs.write_text(rolled + ".scene.json", edited.stringify())
+    run("moonmold", ["build", rolled + ".scene.json", rolled])
+    run("moonmold-native-cad", ["import-step", rolled + "/model.step", rolled + "-read"])
+    for folder in [rolled, rolled + "-read"] {
+      check_boundary(
+        @json.parse(@fs.read_text(folder + "/scene-manifest.json")),
+        folder, volume, 18, faces=8,
+      )
+    }
+  }
+  println("nonuniform radius stations passed")
   // Preserve a cut through the original band and the outer placement.
   // The same editable scene starts the workbench path repair exercise.
   guard @json.parse(@fs.read_text("fixtures/kernel/split-rim.scene.json"))

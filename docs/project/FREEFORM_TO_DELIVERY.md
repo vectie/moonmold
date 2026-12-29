@@ -368,7 +368,7 @@ stated geometry and operation.
 | v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Open both ends](#open-both-ends), change the signed offset, restore the edited solid and [detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle). | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
-| v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). [Edit one wall](#change-one-wall-without-refitting-its-neighbours) or [move a blind floor](#stop-a-passage-at-a-planar-floor). | The table uses existing named producers. Material islands inside holes, splitting or merging passages and new radius stations remain open. |
+| v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). [Edit one wall](#change-one-wall-without-refitting-its-neighbours) or [move a blind floor](#stop-a-passage-at-a-planar-floor). [Edit the radius stations](#edit-the-radius-stations). | The table uses existing named producers. Material islands inside holes and splitting or merging passages remain open. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
 | v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). [Control form and orientation on an editable face](#geometric-controls-on-freeform-parts). | Resolve mixtures of repeated branches, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Multiple-datum systems, position and runout remain open. |
@@ -5582,8 +5582,8 @@ all solution branches.
    boundary edges, nonmanifold edges and orientation errors.
 
 This covers the multi-row repair case. A fill writes the checked
-values once. Persistent formulas and editing the number of stations
-are outside this operation. The
+values once. [Structural edits](#edit-the-radius-stations) can change
+the station count separately. Persistent formulas remain open. The
 [native walkthrough](NATIVE_WORKBENCH.md#edit-a-size-table) uses
 the current zero-script workbench.
 
@@ -5615,6 +5615,74 @@ now covers the three edits that previously required rewriting a table.
    downloads match the saved table and report byte for byte. The
    [tests](../../cmd/workbench/sizes_wbtest.mbt) also exercise duplicate
    IDs, invalid directions and rebuilding a failed row.
+
+### Edit the radius stations
+
+Can a designer move the transition along a freeform intersection,
+compare alternatives and keep editing the chosen part? The old
+[cut crown](../../fixtures/kernel/radius-stations.configurations.json)
+replay on 6f8b42b built only the original. Both four-point variants
+reported `Wrong setting for soft`. The rolling solver already accepted
+the stations. A direct edit and a size override disagreed on how to
+represent them.
+
+1. **Preserve the directed edge.** Keep the direct triple at 0, 0.5
+   and 1. For other positions use the existing `Finish` with
+   `RadiusLaw`. Keep the producer, stock, supports, seams and witness.
+   Resolve the edge within the part just as the direct edit does.
+   Both interactive input and structured configuration input use
+   the existing ordered `RadiusProfile` for a size. The three-value
+   proposal remains valid.
+2. **Edit one profile.** Apply pending numeric values at the submitted
+   revision before [inserting, moving or removing](../../cad/scene/radius_stations.mbt)
+   an interior point. Require an explicit position and radius for
+   insertion. Keep the two endpoint positions fixed. Refuse a move
+   across a neighbour before changing the revision. A geometry
+   failure in a size leaves its override editable without issuing a
+   body. A rejected round in a standalone scene preserves the prior
+   applied scene. See the [workbench steps](NATIVE_WORKBENCH.md#place-radius-stations-along-an-edge).
+3. **Check the surface.** On the independent parabolic ridge use five
+   radii at 0, 0.31, 0.5, 0.78 and 1. Solve for the ball centre from
+   the two parabola normals. Check the [sphere and normals](../../cad/scene/canal_wbtest.mbt)
+   at five transverse positions for each driver station and at 35
+   uniform positions, before and after STEP. On the separate straight
+   [handle](../../fixtures/kernel/handle.configurations.json), insert
+   one point on the natural cubic at each twentieth except the
+   endpoints and midpoint. For x = 2 min(t, 1 − t), use R = 1 + 3x − x³.
+   All 18 volumes stayed within 4 × 10⁻¹² mm³ of
+   3200 − 10(1 − π/4)381/70. A spatial round uses a quintic with zero
+   slope and curvature at each sample. Inserting an interpolated value
+   there can change the shape. The chart shows the authored values.
+4. **Check replay and exchange.** Keep the original 0.12, 0.25 and
+   0.16 mm radii. The table and the direct workbench produced
+   identical editable scene bytes and STEP bytes for early, moved
+   and five. Undo, redo and deletion restored the expected files.
+   [Repair](../../cmd/workbench/radius_stations_wbtest.mbt) a four-point
+   round onto a loop after equalizing its ends. Reject a subsequent
+   seam jump. The four pre-existing tables retained their reports
+   byte for byte, including the three rejected rows out of 17.
+
+| Crown | Additional (t, R in mm) | Native mm³ | Adaptive STEP mm³ |
+| --- | --- | ---: | ---: |
+| Original | none | 90.829817789671 | 90.829817785455 |
+| Early | (0.25, 0.18) | 90.829818299046 | 90.829818294642 |
+| Late | (0.75, 0.18) | 90.829819430434 | 90.829819426634 |
+| Moved | (0.30, 0.19) | 90.829818476035 | 90.829818472410 |
+| Five | (0.30, 0.19) and (0.75, 0.18) | 90.829820116798 | 90.829820113588 |
+
+Open CASCADE 7.9.3 validated one solid, eight faces and 36 edge uses
+with parameter curves per file. The largest sampled edge discrepancy
+was below 7.34 × 10⁻⁸ mm. Use adaptive integration at 10⁻¹². Fixed
+quadrature gave 90.817107 mm³ for early and obscured the difference.
+The [package check](../../scripts/verify_native.mbtx) reopens both
+four-point versions and compares against the independent integrals.
+
+**Limits.** t follows the existing [rolling coordinate](#vary-the-ball-radius).
+It need not be the final rail's arc length. This edit keeps the same
+path topology. Branches, multiple cap seams and global clearance
+still need separate solutions. The interactive scene editor targets
+rolling intersections. Straight-edge laws can be edited in the
+configuration table.
 
 ## v35 exchange record
 
