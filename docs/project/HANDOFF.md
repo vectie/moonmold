@@ -2,6 +2,21 @@
 
 ## Native runtime
 
+- For a [path sweep](FREEFORM_TO_DELIVERY.md#edit-a-path-sweep), insert
+  sections in the local profile plane before transport. Draw them on
+  the final walls. When removing a sketch relation, seed released
+  coordinates from the solution to avoid snapping back to old inputs.
+  Even a straight STEP edge can have a nonlinear UV parameter. Compare
+  the speed along every span before using a linear p-curve. A 30 mm
+  constrained extrusion passed native volume checks but failed the
+  external edge check after lengthening.
+
+- [Through shells](FREEFORM_TO_DELIVERY.md#open-both-ends) retain
+  the two original cap keys. Keep the finish inside placement and
+  dimension wrappers. A generic parallel fit perturbs a round bore.
+  Check the whole circle and translated control rows before using
+  an exact radial offset. Changing the path can invalidate that test.
+
 - When [inserting a loft section](FREEFORM_TO_DELIVERY.md#author-a-guided-loft),
   take an isocurve from every built wall. Interpolating neighboring
   section vertices misses guide motion between them. Keep local

@@ -133,3 +133,28 @@ test "check fitted STEP cubics by geometry in both directions" {
   ])
   assert_false(fitted_pcurve(s, path(0), Rational(net, 0, 1)))
 }
+
+///|
+test "straight STEP edges follow the wall parameter even with a shifted centre pole" {
+  let wall = @nurbs.surface(
+    @nurbs.bezier(2),
+    @nurbs.bezier(1),
+    [0.0, 12, 30].map(z => {
+      [0.0, 4].map(x => { point: @solid.v(x, 0, z), weight: 1, })
+    }),
+  )
+  for surface in [wall, wall.transpose()] {
+    for reversed in [true, false] {
+      let line = @brep.Curve::Line(@solid.v(0, 0, 0), @solid.v(0, 0, 30))
+      let edge = if reversed { line.reverse() } else { line }
+      guard iso_pcurve(edge, surface) is Some(path) else { fail("Missing UV") }
+      for i in 0..<=100 {
+        let t = i.to_double() / 100
+        let uv = path.at(t).point
+        assert_true(
+          surface.at(uv.x, uv.y).point.sub(edge.at(t)).length() < 2.0e-9,
+        )
+      }
+    }
+  }
+}

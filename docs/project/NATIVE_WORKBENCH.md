@@ -143,6 +143,81 @@ positions. It does not create a new source sketch or a new rail curve.
    to scene** returns to the independent parts. Exporting a single
    generated row captures only that result.
 
+## Sweep a profile along a path
+
+Expand **+ Path sweep**. Choose a rectangular or elliptical section.
+Set the number of profiles and the number of path points separately.
+Width and depth describe the first profile. Top % scales both axes
+of the last one. Height and top ΔX locate the other end of the path.
+The initial profile centre is (width / 2, depth / 2, 0). Angles are
+in degrees. Choose one of three path types.
+
+| Path type | What to edit |
+| --- | --- |
+| Spline + guides | Select **Path** to move a pole or change its weight. **Refine path** inserts a knot or raises the degree. Select **Profiles** to bend individual guides. |
+| Constrained poles | Select **Path sketch** to edit rational control points and weights. The path can pass between the interior poles. |
+| Through sketch points | The curve passes through the ordered sketch points. Select **Path sketch** to reposition them or change their constraints. |
+
+The orange curve in path mode is the actual centreline. In profile
+mode orange marks the selected section. The section's X and Y are in
+its own plane, perpendicular to the tangent. Change the centreline
+to move the plane. Under **Twist & orientation**, supply an initial
+X direction transverse to the path, total twist and a fitting
+tolerance in millimetres. The twist follows the normalized path
+parameter. **Insert section** acts on the local profiles before
+transport. A fitted sweep can change slightly on refitting.
+
+### Try a quarter bend
+
+Start a rectangular **Spline + guides** sweep with 3 sections, 3 path
+points, 4 × 2 mm section, height 20, top 100%, top ΔX 20 and twist
+0°. Choose **Path**, pole 2. Set X to 2, Y to 1, Z to 20 and weight
+to 0.7071067811865476. The centreline is a quarter circle of radius
+20. The volume should read 251.327 mm³. Insert a profile at t = 0.375
+and reopen the saved scene to check that the middle pole remains editable.
+
+### Drive a sweep with dimensions
+
+Start a **Constrained poles** sweep with 3 points, a constant 4 × 2 mm
+section, height 24, zero shift and zero twist. Open **Path sketch**.
+
+1. In **Path constraints**, set rule 2 (end ΔZ) to 30. The volume
+   changes from 192 to 240 mm³. The middle pole remains at Z = 12.
+2. **Let solver vary** marks coordinates the equations may move.
+   Unchecked coordinates are fixed. A zero freedom count means the
+   current variables are determined. When removing a rule, the
+   released coordinates start at the solved positions.
+3. Try adding a conflicting ΔZ from P1 to P3. The previous solution
+   remains available. Remove rule 2 before replacing it with a length
+   of 36. Check for 288 mm³. Point IDs label the geometry. Constraint
+   numbers follow the current rule order.
+4. To compare sizes directly, undo the replacement and removal.
+   **Create size table**, copy the base row and add Constraint 2 to
+   the copy. Change its value to 36. Save the table to keep both sizes.
+
+### Hollow a sweep or loft
+
+Open the [straight tube](../../fixtures/kernel/straight-tube.scene.json)
+or start a circular sweep. Set both ellipse diameters to 10 mm, height
+to 24 mm and top scale to 100%. Use two profiles, three spline poles,
+zero shift and zero twist.
+
+1. On the solid, choose **Open both ends**. Enter wall 1 mm and fit
+   0.001 mm. Choose **Hollow**. The tube has outside diameter 10 mm,
+   bore 8 mm and volume 216π mm³. The example opens at this step.
+2. Expand **Sleeve**. A wall of 5 mm would close the bore. The editor
+   keeps the previous body. Enter −1 mm instead and choose **Update
+   wall**. The old diameter becomes the bore and the outside grows
+   to 12 mm. The updated volume is 264π mm³.
+3. Select **Path**, pick the last control point and change Z to 30 mm.
+   Volume increases to 330π mm³. **Restore solid** keeps the longer
+   path and removes the wall operation. Undo once to recover the tube.
+
+The same finish works on the [hollow grip](../../fixtures/kernel/sleeve.scene.json).
+Keep the fit tolerance positive and smaller than the absolute wall
+thickness. Curved walls can require a smaller offset or a guide edit.
+Save the scene to keep both end references and the construction.
+
 ## Edit a surface
 
 1. Open **+ Surface**. Pick a NURBS net or a Gordon network. Set the
@@ -909,9 +984,12 @@ picks are checked at the minimum, the peak and the upper rim.
 
 The package includes the three executables and their digests. The verifier
 checks the checkout, compiles both building fixtures, the Gordon crown,
-the saddle, the cut crown and the pocket pair, then compares four
-derived files to a cold rebuild from each saved scene. It reopens
-the six STEP files to check counts, volumes and topology. It then rebuilds the
+the quarter bend, straight tube, saddle, cut crown, pocket pair and
+two rounded solids. It compares four derived files to a cold rebuild
+from each saved scene and reopens the STEP files to check counts,
+volumes and topology. It checks the annulus and the two separate
+strips on the [tube sections](FREEFORM_TO_DELIVERY.md#regenerate-two-tube-sections)
+using boundary visibility and section curves. It then rebuilds the
 closed and open rounds from saved picks. When checking a small round
 in another tool, use adaptive volume on the original solid. See the
 [external measurements](FREEFORM_TO_DELIVERY.md#independent-open-round-measurements)

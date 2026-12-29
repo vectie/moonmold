@@ -134,6 +134,58 @@ fn Desk::page(d : Desk, error : String?) -> String {
     let note = match msg {
       "Choose a new station strictly between 0 and 1" =>
         l(msg, "请在 0 和 1 之间输入未使用的截面参数。")
+      "Use 3–8 path points" => l(msg, "请输入 3 到 8 个路径点。")
+      _ if msg.has_prefix("Cannot solve constraint #") =>
+        l(
+          msg + ". Check the driving dimensions and free axes.",
+          msg.replace_all(
+            old="Cannot solve constraint #",
+            new="无法求解约束 #",
+          ) +
+          "。请检查驱动尺寸和允许求解的坐标轴。",
+        )
+      _ if msg.has_suffix("Choose a section axis transverse to the path") =>
+        l(
+          msg,
+          msg.replace_all(
+            old="Choose a section axis transverse to the path",
+            new="初始 X 轴不能为零或与起点切线平行。",
+          ),
+        )
+      _ if msg.has_suffix("Stationary sweep path") =>
+        l(
+          msg,
+          msg.replace_all(
+            old="Stationary sweep path",
+            new="路径切线为零，请调整相邻路径点。",
+          ),
+        )
+      "Use a positive fit tolerance smaller than the wall thickness" =>
+        l(msg, "请输入大于 0 且小于壁厚绝对值的拟合公差。")
+      _ if msg.has_suffix("Normal offset reaches a curvature centre") =>
+        l(
+          msg,
+          msg.replace_all(
+            old="Normal offset reaches a curvature centre",
+            new="偏移已达到曲率中心，请减小壁厚。",
+          ),
+        )
+      _ if msg.contains("Sweep clearance unresolved at station ") =>
+        l(
+          msg,
+          msg
+          .replace_all(
+            old="Sweep clearance unresolved at station ",
+            new="无法确认扫掠间隙，截面编号 ",
+          )
+          .replace_all(
+            old=". Reduce the profile or increase the bend radius",
+            new="。请减小截面或增大弯曲半径。",
+          ),
+        )
+      "Use a positive length" => l(msg, "距离必须大于零。")
+      "Use an interior angle" =>
+        l(msg, "请输入大于 0° 且小于 180° 的内角。")
       "Use 2–8 sections" => l(msg, "请输入 2 到 8 个截面。")
       _ if msg.has_suffix("Nonplanar end section") =>
         msg.replace_all(
@@ -196,38 +248,61 @@ fn Desk::page(d : Desk, error : String?) -> String {
   field("rise", l("Rise", "抬升"), 24)
   button("surface", l("Add surface", "添加曲面"), "class=primary")
   button("newsurface", l("Start new scene", "新建曲面场景"), "")
-  put(
-    "</form></details><details class=create><summary>" +
-    l("+ Guided loft", "＋ 导轨放样") +
-    "</summary>",
-  )
-  start()
-  put(
-    "<select name=profile aria-label='" +
-    l("Profile", "截面轮廓") +
-    "'><option value=rectangle>" +
-    l("Rectangle", "矩形") +
-    "</option><option value=ellipse>" +
-    l("Ellipse", "椭圆") +
-    "</option></select>",
-  )
-  put(
-    "<label>" +
-    l("Sections", "截面数") +
-    "<input type=number name=count min=2 max=8 required value=3></label>",
-  )
-  field("width", l("Width", "宽度"), 40)
-  field("depth", l("Depth", "深度"), 28)
-  field("height", l("Height", "高度"), 60)
-  field("top", l("Top %", "顶面比例 %"), 70)
-  field("shift", l("Top ΔX", "顶面偏移 X"), 8)
-  button("loft", l("Add loft", "添加放样"), "class=primary")
-  button("newloft", l("Start new scene", "新建放样场景"), "")
-  put(
-    "</form></details><details><summary>" +
-    l("New scene", "新建场景") +
-    "</summary>",
-  )
+  put("</form></details>")
+  for sweep in [false, true] {
+    put(
+      "<details class=create><summary>" +
+      (if sweep {
+        l("+ Path sweep", "＋ 路径扫掠")
+      } else {
+        l("+ Guided loft", "＋ 导轨放样")
+      }) +
+      "</summary>",
+    )
+    start()
+    put(
+      "<select name=profile aria-label='" +
+      l("Profile", "截面轮廓") +
+      "'><option value=rectangle>" +
+      l("Rectangle", "矩形") +
+      "</option><option value=ellipse>" +
+      l("Ellipse", "椭圆") +
+      "</option></select>",
+    )
+    put(
+      "<label>" +
+      l("Sections", "截面数") +
+      "<input type=number name=count min=2 max=8 required value=3></label>",
+    )
+    field("width", l("Width", "宽度"), if sweep { 12 } else { 40 })
+    field("depth", l("Depth", "深度"), if sweep { 8 } else { 28 })
+    field("height", l("Height", "高度"), 60)
+    field("top", l("Top %", "顶面比例 %"), 70)
+    field("shift", l("Top ΔX", "顶面偏移 X"), 8)
+    if sweep {
+      put(
+        "<select name=driver aria-label='" +
+        l("Path type", "路径类型") +
+        "'><option value=guided>" +
+        l("Spline + guides", "样条与导轨") +
+        "</option><option value=sketch>" +
+        l("Constrained poles", "约束控制点") +
+        "</option><option value=interpolate>" +
+        l("Through sketch points", "穿过草图点") +
+        "</option></select><label>" +
+        l("Path points", "路径点数") +
+        "<input type=number name=pathcount min=3 max=8 required value=3></label>",
+      )
+      field("twist", l("Twist °", "扭转角 °"), 0)
+      button("sweep", l("Add sweep", "添加扫掠"), "class=primary")
+      button("newsweep", l("Start new scene", "新建扫掠场景"), "")
+    } else {
+      button("loft", l("Add loft", "添加放样"), "class=primary")
+      button("newloft", l("Start new scene", "新建放样场景"), "")
+    }
+    put("</form></details>")
+  }
+  put("<details><summary>" + l("New scene", "新建场景") + "</summary>")
   start()
   button("newbox", l("Box", "长方体"), "")
   button("newcylinder", l("Cylinder", "圆柱"), "")
@@ -288,10 +363,15 @@ fn Desk::page(d : Desk, error : String?) -> String {
   if d.surface() is Some(e) {
     let (m, n) = e.grid.size()
     if m * n <= 400 {
-      profiles_visible = d.show && e.grid is Sections(_)
+      profiles_visible = d.show &&
+        (e.grid is Sections(_) || e.grid is Path(_) || e.grid is Sketch(_, _))
       button(
         "handles",
-        if e.grid is Net(_) {
+        if e.grid is Sketch(_, _) {
+          l("Sketch points", "草图点")
+        } else if e.grid is Path(_) {
+          l("Path poles", "路径控制点")
+        } else if e.grid is Net(_) {
           l("Poles", "控制点")
         } else if e.grid is Sections(_) {
           l("Profiles", "截面")
@@ -321,7 +401,7 @@ fn Desk::page(d : Desk, error : String?) -> String {
       l("Edge rounds", "边线倒圆") +
       "</summary><p>" +
       l(
-        "Hide Profiles to see path numbers.", "隐藏截面可查看路径编号。",
+        "Hide the handles to see path numbers.", "隐藏控制点或截面可查看路径编号。",
       ) +
       "</p>",
     )
@@ -417,6 +497,38 @@ fn Desk::page(d : Desk, error : String?) -> String {
   if fold_rounds {
     put("</details>")
   }
+  if active.sleeve is Some(s) {
+    let (wall, tol) = s.current.unwrap_or((0.5, 0.01))
+    let title = if s.current is Some(_) {
+      l("Sleeve", "空心壁") + " · " + diagram_number(wall) + " mm"
+    } else {
+      l("Open both ends", "双端抽壳")
+    }
+    put("<details><summary>" + title + "</summary>")
+    start()
+    put(
+      "<p>" +
+      l(
+        "Positive offsets inward. Negative offsets outward.", "正值向内偏移，负值向外偏移。",
+      ) +
+      "</p>",
+    )
+    field("wall", l("Wall · mm", "壁厚 · mm"), wall)
+    field("tolerance", l("Fit · mm", "拟合公差 · mm"), tol)
+    button(
+      "sleeve",
+      if s.current is Some(_) {
+        l("Update wall", "更新壁厚")
+      } else {
+        l("Hollow", "抽壳")
+      },
+      "class=primary",
+    )
+    if s.current is Some(_) {
+      button("solid", l("Restore solid", "恢复实心"), "formnovalidate")
+    }
+    put("</form></details>")
+  }
   if trim_target(active.shape, x => x) is Some(_) {
     start()
     button("regions", l("Review trim regions", "检查裁剪区域"), "")
@@ -428,7 +540,13 @@ fn Desk::page(d : Desk, error : String?) -> String {
       for k, choice in active.surfaces {
         start()
         put("<input type=hidden name=branch value='\{k}'>")
-        let id = if choice.name == "" {
+        let id = if choice.grid is Sketch(_, _) {
+          l("Path sketch", "路径草图") + " · " + choice.name
+        } else if choice.grid is Path(_) {
+          l("Path", "路径") + " · " + choice.name
+        } else if choice.grid is Sections({ sweep: Some(_), .. }) {
+          l("Profiles", "截面") + " · " + choice.name
+        } else if choice.name == "" {
           l("Surface", "曲面")
         } else {
           choice.name
@@ -441,17 +559,35 @@ fn Desk::page(d : Desk, error : String?) -> String {
     let (m, n) = e.grid.size()
     let q = e.grid.point(i, j)
     let net = e.grid is Net(_)
-    let label = if net {
+    let label = if e.grid is Sketch(_, _) {
+      l("Sketch points", "草图点")
+    } else if e.grid is Path(_) {
+      l("Path poles", "路径控制点")
+    } else if net {
       l("NURBS poles", "NURBS 控制点")
     } else if e.grid is Sections(_) {
       l("Section / vertex", "截面 / 顶点")
     } else {
       l("Gordon crossings", "Gordon 交点")
     }
-    put("<h2>" + label + "<small>\{m} × \{n}</small></h2>")
+    let extent = if n == 1 { m.to_string() } else { "\{m} × \{n}" }
+    put("<h2>" + label + "<small>\{extent}</small></h2>")
     start()
     put("<div class=locate>")
-    if e.grid is Sections(_) {
+    if e.grid is Sketch(_, solved) {
+      put("<label class=pair>" + l("Point", "点") + "<select name=u>")
+      for k, (id, _) in solved.points {
+        let picked = if k == i { "selected" } else { "" }
+        put("<option value='\{k+1}' \{picked}>P\{id}</option>")
+      }
+      put("</select></label><input type=hidden name=v value=1>")
+    } else if e.grid is Path(_) {
+      put(
+        "<div class=pair><label>" +
+        l("Pole", "控制点") +
+        "<input type=number name=u min=1 max='\{m}' required value='\{i+1}'></label></div><input type=hidden name=v value=1>",
+      )
+    } else if e.grid is Sections(_) {
       put(
         "<div class=pair><label>" +
         l("Sec.", "截面") +
@@ -464,7 +600,33 @@ fn Desk::page(d : Desk, error : String?) -> String {
     }
     button("locate", l("Select", "选择"), "")
     put("</div></form>")
+    if e.grid is Sketch(plan, solved) {
+      put(
+        "<p>" +
+        l("Degrees of freedom", "自由度") +
+        "<b>\{solved.freedom}</b></p>",
+      )
+      path_rules(plan, solved, l, put, start, button, field)
+    }
     if e.grid is Sections(loft) {
+      if loft.sweep is Some(p) {
+        put(
+          "<details><summary>" +
+          l("Twist & orientation", "扭转与朝向") +
+          " · " +
+          diagram_number(p.twist) +
+          "°</summary>",
+        )
+        start()
+        field("twist", l("Twist °", "扭转角 °"), p.twist)
+        field("tolerance", l("Fit · mm", "拟合公差 · mm"), p.tolerance)
+        put("<p>" + l("Initial X direction", "初始 X 轴方向") + "</p>")
+        field("xx", "X", p.x.x)
+        field("xy", "Y", p.x.y)
+        field("xz", "Z", p.x.z)
+        button("route", l("Apply orientation", "应用朝向"), "class=primary")
+        put("</form></details>")
+      }
       let o = loft.centre(i)
       let (k, t) = loft.midpoint(i)
       put(
@@ -482,7 +644,9 @@ fn Desk::page(d : Desk, error : String?) -> String {
       )
       field("cx", "X", o.x)
       field("cy", "Y", o.y)
-      field("cz", "Z", o.z)
+      if loft.sweep is None {
+        field("cz", "Z", o.z)
+      }
       field("sx", l("Scale X %", "缩放 X %"), 100)
       field("sy", l("Scale Y %", "缩放 Y %"), 100)
       field("angle", l("Rotate Z °", "绕 Z 旋转 °"), 0)
@@ -511,7 +675,9 @@ fn Desk::page(d : Desk, error : String?) -> String {
         )
         field("gx", "X", mid.x)
         field("gy", "Y", mid.y)
-        field("gz", "Z", mid.z)
+        if loft.sweep is None {
+          field("gz", "Z", mid.z)
+        }
         button(
           "guide",
           l("Move guide midpoint", "移动导轨中点"),
@@ -549,7 +715,35 @@ fn Desk::page(d : Desk, error : String?) -> String {
       field("px", if e.pad { l("Row X", "行 X") } else { "X" }, q.x)
       field("py", if e.pad { l("Column Y", "列 Y") } else { "Y" }, q.y)
     }
-    field("pz", l("Local Z", "局部 Z"), q.z)
+    if !(e.grid is Sections({ sweep: Some(_), .. })) {
+      field("pz", l("Local Z", "局部 Z"), q.z)
+    }
+    if e.grid is Sketch(plan, solved) {
+      let id = solved.points[i].0
+      if plan.rail is Rational(ids, _, _, ws) {
+        for k, key in ids {
+          if key == id {
+            field("w\{k}", l("Weight", "权重") + " \{k+1}", ws[k])
+          }
+        }
+      }
+      put("<p>" + l("Let solver vary", "允许求解") + "</p><div class=pair>")
+      for (key, axis) in path_axes {
+        let checked = if plan.free.contains((id, axis)) {
+          "checked"
+        } else {
+          ""
+        }
+        let title = axis_name(axis)
+        put(
+          "<label>\{title}<input type=checkbox name='\{key}' \{checked}></label>",
+        )
+      }
+      put("</div>")
+    }
+    if e.grid is Path(c) {
+      field("weight", l("Weight", "权重"), c.poles[i].weight)
+    }
     if e.grid is Net(s) {
       field("weight", l("Weight", "权重"), s.net[i][j].weight)
       if e.pad {
@@ -566,7 +760,9 @@ fn Desk::page(d : Desk, error : String?) -> String {
     }
     button(
       "point",
-      if net {
+      if e.grid is Sketch(_, _) {
+        l("Solve point", "求解点位置")
+      } else if net || e.grid is Path(_) {
         l("Move pole", "修改控制点")
       } else if e.grid is Sections(_) {
         l("Move vertex", "移动顶点")
@@ -602,20 +798,31 @@ fn Desk::page(d : Desk, error : String?) -> String {
       button("skin", l("Apply thickness", "应用厚度"), "")
       put("</form></details>")
     }
-    if e.grid is Net(s) {
-      put(
-        "<details><summary>" +
-        l("Refine net", "细化控制网") +
-        "</summary><p>" +
-        l("Degree", "次数") +
-        "<b>U \{s.u.degree} · V \{s.v.degree}</b></p>",
-      )
-      start()
-      put(
-        "<label>" +
-        l("Direction", "方向") +
-        "<select name=axis><option value=u>U</option><option value=v>V</option></select></label>",
-      )
+    if e.grid is Net(_) || e.grid is Path(_) {
+      if e.grid is Net(s) {
+        put(
+          "<details><summary>" +
+          l("Refine net", "细化控制网") +
+          "</summary><p>" +
+          l("Degree", "次数") +
+          "<b>U \{s.u.degree} · V \{s.v.degree}</b></p>",
+        )
+        start()
+        put(
+          "<label>" +
+          l("Direction", "方向") +
+          "<select name=axis><option value=u>U</option><option value=v>V</option></select></label>",
+        )
+      } else if e.grid is Path(c) {
+        put(
+          "<details><summary>" +
+          l("Refine path", "细化路径") +
+          "</summary><p>" +
+          l("Degree", "次数") +
+          "<b>\{c.basis.degree}</b></p>",
+        )
+        start()
+      }
       field("knot", l("Knot (0–1)", "节点 (0–1)"), 0.5)
       button("insert", l("Insert knot", "插入节点"), "")
       button("elevate", l("Raise degree", "升阶"), "formnovalidate")

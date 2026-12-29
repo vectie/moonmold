@@ -157,7 +157,10 @@ fn Body::sleeve(
     walls.push(p)
     nets.push(s)
   }
-  let offsets = @nurbs.parallel_strips(nets, d, tol)
+  let offsets = match cylinder_walls(nets, d) {
+    Some(walls) => walls
+    None => @nurbs.parallel_strips(nets, d, tol)
+  }
   let prefix = id + (if d > 0 { "/inner/" } else { "/outer/" })
   let shifted = []
   let original = []
@@ -202,4 +205,63 @@ fn Body::sleeve(
     check_gap(nets, s, d, tol)
   }
   { form: Boundary(stitch(out)), }
+}
+
+///|
+// A translated circular section has a rational offset on the same
+// basis. Check every longitudinal row and transverse span before
+// scaling about the common axis. Leave other sleeves to the fitter.
+fn cylinder_walls(
+  nets : Array[@nurbs.Surface],
+  d : Double,
+) -> Array[@nurbs.Surface]? raise {
+  guard nets.get(0) is Some(wall) else { return None }
+  let f = wall.at(0, 0)
+  let inward = f.normal()
+  let a = f.dvv.dot(inward)
+  guard a > EPS else { return None }
+  let radius = f.dv.dot(f.dv) / a
+  let normal = f.du.unit()
+  let centre = f.point.add(inward.scale(radius))
+  let circle = CircleFrame::{
+    centre,
+    normal,
+    radius,
+    radial: inward.scale(-1),
+  }
+  for s in nets {
+    for (_, _, row) in s.iso(0).spans(0, 1) {
+      guard circle.accepts(row) else { return None }
+    }
+    let base = s.net[0]
+    let mut prev = -1.0
+    for row in s.net {
+      let h = row[0].point.sub(base[0].point).dot(normal)
+      guard h > prev else { return None }
+      prev = h
+      let scale = row[0].weight / base[0].weight
+      for j, p in row {
+        let want = base[j].point.add(normal.scale(h))
+        guard p.point.sub(want).length() <= 1.0e-10 &&
+          (p.weight - scale * base[j].weight).abs() <= 1.0e-12 * p.weight else {
+          return None
+        }
+      }
+    }
+  }
+  guard radius - d > EPS else {
+    fail("Normal offset reaches a curvature centre")
+  }
+  Some(
+    nets.map(s => {
+      let rows = s.net.map(row => {
+        row.map(q => {
+          let r = q.point.sub(centre)
+          let radial = r.sub(normal.scale(normal.dot(r)))
+          { ..q, point: q.point.sub(radial.scale(d / radius)), }
+        })
+      })
+      @nurbs.surface(s.u, s.v, rows)
+    }),
+  )
 }

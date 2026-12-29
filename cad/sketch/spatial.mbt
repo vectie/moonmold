@@ -176,3 +176,21 @@ pub fn Spatial::solve(plan : Spatial) -> Path raise {
   }
   { points, curve, freedom, redundant, }
 }
+
+///|
+/// Change only the dimensional argument, retaining point IDs and direction.
+///
+/// ```mbt check
+/// test {
+///   let change : (@sketch.Relation, Double) -> @sketch.Relation raise = @sketch.Relation::with_value
+///   ignore(change)
+/// }
+/// ```
+pub fn Relation::with_value(rule : Relation, d : Double) -> Relation raise {
+  match rule {
+    Length(a, b, _) => Length(a, b, d)
+    Offset(a, b, dir, _) => Offset(a, b, dir, d)
+    Angle(a, b, c, _) => Angle(a, b, c, d)
+    _ => fail("Select a dimensional path constraint")
+  }
+}

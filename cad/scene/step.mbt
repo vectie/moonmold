@@ -185,8 +185,8 @@ fn Step::solids(s : Step, id : String, b : @brep.Body) -> Array[String] raise {
             pcurves.push(s.pcurve(supports[j], uv))
           }
         (Spline(surface), _) => {
-          let chart = if space is Arc(_, _, _, _) {
-            arc_pcurve(space, surface)
+          let chart = if space is (Arc(_, _, _, _) | Line(_, _)) {
+            iso_pcurve(space, surface)
           } else if e.curve is Trace(_) {
             space.fitted_pcurve(surface)
           } else {

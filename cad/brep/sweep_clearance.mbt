@@ -1,6 +1,6 @@
 ///|
 // Each fitted interval is a tensor span with positive weights. The
-// convex hull of its four rows on all walls also contains the enclosed
+// convex hull of its control rows on all walls also contains the enclosed
 // sections. A separating axis therefore clears the entire pair.
 priv struct SweepSpan {
   bounds : Limits
@@ -84,8 +84,8 @@ fn check_sweep_spans(
   fn tighter(span : SweepSpan, index : Int32) -> SweepSpan raise {
     let points = []
     for s in sheets {
-      for j in 0..<=3 {
-        let c = @nurbs.curve(s.v, s.net[3 * index + j])
+      for j in 0..<=s.u.degree {
+        let c = @nurbs.curve(s.v, s.net[s.u.degree * index + j])
         for k in 0..<4 {
           for (_, _, row) in c.spans(k.to_double() / 4, (k + 1).to_double() / 4) {
             for pole in row {
@@ -101,17 +101,17 @@ fn check_sweep_spans(
     let start = frames[i - 1]
     let end = frames[i]
     let points = []
-    let mut low = sheets[0].net[3 * (i - 1)][0].point
+    let mut low = sheets[0].net[sheets[0].u.degree * (i - 1)][0].point
     let mut high = low
     for s in sheets {
-      for j in 0..<=3 {
-        for pole in s.net[3 * (i - 1) + j] {
+      for j in 0..<=s.u.degree {
+        for pole in s.net[s.u.degree * (i - 1) + j] {
           let p = pole.point
           // Adjacent hulls can meet only in their common station plane.
           let a = p.sub(start.origin).dot(start.z)
           let b = p.sub(end.origin).dot(end.z)
           guard (if j == 0 { a.abs() <= EPS } else { a > EPS }) &&
-            (if j == 3 { b.abs() <= EPS } else { b < -EPS }) else {
+            (if j == s.u.degree { b.abs() <= EPS } else { b < -EPS }) else {
             fail(
               "Sweep clearance unresolved at station " +
               i.to_string() +

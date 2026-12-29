@@ -260,12 +260,17 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
       let i = d.selected
       let (_, _, _, base) = placement(d.model.parts[i].shape)
       let mut pick = i
-      let adding_loft = action == "loft" || action == "newloft"
+      let adding_sweep = action == "sweep" || action == "newsweep"
+      let adding_loft = adding_sweep || action == "loft" || action == "newloft"
       let analytic = adding_loft ||
         action == "surface" ||
         action == "newsurface"
       let mut focus = d.focus
-      let loft_edit = action == "contour" ||
+      let sketch_edit = action == "dimension" ||
+        action == "relation" ||
+        action == "unrule"
+      let loft_edit = action == "route" ||
+        action == "contour" ||
         action == "guide" ||
         action == "station"
       match action {
@@ -273,11 +278,15 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
         | "newcylinder"
         | "box"
         | "cylinder"
+        | "sweep"
+        | "newsweep"
         | "loft"
         | "newloft"
         | "surface"
         | "newsurface" => {
-          let kind = if adding_loft {
+          let kind = if adding_sweep {
+            "sweep"
+          } else if adding_loft {
             "loft"
           } else if analytic {
             field("kind")
@@ -287,7 +296,7 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
             "cylinder"
           }
           let shape : Json = match kind {
-            "loft" if adding_loft =>
+            "loft" | "sweep" if adding_loft =>
               new_loft(
                 field("profile"),
                 @string.parse_int(field("count")),
@@ -296,6 +305,17 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
                 positive("height"),
                 positive("top"),
                 value("shift"),
+                if adding_sweep {
+                  Some(
+                    (
+                      value("twist"),
+                      fields.get("driver").unwrap_or("guided"),
+                      @string.parse_int(fields.get("pathcount").unwrap_or("3")),
+                    ),
+                  )
+                } else {
+                  None
+                },
               )
             "net" | "network" =>
               new_surface(
@@ -377,6 +397,20 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
           obj["shape"] = shape
           rows[i] = Json::object(obj)
         }
+        "sleeve" | "solid" => {
+          guard d.model.parts[i].sleeve is Some(target) &&
+            rows[i] is Object(item) else {
+            fail("Select a loft or sweep")
+          }
+          let next = if action == "solid" {
+            None
+          } else {
+            Some((value("wall"), positive("tolerance")))
+          }
+          let obj = item.copy()
+          obj["shape"] = target.change(next)
+          rows[i] = Json::object(obj)
+        }
         "skin" => {
           guard d.surface() is Some(e) &&
             e.body is Some(b) &&
@@ -390,29 +424,62 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
           obj["shape"] = b.build(e.grid, mode, thickness, tol)
           rows[i] = Json::object(obj)
         }
-        "point" | "insert" | "elevate" | "contour" | "guide" | "station" => {
+        "point"
+        | "insert"
+        | "elevate"
+        | "dimension"
+        | "relation"
+        | "unrule"
+        | "route"
+        | "contour"
+        | "guide"
+        | "station" => {
           guard d.surface() is Some(e) && rows[i] is Object(item) else {
             fail("Select a surface")
           }
           let (a, b) = d.selected_point(e)
-          let next = if loft_edit {
+          let next = if sketch_edit ||
+            (action == "point" && e.grid is Sketch(_, _)) {
+            guard e.grid is Sketch(plan, solved) else {
+              fail("Select a path sketch")
+            }
+            let updated = edit_path(
+              plan, solved, a, action, fields, field, value,
+            )
+            Sketch(updated, updated.solve())
+          } else if loft_edit {
             guard e.grid is Sections(s) else { fail("Select a loft") }
-            if action == "station" {
-              let t = value("station")
-              guard s.source().insert_section(t) is Through(ts, rows, rails) else {
-                fail("Select a loft")
+            fn height(key : String) -> Double raise {
+              if s.sweep is Some(_) {
+                0.0
+              } else {
+                value(key)
               }
-              focus = Some((ts.filter(x => x < t).length(), b))
-              Sections({ ts, rows, rails, })
+            }
+            if action == "route" {
+              guard s.sweep is Some(p) else { fail("Select a sweep") }
+              let x = @solid.v(value("xx"), value("xy"), value("xz"))
+              let sweep = Some({
+                ..p,
+                x,
+                twist: value("twist"),
+                tolerance: positive("tolerance"),
+              })
+              Sections({ ..s, sweep, })
+            } else if action == "station" {
+              let t = value("station")
+              let next = Loft::read(s.source().insert_section(t))
+              focus = Some((s.ts.filter(x => x < t).length(), b))
+              Sections({ ..next, sweep: s.sweep, })
             } else if action == "guide" {
               Sections(
-                s.bend(a, b, @solid.v(value("gx"), value("gy"), value("gz"))),
+                s.bend(a, b, @solid.v(value("gx"), value("gy"), height("gz"))),
               )
             } else {
               Sections(
                 s.transform(
                   a,
-                  @solid.v(value("cx"), value("cy"), value("cz")),
+                  @solid.v(value("cx"), value("cy"), height("cz")),
                   positive("sx"),
                   positive("sy"),
                   value("angle"),
@@ -424,14 +491,31 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
             let locked = e.pad && e.grid is Crossing(_, _, _, _)
             let x = if locked { q.x } else { value("px") }
             let y = if locked { q.y } else { value("py") }
-            let w = if e.grid is Net(_) { value("weight") } else { 1.0 }
+            let w = if e.grid is Net(_) || e.grid is Path(_) {
+              value("weight")
+            } else {
+              1.0
+            }
+            let z = if e.grid is Sections({ sweep: Some(_), .. }) {
+              0.0
+            } else {
+              value("pz")
+            }
             e.grid.replace(
               a,
               b,
-              @solid.v(x, y, value("pz")),
+              @solid.v(x, y, z),
               w,
               e.pad,
               fields.get("track") == Some("u"),
+            )
+          } else if e.grid is Path(path) {
+            Path(
+              if action == "insert" {
+                path.insert(value("knot"))
+              } else {
+                path.elevate()
+              },
             )
           } else {
             guard e.grid is Net(s) else { fail("Select a control net") }
@@ -495,7 +579,8 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
         doc["schema"] = "vectie.moonmold.native-scene.v3"
       }
       let branch = d.branch
-      let grid_edit = loft_edit ||
+      let grid_edit = sketch_edit ||
+        loft_edit ||
         action == "point" ||
         action == "insert" ||
         action == "elevate"
@@ -521,10 +606,18 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
           return
         }
       }
-      if grid_edit || action == "skin" || action == "apply" {
+      if grid_edit ||
+        action == "skin" ||
+        action == "apply" ||
+        action == "sleeve" ||
+        action == "solid" {
         d.branch = branch
       }
-      if loft_edit || action == "point" || action == "skin" || action == "apply" {
+      if sketch_edit ||
+        loft_edit ||
+        action == "point" ||
+        action == "skin" ||
+        action == "apply" {
         d.focus = focus
       }
       if analytic {

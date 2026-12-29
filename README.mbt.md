@@ -35,6 +35,11 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    For a closed body, [start a guided loft](docs/project/NATIVE_WORKBENCH.md#start-a-guided-loft).
    Change one section or bend a single guide, then insert an editable
    section on the resulting walls.
+   To [sweep along a path](docs/project/NATIVE_WORKBENCH.md#sweep-a-profile-along-a-path),
+   edit the [quarter bend](fixtures/kernel/quarter-bend.scene.json)
+   or drive the path with sketch dimensions. On the
+   [straight tube](fixtures/kernel/straight-tube.scene.json), change
+   the wall from 1 to −1 mm, extend the path and restore the solid.
 
 5. Choose **Intersect sheets → Open example** to move either of two
    open surfaces, select regions on either side and save the pair.

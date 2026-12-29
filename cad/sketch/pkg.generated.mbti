@@ -94,6 +94,7 @@ pub(all) enum Relation {
   OnPlane(Int32, Int32, Int32, Int32)
   OnLine(Int32, Int32, Int32)
 }
+pub fn Relation::with_value(Self, Double) -> Self raise
 
 #derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) struct Rule {

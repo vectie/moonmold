@@ -5,11 +5,70 @@ priv struct Loft {
   ts : Array[Double]
   rows : Array[Array[@nurbs.Curve]]
   rails : Array[@nurbs.Curve]
+  sweep : Sweep?
+}
+
+///|
+priv struct Sweep {
+  path : @nurbs.Curve
+  x : @solid.Vec
+  twist : Double
+  tolerance : Double
+  guided : Bool
+  plan : @sketch.Spatial?
+}
+
+///|
+fn Loft::read(
+  c : @brep.Construction,
+  plan~ : @sketch.Spatial? = None,
+) -> Loft raise {
+  match c {
+    Through(ts, profiles, rails) =>
+      { ts, rows: @brep.correspond(profiles), rails, sweep: None, }
+    Spine(ts, profiles, path, x, twist, tolerance)
+    | GuidedSpine(ts, profiles, _, path, x, twist, tolerance) => {
+      let rails = match c {
+        GuidedSpine(_, _, guides, _, _, _, _) => guides
+        _ => []
+      }
+      let guided = c is GuidedSpine(_, _, _, _, _, _, _)
+      {
+        ts,
+        rows: @brep.correspond(profiles),
+        rails,
+        sweep: Some({ path, x, twist, tolerance, guided, plan, }),
+      }
+    }
+    _ => fail("Select a loft or sweep")
+  }
 }
 
 ///|
 fn Loft::source(s : Loft) -> @brep.Construction {
-  Through(s.ts, s.rows, s.rails)
+  match s.sweep {
+    None => Through(s.ts, s.rows, s.rails)
+    Some(p) if p.guided =>
+      GuidedSpine(s.ts, s.rows, s.rails, p.path, p.x, p.twist, p.tolerance)
+    Some(p) => Spine(s.ts, s.rows, p.path, p.x, p.twist, p.tolerance)
+  }
+}
+
+///|
+fn Loft::node(s : Loft) -> Json {
+  if s.sweep is Some(p) && p.plan is Some(plan) {
+    [
+      "SpatialSweep",
+      Json(plan),
+      Json(s.ts),
+      Json(s.rows),
+      Json(p.x),
+      Json(p.twist),
+      Json(p.tolerance),
+    ]
+  } else {
+    Json(s.source())
+  }
 }
 
 ///|
@@ -21,6 +80,7 @@ fn new_loft(
   height : Double,
   top : Double,
   shift : Double,
+  sweep : (Double, String, Int32)?,
 ) -> Json raise {
   guard count >= 2 && count <= 8 else { fail("Use 2–8 sections") }
   guard profile == "rectangle" || profile == "ellipse" else {
@@ -30,6 +90,9 @@ fn new_loft(
   let rows = ts.map(t => {
     let scale = 1.0 + t * (top / 100 - 1)
     fn vertex(x : Double, y : Double) {
+      if sweep is Some(_) {
+        return @solid.v(width * scale * x / 2, depth * scale * y / 2, 0)
+      }
       @solid.v(
         width * (1 + scale * x) / 2 + shift * t,
         depth * (1 + scale * y) / 2,
@@ -56,11 +119,81 @@ fn new_loft(
       })
     }
   })
-  let rails = Array::makei(4, j => {
-    @nurbs.spline(ts, rows.map(row => row[j].poles[0].point))
-  })
-  let loft = Loft::{ ts, rows, rails, }
-  ["Feature", "loft", ["Freeform", Json(loft.source())]]
+  let route = if sweep is Some((twist, driver, n)) {
+    guard n >= 3 && n <= 8 else { fail("Use 3–8 path points") }
+    guard driver == "guided" || driver == "sketch" || driver == "interpolate" else {
+      fail("Unknown sweep path")
+    }
+    let mut path = @nurbs.curve(
+      @nurbs.bezier(2),
+      [0.0, 0.5, 1.0].map(t => {
+        let point = @solid.v(
+          width / 2 + (if t == 1 { shift } else { 0 }),
+          depth / 2,
+          height * t,
+        )
+        { point, weight: 1, }
+      }),
+    )
+    // Knot insertion adds editable poles without moving the initial quadratic.
+    if driver != "interpolate" {
+      for k in 1..<(n - 2) {
+        path = path.insert(k.to_double() / (n - 2).to_double())
+      }
+    }
+    let plan = if driver == "guided" {
+      None
+    } else {
+      let ids = Array::makei(n, i => i + 1)
+      let points = ids.mapi((i, id) => {
+        let point = if driver == "interpolate" {
+          path.at(i.to_double() / (n - 1).to_double()).point
+        } else {
+          path.poles[i].point
+        }
+        (id, point)
+      })
+      let free : Array[(Int32, @sketch.Axis)] = [(n, X), (n, Z)]
+      let rules : Array[@sketch.Relation] = [
+        Offset(1, n, X, shift),
+        Offset(1, n, Z, height),
+      ]
+      for i in 1..<(n - 1) {
+        free.push((i + 1, Z))
+        rules.push(Offset(1, i + 1, Z, points[i].1.z))
+      }
+      let rail : @sketch.Rail = if driver == "interpolate" {
+        Interpolate(ids)
+      } else {
+        Rational(ids, 2, path.basis.knots, path.poles.map(q => q.weight))
+      }
+      Some(@sketch.Spatial::{ points, free, rules, rail, })
+    }
+    Some(Sweep::{
+      plan,
+      path,
+      x: @solid.v(1, 0, 0),
+      twist,
+      tolerance: 0.01,
+      guided: plan is None,
+    })
+  } else {
+    None
+  }
+  let rails = if route is Some({ guided: false, .. }) {
+    []
+  } else {
+    Array::makei(4, j => {
+      @nurbs.spline(ts, rows.map(row => row[j].poles[0].point))
+    })
+  }
+  let loft = Loft::{ ts, rows, rails, sweep: route, }
+  let body : Json = if route is Some({ plan: Some(_), .. }) {
+    loft.node()
+  } else {
+    ["Freeform", loft.node()]
+  }
+  ["Feature", if route is Some(_) { "sweep" } else { "loft" }, body]
 }
 
 ///|

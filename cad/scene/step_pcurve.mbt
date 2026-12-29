@@ -238,11 +238,14 @@ fn wall_pcurve(
 }
 
 ///|
-// Conics use angle in STEP. A straight line across a rational patch
-// traces the same arc at a different speed. Keep the exact conic and
-// fit the associated UV in its angular parameter.
-fn arc_pcurve(edge : @brep.Curve, surface : @nurbs.Surface) -> @nurbs.Curve? {
-  let source = edge.sheet_pcurve(surface)
+// A straight UV interval may run along a line or conic with the wrong
+// speed. Preserve the spatial primitive and follow its own parameter.
+fn iso_pcurve(edge : @brep.Curve, surface : @nurbs.Surface) -> @nurbs.Curve? {
+  let source = if edge is Line(_, _) {
+    edge.exchange_pcurve(surface)
+  } else {
+    edge.sheet_pcurve(surface)
+  }
   guard source is Some(line) && line.basis.degree == 1 else { return source }
   let a = line.at(0).point
   let b = line.at(1).point
@@ -252,6 +255,13 @@ fn arc_pcurve(edge : @brep.Curve, surface : @nurbs.Surface) -> @nurbs.Curve? {
     surface.iso(a.x)
   } else {
     surface.transpose().iso(a.y)
+  }
+  if edge is Line(_, _) {
+    let x = if fixed_u { a.y } else { a.x }
+    let y = if fixed_u { b.y } else { b.x }
+    if uniform_line(edge, iso, x, y) {
+      return source
+    }
   }
   fn uv(t : Double, _near : Double) {
     if t == 0 {
@@ -282,7 +292,11 @@ fn timed_pcurve(
 ) -> @nurbs.Curve? {
   let knots = Array::make(4, 0.0)
   let poles : Array[@nurbs.Pole] = []
-  let tolerance = if edge is Arc(_, _, _, _) { 1.0e-9 } else { 9.0e-8 }
+  let tolerance = if edge is (Arc(_, _, _, _) | Line(_, _)) {
+    1.0e-9
+  } else {
+    9.0e-8
+  }
   fn span(
     lo : Double,
     hi : Double,
@@ -330,7 +344,8 @@ fn timed_pcurve(
         for (lo, hi, _) in net.spans(start, end) {
           a = span(lo, hi, a, 12)
         }
-      Arc(_, _, _, _) | Bezier(_, _, _, _) => ignore(span(0, 1, a, 12))
+      Line(_, _) | Arc(_, _, _, _) | Bezier(_, _, _, _) =>
+        ignore(span(0, 1, a, 12))
       _ => return None
     }
     knots.push(1)
@@ -338,4 +353,29 @@ fn timed_pcurve(
   } catch {
     _ => None
   }
+}
+
+///|
+// Compare X(t) with W(t) times the line on each directed knot span.
+// Elevating the numerator once puts the two in the same basis.
+fn uniform_line(
+  edge : @brep.Curve,
+  iso : @nurbs.Curve,
+  a : Double,
+  b : Double,
+) -> Bool {
+  for (lo, hi, row) in iso.spans(a, b) {
+    let p = edge.at(lo)
+    let q = edge.at(hi)
+    let n = row.length()
+    for k in 0..<=n {
+      let left = row[k.min(n - 1)]
+      let right = row[(k - 1).max(0)]
+      let u = (n - k).to_double() * left.weight
+      let v = k.to_double() * right.weight
+      let diff = left.point.sub(p).scale(u).add(right.point.sub(q).scale(v))
+      guard diff.length() <= 1.0e-9 * (u + v) else { return false }
+    }
+  }
+  true
 }

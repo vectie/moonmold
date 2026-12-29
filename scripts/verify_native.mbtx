@@ -75,6 +75,8 @@ async fn main {
       ("habitat-a", 3),
       ("tower-b", 4),
       ("gordon-crown", 1),
+      ("quarter-bend", 1),
+      ("straight-tube", 1),
       ("split-rim", 1),
       ("open-rim", 1),
       ("cutter-pair", 1),
@@ -88,10 +90,10 @@ async fn main {
       name == "cutter-pair" ||
       name == "wall-round" ||
       name == "bore-round"
-    let input = if name == "gordon-crown" || iso {
-      "fixtures/kernel/" + name + ".scene.json"
-    } else {
+    let input = if name == "habitat-a" || name == "tower-b" {
       "fixtures/" + name + ".json"
+    } else {
+      "fixtures/kernel/" + name + ".scene.json"
     }
     run("moonmold", ["build", input, base])
     guard @fs.read_binary(input) == @fs.read_binary(base + "/source.txt") else {
@@ -133,6 +135,15 @@ async fn main {
           (volume - expected).abs() < 1.0e-6 else {
           fail("Crown volume in " + path)
         }
+      }
+      if name == "quarter-bend" {
+        // A 4 x 2 rectangle follows a quarter circle of radius 20.
+        // Its added section at t = 0.375 leaves the centroid arc intact.
+        check_boundary(manifest, path, 80 * @math.PI, 12, faces=6)
+      }
+      if name == "straight-tube" {
+        // An inward 1 mm offset leaves an annulus of area 9π.
+        check_boundary(manifest, path, 24 * 9 * @math.PI, 32, faces=16)
       }
       if cut_crown {
         // With X=x-5, Y=y-4 the overlap is [-2,1/4] x [-3,4].
@@ -947,6 +958,56 @@ async fn main {
     fail("Missing assembly section or dimension limits")
   }
   println("drawing limits passed")
+  let tube = @json.parse(
+    @fs.read_text(dir + "/straight-tube/model.scene.json"),
+  )
+  // Across the axis the hole subtracts area. Along it both strips add.
+  for
+    (label, y, z, offset, expected) in [
+      ("cross", 0.0, 1.0, 12.0, 9.0 * @math.PI),
+      ("axial", 1.0, 0.0, 5.0, 48.0),
+    ] {
+    let out = dir + "/tube-" + label
+    let plan : Json = {
+      "schema": "vectie.moonmold.drawing-plan.v6",
+      "number": "MM-TUBE",
+      "revision": "A",
+      "scene": tube,
+      "details": [],
+      "section_normal": { "x": 0, "y": Json(y), "z": Json(z) },
+      "section_offset_mm": Json(offset),
+      "section_method": "boundary",
+      "tolerances": [],
+      "visibility": "boundary",
+    }
+    @fs.write_text(out + ".json", plan.stringify())
+    run("moonmold-native-cad", ["drawings", out + ".json", out])
+    guard @json.parse(@fs.read_text(out + "/drawings.json"))
+      is {
+        "construction_release": false,
+        "visibility": { "sampled_views": 0, .. },
+        "parts": [
+          {
+            "section": {
+              "method": "boundary",
+              "loops": [
+                { "signed_area_mm2": Number(a, ..), .. },
+                { "signed_area_mm2": Number(b, ..), .. },
+              ],
+              "area_mm2": Number(area, ..),
+              ..
+            },
+            ..
+          },
+        ],
+        ..
+      } &&
+      (a * b < 0) == (label == "cross") &&
+      (area - expected).abs() < 1.0e-7 else {
+      fail("Unexpected tube section " + label)
+    }
+    println(label + " tube section passed")
+  }
   let sight = dir + "/sight"
   run("moonmold-native-cad", [
     "drawings", "fixtures/kernel/boundary.drawings.json", sight,

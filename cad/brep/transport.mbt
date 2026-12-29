@@ -62,6 +62,10 @@ fn transport(
     }
   }
   ts.sort()
+  if twist == 0 &&
+    rational_transport(profiles, path, initial, ts) is Some(walls) {
+    return walls
+  }
   // Evaluate the rail and frame between fitted stations. Refine only
   // intervals whose lifted control points miss the requested tolerance.
   for _ in 0..<20 {

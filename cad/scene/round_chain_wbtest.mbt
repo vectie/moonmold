@@ -170,7 +170,7 @@ test "STEP round corners follow the same angle on both incident faces" {
         Spline(s) => {
           strips += 1
           for arc in [edge.curve, edge.curve.reverse()] {
-            guard arc_pcurve(arc, s) is Some(path) else {
+            guard iso_pcurve(arc, s) is Some(path) else {
               fail("No angular trim")
             }
             for i in 0..<=512 {

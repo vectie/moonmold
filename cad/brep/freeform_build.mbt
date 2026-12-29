@@ -105,9 +105,40 @@ fn profile_walls(
 }
 
 ///|
-/// Add a section at a normalized parameter of a through loft. Use the
+/// Return the fitted side surfaces in section seam order. U follows
+/// the path and V runs around one edge of the profile. The result
+/// precedes closure and any downstream operations.
+///
+/// ```mbt check
+/// test {
+///   let walls : (@brep.Construction) -> Array[@nurbs.Surface] raise = @brep.Construction::section_walls
+///   ignore(walls)
+/// }
+/// ```
+pub fn Construction::section_walls(
+  input : Construction,
+) -> Array[@nurbs.Surface] raise {
+  match input {
+    Through(ts, profiles, rails) =>
+      profile_walls(ts, correspond(profiles), rails)
+    Spine(ts, profiles, path, x, twist, tolerance)
+    | GuidedSpine(ts, profiles, _, path, x, twist, tolerance) => {
+      let rails = match input {
+        GuidedSpine(_, _, guides, _, _, _, _) => guides
+        _ => []
+      }
+      let locals = profile_walls(ts, correspond(profiles), rails)
+      transport(locals, path, x, twist, tolerance)
+    }
+    _ => fail("Expected a loft or sweep")
+  }
+}
+
+///|
+/// Add a section at a normalized parameter of a loft or sweep. Use the
 /// actual wall isocurves, including the effect of any guide between
-/// stations. Preserve existing contours and their seam correspondence.
+/// stations. On a sweep insert into the local XY net before transport.
+/// Preserve existing contours and their seam correspondence.
 ///
 /// ```mbt check
 /// test {
@@ -119,8 +150,11 @@ pub fn Construction::insert_section(
   loft : Construction,
   station : Double,
 ) -> Construction raise {
-  guard loft is Through(ts, profiles, rails) else {
-    fail("Expected a through loft")
+  let (ts, profiles, rails) = match loft {
+    Through(ts, profiles, rails)
+    | GuidedSpine(ts, profiles, rails, _, _, _, _) => (ts, profiles, rails)
+    Spine(ts, profiles, _, _, _, _) => (ts, profiles, [])
+    _ => fail("Expected a loft or sweep")
   }
   guard station > 0 && station < 1 && !ts.contains(station) else {
     fail("Choose a new station strictly between 0 and 1")
@@ -131,7 +165,12 @@ pub fn Construction::insert_section(
   let k = ts.filter(t => t < station).length()
   next.insert(k, station)
   rows.insert(k, walls.map(s => s.iso(station)))
-  Through(next, rows, rails)
+  match loft {
+    Spine(_, _, p, x, a, tol) => Spine(next, rows, p, x, a, tol)
+    GuidedSpine(_, _, _, p, x, a, tol) =>
+      GuidedSpine(next, rows, rails, p, x, a, tol)
+    _ => Through(next, rows, rails)
+  }
 }
 
 ///|
@@ -208,16 +247,8 @@ pub fn construct(id : String, input : Construction) -> Part raise {
     NormalSkin(s, distance, tol) => normal_skin(id, s, distance, tol)
     NetworkPad(us, sections, vs, guides) =>
       spline_pad(id, @nurbs.network(us, sections, vs, guides))
-    Through(ts, profiles, rails) =>
-      close_loft(id, profile_walls(ts, correspond(profiles), rails))
-    Spine(ts, profiles, path, x, twist, tolerance)
-    | GuidedSpine(ts, profiles, _, path, x, twist, tolerance) => {
-      let rails = match input {
-        GuidedSpine(_, _, guides, _, _, _, _) => guides
-        _ => []
-      }
-      let locals = profile_walls(ts, correspond(profiles), rails)
-      close_loft(id, transport(locals, path, x, twist, tolerance), swept=true)
-    }
+    Through(_, _, _) => close_loft(id, input.section_walls())
+    Spine(_, _, _, _, _, _) | GuidedSpine(_, _, _, _, _, _, _) =>
+      close_loft(id, input.section_walls(), swept=true)
   }
 }

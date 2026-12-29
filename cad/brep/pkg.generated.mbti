@@ -168,6 +168,7 @@ pub(all) enum Construction {
 }
 pub fn Construction::follow_rails(Self, Array[(Int32, @nurbs.Curve)]) -> Self raise
 pub fn Construction::insert_section(Self, Double) -> Self raise
+pub fn Construction::section_walls(Self) -> Array[@nurbs.Surface] raise
 
 #derive(Eq, @json.ToJson)
 pub(all) enum Contact {

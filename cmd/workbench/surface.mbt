@@ -1,6 +1,8 @@
 ///|
 priv enum Grid {
   Sections(Loft)
+  Path(@nurbs.Curve)
+  Sketch(@sketch.Spatial, @sketch.Path)
   Net(@nurbs.Surface)
   Crossing(
     Array[Double],
@@ -19,6 +21,7 @@ priv struct Editor {
   body : Skin?
   pad : Bool
   frame : @solid.Frame
+  walls : Array[@nurbs.Surface]
   wrap : (Json) -> Json
 }
 
@@ -129,13 +132,39 @@ fn editors(shape : Json) -> Array[Editor] raise {
           body: skin,
           pad: args[0] == "SplinePad" || args[0] == "Thicken",
           frame,
+          walls: [],
           wrap: wrapped(wrap, args, 1),
         })
-      ["Through", us, contours, rails] => {
-        let loft = Loft::{
-          ts: @json.from_json(us),
-          rows: @brep.correspond(@json.from_json(contours)),
-          rails: @json.from_json(rails),
+      ["Through", ..]
+      | ["Spine", ..]
+      | ["GuidedSpine", ..]
+      | ["SpatialSweep", ..] => {
+        let (input, sketch) : (
+          @brep.Construction,
+          (@sketch.Spatial, @sketch.Path)?,
+        ) = match node {
+          ["SpatialSweep", raw, ts, rows, x, Number(a, ..), Number(tol, ..)] => {
+            let plan : @sketch.Spatial = @json.from_json(raw)
+            let solved = plan.solve()
+            (
+              Spine(
+                @json.from_json(ts),
+                @json.from_json(rows),
+                solved.curve,
+                @json.from_json(x),
+                a,
+                tol,
+              ),
+              Some((plan, solved)),
+            )
+          }
+          _ => (@json.from_json(node), None)
+        }
+        let loft = Loft::read(input, plan=sketch.map(p => p.0))
+        let walls = if loft.sweep is Some(_) {
+          input.section_walls()
+        } else {
+          []
         }
         out.push({
           name,
@@ -143,8 +172,30 @@ fn editors(shape : Json) -> Array[Editor] raise {
           body: None,
           pad: false,
           frame,
+          walls,
           wrap,
         })
+        if sketch is Some((plan, solved)) {
+          out.push({
+            name,
+            grid: Sketch(plan, solved),
+            body: None,
+            pad: false,
+            frame,
+            walls: [],
+            wrap: wrapped(wrap, args, 1),
+          })
+        } else if loft.sweep is Some(route) {
+          out.push({
+            name,
+            grid: Path(route.path),
+            body: None,
+            pad: false,
+            frame,
+            walls: [],
+            wrap: wrapped(wrap, args, if route.guided { 4 } else { 3 }),
+          })
+        }
       }
       ["NetworkPad", u, r, v, g] | ["Network", u, r, v, g] =>
         out.push({
@@ -158,6 +209,7 @@ fn editors(shape : Json) -> Array[Editor] raise {
           body: skin,
           pad: args[0] == "NetworkPad",
           frame,
+          walls: [],
           wrap,
         })
       _ => ()
@@ -170,6 +222,8 @@ fn editors(shape : Json) -> Array[Editor] raise {
 ///|
 fn Grid::size(grid : Grid) -> (Int32, Int32) {
   match grid {
+    Sketch(_, solution) => (solution.points.length(), 1)
+    Path(c) => (c.poles.length(), 1)
     Sections(s) => (s.ts.length(), s.rows[0].length())
     Net(s) => (s.net.length(), s.net[0].length())
     Crossing(us, _, vs, _) => (us.length(), vs.length())
@@ -179,6 +233,8 @@ fn Grid::size(grid : Grid) -> (Int32, Int32) {
 ///|
 fn Grid::point(grid : Grid, i : Int32, j : Int32) -> @solid.Vec {
   match grid {
+    Sketch(_, solution) => solution.points[i].1
+    Path(c) => c.poles[i].point
     Sections(s) => s.rows[i][j].poles[0].point
     Net(s) => s.net[i][j].point
     Crossing(_, rows, vs, _) => rows[i].at(vs[j]).point
@@ -196,6 +252,12 @@ fn Grid::replace(
   along_u : Bool,
 ) -> Grid raise {
   match grid {
+    Sketch(_, _) => fail("Use the path sketch editor")
+    Path(c) => {
+      let poles = c.poles.copy()
+      poles[i] = { point: p, weight, }
+      Path(@nurbs.curve(c.basis, poles))
+    }
     Sections(s) => Sections(s.corner(i, j, p))
     Crossing(us, sections, vs, guides) => {
       let rows = sections.copy()
@@ -234,7 +296,9 @@ fn Grid::replace(
 ///|
 fn Editor::build(e : Editor, grid : Grid) -> Json {
   let node : Json = match grid {
-    Sections(s) => Json(s.source())
+    Path(c) => Json(c)
+    Sketch(plan, _) => Json(plan)
+    Sections(s) => s.node()
     Crossing(us, rows, vs, guides) => {
       let name = if e.pad { "NetworkPad" } else { "Network" }
       [name, Json(us), Json(rows), Json(vs), Json(guides)]

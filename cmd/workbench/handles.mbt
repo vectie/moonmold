@@ -36,15 +36,34 @@ fn Desk::overlay(d : Desk, e : Editor) -> String {
     for curve in rows + guides {
       draw(curve, path)
     }
+  } else if e.grid is Path(_) || e.grid is Sketch(_, _) {
+    let spine = StringBuilder()
+    if e.grid is Path(c) {
+      draw(c, spine)
+    }
+    if e.grid is Sketch(_, solution) {
+      draw(solution.curve, spine)
+    }
+    highlights.write_string(
+      "<path stroke='#f59532' stroke-width='3' stroke-opacity='1' d='" +
+      spine.to_string() +
+      "'/>",
+    )
   } else if e.grid is Sections(s) {
     let section = StringBuilder()
     let guide = StringBuilder()
     for i, row in s.rows {
-      for edge in row {
-        draw(edge, if i == a { section } else { path })
+      for j, edge in row {
+        let c = if e.walls.get(j) is Some(w) { w.iso(s.ts[i]) } else { edge }
+        draw(c, if i == a { section } else { path })
       }
     }
-    for j, c in s.rails {
+    let seams = if e.walls.is_empty() {
+      s.rails
+    } else {
+      e.walls.map(w => w.transpose().iso(0))
+    }
+    for j, c in seams {
       draw(c, if j == b { guide } else { path })
     }
     highlights.write_string(
@@ -52,7 +71,7 @@ fn Desk::overlay(d : Desk, e : Editor) -> String {
       section.to_string() +
       "'/>",
     )
-    if s.rails.get(b) is Some(c) {
+    if !s.rails.is_empty() && seams.get(b) is Some(c) {
       let (_, t) = s.midpoint(a)
       let (x, y) = view.project(e.frame.point(c.at(t).point))
       highlights.write_string(
@@ -70,13 +89,21 @@ fn Desk::overlay(d : Desk, e : Editor) -> String {
       let (u, v) = coords[h]
       path.write_string("M\{u} \{v}L\{x} \{y}")
     }
-    if i > 0 && e.grid is Net(_) {
+    if i > 0 && (e.grid is Net(_) || e.grid is Path(_)) {
       join(k - n)
     }
     if j > 0 && e.grid is Net(_) {
       join(k - 1)
     }
-    let title = if e.grid is Sections(_) {
+    let title = if e.grid is Sketch(_, solution) {
+      "P\{solution.points[i].0}"
+    } else if e.grid is Path(_) {
+      if d.zh {
+        "路径控制点 \{i+1}"
+      } else {
+        "Path pole \{i+1}"
+      }
+    } else if e.grid is Sections(_) {
       if d.zh {
         "截面 \{i+1} · 顶点 \{j+1}"
       } else {

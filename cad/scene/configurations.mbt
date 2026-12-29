@@ -83,12 +83,7 @@ fn Form::configured(
           guard n >= 1 && n <= rules.length() else {
             fail("Unknown path constraint")
           }
-          rules[n - 1] = match rules[n - 1] {
-            Length(a, b, _) => Length(a, b, d)
-            Offset(a, b, dir, _) => Offset(a, b, dir, d)
-            Angle(a, b, c, _) => Angle(a, b, c, d)
-            _ => fail("Select a dimensional path constraint")
-          }
+          rules[n - 1] = rules[n - 1].with_value(d)
           SpatialSweep({ ..plan, rules, }, ts, r, x, angle, tol)
         }
         (Finish(k, r, Shell(_), stock), Thickness(d)) =>

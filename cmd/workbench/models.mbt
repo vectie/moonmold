@@ -13,6 +13,7 @@ priv struct Item {
   surfaces : Array[Editor]
   rims : Array[Rim]
   rounds : Array[Rolling]
+  sleeve : Sleeve?
   mesh : @solid.Mesh
   max_x : Double
   volume : Double
@@ -171,6 +172,7 @@ fn compile_model(source : Json) -> Model raise {
       surfaces: editors(shape),
       rims: rims(body, id),
       rounds: rolling_features(shape, body),
+      sleeve: sleeve_target(shape, body, x => x),
       display: flag is True,
       color: rgb.to_int(),
       mesh: body.mesh(density=48),
@@ -188,7 +190,14 @@ fn Desk::points(d : Desk) -> Array[@solid.Vec] {
   guard d.show && d.surface() is Some(e) else { return [] }
   let (m, n) = e.grid.size()
   guard m * n <= 400 else { return [] }
-  Array::makei(m * n, k => e.frame.point(e.grid.point(k / n, k % n)))
+  Array::makei(m * n, k => {
+    let p = if e.grid is Sections(s) && e.walls.get(k % n) is Some(wall) {
+      wall.at(s.ts[k / n], 0).point
+    } else {
+      e.grid.point(k / n, k % n)
+    }
+    e.frame.point(p)
+  })
 }
 
 ///|
