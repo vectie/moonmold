@@ -1403,7 +1403,7 @@ stated geometry and operation.
 | v32 · [Open both ends](#open-both-ends), change the signed offset, restore the edited solid and [detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle). [Fit and reopen both window patches](#fit-and-reopen-the-two-window-patches). | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). [Edit one wall](#change-one-wall-without-refitting-its-neighbours) or [move a blind floor](#stop-a-passage-at-a-planar-floor). [Edit the radius stations](#edit-the-radius-stations). | The table uses existing named producers. Material islands inside holes and splitting or merging passages remain open. |
-| v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. [Exchange degree-39 and degree-51 window walls as checked copies](#send-a-high-degree-window-to-a-second-kernel). | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
+| v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. [Exchange degree-39 and degree-51 window walls as checked copies](#send-a-high-degree-window-to-a-second-kernel). [Move one occurrence of an independently authored periodic part](#move-one-occurrence-of-a-closed-spline-part). | [External exchange](#remaining-exchange-limits) still needs trimmed periodic walls, general cyclic bases, independently authored freeform blends and more assembly encodings. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
 | v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). [Control form and orientation on an editable face](#geometric-controls-on-freeform-parts). | Resolve mixtures of repeated branches, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Multiple-datum systems, position and runout remain open. |
 
@@ -1686,8 +1686,8 @@ nonmanifold edges or orientation errors. The maximum difference
 between imported volume and independent adaptive integration was
 below 1.8 × 10⁻¹⁰ mm³. The largest sampled gap between an edge and
 its parameter curve on a face was below 1.05 × 10⁻⁹ mm. These were
-MoonMold exports. Independent authorship and periodic assemblies
-remain part of the v35 exchange gate.
+MoonMold exports. The [external assembly check](#move-one-occurrence-of-a-closed-spline-part)
+starts in another kernel.
 
 ### Remaining section limits
 
@@ -6886,6 +6886,109 @@ object counts. They do not require identical product trees.
   vertices. Pair opposing semicircles in radial coordinates and sew
   the two charts along generators. Do not send the disconnected rims
   to a planar hole triangulator.
+
+### Move one occurrence of a closed spline part
+
+Start with a new Open CASCADE 7.9.3 model. No MoonMold exports
+enter the input. Before this change the analytic cylinder reopened
+but the same solid converted by `BRepBuilderAPI_NurbsConvert`
+stopped at the open-tensor requirement. Both passed the external
+solid check. Keep the rational representation throughout.
+
+1. **Read the active interval.** The [AP214 part](../../fixtures/kernel/occt-periodic.step)
+   uses a quadratic rim with seven weighted poles and multiplicities
+   (1, 2, 2, 2, 2, 1). Exclude one exterior knot at each end only
+   when the active endpoints already have full degree multiplicity.
+   Apply the same active interval to the UV coordinates. Check
+   the closed edge endpoints and coincidence of the two seam rows
+   including their relative weights.
+2. **Sew complete charts.** Check the original p-curves on both sides
+   of the seam. Split each rim at half its original parameter range
+   for both uses. Check all six directed boundary pieces against the
+   two half surfaces before inserting their shared isocurve. Retain
+   the source face number and distinguish the two resulting patches.
+   [Regression tests](../../cad/scene/step_rational_wbtest.mbt) include
+   a transposed surface, a damaged seam row, a broken spatial rim
+   and separate errors on each seam p-curve.
+3. **Edit an occurrence.** Import the [two-instance file](../../fixtures/kernel/occt-periodic-pair.step)
+   with `import-step`. Both slots must point at one definition.
+   Preserve `assembly.json`. Change the second slot's translation
+   from (65, 14, −4) to (74, 14, −4) mm, retaining its quarter turn
+   about Z. Run `exchange-assembly`, then import the new STEP. The
+   [native verifier](../../scripts/verify_native.mbtx) checks that
+   the first centroid remains (23, −17.7, 15.6) mm while the second
+   moves from (82.7, 37, 11.6) to (91.7, 37, 11.6) mm. Both volumes
+   must stay at 931π mm³ and the definition must remain shared.
+4. **Check a second transfer.** Construct a cylinder with radius
+   7 mm and height 19 mm at (23, −12, 8) mm along (0, −0.6, 0.8).
+   Repeat with a frustum of end radii 7 and 4 mm and with the
+   cylinder scaled by 1.5 along world X. Check analytically against
+   589π and 1396.5π mm³ respectively. The external reader validated
+   the source, MoonMold export and external rewrite of the analytic
+   cylinder, three spline parts and the shared pair. The largest
+   sampled edge-to-face distance after export was below 5.43 × 10⁻⁸ mm.
+   Native volumes after rewrite agreed with the formulas within
+   10⁻⁸ mm³. External Gauss–Kronrod integration differed from the
+   formulas by up to 1.53 × 10⁻⁶ mm³ for the two-part assembly.
+   Fixed quadrature gave 5860.79 instead of 5849.65 mm³ on that file.
+   The spline wall produces two faces. STEP entity numbers can change
+   on rewrite.
+
+**Change the input schema.** Write the same new frustum, ellipse
+and assembly with the Open CASCADE AP203 and AP242DIS settings.
+Check the file headers for CONFIG_CONTROL_DESIGN and
+AP242_MANAGED_MODEL_BASED_3D_ENGINEERING_MIM_LF. All six native
+property records agreed with the AP214 inputs. The repeated part
+had a different representation number in AP203. Edit its second
+placement by the same 9 mm, export the tree, rewrite externally
+and import again. Both results kept two references to one part,
+the same transforms and the same mass properties as the edited
+AP214 case. This compares three input schemas from one authoring
+kernel. The native output uses the existing writer.
+
+This covers complete singly closed walls with an explicit seam,
+two full rims and compatible parameterizations. It does not recover
+arbitrary trims across that seam or a second periodic direction.
+
+#### Draw the same assembly after the edit
+
+Keep the plane 0.6x + 0.8z = 58.9 mm fixed. It misses the first
+part and crosses the second 9.5 mm from its base before the move,
+4.1 mm afterwards. The first cut used to fail with an open interior
+section. A tiny residual along a subdivision line could leave a gap
+even though the section has a closed-form solution.
+
+1. Check for a complete tensor patch linear in one direction. All
+   poles of each end rail must lie strictly on one side of the plane,
+   with the two rails on opposite sides. Positive weights then give
+   exactly one crossing along every straight generator.
+2. Compute a candidate parameter from the first pair of weighted
+   signed distances. Check every pole of its isocurve against the
+   plane within 10⁻¹⁰ mm. Retain the rational curve and the existing
+   section orientation checks. A partial trim or varying parameter
+   goes through the general section path.
+3. Cut the cylinder through the middle and 0.01 mm to either side.
+   Repeat with transposed parameters and after STEP export and
+   reimport. Require one loop of two rational edges with area 49π mm².
+   In the assembly, require just the second instance in the cut list.
+
+The packaged run generated 22 pages across six drawing sets with
+boundary sections and boundary visibility. Both assembly drawings
+kept quantity two and a section area of 153.938040 mm². The three
+single spline solids were cut perpendicular to their axes at mid-height
+using the plane −0.6y + 0.8z = 23.1 mm. The cylinder, frustum and
+ellipse measured 49π, 30.25π and 73.5π mm² within 10⁻⁸ mm². An
+analytic cylinder supplied the sixth comparison. Each plan embeds
+the scene used to draw it. Regenerate from the changed tree when
+editing an occurrence.
+
+For each of the three rational parts, repeat at heights 0.01,
+1.1875, 2.375, 4.75, 7.125, 9.49, 9.499999, 9.5, 9.500001, 9.51,
+11.875, 14.25, 16.625, 17.8125 and 18.99 mm. Add the height to
+13.6 mm to obtain the plane offset. Compare the frustum against
+π(7 − 3h/19)². All 45 loops kept the two rational edges from
+`step/17/0` and `step/17/1`. The largest absolute area difference
+was below 3.93 × 10⁻¹¹ mm².
 
 ### Remaining exchange limits
 

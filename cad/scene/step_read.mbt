@@ -36,7 +36,19 @@ fn Exchange::wire(
         } else {
           c.reverse()
         }
-        if directed is Arc(o, x, y, t) && t == 2 * @math.PI {
+        if directed is Rational(net, u, v) &&
+          start.id() == end.id() &&
+          ((u == 0 && v == 1) || (u == 1 && v == 0)) {
+          // Both uses split the original basis in its forward direction.
+          let (left, right) = net.split(0.5)
+          if u == 0 {
+            out.push(Rational(left, 0, 1))
+            out.push(Rational(right, 0, 1))
+          } else {
+            out.push(Rational(right, 1, 0))
+            out.push(Rational(left, 1, 0))
+          }
+        } else if directed is Arc(o, x, y, t) && t == 2 * @math.PI {
           // Independently closed circular rims can start at arbitrary
           // angles. Give both uses a common meridian, unless another
           // edge of either wire already fixes the seam vertex.

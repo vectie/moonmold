@@ -78,18 +78,11 @@ fn Exchange::edge_spline(
     ] => (spec, knots, Some(w))
     _ => fail("Unsupported STEP spline curve")
   }
-  guard base is [degree, Group(controls), _, Atom(flag), _] &&
-    (flag == ".F." || (flag == ".T." && space is Planar(_))) &&
-    params is [m, k, _] else {
-    fail("Expected an open STEP spline curve")
+  guard base is [degree, Group(controls), _, flag, _] && params is [m, k, _] else {
+    fail("Invalid STEP spline curve #" + link.id().to_string())
   }
-  let basis = read_basis(
-    degree,
-    m,
-    k,
-    controls.length(),
-    closed_plane_curve=flag == ".T.",
-  )
+  let closed = flag.yes()
+  let basis = read_basis(degree, m, k, controls.length(), closed~)
   let w = match weights {
     None => Array::make(controls.length(), 1.0)
     Some(values) => {
@@ -122,8 +115,8 @@ fn Exchange::edge_spline(
       { point, weight: w[i], }
     }),
   )
-  guard flag != ".T." || c.at(0).point.sub(c.at(1).point).length() <= 1.0e-7 else {
-    fail("Open seam in closed STEP plane p-curve")
+  guard !closed || c.at(0).point.sub(c.at(1).point).length() <= 1.0e-7 else {
+    fail("Open seam in closed STEP spline curve")
   }
   c
 }

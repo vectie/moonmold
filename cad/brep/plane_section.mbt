@@ -163,6 +163,30 @@ fn section_loops(
 }
 
 ///|
+// A plane crossing every ruling at one common parameter gives a
+// complete isocurve. Opposite strict signs on the two entire rails
+// exclude other roots. Verify the candidate on every homogeneous
+// control, including knots away from the proposed station.
+fn transverse_iso(s : @nurbs.Surface, o : Vec, n : Vec) -> Curve? {
+  guard s.net is [a, b] else { return None }
+  fn height(p : @nurbs.Pole) {
+    p.point.sub(o).dot(n)
+  }
+  let sign = if height(a[0]) < 0 { -1.0 } else { 1.0 }
+  guard a.all(p => sign * height(p) > EPS) &&
+    b.all(p => sign * height(p) < -EPS) else {
+    return None
+  }
+  let x = height(a[0]) * a[0].weight
+  let y = height(b[0]) * b[0].weight
+  let t = x / (x - y)
+  guard t > 0 && t < 1 else { return None }
+  let path = s.iso(t)
+  guard path.poles.all(p => height(p).abs() <= 1.0e-10) else { return None }
+  Some(Rational(path, 0, 1))
+}
+
+///|
 // A crossing face can contain an entire shared edge as well as
 // interior curves. The edge has already been settled by both uses.
 fn Pair::plane_profiles(
@@ -200,6 +224,13 @@ fn Pair::plane_profiles(
     })
   }
   guard face.surface is Spline(net) else { return orient(pair.sections()) }
+  if pair.b.patch.surface is Plane(o, _) &&
+    (net.net.length() == 2 || net.net[0].length() == 2) {
+    let rail = if net.net.length() == 2 { net } else { net.transpose() }
+    if transverse_iso(rail, o, n) is Some(c) && complete_tensor(net, face) {
+      return orient([c])
+    }
+  }
   // The plane equation pulls back to the same spline basis. Ordinary
   // saddles have isolated junctions. A stationary line needs signs on
   // both sides because the surface normals alone give no orientation.

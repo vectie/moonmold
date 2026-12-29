@@ -2,6 +2,21 @@
 
 ## Native runtime
 
+- [External periodic STEP](FREEFORM_TO_DELIVERY.md#move-one-occurrence-of-a-closed-spline-part)
+  can use exterior knots on both a surface and its rim. Normalize
+  UV by the active knot range. A seam has two p-curves on the same
+  face. Check each one. Reuse the cap's actual rim edges on the two
+  charts, with the opposite sense. Keep the product tree to edit
+  one occurrence without duplicating the part definition.
+  AP203 used different local numbers from AP214 and AP242 for
+  the same pair. Compare shared child identity within each tree
+  and compare transforms and mass properties across trees.
+  A normal section exactly at half height can lie along a cell
+  divider. Check both complete rail signs and every pole of the
+  candidate isocurve before using it. Keep the same section plane
+  when testing the second placement. Moving the part off the
+  divider hid the original failure.
+
 - [Degree-limited STEP copies](FREEFORM_TO_DELIVERY.md#send-a-high-degree-window-to-a-second-kernel)
   need the original edge to recover UV. Inverting a reduced spatial
   curve can lose the integer relationship between the lift and its

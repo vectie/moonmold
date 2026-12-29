@@ -36,7 +36,7 @@ fn read_basis(
   m : Field,
   k : Field,
   n : Int32,
-  closed_plane_curve~ : Bool = false,
+  closed~ : Bool = false,
 ) -> @nurbs.Basis raise {
   let d = p.real()
   guard d >= 1 &&
@@ -67,10 +67,10 @@ fn read_basis(
     knots.append(Array::make(count.to_int(), t))
   }
   let degree = d.to_int()
-  // Some periodic p-curves keep one exterior knot at either end
+  // Some periodic axes keep one exterior knot at either end
   // of an otherwise clamped interval. With full interior multiplicity
   // at both active ends these two knots never enter a basis value.
-  if closed_plane_curve &&
+  if closed &&
     knots.length() == n + degree + 1 &&
     knots[1] == knots[degree] &&
     knots[n] == knots[n + degree - 1] {
@@ -104,13 +104,16 @@ fn Exchange::tensor(
     ] => (base, knots, Some(w))
     _ => fail("Unsupported STEP spline components")
   }
-  guard base is [p, q, Group(rows), _, Atom(".F."), Atom(".F."), _] &&
+  guard base is [p, q, Group(rows), _, cu, cv, _] &&
     knots is [a, b, x, y, _] &&
     rows is [Group(first), ..] else {
     fail("Expected an open tensor product")
   }
-  let u = read_basis(p, a, x, rows.length())
-  let t = read_basis(q, b, y, first.length())
+  let closed_u = cu.yes()
+  let closed_v = cv.yes()
+  guard !(closed_u && closed_v) else { fail("Doubly closed STEP surface") }
+  let u = read_basis(p, a, x, rows.length(), closed=closed_u)
+  let t = read_basis(q, b, y, first.length(), closed=closed_v)
   let net = rows.mapi((i, row) => {
     guard row is Group(points) && points.length() == first.length() else {
       fail("Ragged control net")
@@ -131,5 +134,10 @@ fn Exchange::tensor(
       weight: ws[j],
     })
   })
-  @nurbs.surface(u, t, net)
+  let s = @nurbs.surface(u, t, net)
+  if (closed_u && @brep.periodic_axis(s) != 1) ||
+    (closed_v && @brep.periodic_axis(s) != 2) {
+    fail("Open seam on closed STEP surface")
+  }
+  s
 }

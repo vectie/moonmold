@@ -617,6 +617,15 @@ Use the editable design to keep existing references.
   spheres, ring tori, compatible linear extrusions and clamped rational
   tensor surfaces. Boundaries include lines, circles, ellipses and
   clamped B-splines with positive weights.
+- A [complete periodic wall](project/FREEFORM_TO_DELIVERY.md#move-one-occurrence-of-a-closed-spline-part)
+  can have two closed rational rims and a repeated seam. The reader
+  supports one closed direction with a clamped active interval,
+  including one inactive knot beyond either end. It checks seam
+  coincidence and both p-curves before sewing two half surfaces.
+  Try `import-step fixtures/kernel/occt-periodic-pair.step pair`.
+  Save `pair/assembly.json` for edits to the two placements. Run
+  `exchange-assembly pair/assembly.json placed` to export both
+  occurrences with a single part definition.
 - On spline faces, [verified parameter curves](project/FREEFORM_TO_DELIVERY.md#recovering-a-curved-trim-on-a-coupled-surface)
   travel alongside their 3D edges. The reader normalizes UV coordinates
   using the file's surface knots. Independent cubic fits have a sampled

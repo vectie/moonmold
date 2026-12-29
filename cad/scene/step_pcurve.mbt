@@ -35,14 +35,36 @@ fn Exchange::chart(
   surface : @nurbs.Surface,
 ) -> StepChart raise {
   let id = link.id()
-  fn range(knots : Array[Field]) -> (Double, Double) raise {
-    let lo = knots[0].real()
-    (lo, knots[knots.length() - 1].real() - lo)
+  // Count out the active interval [k_degree, k_control_count].
+  // Exterior knots do not extend the p-curve's parameter range.
+  fn range(
+    counts : Array[Field],
+    knots : Array[Field],
+    degree : Int32,
+  ) -> (Double, Double) raise {
+    fn end(reverse : Bool) -> Double raise {
+      let mut remaining = degree
+      for i in 0..<counts.length() {
+        let j = if reverse { counts.length() - 1 - i } else { i }
+        remaining -= counts[j].real().to_int()
+        if remaining < 0 {
+          return knots[j].real()
+        }
+      }
+      fail("Empty STEP knot range")
+    }
+    let lo = end(false)
+    (lo, end(true) - lo)
   }
   for (key, args) in db.rows[id] {
     if key == "B_SPLINE_SURFACE_WITH_KNOTS" &&
-      args is [.., Group(us), Group(vs), _] {
-      return { id, surface, u: range(us), v: range(vs), }
+      args is [.., Group(a), Group(b), Group(us), Group(vs), _] {
+      return {
+        id,
+        surface,
+        u: range(a, us, surface.u.degree),
+        v: range(b, vs, surface.v.degree),
+      }
     }
   }
   fail("Missing STEP surface knot ranges")

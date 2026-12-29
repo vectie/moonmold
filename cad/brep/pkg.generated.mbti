@@ -23,6 +23,8 @@ pub fn material(Array[Cell], Array[String]) -> Array[Cell] raise
 
 pub fn passages(String, Construction, Array[(String, Construction)], shared? : Bool, stops? : Array[PassageStop?]) -> Part raise
 
+pub fn periodic_axis(@nurbs.Surface) -> Int32
+
 pub fn prism(String, Array[(String, Curve)], Double) -> Part raise
 
 pub fn profile_area(Array[@nurbs.Curve]) -> Double raise

@@ -97,3 +97,64 @@ test "rational STEP edges keep weighted spans, orientation and measured cylinder
     },
   )
 }
+
+///|
+test "externally authored periodic STEP wall sews with its caps and reopens" {
+  let text = @fs.read_file_to_string("fixtures/kernel/occt-periodic.step")
+  let form = decode_scene(import_step(text).stringify()).objects[0].shape
+  guard form is Imported(faces) && faces[0].surface is Spline(s) else {
+    fail("Missing periodic wall")
+  }
+  let reversed = faces.copy()
+  reversed[0] = {
+    ..faces[0],
+    surface: Spline(s.transpose()),
+    positive: !faces[0].positive,
+  }
+  let reopened = decode_scene(import_step(exported([form])).stringify())
+  for shape in [form, Imported(reversed), reopened.objects[0].shape] {
+    let b = boundary_for(shape)
+    assert_eq(b.faces.length(), 4)
+    assert_eq(b.edges.length(), 6)
+    let p = b.properties()
+    assert_true((p.volume_mm3 - 931 * @math.PI).abs() < 1.0e-7)
+    assert_true((p.area_mm2 - 364 * @math.PI).abs() < 1.0e-7)
+    assert_true(p.centroid_mm.sub(@solid.v(23, -17.7, 15.6)).length() < 1.0e-8)
+    let axis = @solid.v(0, -0.6, 0.8)
+    for offset in [23.1 - 0.01, 23.1, 23.1 + 0.01] {
+      guard b.section(axis, offset) is [ring] else {
+        fail("Missing circular cut")
+      }
+      assert_true((ring.signed_area_mm2 - 49 * @math.PI).abs() < 1.0e-8)
+      assert_true(
+        ring.edges.length() == 2 &&
+        ring.edges.all(e => e.curve is Rational(_, _, _)),
+      )
+    }
+  }
+}
+
+///|
+test "a closed STEP declaration cannot hide a broken seam or wrong UV path" {
+  let text = @fs.read_file_to_string("fixtures/kernel/occt-periodic.step")
+  for
+    (id, values) in [
+      (47, ["30.1", "-12.", "8."]),
+      (32, ["30.1", "-23.4", "23.2"]),
+      (87, ["6.1", "9.5"]),
+      (94, ["0.1", "9.5"]),
+    ] {
+    let db = read_exchange(text)
+    db.rows[id] = [
+      ("CARTESIAN_POINT", [Text(""), Group(values.map(x => Atom(x)))]),
+    ]
+    assert_true(
+      try {
+        ignore(db.components())
+        false
+      } catch {
+        _ => true
+      },
+    )
+  }
+}

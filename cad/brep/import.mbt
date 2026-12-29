@@ -82,6 +82,13 @@ pub fn sew(faces : Array[InputFace]) -> Part raise {
       positive: f.positive,
       loops: f.loops,
     }
+    if f.surface is Spline(net) &&
+      f.loops is [wire] &&
+      wire.length() == 6 &&
+      periodic_axis(net) != 0 {
+      patches.append(split_imported_strip(net, wire, f.positive, tag))
+      continue
+    }
     // A full periodic wall may also arrive with two independent rims
     // and no explicit seam. Pair opposite arc uses by radial direction.
     let mut walls = f.loops
@@ -140,4 +147,59 @@ pub fn sew(faces : Array[InputFace]) -> Part raise {
     fail("Expected one solid per imported body")
   }
   { form: Boundary(body), }
+}
+
+///|
+// A complete singly closed tensor wall has two split rims and a
+// doubled seam. Verify all six incoming uses before adding just the
+// middle isocurve. Keep the imported rim curves shared with the caps.
+fn split_imported_strip(
+  net : @nurbs.Surface,
+  wire : Array[Curve],
+  positive : Bool,
+  tag : String,
+) -> Array[Patch] raise {
+  let swap = periodic_axis(net) == 2
+  let s = if swap { net.transpose() } else { net }
+  let front = positive != swap
+  fn orient(loop_ : Array[Curve]) {
+    if front {
+      loop_
+    } else {
+      loop_.rev().map(c => c.reverse())
+    }
+  }
+  let w = orient(wire)
+  let (a, b) = s.split(0.5)
+  let x = spline_wire(a)
+  let y = spline_wire(b)
+  let expected = [x[0], y[0], y[1], y[2], x[2], x[3]]
+  for k in 0..<6 {
+    let uses = Array::makei(6, i => w[(k + i) % 6])
+    if ![0, 1, 2, 3, 4, 5].all(i => near(expected[i].at(0), uses[i].at(0))) {
+      continue
+    }
+    for i, e in expected {
+      guard equivalent_path(planar_edge(e), planar_edge(uses[i])) else {
+        fail("Unexpected periodic STEP boundary")
+      }
+    }
+    fn patch(
+      surface : @nurbs.Surface,
+      edges : Array[Curve],
+      name : String,
+    ) -> Patch {
+      {
+        sources: [tag + name],
+        surface: Spline(surface),
+        positive: front,
+        loops: [orient(edges)],
+      }
+    }
+    return [
+      patch(a, [uses[0], x[1], uses[4], uses[5]], "/0"),
+      patch(b, [uses[1], uses[2], uses[3], x[1].reverse()], "/1"),
+    ]
+  }
+  fail("Unaligned periodic STEP seams")
 }

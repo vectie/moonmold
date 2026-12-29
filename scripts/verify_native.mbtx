@@ -1328,6 +1328,105 @@ async fn main {
     println(name + " transverse regions passed")
   }
 
+  // One independently authored periodic cylinder occurs twice. Move
+  // only the second instance and require a shared definition on return.
+  let pair = dir + "/periodic-pair"
+  run("moonmold-native-cad", [
+    "import-step", "fixtures/kernel/occt-periodic-pair.step", pair,
+  ])
+  for (path, shift) in [(pair, 0.0), (pair + "-read", 9.0)] {
+    let tree = @json.parse(@fs.read_text(path + "/assembly.json"))
+    guard tree is { "definitions": Array(defs), .. } &&
+      defs.length() == 2 &&
+      defs.filter(d => d is { "slots": [_, _], .. })
+      is [
+        {
+          "slots": [
+            { "child": first, .. },
+            { "child": second, "pose": { "origin": Object(origin), .. }, .. },
+          ],
+          ..
+        },
+      ] &&
+      first == second else {
+      fail("Lost repeated STEP definition")
+    }
+    guard @json.parse(@fs.read_text(path + "/scene-manifest.json"))
+      is { "objects": Array(parts), .. } &&
+      parts.length() == 2 else {
+      fail("Expected two periodic instances")
+    }
+    for i, point in [(23.0, -17.7, 15.6), (82.7 + shift, 37.0, 11.6)] {
+      guard parts[i]
+        is {
+          "volume_mm3": Number(volume, ..),
+          "geometry": {
+            "properties": {
+              "centroid_mm": {
+                "x": Number(x, ..),
+                "y": Number(y, ..),
+                "z": Number(z, ..),
+                ..
+              },
+              ..
+            },
+            ..
+          },
+          ..
+        } &&
+        (volume - 931 * @math.PI).abs() < 1.0e-7 &&
+        (x - point.0).abs() + (y - point.1).abs() + (z - point.2).abs() < 1.0e-7 else {
+        fail("Periodic part changed size or placement")
+      }
+    }
+    // The same physical plane passes through the mid-height of
+    // the second cylinder before the edit and below it afterwards.
+    let plan : Json = {
+      "schema": "vectie.moonmold.drawing-plan.v6",
+      "number": "MM-RIM",
+      "revision": "A",
+      "scene": @json.parse(@fs.read_text(path + "/model.scene.json")),
+      "details": [],
+      "section_normal": { "x": 0.6, "y": 0, "z": 0.8 },
+      "section_offset_mm": 58.9,
+      "section_method": "boundary",
+      "tolerances": [],
+      "visibility": "boundary",
+    }
+    let drawing = path + "-drawing"
+    @fs.write_text(drawing + ".json", plan.stringify())
+    run("moonmold-native-cad", ["drawings", drawing + ".json", drawing])
+    guard @json.parse(@fs.read_text(drawing + "/drawings.json"))
+      is {
+        "parts": [
+          { "object": a, "section": { "intersects": false, .. }, .. },
+          { "object": b, "section": { "area_mm2": Number(area, ..), .. }, .. },
+        ],
+        "assembly_section": { "missed": [miss], "cut": [hit], .. },
+        "sections": { "policy": "boundary", "sampled_parts": 0, .. },
+        ..
+      } &&
+      a == miss && b == hit && (area - 49 * @math.PI).abs() < 1.0e-8 else {
+      fail("Wrong section through a placed periodic part")
+    }
+    if shift == 0 {
+      origin["x"] = 74
+      @fs.write_text(pair + ".json", tree.stringify())
+      run("moonmold-native-cad", [
+        "exchange-assembly",
+        pair + ".json",
+        pair + "-edited",
+      ])
+      run("moonmold-native-cad", [
+        "import-step",
+        pair + "-edited/model.step",
+        pair + "-read",
+      ])
+    }
+  }
+  println("periodic STEP assembly placement edit passed")
+  println("periodic STEP assembly boundary drawing passed")
+
   // Pull a single interior pole of a weighted (26,27) panel. Changing
   // only the sides of the solid cannot satisfy this volume check.
   let file = "fixtures/kernel/degree-ten-plug.scene.json"

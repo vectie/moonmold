@@ -15,7 +15,8 @@ priv struct PeriodicLayout {
 }
 
 ///|
-fn periodic_axis(s : @nurbs.Surface) -> Int32 {
+/// Detect a coincident rational seam in U (1), then V (2), or neither (0).
+pub fn periodic_axis(s : @nurbs.Surface) -> Int32 {
   fn closed(t : @nurbs.Surface) -> Bool {
     let a = t.net[0]
     let b = t.net[t.net.length() - 1]
