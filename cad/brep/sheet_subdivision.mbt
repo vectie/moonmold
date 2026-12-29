@@ -78,6 +78,25 @@ fn subdivide_knots(body : Body, ids : Array[Int32]) -> SheetSubdivision raise {
 }
 
 ///|
+// Different partitions can give different conservative boxes. Only
+// an actual point of the trimmed body outside the opposite enclosure
+// disproves correspondence. A point inside it proves nothing.
+fn trim_outside_body(a : Body, b : Body) -> Bool {
+  let (lo, hi) = b.bounds()
+  fn outside(p : Vec) {
+    // Allow incidence and correspondence error on both bodies.
+    let margin = 4.0 * EPS
+    p.x < lo.x - margin ||
+    p.y < lo.y - margin ||
+    p.z < lo.z - margin ||
+    p.x > hi.x + margin ||
+    p.y > hi.y + margin ||
+    p.z > hi.z + margin
+  }
+  a.vertices.any(outside) || a.edges.any(e => outside(e.curve.at(0.5)))
+}
+
+///|
 // Use the normal grid and curved-partition checks unchanged. Try a
 // knot refinement only on failure and collapse duplicate owners only
 // after every temporary cell has a verified partner.
@@ -90,6 +109,9 @@ fn recover_sheet_grid(
   let direct = Some(sheet_grid(before, after, left, right)) catch { _ => None }
   if direct is Some(pairs) {
     return pairs
+  }
+  guard !trim_outside_body(before, after) && !trim_outside_body(after, before) else {
+    fail("Trim outside the other sheet")
   }
   let a = subdivide_knots(before, left)
   let b = subdivide_knots(after, right)

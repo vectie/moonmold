@@ -10,12 +10,17 @@
   net in local intervals before attempting a global knot alignment.
   High-degree controls can be metres outside a small trim. Use the
   actual part bounds to decide whether to show them on opening.
-  For an unmatched revision the general recovery fallback can
-  spend minutes subdividing internal joins. In the shifted plug
-  comparison, sampling traced that cost to `knot_cells` and
-  `Domain::contains`. Before subdividing, a trim witness outside
-  the opposite body's conservative bounds could rule out the match.
-  Two unequal conservative boxes alone do not prove a difference.
+  On a stale plug the recovery fallback spent minutes in
+  `knot_cells` and `Domain::contains`. Before subdividing internal
+  joins, check vertices and edge midpoints in both directions.
+  A trim point beyond the other body's bounds and tolerance rules
+  out the match. Unequal conservative boxes alone prove nothing.
+  A change to an interior pole can leave every boundary intact,
+  so continue the full comparison when the check is inconclusive.
+  For the original quadratic plug, merging near-coincident events
+  by taking the first station lost an exact UV knot. Prefer the
+  knot over a nearby computed crossing. Test both regions and
+  the radial edit. Only the unshifted inner region failed here.
 
 - [Stationary corners](FREEFORM_TO_DELIVERY.md#close-a-turn-at-a-knot-corner)
   can surface as an open interior section in the fallback. Check

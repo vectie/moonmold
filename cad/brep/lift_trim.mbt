@@ -89,9 +89,23 @@ fn trim_rows(
   let y = v(0, 1, 0)
   let us = s.u.breaks()
   let vs = s.v.breaks()
-  let ts = uv.basis.breaks() +
-    trim_stations(c, x, us, domain_tol~) +
+  // A computed crossing can fall just before an exact UV knot.
+  // Keep the knot when merging nearby events or the next interval
+  // will contain two different polynomial spans.
+  let breaks = uv.basis.breaks()
+  let crossings = trim_stations(c, x, us, domain_tol~) +
     trim_stations(c, y, vs, domain_tol~)
+  crossings.sort()
+  let ts = breaks.copy()
+  let mut i = 0
+  for t in crossings {
+    while i < breaks.length() && breaks[i] < t - 1.0e-12 {
+      i += 1
+    }
+    if i == breaks.length() || breaks[i] > t + 1.0e-12 {
+      ts.push(t)
+    }
+  }
   ts.sort()
   let degree = uv.basis.degree * (s.u.degree + s.v.degree)
   let knots = Array::make(degree + 1, 0.0)

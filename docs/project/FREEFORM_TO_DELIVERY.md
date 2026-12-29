@@ -1328,6 +1328,27 @@ case from 72.28 to 8.86 seconds in individual runs on the same Mac.
 It retained the original mapping. The general partition comparison
 remains available when the number of spans changes.
 
+**A stale file.** Recover the moved scene against the original
+plug's rewritten STEP. The previous run was stopped after 8 min
+53 s without a result. Profiling showed it subdividing internal
+knots. After direct and grid matching fail, test vertices and
+edge midpoints against the other body's bounds in both directions
+with a margin of four geometric tolerances. An outlying trim point
+ruled out this pairing in 19.22 s on the same Mac. No face map was
+written. This check can only reject a match. If it finds no such
+point, recovery still checks the subdivided geometry.
+
+The quadratic [window](../../fixtures/kernel/window.sheet-pair.json)
+also exposed a construction failure before recovery. A computed
+cell crossing landed just before a knot of the trim. Merging the
+two events at the earlier value left a fragment of the preceding
+polynomial in the next span. Keep the exact knot when the two
+events agree within the existing 10⁻¹² parameter tolerance. Rebuild
+both the plug and the surrounding wall before and after the
+0.2 mm radial edit. Their fitted volumes change from 5.212769 and
+13.542275 to 3.105812 and 15.649233 mm³. The test uses the same
+selection keys across the edit in the packaged replay.
+
 Two further checks rotated the ordinary and double-speed plugs
 about X with cosine 0.8 and sine 0.6, then translated them by
 (120, −36, 70) mm. Both retained the four mappings. Each component

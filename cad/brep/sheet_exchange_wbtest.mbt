@@ -92,3 +92,27 @@ test "different degrees require agreement across the whole strip and trim" {
   assert_false(equivalent_path(c, wrong))
   assert_false(same_exchange_strip(@nurbs.ruled(wrong, a.iso(1)), b))
 }
+
+///|
+test "an outlying trim point rules out a stale sheet before subdivision" {
+  let (tube, _) = wrapped_cut(0)
+  let tool = window_tool(0.8, 0.6, -4)
+  fn piece(s : Sheet, index : Int32) -> Body raise {
+    let d = tube.divide(s)
+    let selected = Sheet::Divide(tube, s, true, d.second[index].key)
+    construct("window", SheetSkin(selected, 0.25, 0.001)).body()
+  }
+  // The inner plug has a near-coincident UV knot and cell crossing.
+  for i in [0, 1] {
+    let original = piece(tool, i)
+    let shifted = piece(Shift(tool, v(0.16, 0.12, 0)), i)
+    assert_false(trim_outside_body(original, original))
+    assert_false(
+      trim_outside_body(
+        original,
+        original.transform(@solid.translation(v(0, EPS / 2, 0))),
+      ),
+    )
+    assert_true(trim_outside_body(original, shifted))
+  }
+}
