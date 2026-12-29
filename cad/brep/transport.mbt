@@ -80,6 +80,7 @@ fn transport(
   x : Vec,
   twist : Double,
   tolerance : Double,
+  stops~ : Array[PassageStop?] = [],
 ) -> Array[Array[@nurbs.Surface]] raise {
   path.validate()
   guard tolerance > 0 &&
@@ -97,8 +98,9 @@ fn transport(
   let z = p.tangent.unit()
   let initial = axis(p.point, z.cross(x).cross(z).unit(), z)
   let field = if rings.length() == 1 { [] } else { path_frames(path, initial) }
-  rings.map(profiles => {
-    fit_ring(profiles, path, initial, field, twist, tolerance)
+  rings.mapi((i, profiles) => {
+    let stop = if i == 0 || stops.is_empty() { None } else { stops[i - 1] }
+    fit_ring(profiles, path, initial, field, twist, tolerance, stop)
   })
 }
 
@@ -110,6 +112,7 @@ fn fit_ring(
   field : Array[(Double, Frame)],
   twist : Double,
   tolerance : Double,
+  stop : PassageStop?,
 ) -> Array[@nurbs.Surface] raise {
   fn orient(t : Double, a : Double, old : Frame) -> Frame raise {
     if field.is_empty() {
@@ -141,6 +144,10 @@ fn fit_ring(
         ts.push(t)
       }
     }
+  }
+  // Land the floor in the true moving frame, even between fitted rows.
+  if stop is Some(limit) && !ts.contains(limit.station) {
+    ts.push(limit.station)
   }
   for t in path.basis.breaks() {
     // Chord length normalization can differ from a station ratio by

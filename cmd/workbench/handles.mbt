@@ -51,12 +51,36 @@ fn Desk::overlay(d : Desk, e : Editor) -> String {
     )
   } else if e.grid is Sections(s) {
     let section = StringBuilder()
+    let extensions = StringBuilder()
     let guide = StringBuilder()
     for i, row in s.rows {
       for j, edge in row {
         let c = if e.walls.get(j) is Some(w) { w.iso(s.ts[i]) } else { edge }
-        draw(c, if i == a { section } else { path })
+        draw(
+          c,
+          if i == a {
+            section
+          } else if s.beyond_floor(i) {
+            extensions
+          } else {
+            path
+          },
+        )
       }
+    }
+    if s.stop is Some(limit) {
+      let floor = StringBuilder()
+      for w in e.walls {
+        draw(w.iso(limit.station), floor)
+      }
+      highlights.write_string(
+        "<path stroke-dasharray='2 5' d='" + extensions.to_string() + "'/>",
+      )
+      let ring = floor.to_string()
+      highlights.write_string(
+        "<path stroke='#0c252b' stroke-width='5' stroke-opacity='1' d='\{ring}'/>" +
+        "<path stroke='#ffffff' stroke-width='3' stroke-dasharray='6 3' stroke-opacity='1' d='\{ring}'/>",
+      )
     }
     let seams = if e.walls.is_empty() {
       s.rails
@@ -69,7 +93,7 @@ fn Desk::overlay(d : Desk, e : Editor) -> String {
     highlights.write_string(
       "<g stroke-width='3' stroke-opacity='1'><path stroke='#f59532' d='" +
       section.to_string() +
-      "'/>",
+      (if s.beyond_floor(a) { "' stroke-dasharray='2 5'/>" } else { "'/>" }),
     )
     if !s.rails.is_empty() && seams.get(b) is Some(c) {
       let (_, t) = s.midpoint(a)

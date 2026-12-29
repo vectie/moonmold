@@ -161,6 +161,7 @@ pub fn SizeGrid::revise(
 // has no source depth to copy. A radius law is one override.
 fn Form::size_defaults(form : Form) -> Array[Setting] {
   match form {
+    Blind(stop, source) => [Floor(stop.station)] + source.size_defaults()
     Box(x, y, z) | Rounded(x, y, z, _, _) => [Width(x), Depth(y), Height(z)]
     Cylinder(a, b, z, _) if a == b => [Diameter(a), Height(z)]
     Cylinder(_, _, z, _) | Extrude(_, z) => [Height(z)]

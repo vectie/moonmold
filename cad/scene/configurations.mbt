@@ -8,6 +8,7 @@ priv enum Setting {
   Height(Double)
   Diameter(Double)
   Thickness(Double)
+  Floor(Double)
   Twist(Double)
   PathConstraint(Int32, Double)
   SectionConstraint(Double, Int32, Double)
@@ -69,13 +70,24 @@ fn Form::configured(
     if inspect is Some(f) {
       f(id, original, world)
     }
-    let mut next = original
+    let mut stop = None
+    let mut next = match original {
+      Blind(limit, child) => {
+        stop = Some(limit)
+        child
+      }
+      _ => original
+    }
     for i, c in changes {
       if c.feature != id {
         continue
       }
       guard !used[i] else { fail("Ambiguous producer " + id) }
       used[i] = true
+      if c.setting is Floor(t) && stop is Some(limit) {
+        stop = Some({ ..limit, station: t, })
+        continue
+      }
       if next is Coupled(plans, links, child) {
         match c.setting {
           LinkScale(n, d) | LinkOffset(n, d) | LinkAngle(n, d) => {
@@ -179,7 +191,11 @@ fn Form::configured(
         _ => result
       }
     }
-    next
+    if stop is Some(limit) {
+      Blind(limit, next)
+    } else {
+      next
+    }
   }
   fn visit(f : Form) -> Form raise {
     match f {
@@ -216,6 +232,7 @@ fn setting_key(setting : Setting) -> String {
     Height(_) => "Height"
     Diameter(_) => "Diameter"
     Depth(_) => "Depth"
+    Floor(_) => "Floor"
     Twist(_) => "Twist"
     Thickness(_) => "Thickness"
     LinkScale(i, _) => "Link scale #" + i.to_string()

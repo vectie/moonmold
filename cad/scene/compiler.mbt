@@ -39,7 +39,7 @@ fn Instruction::execute(
   match op {
     Sew(_)
     | Roof(_)
-    | Construct(_, _, _)
+    | Construct(_, _, _, _)
     | TrimRegions(_, _, _)
     | FollowRegions(_, _, _)
     | TrimMaterial(_, _, _)

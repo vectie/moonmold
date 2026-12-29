@@ -391,6 +391,19 @@ fn Desk::profile_page(d : Desk, b : SketchBoard, error : String?) -> String {
 ///|
 fn profile_error(msg : String, zh : Bool) -> String {
   let text = match msg {
+    _ if msg.contains("Choose a floor station") =>
+      (
+        "Enter a floor station strictly between 0 and 1.", "请输入大于 0 且小于 1 的孔底位置。",
+      )
+    _ if msg.contains("Cap clearance") =>
+      (
+        msg + ". Check the gap between walls, floors and end faces.",
+        "请检查孔壁与孔底、端面之间的间距。",
+      )
+    _ if msg.contains("Nonplanar passage floor") =>
+      (
+        "Choose a planar section for the floor or adjust the guides.", "请选择共面截面作为孔底，或调整导轨。",
+      )
     _ if msg.contains("Keep passage") =>
       (
         msg + ". Draw inside the outer profile, clear of other holes.",

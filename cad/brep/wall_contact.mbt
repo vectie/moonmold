@@ -198,6 +198,7 @@ fn WallCell::corner_axes(a : WallCell, axes : Array[Vec]) -> Unit {
 
 ///|
 priv struct EndPlane {
+  attached : Array[(Int32, Int32)]
   first : Bool
   origin : Vec
   inward : Vec
@@ -209,23 +210,31 @@ fn end_plane(
   walls : Array[@nurbs.Surface],
   cap : Patch,
   first : Bool,
+  attached : Array[(Int32, Int32)],
+  floor~ : Bool = false,
 ) -> EndPlane {
   let poles = []
-  for s in walls {
-    let row = s.net[if first { 0 } else { s.net.length() - 1 }]
-    for p in row {
-      poles.push(p.point)
+  for span in attached {
+    for j in span.0..<span.1 {
+      let s = walls[j]
+      let row = s.net[if first { 0 } else { s.net.length() - 1 }]
+      for p in row {
+        poles.push(p.point)
+      }
     }
   }
   let origin = poles[0]
-  { first, origin, inward: cap.outward(origin).scale(-1), poles, }
+  // Solid end faces look out. A floor looks back into the passage.
+  let inward = cap.outward(origin).scale(if floor { 1 } else { -1 })
+  { first, origin, inward, poles, attached, }
 }
 
 ///|
 // Only the attached row may lie on the plane. Remote cells may
 // cross the extended plane if they miss the whole filled end.
 fn EndPlane::clear(cap : EndPlane, a : WallCell) -> Bool {
-  let attached = if cap.first { a.u0 == 0 } else { a.u1 == 1 }
+  let attached = cap.attached.contains(a.ring) &&
+    (if cap.first { a.u0 == 0 } else { a.u1 == 1 })
   let row = if cap.first { 0 } else { a.net.net.length() - 1 }
   let mut inside = true
   let mut outside = true
@@ -246,17 +255,23 @@ fn EndPlane::clear(cap : EndPlane, a : WallCell) -> Bool {
 fn check_walls(
   walls : Array[@nurbs.Surface],
   swept : Bool,
-  start : Patch,
-  finish : Patch,
+  caps : Array[EndPlane],
   rings : Array[(Int32, Int32)],
 ) -> Unit raise {
-  // Sweeps already separate transported spans and their end planes.
-  let caps = if swept {
-    []
-  } else {
-    [end_plane(walls, start, true), end_plane(walls, finish, false)]
+  for cap in caps {
+    for span in cap.attached {
+      for j in span.0..<span.1 {
+        for t in [0.0, 0.25, 0.5, 0.75, 1] {
+          let du = walls[j].at(if cap.first { 0 } else { 1 }, t).du
+          guard du.dot(cap.inward) * (if cap.first { 1 } else { -1 }) > EPS else {
+            fail("Orient each profile counterclockwise along the path")
+          }
+        }
+      }
+    }
   }
-  check_surface_cells(walls, swept, true, caps, rings~)
+  // A single transported contour already proves clearance of its caps.
+  check_surface_cells(walls, swept, true, if swept { [] } else { caps }, rings~)
 }
 
 ///|

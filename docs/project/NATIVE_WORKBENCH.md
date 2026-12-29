@@ -303,6 +303,28 @@ other wall along the entire path. If the draft cannot build, edit
 the highlighted contour or cancel. For a failed size, adjust its
 dimensions or undo before exporting that row.
 
+## Stop a passage inside the part
+
+1. On the 20 × 16 × 12 mm blank above with only a 4 × 6 mm hole,
+   choose **Passage · bore1**. Under **Depth** choose **From start**,
+   enter **Floor station t** = 0.25 and choose **Apply depth**.
+   The hole ends 3 mm into this straight blank. Check 3,768 mm³.
+2. Keep t at 0.25 and select **From end**. The floor stays put.
+   The new opening is 9 mm deep. Check 3,624 mm³. **Through**
+   restores the original 3,552 mm³. **Remove passage** fills the
+   entire hole instead.
+3. Try the [twisted passage](../../fixtures/kernel/blind-passage.scene.json).
+   Select **Blind passage · bore1**. The dashed ring locates the
+   floor. The full section grid remains editable on either side.
+   The position is a path parameter. Equal increments can move
+   the floor by different distances. The first depth change on a
+   shared fit switches to independent contours. Compare the outer
+   wall and undo to recover the shared fit if needed.
+4. Add **Floor station t** for the bore in the size table. Leave
+   material between opposing floors. For an invalid row, move
+   the floor back, choose a planar section or revise the guides.
+   Save the scene to retain the controls. STEP carries the solid.
+
 ## Link two sections
 
 Use the [linked sweep](../../fixtures/kernel/linked-sections.scene.json)

@@ -322,6 +322,7 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
       let loft_edit = link_edit ||
         action == "passage" ||
         action == "fillpassage" ||
+        action == "limit" ||
         action == "profile" ||
         action == "seam" ||
         action == "route" ||
@@ -497,6 +498,21 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
           let tol = if mode == "normal" { value("tolerance") } else { b.tol }
           let obj = item.copy()
           obj["shape"] = b.build(e.grid, mode, thickness, tol)
+          rows[i] = Json::object(obj)
+        }
+        "limit" => {
+          guard d.surface() is Some(e) && rows[i] is Object(item) else {
+            fail("Select a passage")
+          }
+          let side = field("side")
+          let stop : @brep.PassageStop? = match side {
+            "through" => None
+            "start" | "end" =>
+              Some({ from_start: side == "start", station: value("station"), })
+            _ => fail("Choose a passage opening")
+          }
+          let obj = item.copy()
+          obj["shape"] = e.limit_passage(stop)
           rows[i] = Json::object(obj)
         }
         "station" | "unmark" => {

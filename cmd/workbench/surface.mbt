@@ -137,17 +137,23 @@ fn editors(shape : Json) -> Array[Editor] raise {
           guard child is [String(key), form] else {
             fail("Check passage source")
           }
-          let (hole, _) = read_sections(form, x => x, frame, key)
-          (key, hole)
+          let (stop, source) : (@brep.PassageStop?, Json) = match form {
+            ["Blind", limit, child] => (Some(@json.from_json(limit)), child)
+            _ => (None, form)
+          }
+          let (hole, _) = read_sections(source, x => x, frame, key)
+          (key, { ..hole, stop, authored: Some(form), })
         })
         // Keep the accepted world-space fit for display. Editing a sweep
         // uses the corresponding local profile before path transport.
-        let rings = if shell.sweep is Some(_) {
+        let rings = if shell.sweep is Some(_) ||
+          holes.any(h => h.1.stop is Some(_)) {
           shell
           .source()
           .section_rings(
             holes.map(h => h.1.source()),
             shared=base is ["Passages", _, _],
+            stops=holes.map(h => h.1.stop),
           )
         } else {
           []

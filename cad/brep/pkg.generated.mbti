@@ -21,7 +21,7 @@ pub fn loft(String, Array[@solid.Vec], Array[@solid.Vec], blend~ : Bool) -> Part
 
 pub fn material(Array[Cell], Array[String]) -> Array[Cell] raise
 
-pub fn passages(String, Construction, Array[(String, Construction)], shared? : Bool) -> Part raise
+pub fn passages(String, Construction, Array[(String, Construction)], shared? : Bool, stops? : Array[PassageStop?]) -> Part raise
 
 pub fn prism(String, Array[(String, Curve)], Double) -> Part raise
 
@@ -175,7 +175,7 @@ pub fn Construction::check_samples(Self, Array[Double]) -> Unit raise
 pub fn Construction::follow_rails(Self, Array[(Int32, @nurbs.Curve)]) -> Self raise
 pub fn Construction::insert_section(Self, Double) -> Self raise
 pub fn Construction::sample_sections(Self, Array[Double]) -> Self raise
-pub fn Construction::section_rings(Self, Array[Self], shared? : Bool) -> Array[Array[@nurbs.Surface]] raise
+pub fn Construction::section_rings(Self, Array[Self], shared? : Bool, stops? : Array[PassageStop?]) -> Array[Array[@nurbs.Surface]] raise
 pub fn Construction::section_walls(Self) -> Array[@nurbs.Surface] raise
 
 #derive(Eq, @json.ToJson)
@@ -337,6 +337,12 @@ pub fn Part::scope(Self, String) -> Self
 pub fn Part::split(Self, Self) -> (Self, Self) raise
 pub fn Part::transform(Self, @solid.Frame) -> Self raise
 pub fn Part::trim_material(Self, Self, Array[MaterialChoice]) -> Self raise
+
+#derive(Eq, Hash, @json.FromJson, @json.ToJson)
+pub(all) struct PassageStop {
+  from_start : Bool
+  station : Double
+}
 
 #derive(@json.ToJson)
 pub struct Properties {

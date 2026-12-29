@@ -5,7 +5,12 @@
 priv enum Instruction {
   Sew(Array[@brep.InputFace])
   Roof(@nurbs.Surface)
-  Construct(@brep.Construction, Array[(String, @brep.Construction)], Bool)
+  Construct(
+    @brep.Construction,
+    Array[(String, @brep.Construction)],
+    Bool,
+    Array[@brep.PassageStop?],
+  )
   Skins(Array[(@nurbs.Surface, @nurbs.Surface)])
   Thickness(@nurbs.Surface, Double)
   Producer(String, Int32)
@@ -179,7 +184,7 @@ fn Program::lower(
         fail("Select a loft or sweep for reference sections")
       }
       let id = p.lower(child, site, depth + 1)
-      guard p.ops[id] is Construct(input, holes, _) else {
+      guard p.ops[id] is Construct(input, holes, _, _) else {
         fail("Select a loft or sweep")
       }
       input.check_samples(samples)
@@ -189,21 +194,38 @@ fn Program::lower(
       id
     }
     Passages(outer, holes) | IndependentPassages(outer, holes) => {
+      let stops = []
       let inner = holes.map(h => {
         guard valid_id(h.0) else { fail("Invalid passage name") }
-        (h.0, h.1.section_source(site + "/passage/" + h.0))
+        let source = match h.1 {
+          Blind(stop, child) => {
+            stops.push(Some(stop))
+            child
+          }
+          child => {
+            stops.push(None)
+            child
+          }
+        }
+        (h.0, source.section_source(site + "/passage/" + h.0))
       })
       guard !inner.is_empty() else { fail("Supply an inner profile") }
       p.emit(
-        Construct(outer.section_source(site), inner, form is Passages(_, _)),
+        Construct(
+          outer.section_source(site),
+          inner,
+          form is Passages(_, _),
+          stops,
+        ),
         site,
       )
     }
+    Blind(_, _) => fail("Choose an independent passage for a floor")
     Sectioned(_, _)
     | Coupled(_, _, _)
     | Freeform(_)
     | SpatialSweep(_, _, _, _, _, _) =>
-      p.emit(Construct(form.section_source(site), [], false), site)
+      p.emit(Construct(form.section_source(site), [], false, []), site)
     Sheets(pairs) => p.emit(Skins(pairs), site)
     Thicken(s, h) => p.emit(Thickness(s, h), site)
     Finish(key, target, op, child) => {

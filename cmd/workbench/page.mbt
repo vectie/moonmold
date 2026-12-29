@@ -226,8 +226,11 @@ fn Desk::page(d : Desk, error : String?) -> String {
             "端面顶点必须共面。请用「变换截面」调整整个端面的高度。",
           ),
         )
-      _ if msg.contains("Keep passage") || msg.contains("Wall clearance") =>
-        profile_error(msg, d.zh)
+      _ if msg.contains("Choose a floor station") ||
+        msg.contains("Cap clearance") ||
+        msg.contains("Nonplanar passage floor") ||
+        msg.contains("Keep passage") ||
+        msg.contains("Wall clearance") => profile_error(msg, d.zh)
       "Invalid dimension" =>
         l(
           "Enter a positive dimension or scale.", "请输入正数尺寸或缩放比例。",
@@ -585,7 +588,11 @@ fn Desk::page(d : Desk, error : String?) -> String {
         put("<input type=hidden name=branch value='\{k}'>")
         let id = if choice.grid is Sections(loft) && loft.group is Some(_) {
           (if loft.inner() {
-            l("Passage", "贯通孔")
+            if loft.stop is Some(_) {
+              l("Blind passage", "盲孔")
+            } else {
+              l("Passage", "贯通孔")
+            }
           } else {
             l("Outer profile", "外轮廓")
           }) +
@@ -703,9 +710,63 @@ fn Desk::page(d : Desk, error : String?) -> String {
       button("editprofile", l("Edit profile", "编辑轮廓"), "")
       put("</form>")
       if loft.inner() {
+        if loft.beyond_floor(i) {
+          put(
+            "<p class=stations>" +
+            l(
+              "This section lies beyond the floor. It still shapes the wall.", "当前截面位于孔底之外，仍参与孔壁拟合。",
+            ) +
+            "</p>",
+          )
+        }
+        let (side, t) = match loft.stop {
+          None => ("through", 0.5)
+          Some(stop) =>
+            (if stop.from_start { "start" } else { "end" }, stop.station)
+        }
+        let open_start = l("From start", "首端开口")
+        let open_end = l("From end", "末端开口")
+        let through = l("Through", "贯通")
+        let mode = if side == "through" {
+          through
+        } else {
+          (if side == "start" { open_start } else { open_end }) +
+          " · t = " +
+          diagram_number(t)
+        }
         put(
           "<details><summary>" +
-          l("Remove passage", "移除贯通孔") +
+          l("Depth", "孔深") +
+          " · " +
+          mode +
+          "</summary>",
+        )
+        start()
+        put("<label>" + l("Opening", "开口") + "<select name=side>")
+        for
+          (key, title) in [
+            ("through", through),
+            ("start", open_start),
+            ("end", open_end),
+          ] {
+          let state = if key == side { " selected" } else { "" }
+          put("<option value='" + key + "'" + state + ">" + title + "</option>")
+        }
+        put("</select></label>")
+        field("station", l("Floor station t", "孔底位置 t"), t)
+        put(
+          "<p class=stations>" +
+          l(
+            "For a blind passage, set t between start (0) and end (1). The dashed line marks the floor. All profiles still drive the wall.",
+            "盲孔的孔底位置介于首端 (0) 和末端 (1) 之间。虚线标记孔底，全部截面仍参与拟合。",
+          ) +
+          "</p>",
+        )
+        button("limit", l("Apply depth", "应用孔深"), "")
+        put("</form></details>")
+        put(
+          "<details><summary>" +
+          l("Remove passage", "移除孔道") +
           "</summary>",
         )
         start()

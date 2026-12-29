@@ -62,6 +62,7 @@ fn size_values(
         Height(x) => Height(number(x, None))
         Diameter(x) => Diameter(number(x, None))
         Thickness(x) => Thickness(number(x, None))
+        Floor(x) => Floor(number(x, None))
         Twist(x) => Twist(number(x, None))
         LinkScale(k, x) => LinkScale(k, number(x, None))
         LinkOffset(k, x) => LinkOffset(k, number(x, None))

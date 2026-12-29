@@ -61,7 +61,9 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    at 0.375. Saving the scene retains the section and exporting STEP
    preserves every byte. Reshape the bore at this location to add
    a driver to the bore alone. The outer walls keep their original
-   control nets.
+   control nets. To [stop the hole inside the part](docs/project/NATIVE_WORKBENCH.md#stop-a-passage-inside-the-part),
+   open the [blind passage](fixtures/kernel/blind-passage.scene.json),
+   select bore1 and change **Depth**. The opening can face either end.
 
 5. Choose **Intersect sheets → Open example** to move either of two
    open surfaces, select regions on either side and save the pair.

@@ -3,6 +3,7 @@
 // rational edges so selecting a corner never polygonizes a profile.
 priv struct Loft {
   authored : Json?
+  stop : @brep.PassageStop?
   group : WireGroup?
   links : Array[@sketch.Coupling]
   status : (Int32, Array[Int32])
@@ -34,6 +35,7 @@ fn Loft::read(
   match c {
     Through(ts, profiles, rails) =>
       {
+        stop: None,
         authored: None,
         group: None,
         links,
@@ -52,6 +54,7 @@ fn Loft::read(
       }
       let guided = c is GuidedSpine(_, _, _, _, _, _, _)
       {
+        stop: None,
         authored: None,
         group: None,
         links,
@@ -92,12 +95,17 @@ fn Loft::node(s : Loft) -> Json {
   } else {
     ["Freeform", Json(s.source())]
   }
-  if !s.links.is_empty() {
+  let node : Json = if !s.links.is_empty() {
     ["Coupled", Json(s.bindings), Json(s.links), body]
   } else if s.bindings.is_empty() {
     body
   } else {
     ["Sectioned", Json(s.bindings), body]
+  }
+  if s.stop is Some(limit) {
+    ["Blind", Json(limit), node]
+  } else {
+    node
   }
 }
 
@@ -274,6 +282,7 @@ fn LoftSeed::build(
     []
   }
   let loft = Loft::{
+    stop: None,
     authored: None,
     group: None,
     ts,
@@ -425,4 +434,14 @@ fn Loft::split_wall(s : Loft, j : Int32, t : Double) -> Loft raise {
     rails.insert(j + 1, wall.transpose().iso(t))
   }
   { ..s, rows, rails, }
+}
+
+///|
+fn Loft::beyond_floor(s : Loft, i : Int32) -> Bool {
+  guard s.stop is Some(stop) else { return false }
+  if stop.from_start {
+    s.ts[i] > stop.station
+  } else {
+    s.ts[i] < stop.station
+  }
 }

@@ -81,6 +81,7 @@ fn Loft::add_passage(
     links: [],
     bindings,
     status: (0, []),
+    stop: None,
     authored: None,
     group: None,
     sweep: None,
@@ -108,4 +109,29 @@ fn Loft::references(s : Loft, i : Int32) -> Array[Array[@nurbs.Curve]] {
     }
   }
   out
+}
+
+///|
+// Changing a floor must leave even the selected solver seed untouched.
+fn Editor::limit_passage(e : Editor, stop : @brep.PassageStop?) -> Json raise {
+  guard e.stations is Some(set) &&
+    set.driver.group is Some(g) &&
+    g.active > 0 &&
+    set.base is ["Passages" | "IndependentPassages", shell, Array(entries)] &&
+    entries[g.active - 1] is [id, node] else {
+    fail("Select a passage")
+  }
+  let original = if node is ["Blind", _, child] { child } else { node }
+  let revised : Json = match stop {
+    Some(limit) => ["Blind", Json(limit), original]
+    None => original
+  }
+  if node == revised {
+    return (e.wrap)(with_stations(set.base, set.marks))
+  }
+  let holes = entries.copy()
+  holes[g.active - 1] = [id, revised]
+  (e.wrap)(
+    with_stations(["IndependentPassages", shell, Json(holes)], set.marks),
+  )
 }

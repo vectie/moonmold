@@ -330,6 +330,26 @@ can still display it from its owner's source. A guide can carry a
 knot between sections without adding any driving profile. See the
 [editing example](project/NATIVE_WORKBENCH.md#insert-a-reference-section).
 
+## Blind passages in v3
+
+On a named inner contour of `IndependentPassages`, wrap the full
+local profile source in
+`["Blind", {"from_start":true, "station":0.375}, inner]`. See the
+[twisted example](../fixtures/kernel/blind-passage.scene.json).
+A true flag opens the first end and retains the inner walls on
+[0, t]. A false flag opens the last end and keeps [t, 1]. The
+parameter t always runs from the first profile to the last and
+must lie strictly inside (0, 1). It measures neither millimetres
+nor distance along the curve. Remove the wrapper to open both ends.
+
+Place section rules and links inside the wrapper. Stations outside
+the retained interval still shape the fitted wall. A floor must be
+planar and clear of every other wall. The path, outer profile and
+other contours retain their own fits. A blind floor is named
+`feature/passage/key/floor` under the feature's normal scope.
+Use `["Floor", 0.6]` on `sweep:bore1` in a size row to move an
+existing floor. It cannot create a new floor or switch the opening.
+
 ## Through passages in v3
 
 Use `["IndependentPassages", outer, [[key, inner], ...]]` inside a

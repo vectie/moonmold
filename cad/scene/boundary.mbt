@@ -20,9 +20,9 @@ fn Instruction::exact(
   match op {
     Sew(faces) => @brep.sew(faces)
     Roof(s) => @brep.spline_pad("~", s)
-    Construct(spec, [], _) => @brep.construct("~", spec)
-    Construct(outer, holes, shared) =>
-      @brep.passages("~", outer, holes, shared~)
+    Construct(spec, [], _, _) => @brep.construct("~", spec)
+    Construct(outer, holes, shared, stops) =>
+      @brep.passages("~", outer, holes, shared~, stops~)
     Skins(pairs) => @brep.sheet_solid("~", pairs)
     Thickness(s, h) => @brep.thicken("~", s, h)
     Producer(key, k) => get(k).scope(key)

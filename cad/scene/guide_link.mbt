@@ -19,6 +19,7 @@ priv struct GuidedAssembly {
 ///|
 fn Form::through_guides(form : Form) -> Array[@nurbs.Curve]? {
   match form {
+    Blind(_, source) => source.through_guides()
     Freeform(Through(_, _, rails))
     | Sectioned(_, Freeform(Through(_, _, rails)))
     | Coupled(_, _, Freeform(Through(_, _, rails))) => Some(rails)
@@ -35,6 +36,9 @@ fn Form::link_guides(
 ) -> Form raise {
   let used = Map([])
   fn drive(id : String, child : Form, frame : @solid.Frame) -> Form raise {
+    if child is Blind(stop, source) {
+      return Blind(stop, drive(id, source, frame))
+    }
     guard drivers.get(id) is Some(links) else { return child }
     guard !used.contains(id) else { fail("Ambiguous guide producer " + id) }
     used[id] = true

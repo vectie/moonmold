@@ -2,6 +2,17 @@
 
 ## Native runtime
 
+- [Blind floors](FREEFORM_TO_DELIVERY.md#stop-a-passage-at-a-planar-floor)
+  need their own sweep station before fitting. Keep the full
+  profiles for edits and clip only the boundary used for sewing.
+  After the split, each retained wall again runs from 0 to 1.
+  Neither endpoint alone identifies the cap it touches. Match the
+  ring as well, or opposed holes can meet undetected. Exercise the
+  unequal-radius pair, a floor between fitted stations and a size
+  change. At t = 0.375 the twisted bore gave 1551.423820 mm³ by
+  fixed quadrature in Open CASCADE and 1551.438715 mm³ by adaptive
+  integration. Check convergence before recording a reference.
+
 - The native release check writes complete drawings, STEP and mesh
   outputs for both demo fixtures and the regression scenes. A failed
   drawing command can leave partial sheets without drawings.json.

@@ -29,6 +29,8 @@ moon run --target native cmd/workbench
    用 **绘制贯通孔** 给放样或扫掠添加独立孔道。打开[双孔放样](fixtures/kernel/twin-passages.scene.json)，选择 bore1 的截面 2，把边长约束 2 从 6 改成 4 mm。体积应增加 72 mm³，另一个圆弧端孔保持原样。也可在[弯曲扫掠](fixtures/kernel/bent-passage.scene.json)中偏移中间截面的圆孔。
    打开[偏心孔扫掠](fixtures/kernel/offset-passage.scene.json)，在 **插入截面** 中填入 0.375，选择 **沿曲面插入**。保存的场景会保留参考截面，导出的 STEP 与插入前逐字节一致。只修改孔道在此处的轮廓，外壁保持原样，其他参考截面仍可移除。
 
+   打开[盲孔扫掠](fixtures/kernel/blind-passage.scene.json)，选中 bore1，展开 **孔深**。可切换首端开口、末端开口或贯通。虚线表示孔底。位置 t 始终从首截面 0 向末截面 1 计量，沿曲线移动时，请在剖视图中核对实际距离。
+
 5. 展开 **曲面相交**，选择 **打开相交示例**。橙线是两张曲面的公共交线。在两侧分别选择区域，移动曲面或控制点后检查面积。**保存曲面对** 保留两张源曲面和选区。也可单独保存开放曲面，或把选区加厚成实体。
 
 6. 打开[交线分裂示例](fixtures/kernel/split-rim.scene.json)，在 `saddle` 上把中央控制点（U = 3、V = 2）的局部 Z 改为 1.7 mm，保持权重 1。橙色虚线标出原来的圆角路径。点两圈里的数字分别预览，选定一圈后再应用。撤销会一起恢复控制点和原路径。

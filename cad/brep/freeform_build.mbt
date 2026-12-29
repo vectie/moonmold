@@ -129,13 +129,32 @@ pub fn Construction::section_walls(
 }
 
 ///|
+/// Position on the full construction from 0 to 1, regardless of opening.
+#derive(Eq, Hash, ToJson, FromJson)
+pub(all) struct PassageStop {
+  from_start : Bool
+  station : Double
+}
+
+///|
 /// Fit the seams of each contour together. Every contour follows the
 /// same path and orientation, with its own guides and longitudinal knots.
 pub fn Construction::section_rings(
   input : Construction,
   holes : Array[Construction],
   shared~ : Bool = false,
+  stops~ : Array[PassageStop?] = [],
 ) -> Array[Array[@nurbs.Surface]] raise {
+  guard stops.is_empty() || stops.length() == holes.length() else {
+    fail("Match each passage to its termination")
+  }
+  for stop in stops {
+    if stop is Some(x) {
+      guard !shared && x.station > 0 && x.station < 1 else {
+        fail("Choose a floor station between 0 and 1 on an independent passage")
+      }
+    }
+  }
   let (outer_ts, _, _) = input.profile_input()
   let profiles = [input]
   for hole in holes {
@@ -170,7 +189,7 @@ pub fn Construction::section_rings(
           all[start:offset].to_owned()
         })
       } else {
-        transport(rings, path, x, twist, tolerance)
+        transport(rings, path, x, twist, tolerance, stops~)
       }
     _ => rings
   }
@@ -266,7 +285,12 @@ pub fn Construction::sample_sections(
 }
 
 ///|
-fn loft_cap(key : String, wire : Array[Curve], reverse : Bool) -> Patch raise {
+fn loft_cap(
+  key : String,
+  wire : Array[Curve],
+  reverse : Bool,
+  floor~ : Bool = false,
+) -> Patch raise {
   let o = wire[0].at(0)
   let mut n = v(0, 0, 0)
   for c in wire {
@@ -281,7 +305,13 @@ fn loft_cap(key : String, wire : Array[Curve], reverse : Bool) -> Patch raise {
   let z = n.unit()
   for c in wire {
     guard c.extrema(z).all(t => c.at(t).sub(o).dot(z).abs() <= EPS) else {
-      fail("Nonplanar end section")
+      fail(
+        if floor {
+          "Nonplanar passage floor"
+        } else {
+          "Nonplanar end section"
+        },
+      )
     }
   }
   let loop_ = if reverse { wire.rev().map(c => c.reverse()) } else { wire }
@@ -294,6 +324,7 @@ fn close_loft(
   walls : Array[@nurbs.Surface],
   swept~ : Bool = false,
   holes~ : Array[(String, Array[@nurbs.Surface])] = [],
+  stops~ : Array[PassageStop?] = [],
 ) -> Part raise {
   let first = []
   let last = []
@@ -322,6 +353,16 @@ fn close_loft(
   for (key, sides) in holes {
     add(id + "/passage/" + key, sides, true)
   }
+  let caps = []
+  fn opens(i : Int32, at_start : Bool) -> Bool {
+    if i == 0 || stops.is_empty() {
+      return true
+    }
+    match stops[i - 1] {
+      None => true
+      Some(stop) => stop.from_start == at_start
+    }
+  }
   fn cap(
     key : String,
     wires : Array[Array[Curve]],
@@ -329,7 +370,12 @@ fn close_loft(
   ) -> Patch raise {
     let face = loft_cap(key, wires[0], reverse)
     let d = face.domain()
+    let attached = [rings[0]]
     for i in 1..<wires.length() {
+      if !opens(i, reverse) {
+        continue
+      }
+      attached.push(rings[i])
       let wire = wires[i]
       let inner = loft_cap(key, wire, reverse)
       let p = wire[0].at(0)
@@ -347,6 +393,9 @@ fn close_loft(
         )
       }
       for j in 1..<i {
+        if !opens(j, reverse) {
+          continue
+        }
         guard !d.encloses(wires[j], p) && !d.encloses(wire, wires[j][0].at(0)) else {
           fail("Keep passage contours separate")
         }
@@ -359,34 +408,40 @@ fn close_loft(
         },
       )
     }
+    caps.push(end_plane(all, face, reverse, attached))
     face
   }
-  let start = cap(id + "/start", first, true)
-  let end = cap(id + "/end", last, false)
-  for s in all {
-    for t in [0.0, 0.25, 0.5, 0.75, 1] {
-      guard s.at(0, t).du.dot(start.outward(first[0][0].at(0))) < -EPS &&
-        s.at(1, t).du.dot(end.outward(last[0][0].at(0))) > EPS else {
-        fail("Orient each profile counterclockwise along the path")
-      }
+  patches.push(cap(id + "/start", first, true))
+  patches.push(cap(id + "/end", last, false))
+  for i, entry in stops {
+    if entry is Some(stop) {
+      let wire = if stop.from_start { last[i + 1] } else { first[i + 1] }
+      let floor = loft_cap(
+        id + "/passage/" + holes[i].0 + "/floor",
+        wire,
+        stop.from_start,
+        floor=true,
+      )
+      caps.push(
+        end_plane(all, floor, !stop.from_start, [rings[i + 1]], floor=true),
+      )
+      patches.push(floor)
     }
   }
-  // Per-ring span proofs do not cover pairs of walls on different
-  // grids. Check every overlapping cell and both caps across contours.
-  check_walls(all, swept && holes.is_empty(), start, end, rings)
-  patches.append([start, end])
+  check_walls(all, swept && holes.is_empty(), caps, rings)
   let body = stitch(patches)
   ignore(body.properties())
   { form: Boundary(body), }
 }
 
 ///|
-/// Close one material region with named through passages on shared caps.
+/// Close one material region with named through or blind passages.
 pub fn passages(
   id : String,
   outer : Construction,
   holes : Array[(String, Construction)],
   shared~ : Bool = false,
+  stops~ : Array[PassageStop?] = [],
 ) -> Part raise {
   guard !holes.is_empty() else { fail("Supply an inner profile") }
   let names = Map([])
@@ -396,12 +451,30 @@ pub fn passages(
     }
     names[key] = true
   }
-  let rings = outer.section_rings(holes.map(h => h.1), shared~)
+  let rings = outer.section_rings(holes.map(h => h.1), shared~, stops~)
   close_loft(
     id,
     rings[0],
     swept=!(outer is Through(_, _, _)),
-    holes=holes.mapi((i, h) => (h.0, rings[i + 1])),
+    stops~,
+    holes=holes.mapi((i, h) => {
+      let walls = rings[i + 1]
+      if !stops.is_empty() && stops[i] is Some(stop) {
+        (
+          h.0,
+          walls.map(s => {
+            let (a, b) = s.split(stop.station)
+            if stop.from_start {
+              a
+            } else {
+              b
+            }
+          }),
+        )
+      } else {
+        (h.0, walls)
+      }
+    }),
   )
 }
 

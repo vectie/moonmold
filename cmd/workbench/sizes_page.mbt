@@ -410,6 +410,7 @@ fn size_label(
     "Depth" => l("Depth", "深度")
     "Diameter" => l("Diameter", "直径")
     "Thickness" => l("Thickness", "厚度")
+    "Floor" => l("Floor station", "孔底位置") + " t"
     "Twist" => l("Twist", "扭转角") + " °"
     "Suppress" => l("Suppressed", "已抑制")
     "RadiusProfile" if station is Some(v) =>

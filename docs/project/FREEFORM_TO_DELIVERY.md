@@ -368,7 +368,7 @@ stated geometry and operation.
 | v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). | Resolve winding rims without a common single crossing, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Open both ends](#open-both-ends), change the signed offset, restore the edited solid and [detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle). | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
-| v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). [Edit one wall](#change-one-wall-without-refitting-its-neighbours). | The table uses existing named producers. Material islands inside holes, splitting or merging passages and new radius stations remain open. |
+| v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). [Edit one wall](#change-one-wall-without-refitting-its-neighbours) or [move a blind floor](#stop-a-passage-at-a-planar-floor). | The table uses existing named producers. Material islands inside holes, splitting or merging passages and new radius stations remain open. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
 | v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). | Resolve mixtures of repeated branches, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Full geometric tolerancing remains open. |
@@ -975,10 +975,90 @@ the middle bore to (0.5, −0.5) mm and increase its radius to
 the entire STEP file. After a driver change remeasure the fitted
 surfaces. The fit tolerance is specified in millimetres.
 
-Each passage must continue between the two caps. Keep all loops
-disjoint and leave one connected material region. Cross-loop
-dimension equations, islands, branches and blind terminations
-remain outside this operation.
+An unbounded inner source reaches both caps. For a blind passage,
+keep the complete source and apply the following limit.
+
+## Stop a passage at a planar floor
+
+The [workbench exercise](NATIVE_WORKBENCH.md#stop-a-passage-inside-the-part)
+changes which end opens while holding the floor still. Store one
+[parameter and one side](../NATIVE_SCENE.md#blind-passages-in-v3).
+An opening measured by depth from its own end would move the floor
+when reversed. Referencing a generated face index would lose the
+selection when that same operation changes the topology.
+
+### Implementation and acceptance phases
+
+1. **Author the opening.** Put `Blind` around a single inner driver
+   in `IndependentPassages`. Keep its profiles, section constraints,
+   guides, links and reference stations. Include each termination
+   in the compiler instruction. Restoring a through passage on an
+   independent fit must reproduce the input scene.
+2. **Construct the floor.** On a sweep, insert the parameter in
+   that contour's transport grid before fitting. A generic iso-curve
+   through a fitted span can miss the path's actual normal plane.
+   Split the rational walls at the parameter. Sew the retained
+   portion to the selected end and a planar floor facing the void.
+   Keep the opposite end closed over that hole. Preserve the whole
+   wall for future edits. The [sweep test](../../cmd/workbench/blind_wbtest.mbt)
+   checks each floor pole against the spine tangent.
+3. **Check material.** Associate each end and floor with its own
+   wall ranges. Only attached rows can claim contact. Other cells
+   must clear the plane or miss its bounded face. On a cylinder of
+   radius 4 and length 10, remove coaxial holes of radii 2 and 1
+   from opposite ends to depths 5 and 2.5 mm. Expect 137.5π mm³.
+   Deepen the smaller one to 4 mm for 136π mm³. The
+   [opposed bore test](../../cad/scene/blind_wbtest.mbt) rejects
+   depths of 5 and 6 mm, including contact hidden inside a larger
+   floor where the two circular side walls never meet.
+4. **Edit and deliver.** Check the actual opening, floor and
+   construction rows together. Drive the position from a size
+   row. Reject positions at either endpoint without replacing the
+   source. Exercise undo, cold replay, STEP readback and sections
+   on both sides of the floor in the [native package](../../scripts/verify_native.mbtx).
+
+On the [twisted bore](../../fixtures/kernel/blind-passage.scene.json),
+the floor parameter is 0.375. The following cuts are horizontal
+at z = 7.941843 and 15.883686 mm. The fractions in the drawing plan
+refer to the projected extent of the body, independently of the
+path parameter.
+
+| Opening | STEP volume, mm³ | Lower area, mm² (loops) | Upper area, mm² (loops) |
+| --- | ---: | ---: | ---: |
+| Start | 1551.438715 | 52.544799 (2) | 52.167838 (1) |
+| End | 1510.587619 | 56.893043 (1) | 47.079209 (2) |
+
+Open CASCADE 7.9.3 read the workbench STEP at t = 0.05, 0.175,
+0.25, 0.375, 0.5, 0.63, 0.82 and 0.95 from both sides. All 16
+contained one valid solid, nine faces and 36 coedges with p-curves.
+The maximum measured curve gap was below 1.07 × 10⁻⁹ mm.
+Adaptive volume decreased monotonically for the first opening and
+increased for the second. The 34 examples packaged with 0d245ed
+still exported byte-identical STEP.
+
+**Independent two-hole check.** Set both slot widths on the
+[two-hole loft](../../fixtures/kernel/twin-passages.scene.json)
+to 4 mm. For each contour try through and both directions at
+t = 0.2, 0.5, 0.8. If the retained fractions of slot and round
+passage are p and q, the material volume is
+3840 − 12 × (24p + (16 + 2π)q) mm³. Use 1 for a through cut,
+t for a start opening and 1 − t for an end opening. All 49 STEP
+files produced one valid solid with 36 edges, 14 faces plus one
+per floor, and no missing p-curves. Maximum absolute deviation of
+Open CASCADE adaptive volume from the formula was below
+3.2 × 10⁻⁹ mm³. Reimport all 49 lofts and 16 sweeps with
+`moonmold-native-cad import-step`. Each restored the expected
+face and edge counts without boundary edges, nonmanifold edges
+or orientation errors. Compare the loft volumes with the formula
+and the sweep volumes with the independent adaptive integral.
+
+**Limits.** The full profile family must fit. Only planar floors
+are accepted. Tolerance-based transport can change the selected
+bore slightly when its floor moves. Do not assume a constant sum
+of the two volumes across different fits. Conservative separation
+can reject clearances it cannot bound. Keep one connected material
+region. Cross-loop equations, islands and branching or merging
+passages remain open.
 
 ## Solve linked sections together
 

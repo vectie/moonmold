@@ -2,7 +2,7 @@
 
 Class: domain pack
 Maturity: early digital-model alpha
-Last reviewed: 2026-12-28
+Last reviewed: 2026-12-29
 
 ## Outcome
 
@@ -29,6 +29,7 @@ certification, machine control, robot control or fabrication authority.
 | [Native building plans and scenes](NATIVE_SCENE.md) | geometry conversion, scene export and native rendering |
 | [Native CAD](NATIVE_CAD.md) | recipes, analytic solids, assemblies and derived projections |
 | [Freeform modeling](project/FREEFORM_TO_DELIVERY.md) | native kernel cases with documented limits |
+| [Blind loft and sweep passages](project/FREEFORM_TO_DELIVERY.md#stop-a-passage-at-a-planar-floor) | editable opening side and floor station, planar floors with verified clearance |
 | Prior browser journals, AI controls, interactive force studies, reference tools and Node services | retired pending native migration |
 | Fabrication authorization | excluded |
 
