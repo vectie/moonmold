@@ -1459,6 +1459,8 @@ moon run scripts/verify_profiles.mbtx "$run/package/bin" "$run/profiles"
 moon run --target native scripts/verify_high_profiles.mbtx "$run/package/bin" "$run/high"
 moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/branches"
 moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/junctions" --junctions
+moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/triple" --triple
+moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/pinch" --pinch
 moon run scripts/verify_stationary.mbtx "$run/package/bin" "$run/stationary"
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/singular"
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/quadratic" --quadratic
@@ -1524,6 +1526,15 @@ under `division.seams` in `junctions/0.json`. The two retained faces on
 each support stay separate. Case 3 reverses the height, so both repair
 flags must be true and no selected faces should be rebuilt.
 
+For [a three-way crossing and a pinched strip](FREEFORM_TO_DELIVERY.md#separate-multiple-cuts-and-a-pinched-strip),
+open `triple/0/review.pdf` and `pinch/3/review.pdf`. On sheet 3
+the hatched regions meet only at the central vertex. Check the
+three loops in the first section and two in the second. In both
+series, cases 1 and 2 move the vertex while retaining the two
+selected regions. Cases 3 through 5 invert the height and request
+repair. The selected faces are written separately so each can be
+reopened using `sheet-face`.
+
 To [test a second STEP writer](FREEFORM_TO_DELIVERY.md#recover-a-repeated-curve-after-a-second-step-writer),
 open each `branches/N-step/model.step` in the second kernel and
 save it as `N.step.stp` under `$run/exchange` for N from 0 to 7.
@@ -1538,6 +1549,14 @@ Rewrite each `junctions/N-step/model.step` as `N.step.stp` for N from 0 to 5.
 
 ```sh
 moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/recut" --junctions --rewritten "$run/junction-exchange"
+```
+
+Repeat for `triple` and `pinch`, keeping the same numeric names
+in separate `triple-exchange` and `pinch-exchange` directories.
+
+```sh
+moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/triple-recut" --triple --rewritten "$run/triple-exchange"
+moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/pinch-recut" --pinch --rewritten "$run/pinch-exchange"
 ```
 
 The [stationary line check](../../scripts/verify_stationary.mbtx)

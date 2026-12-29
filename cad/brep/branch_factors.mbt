@@ -166,13 +166,18 @@ fn factored_branches(
 ) -> Array[SingularBranch]? raise {
   guard s.v.degree >= 3 else { return None }
   let first = branch_slice(s, 0)
-  guard first.length() >= 2 && first.any(r => r.1 > 1) else { return None }
-  let last = branch_slice(s, 1)
-  let orders = first.map(r => r.1)
-  guard last.length() == orders.length() &&
-    branch_positions(last, orders) is Some(_) else {
+  // A multiple point can be isolated even when each branch is
+  // simple at the boundary. Keep ordinary single curves and
+  // two-branch saddles on their existing paths.
+  let repeated = first.any(r => r.1 > 1)
+  let degree = if projected { base.v.degree - 1 } else { s.v.degree }
+  guard first.length() >= 2 && (repeated || first.length() == degree) else {
     return None
   }
+  let last = branch_slice(s, 1)
+  let orders = first.map(r => r.1)
+  guard last.length() == orders.length() else { return None }
+  let end = branch_positions(last, orders)
   guard orders.fold(init=0, (n, m) => n + m) <= s.v.degree else { return None }
   // Estimate projective speed from the first derivative of the
   // weight function. The first knot interval accounts for inserted
@@ -197,35 +202,111 @@ fn factored_branches(
       // trial chart. A rational fit can require an extra degree
       // to represent u with the same denominator.
       if n <= 2 {
-        fits.push((n, true, 0))
-        if orders == orders.rev() {
-          fits.push((n, true, 1))
+        if end is Some(xs) {
+          fits.push((n, Some(xs), 0))
+          if orders == orders.rev() {
+            fits.push((n, Some(xs.rev()), 0))
+          }
+        }
+        if orders.length() > 2 &&
+          paired_ends(s, first, last, n, r, q) is Some(xs) &&
+          !fits.contains((n, Some(xs), 0)) {
+          fits.push((n, Some(xs), 0))
         }
       }
-      fits.push((n, false, 0))
+      if end is None {
+        continue
+      }
+      fits.push((n, None, 0))
       // Two equal orders leave no multiplicity label to follow. Try
       // a single change of order between adjacent interpolation rows.
       if orders.length() == 2 && orders[0] == orders[1] {
         for k in 1..<=(2 * n) {
-          fits.push((n, false, k))
+          fits.push((n, None, k))
         }
       }
     }
     let cache = Map([])
-    for (n, boundary, swap) in fits {
-      guard propose_factors(s, orders, n, r, q, swap~, boundary~, cache~)
+    for (n, ends, swap) in fits {
+      guard propose_factors(
+          s,
+          orders,
+          n,
+          r,
+          q,
+          swap~,
+          ends~,
+          boundary=ends is Some(_),
+          cache~,
+        )
         is Some(graphs) else {
         continue
       }
       guard verified_factors(s, graphs, q, projected) is Some(initial) else {
         continue
       }
-      if orient_factors(base, graphs, initial, flip, projected) is Some(lines) {
+      if orient_factors(base, graphs, initial, flip, projected) is Some(lines) &&
+        (repeated || lines.length() > graphs.length()) {
         return Some(lines)
       }
     }
   }
   None
+}
+
+///|
+// Find each incident station and whether it changes the order
+// of the two graphs. Both curves must use the same root value.
+fn factor_meetings(
+  g : RootGraph,
+  h : RootGraph,
+  projected : Bool,
+) -> Array[(Double, Bool)]? {
+  let left = bernstein_product(g.a, h.b)
+  let right = bernstein_product(g.b, h.a)
+  let gap = left.mapi((k, x) => x - right[k])
+  let scale = bernstein_product(g.a, h.a)
+  if positive_controls(gap.mapi((k, x) => x - 1.0e-12 * scale[k]), 8) {
+    return Some([])
+  }
+  // A quadratic meeting splits the wire but preserves its
+  // material side. Require a common derivative root within
+  // roundoff and a resolved second derivative. A nearby
+  // extremum alone cannot replace two distinct crossings.
+  let noise = scale.fold(init=scale[0], (a, b) => a.min(b)) * 5.0e-14
+  let ts = station_roots(gap, noise~)
+  let n = gap.length() - 1
+  let slope = Array::makei(n, k => gap[k + 1] - gap[k])
+  let contacts = []
+  if !projected {
+    guard !ts.is_empty() else { return None }
+    // Match the unscaled differences and error propagation
+    // used by station_roots, including its choice of bracket.
+    for t in station_roots(slope, noise=2 * noise) {
+      let w = view_value(scale, t)
+      let distance = view_value(gap, t).abs()
+      if distance <= 1.0e-12 * w {
+        guard distance <= noise && ts.contains(t) else { return None }
+        let bend = Array::makei(n - 1, k => {
+          (slope[k + 1] - slope[k]) * (n * (n - 1)).to_double()
+        })
+        guard view_value(bend, t).abs() > 1.0e-9 * w else { return None }
+        contacts.push(t)
+      }
+    }
+  }
+  let result = []
+  for t in ts {
+    let changes = !contacts.contains(t)
+    guard projected ||
+      !changes ||
+      n.to_double() * view_value(slope, t).abs() >
+      1.0e-10 * view_value(scale, t) else {
+      return None
+    }
+    result.push((t, changes))
+  }
+  Some(result)
 }
 
 ///|
@@ -239,7 +320,7 @@ fn orient_factors(
   flip : Bool,
   projected : Bool,
 ) -> Array[SingularBranch]? raise {
-  let stops = Array::makei(graphs.length(), _ => [1.0])
+  let stops = Array::makei(graphs.length(), _ => [])
   for i, g in graphs {
     if g.order % 2 == 0 {
       continue
@@ -249,34 +330,13 @@ fn orient_factors(
       if h.order % 2 == 0 {
         continue
       }
-      let left = bernstein_product(g.a, h.b)
-      let right = bernstein_product(g.b, h.a)
-      let gap = left.mapi((k, x) => x - right[k])
-      let scale = bernstein_product(g.a, h.a)
-      if positive_controls(gap.mapi((k, x) => x - 1.0e-12 * scale[k]), 8) {
-        continue
+      guard factor_meetings(g, h, projected) is Some(meetings) else {
+        return None
       }
-      let ts = station_roots(gap)
-      if !projected {
-        guard !ts.is_empty() else { return None }
-        let n = gap.length() - 1
-        let slope = Array::makei(n, k => (gap[k + 1] - gap[k]) * n.to_double())
-        // Fitting can move a double zero just above or below zero.
-        // Neither a hairline gap nor two spurious crossings can
-        // decide the topology at a stationary contact.
-        for t in station_roots(slope) {
-          guard view_value(gap, t).abs() > 1.0e-12 * view_value(scale, t) else {
-            return None
-          }
-        }
-        for t in ts {
-          guard view_value(slope, t).abs() > 1.0e-10 * view_value(scale, t) else {
-            return None
-          }
-        }
+      for (t, changes) in meetings {
+        stops[i].push((t, j, changes))
+        stops[j].push((t, i, changes))
       }
-      stops[i].append(ts)
-      stops[j].append(ts)
     }
   }
   let lines : Array[SingularBranch] = []
@@ -292,14 +352,12 @@ fn orient_factors(
     }
     let mut side = sign
     let mut start = 0.0
-    stops[i].sort()
-    for end in stops[i] {
-      if end - start <= 1.0e-12 {
-        if !projected {
-          return None
-        }
-        continue
-      }
+    let events = stops[i]
+    events.sort_by((a, b) => a.0.compare(b.0))
+    let mut k = 0
+    while k <= events.length() {
+      let end = if k == events.length() { 1.0 } else { events[k].0 }
+      guard end - start > 1.0e-12 else { return None }
       let c = Curve::Rational(net, start, end)
       lines.push({
         edge: if projected || !crossing || side != flip {
@@ -309,7 +367,29 @@ fn orient_factors(
         },
         crossing,
       })
-      side = !side
+      if k == events.length() {
+        break
+      }
+      // Split only once at a common vertex, but count the sign
+      // change of every incident odd factor. Check each incidence
+      // at the retained parameter before collapsing roundoff.
+      let previous = k
+      while k < events.length() && events[k].0 - end <= 1.0e-12 {
+        if k > previous {
+          let peer = events[k].1
+          for l in previous..<k {
+            guard events[l].1 != peer else { return None }
+          }
+          let h = graphs[peer]
+          let a = view_value(g.b, end) / view_value(g.a, end)
+          let b = view_value(h.b, end) / view_value(h.a, end)
+          guard (a - b).abs() <= 1.0e-12 else { return None }
+        }
+        if events[k].2 {
+          side = !side
+        }
+        k += 1
+      }
       start = end
     }
   }
@@ -414,6 +494,26 @@ fn branch_positions(
 // the end of the span. The common derivative scale cancels.
 fn end_slope(s : @nurbs.Surface, t : Double, m : Int32, last : Bool) -> Double? {
   guard s.u.degree + 1 == s.net.length() && s.v.degree + 1 == s.net[0].length() else {
+    // Recover the local end jet on the one cell containing the
+    // root, then convert its derivative back to the full chart.
+    let us = s.u.breaks()
+    let vs = s.v.breaks()
+    let i = if last { us.length() - 1 } else { 1 }
+    let a = us[i - 1]
+    let b = us[i]
+    for j in 1..<vs.length() {
+      let c = vs[j - 1]
+      let d = vs[j]
+      if t >= c && t <= d {
+        let cell = s.trim(a, b, c, d) catch { _ => return None }
+        guard cell.u.degree + 1 == cell.net.length() &&
+          cell.v.degree + 1 == cell.net[0].length() &&
+          end_slope(cell, (t - c) / (d - c), m, last) is Some(slope) else {
+          return None
+        }
+        return Some(slope * (d - c) / (b - a))
+      }
+    }
     return None
   }
   fn row(i : Int32) {
@@ -436,6 +536,50 @@ fn end_slope(s : @nurbs.Surface, t : Double, m : Int32, last : Bool) -> Double? 
 }
 
 ///|
+// A subset of the roots may exchange places. For a line the left
+// tangent predicts the far endpoint. For a quadratic each tangent
+// predicts the same middle pole. Pair equal orders by sorting those
+// predictions, then test the complete product as for every other fit.
+fn paired_ends(
+  s : @nurbs.Surface,
+  first : Array[(Double, Int32)],
+  last : Array[(Double, Int32)],
+  n : Int32,
+  r : Double,
+  q : Double,
+) -> Array[Double]? {
+  fn ranked(
+    row : Array[(Double, Int32)],
+    right : Bool,
+  ) -> Array[(Int32, Double, Int32)]? {
+    let keys = []
+    for i, (t, m) in row {
+      let w = 1.0 - t + q * t
+      let h = q * t / w
+      let value = if right && n == 1 {
+        h
+      } else {
+        guard end_slope(s, t, m, right) is Some(d) else { return None }
+        let speed = if right { -r } else { 1 / r }
+        h + speed * q * d / (n.to_double() * w * w)
+      }
+      keys.push((m, value, i))
+    }
+    keys.sort()
+    Some(keys)
+  }
+  guard ranked(first, false) is Some(l) && ranked(last, true) is Some(h) else {
+    return None
+  }
+  let xs = Array::make(l.length(), 0.0)
+  for k, (m, _, i) in l {
+    guard h[k].0 == m else { return None }
+    xs[i] = last[h[k].2].0
+  }
+  Some(xs)
+}
+
+///|
 fn propose_factors(
   s : @nurbs.Surface,
   orders : Array[Int32],
@@ -443,12 +587,17 @@ fn propose_factors(
   r : Double,
   q : Double,
   swap~ : Int32 = 0,
+  ends~ : Array[Double]? = None,
   boundary~ : Bool = false,
   cache~ : Map[(Int32, Int32), Array[Double]?] = {},
 ) -> Array[RootGraph]? {
   let stations = []
   for i in 0..<=(2 * n) {
     if boundary && i != 0 && i != 2 * n {
+      continue
+    }
+    if i == 2 * n && ends is Some(xs) {
+      stations.push(xs)
       continue
     }
     let t = i.to_double() / (2 * n).to_double()

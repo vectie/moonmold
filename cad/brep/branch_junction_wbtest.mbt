@@ -152,5 +152,13 @@ test "a double meeting cannot reverse the material side like a transverse inters
   let gap = field.numerator().unwrap()
   let graphs = propose_factors(gap, [3, 1], 2, 1, 1, boundary=true).unwrap()
   assert_true(verified_factors(gap, graphs, 1, false) is Some(_))
-  assert_true(orient_factors(s, graphs, false, false, false) is None)
+  guard orient_factors(s, graphs, false, false, false) is Some([a0, a1, b0, b1]) else {
+    fail("Missing split at double contact")
+  }
+  for line in [a0, a1] {
+    assert_true(line.edge.at(0).x < line.edge.at(1).x)
+  }
+  for line in [b0, b1] {
+    assert_true(line.edge.at(0).x > line.edge.at(1).x)
+  }
 }

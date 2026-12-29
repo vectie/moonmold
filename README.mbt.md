@@ -134,6 +134,10 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
     at x = 5 mm.
     On the [crossed roof](fixtures/kernel/junction.drawings.json)
     both curves cut the plate. Check [which two regions form the section](docs/project/FREEFORM_TO_DELIVERY.md#split-two-crossing-cuts).
+    Compare the [three-way crossing](fixtures/kernel/triple.drawings.json)
+    with the [pinched strip](fixtures/kernel/pinch.drawings.json).
+    [Inspect the regions](docs/project/FREEFORM_TO_DELIVERY.md#separate-multiple-cuts-and-a-pinched-strip)
+    on sheet 3 and select the pieces that share only a vertex.
 
 11. Open the [drilled crown](fixtures/kernel/port.drawings.json).
     The 2 mm bore interrupts the front silhouette on sheet 2.

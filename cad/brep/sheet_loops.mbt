@@ -538,6 +538,55 @@ fn separate_returns(a : Curve, b : Curve) -> Bool raise {
 }
 
 ///|
+// A straight arm can lie on the tangent, or both arms can bend
+// to the same side. If a strictly monotone coordinate agrees
+// throughout, compare the other coordinate at equal parameters.
+// A quadratic departure has two vanishing leading coefficients.
+fn separated_graph_arms(p : @nurbs.Curve, q : @nurbs.Curve) -> Bool {
+  guard p.spans(0, 1) is [(_, _, a)] && q.spans(1, 0) is [(_, _, b)] else {
+    return false
+  }
+  let gap = Profile(a).gap(Profile(b))
+  for swap in [false, true] {
+    fn x(v : Vec) {
+      if swap {
+        v.y
+      } else {
+        v.x
+      }
+    }
+    fn y(v : Vec) {
+      if swap {
+        v.x
+      } else {
+        v.y
+      }
+    }
+    fn directed(row : Array[@nurbs.Pole]) {
+      let dir = x(row[row.length() - 1].point) - x(row[0].point)
+      guard dir.abs() > EPS else { return false }
+      for k in 1..<row.length() {
+        if (x(row[k].point) - x(row[k - 1].point)) * dir < 0 {
+          return false
+        }
+      }
+      true
+    }
+    if !directed(a) || !directed(b) || !gap.all(g => x(g).abs() <= 1.0e-13) {
+      continue
+    }
+    let end = y(gap[gap.length() - 1])
+    if end.abs() > EPS &&
+      y(gap[0]).abs() <= 1.0e-13 &&
+      y(gap[1]).abs() <= 1.0e-13 &&
+      gap[2:].all(g => y(g) * end > 0) {
+      return true
+    }
+  }
+  false
+}
+
+///|
 // A whole Bezier span lying on the tangent is not a departure.
 // Require each span to have an interior strictly in its half-plane.
 fn separate_arms(p : @nurbs.Curve, q : @nurbs.Curve) -> Bool {
@@ -576,7 +625,6 @@ fn separate_arms(p : @nurbs.Curve, q : @nurbs.Curve) -> Bool {
   if off_wall(p, q) || off_wall(q, p) {
     return true
   }
-  guard p.basis.degree >= 3 && q.basis.degree >= 3 else { return false }
   let tip = p.at(0)
   let last = q.at(1)
   guard near(tip.point, last.point) &&
@@ -586,6 +634,10 @@ fn separate_arms(p : @nurbs.Curve, q : @nurbs.Curve) -> Bool {
     return false
   }
   let axis = v(-tip.tangent.y, tip.tangent.x, 0).unit()
+  if separated_graph_arms(p, q) {
+    return true
+  }
+  guard p.basis.degree >= 3 && q.basis.degree >= 3 else { return false }
   fn side(c : @nurbs.Curve, start : Double) {
     let mut sign = 0
     for (_, _, row) in c.spans(start, 1 - start) {

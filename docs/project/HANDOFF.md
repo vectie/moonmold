@@ -2,6 +2,17 @@
 
 ## Native runtime
 
+- [Multiple cuts and a pinched strip](FREEFORM_TO_DELIVERY.md#separate-multiple-cuts-and-a-pinched-strip)
+  need different treatment of vertex count and material direction.
+  A curve passing two other curves at the same point has one split
+  and two changes of side. Deduplicating the parameters before
+  counting the changes opens the section. A quadratic contact
+  has one split and no change of side. The wire validator must
+  also separate the arms when one lies along the common tangent.
+  Use a strictly monotone common coordinate and check the full
+  signed gap. Checking only the departing tangent can hide a
+  second intersection farther along the trim.
+
 - [Two crossing cuts](FREEFORM_TO_DELIVERY.md#split-two-crossing-cuts)
   need a common station on both branches. Reversing either entire
   curve leaves half of the section pointing out of the material.

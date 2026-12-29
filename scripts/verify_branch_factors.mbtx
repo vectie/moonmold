@@ -9,23 +9,50 @@ import {
 ----
 
 ///|
+enum Family {
+  Mixed
+  Cross
+  Triple
+  Pinch
+}
+
+///|
 struct Tracks {
   a : Array[Double]
   b : Array[Double]
   upper : Double
   meet : Double?
-  junction : Bool
+  family : Family
 }
 
 ///|
-fn tracks(shift : Double, passing : Bool, junction : Bool) -> Tracks {
+fn tracks(shift : Double, passing : Bool, family : Family) -> Tracks {
+  let t = 0.5 + shift
+  if family is Triple {
+    return {
+      a: [0.4, 0.05, 0],
+      b: [0.4 - 0.5 * t, 0.55, 0],
+      upper: 0.575,
+      meet: Some(t),
+      family,
+    }
+  }
+  if family is Pinch {
+    return {
+      a: [0.38, 0.04, 0],
+      b: [0.38 + t * t, 0.04 - 2 * t, 1],
+      upper: 0.6,
+      meet: Some(t),
+      family,
+    }
+  }
   if passing {
     {
       a: [0.15, 0.55, 0],
       b: [0.65 + shift, -0.45, 0],
       upper: 0.575 - shift,
       meet: Some(0.5 + shift),
-      junction,
+      family,
     }
   } else {
     {
@@ -33,7 +60,7 @@ fn tracks(shift : Double, passing : Bool, junction : Bool) -> Tracks {
       b: [0.72 + shift, -0.42, 0.39],
       upper: 0.36 - shift,
       meet: None,
-      junction: false,
+      family,
     }
   }
 }
@@ -44,17 +71,28 @@ fn height(row : Array[Double], u : Double) -> Double {
 }
 
 ///|
+fn Tracks::factors(paths : Tracks) -> Array[Array[Double]] {
+  let a = paths.a
+  let b = paths.b
+  match paths.family {
+    Mixed => [a, a, b, b, b]
+    Cross => [a, a, a, b, b, b]
+    Triple => [a, a, a, b, a.mapi((i, x) => 2 * x - b[i])]
+    Pinch => [a, a, a, b]
+  }
+}
+
+///|
 // Build the scalar height in powers independently of Bernstein
 // multiplication in the kernel. Each coefficient of u^p v^q
 // contributes C(i,p)/C(n,p) C(j,q)/C(m,q) to control (i,j).
 fn roof(paths : Tracks, gain : Double, ratio : Double) -> (Json, Double) {
   let mut powers = [[1.0]]
-  let m = if paths.junction { 6 } else { 5 }
-  let d = if paths.junction { 1 } else { 2 }
-  let n = d * m
-  for i in 0..<m {
-    let term = if i < m - 3 { paths.a } else { paths.b }
-    let next = Array::makei(d * (i + 1) + 1, _ => Array::make(i + 2, 0.0))
+  let terms = paths.factors()
+  let m = terms.length()
+  for i, term in terms {
+    let d = if paths.family is Mixed || term[2] != 0 { 2 } else { 1 }
+    let next = Array::makei(powers.length() + d, _ => Array::make(i + 2, 0.0))
     for p, row in powers {
       for q, x in row {
         next[p][q + 1] += x
@@ -65,6 +103,7 @@ fn roof(paths : Tracks, gain : Double, ratio : Double) -> (Json, Double) {
     }
     powers = next
   }
+  let n = powers.length() - 1
   fn basis(i : Int32, k : Int32, n : Int32) {
     let mut value = 1.0
     for j in 0..<k {
@@ -161,7 +200,9 @@ fn near(x : Double, y : Double) -> Bool {
 ///|
 // Differentiate the physical height in v. With orders 2 and 3
 // the two folds are a and (3a+2b)/5. With orders 3 and 3 only
-// (a+b)/2 turns. Both branches now split at their meeting.
+// (a+b)/2 turns. For a triple meeting, write w=v-a and d=b-a.
+// The derivative of w³(w²-d²) is w²(5w²-3d²). For the pinched
+// strip the derivative of (v-a)³(v-b) turns only at (a+3b)/4.
 fn check_path(
   edge : Json,
   paths : Tracks,
@@ -177,7 +218,11 @@ fn check_path(
   let (x1, _, _) = point(curve, end)
   let lo = x0.min(x1)
   let hi = x0.max(x1)
-  let split = if paths.junction { !contour } else { contour }
+  let split = match paths.family {
+    Mixed => contour
+    Cross | Pinch => !contour
+    Triple => true
+  }
   let side = if split && paths.meet is Some(t) {
     if near(lo, 0) && near(hi, 10 * t) {
       "-left"
@@ -193,13 +238,20 @@ fn check_path(
     ""
   }
   let (x, y, _) = point(curve, start + 0.25 * (end - start))
-  let kind = if near(y / 8, height(paths.a, x / 10)) {
+  let kind = if paths.family is Triple && contour {
+    if y / 8 < height(paths.a, x / 10) {
+      "lower"
+    } else {
+      "upper"
+    }
+  } else if near(y / 8, height(paths.a, x / 10)) {
     "a"
   } else if near(y / 8, height(paths.b, x / 10)) {
     "b"
   } else {
     "c"
   }
+  let factors = paths.factors()
   for i in 0..<=20 {
     let t = i.to_double() / 20
     let (x, y, z) = point(curve, start + (end - start) * t)
@@ -211,17 +263,20 @@ fn check_path(
       a
     } else if kind == "b" {
       b
-    } else if paths.junction {
-      (a + b) / 2
+    } else if kind == "lower" {
+      a - 0.6.sqrt() * (b - a).abs()
+    } else if kind == "upper" {
+      a + 0.6.sqrt() * (b - a).abs()
     } else {
-      (3 * a + 2 * b) / 5
+      match paths.family {
+        Mixed => (3 * a + 2 * b) / 5
+        Cross => (a + b) / 2
+        Triple => 2 * a - b
+        Pinch => (a + 3 * b) / 4
+      }
     }
-    let factor = if paths.junction { v - a } else { 1.0 }
-    guard near(v, h) &&
-      near(
-        z,
-        3 + gain * factor * (v - a) * (v - a) * (v - b) * (v - b) * (v - b),
-      ) else {
+    let dz = factors.fold(init=gain, (z, f) => z * (v - height(f, u)))
+    guard near(v, h) && near(z, 3 + dz) else {
       fail("Off surface at " + x.to_string())
     }
     for path in uv {
@@ -235,9 +290,25 @@ fn check_path(
 }
 
 ///|
-fn complete_arms(arms : Array[String]) -> Bool {
-  arms.length() == 4 &&
-  ["a-left", "a-right", "b-left", "b-right"].all(k => arms.contains(k))
+fn Tracks::complete_arms(paths : Tracks, arms : Array[String]) -> Bool {
+  let expected = ["a-left", "a-right", "b-left", "b-right"]
+  if paths.family is Triple {
+    expected.append(["c-left", "c-right"])
+  }
+  arms.length() == expected.length() && expected.all(k => arms.contains(k))
+}
+
+///|
+fn Tracks::side_areas(paths : Tracks) -> (Double, Double) {
+  let t = paths.meet.unwrap()
+  fn area(d : Double) -> Double {
+    match paths.family {
+      Pinch => 80 * d * d * d / 3
+      Triple => 20 * d * d
+      Cross | Mixed => 40 * d * d
+    }
+  }
+  (area(t), area(1 - t))
 }
 
 ///|
@@ -272,8 +343,17 @@ async fn check_drawing(
   // A graph of degree d on an (n,m) chart lifts to degree at
   // most (n+m)d. Projective column speed can cost one extra degree
   // in the graph. A STEP rewrite must preserve this bound.
-  let degree = if paths.meet is Some(_) { 1 } else { 2 }
-  let chart = if paths.junction { 12 } else { 15 }
+  let degree = if paths.meet is Some(_) && !(paths.family is Pinch) {
+    1
+  } else {
+    2
+  }
+  let chart = match paths.family {
+    Cross => 12
+    Mixed => 15
+    Triple => 10
+    Pinch => 9
+  }
   let limit = chart * (if ratio == 1 { degree } else { degree + 1 })
   for wire in loops {
     guard wire
@@ -291,11 +371,17 @@ async fn check_drawing(
       }
     }
   }
-  if paths.junction {
-    let t = paths.meet.unwrap()
-    let sides = 40.0 * (t * t + (1 - t) * (1 - t))
+  if paths.family is Triple {
+    guard loops.length() == 3 &&
+      paths.complete_arms(cuts) &&
+      near(area, if gain > 0 { 46 } else { 34 }) else {
+      fail("Incorrect triple section at " + path)
+    }
+  } else if paths.family is Cross || paths.family is Pinch {
+    let (l, r) = paths.side_areas()
+    let sides = l + r
     guard loops.length() == 2 &&
-      complete_arms(cuts) &&
+      paths.complete_arms(cuts) &&
       near(area, if gain > 0 { 80 - sides } else { sides }) else {
       fail("Wrong junction sectors at " + path)
     }
@@ -327,7 +413,13 @@ async fn check_drawing(
         fail("Unexpected partial contour at " + path)
       }
       let kind = check_path(edge, paths, gain, 1, [], contour=true)
-      let visible = if paths.junction {
+      let visible = if paths.family is Triple {
+        if gain > 0 {
+          name == "front" && kind.has_prefix("lower")
+        } else {
+          name == "locator" && kind.has_prefix("upper")
+        }
+      } else if paths.family is Cross || paths.family is Pinch {
         gain < 0
       } else if paths.meet is Some(_) {
         name == "front" && (kind == "a-left" || kind == "c-right")
@@ -341,7 +433,9 @@ async fn check_drawing(
       }
       kinds.push(kind)
     }
-    let expected = if paths.junction {
+    let expected = if paths.family is Triple {
+      ["lower-left", "lower-right", "upper-left", "upper-right"]
+    } else if paths.family is Cross || paths.family is Pinch {
       ["c"]
     } else if paths.meet is Some(_) {
       ["a-left", "a-right", "c-left", "c-right"]
@@ -371,7 +465,8 @@ fn strip_area(paths : Tracks, gain : Double, n : Int32) -> Double {
   }
   let mut sum = 0.0
   let step = 1.0 / n.to_double()
-  let stops = if paths.junction {
+  let factors = paths.factors()
+  let stops = if !(paths.family is Mixed) {
     [0.0, paths.meet.unwrap(), 1]
   } else {
     [0.0, 1]
@@ -382,17 +477,23 @@ fn strip_area(paths : Tracks, gain : Double, n : Int32) -> Double {
       let u = stops[k - 1] + length * i.to_double() * step
       let a = height(paths.a, u)
       let b = height(paths.b, u)
-      let da = paths.a[1] + 2 * paths.a[2] * u
-      let db = paths.b[1] + 2 * paths.b[2] * u
-      let width = if paths.junction { a - b } else { 1.0 - b }
+      let (start, width) = match paths.family {
+        Mixed => (b, 1.0 - b)
+        Cross | Pinch => (b, a - b)
+        Triple => (a, -(a - b).abs())
+      }
       let mut row = 0.0
       for j in 0..<=n {
-        let r = width * j.to_double() * step
-        let p = b + r - a
-        let order = if paths.junction { 3.0 } else { 2.0 }
-        let factor = gain * p * r * r * (if paths.junction { p } else { 1.0 })
-        let dx = -factor * (order * r * da + 3.0 * p * db) / 10
-        let dy = factor * (order * r + 3.0 * p) / 8
+        let v = start + width * j.to_double() * step
+        let mut z = gain
+        let mut dx = 0.0
+        let mut dy = 0.0
+        for f in factors {
+          let h = v - height(f, u)
+          dx = dx * h - z * (f[1] + 2 * f[2] * u) / 10
+          dy = dy * h + z / 8
+          z *= h
+        }
         row += weight(j) * (1.0 + dx * dx + dy * dy).sqrt()
       }
       sum += weight(i) * row * width.abs() * length
@@ -412,7 +513,7 @@ fn check_sectors(
     is {
       "division": {
         "seams": Array(seams),
-        "first": [_, _, _, _],
+        "first": Array(top),
         "second": Array(pieces),
         ..
       },
@@ -428,12 +529,10 @@ fn check_sectors(
     }
     arms.push(check_path(edge, paths, gain, ratio, [f, g]))
   }
-  guard complete_arms(arms) else {
+  guard paths.complete_arms(arms) else {
     fail("Incorrect junction arms " + arms.join(","))
   }
-  let t = paths.meet.unwrap()
-  let left = 40.0 * t * t
-  let right = 40.0 * (1 - t) * (1 - t)
+  let (left, right) = paths.side_areas()
   let areas = []
   for p in pieces {
     guard p is { "area_mm2": Number(a, ..), .. } else {
@@ -441,10 +540,17 @@ fn check_sectors(
     }
     areas.push(a)
   }
-  let expected = [left, right, 34.0 - right, 80.0 * paths.upper - right]
+  let expected = match paths.family {
+    Triple =>
+      [left, left, right, right, 34.0 - left - right, 46.0 - left - right]
+    Pinch => [left, right, 32.0, 48.0 - left - right]
+    Cross | Mixed => [left, right, 34.0 - right, 80.0 * paths.upper - right]
+  }
   areas.sort()
   expected.sort()
-  guard areas.length() == 4 else { fail("Missing sector") }
+  guard areas.length() == expected.length() && top.length() == areas.length() else {
+    fail("Missing sector")
+  }
   for i, a in areas {
     guard near(a, expected[i]) else { fail("Wrong planar sector area") }
   }
@@ -452,17 +558,21 @@ fn check_sectors(
 
 ///|
 async fn main {
-  let (bin, dir, junction, source) = match @env.args() {
-    [_, bin, dir] => (bin, dir, false, None)
-    [_, bin, dir, "--junctions"] => (bin, dir, true, None)
-    [_, bin, dir, "--rewritten", path] => (bin, dir, false, Some(path))
-    [_, bin, dir, "--junctions", "--rewritten", path] =>
-      (bin, dir, true, Some(path))
+  let (args, source) = match @env.args() {
+    [.. rest, "--rewritten", path] => (rest.to_owned(), Some(path))
+    args => (args, None)
+  }
+  let (bin, dir, family) : (String, String, Family) = match args {
+    [_, bin, dir] => (bin, dir, Mixed)
+    [_, bin, dir, "--junctions"] => (bin, dir, Cross)
+    [_, bin, dir, "--triple"] => (bin, dir, Triple)
+    [_, bin, dir, "--pinch"] => (bin, dir, Pinch)
     _ =>
       fail(
-        "Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY [--junctions] [--rewritten DIRECTORY]",
+        "Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY [--junctions|--triple|--pinch] [--rewritten DIRECTORY]",
       )
   }
+  let junction = !(family is Mixed)
   guard !@fs.exists(dir) else { fail("Choose a new output directory") }
   @fs.mkdir(dir)
   async fn run(cmd : String, input : String, output : String) -> Unit {
@@ -479,11 +589,21 @@ async fn main {
     plan is { "scene": { "objects": [Object(part), _], .. }, .. } else {
     fail("Expected a roof drawing")
   }
-  options["number"] = if junction { "MM-JUNCTION" } else { "MM-MIXED" }
+  options["number"] = match family {
+    Mixed => "MM-MIXED"
+    Cross => "MM-JUNCTION"
+    Triple => "MM-TRIPLE"
+    Pinch => "MM-PINCH"
+  }
   options["section_offset_mm"] = 3
   // Replay the same rim selections on both faces. Inverting the
   // height reverses the material side and invalidates the selection.
-  let keep : Json = if junction {
+  let keep : Json = if family is Triple {
+    [
+      { "rim": [["", 3, 2, 1]], "path": [], "holes": 0, "count": 6, "side": 2 },
+      { "rim": [["", 1, 1, 2]], "path": [], "holes": 0, "count": 6, "side": 2 },
+    ]
+  } else if junction {
     [
       { "rim": [["", 3, 1, 1]], "path": [], "holes": 0, "count": 4, "side": 1 },
       { "rim": [["", 1, 1, 1]], "path": [], "holes": 0, "count": 4, "side": 1 },
@@ -521,7 +641,7 @@ async fn main {
     ]
   }
   for i, (shift, gain, ratio, passing) in trials {
-    let paths = tracks(shift, passing, junction)
+    let paths = tracks(shift, passing, family)
     let base = dir + "/" + i.to_string()
     let (s, volume) = roof(paths, gain, ratio)
     let pair : Json = {
@@ -539,8 +659,8 @@ async fn main {
     let division = @json.parse(@fs.read_text(base + ".json"))
     let selected = if junction {
       check_sectors(division, paths, gain, ratio)
-      let t = paths.meet.unwrap()
-      40.0 * (t * t + (1 - t) * (1 - t))
+      let (left, right) = paths.side_areas()
+      left + right
     } else {
       guard division
         is {

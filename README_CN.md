@@ -60,6 +60,7 @@ moon run --target native cmd/workbench
     打开[相切与穿越示例](fixtures/kernel/mixed.drawings.json)，查看高度 3 mm 处的[两条接触线为何只有一条分割板面](docs/project/FREEFORM_TO_DELIVERY.md#separate-mixed-stationary-branches)。
     再打开[两线相遇的示例](fixtures/kernel/meeting.drawings.json)，沿着正视图检查两条轮廓在 x = 5 mm 处[如何切换显隐](docs/project/FREEFORM_TO_DELIVERY.md#follow-a-cut-through-a-tangent-curve)。
     在[双穿越示例](fixtures/kernel/junction.drawings.json)中，两条曲线都切开板面。查看[四个分区如何组成两个闭环](docs/project/FREEFORM_TO_DELIVERY.md#split-two-crossing-cuts)。
+    对照[三线交点](fixtures/kernel/triple.drawings.json)和[相切窄带](fixtures/kernel/pinch.drawings.json)的第 3 页，检查[只共用一个顶点的区域](docs/project/FREEFORM_TO_DELIVERY.md#separate-multiple-cuts-and-a-pinched-strip)能否分别选取。
 15. 打开[双孔曲顶](fixtures/kernel/port.drawings.json)，第 2 页主视图的顶部轮廓在直径 2 毫米的孔处断开。后方的小孔截断了第 1 页的斜向轮廓。可按[核对方法](docs/project/FREEFORM_TO_DELIVERY.md#clip-a-fold-at-an-opening)检查两个孔缘的交点。
 16. 打开[双孔曲顶剖面](fixtures/kernel/section.drawings.json)，在第 2 页把共用平面的偏移从 2.5 改到 3 毫米。小孔向外缘敞开，剖面面积从 58.266 降为 43.644 平方毫米。新图纸默认从实体边界计算剖面，自动模式会列出需要采样的零件。
 
