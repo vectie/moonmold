@@ -92,8 +92,17 @@ fn Curve::rim_hits(c : Curve, s : @nurbs.Surface) -> Array[Double]? raise {
 
 ///|
 fn Curve::view_hits(c : Curve, s : Surface) -> Array[Double] raise {
-  if s is Spline(net) && c.rim_hits(net) is Some(ts) {
-    return ts
+  if s is Spline(net) && c is Line(_, _) {
+    if c.rim_hits(net) is Some(ts) {
+      return ts
+    }
+    // End caps of two abutting panels can be coplanar. The line
+    // touches the other cap at just one corner and extends away.
+    for t in [0.0, 1.0] {
+      if c.leaves_corner(net, t) {
+        return [t]
+      }
+    }
   }
   c.pierce(s)
 }
@@ -429,6 +438,17 @@ fn Domain::spline_blocks(
       let db = g.du.cross(delta).dot(eye) / h
       if delta.cross(eye).length() < 1.0e-10 &&
         da.abs() * g.du.length() + db.abs() * g.dv.length() < 1.0e-9 {
+        // A parent cell can straddle the certified fold and still
+        // converge to its double root. Near tangency the residual
+        // can vanish well before depth converges. Keep searching
+        // outside the fold instead of accepting that self-hit.
+        if excluded is Some((a0, a1, b0, b1)) &&
+          u + a * w >= a0 &&
+          u + a * w <= a1 &&
+          v0 + b * w >= b0 &&
+          v0 + b * w <= b1 {
+          break
+        }
         if delta.dot(eye) < -EPS && accepts(g.point) {
           return true
         }
@@ -440,6 +460,25 @@ fn Domain::spline_blocks(
       a += da
       b += db
       if a < 0 || a > 1 || b < 0 || b > 1 {
+        // Two projected rims can coincide to STEP precision. A
+        // Newton step just outside the original parameter rectangle
+        // still proposes a boundary witness. Check its actual
+        // sightline, depth and retained trim before accepting it.
+        if !source &&
+          (
+            (a < 0 && u == 0) ||
+            (a > 1 && u + w == 1) ||
+            (b < 0 && v0 == 0) ||
+            (b > 1 && v0 + w == 1)
+          ) {
+          let rim = s.at(a.clamp(min=0, max=1), b.clamp(min=0, max=1)).point
+          let gap = rim.sub(p)
+          if gap.dot(eye) > EPS &&
+            gap.cross(eye).length() < 1.0e-12 &&
+            accepts(rim) {
+            return true
+          }
+        }
         break
       }
     }

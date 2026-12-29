@@ -1770,6 +1770,54 @@ also integrates the four crossing regions independently and reads both
 selected sheet recipes back through the packaged CLI. It also checks
 the four edges of the combined rectangle and both detached strips.
 
+### Draw partially shared rims
+
+Generate [eight panel assemblies](FREEFORM_TO_DELIVERY.md#draw-partially-shared-rims)
+and reopen each STEP. The command uses the same package and
+scratch directory as the checks above.
+
+```sh
+moon run --target native scripts/verify_trim_overlap.mbtx "$run/package/bin" "$run/rims"
+"$run/package/bin/moonmold" serve 8080 "$run/rims/staggered.scene.json"
+```
+
+Open `rims/staggered-paper/review.pdf`. Page 2 cuts both skins
+and the screen at y = 4 mm. In plan on page 3 follow the curved
+rim through the screen. Its dashed segment starts at y = 3 mm
+and stops at y = 5 mm. Shortening a panel outside the screen
+should leave these two stops in place. The adjacent
+`staggered-paper/drawings.json` contains the 3D endpoints.
+Compare with `staggered-read-paper`. Repeat for `refined`,
+`nested` and `shifted`. The variants `ends`, `screen`, `section`
+and `meeting` put knots on the crop, screen or cutting plane.
+In `meeting`, check the front silhouette of the right panel too.
+Its lower outline should remain visible through the fold.
+
+For an independent STEP writer, open `model.step` from each of
+the eight `*-step` directories and save the result beside it as
+`model.step.stp`. Keep the original files for measurement.
+Supply the previous run as the third argument.
+
+```sh
+moon run --target native scripts/verify_trim_overlap.mbtx "$run/package/bin" "$run/rewritten" "$run/rims"
+```
+
+The check allows changed identifiers and reversed edge directions.
+It expects the same three components in assembly order, with one
+closed section each. It compares volumes, section areas and the
+projected ends of every interval in all 13 views. To inspect
+the underside, look for x = y(8 − y)/32 − 4, z = −0.1 mm in
+the left panel's plan, locator and the assembly plan. That
+whole rim must remain hidden, including either side of a knot.
+All outputs are for design review.
+
+To repeat an edit, select `left` in the staggered scene. In
+the surface controls choose V and insert the knot 0.5. Save the
+scene and STEP. Choose U and raise the degree. Save both again.
+The left net grows from 2 × 4 to 2 × 5 and then 3 × 5 without
+moving the cut. Undo twice to restore the original, then redo
+twice. Keep the scene to edit the construction again.
+
 ## Restoration order
 
 1. Restore direct geometry selection and visible feature history. Verify

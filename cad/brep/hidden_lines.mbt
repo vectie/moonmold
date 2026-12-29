@@ -187,48 +187,6 @@ fn same_view_surface(a : Surface, b : Surface) -> Bool {
 }
 
 ///|
-// Different fitted trims of a common cut can differ slightly even
-// after aligning their knots. Bound the entire 3D displacement on
-// each pair of rational spans, using the image straightness budget.
-// A reversal or a change in knot spacing preserves the locus.
-fn Curve::shared_path(c : Curve, other : Curve) -> Bool {
-  guard c is Rational(a, x, y) && other is Rational(b, r, s) else {
-    return false
-  }
-  for (u, w) in [(r, s), (s, r)] {
-    if !near(c.at(0), b.at(u).point) || !near(c.at(1), b.at(w).point) {
-      continue
-    }
-    let first = a.spans(x, y)
-    let second = b.spans(u, w)
-    if first.is_empty() || first.length() != second.length() {
-      continue
-    }
-    let mut same = true
-    for i, span in first {
-      if !control_differences(span.2, second[i].2).all(d => {
-          d.length() <= EPS / 16
-        }) {
-        same = false
-        break
-      }
-    }
-    if same {
-      return true
-    }
-  }
-  false
-}
-
-///|
-// A depth swap needs an isolated crossing. A shared trim already
-// lies on this face. Other faces and all occlusion rays still apply.
-fn Curve::follows_trim(c : Curve, face : Patch) -> Bool {
-  face.surface is Spline(_) &&
-  face.loops.any(wire => wire.any(edge => c.shared_path(edge)))
-}
-
-///|
 // A second body may share the entire supporting surface, including
 // a fold under this ray, yet retain only a distant trim. Intersect the
 // forward ray with the retained body's three padded coordinate slabs.
@@ -359,6 +317,7 @@ pub fn visibility(
       }
     }
   }
+  let shared = shared_trims(bodies, bounds)
   // All changes in visibility are projected trim or silhouette
   // crossings, or a change of depth order at a surface intersection.
   for i, a in paths {
@@ -386,12 +345,22 @@ pub fn visibility(
         continue
       }
       let same_body = a.body == b.body
-      // Both paths already receive their own self-intersections.
-      // Two copies of one trim cannot create an isolated crossing.
       if !same_body &&
-        a.edge is Some(_) &&
-        b.edge is Some(_) &&
-        a.curve.shared_path(b.curve) {
+        a.edge is Some(m) &&
+        b.edge is Some(n) &&
+        shared.get((a.body, m, b.body, n)) is Some(xs) &&
+        shared.get((b.body, n, a.body, m)) is Some(ys) {
+        if xs != [(0.0, 1.0)] || ys != [(0.0, 1.0)] {
+          let left = a.trim_images(xs, image)
+          let right = b.trim_images(ys, image)
+          for (covered, u) in left {
+            for (matched, w) in right {
+              if !(covered && matched) {
+                u.split_pair(w, a.cuts, b.cuts)
+              }
+            }
+          }
+        }
         continue
       }
       let left = if same_body { a.spans } else { a.independent }
@@ -412,10 +381,8 @@ pub fn visibility(
       // A depth swap requires a spatial intersection. Disjoint trims
       // can share an entire underlying surface. Keep their projected
       // crossings above and the ray tests below for occlusion.
-      if s.owner != a.body &&
-        bounds[a.body].overlaps(bounds[s.owner]) &&
-        !(a.edge is Some(_) && a.curve.follows_trim(s.domain.patch)) {
-        a.cuts.append(a.curve.view_hits(s.domain.patch.surface))
+      if s.owner != a.body && bounds[a.body].overlaps(bounds[s.owner]) {
+        a.depth_stops(s, bodies[s.owner], shared)
       }
     }
   }

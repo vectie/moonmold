@@ -1407,7 +1407,7 @@ stated geometry and operation.
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). [Edit one wall](#change-one-wall-without-refitting-its-neighbours) or [move a blind floor](#stop-a-passage-at-a-planar-floor). [Edit the radius stations](#edit-the-radius-stations). | The table uses existing named producers. Material islands inside holes and splitting or merging passages remain open. |
 | v35 · [Recover a repeated curve after a second STEP writer](#recover-a-repeated-curve-after-a-second-step-writer). [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. [Exchange degree-39 and degree-51 window walls as checked copies](#send-a-high-degree-window-to-a-second-kernel). [Move one occurrence of an independently authored periodic part](#move-one-occurrence-of-a-closed-spline-part). [Reopen a one-face ring](#close-a-surface-in-both-directions). | [External exchange](#remaining-exchange-limits) still needs trimmed periodic walls, general cyclic bases, independently authored freeform blends and more assembly encodings. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
-| v37 · [Draw two panels that touch and share a cut](#draw-the-shared-cut-in-an-assembly). [Section a wall after contact](#distinguish-an-isolated-touch-from-a-cut). [Section a closed oval](#follow-both-turning-surfaces). [Section a mixed pair](#cut-different-natural-footprints). [Section a bowed pair](#compare-curved-projected-rims). [Section the transformed pair](#cut-a-rational-height-field). [Draw both end regions](#draw-both-end-regions). [Follow a shared arc](#follow-a-shared-arc). [Follow a higher-order contact](#follow-a-higher-order-contact). [Separate multiple cuts and a pinched strip](#separate-multiple-cuts-and-a-pinched-strip). [Split two crossing cuts](#split-two-crossing-cuts). [Follow a cut through a tangent curve](#follow-a-cut-through-a-tangent-curve). [Separate mixed stationary branches](#separate-mixed-stationary-branches). [Intersect high degree profiles](#intersect-high-degree-profiles). [Reuse geometry across sightlines](#reuse-geometry-across-sightlines). [Section a ring along a seam](#close-a-surface-in-both-directions). [Compare sections before and after piercing a winding band](#cut-the-diagonal-band-at-y--0). [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). [Control form and orientation on an editable face](#geometric-controls-on-freeform-parts). | Resolve overlapping branches that turn inside a span, higher-order grazing cuts, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check steep coincident arcs with nonmonotone control polygons and singular folds on coupled surfaces. Multiple-datum systems, position and runout remain open. |
+| v37 · [Draw partially shared rims](#draw-partially-shared-rims). [Draw two panels that touch and share a cut](#draw-the-shared-cut-in-an-assembly). [Section a wall after contact](#distinguish-an-isolated-touch-from-a-cut). [Section a closed oval](#follow-both-turning-surfaces). [Section a mixed pair](#cut-different-natural-footprints). [Section a bowed pair](#compare-curved-projected-rims). [Section the transformed pair](#cut-a-rational-height-field). [Draw both end regions](#draw-both-end-regions). [Follow a shared arc](#follow-a-shared-arc). [Follow a higher-order contact](#follow-a-higher-order-contact). [Separate multiple cuts and a pinched strip](#separate-multiple-cuts-and-a-pinched-strip). [Split two crossing cuts](#split-two-crossing-cuts). [Follow a cut through a tangent curve](#follow-a-cut-through-a-tangent-curve). [Separate mixed stationary branches](#separate-mixed-stationary-branches). [Intersect high degree profiles](#intersect-high-degree-profiles). [Reuse geometry across sightlines](#reuse-geometry-across-sightlines). [Section a ring along a seam](#close-a-surface-in-both-directions). [Compare sections before and after piercing a winding band](#cut-the-diagonal-band-at-y--0). [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). [Control form and orientation on an editable face](#geometric-controls-on-freeform-parts). | Resolve overlapping branches that turn inside a span, higher-order grazing cuts, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check steep coincident arcs with nonmonotone control polygons and singular folds on coupled surfaces. Multiple-datum systems, position and runout remain open. |
 
 ## Close a surface in both directions
 
@@ -2654,10 +2654,16 @@ It does not bound deviations inside the curves.
 
 | Assembly view | Original intervals | STEP read | Second writer | Largest of the two comparisons (mm) |
 | --- | ---: | ---: | ---: | ---: |
-| Isometric | 48 | 47 | 50 | 0.00003094 |
-| Plan | 32 | 33 | 32 | 0.00000013 |
+| Isometric | 48 | 47 | 49 | 0.00003094 |
+| Plan | 33 | 33 | 32 | 0.00000013 |
 | Front | 83 | 82 | 84 | 0.00000028 |
 | Right | 40 | 40 | 41 | 0.00000448 |
+
+The partial-rim update adds a hidden stop in the original plan,
+part plan and locator and removes a short split in the second
+writer's isometric view. Relative to `22a8f79`, the largest
+affected projected chord was 3.06 × 10⁻⁷ mm or less. All three
+PDFs and their 15 SVG and 15 DXF sheets remained byte-identical.
 
 All three five-page PDFs passed structural checks. The 1,138,225
 SVG and DXF line pairs had equal exported endpoints after the Y
@@ -2667,9 +2673,9 @@ crops agreed exactly. Both reads differed from the original by
 crop. The volumes, section areas and paper comparisons measure
 different properties. Keep the analytic models for engineering use.
 
-This handles complete shared rational trims with corresponding
-spans. Partial coincidence, unrelated knot partitions and extended
-contact between a contour and a trim still need separate treatment.
+That case has complete shared rational trims with corresponding
+spans. The [independently edited panels](#draw-partially-shared-rims)
+below exercise unequal knot partitions and partial coincidence.
 
 **Limits.** The isolation test needs regular surface frames and
 strictly definite relative normal curvature. A flat direction, a
@@ -2677,6 +2683,176 @@ higher-order touch, a line of tangency or a point on an active trim
 requires separate analysis. General coincident patches and singular
 junctions remain open. No construction release follows from these
 drawings.
+
+## Draw partially shared rims
+
+A designer can shorten one panel, add a station or reopen the
+assembly through another STEP writer. Those edits can move the
+end of a common edge or its knot positions. The common portion
+should remain drawable and a screen above it should hide exactly
+the same material.
+
+### Phase 1. Establish an independent reference
+
+Use the [assembly verifier](../../scripts/verify_trim_overlap.mbtx).
+The left panel has −4 ≤ x₀ ≤ 0 and slope m = 0. The right one
+has 0 ≤ x₀ ≤ 4 and m = 0.2. Both are cut out of wider surfaces.
+The model in millimetres is
+
+    y = 8t
+    x = x₀ + f(y)       f(y) = y(8 − y)/32
+    z = m x₀
+
+A single interior knot k in each quadratic row gives the four
+lateral displacements (0, k, 1 − k, 0). The two panels share
+x = f(y), z = 0 over the intersection of their Y intervals.
+Thicken each downwards by 0.1 mm with fit tolerance 0.001 mm.
+Put a 4 × 2 × 1 mm block at (−2, 3, 3). In plan each rim must
+be visible until y = 3, hidden to y = 5 and visible again.
+All three objects must be present in the y = 4 section.
+
+| Edit | Left Y (mm) | Right Y (mm) | Left and right knots | Shared Y (mm) |
+| --- | --- | --- | --- | --- |
+| staggered | 0–7 | 2–8 | 0.36, 0.57 | 2–7 |
+| refined | 0–8 | 0–8 | 0.28, 0.65 | 0–8 |
+| nested | 0–8 | 2–6 | 0.48, 0.61 | 2–6 |
+| shifted | 0–6.5 | 1–8 | 0.45, 0.22 | 1–6.5 |
+| ends | 0–7 | 2–8 | 0.25, 0.875 | 2–7 |
+| screen | 0–8 | 0–8 | 0.375, 0.625 | 0–8 |
+| section | 0–8 | 2–6 | 0.5, 0.5 | 2–6 |
+| meeting | 0–6.5 | 1–8 | 0.125, 0.8125 | 1–6.5 |
+
+The last four repeat the same supports and trims with knots
+at the other panel's crop ends, the screen edges or the section.
+They preserve the designed surfaces. The fitted offsets may
+change within their own tolerance.
+
+At `22a8f79` the staggered assembly stopped at an unresolved
+spline trim contact in the isometric view. Even inserting one
+knot on a single panel broke the two-body visibility test.
+
+### Phase 2. Locate and verify common intervals
+
+[Compare the spatial spans](../../cad/brep/view_overlap.mbt)
+before taking any image intersections. Keep both directed edge
+addresses. Each pair of overlapping control boxes supplies candidate
+ends by projecting the endpoints from either span onto the other.
+Restrict both spans there. The Bernstein controls of their rational
+difference must bound the complete displacement by 6.25 × 10⁻⁹ mm.
+If speeds differ, try a positive projective change of parameter
+based on the initial speed ratio and repeat the same bound.
+Union the verified intervals in each edge's original parameter.
+
+A STEP reader may represent one rim by a trace of cubics and
+the other by a degree-six rational spline. Convert the cubics
+to a piecewise cubic spline with equal parameter widths before
+clipping. The shortened first and last pieces then keep their
+original timing. The model and its topology stay unchanged.
+
+In `meeting`, the reversed STEP edge has a knot at
+0.21428571428571436. Subtracting its normalized address from one
+gave 0.2142857142857144. The resulting tiny extra span spoiled
+the separating plane at the end of the overlap. Recover the knot
+when its original directed address equals the requested split.
+A distinct split even 10⁻¹² away keeps both spans in the test.
+
+### Phase 3. Preserve independent visibility changes
+
+Keep both ends of each common interval. Avoid intersecting two
+copies of that interval. Intersect every other projected pair and
+test the remaining tails for changes in depth. A tail may continue
+on the support outside its active trim. Verify its complete lift.
+When it departs from a corner, seek a plane through the corner
+with the remaining curve and surface controls on opposite sides.
+This also resolves the straight edge touching a coplanar end cap
+in the refined assembly. If neither test succeeds, retain the
+ordinary curve/surface solve and its failure diagnostics.
+
+The [kernel tests](../../cad/brep/shared_view_wbtest.mbt) move
+the screen beyond the shared portion and check both body orders.
+They also follow a curve that leaves the sheet after the first
+quarter of its domain and crosses it again at 5/8. Reversal must
+report that crossing at 3/8. A line directed inside an adjacent
+end cap must fail the corner separation test.
+
+### Phase 4. Measure the solid and the paper separately
+
+At y = 4 the exact section areas in mm² are 0.4, 0.4√1.04 and 4.
+The left volume is 0.4 times its Y length. On the right set
+L² = 1.04 + 0.04 f′(y)². The surface is ruled along a fixed
+direction. Integrating its parallel area element through the
+thickness gives an ideal volume of
+
+    ∫ 4 (0.1 L + 0.005 × 0.013 / L²) dy
+
+Compare 128 and 256 Simpson panels, then compare the fitted model
+with this independent value. Check STEP changes against the fitted
+model. See the [native replay](NATIVE_WORKBENCH.md#draw-partially-shared-rims)
+for the inputs and file layout.
+
+| Edit | Ideal right volume (mm³) | Fitted right volume (mm³) | Right section (mm²) |
+| --- | ---: | ---: | ---: |
+| staggered | 2.449763659 | 2.449763465 | 0.407921544 |
+| refined | 3.266677858 | 3.266677402 | 0.407921482 |
+| nested | 1.632849459 | 1.632849239 | 0.407921518 |
+| shifted | 2.858129007 | 2.858127920 | 0.407921285 |
+| ends | 2.449763659 | 2.449762007 | 0.407921066 |
+| screen | 3.266677858 | 3.266677472 | 0.407921506 |
+| section | 1.632849459 | 1.632849342 | 0.407921561 |
+| meeting | 2.858129007 | 2.858127711 | 0.407921217 |
+
+Open CASCADE 7.9.3 read and rewrote all eight files. Each of the
+16 checks found three valid solids, 18 faces and 72 coedges
+with p-curves. The largest measured edge/lift gap was below
+3.04 × 10⁻¹² mm. Both STEP paths preserved the fitted volume
+and section of each part within 10⁻⁸ mm³ and 10⁻⁸ mm².
+
+### Phase 5. Check every view after edits and exchange
+
+The staggered assembly exposed a second defect. After a rewrite,
+the left panel's underside showed through its top from y = 2.88
+to 7 mm. The shared edge and section were correct. The projected
+rims differed by about 8 × 10⁻¹⁴ mm and the sightline solve
+stepped outside the support. At an original parameter boundary,
+[check the proposed rim point](../../cad/brep/view_rays.mbt).
+Require a projected residual below 10⁻¹² mm, positive depth
+beyond model tolerance and a point inside the retained domain.
+
+A second writer also hid 4.079 mm of the right panel's front
+silhouette in `meeting`. The solver had already proved that
+the fold was isolated on 0 ≤ v ≤ 0.8125. A Newton iteration
+on the parent patch converged to that same double root with a
+depth error of 1.79 × 10⁻⁷ mm. Apply the exclusion to a proposed
+hit even if its parent extends beyond the isolated region. Keep
+subdividing the rest of the patch to find other occluders.
+
+Match each interval once by component, edge or contour, visibility
+and both projected endpoints in either order. Require the same
+view direction, a 10⁻⁷ mm endpoint tolerance and no extra or
+missing intervals. Across 208 comparisons (eight assemblies ×
+two returns × 13 views), all 3,946 intervals matched. The largest
+measured projected endpoint shift was below 2.33 × 10⁻⁸ mm.
+These checks measure transitions. They do not bound curve interiors.
+
+The native package produced 24 six-page PDFs. The section page
+matched the original raster at 4 pixels/mm on both returns in
+every case. Other pages can differ in line segmentation, rendering
+and part names. The 202,592 SVG and DXF line pairs across 144 pages
+agreed to 0.001 mm per endpoint coordinate at printed precision.
+
+Rotate all eight scenes about Z with cosine 0.6 and sine 0.8,
+then translate by (5, −7, 4) mm. The plan checks still pass after
+transforming back. In the workbench insert a V knot at 0.5 on the
+staggered left panel, then raise its U degree. Both saved scenes,
+their STEP exports and both independent rewrites passed the original
+13-view check. Undo twice and redo twice restored the corresponding
+scene files byte for byte.
+
+This covers partial common rims whose individual spans admit the
+verified parameter maps. Interior turns with several possible
+endpoint matches, general surface overlap and extended contact
+between a silhouette and a trim still need separate analysis.
+The drawing confers no manufacturing authority.
 
 ## Follow a higher-order contact
 

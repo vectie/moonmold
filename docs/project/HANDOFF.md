@@ -2,6 +2,30 @@
 
 ## Native runtime
 
+- Run the [partially shared rim check](NATIVE_WORKBENCH.md#draw-partially-shared-rims)
+  after changing curve conversion, trim visibility or sightline
+  tolerances. A STEP cubic trace uses equal time per segment.
+  Clipping it first changes the timing of the shortened pieces.
+  Preserve the addresses before intersecting knot spans. Check
+  the complete spatial difference on each common interval. Five
+  matching sample points can hide a bulge between them.
+- In the staggered assembly, checking the common edge and section
+  alone missed a 4.12 mm leak on the **opposite** underside after
+  a second STEP writer rounded the projected rims apart by about
+  8 × 10⁻¹⁴ mm. A Newton step outside the support can still land
+  on a real rim within rounding error. Check its sightline, depth
+  and retained domain. A subdivision boundary is not a support
+  rim. Compare projected stops, since 3D depths at the same
+  apparent fold can differ. Before the fold fix, even the nested
+  case gained a short hidden contour in two views.
+
+- In `meeting`, reversing a knot address twice created a tiny
+  extra span on the wrong side of the cut. Recover the original
+  knot at an exact address match. The independently rewritten
+  right panel also hid its own front contour. A parent view cell
+  can converge to a double root inside an already isolated fold.
+  Check the proposed UV point against that region and continue
+  searching the rest of the cell.
 - Run the [two-panel drawing](FREEFORM_TO_DELIVERY.md#draw-the-shared-cut-in-an-assembly)
   with `scripts/verify_turning_pair.mbtx` and `--delivery`. On
   [this pair](../../fixtures/kernel/turning-mixed.sheet-pair.json)
