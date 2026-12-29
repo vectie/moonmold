@@ -222,6 +222,28 @@ fn Surface::placed(s : Surface, f : Frame) -> Surface {
 }
 
 ///|
+// A rational rail carries its original parameter through reversal
+// and trimming. Check that point on the boundary before projecting
+// across all spans. Matching degrees alone never establishes incidence.
+fn Surface::on_edge(s : Surface, c : Curve, t : Double) -> Bool {
+  let p = c.at(t)
+  if s is Spline(net) && c is Rational(edge, a, b) {
+    let r = a * (1 - t) + b * t
+    if r >= 0 && r <= 1 {
+      if net.u.degree == edge.basis.degree &&
+        (near(net.at(r, 0).point, p) || near(net.at(r, 1).point, p)) {
+        return true
+      }
+      if net.v.degree == edge.basis.degree &&
+        (near(net.at(0, r).point, p) || near(net.at(1, r).point, p)) {
+        return true
+      }
+    }
+  }
+  s.on(p)
+}
+
+///|
 fn Surface::on(s : Surface, p : Vec) -> Bool {
   match s {
     Plane(o, n) => n.dot(p.sub(o)).abs() <= EPS

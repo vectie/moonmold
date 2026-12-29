@@ -921,6 +921,12 @@ On a closed surface the left and right edges are the same meridian.
    A1 measures 23.965 mm² and B1 measures 25.230 mm². Repeat
    the same move. The two small pieces now measure 17.611 and
    18.004 mm². Undo before thickening the original patch.
+   Keep only A1 and use **Thicken in a new scene** with 0.25 mm and tolerance
+   0.001 mm. Expect about 6.066 mm³. Reopen the original pair and
+   repeat on B1 for about 6.687 mm³. Save the editable pair before
+   sending the solid to another system. The [exchange check](FREEFORM_TO_DELIVERY.md#window-checks-and-limits)
+   found that Open CASCADE 7.9.3 could reopen A1 but could not
+   transfer B1's degree-39 spline edges.
 2. Open [return.sheet-pair.json](../../fixtures/kernel/return.sheet-pair.json).
    The tool ends partway across the window. Its remaining arc
    returns to the same edge of B and bounds a 7.254 mm² region B2.

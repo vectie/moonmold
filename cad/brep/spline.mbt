@@ -174,7 +174,30 @@ fn Integral::spline(
   if !complete_tensor(s, patch) {
     return acc.trimmed(s, patch)
   }
-  let sign = if patch.positive { 1.0 } else { -1.0 }
+  // A rational ruling traces the same segment at a different speed
+  // for each station. Integrate by fraction of the segment instead.
+  // This avoids subdividing a whole wall to resolve one weight ratio.
+  let across_v = s.net[0].length() == 2 &&
+    s.net.any(row => row[0].weight != row[1].weight)
+  let swap = !across_v &&
+    s.net.length() == 2 &&
+    (for i, p in s.net[0] {
+      if p.weight != s.net[1][i].weight {
+        break true
+      }
+    } nobreak {
+      false
+    })
+  let rails = if swap {
+    Some((s.iso(0), s.iso(1)))
+  } else if across_v {
+    let t = s.transpose()
+    Some((t.iso(0), t.iso(1)))
+  } else {
+    None
+  }
+  let s = if swap { s.transpose() } else { s }
+  let sign = if patch.positive != swap { 1.0 } else { -1.0 }
   fn sample(
     x : Double,
     y : Double,
@@ -184,8 +207,18 @@ fn Integral::spline(
   ) -> Array[Double] raise {
     let cell : Integral = { origin: acc.origin, moments: Array::make(11, 0.0), }
     for (u, a) in rule {
+      let station = x + u * w
+      let line = rails.map(pair => (pair.0.at(station), pair.1.at(station)))
       for (t, b) in rule {
-        let (p, n) = s.area_sample(x + u * w, y + t * h)
+        let r = y + t * h
+        let (p, n) = match line {
+          Some((lo, hi)) => {
+            let side = hi.point.sub(lo.point)
+            let du = lo.tangent.scale(1 - r).add(hi.tangent.scale(r))
+            (lo.point.add(side.scale(r)), du.cross(side))
+          }
+          None => s.area_sample(station, r)
+        }
         guard n.length() > 1.0e-14 else { fail("Singular spline support") }
         let weight = a * b * w * h
         cell.add(p, n, weight * sign)

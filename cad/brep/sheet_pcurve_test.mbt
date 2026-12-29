@@ -44,3 +44,27 @@ test "recover a weighted cubic across knot cells including a reverse use" {
     assert_false(c.matches_pcurve(s, @nurbs.curve(path.basis, poles)))
   }
 }
+
+///|
+test "rounding near a chart rim still requires agreement along the entire lifted edge" {
+  let s = @nurbs.surface(
+    @nurbs.bezier(1),
+    @nurbs.bezier(1),
+    [0.0, 1].map(u => {
+      [0.0, 1].map(t => { point: @solid.v(u, t, 0), weight: 1, })
+    }),
+  )
+  let line = @brep.Curve::Line(@solid.v(1, 0, 0), @solid.v(1, 1, 0))
+  fn path(dx : Double) -> @nurbs.Curve raise {
+    @nurbs.curve(
+      @nurbs.bezier(3),
+      [0.0, dx, dx, 0].mapi((i, d) => {
+        point: @solid.v(1 + d, i.to_double() / 3, 0),
+        weight: 1,
+      }),
+    )
+  }
+  assert_true(line.matches_pcurve(s, path(4.0e-12)))
+  assert_false(line.matches_pcurve(s, path(4.0e-11)))
+  assert_false(line.matches_pcurve(s, path(-0.00001)))
+}

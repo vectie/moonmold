@@ -182,7 +182,7 @@ fn stitch(patches : Array[Patch]) -> Body raise {
         let stops = c.partitions(1)
         for k in 1..<stops.length() {
           guard [0.0, 0.25, 0.5, 0.75, 1.0].all(t => {
-            patch.surface.on(c.at(stops[k - 1] * (1 - t) + stops[k] * t))
+            patch.surface.on_edge(c, stops[k - 1] * (1 - t) + stops[k] * t)
           }) else {
             fail("Edge off support surface")
           }

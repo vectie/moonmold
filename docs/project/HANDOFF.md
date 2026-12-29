@@ -2,6 +2,20 @@
 
 ## Native runtime
 
+- [A steep cutter](FREEFORM_TO_DELIVERY.md#fit-and-reopen-the-two-window-patches)
+  can exhaust the offset grid by repeatedly splitting a straight
+  generator. Use edge errors to find the varying parameter and
+  check every interior sample again. For STEP, a nearly stationary
+  cubic can have a control outside the support even when its whole
+  image passes the UV test. Apply the same parameter tolerance in
+  the extrema check and the subsequent lift. Keep the original
+  controls and check the complete edge in model space.
+  On a ruled side, independently scaled rail weights can concentrate
+  a whole thickness near one end of the chart. Use the Euclidean
+  ruling for quadrature only. Keep the original rail parameter for
+  sewing. A degree-39 edge and wall on B1 exceed Open CASCADE 7.9.3's
+  degree limit of 25 even when STEP parsing succeeds.
+
 - [Contact order](FREEFORM_TO_DELIVERY.md#derive-the-contact-order-from-the-patches)
   can exceed every individual spline degree. Restrict the proposed
   edge step before applying it in the surface parameters. Otherwise

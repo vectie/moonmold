@@ -30,12 +30,13 @@ fn trim_stations(
   c : Curve,
   axis : Vec,
   knots : Array[Double],
+  domain_tol~ : Double = 1.0e-12,
 ) -> Array[Double] raise {
   let ts = c.extrema(axis)
   let result = []
   for i, t in ts {
     let x = c.at(t).dot(axis)
-    guard x >= -1.0e-12 && x <= 1 + 1.0e-12 else {
+    guard x >= -domain_tol && x <= 1 + domain_tol else {
       fail("Trim leaves the sheet parameter domain")
     }
     if i == 0 {
@@ -81,13 +82,16 @@ fn trim_rows(
   direction : Vec,
   order : Int32,
   transverse : Int32,
+  domain_tol~ : Double = 1.0e-12,
 ) -> Array[@nurbs.Curve] raise {
   let c = Curve::Rational(uv, 0, 1)
   let x = v(1, 0, 0)
   let y = v(0, 1, 0)
   let us = s.u.breaks()
   let vs = s.v.breaks()
-  let ts = uv.basis.breaks() + trim_stations(c, x, us) + trim_stations(c, y, vs)
+  let ts = uv.basis.breaks() +
+    trim_stations(c, x, us, domain_tol~) +
+    trim_stations(c, y, vs, domain_tol~)
   ts.sort()
   let degree = uv.basis.degree * (s.u.degree + s.v.degree)
   let knots = Array::make(degree + 1, 0.0)

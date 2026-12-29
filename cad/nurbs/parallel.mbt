@@ -109,6 +109,25 @@ pub fn Surface::normal_offset(
     }
     return s.plane_offset(distance)
   }
+  if s.offset_grid(distance, tolerance, false) is Some(fit) {
+    return fit
+  }
+  // A rapidly varying profile can exhaust the grid along a straight
+  // generator. Retry with directional refinement under the same
+  // sample, fold, depth and grid limits.
+  if s.offset_grid(distance, tolerance, true) is Some(fit) {
+    return fit
+  }
+  fail("Normal offset fit unresolved. Check continuity and tolerance")
+}
+
+///|
+fn Surface::offset_grid(
+  s : Surface,
+  distance : Double,
+  tolerance : Double,
+  directional : Bool,
+) -> Surface? raise {
   let mut us = s.u.breaks()
   let mut vs = s.v.breaks()
   for _ in 0..<12 {
@@ -119,6 +138,9 @@ pub fn Surface::normal_offset(
     let mut done = true
     for i in 1..<us.length() {
       for j in 1..<vs.length() {
+        let mut along = false
+        let mut across = false
+        let mut interior = false
         for x in 0..<=4 {
           for y in 0..<=4 {
             let u = us[i - 1] + (us[i] - us[i - 1]) * x.to_double() / 4
@@ -129,24 +151,31 @@ pub fn Surface::normal_offset(
             if f.point.sub(target).length() > tolerance * 0.8 ||
               f.du.cross(f.dv).dot(exact.du.cross(exact.dv)) <= 0 {
               done = false
-              if x > 0 && x < 4 {
-                a[i] = true
-              }
-              if y > 0 && y < 4 {
-                b[j] = true
+              let u_in = x > 0 && x < 4
+              let v_in = y > 0 && y < 4
+              if u_in && v_in {
+                interior = true
+              } else {
+                along = along || u_in
+                across = across || v_in
               }
             }
           }
         }
+        // A miss on an edge implicates just the varying parameter.
+        // If only the interior fails, still refine both directions.
+        let both = interior && (!directional || (!along && !across))
+        a[i] = a[i] || along || both
+        b[j] = b[j] || across || both
       }
     }
     if done {
-      return fit
+      return Some(fit)
     }
     us = refine_spans(us, a)
     vs = refine_spans(vs, b)
   }
-  fail("Normal offset fit unresolved. Check continuity and tolerance")
+  None
 }
 
 ///|

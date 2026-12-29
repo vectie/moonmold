@@ -39,3 +39,33 @@ test "normal offset detects focal crossing even after both principal directions 
     }
   }
 }
+
+///|
+test "a steep extruded profile spends its offset grid on the curved direction" {
+  let s = @nurbs.surface(
+    @nurbs.bezier(10),
+    @nurbs.basis(1, [0, 0, 0.5 + 9.75.sqrt() / 8, 1, 1]),
+    Array::makei(11, i => {
+      let x = if i % 2 == 0 { 521.5 } else { -502.5 }
+      [-4.0, 9.75.sqrt(), 4].map(y => {
+        point: @solid.v(x, y, 8 * i.to_double() / 10),
+        weight: 1,
+      })
+    }),
+  )
+  for flip in [false, true] {
+    let source = if flip { s.transpose() } else { s }
+    let delta = if flip { -0.25 } else { 0.25 }
+    let fit = source.normal_offset(delta, 0.001)
+    let q = if flip { fit.transpose() } else { fit }
+    assert_true(q.v.breaks() == s.v.breaks())
+    for i in 0..<=512 {
+      let u = i.to_double() / 512
+      let f = s.at(u, 0.31)
+      assert_true(
+        q.at(u, 0.31).point.sub(f.point).sub(f.normal().scale(0.25)).length() <
+        0.001,
+      )
+    }
+  }
+}

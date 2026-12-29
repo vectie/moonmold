@@ -159,12 +159,13 @@ pub fn Curve::matches_pcurve(
   uv : @nurbs.Curve,
 ) -> Bool {
   try {
+    let domain_tol = 1.0e-11
     fn inside(p : Vec) {
       p.z == 0 &&
-      p.x >= -1.0e-11 &&
-      p.x <= 1 + 1.0e-11 &&
-      p.y >= -1.0e-11 &&
-      p.y <= 1 + 1.0e-11
+      p.x >= -domain_tol &&
+      p.x <= 1 + domain_tol &&
+      p.y >= -domain_tol &&
+      p.y <= 1 + domain_tol
     }
     if !uv.poles.all(p => inside(p.point)) {
       let path = Curve::Rational(uv, 0, 1)
@@ -204,7 +205,13 @@ pub fn Curve::matches_pcurve(
         )
       }
     }
-    sheet_boundaries_agree(space, [lift_trim(s, uv)])
+    // A STEP writer may round the poles of a grazing cubic. Use the
+    // same UV domain test during substitution as above. Never clamp
+    // its poles: the complete spatial lift still has to match.
+    sheet_boundaries_agree(
+      space,
+      trim_rows(s, uv, v(0, 0, 0), 0, 0, domain_tol~),
+    )
   } catch {
     _ => false
   }
