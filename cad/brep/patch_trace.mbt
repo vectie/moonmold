@@ -509,20 +509,22 @@ fn patch_chains(
     }
   }
   let result = arcs.flatten()
+  let sleeve_closed = double_period(sleeve)
+  let tool_closed = periodic && double_period(tool)
   for (p, q) in corners {
     guard result.any(part => {
       [0, 3].any(i => {
         let x = part.sleeve[i].point
         let y = part.blade[i].point
-        near(x, align_turn(p, x)) &&
-        near(y, if periodic { align_turn(q, y) } else { q })
+        near(x, align_turn(p, x, both=sleeve_closed)) &&
+        near(y, if periodic { align_turn(q, y, both=tool_closed) } else { q })
       })
     }) else {
       fail("Isolated corner contact")
     }
   }
   if adaptive {
-    join_patches(arcs, periodic~)
+    join_patches(arcs, periodic~, sleeve_closed~, tool_closed~)
   } else {
     ruling_chains(result)
   }

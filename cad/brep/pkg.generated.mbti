@@ -198,7 +198,7 @@ pub(all) enum Curve {
 }
 pub fn Curve::at(Self, Double) -> @solid.Vec
 pub fn Curve::derivative(Self, Double) -> @solid.Vec
-pub fn Curve::exchange_pcurve(Self, @nurbs.Surface) -> @nurbs.Curve?
+pub fn Curve::exchange_pcurve(Self, @nurbs.Surface, timed? : Bool) -> @nurbs.Curve?
 pub fn Curve::fitted_pcurve(Self, @nurbs.Surface) -> @nurbs.Curve?
 pub fn Curve::matches_pcurve(Self, @nurbs.Surface, @nurbs.Curve) -> Bool
 pub fn Curve::reverse(Self) -> Self
@@ -524,7 +524,7 @@ pub(all) struct SheetLoop {
   outer : Bool
   edges : Array[@nurbs.Curve]
 }
-pub fn SheetLoop::connector(Self, @nurbs.Curve) -> Bool
+pub fn SheetLoop::connector(Self, @nurbs.Curve, both? : Bool) -> Bool
 pub fn SheetLoop::display_turns(Self) -> Array[Double]
 
 pub struct SheetOverlap {

@@ -63,7 +63,34 @@ fn SheetLoop::checked_parts(
     } else {
       edges.push(uv)
     }
-    let ts = c.extrema(v(1, 0, 0)) + c.extrema(v(0, 1, 0))
+    // A fitted extremum can have the same ordinate to rounding as the
+    // neighbouring knot, with both points inside one model vertex.
+    // Coalesce that event for the index only. Keep every actual knot
+    // and leave the rational edge used for the lift unchanged.
+    fn events(axis : Vec) -> Array[Double] {
+      let ts = c.extrema(axis)
+      if !planar {
+        return ts
+      }
+      let knots = uv.basis.breaks()
+      let mut i = 0
+      ts.filter(t => {
+        while i + 1 < knots.length() && knots[i + 1] <= t {
+          i += 1
+        }
+        if t == knots[i] || i + 1 >= knots.length() {
+          return true
+        }
+        let p = c.at(t)
+        ![knots[i], knots[i + 1]].any(s => {
+          let q = c.at(s)
+          near(q, p) &&
+          (q.dot(axis) - p.dot(axis)).abs() <=
+          2.0e-15 * p.dot(axis).abs().max(1)
+        })
+      })
+    }
+    let ts = events(v(1, 0, 0)) + events(v(0, 1, 0))
     ts.sort()
     let mut a = 0.0
     for b in ts {

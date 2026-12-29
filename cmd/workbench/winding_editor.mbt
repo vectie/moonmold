@@ -1,6 +1,6 @@
 ///|
 // One point per row, on the continuous cover used in the UV chart.
-// The final point is implied by the first. Keep curved trims in
+// Two periods require an explicit final displacement. Keep curved trims in
 // the full sheet recipe rather than sampling them into this editor.
 priv enum RimDraft {
   BandDraft(String, String, String)
@@ -27,17 +27,20 @@ fn band_editor(sheet : @brep.Sheet, axis : Int32) -> BandEditor? {
       c.poles.all(p => p.weight == 1)
     })
   }
-  fn lines(cs : Array[@nurbs.Curve]) {
-    cs
-    .map(c => {
+  fn lines(cs : Array[@nurbs.Curve], rim : Bool) {
+    let rows = cs.map(c => {
       let p = c.poles[0].point
-      if axis == 1 {
+      if axis != 2 {
         "\{p.x} \{p.y}"
       } else {
         "\{p.y} \{1.0-p.x}"
       }
     })
-    .join("\n")
+    if axis == 3 && rim && !cs.is_empty() {
+      let p = cs[cs.length() - 1].at(1).point
+      rows.push("\{p.x} \{p.y}")
+    }
+    rows.join("\n")
   }
   fn visit(
     base : @brep.Sheet,
@@ -54,7 +57,7 @@ fn band_editor(sheet : @brep.Sheet, axis : Int32) -> BandEditor? {
           low: "",
           high: "",
           active: true,
-          sector: Some((w.name, lines(w.edges))),
+          sector: Some((w.name, lines(w.edges, false))),
           base,
           rebuild: wrap,
         })
@@ -65,10 +68,10 @@ fn band_editor(sheet : @brep.Sheet, axis : Int32) -> BandEditor? {
       Offset(child, d, tol) => visit(child, s => wrap(Offset(s, d, tol)))
       Band(child, a, b) => {
         guard linear(a + b) else { return None }
-        let (low, high) = if axis == 1 {
-          (lines(a), lines(b))
+        let (low, high) = if axis != 2 {
+          (lines(a, true), lines(b, true))
         } else {
-          (lines(b), lines(a))
+          (lines(b, false), lines(a, false))
         }
         Some({
           low,
@@ -82,8 +85,16 @@ fn band_editor(sheet : @brep.Sheet, axis : Int32) -> BandEditor? {
       Swap(child) if sheet_extent(child) is None => None
       _ if sheet_extent(base) is Some(_) =>
         Some({
-          low: "0 0.2",
-          high: "0 0.8",
+          low: if axis == 3 {
+            "0 0.2\n1 0.2"
+          } else {
+            "0 0.2"
+          },
+          high: if axis == 3 {
+            "0 0.8\n1 0.8"
+          } else {
+            "0 0.8"
+          },
           base,
           active: false,
           sector: None,
@@ -115,11 +126,11 @@ fn band_lines(
     let v = @string.parse_double(h) catch {
       _ => fail("Enter turn and height per line")
     }
-    guard u.is_finite() && v >= 0 && v <= 1 else {
+    guard u.is_finite() && v.is_finite() && (axis == 3 || (v >= 0 && v <= 1)) else {
       fail("Check turn and height")
     }
     points.push(
-      if axis == 1 {
+      if axis != 2 {
         @solid.v(u, v, 0)
       } else {
         @solid.v(1 - v, u, 0)
@@ -130,13 +141,17 @@ fn band_lines(
     fail("Provide three sector vertices")
   }
   guard points.get(0) is Some(start) else { fail("Provide two winding rims") }
-  points.push(
-    if sector {
-      start
-    } else {
-      start.add(if axis == 1 { @solid.v(1, 0, 0) } else { @solid.v(0, 1, 0) })
-    },
-  )
+  if axis == 3 && !sector {
+    guard points.length() >= 2 else { fail("Provide two winding rims") }
+  } else {
+    points.push(
+      if sector {
+        start
+      } else {
+        start.add(if axis == 1 { @solid.v(1, 0, 0) } else { @solid.v(0, 1, 0) })
+      },
+    )
+  }
   Array::makei(points.length() - 1, i => {
     @nurbs.curve(@nurbs.bezier(1), [
       { point: points[i], weight: 1, },

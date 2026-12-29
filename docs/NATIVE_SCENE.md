@@ -142,7 +142,29 @@ The [spiral port](../fixtures/kernel/spiral-port.scene.json) spans
 1.5 turns in U and more than one in V. Keep its continuous UV
 coordinates. Setting its sole loop's `outer` to true retains the
 plug. Projected self-contact and overlapping holes are rejected.
-Full doubly closed supports cannot yet be used by `sheet-divide`.
+
+Use `sheet-divide` with the [two rings](../fixtures/kernel/ring-pair.sheet-pair.json)
+to cut a surface closed in both directions. For `first_axis` or
+`second_axis` equal to 3, keep the two coordinates of the original
+support. Display all integer translates that meet the unit square.
+Reduce both coordinates modulo one only when evaluating the support.
+In a region with an empty outer name, the unit square stands for the
+whole support. Its edges and the two links of a `/band` are internal.
+
+In the workbench select A1 and B2, then move B by −2 mm in Z. Each
+selected area should grow from 684.293 to 861.325 mm². Save the pair
+to retain both selections. For programmatic replay copy each complete
+`key` to its own `keep_first` or `keep_second` array. A change of
+winding direction can require reselection even with the same number of
+pieces. One isolated nonseparating turn appears in the imprints. A plane
+supporting an untrimmed ring along a smooth interior knot may give a
+contact curve without a cut.
+
+See also the [raised control net and saddle](../fixtures/kernel/raised-saddle.sheet-pair.json)
+and [perforated diagonal band](../fixtures/kernel/pierced.sheet-pair.json).
+The linear rim editor for axis 3 expects one U V pair per line,
+including the last point of each winding rim. A closed outline still
+connects the last point to the first automatically.
 
 To derive a winding section, supply a closed sleeve and
 a transverse sheet. [Twisted-rule](../fixtures/kernel/twisted-rule.sheet-pair.json)

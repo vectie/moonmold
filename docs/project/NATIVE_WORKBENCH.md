@@ -1020,6 +1020,31 @@ Use the [full recipe](../NATIVE_SCENE.md#periodic-sheet-results) for
 curved or weighted edges. Only straight, unweighted segments appear
 in the point editor.
 
+### Cut a closed ring
+
+Open [ring-pair.sheet-pair.json](../../fixtures/kernel/ring-pair.sheet-pair.json).
+The orange circles belong to both sheets. On each square, left meets
+right and top meets bottom. Two shaded strips on opposite borders can
+belong to the same region. Use the numbered area row to select it.
+
+1. Select **A1** and **B2**. Each area is 684.293 mm². Under **Move
+   sheet** on B, enter −2 mm for ΔZ. Both selections should now read
+   861.325 mm². Save the pair to preserve the relationship.
+2. Save the chosen A sheet and use it as the first input to another
+   pair. A plane through the axis cuts the retained zone into two
+   equal regions of about 430.662 mm². If you replace the original
+   cutter with this plane, select the regions again. The winding
+   direction has changed.
+3. To see a cut interrupted by a hole, open the
+   [diagonal band](../../fixtures/kernel/pierced.sheet-pair.json).
+   The two edges wind once in both directions. In **Winding band**,
+   enter both coordinates of every vertex, including the endpoint.
+   For a (1, 1) turn add one to both starting coordinates. A
+   **Wrapped outline** closes automatically.
+
+See the [construction checks](FREEFORM_TO_DELIVERY.md#divide-a-sheet-with-two-periods)
+for the dimensions and current limits.
+
 ### Edit a folded band
 
 Open [folded-band.sheet-pair.json](../../fixtures/kernel/folded-band.sheet-pair.json).

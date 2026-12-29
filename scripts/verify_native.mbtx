@@ -26,6 +26,12 @@ fn transverse_areas(name : String) -> (Array[Double], Array[Double]) {
     sum * h / 3
   }
   let sleeve = 160.0 * @math.PI
+  if name == "ring-pair" {
+    // Two equal tori displaced by one minor radius. The common
+    // plane at half that height bounds a third of either surface.
+    let zone = 208.0 * @math.PI * @math.PI / 3
+    return ([zone, 2 * zone], [zone, 2 * zone])
+  }
   if name == "quartic-window" || name == "degree-ten-window" || name == "degree-fourteen-window" {
     // x = 9.5 + (h/2)^m / 2, h = z-4. The window ends at |h|=2.
     let m = match name {
@@ -1287,7 +1293,7 @@ async fn main {
   }
 
   for name in [
-    "window", "window-knots", "quartic-window", "degree-ten-window", "degree-fourteen-window", "return", "pipe",
+    "window", "window-knots", "quartic-window", "degree-ten-window", "degree-fourteen-window", "return", "pipe", "ring-pair",
   ] {
     let src = "fixtures/kernel/" + name + ".sheet-pair.json"
     let report = dir + "/" + name + ".json"
@@ -1303,7 +1309,7 @@ async fn main {
         ..
       } &&
       edges.length() ==
-      (if name == "return" { 1 } else if name == "pipe" { 4 } else { 2 }) else {
+      (if name == "return" { 1 } else if name == "pipe" || name == "ring-pair" { 4 } else { 2 }) else {
       fail("Incorrect transverse section " + name)
     }
     let (left, right) = transverse_areas(name)
@@ -1621,6 +1627,33 @@ async fn main {
     fail("Incorrect pierced band section or missing boundary view")
   }
   println("pierced winding band boundary drawing passed")
+
+  // Keep the small zone on each parent. Edit only the separation and
+  // replay both selections from the original division.
+  guard @json.parse(@fs.read_text(dir + "/ring-pair.json")) is {
+    "division": { "first": Array(left_zones), "second": Array(right_zones), .. }, ..
+  } && @json.parse(@fs.read_text("fixtures/kernel/ring-pair.sheet-pair.json"))
+    is Object(rings) else { fail("Missing closed sheet pair") }
+  for (field, zones) in [("keep_first", left_zones), ("keep_second", right_zones)] {
+    guard zones.filter(p => p is { "area_mm2": Number(a, ..), .. } && a < 1000)
+      is [{ "key": key, .. }] else { fail("Missing narrow zone") }
+    rings[field] = [key]
+  }
+  rings["second"] = ["Shift", rings["first"], { "x": 0, "y": 0, "z": 2 }]
+  let revised = dir + "/zones.sheet-pair.json"
+  @fs.write_text(revised, Json::object(rings).stringify())
+  let edited_zones = dir + "/zones.json"
+  run("moonmold-native-cad", ["sheet-divide", revised, edited_zones])
+  guard @json.parse(@fs.read_text(edited_zones))
+    is { "first": a_zone, "second": b_zone, .. } else { fail("Missing edited zones") }
+  let expected_zone = 104.0 * @math.PI * (@math.PI - 2 * @math.asin(0.25))
+  for zone in [a_zone, b_zone] {
+    guard zone is { "missing": [], "components": [{ "area_mm2": Number(a, ..), .. }], .. } &&
+      (a - expected_zone).abs() < 2.0e-6 else {
+      fail("Closed sheet selection changed sides")
+    }
+  }
+  println("two closed sheets retain their zones after translation passed")
 
   // Pull a single interior pole of a weighted (26,27) panel. Changing
   // only the sides of the solid cannot satisfy this volume check.

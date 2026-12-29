@@ -9,13 +9,21 @@ priv struct SheetDomain {
 }
 
 ///|
-fn align_turn(p : Vec, q : Vec) -> Vec {
-  v(p.x + (q.x - p.x).round(), p.y, p.z)
+fn align_turn(p : Vec, q : Vec, both~ : Bool = false) -> Vec {
+  v(
+    p.x + (q.x - p.x).round(),
+    if both {
+      p.y + (q.y - p.y).round()
+    } else {
+      p.y
+    },
+    p.z,
+  )
 }
 
 ///|
-fn wrap_point(p : Vec) -> Vec {
-  v(p.x - p.x.floor(), p.y, p.z)
+fn wrap_point(p : Vec, both~ : Bool = false) -> Vec {
+  v(p.x - p.x.floor(), if both { p.y - p.y.floor() } else { p.y }, p.z)
 }
 
 ///|
@@ -35,10 +43,21 @@ fn remap_u(
 
 ///|
 fn SheetUse::translate_u(e : SheetUse, dx : Double) -> SheetUse raise {
-  if dx == 0 {
+  e.translate_uv(v(dx, 0, 0))
+}
+
+///|
+fn SheetUse::translate_uv(e : SheetUse, delta : Vec) -> SheetUse raise {
+  if delta.x == 0 && delta.y == 0 {
     e
   } else {
-    { ..e, curve: remap_u(e.curve, dx, 1), }
+    {
+      ..e,
+      curve: @nurbs.curve(
+        e.curve.basis,
+        e.curve.poles.map(p => { ..p, point: p.point.add(delta), }),
+      ),
+    }
   }
 }
 
@@ -46,12 +65,17 @@ fn SheetUse::translate_u(e : SheetUse, dx : Double) -> SheetUse raise {
 fn SheetDomain::lift_uv(
   f : SheetDomain,
   c : @nurbs.Curve,
-  start : Double,
+  start : Vec,
 ) -> @nurbs.Curve raise {
   if f.axis == 0 {
     c
+  } else if f.axis == 3 {
+    @nurbs.curve(
+      c.basis,
+      c.poles.map(p => { ..p, point: start.add(p.point.scale(0.5)), }),
+    )
   } else {
-    remap_u(c, start, 0.5)
+    remap_u(c, start.x, 0.5)
   }
 }
 
@@ -60,16 +84,22 @@ fn division_tiles(
   s : @nurbs.Surface,
   input : Array[SheetLoop],
   tool : @nurbs.Surface,
-) -> (SheetDomain, Array[(SheetFace, Double)]) raise {
-  // SheetDomain carries at most one winding coordinate.
-  guard !double_period(s) else {
-    fail("Divide needs an open or singly closed support")
+) -> (SheetDomain, Array[(SheetFace, Vec)]) raise {
+  if double_period(s) {
+    let loops = input.map(w => w.check(planar=true).0)
+    let mut area = 0.0
+    let tiles = clip_closed_sheet(s, loops, tool~).map(tile => {
+      let chart = tile.clipped_chart(s)
+      area += chart.area_mm2
+      (chart.as_face(), v(tile.u, tile.v, 0))
+    })
+    return ({ axis: 3, support: s, loops, area_mm2: area, }, tiles)
   }
   guard periodic_layout(s, input, cutter=tool) is Some(layout) else {
     let f = open_sheet_face(s, verify_sheet_loops(input))
     return (
       { axis: 0, support: s, loops: f.loops, area_mm2: f.area_mm2, },
-      [(f, 0)],
+      [(f, v(0, 0, 0))],
     )
   }
   // Avoid placing the chart cuts on the source meridian itself.
@@ -97,7 +127,7 @@ fn division_tiles(
     .charts()
     .map(chart => {
       area += chart.area_mm2
-      (chart.as_face(), chart.start)
+      (chart.as_face(), v(chart.start, 0, 0))
     })
   let loops = if input.any(w => w.outer) { [] } else { [natural_perimeter()] }
   for w in input {
@@ -127,7 +157,10 @@ fn SheetDomain::localize(
   f : SheetDomain,
   loops : Array[SheetLoop],
 ) -> (@nurbs.Surface, Array[SheetLoop]) raise {
-  if f.axis == 0 || loops[0].name == "" || loops[0].name == "/band" {
+  if f.axis == 0 ||
+    f.axis == 3 ||
+    loops[0].name == "" ||
+    loops[0].name == "/band" {
     return (f.support, loops)
   }
   let mut lo = loops[0].edges[0].at(0).point.x
@@ -173,6 +206,26 @@ fn SheetDomain::measure(
   f : SheetDomain,
   loops : Array[SheetLoop],
 ) -> (Array[SheetLoop], Double, Vec?) raise {
+  if f.axis == 3 {
+    let mut area = 0.0
+    let mut best = 0.0
+    let mut hint = None
+    for tile in clip_closed_sheet(f.support, loops.filter(w => w.name != "")) {
+      let chart = tile.clipped_chart(f.support)
+      area += chart.area_mm2
+      if chart.area_mm2 > best {
+        let patch = footprint_patch(
+          chart.uv.map(w => w.map(c => Rational(c, 0, 1))),
+        )
+        if patch.domain().sample(None) is Some(p) {
+          hint = Some(v(tile.u + p.x / 2, tile.v + p.y / 2, 0))
+          best = chart.area_mm2
+        }
+      }
+    }
+    guard hint is Some(_) else { fail("Empty closed sheet region") }
+    return (loops, area, hint)
+  }
   let checked = if f.axis == 0 { verify_sheet_loops(loops) } else { loops }
   let (support, active) = f.localize(checked)
   if f.axis != 0 && covered_sheet(support, active) != 0 && loops[0].name != "" {

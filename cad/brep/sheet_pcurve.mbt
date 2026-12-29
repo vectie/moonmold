@@ -247,8 +247,48 @@ pub fn Curve::sheet_pcurve(c : Curve, s : @nurbs.Surface) -> @nurbs.Curve? {
 /// Return a derived UV representation for exchange. When direct
 /// inversion fails, preserve the spatial edge's knot times across
 /// adaptive subdivision and verify the joined curve on the support.
-pub fn Curve::exchange_pcurve(c : Curve, s : @nurbs.Surface) -> @nurbs.Curve? {
+pub fn Curve::exchange_pcurve(
+  c : Curve,
+  s : @nurbs.Surface,
+  timed~ : Bool = false,
+) -> @nurbs.Curve? {
   if c.sheet_pcurve(s) is Some(path) {
+    // Boundary recovery compares loci. STEP also needs the same point
+    // at the same parameter. A straight UV locus can have cubic timing.
+    if timed && path.basis.degree == 1 && c is Rational(_, _, _) {
+      try {
+        guard recovery_spans(c) is [space] else { return None }
+        fn aligned(uv : @nurbs.Curve) -> Bool raise {
+          let image = lift_trim(s, uv)
+          let stops = space.basis.breaks() + image.basis.breaks()
+          stops.sort()
+          let mut start = 0.0
+          for end in stops {
+            if end == start {
+              continue
+            }
+            guard bounded_difference(
+              space.spans(start, end)[0].2,
+              image.spans(start, end)[0].2,
+            ) else {
+              return false
+            }
+            start = end
+          }
+          true
+        }
+        if aligned(path) {
+          return Some(path)
+        }
+        let uv = invert_trim(s, space)
+        if aligned(uv) && c.matches_pcurve(s, uv) {
+          return Some(uv)
+        }
+      } catch {
+        _ => ()
+      }
+      return c.fitted_pcurve(s)
+    }
     return Some(path)
   }
   c.fitted_pcurve(s)

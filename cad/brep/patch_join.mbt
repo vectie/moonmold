@@ -5,6 +5,8 @@
 fn join_patches(
   arcs : Array[Array[RulingSpan]],
   periodic~ : Bool,
+  sleeve_closed~ : Bool = false,
+  tool_closed~ : Bool = false,
 ) -> Array[Array[RulingSpan]] raise {
   let tips = []
   for arc in arcs {
@@ -17,8 +19,11 @@ fn join_patches(
   for i, (x, y) in tips {
     for j in 0..<i {
       let (p, q) = tips[j]
-      if align_turn(p, x).sub(x).length() < 1.0e-10 &&
-        (if periodic { align_turn(q, y) } else { q }).sub(y).length() < 1.0e-10 {
+      if align_turn(p, x, both=sleeve_closed).sub(x).length() < 1.0e-10 &&
+        (if periodic { align_turn(q, y, both=tool_closed) } else { q })
+        .sub(y)
+        .length() <
+        1.0e-10 {
         guard other[i] < 0 && other[j] < 0 else { fail("Ambiguous patch join") }
         other[i] = j
         other[j] = i
@@ -40,14 +45,23 @@ fn join_patches(
           let ps = if forward { ps } else { ps.rev() }
           guard chain.last() is Some(prev) else { return ps }
           let last = if first { prev.sleeve } else { prev.blade }
-          let dx = if wrap {
-            (last[3].point.x - ps[0].point.x).round()
-          } else {
-            0.0
-          }
+          let delta = last[3].point.sub(ps[0].point)
+          let offset = v(
+            if wrap {
+              delta.x.round()
+            } else {
+              0
+            },
+            if (if first { sleeve_closed } else { tool_closed }) {
+              delta.y.round()
+            } else {
+              0
+            },
+            0,
+          )
           // The joining pole is shared. Translate its handle as well
           // so a stationary derivative stays zero at the next knot.
-          let result = ps.map(p => { ..p, point: p.point.add(v(dx, 0, 0)), })
+          let result = ps.map(p => { ..p, point: p.point.add(offset), })
           let start = last[3].point
           result[0] = last[3]
           result[1] = {
@@ -81,10 +95,8 @@ fn join_patches(
   }
   for i, (x, y) in tips {
     if other[i] < 0 {
-      guard x.y == 0 ||
-        x.y == 1 ||
-        y.y == 0 ||
-        y.y == 1 ||
+      guard (!sleeve_closed && (x.y == 0 || x.y == 1)) ||
+        (!tool_closed && (y.y == 0 || y.y == 1)) ||
         (!periodic && (y.x == 0 || y.x == 1)) else {
         fail("Loose patch endpoint")
       }
@@ -111,15 +123,21 @@ fn patch_lifts(
 ) -> Array[(Double, Array[@nurbs.Pole])] raise {
   let us = s.u.breaks()
   let vs = s.v.breaks()
+  let both = periodic && double_period(s)
   let rows = []
   for (lo, hi, ps) in path.spans(0, 1) {
     let p = path.at((lo + hi) / 2).point
     let shift = if periodic { p.x.floor() } else { 0.0 }
+    let rise = if both { p.y.floor() } else { 0.0 }
     let (a, b) = trim_cell(us, p.x - shift)
-    let (c, d) = trim_cell(vs, p.y)
+    let (c, d) = trim_cell(vs, p.y - rise)
     let uv = ps.map(h => {
       ..h,
-      point: v((h.point.x - shift - a) / (b - a), (h.point.y - c) / (d - c), 0),
+      point: v(
+        (h.point.x - shift - a) / (b - a),
+        (h.point.y - rise - c) / (d - c),
+        0,
+      ),
     })
     guard uv.all(h => {
         h.point.x >= -1.0e-10 &&

@@ -194,13 +194,13 @@ fn Step::solids(
             source.edges[i].curve is Rational(rail, _, _) &&
             rail.basis.degree > 25 &&
             source.faces[j].surface is Spline(original) {
-            source.edges[i].curve.exchange_pcurve(original)
+            source.edges[i].curve.exchange_pcurve(original, timed=true)
           } else if space is (Arc(_, _, _, _) | Line(_, _)) {
             iso_pcurve(space, surface)
           } else if e.curve is Trace(_) {
             space.fitted_pcurve(surface)
           } else {
-            space.exchange_pcurve(surface)
+            space.exchange_pcurve(surface, timed=true)
           }
           if sheet_source is Some(_) {
             guard chart is Some(uv) &&

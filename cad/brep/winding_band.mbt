@@ -258,9 +258,24 @@ fn SheetLoop::cut_start(w : SheetLoop) -> Double {
 }
 
 ///|
-pub fn SheetLoop::connector(w : SheetLoop, c : @nurbs.Curve) -> Bool {
+pub fn SheetLoop::connector(
+  w : SheetLoop,
+  c : @nurbs.Curve,
+  both~ : Bool = false,
+) -> Bool {
   if w.name != "/band" {
     return false
+  }
+  // On a sleeve the two natural ends can be reversed translates in V.
+  // Only a doubly periodic support identifies points in that direction.
+  if both {
+    guard c.poles.length() == 2 && !w.edges.is_empty() else { return false }
+    try {
+      let (i, j) = band_links(w)
+      return c == w.edges[i] || c == w.edges[j]
+    } catch {
+      _ => return false
+    }
   }
   let a = c.poles[0].point
   let b = c.poles[c.poles.length() - 1].point

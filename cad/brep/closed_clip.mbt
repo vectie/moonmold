@@ -114,6 +114,7 @@ fn band_links(w : SheetLoop) -> (Int32, Int32) raise {
 fn clip_closed_sheet(
   s : @nurbs.Surface,
   input : Array[SheetLoop],
+  tool? : @nurbs.Surface,
 ) -> Array[ClosedTile] raise {
   let holes : Array[TrimIndex] = []
   let mut outer : TrimIndex? = None
@@ -166,7 +167,20 @@ fn clip_closed_sheet(
   }
   // Place U cuts first. Include the V coordinates of their actual
   // crossings when placing V cuts so no corner lies on a wire.
+  // Keep an entire plane section off a grid edge and isolated
+  // crossings off grid corners. The cut still belongs to the tool.
+  let plane = if tool is Some(t) { spline_plane(t) } else { None }
+  if plane is Some(p) {
+    for t in [0.0, 0.25, 0.5, 0.75] {
+      xs.append(Curve::Rational(s.transpose().iso(t), 0, 1).pierce(p))
+    }
+  }
   let u = cut_phase(xs)
+  if plane is Some(p) {
+    for t in [u, u + 0.5] {
+      ys.append(Curve::Rational(s.iso(t), 0, 1).pierce(p))
+    }
+  }
   let paths = []
   for (e, name) in edges {
     let c = Curve::Rational(e, 0, 1)
@@ -235,4 +249,19 @@ fn clip_closed_sheet(
   }
   guard !pieces.is_empty() else { fail("No material on the closed sheet") }
   pieces
+}
+
+///|
+fn ClosedTile::clipped_chart(
+  tile : ClosedTile,
+  s : @nurbs.Surface,
+) -> SheetChart raise {
+  guard tile.region is Clipped(wires) else { fail("Expected a clipped chart") }
+  regular_chart(
+    tile.support(s),
+    wires,
+    3,
+    tile.u,
+    Some((tile.u, tile.v, tile.width, tile.height)),
+  )
 }

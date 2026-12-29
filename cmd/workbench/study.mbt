@@ -314,7 +314,7 @@ fn Desk::study_edit(
             s.band_draft = Some(BandDraft(sheet, low, high))
             let a = band_lines(low, axis)
             let b = band_lines(high, axis)
-            if axis == 1 {
+            if axis != 2 {
               Band(editor.base, a, b)
             } else {
               Band(editor.base, b, a)

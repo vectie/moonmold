@@ -124,6 +124,23 @@ fn closed_tiles(
     closed_cuts(vs) is Some((c, d)) else {
     return clip_closed_sheet(s, input)
   }
+  // Clear cuts are arbitrary within the gap. Symmetric hole bounds
+  // can put the midpoint a few ulps off a support knot. Choose the
+  // actual station before mapping the hole and both adjacent windows.
+  fn station(x : Double, basis : @nurbs.Basis) {
+    let turn = x.floor()
+    for knot in basis.knots {
+      let t = turn + knot
+      if (t - x).abs() < 1.0e-12 {
+        return t
+      }
+    }
+    x
+  }
+  let a = station(a, s.u)
+  let b = station(b, s.u)
+  let c = station(c, s.v)
+  let d = station(d, s.v)
   let tiles = closed_grid(a, b, c, d)
   let buckets : Array[Array[SheetLoop]] = tiles.map(_ => [])
   for i, loop_ in input {

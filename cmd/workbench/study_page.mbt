@@ -8,11 +8,12 @@ fn loop_outline(
   w : @brep.SheetLoop,
   project : (@solid.Vec) -> (Double, Double),
   spatial : Bool,
+  both~ : Bool = false,
 ) -> String {
   let path = StringBuilder()
   for j, c in w.edges {
     let band = spatial && w.name == "/band"
-    if band && w.connector(c) {
+    if band && w.connector(c, both~) {
       continue
     }
     let steps = (c.poles.length() * 3).clamp(
@@ -56,13 +57,23 @@ fn Desk::sheet_view(d : Desk, s : Study) -> String raise {
       (a, s.division.first, s.source.keep_first, "#087961", false),
       (b, s.division.second, s.source.keep_second, "#315d9b", true),
     ] {
+    let axis = s.division.axis(second)
     fn xy(p : @solid.Vec) {
-      let u = if s.division.axis(second) == 0 { p.x } else { p.x - p.x.floor() }
-      camera.project(net.at(u, p.y).point)
+      let u = if axis == 0 { p.x } else { p.x - p.x.floor() }
+      let v = if axis == 3 { p.y - p.y.floor() } else { p.y }
+      camera.project(net.at(u, v).point)
     }
     for piece in pieces {
       let fill = if key.contains(piece.key) { "0.48" } else { "0.12" }
-      let path = piece.loops.map(w => loop_outline(w, xy, true)).join("")
+      let path = piece.loops
+        .map(w => {
+          if axis == 3 && w.name == "" {
+            ""
+          } else {
+            loop_outline(w, xy, true, both=axis == 3)
+          }
+        })
+        .join("")
       let periodic = s.division.axis(second) != 0
       let swap = !periodic && net.net.length() == 2 && net.net[0].length() > 2
       let paint = if periodic ||
@@ -71,12 +82,15 @@ fn Desk::sheet_view(d : Desk, s : Study) -> String raise {
         let cover = wrapped_projection(
           piece,
           xy,
-          if swap || net.v.degree == 1 {
+          if axis == 3 {
+            16
+          } else if swap || net.v.degree == 1 {
             1
           } else {
             8
           },
           swap~,
+          both=axis == 3,
         )
         svg.write_string(
           "<path fill='\{color}' fill-rule='nonzero' fill-opacity='\{fill}' d='\{cover}'/>",
@@ -374,13 +388,16 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
       ("a", "A", s.source.first, s.division.first, s.source.keep_first),
       ("b", "B", s.source.second, s.division.second, s.source.keep_second),
     ] {
-    let periodic = s.division.axis(key == "b") != 0
+    let axis = s.division.axis(key == "b")
+    let periodic = axis != 0
     put(
       "<article class='\{key}'><h1>" +
       l("Sheet ", "曲面 ") +
       name +
       "</h1><p>" +
-      (if periodic {
+      (if axis == 3 {
+        l("Both directions wrap", "左右、上下边相接")
+      } else if periodic {
         l("Edges wrap", "左右边相接")
       } else {
         l("Select regions", "选择保留区域")
@@ -402,13 +419,20 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
       let path = StringBuilder()
       let outline = StringBuilder()
       for w in piece.loops {
-        let shifts = if periodic { w.display_turns() } else { [0.0] }
-        for offset in shifts {
-          let data = loop_outline(w, p => (p.x + offset, 1 - p.y), false)
+        for (dx, dy) in chart_copies(w, axis) {
+          let data = loop_outline(w, p => (p.x + dx, 1 - p.y - dy), false)
           path.write_string(data)
+          if axis == 3 && w.name == "" {
+            continue
+          }
           outline.write_string(
             if w.name == "/band" {
-              loop_outline(w, p => (p.x + offset, 1 - p.y), true)
+              loop_outline(
+                w,
+                p => (p.x + dx, 1 - p.y - dy),
+                true,
+                both=axis == 3,
+              )
             } else {
               data
             },
@@ -426,18 +450,14 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
       let ink = if i < marks.length() { "#ffac66" } else { "#a0f3ff" }
       let uv = if key == "a" { seam.first } else { seam.second }
       let n = (uv.poles.length() * 3).clamp(min=48, max=512)
-      let offsets = if periodic {
-        @brep.SheetLoop::{ name: "", outer: false, edges: [uv], }.display_turns()
-      } else {
-        [0.0]
-      }
+      let offsets = chart_copies({ name: "", outer: false, edges: [uv], }, axis)
       let path = StringBuilder()
-      for dx in offsets {
+      for (dx, dy) in offsets {
         for j in 0..<=n {
           let p = uv.at(j.to_double() / n.to_double()).point
           path.write_string(if j == 0 { "M" } else { "L" })
           path.write_string(
-            diagram_number(p.x + dx) + " " + diagram_number(1 - p.y),
+            diagram_number(p.x + dx) + " " + diagram_number(1 - p.y - dy),
           )
         }
       }
@@ -657,10 +677,17 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
         form(key)
         put(
           "<p>" +
-          l(
-            "Enter turn and height (0–1) per line. Turns can exceed 1. The last point connects to the first.",
-            "每行填写圈数和高度，空格分隔。圈数可超过 1，高度取 0 到 1。末点自动连回起点。",
-          ) +
+          (if axis == 3 {
+            l(
+              "Enter U V per line. Both can cross 0 or 1. The last point connects to the first.",
+              "每行填写 U V，均可跨过 0 和 1。末点自动连回起点。",
+            )
+          } else {
+            l(
+              "Enter turn and height (0–1) per line. Turns can exceed 1. The last point connects to the first.",
+              "每行填写圈数和高度，空格分隔。圈数可超过 1，高度取 0 到 1。末点自动连回起点。",
+            )
+          }) +
           "</p><label>" +
           l("Outline points", "轮廓点") +
           "<textarea name=outline spellcheck=false required>" +
@@ -691,10 +718,17 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
         form(key)
         put(
           "<p>" +
-          l(
-            "One turn and height per line. Heights run from 0 to 1. The last point repeats the first one turn later.",
-            "每行填写周向位置和高度，用空格分隔。高度取 0 到 1。末点自动接到下一圈的起点。",
-          ) +
+          (if axis == 3 {
+            l(
+              "Enter U V per line, including the endpoint. Both rims must travel the same whole turns, for example 1 1.",
+              "每行填写 U V，包含末点。两条边界的首末点位移须为相同的整数圈数，例如 1 1。",
+            )
+          } else {
+            l(
+              "One turn and height per line. Heights run from 0 to 1. The last point repeats the first one turn later.",
+              "每行填写周向位置和高度，用空格分隔。高度取 0 到 1。末点自动接到下一圈的起点。",
+            )
+          }) +
           "</p>",
         )
         for

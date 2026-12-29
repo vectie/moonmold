@@ -25,6 +25,10 @@ fn SheetDomain::coalesce(
   f : SheetDomain,
   ring : Array[SheetUse],
 ) -> Array[@nurbs.Curve] raise {
+  if f.axis == 3 {
+    // Preserve the closing link as the last edge on the cover.
+    return ring.map(e => e.curve)
+  }
   if f.axis != 0 {
     // Unrolling can put an artificial vertex in either natural end rim.
     // Join those intervals in cover coordinates, including across U=0.
@@ -92,6 +96,9 @@ fn SheetDomain::piece_loops(
   cell : Array[Array[SheetUse]],
 ) -> Array[SheetLoop] raise {
   cell.mapi((k, ring) => {
+    if ring.is_empty() {
+      return natural_perimeter()
+    }
     let name = if ring.any(e => e.seam == 0 && e.rim is None) {
       "/band"
     } else if ring.all(e => e.seam == 0) &&
@@ -141,7 +148,7 @@ fn DividedChart::combine(
   }
   let outer = []
   let holes = []
-  for ring in sheet_cycles(edges, wrap=face.axis != 0) {
+  for ring in sheet_cycles(edges, wrap=face.axis != 0, both=face.axis == 3) {
     let area = winding(ring.map(e => e.side()))
     guard area.abs() > 1.0e-14 else { fail("Collapsed retained boundary") }
     if area > 0 {
@@ -149,6 +156,9 @@ fn DividedChart::combine(
     } else {
       holes.push(ring)
     }
+  }
+  if face.axis == 3 && outer.is_empty() {
+    outer.push([])
   }
   guard outer.length() == 1 else {
     fail("Expected one outer boundary per retained component")

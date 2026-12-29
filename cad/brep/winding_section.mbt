@@ -160,18 +160,27 @@ fn SheetDomain::ruling_limits(
     })
     let (a, b) = cover_limits(sides)
     let shifts = if f.axis == 0 { [0.0] } else { turn_copies(a, b, low, high) }
+    let rows = if f.axis == 3 {
+      let box = region_box(sides.map(e => e.curve))
+      let (bottom, top) = path.cut_range(v(0, 0, 0), v(0, 1, 0))
+      turn_copies(box.y0, box.y1, bottom, top)
+    } else {
+      [0.0]
+    }
     for k in shifts {
-      let shift = @solid.translation(v(k, 0, 0))
-      let wire = sides.map(e => { ..e, curve: e.curve.placed(shift), })
-      wires.push((loop_.outer, wire))
-      for j, side in wire {
-        if loop_.connector(loop_.edges[j]) {
-          continue
-        }
-        let hits = []
-        crossings(path, side.curve, p => hits.push(p))
-        for p in hits {
-          station(ruling_station(path, side.curve, p))
+      for row in rows {
+        let shift = @solid.translation(v(k, row, 0))
+        let wire = sides.map(e => { ..e, curve: e.curve.placed(shift), })
+        wires.push((loop_.outer, wire))
+        for j, side in wire {
+          if loop_.connector(loop_.edges[j], both=f.axis == 3) {
+            continue
+          }
+          let hits = []
+          crossings(path, side.curve, p => hits.push(p))
+          for p in hits {
+            station(ruling_station(path, side.curve, p))
+          }
         }
       }
     }
@@ -179,8 +188,7 @@ fn SheetDomain::ruling_limits(
   let outer = f.loops.any(w => w.outer && w.name != "")
   fn(t) {
     let p = path.at(t)
-    p.y > 0 &&
-    p.y < 1 &&
+    (f.axis == 3 || (p.y > 0 && p.y < 1)) &&
     (f.axis != 0 || (p.x > 0 && p.x < 1)) &&
     (!outer || wires.any(w => w.0 && inside(w.1, p))) &&
     !wires.any(w => !w.0 && inside(w.1, p))
@@ -203,8 +211,8 @@ fn SheetDomain::winding_sections(
       (t.net[0].length() > 2 && t.u.breaks().length() < t.v.breaks().length())
     )
   let oriented = if swap { t.transpose() } else { t }
-  let (chains, adaptive) = if periodic {
-    (patch_chains(s, t, adaptive=true, periodic~), true)
+  let (chains, adaptive) = if periodic || sleeve.axis == 3 {
+    (patch_chains(s, oriented, adaptive=true, periodic~), true)
   } else {
     try {
       if s.net[0].length() == 2 && oriented.net[0].length() == 2 {
@@ -238,9 +246,9 @@ fn SheetDomain::winding_sections(
       } else {
         lift_trim(t, y)
       }
-      let p = wrap_point(x.at(0.5).point)
+      let p = wrap_point(x.at(0.5).point, both=sleeve.axis == 3)
       let q = if periodic {
-        wrap_point(y.at(0.5).point)
+        wrap_point(y.at(0.5).point, both=tool.axis == 3)
       } else {
         y.at(0.5).point
       }

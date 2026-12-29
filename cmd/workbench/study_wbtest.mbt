@@ -573,3 +573,53 @@ test "a high-degree sheet offers a separate copy while keeping exact STEP" {
   assert_eq(d.points().length(), 33)
   assert_true(d.model.revision.step == exact)
 }
+
+///|
+test "double periodic charts keep independent choices on both translated surfaces" {
+  let d = Desk::open(
+    read_source(
+      @fs.read_file_to_string("fixtures/kernel/ring-pair.sheet-pair.json"),
+    ),
+  )
+  guard d.study is Some(s) else { fail("Missing ring pair") }
+  let page = d.page(None)
+  assert_true(
+    page.contains("Both directions wrap") && !page.contains("<script"),
+  )
+  revision(d, "action=keep&sheet=a&index=0")
+  revision(d, "action=keep&sheet=b&index=1")
+  let original = s.source
+  revision(d, "action=offset&sheet=b&dx=0&dy=0&dz=-2")
+  for side in [false, true] {
+    let chosen = s.selection(side)
+    assert_true(chosen.missing.is_empty())
+    guard chosen.recipes is [band] else { fail("Expected retained band") }
+    let mut area = 0.0
+    for face in band.open_faces() {
+      area += face.area_mm2
+    }
+    assert_true((area - 861.32462359483).abs() < 1.0e-5)
+  }
+  revision(d, "action=undo")
+  assert_eq(Json(s.source), Json(original))
+  revision(d, "action=language")
+  assert_true(d.page(None).contains("左右、上下边相接"))
+}
+
+///|
+test "diagonal rims preserve both endpoint winding numbers in the form" {
+  let source = read_source(
+    @fs.read_file_to_string("fixtures/kernel/pierced.sheet-pair.json"),
+  )
+  let d = Desk::open(source)
+  guard d.study is Some(s) && band_editor(s.source.first, 3) is Some(e) else {
+    fail("No rim editor")
+  }
+  let a = band_lines(e.low, 3)
+  let b = band_lines(e.high, 3)
+  assert_true((e.rebuild)(Band(e.base, a, b)) == s.source.first)
+  for line in [a, b] {
+    let delta = line[line.length() - 1].at(1).point.sub(line[0].at(0).point)
+    assert_true(delta.x.abs() == 1 && delta.y.abs() == 1)
+  }
+}

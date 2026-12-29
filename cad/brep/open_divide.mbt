@@ -107,6 +107,7 @@ pub fn SheetDivision::imprints(
 ///|
 /// 0 is an ordinary chart. Axis 1 or 2 follows SheetChart's oriented
 /// coordinates, with one turn per unit of U on the continuous cover.
+/// Axis 3 uses the original U and V with both coordinates periodic.
 pub fn SheetDivision::axis(d : SheetDivision, second : Bool) -> Int32 {
   if second {
     d.right.original.axis
@@ -126,7 +127,7 @@ pub fn SheetDivision::openings(
 }
 
 ///|
-/// Support for the division diagram. Reduce U modulo one for a closed chart.
+/// Reduce U modulo one for a periodic chart and V as well for axis 3.
 pub fn SheetDivision::support(
   d : SheetDivision,
   second : Bool,
@@ -218,6 +219,11 @@ pub fn Sheet::divide(first : Sheet, second : Sheet) -> SheetDivision raise {
   let touches : Array[SheetTouch] = []
   let tangencies = []
   let overlaps = []
+  let contacts = if a.axis == 3 {
+    a.supporting_rings(b, false)
+  } else {
+    b.supporting_rings(a, true)
+  }
   let traced = try {
     if a.axis != 0 {
       a.winding_sections(b, false)
@@ -227,7 +233,9 @@ pub fn Sheet::divide(first : Sheet, second : Sheet) -> SheetDivision raise {
   } catch {
     _ => None
   }
-  if traced is Some(paths) {
+  if contacts is Some(rings) {
+    tangencies.append(rings)
+  } else if traced is Some(paths) {
     seams.append(paths)
   } else {
     for (f, start) in ac {
@@ -391,8 +399,17 @@ fn SheetDomain::uses(
     all.push({ curve: reversed_uv(c), seam: -1 - i, rim: None, span: (0, 1), })
   }
   for w in f.loops {
+    let ties = if f.axis == 3 && w.name == "/band" {
+      Some(band_links(w))
+    } else {
+      None
+    }
     for j, c in w.edges {
-      if f.axis != 0 && ((w.name == "" && j % 2 == 1) || w.connector(c)) {
+      if ties is Some((a, b)) {
+        if j == a || j == b {
+          continue
+        }
+      } else if f.axis != 0 && ((w.name == "" && j % 2 == 1) || w.connector(c)) {
         continue
       }
       let stations = [0.0, 1.0]
@@ -402,17 +419,29 @@ fn SheetDomain::uses(
       } else {
         (0.0, 0.0)
       }
+      let (bottom, top) = if f.axis == 3 && !ends.is_empty() {
+        curve.cut_range(v(0, 0, 0), v(0, 1, 0))
+      } else {
+        (0.0, 0.0)
+      }
       for point in ends {
         let shifts = if f.axis == 0 {
           [0.0]
         } else {
           turn_copies(point.x, point.x, lo, hi)
         }
+        let rows = if f.axis == 3 {
+          turn_copies(point.y, point.y, bottom, top)
+        } else {
+          [0.0]
+        }
         for shift in shifts {
-          let p = point.add(v(shift, 0, 0))
-          if curve.parameter(p) is Some(t) &&
-            !stations.any(u => (u - t).abs() < 1.0e-11) {
-            stations.push(t)
+          for y in rows {
+            let p = point.add(v(shift, y, 0))
+            if curve.parameter(p) is Some(t) &&
+              !stations.any(u => (u - t).abs() < 1.0e-11) {
+              stations.push(t)
+            }
           }
         }
       }
@@ -439,6 +468,7 @@ fn SheetDomain::uses(
 fn sheet_walks(
   edges : Array[SheetUse],
   wrap~ : Bool,
+  both~ : Bool = false,
   allow_tips~ : Bool = false,
 ) -> Array[Array[SheetUse]] raise {
   let next = edges.map(e => {
@@ -457,7 +487,7 @@ fn sheet_walks(
       if !near(
           tip.point,
           if wrap {
-            align_turn(start.point, tip.point)
+            align_turn(start.point, tip.point, both~)
           } else {
             start.point
           },
@@ -490,8 +520,12 @@ fn sheet_walks(
       used[i] = true
       let edge = edges[i]
       if wrap && ring.last() is Some(prev) {
-        let dx = (prev.curve.at(1).point.x - edge.curve.at(0).point.x).round()
-        ring.push(edge.translate_u(dx))
+        let d = prev.curve.at(1).point.sub(edge.curve.at(0).point)
+        ring.push(
+          edge.translate_uv(
+            v(d.x.round(), if both { d.y.round() } else { 0 }, 0),
+          ),
+        )
       } else {
         ring.push(edge)
       }
@@ -507,9 +541,12 @@ fn sheet_walks(
 fn sheet_cycles(
   edges : Array[SheetUse],
   wrap~ : Bool = false,
+  both~ : Bool = false,
 ) -> Array[Array[SheetUse]] raise {
-  let rings = sheet_walks(edges, wrap~)
-  if wrap {
+  let rings = sheet_walks(edges, wrap~, both~)
+  if both {
+    closed_cycles(rings)
+  } else if wrap {
     band_cycles(rings)
   } else {
     rings
@@ -522,8 +559,9 @@ fn SheetDomain::divide_at(
   cuts : Array[@nurbs.Curve],
 ) -> (Array[SheetPiece], DividedChart) raise {
   let wrap = f.axis != 0
+  let both = f.axis == 3
   let initial = f.uses(cuts)
-  let walks = sheet_walks(initial, wrap~, allow_tips=true)
+  let walks = sheet_walks(initial, wrap~, both~, allow_tips=true)
   // Test incidence before opening the periodic cover. A section and
   // its twin in the same walk leave a trace but remove no material.
   let imprints = []
@@ -534,14 +572,31 @@ fn SheetDomain::divide_at(
       }
     }
   }
+  if both {
+    let active = if imprints.is_empty() {
+      walks
+    } else {
+      sheet_walks(f.uses(cuts, omit=imprints), wrap~, both~)
+    }
+    imprints.append(winding_imprints(active))
+  }
   imprints.sort()
   // Reconstruct rim stations from separating curves alone. Otherwise
   // moving the tip of a trace could invalidate an unrelated region key.
   let (edges, rings) = if imprints.is_empty() {
-    (initial, if wrap { band_cycles(walks) } else { walks })
+    (
+      initial,
+      if both {
+        closed_cycles(walks)
+      } else if wrap {
+        band_cycles(walks)
+      } else {
+        walks
+      },
+    )
   } else {
     let edges = f.uses(cuts, omit=imprints)
-    (edges, sheet_cycles(edges, wrap~))
+    (edges, sheet_cycles(edges, wrap~, both~))
   }
   let cells : Array[Array[Array[SheetUse]]] = []
   let holes = []
@@ -556,6 +611,14 @@ fn SheetDomain::divide_at(
       holes.push(ring)
     }
   }
+  // A collection of disks on a full torus also leaves the punctured
+  // torus outside them. It has no physical outer boundary.
+  if both &&
+    !f.loops.any(w => w.outer) &&
+    !rings.any(r => r.any(e => e.rim is None && e.seam == 0)) {
+    cells.push([[]])
+    areas.push(1.0)
+  }
   guard cells.length() > 1 ||
     (cells.length() == 1 && imprints.length() == cuts.length()) else {
     fail("Inconsistent sheet partition")
@@ -567,8 +630,24 @@ fn SheetDomain::divide_at(
   for ring in holes {
     let probe = ring[0].curve.at(0.5).point
     let mut best = -1
-    let mut offset = 0.0
+    let mut offset = v(0, 0, 0)
     for i, cell in cells {
+      if both {
+        if best >= 0 && areas[i] >= areas[best] {
+          continue
+        }
+        if cell[0].is_empty() {
+          best = i
+          offset = v(0, 0, 0)
+        } else if !cell[0].any(e => {
+            e.seam != 0 && ring.any(h => h.seam == -e.seam)
+          }) &&
+          closed_hole_offset(ring, cell[0]) is Some(delta) {
+          best = i
+          offset = delta
+        }
+        continue
+      }
       let boundary = cell[0].map(e => e.side())
       // A symmetric hole can put the midpoint exactly on a cut
       // introduced by connect_rims. Probe between true extrema,
@@ -606,11 +685,11 @@ fn SheetDomain::divide_at(
         candidates.search_by(dx => inside(boundary, v(p.x + dx, p.y, p.z)))
         is Some(k) {
         best = i
-        offset = candidates[k]
+        offset = v(candidates[k], 0, 0)
       }
     }
     guard best >= 0 else { fail("Detached inner sheet boundary") }
-    cells[best].push(ring.map(e => e.translate_u(offset)))
+    cells[best].push(ring.map(e => e.translate_uv(offset)))
     for i, cell in cells {
       if cell[0].any(e => e.seam != 0 && ring.any(h => h.seam == -e.seam)) {
         guard parent[i] < 0 && i != best else {
@@ -636,6 +715,7 @@ fn SheetDomain::divide_at(
     // the intervals on the original rims, never a tile index.
     let border = cells[root][0]
     let fixed = if !wrap ||
+      both ||
       bounded ||
       border.any(e => e.seam == 0 && e.rim is None) {
       bounded
@@ -644,6 +724,18 @@ fn SheetDomain::divide_at(
       hi - lo >= 1 - EPS
     }
     let rim = []
+    // Parallel cuts with different homology can have the same count,
+    // side and empty physical rim. Never rebind across such an edit.
+    if both {
+      if border.is_empty() {
+        rim.push(("periodic/3/exterior", 0, 0, 0))
+      } else if border.search_by(e => e.seam == 0 && e.rim is None) is Some(i) {
+        let d = border[i].curve.at(0).point.sub(border[0].curve.at(0).point)
+        rim.push(
+          ("periodic/3/winding", 0, d.x.round().to_int(), d.y.round().to_int()),
+        )
+      }
+    }
     for edge in edges {
       if edge.rim is Some(key) && cells[root][0].any(e => e.rim == Some(key)) {
         if f.axis == 0 {
@@ -700,7 +792,7 @@ fn SheetDomain::divide_at(
       label_uv: if f.axis == 0 {
         label_uv
       } else {
-        wrap_point(label_uv)
+        wrap_point(label_uv, both~)
       },
     }
   })

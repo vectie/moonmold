@@ -2,6 +2,30 @@
 
 ## Native runtime
 
+- [Dividing a surface closed in U and V](FREEFORM_TO_DELIVERY.md#divide-a-sheet-with-two-periods)
+  requires the tile origin in both coordinates. Use the integer
+  displacement of a lifted rim to distinguish an axial cut from an
+  equatorial one. Two reversed lines a unit apart in V may be real
+  end rims on a sleeve. Applying the two-period link rule to them
+  loses the window in `window.sheet-pair.json`.
+- A side cut at y = 15 mm leaves a punctured exterior. Its symmetric
+  opening put a clear chart cut at 0.24999999999999806. The residual
+  knot span produced coincident mesh vertices. Choose the exact nearby
+  support knot for both neighbours before mapping the opening. Keep
+  the real boundary intact and leave triangulation tolerances alone.
+- A straight UV locus can run at cubic speed. The first ring-pair
+  export had a valid volume but a 0.0132 mm same-parameter gap in
+  Open CASCADE. Compare homogeneous differences on the common spans
+  before shortening a p-curve to a line. Preserve the inverse trim's
+  knot times or fit against the spatial parameter. Check reversed
+  edges too. A boundary comparison that allows retiming cannot
+  establish STEP parameter agreement.
+- For the edited ring pair (g = 2 mm), boundary drawing export can
+  take minutes. A sample of the native drawing process showed
+  `spline_blocks` descending into repeated domain containment and UV
+  inversion. Benchmark that case separately from section area before
+  changing visibility. The section must retain two loops.
+
 - The pierced winding band exposes twelve rim paths. Source and
   offset endpoints can project to nearly the same point. Do not
   deduplicate by screen position. Each path maps to a separate

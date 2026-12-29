@@ -16,6 +16,11 @@ fn turn_basis(low : Array[@nurbs.Curve]) -> TurnBasis raise {
     c.validate()
   }
   let d = low[low.length() - 1].at(1).point.sub(low[0].at(0).point)
+  winding_basis(d)
+}
+
+///|
+fn winding_basis(d : Vec) -> TurnBasis raise {
   let p = d.x.round()
   let q = d.y.round()
   guard d.sub(v(p, q, 0)).length() < 1.0e-11 && (p.abs() + q.abs()) * EPS < 1 else {
@@ -34,6 +39,27 @@ fn turn_basis(low : Array[@nurbs.Curve]) -> TurnBasis raise {
 }
 
 ///|
+fn TurnBasis::map_curve(
+  f : TurnBasis,
+  c : @nurbs.Curve,
+  inverse : Bool,
+) -> @nurbs.Curve raise {
+  @nurbs.curve(
+    c.basis,
+    c.poles.map(t => {
+      let x = t.point.x
+      let y = t.point.y
+      let point = if inverse {
+        v(f.p * x - f.b * y, f.q * x + f.a * y, 0)
+      } else {
+        v(f.a * x + f.b * y, f.p * y - f.q * x, 0)
+      }
+      { ..t, point, }
+    }),
+  )
+}
+
+///|
 // Author both rims in the support's UV coordinates. The periodic
 // coordinate advances one turn from start to finish, possibly
 // reversing in between. The other coordinate runs from low to high.
@@ -47,19 +73,7 @@ fn winding_boundary(
   let basis = if double_period(support) { Some(turn_basis(low)) } else { None }
   fn exchange(c : @nurbs.Curve, inverse : Bool) -> @nurbs.Curve raise {
     if basis is Some(f) {
-      return @nurbs.curve(
-        c.basis,
-        c.poles.map(t => {
-          let x = t.point.x
-          let y = t.point.y
-          let point = if inverse {
-            v(f.p * x - f.b * y, f.q * x + f.a * y, 0)
-          } else {
-            v(f.a * x + f.b * y, f.p * y - f.q * x, 0)
-          }
-          { ..t, point, }
-        }),
-      )
+      return f.map_curve(c, inverse)
     }
     if axis == 1 {
       return c
