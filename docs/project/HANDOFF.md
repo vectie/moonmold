@@ -539,6 +539,23 @@
   close the diagram of a winding band but must generate no wall.
   Filling the projected outline alone can make a sleeve look capped.
   Project the occupied UV strips and draw only the physical outlines.
+- For [two curved sheets](FREEFORM_TO_DELIVERY.md#bend-both-surfaces),
+  a boundary root can occur in multiple child boxes and on more
+  than one box face. Merge in parameter space, including the tool
+  station. Merging by spatial point alone can erase a later turn.
+  Retain the full pair of UV paths. Projecting a folded tool back
+  from the spatial edge can fail even on a valid intersection.
+  In independent area checks, double the integration density on
+  both sides of an inserted knot. A fixed four panels on each span
+  gave the same inaccurate result at both requested resolutions.
+  On the two-turn spiral cut by an axial plane, localizing a sector
+  from an extremum just past a quarter knot created a 4.44 × 10⁻¹⁶
+  parameter span. Snap both lifted endpoints to nearby knot copies
+  before deriving the window and the UV remap. Keep the integration
+  tolerance and check the three joined neighbours against 24π mm².
+  The first pole after the positive Y start of the outer rail moves
+  towards negative X on a positive twist. Check this on reopening
+  both a ruled tool and a bowed net.
 - For [unequal rims](FREEFORM_TO_DELIVERY.md#vary-the-two-rims),
   an upper weight of 1.6 places mid-height at UV height 1/2.6.
   Interpolate the physical position first, then invert the weights.

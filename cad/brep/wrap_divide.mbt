@@ -136,6 +136,21 @@ fn SheetDomain::localize(
       hi = hi.max(u)
     }
   }
+  // A measured extremum can land a few ulps across a knot, even at
+  // the seam in a later turn. Use the same exact endpoints for both
+  // the support and the UV remap. Otherwise a near-zero end span
+  // amplifies derivative roundoff during surface integration.
+  fn station(u : Double) -> Double {
+    for k in f.support.u.knots {
+      let x = k + (u - k).round()
+      if (x - u).abs() < 2.0e-15 {
+        return x
+      }
+    }
+    u
+  }
+  lo = station(lo)
+  hi = station(hi)
   let width = hi - lo
   guard width > EPS else { fail("Expected a bounded sheet sector") }
   if width >= 1 - EPS {

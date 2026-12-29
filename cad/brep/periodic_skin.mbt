@@ -168,9 +168,8 @@ fn PeriodicLayout::charts(layout : PeriodicLayout) -> Array[SheetChart] raise {
     let support = band.support(layout.surface)
     for face in band.faces {
       let uv = face.map(w => w.map(e => e.chart_uv()))
-      let area_mm2 = if support.net[0].length() == 2 &&
-        uv.any(w => w.any(c => c.basis.degree > 1)) {
-        ruled_area(support, uv)
+      let area_mm2 = if uv.any(w => w.any(c => c.basis.degree > 1)) {
+        uv_wire_area(support, uv)
       } else {
         let patch = chart_patch(support, face, true, [])
         let acc : Integral = {

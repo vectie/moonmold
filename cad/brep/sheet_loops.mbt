@@ -395,9 +395,8 @@ fn open_sheet_face(
   }
   let centre = support.at(0.5, 0.5)
   let area_mm2 = if !active.is_empty() &&
-    (support.net.length() == 2 || support.net[0].length() == 2) &&
     !projectable(support, centre.du.cross(centre.dv)) {
-    ruled_area(support, loops.map(w => w.edges))
+    uv_wire_area(support, loops.map(w => w.edges))
   } else {
     acc.spline(support, patch)
   }

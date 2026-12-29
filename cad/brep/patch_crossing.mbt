@@ -1,0 +1,110 @@
+///|
+// Strictly oriented cones imply an injective three-parameter map.
+// The difference between two evaluations is a sum of three secants,
+// each in its own cone. No nonzero combination can cancel.
+fn independent_cones(a : Directions, b : Directions, c : Directions) -> Bool {
+  let sign = if a.mean.cross(b.mean).dot(c.mean) > 0 { 1.0 } else { -1.0 }
+  for x in a.rays {
+    for y in b.rays {
+      let n = x.cross(y)
+      for z in c.rays {
+        if !(n.dot(z) * sign > 1.0e-10) {
+          return false
+        }
+      }
+    }
+  }
+  true
+}
+
+///|
+// Solve Du x + Dv y - T z = rhs in local patch coordinates.
+fn crossing_step(f : @nurbs.Frame, t : Vec, rhs : Vec) -> Vec? {
+  let n = f.du.cross(f.dv)
+  let det = n.dot(t)
+  if det.abs() <= 1.0e-12 * n.length() * t.length() {
+    return None
+  }
+  Some(
+    v(rhs.cross(f.dv).dot(t), f.du.cross(rhs).dot(t), -n.dot(rhs)).scale(
+      1 / det,
+    ),
+  )
+}
+
+///|
+fn patch_root(
+  patch : @nurbs.Surface,
+  edge : @nurbs.Curve,
+  initial : Vec,
+) -> Vec? {
+  let mut p = initial
+  for _ in 0..<18 {
+    let f = patch.at(p.x, p.y)
+    let e = edge.at(p.z)
+    let gap = e.point.sub(f.point)
+    guard crossing_step(f, e.tangent, gap) is Some(d) else { return None }
+    if d.length() < 1.0e-13 && gap.length() < 1.0e-11 {
+      return Some(p)
+    }
+    fn step(x : Double) {
+      x.clamp(min=0, max=1)
+    }
+    let q = v(step(p.x + d.x), step(p.y + d.y), step(p.z + d.z))
+    if q == p {
+      break
+    }
+    p = q
+  }
+  None
+}
+
+///|
+// Intersect a Bezier edge with a Bezier patch, retaining all three
+// parameters. A missed Newton step does not imply an empty box.
+fn patch_crossings(
+  surface : @nurbs.Surface,
+  edge : @nurbs.Curve,
+  emit : (Vec) -> Unit raise,
+) -> Unit raise {
+  let hits : Array[Vec] = []
+  fn visit(
+    cell : WallCell,
+    c : @nurbs.Curve,
+    lo : Double,
+    hi : Double,
+    depth : Int32,
+  ) -> Unit raise {
+    let pts = c.poles.map(p => p.point)
+    let n = cell.along.mean.cross(cell.across.mean)
+    if hulls_apart(cell.points(), pts, [n, n.scale(-1)]) {
+      return
+    }
+    let along = directions(c.poles.map(p => [p]))
+    if independent_cones(cell.along, cell.across, along) &&
+      patch_root(cell.net, c, v(0.5, 0.5, 0.5)) is Some(q) {
+      let p = v(
+        cell.u0 + (cell.u1 - cell.u0) * q.x,
+        cell.v0 + (cell.v1 - cell.v0) * q.y,
+        lo + (hi - lo) * q.z,
+      )
+      if !hits.any(other => other.sub(p).length() < 1.0e-12) {
+        hits.push(p)
+        emit(p)
+      }
+      return
+    }
+    guard depth < 30 else { fail("Unresolved crossing at patch boundary") }
+    if along.span > cell.along.span.max(cell.across.span) {
+      let (a, b) = c.split(0.5)
+      let mid = (lo + hi) / 2
+      visit(cell, a, lo, mid, depth + 1)
+      visit(cell, b, mid, hi, depth + 1)
+    } else {
+      let (a, b) = cell.halve()
+      visit(a, c, lo, hi, depth + 1)
+      visit(b, c, lo, hi, depth + 1)
+    }
+  }
+  visit(wall_cell((0, 0), surface, 0, 1, 0, 1), edge, 0, 1, 0)
+}

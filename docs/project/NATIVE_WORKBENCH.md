@@ -859,9 +859,26 @@ keep one strip of 251.327 mm². The cutter has three selectable regions.
 For a taper, open [tapered-cut.sheet-pair.json](../../fixtures/kernel/tapered-cut.sheet-pair.json)
 or set **Base radius** to 10 and **Top radius** to 6. At 8 mm high
 each strip measures 224.794 mm². Change the top radius to 12 to
-flare the sleeve. Overhang is measured from the wider rim. Equal
-radii restore a cylinder. The dimensions are recovered from the
+flare the sleeve. Overhang is measured from the largest radius anywhere along the
+profile. Equal rims with zero bulge restore a cylinder. The dimensions are recovered from the
 two source surfaces when you reopen a saved pair.
+
+For a [barrel](../../fixtures/kernel/barrel.sheet-pair.json), use
+10 mm at both rims, height 8, overhang 2, two turns, **Bulge** 2 and
+**Cutter bow** 0. Select A1. The strip measures 325.047 mm².
+
+- Bulge changes the radius at half height relative to the average
+  of the two end radii. Enter −2 for a waist of radius 8 mm.
+  The strip now measures 251.897 mm². Undo to restore the barrel.
+- Enter 0.5 for **Cutter bow**. This bends the cutting surface
+  between its two rails. The two strips now have different areas,
+  321.829 and 328.265 mm². Save the pair and reopen it to adjust
+  the bow or edit the control net directly. To recover the preset
+  after a control point edit, undo the edit.
+- A profile that reaches the axis cannot form a sleeve. Increase
+  the bulge and submit again. The prior selection remains available.
+
+See [limits and independent measurements](FREEFORM_TO_DELIVERY.md#bend-both-surfaces).
 
 To test a cut through an opening, start with the default pair.
 On A add an opening called `port`, centred at (0.25, 0.5) with width

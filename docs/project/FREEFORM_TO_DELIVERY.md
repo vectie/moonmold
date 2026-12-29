@@ -664,13 +664,104 @@ matched in each case. The ideal normal sweep gives
 area × d × (1 + dH/((R+r)√(H²+(R−r)²))) = 56.983916 mm³.
 The measured difference of 0.009505 mm³ includes the fitted offset.
 
-**Boundary.** Before clipping, each supported branch traverses the
-full rail parameter. Both sheets need a single linear span across
-their respective rails. Only the sleeve closes around a period.
+**Ruled solver boundary.** Before clipping, each supported branch
+traverses the full rail parameter. Both sheets need a single linear
+span across their respective rails. For curved sections see
+[Bend both surfaces](#bend-both-surfaces).
 Ambiguous roots, parallel rulings, unresolved joins and failed
 residual checks defer to the chart solver. Arbitrary double curvature,
 branch birth inside a span, tangency and coincident patches remain
 outside this construction.
+
+### Bend both surfaces
+
+**Starting case.** On `73eb9bf` a [barrel](../../fixtures/kernel/barrel.sheet-pair.json)
+cut with the same two rails failed with `Unresolved transverse spline chart`.
+Changing one control radius had removed the linear ruling. The user
+should still be able to retain a strip and edit either surface.
+
+1. **Construct.** Set the sleeve radius to
+   R(t) = (1−t)R₀ + tR₁ + 4bt(1−t). Bulge b is the displacement at
+   half height. Evaluate the interior extremum as well as both end
+   radii before adding the overhang. A signed bow bends each cross
+   section of the cutter by a second quadratic. Both inputs remain
+   ordinary `Turn`, `Rule` or `Net` recipes. Reconstruct controls only
+   when regeneration reproduces the original geometry exactly.
+2. **Isolate.** Retain the direct determinant solver for two ruled
+   sheets. For rational tensor spans, consider A(u,v) = B(s,r).
+   Reject disjoint control hulls. Bound directions of Aᵤ, Aᵥ and Bᵣ
+   by weighted control differences. A strict common determinant
+   sign for all triples excludes two solutions at a fixed s by
+   integrating each derivative along a coordinate segment. It also
+   excludes a closed component inside that cell. Subdivide when
+   the cones are too wide to decide.
+3. **Trace.** Find all intersections of a boundary curve with the
+   opposite patch on the eight faces of the parameter box. A missed
+   Newton iteration requires subdivision. Use the implicit derivative
+   to distinguish entries, exits and corners. Join with agreement in
+   both parameter domains. A branch may begin or end partway along
+   the cutter at a physical rim. Rescale its full interval before
+   clipping. Retain the true turn count across a periodic seam.
+4. **Bound and measure.** Substitute the two cubic UV paths into their
+   rational tensor cells. Bisect until the difference control hull
+   bounds the entire span at 10⁻⁷ mm. Integrate folded sheets from
+   the known UV wires. Split the inner and outer quadrature at
+   support knots. Keep the closed-form integral for linear rulings.
+5. **Deliver.** Retain A1, reopen the pair, reverse the motion and
+   vary both radii, bulge and bow. Check undo and redo against the
+   saved source. Thicken the original selections by 0.25 mm at a
+   fit tolerance of 0.001 mm. Compare the import to an independent
+   STEP rewrite and the ideal normal sweep.
+
+**Independent checks.** With both rim radii 10 mm, height 8 mm and
+bulge 2 mm, let x = 2t−1. The profile is r = 12−2x² and z = 4+4x.
+A straight cutter leaves two strips, each with area
+2π(21√2 + 25 asinh(1)) = 325.046923 mm². With bow d the cutter
+section in its rotating frame is (Lq, d(1−q²)), where L is the rail
+radius and −1 ≤ q ≤ 1. Solve its squared distance to the axis for r².
+The two angles are π ± 2 asin(|d|(1−q²)/r). Independently integrate
+each angle times r along the profile.
+
+| Profile and cutter | Smaller area (mm²) | Larger area (mm²) |
+| --- | ---: | ---: |
+| Barrel, straight | 325.046923 | 325.046923 |
+| Waist, straight | 251.897055 | 251.897055 |
+| Barrel, bow 0.5 | 321.828636 | 328.265210 |
+| Radii 9 to 7, height 12, overhang 3, bulge −1.5, bow −0.55, −1 turn | 270.242646 | 288.395087 |
+
+The eight strip areas agreed with that calculation within
+3.83 × 10⁻⁷ mm². For the barrel, the ideal outward sweep on A1
+measures 83.836546 mm³ with a straight cutter and 84.665161 mm³ with
+bow 0.5. The actual fitted skins measured 83.816941 and 84.645377
+mm³ in Open CASCADE 7.9.3. Each was a valid solid. After rewriting,
+MoonMold matched 26/26 faces on each solid, and the reimported
+volumes agreed with the external reader to six decimals.
+
+The independent review covers 20 runs including repeated saved
+inputs, partial crossings, nonuniform weights, a rotated and
+translated pair, knot insertion on both surfaces and an asymmetric
+cutter with varying cross-section heights. At 41,000 stations the maximum
+edge discrepancies were below 9.28 × 10⁻⁸ mm on A and
+5 × 10⁻¹⁴ mm on B. Independent integration of each complete surface
+agreed with the partition sums within 2.65 × 10⁻¹⁰ mm². All 23
+earlier sheet-pair fixtures gave byte-identical CLI reports.
+
+**Change only the number of turns.** Use radii 10.1 and 8.75, height
+16.5, bulge 1.325, overhang 2.55 and bow −0.35 mm. The maximum
+radius is 10.1 + 3.95² / (16 × 1.325) mm. Winding changes the phase
+at each height, leaving the angular widths unchanged. For one through
+four turns in both directions, all sixteen strip areas agreed with
+539.704212923 and 549.286848771 mm² to within 8.52 × 10⁻⁷ mm².
+Reversing direction alone changed each area by less than 4 × 10⁻¹² mm².
+The additional eight runs checked 16,400 positions on the two seams.
+
+**Remaining boundary.** This path needs one periodic support and an
+open tool, a regular graph over the chosen tool coordinate in each
+accepted cell, and isolated transverse boundary roots. A tangency
+to a split plane, singular station, contact patch or unresolved
+join returns control to the general chart solver. Do not infer
+support for arbitrary closed interior components or two periodic
+surfaces from these tests.
 
 ## Execution order
 
@@ -705,7 +796,7 @@ stated geometry and operation.
 
 | Passing case | Remaining limit |
 | --- | --- |
-| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Join winding rims through multiple crossings](#join-winding-rims-through-multiple-crossings). [Cut a spiral across multiple turns](#cut-a-spiral-across-multiple-turns). [Find winding cuts from the rails](#find-winding-cuts-from-the-rails). [Vary the two rims](#vary-the-two-rims). | Resolve winding intersections between two general freeform surfaces, general singular loci and overlap outside the verified chart substitutions. |
+| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Join winding rims through multiple crossings](#join-winding-rims-through-multiple-crossings). [Cut a spiral across multiple turns](#cut-a-spiral-across-multiple-turns). [Find winding cuts from the rails](#find-winding-cuts-from-the-rails). [Vary the two rims](#vary-the-two-rims). [Bend both surfaces](#bend-both-surfaces). | Resolve winding branches that reverse in the tool coordinate, closed interior components, two periodic supports, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Open both ends](#open-both-ends), change the signed offset, restore the edited solid and [detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle). | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). [Edit one wall](#change-one-wall-without-refitting-its-neighbours) or [move a blind floor](#stop-a-passage-at-a-planar-floor). [Edit the radius stations](#edit-the-radius-stations). | The table uses existing named producers. Material islands inside holes and splitting or merging passages remain open. |

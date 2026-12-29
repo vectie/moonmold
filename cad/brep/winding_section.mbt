@@ -1,9 +1,14 @@
 ///|
-// A section is followed in the motion coordinate of the ruled tool.
+// A section is followed in one coordinate of the tool.
 // Unwrap the sleeve only at joins and require agreement in both UVs.
 fn ruling_chains(spans : Array[RulingSpan]) -> Array[Array[RulingSpan]] raise {
   let chains : Array[Array[RulingSpan]] = []
   spans.sort_by((a, b) => a.lo.compare(b.lo))
+  fn boundary(piece : RulingSpan, end : Int32) {
+    let y = piece.sleeve[end].point.y
+    let r = piece.blade[end].point.y
+    y == 0 || y == 1 || r == 0 || r == 1
+  }
   for part in spans {
     let p = part.sleeve[0].point
     if part.lo == 0 {
@@ -17,6 +22,10 @@ fn ruling_chains(spans : Array[RulingSpan]) -> Array[Array[RulingSpan]] raise {
       near(last.blade[3].point, part.blade[0].point) &&
       near(q, align_turn(p, q))
     })
+    if matches.is_empty() && boundary(part, 0) {
+      chains.push([part])
+      continue
+    }
     guard matches is [chain] else { fail("Unresolved ruling branch") }
     let shift = (chain[chain.length() - 1].sleeve[3].point.x - p.x).round()
     chain.push({
@@ -24,7 +33,10 @@ fn ruling_chains(spans : Array[RulingSpan]) -> Array[Array[RulingSpan]] raise {
       sleeve: part.sleeve.map(a => { ..a, point: a.point.add(v(shift, 0, 0)), }),
     })
   }
-  guard chains.all(chain => (chain[chain.length() - 1].hi - 1).abs() < 1.0e-11) else {
+  guard chains.all(chain => {
+    let last = chain[chain.length() - 1]
+    (last.hi - 1).abs() < 1.0e-11 || boundary(last, 3)
+  }) else {
     fail("Ruling branch ends inside a chart")
   }
   chains
@@ -38,9 +50,11 @@ fn ruling_path(
   first : Bool,
   swap : Bool,
 ) -> @nurbs.Curve raise {
+  let start = chain[0].lo
+  let length = chain[chain.length() - 1].hi - start
   let rows = chain.map(e => {
     (
-      e.hi,
+      (e.hi - start) / length,
       if first {
         e.sleeve
       } else if swap {
@@ -177,42 +191,16 @@ fn SheetDomain::winding_sections(
 ) -> Array[SheetSeam]? raise {
   let s = sleeve.support
   let t = tool.support
-  guard sleeve.axis != 0 &&
-    tool.axis == 0 &&
-    s.net[0].length() == 2 &&
-    (t.net.length() == 2 || t.net[0].length() == 2) &&
-    spline_plane(t) is None else {
+  guard sleeve.axis != 0 && tool.axis == 0 && spline_plane(t) is None else {
     return None
   }
-  let rise = s.net[0][1].point.sub(s.net[0][0].point)
-  let delta = if s.net.all(row => {
-      row[0].weight == row[1].weight &&
-      row[1].point.sub(row[0].point).sub(rise).length() < 1.0e-11
-    }) {
-    Some(rise)
+  let swap = t.net.length() == 2 ||
+    (t.net[0].length() > 2 && t.u.breaks().length() < t.v.breaks().length())
+  let oriented = if swap { t.transpose() } else { t }
+  let pieces = if s.net[0].length() == 2 && oriented.net[0].length() == 2 {
+    ruled_spans(s, oriented)
   } else {
-    None
-  }
-  let ends = s.transpose()
-  let profile = ends.iso(0)
-  let lower = profile.spans(0, 1)
-  let upper = ends.iso(1).spans(0, 1)
-  let swap = t.net.length() == 2
-  let rails = if swap { t } else { t.transpose() }
-  let left = rails.iso(0)
-  let right = rails.iso(1)
-  let pieces = []
-  let spans = right.spans(0, 1)
-  for i, (lo, hi, ps) in left.spans(0, 1) {
-    let basis = @nurbs.bezier(left.basis.degree)
-    let a = @nurbs.curve(basis, ps)
-    let b = @nurbs.curve(basis, spans[i].2)
-    for j, (u, r, row) in lower {
-      let arc = @nurbs.curve(@nurbs.bezier(profile.basis.degree), row)
-      let top = @nurbs.curve(arc.basis, upper[j].2)
-      let cell = RulingCell::{ profile: arc, top, delta, a, b, }
-      cell.trace(u, r - u, lo, hi - lo, pieces)
-    }
+    transverse_spans(s, oriented)
   }
   let result = []
   for chain in ruling_chains(pieces) {
@@ -262,4 +250,41 @@ fn SheetDomain::winding_sections(
   } else {
     Some(result)
   }
+}
+
+///|
+fn ruled_spans(
+  s : @nurbs.Surface,
+  t : @nurbs.Surface,
+) -> Array[RulingSpan] raise {
+  let rise = s.net[0][1].point.sub(s.net[0][0].point)
+  let delta = if s.net.all(row => {
+      row[0].weight == row[1].weight &&
+      row[1].point.sub(row[0].point).sub(rise).length() < 1.0e-11
+    }) {
+    Some(rise)
+  } else {
+    None
+  }
+  let ends = s.transpose()
+  let profile = ends.iso(0)
+  let lower = profile.spans(0, 1)
+  let upper = ends.iso(1).spans(0, 1)
+  let rails = t.transpose()
+  let left = rails.iso(0)
+  let right = rails.iso(1)
+  let pieces = []
+  let spans = right.spans(0, 1)
+  for i, (lo, hi, ps) in left.spans(0, 1) {
+    let basis = @nurbs.bezier(left.basis.degree)
+    let a = @nurbs.curve(basis, ps)
+    let b = @nurbs.curve(basis, spans[i].2)
+    for j, (u, r, row) in lower {
+      let arc = @nurbs.curve(@nurbs.bezier(profile.basis.degree), row)
+      let top = @nurbs.curve(arc.basis, upper[j].2)
+      let cell = RulingCell::{ profile: arc, top, delta, a, b, }
+      cell.trace(u, r - u, lo, hi - lo, pieces)
+    }
+  }
+  pieces
 }

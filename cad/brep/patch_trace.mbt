@@ -1,0 +1,232 @@
+///|
+// Follow the intersection in the first coordinate s of the tool.
+// p holds (u, v, r) such that A(u,v) = B(s,r). All coordinates are
+// local to a single pair of Bezier rectangles.
+priv struct PatchStation {
+  s : Double
+  p : Vec
+  slope : Vec
+}
+
+///|
+fn patch_station(
+  a : @nurbs.Surface,
+  b : @nurbs.Surface,
+  s : Double,
+  p : Vec,
+) -> PatchStation raise {
+  let left = a.at(p.x, p.y)
+  let right = b.at(s, p.z)
+  guard crossing_step(left, right.dv, right.du) is Some(slope) &&
+    left.point.sub(right.point).length() < 1.0e-10 else {
+    fail("Unresolved transverse patch station")
+  }
+  { s, p, slope, }
+}
+
+///|
+// With s fixed, the other three coordinates have independent cones.
+// Each component is therefore a graph over s. It cannot start or stop
+// inside the cell. Check every face, including the tool's two rails.
+fn patch_intervals(
+  a : @nurbs.Surface,
+  b : @nurbs.Surface,
+  corner : (PatchStation) -> Unit,
+) -> Array[(PatchStation, PatchStation)] raise {
+  let events : Array[PatchStation] = []
+  fn add(s : Double, p : Vec) -> Unit raise {
+    fn snap(x : Double) {
+      if x < 1.0e-12 {
+        0.0
+      } else if x > 1 - 1.0e-12 {
+        1.0
+      } else {
+        x
+      }
+    }
+    let s = snap(s)
+    let p = v(snap(p.x), snap(p.y), snap(p.z))
+    if !events.any(e => {
+        (e.s - s).abs() < 1.0e-12 && e.p.sub(p).length() < 1.0e-12
+      }) {
+      events.push(patch_station(a, b, s, p))
+    }
+  }
+  for k in [0.0, 1] {
+    patch_crossings(a, b.iso(k), p => add(k, p))
+    patch_crossings(a, b.transpose().iso(k), p => add(p.z, v(p.x, p.y, k)))
+    patch_crossings(b, a.iso(k), p => add(p.x, v(k, p.z, p.y)))
+    patch_crossings(b, a.transpose().iso(k), p => add(p.x, v(p.z, k, p.y)))
+  }
+  events.sort_by((a, b) => a.s.compare(b.s))
+  let mut start = None
+  let intervals = []
+  for j in events {
+    let mut entering = j.s == 0
+    let mut leaving = j.s == 1
+    for (x, dx) in [(j.p.x, j.slope.x), (j.p.y, j.slope.y), (j.p.z, j.slope.z)] {
+      if x == 0 || x == 1 {
+        guard dx.abs() > 1.0e-11 else { fail("Grazing a patch boundary") }
+        if (x == 0) == (dx > 0) {
+          entering = true
+        } else {
+          leaving = true
+        }
+      }
+    }
+    // A corner with opposite inequalities meets this box only at the
+    // corner. The continuation belongs to its neighbouring rectangles.
+    if entering && leaving {
+      corner(j)
+      continue
+    }
+    if entering {
+      guard start is None else { fail("Ambiguous patch entry") }
+      start = Some(j)
+    } else {
+      guard leaving && start is Some(first) && first.s < j.s else {
+        fail("Unpaired patch exit")
+      }
+      intervals.push((first, j))
+      start = None
+    }
+  }
+  guard start is None else { fail("Unpaired patch entry") }
+  intervals
+}
+
+///|
+fn patch_span(
+  a : WallCell,
+  b : WallCell,
+  left : PatchStation,
+  right : PatchStation,
+  out : Array[RulingSpan],
+  depth : Int32,
+) -> Unit raise {
+  let gap = right.s - left.s
+  let third = gap / 3
+  let ps = [
+    left.p,
+    left.p.add(left.slope.scale(third)),
+    right.p.sub(right.slope.scale(third)),
+    right.p,
+  ]
+  let x = ps.map(p => @nurbs.Pole::{ point: v(p.x, p.y, 0), weight: 1, })
+  let y = ps.mapi((i, p) => @nurbs.Pole::{
+    point: v(left.s + third * i.to_double(), p.z, 0),
+    weight: 1,
+  })
+  fn within(t : Double) {
+    t >= -1.0e-12 && t <= 1 + 1.0e-12
+  }
+  if ps.all(p => within(p.x) && within(p.y) && within(p.z)) &&
+    tensor_lift(a.net.net, x) is Some(first) &&
+    tensor_lift(b.net.net, y) is Some(second) &&
+    bounded_difference(first, second) {
+    fn original(cell : WallCell, row : Array[@nurbs.Pole]) {
+      row.map(p => {
+        ..p,
+        point: v(
+          cell.u0 + (cell.u1 - cell.u0) * p.point.x,
+          cell.v0 + (cell.v1 - cell.v0) * p.point.y,
+          0,
+        ),
+      })
+    }
+    out.push({
+      lo: b.u0 + (b.u1 - b.u0) * left.s,
+      hi: b.u0 + (b.u1 - b.u0) * right.s,
+      sleeve: original(a, x),
+      blade: original(b, y),
+    })
+    return
+  }
+  let s = (left.s + right.s) / 2
+  let initial = left.p.add(right.p).scale(0.5)
+  guard depth < 16 && patch_root(a.net, b.net.iso(s), initial) is Some(p) else {
+    fail("Cannot bound transverse patch intersection")
+  }
+  let mid = patch_station(a.net, b.net, s, p)
+  patch_span(a, b, left, mid, out, depth + 1)
+  patch_span(a, b, mid, right, out, depth + 1)
+}
+
+///|
+fn transverse_spans(
+  sleeve : @nurbs.Surface,
+  tool : @nurbs.Surface,
+) -> Array[RulingSpan] raise {
+  let result = []
+  let corners = []
+  fn pair(a : WallCell, b : WallCell, depth : Int32) -> Unit raise {
+    if !a.bounds.overlaps(b.bounds) ||
+      hulls_apart(a.points(), b.points(), [
+        a.along.mean.cross(a.across.mean),
+        b.along.mean.cross(b.across.mean),
+      ]) {
+      return
+    }
+    if independent_cones(a.along, a.across, b.across) {
+      for
+        (left, right) in patch_intervals(a.net, b.net, j => {
+          corners.push(
+            (
+              v(a.u0 + (a.u1 - a.u0) * j.p.x, a.v0 + (a.v1 - a.v0) * j.p.y, 0),
+              v(b.u0 + (b.u1 - b.u0) * j.s, b.v0 + (b.v1 - b.v0) * j.p.z, 0),
+            ),
+          )
+        }) {
+        patch_span(a, b, left, right, result, 0)
+      }
+      return
+    }
+    guard depth < 20 else { fail("Non-transverse winding cell") }
+    // Split in the station direction when the cutter's cross curves
+    // rotate. Avoid slicing at a potentially constant trim parameter.
+    if depth % 2 == 0 {
+      let (l, r) = a.halve()
+      pair(l, b, depth + 1)
+      pair(r, b, depth + 1)
+    } else if b.net.v.degree > 1 && depth % 4 == 3 {
+      let (l, r) = b.halve()
+      pair(a, l, depth + 1)
+      pair(a, r, depth + 1)
+    } else {
+      let (l, r) = b.net.split(0.5)
+      let m = (b.u0 + b.u1) / 2
+      pair(a, wall_cell(b.ring, l, b.u0, m, b.v0, b.v1), depth + 1)
+      pair(a, wall_cell(b.ring, r, m, b.u1, b.v0, b.v1), depth + 1)
+    }
+  }
+  fn cells(s : @nurbs.Surface) -> Array[WallCell] raise {
+    let us = s.u.breaks()
+    let vs = s.v.breaks()
+    let pieces = []
+    for i in 1..<us.length() {
+      for j in 1..<vs.length() {
+        let net = s.trim(us[i - 1], us[i], vs[j - 1], vs[j])
+        pieces.push(wall_cell((i, j), net, us[i - 1], us[i], vs[j - 1], vs[j]))
+      }
+    }
+    pieces
+  }
+  let tools = cells(tool)
+  for a in cells(sleeve) {
+    for b in tools {
+      pair(a, b, 0)
+    }
+  }
+  // A separate point contact must still reach the contact solver.
+  for (p, q) in corners {
+    guard result.any(part => {
+      [0, 3].any(i => {
+        let x = part.sleeve[i].point
+        near(x, align_turn(p, x)) && near(q, part.blade[i].point)
+      })
+    }) else {
+      fail("Isolated corner contact")
+    }
+  }
+  result
+}

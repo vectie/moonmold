@@ -184,7 +184,7 @@ fn Desk::study_edit(
   let pair = s.source
   match action {
     "twist" => {
-      guard twist_dimensions(pair) is Some(_) else {
+      guard twist_dimensions(pair) is Some(current) else {
         fail("Check twist dimensions")
       }
       let radius = number("radius")
@@ -192,6 +192,12 @@ fn Desk::study_edit(
       let next = twisted_pair(
         radius,
         top~,
+        bulge=if fields.contains("bulge") {
+          number("bulge")
+        } else {
+          current.bulge
+        },
+        bow=if fields.contains("bow") { number("bow") } else { current.bow },
         number("height"),
         number("extra"),
         @string.parse_int(field("turns")),

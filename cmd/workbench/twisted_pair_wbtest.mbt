@@ -28,7 +28,12 @@ test "cut a sleeve from two rails, edit, undo and thicken the saved selection" {
   revision(d, "action=undo")
   assert_eq(Json(s.source), Json(selected))
   revision(d, "action=redo")
-  assert_true(twist_dimensions(s.source) == Some((8.0, 8.0, 8.0, 4.0, 2)))
+  assert_true(
+    twist_dimensions(s.source)
+    is Some(
+      { base: 8, top: 8, height: 8, extra: 4, turns: 2, bulge: 0, bow: 0, },
+    ),
+  )
   revision(d, "action=adjust&sheet=b&net=1&u=2&v=1&dx=0&dy=0&dz=0.02")
   assert_true(twist_dimensions(s.source) is None)
   guard s.source.second is Rule(_, b) else { fail("Lost rail") }
@@ -134,7 +139,12 @@ test "edit either rim, retain a helical region and recover the dimensions" {
   assert_true((s.first.area_mm2 - area).abs() < 1.0e-6)
   revision(d, "action=twist&sheet=b&radius=6&top=10&height=8&extra=4&turns=-2")
   assert_true((s.first.area_mm2 - area).abs() < 1.0e-6)
-  assert_true(twist_dimensions(s.source) == Some((6.0, 10.0, 8.0, 4.0, -2)))
+  assert_true(
+    twist_dimensions(s.source)
+    is Some(
+      { base: 6, top: 10, height: 8, extra: 4, turns: -2, bulge: 0, bow: 0, },
+    ),
+  )
   revision(d, "action=undo")
   assert_eq(Json(s.source), Json(selected))
   revision(d, "action=redo")
@@ -172,6 +182,84 @@ test "changed weights on the upper rim preserve the frustum but move both trims 
         1.0e-7,
       )
       assert_true(d.support(true).at(q.x, q.y).point.sub(r).length() < 1.0e-7)
+    }
+  }
+}
+
+///|
+// r = 12 - 2x², z = 4 + 4x. One winding strip covers half of every
+// parallel. Integrate 8π(12 - 2x²)sqrt(1 + x²) from zero to one.
+fn barrel_strip() -> Double {
+  2.0 * @math.PI * (21 * 2.0.sqrt() + 25 * @math.asinh(1))
+}
+
+///|
+test "reshape the middle of a sleeve, retain the strip and reject axis collapse" {
+  let d = Desk::open(sample())
+  revision(d, "action=twist-pair")
+  revision(
+    d, "action=twist&sheet=b&radius=10&top=10&height=8&extra=2&turns=2&bulge=2&bow=0",
+  )
+  guard d.study is Some(s) else { fail("Missing barrel") }
+  let fixture = read_source(
+    @fs.read_file_to_string("fixtures/kernel/barrel.sheet-pair.json"),
+  )
+  assert_eq(Json(s.source), fixture)
+  revision(d, "action=keep&sheet=a&index=0")
+  assert_true((s.first.area_mm2 - barrel_strip()).abs() < 1.0e-6)
+  let original = s.source
+  let before = d.version
+  assert_true(
+    try {
+      revision(
+        d, "action=twist&sheet=b&radius=10&top=10&height=8&extra=2&turns=2&bulge=-10&bow=0",
+      )
+      false
+    } catch {
+      _ => true
+    },
+  )
+  assert_eq(d.version, before)
+  assert_eq(Json(s.source), Json(original))
+  revision(
+    d, "action=twist&sheet=b&radius=10&top=10&height=8&extra=4&turns=-2&bulge=-2&bow=0",
+  )
+  assert_true((s.first.area_mm2 - 251.89705523148).abs() < 1.0e-6)
+  revision(d, "action=undo")
+  assert_eq(Json(s.source), Json(original))
+  let clipped = original.first.divide(Shift(original.second, @solid.v(0, 0, 1)))
+  assert_eq(clipped.seams.length(), 2)
+  assert_eq(clipped.imprints(false).length(), 2)
+  assert_eq(clipped.first.length(), 1)
+  assert_true((clipped.first[0].area_mm2 - 2 * barrel_strip()).abs() < 1.0e-6)
+}
+
+///|
+test "curved cutter and curved sleeve retain both parameterizations after a swap" {
+  let pair = twisted_pair(10, 8, 2, 1, bulge=2, bow=0.5)
+  guard twist_dimensions(pair) is Some({ bulge: 2, bow: 0.5, .. }) else {
+    fail("Lost cutter dimensions")
+  }
+  let d = pair.second.divide(pair.first)
+  assert_eq(d.seams.length(), 2)
+  assert_eq(d.first.length(), 3)
+  assert_eq(d.second.length(), 2)
+  assert_true(
+    (d.second[0].area_mm2 + d.second[1].area_mm2 - 2 * barrel_strip()).abs() <
+    1.0e-6,
+  )
+  assert_true((d.second[0].area_mm2 - d.second[1].area_mm2).abs() > 1)
+  for seam in d.seams {
+    for i in 0..<=64 {
+      let t = i.to_double() / 64
+      let p = seam.first.at(t).point
+      let q = seam.second.at(t).point
+      let r = seam.edge.at(t)
+      assert_true(d.support(false).at(p.x, p.y).point.sub(r).length() < 1.0e-7)
+      assert_true(
+        d.support(true).at(q.x - q.x.floor(), q.y).point.sub(r).length() <
+        1.0e-7,
+      )
     }
   }
 }

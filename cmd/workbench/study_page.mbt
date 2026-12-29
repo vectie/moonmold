@@ -308,6 +308,10 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
             l(
               "Use a finite turn and height from 0 to 1.", "周向位置须为有限数，高度须在 0 到 1 之间。",
             )
+          "Sleeve reaches axis" =>
+            l(
+              "Increase the bulge so the sleeve stays clear of its axis.", "请增大中部鼓量，使套筒与轴线保持间距。",
+            )
           "Check twist dimensions" =>
             l(
               "Use positive dimensions and 1–4 turns in either direction.", "尺寸须为正数，圈数可选正反向 1 到 4 圈。",
@@ -595,8 +599,7 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
       }
       put("</form></details>")
     }
-    if key == "b" &&
-      twist_dimensions(s.source) is Some((r, top, h, extra, count)) {
+    if key == "b" && twist_dimensions(s.source) is Some(shape) {
       put(
         "<details class=recut open><summary>" +
         l("Twisted cut", "扭转切割") +
@@ -605,29 +608,34 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
       form(key)
       for
         (field, label, value) in [
-          ("radius", l("Base radius", "下沿半径"), r),
-          ("top", l("Top radius", "上沿半径"), top),
-          ("height", l("Height", "高度"), h),
-          ("extra", l("Overhang", "伸出量"), extra),
+          ("radius", l("Base radius", "下沿半径"), shape.base),
+          ("top", l("Top radius", "上沿半径"), shape.top),
+          ("bulge", l("Bulge", "中部鼓量"), shape.bulge),
+          ("height", l("Height", "高度"), shape.height),
+          ("extra", l("Overhang", "伸出量"), shape.extra),
+          ("bow", l("Cutter bow", "切面弓高"), shape.bow),
         ] {
         put(
           "<label>" +
           label +
-          " · mm<input type=number min=0.001 step=any name='\{field}' required value='\{value}'></label>",
+          " · mm<input type=number " +
+          (if field == "bulge" || field == "bow" { "" } else { "min=0.001 " }) +
+          "step=any name='\{field}' required value='\{value}'></label>",
         )
       }
       put("<label>" + l("Turns", "圈数") + "<select name=turns>")
       for turn in [-4, -3, -2, -1, 1, 2, 3, 4] {
         put(
           "<option" +
-          (if turn == count { " selected" } else { "" }) +
+          (if turn == shape.turns { " selected" } else { "" }) +
           ">\{turn}</option>",
         )
       }
       put(
         "</select></label><p>" +
         l(
-          "Use equal radii for a cylinder. Negative turns reverse the twist.", "上下半径相同即为圆筒。圈数为负时反向旋转。",
+          "Bulge changes the radius at half height. Use a negative value for a waist. Bow bends the cutter between its rails. Negative turns reverse the twist.",
+          "鼓量调整半高处的半径，负值收腰。弓高控制两导轨之间的弯曲。圈数为负时反向旋转。",
         ) +
         "</p>",
       )

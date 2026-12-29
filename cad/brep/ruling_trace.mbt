@@ -214,21 +214,21 @@ fn RulingCell::section_jet(c : RulingCell, s : Double) -> (Vec, Vec) raise {
 }
 
 ///|
-// Substitute the two polynomial parameters into a ruled Bezier cell.
+// Substitute the two polynomial parameters into a tensor Bezier cell.
 // The extended ruling may be outside the finite sheet. Clipping is
 // done only after the two complete lifts agree.
-fn ruling_lift(
-  a : Array[@nurbs.Pole],
-  b : Array[@nurbs.Pole],
+fn tensor_lift(
+  net : Array[Array[@nurbs.Pole]],
   path : Array[@nurbs.Pole],
 ) -> Array[@nurbs.Pole]? {
-  let basis = along_trim(path, v(1, 0, 0), 0, 1, a.length() - 1)
-  let t = path.map(p => p.point.y)
-  let size = basis[0].length() + t.length() - 1
+  let basis = along_trim(path, v(1, 0, 0), 0, 1, net.length() - 1)
+  let across = along_trim(path, v(0, 1, 0), 0, 1, net[0].length() - 1)
+  let size = basis[0].length() + across[0].length() - 1
   let weights = Array::make(size, 0.0)
   let pts = Array::make(size, v(0, 0, 0))
   for i, row in basis {
-    for (p, values) in [(a[i], t.map(x => 1.0 - x)), (b[i], t)] {
+    for k, p in net[i] {
+      let values = across[k]
       for j, w in bernstein_product(row, values) {
         weights[j] += p.weight * w
         pts[j] = pts[j].add(p.point.scale(p.weight * w))
@@ -262,7 +262,8 @@ fn RulingCell::trace(
 ) -> Unit raise {
   let coefficients = c.equation()
   let stops = c.stations(coefficients)
-  let top = c.top.poles
+  let sleeve = c.profile.poles.mapi((i, p) => [p, c.top.poles[i]])
+  let tool = c.a.poles.mapi((i, p) => [p, c.b.poles[i]])
   fn fit(lo : Double, hi : Double, depth : Int32) -> Unit raise {
     let ts = Array::makei(4, i => lo + (hi - lo) * i.to_double() / 3)
     let (p, dp) = c.section_jet(lo)
@@ -275,8 +276,8 @@ fn RulingCell::trace(
       weight: 1,
     })
     if a.all(p => p.point.x >= -1.0e-12 && p.point.x <= 1 + 1.0e-12) &&
-      ruling_lift(c.profile.poles, top, a) is Some(first) &&
-      ruling_lift(c.a.poles, c.b.poles, b) is Some(second) &&
+      tensor_lift(sleeve, a) is Some(first) &&
+      tensor_lift(tool, b) is Some(second) &&
       bounded_difference(first, second) {
       fn lift(ps : Array[@nurbs.Pole], offset : Double, scale : Double) {
         ps.map(p => { ..p, point: v(offset + scale * p.point.x, p.point.y, 0), })

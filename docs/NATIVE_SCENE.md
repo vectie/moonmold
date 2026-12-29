@@ -125,12 +125,16 @@ which edges belong to the chart cut. Only physical rims generate
 thickness walls. The label `/band` in a division diagram identifies a
 generated winding boundary. Rebuild it from the reported recipe.
 
-To derive a winding section, supply a closed ruled sleeve and
-a transverse ruled sheet. [Twisted-rule](../fixtures/kernel/twisted-rule.sheet-pair.json)
+To derive a winding section, supply a closed sleeve and
+a transverse sheet. [Twisted-rule](../fixtures/kernel/twisted-rule.sheet-pair.json)
 and [tapered-cut](../fixtures/kernel/tapered-cut.sheet-pair.json)
 both use `Turn` and `Rule`. The two profile endpoints set the rim radii.
 A `Net` with two columns can carry independent rational rims on a
-shared basis. No boundary is supplied. For the periodic
+shared basis. [Barrel](../fixtures/kernel/barrel.sheet-pair.json)
+uses a quadratic profile with a middle control at radius 14 mm.
+The actual radius there is 12 mm. A bowed tool uses a three-row
+`Net` with the same rail knots and weights on each row. The centre
+row is displaced twice the requested bow. No boundary is supplied. For the periodic
 support, the first coordinate of each reported UV trace can span
 several turns. Reduce it modulo one only at evaluation. Preserve the
 reported coordinate and parameter order for joining and clipping.
