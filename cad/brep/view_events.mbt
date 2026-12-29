@@ -3,6 +3,7 @@
 // arc seen edge-on can visit the same projected point twice.
 priv struct ImageSpan {
   c : Curve
+  profile : Bool
   start : Double
   end : Double
   low : Vec
@@ -12,14 +13,14 @@ priv struct ImageSpan {
 }
 
 ///|
-fn image_spans(c : Curve) -> Array[ImageSpan] {
+fn image_spans(c : Curve, profile~ : Bool = true) -> Array[ImageSpan] {
   // A Trace assigns each cubic one equal interval. Keep those
   // addresses when splitting at extrema, including shortened ends.
   if c is Trace(poles) {
     let n = poles.length() / 3
     let spans = []
     for i in 0..<n {
-      for s in image_spans(span_at(poles, i)) {
+      for s in image_spans(span_at(poles, i), profile~) {
         spans.push(ImageSpan::{
           ..s,
           start: (i.to_double() + s.start) / n.to_double(),
@@ -31,7 +32,7 @@ fn image_spans(c : Curve) -> Array[ImageSpan] {
   }
   let x = v(1, 0, 0)
   let y = v(0, 1, 0)
-  let cuts = c.extrema(x) + c.extrema(y)
+  let cuts = c.extrema(x, bernstein=profile) + c.extrema(y, bernstein=profile)
   cuts.sort()
   let spans = []
   for i in 1..<cuts.length() {
@@ -46,14 +47,32 @@ fn image_spans(c : Curve) -> Array[ImageSpan] {
     if d.length() <= EPS / 8 {
       continue
     }
-    let curve = c.trim(a, b)
+    // A reverse parameter map can round a knot onto the next
+    // polynomial piece. Restore the authored knot when the split
+    // came from that exact address, including on a subrange.
+    let curve = if profile && c is Rational(net, lo, hi) {
+      fn station(t : Double) {
+        if t > 0 && t < 1 {
+          for k in net.basis.knots {
+            if (k - lo) / (hi - lo) == t {
+              return k
+            }
+          }
+        }
+        lo * (1 - t) + hi * t
+      }
+      Curve::Rational(net, station(a), station(b))
+    } else {
+      c.trim(a, b)
+    }
     let cross = v(-d.y, d.x, 0).unit()
     let straight = curve is Line(_, _) ||
       curve
-      .extrema(cross)
+      .extrema(cross, bernstein=profile)
       .all(t => curve.at(t).sub(p).dot(cross).abs() < EPS / 16)
     spans.push(ImageSpan::{
       c: curve,
+      profile,
       start: a,
       end: b,
       low: v(p.x.min(q.x), p.y.min(q.y), 0),
@@ -83,7 +102,11 @@ fn ImageSpan::continues(a : ImageSpan, b : ImageSpan) -> Bool {
 }
 
 ///|
-fn ImageSpan::address(a : ImageSpan, p : Vec) -> Double? {
+fn ImageSpan::address(
+  a : ImageSpan,
+  p : Vec,
+  tolerance~ : Double = EPS,
+) -> Double? {
   if p.x < a.low.x - EPS ||
     p.y < a.low.y - EPS ||
     p.x > a.high.x + EPS ||
@@ -98,7 +121,7 @@ fn ImageSpan::address(a : ImageSpan, p : Vec) -> Double? {
     }
   }
   let t = a.c.root(0, 1, a.axis, p.dot(a.axis)).clamp(min=0, max=1)
-  if near(a.c.at(t), p) {
+  if a.c.at(t).sub(p).length() <= tolerance {
     Some(a.start + t * (a.end - a.start))
   } else {
     None
@@ -116,7 +139,17 @@ fn ImageSpan::intersections(
   if b.straight {
     let p = b.c.at(0)
     let d = b.c.at(1).sub(p)
-    return a.c.pierce(Plane(p, v(-d.y, d.x, 0).unit()))
+    let n = v(-d.y, d.x, 0).unit()
+    // Endpoints were tested on both spans. Keep the signed gap
+    // in Bernstein form: a power conversion can move the final
+    // root just inside a high-degree rim and create a sliver.
+    if a.profile &&
+      a.c is Rational(net, _, _) &&
+      net.basis.degree > 3 &&
+      a.c.image_controls() is Some(row) {
+      return station_roots(row.map(q => q.point.sub(p).dot(n) * q.weight))
+    }
+    return a.c.pierce(Plane(p, n))
   }
   guard b.c is Arc(o, x, y, _) else { fail("Expected a conic image") }
   let det = x.cross(y).z
@@ -125,6 +158,18 @@ fn ImageSpan::intersections(
   }
   let u = v(y.y, -x.y, 0).scale(1 / det)
   let w = v(-y.x, x.x, 0).scale(1 / det)
+  if a.profile &&
+    a.c is Rational(net, _, _) &&
+    net.basis.degree > 3 &&
+    a.c.image_controls() is Some(row) {
+    fn square(values : Array[Double]) {
+      bernstein_product(values, values)
+    }
+    let xx = square(row.map(p => p.point.sub(o).dot(v(u.x, w.x, 0)) * p.weight))
+    let yy = square(row.map(p => p.point.sub(o).dot(v(u.y, w.y, 0)) * p.weight))
+    let ww = square(row.map(p => p.weight))
+    return station_roots(xx.mapi((i, z) => z + yy[i] - ww[i]))
+  }
   let map : Frame = {
     origin: u.scale(-o.x).add(w.scale(-o.y)),
     x: u,
@@ -190,21 +235,22 @@ fn Curve::conic_hits(c : Curve, other : Curve) -> Array[Double]? raise {
 fn Curve::aligned_hits(a : Curve, b : Curve) -> Array[Vec]? {
   guard a is Rational(u, _, _) &&
     b is Rational(w, _, _) &&
-    u.basis.degree == 3 &&
-    w.basis.degree == 3 &&
-    u.poles.length() == 4 &&
-    w.poles.length() == 4 else {
+    u.basis.degree >= 3 &&
+    u.basis.degree == w.basis.degree &&
+    u.poles.length() == u.basis.degree + 1 &&
+    w.poles.length() == u.poles.length() else {
     return None
   }
+  let n = u.basis.degree
   for (axis, height) in [(v(1, 0, 0), v(0, 1, 0)), (v(0, 1, 0), v(1, 0, 0))] {
-    let step = u.poles[3].point.sub(u.poles[0].point).dot(axis)
+    let step = u.poles[n].point.sub(u.poles[0].point).dot(axis)
     if step == 0 {
       continue
     }
-    let reverse = w.poles[3].point.sub(w.poles[0].point).dot(axis) * step < 0
+    let reverse = w.poles[n].point.sub(w.poles[0].point).dot(axis) * step < 0
     let diff = []
     for i, p in u.poles {
-      let q = w.poles[if reverse { 3 - i } else { i }]
+      let q = w.poles[if reverse { n - i } else { i }]
       if p.weight != q.weight ||
         p.point.dot(axis) != q.point.dot(axis) ||
         (i > 0 && p.point.sub(u.poles[i - 1].point).dot(axis) * step < 0) {
@@ -212,7 +258,7 @@ fn Curve::aligned_hits(a : Curve, b : Curve) -> Array[Vec]? {
       }
       diff.push(p.point.sub(q.point).dot(height) * p.weight)
     }
-    if diff.length() == 4 {
+    if diff.length() == n + 1 {
       return Some(station_roots(diff).map(t => u.at(t).point))
     }
   }
@@ -267,18 +313,27 @@ fn ImageSpan::split_pair(
     b.high.y + EPS < a.low.y {
     return
   }
-  fn add(p : Vec) {
-    if a.address(p) is Some(t) && b.address(p) is Some(k) {
+  let high = (a.profile && a.c is Rational(u, _, _) && u.basis.degree > 3) ||
+    (b.profile && b.c is Rational(w, _, _) && w.basis.degree > 3)
+  fn record(p : Vec, tolerance : Double) {
+    if a.address(p, tolerance~) is Some(t) &&
+      b.address(p, tolerance~) is Some(k) {
       left.push(t)
       right.push(k)
     }
   }
+  fn add(p : Vec) {
+    record(p, EPS)
+  }
   // Ends of a partial overlap must survive even if its implicit
   // equation vanishes identically along both curves.
   for p in [a.c.at(0), a.c.at(1), b.c.at(0), b.c.at(1)] {
-    add(p)
+    // A knot of one close outline is not a crossing merely because
+    // its distance from the other outline is below model tolerance.
+    record(p, if high { 1.0e-12 } else { EPS })
   }
-  if a.c.aligned_hits(b.c) is Some(points) {
+  if (high || (a.c is Rational(u, _, _) && u.basis.degree == 3)) &&
+    a.c.aligned_hits(b.c) is Some(points) {
     for p in points {
       add(p)
     }
@@ -290,6 +345,8 @@ fn ImageSpan::split_pair(
     for t in b.intersections(a) {
       add(b.c.at(t))
     }
+  } else if high && a.profile_hits(b, add) {
+    return
   } else if b.c is Bezier(_, _, _, _) {
     // The implicit cubic also isolates tangencies at a stationary
     // endpoint, where overlapping boxes need not separate.

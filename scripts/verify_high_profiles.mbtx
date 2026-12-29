@@ -1,0 +1,184 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/math",
+}
+----
+
+///|
+// Write f(t)=t+s*t*(1-t) and 2+3f+0.4f³ directly in the requested
+// degree. Coefficient i of t^k in Bernstein degree n is C(i,k)/C(n,k).
+// The central fold of each roof lies at y=4 in its own frame.
+fn panel(
+  n : Int32,
+  s : Double,
+  gap : Double,
+  ratio : Double,
+  warp : Bool,
+) -> Json {
+  let h = 1.0 + s
+  let rows = Array::makei(n + 1, i => {
+    fn power(k : Int32) {
+      let mut r = 1.0
+      for j in 0..<k {
+        r *= (i - j).to_double() / (n - j).to_double()
+      }
+      r
+    }
+    let x = h * power(1) - s * power(2)
+    let cube = h * h * h * power(3) -
+      3 * h * h * s * power(4) +
+      3 * h * s * s * power(5) -
+      s * s * s * power(6)
+    let dz = gap *
+      (
+        power(3) -
+        1.5 * power(2) +
+        0.66 * power(1) -
+        0.08 +
+        0.5 *
+        (
+          power(n) -
+          1.5 * power(n - 1) +
+          0.66 * power(n - 2) -
+          0.08 * power(n - 3)
+        )
+      )
+    let z = 2.0 + 3 * x + 0.4 * cube + dz
+    // In the final pair transform the homogeneous profile so that
+    // neither coordinate gives its original polynomial parameter.
+    let w = if warp { 1.0 + 0.7 * x } else { 1.0 }
+    let px = if warp { (10.0 * x + 0.5 * z) / w } else { 10.0 * x }
+    let pz = if warp { (z + 2.5 * x) / w } else { z }
+    let row = [0, 4, 8].map(y => {
+      let p : Json = {
+        "point": {
+          "x": px,
+          "y": y,
+          "z": pz + (if y == 4 { 0.5 } else { -0.5 }),
+        },
+        "weight": w * @math.pow(ratio, i.to_double()),
+      }
+      p
+    })
+    Json(row)
+  })
+  {
+    "u": {
+      "degree": n,
+      "knots": Json(Array::make(n + 1, 0) + Array::make(n + 1, 1)),
+    },
+    "v": { "degree": 2, "knots": [0, 0, 0, 1, 1, 1] },
+    "net": Json(rows),
+  }
+}
+
+///|
+async fn main {
+  guard @env.args() is [_, bin, dir] && !@fs.exists(dir) else {
+    fail("Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY")
+  }
+  let plan = @json.parse(
+    @fs.read_text("fixtures/kernel/profiles.drawings.json"),
+  )
+  guard plan
+    is { "scene": { "objects": [Object(first), Object(second)], .. }, .. } else {
+    fail("Expected profile pair")
+  }
+  @fs.mkdir(dir)
+  for
+    i, (n, m, s, r, g, ratio) in [
+      (6, 7, 0.54, -0.31, 0.001, 1.0),
+      (6, 7, 0.54, -0.31, -0.00001, 1.0),
+      (8, 10, -0.23, 0.41, 0.0001, 1.2),
+      (11, 9, 0.0, -0.34, -0.0001, 0.9),
+      (7, 6, 0.21, 0.21, 0.00001, 1.25),
+      (10, 12, -0.18, 0.39, 0.0001, 1.0),
+      (13, 15, 0.17, -0.39, -0.001, 1.03),
+      (9, 14, -0.33, 0.42, 0.0001, 0.97),
+      (6, 7, 0.54, -0.31, 0, 1.0),
+    ] {
+    let warp = g == 0
+    first["shape"] = ["Feature", "roof", ["SplinePad", panel(n, s, 0, 1, warp)]]
+    second["shape"] = [
+      "Move",
+      { "x": 0, "y": 12, "z": 0 },
+      ["Feature", "backroof", ["SplinePad", panel(m, r, g, ratio, warp)]],
+    ]
+    let path = dir + "/" + i.to_string()
+    @fs.write_text(path + ".json", plan.stringify())
+    guard @process.run(bin + "/moonmold-native-cad", [
+        "drawings",
+        path + ".json",
+        path,
+      ]).exit_code ==
+      0 else {
+      fail("Drawing failed at " + path)
+    }
+    guard @json.parse(@fs.read_text(path + "/drawings.json"))
+      is {
+        "visibility": {
+          "sampled_views": 0,
+          "policy": "boundary",
+          "views": Array(views),
+          ..
+        },
+        "sections": { "sampled_parts": 0, .. },
+        "construction_release": false,
+        ..
+      } &&
+      views.filter(v => v is { "view": "assembly-front", .. })
+      is [{ "intervals": Array(rows), .. }] else {
+      fail("Missing front view at " + path)
+    }
+    let cuts = if warp {
+      [1.0, 12.7 / 1.7]
+    } else {
+      [0.0, 0.2, 0.5, 0.8, 1].map(t => 10.0 * t * (1 + r * (1 - t)))
+    }
+    let expected = [("crown", cuts[0], cuts[cuts.length() - 1], false)]
+    for j in 1..<cuts.length() {
+      expected.push(
+        ("back", cuts[j - 1], cuts[j], warp || (g > 0) == (j % 2 == 1)),
+      )
+    }
+    let mut error = 0.0
+    for row in rows {
+      guard row is { "contour": _, .. } else { continue }
+      guard row
+        is {
+          "contour": ["Rational", ..],
+          "object": String(name),
+          "hidden": hidden,
+          "from_mm": { "x": Number(x, ..), .. },
+          "to_mm": { "x": Number(y, ..), .. },
+          ..
+        } &&
+        expected.search_by(e => {
+          e.0 == name &&
+          hidden == Json(e.3) &&
+          (x.min(y) - e.1).abs() < 1.0e-7 &&
+          (x.max(y) - e.2).abs() < 1.0e-7
+        })
+        is Some(k) else {
+        fail("Incorrect interval at " + path)
+      }
+      let (_, lo, hi, _) = expected.remove(k)
+      error = error.max((x.min(y) - lo).abs()).max((x.max(y) - hi).abs())
+    }
+    guard expected.is_empty() else { fail("Missing intervals at " + path) }
+    let report : Json = {
+      "degrees": [n, m],
+      "parameters": [s, r],
+      "weight_ratio": ratio,
+      "scale_mm": g,
+      "max_error_mm": error,
+      "stations_mm": cuts,
+      "intervals": cuts.length(),
+    }
+    println(report.stringify())
+  }
+}

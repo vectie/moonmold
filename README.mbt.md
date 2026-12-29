@@ -125,6 +125,8 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
     Compare the far edges of the isometric view with the front view.
     The [visibility record](docs/project/FREEFORM_TO_DELIVERY.md#visibility-on-folded-spline-faces)
     explains how to check which portion of the roof hides the other.
+    For two nearly overlapping roofs, [locate three visibility changes](docs/project/FREEFORM_TO_DELIVERY.md#intersect-high-degree-profiles)
+    using their drawing coordinates. The gap is narrower than the stroke on paper.
 
 11. Open the [drilled crown](fixtures/kernel/port.drawings.json).
     The 2 mm bore interrupts the front silhouette on sheet 2.

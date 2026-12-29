@@ -1407,7 +1407,7 @@ stated geometry and operation.
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). [Edit one wall](#change-one-wall-without-refitting-its-neighbours) or [move a blind floor](#stop-a-passage-at-a-planar-floor). [Edit the radius stations](#edit-the-radius-stations). | The table uses existing named producers. Material islands inside holes and splitting or merging passages remain open. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. [Exchange degree-39 and degree-51 window walls as checked copies](#send-a-high-degree-window-to-a-second-kernel). [Move one occurrence of an independently authored periodic part](#move-one-occurrence-of-a-closed-spline-part). [Reopen a one-face ring](#close-a-surface-in-both-directions). | [External exchange](#remaining-exchange-limits) still needs trimmed periodic walls, general cyclic bases, independently authored freeform blends and more assembly encodings. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
-| v37 · [Reuse geometry across sightlines](#reuse-geometry-across-sightlines). [Section a ring along a seam](#close-a-surface-in-both-directions). [Compare sections before and after piercing a winding band](#cut-the-diagonal-band-at-y--0). [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). [Control form and orientation on an editable face](#geometric-controls-on-freeform-parts). | Resolve mixtures of repeated branches, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Multiple-datum systems, position and runout remain open. |
+| v37 · [Intersect high degree profiles](#intersect-high-degree-profiles). [Reuse geometry across sightlines](#reuse-geometry-across-sightlines). [Section a ring along a seam](#close-a-surface-in-both-directions). [Compare sections before and after piercing a winding band](#cut-the-diagonal-band-at-y--0). [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). [Control form and orientation on an editable face](#geometric-controls-on-freeform-parts). | Resolve mixtures of repeated branches, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check steep coincident arcs with nonmonotone control polygons and singular folds on coupled surfaces. Multiple-datum systems, position and runout remain open. |
 
 ## Close a surface in both directions
 
@@ -1773,6 +1773,16 @@ positive sectors, each within 0.005 mm² of the nominal area above
 divided by two. In plan, the lower rims at z = g/2 must be hidden.
 A fitted outer rim at z ≈ 4.5g/8 must be visible.
 
+Also check the two visibility changes on the inner rim of the
+offset surface in the assembly view. With r = √(x² + y²) the
+nominal torus normal dotted with the unit direction (1, −1, 1)/√3
+is `((r − 13)(x − y)/r + z) / (4.5 √3)`. Its magnitude should
+be below 0.001 at both changes. The fitted skin gives peak values
+of 0.000527 at g = 4 mm and 0.000321 at g = 2 mm, rounded up.
+Using the independent outline test for contacts on the same shell
+displaced these points and gave magnitudes above 0.08. Both
+drawings still passed the original area and plan checks.
+
 ```sh
 moon test --target native cad/brep/hidden_lines_wbtest.mbt
 for name in ring-pair-a0 edited-a0
@@ -1782,9 +1792,114 @@ do
 done
 ```
 
-The bounds accelerate classification of known contours. Finding
-singular contours, resolving extended coincidence with trim wires
-and separating close silhouettes of arbitrary degree remain open.
+The bounds accelerate classification of known contours. Close pairs of
+outlines also need a way to locate the changes of visibility.
+
+## Intersect high degree profiles
+
+Two roofs can be separated by several millimetres in depth and still
+project to the same pen stroke. In the front elevation the rear roof
+should disappear wherever its height falls below the front roof.
+The designer needs the exact order of the intervals even if the
+difference is too small to judge on paper.
+
+1. **Construct a pair with known crossings.** In each roof let
+   `X = t + s t (1 − t)`, `x = 10 X` and `h = 2 + 3 X + 0.4 X³` in mm.
+   Use independent values of s. Add
+   `g (t − 0.2)(t − 0.5)(t − 0.8)(1 + 0.5 t^(m−3))` to the rear
+   height of degree m. At y = 0, 4, 8 the quadratic control heights
+   are h − 0.5, h + 0.5, h − 0.5. The maximum is h at local y = 4.
+   Move the rear roof 12 mm in Y. Multiplying row weights by ρⁱ
+   changes its curve parameter u to `t = ρu / (1 − u + ρu)`.
+   The last factor of the added height stays positive. The three
+   zeros in t give all the visibility changes in physical X.
+2. **Isolate the shared image range.** A fitted topological edge
+   can meet its own surface within modelling tolerance. Keep that
+   contact when classifying its shell. Across components use the
+   independent projection of the edge. View-dependent high-degree
+   contours also use the precise projection. Split the projection at its
+   knots and turns in either coordinate. Keep the high-degree
+   derivative and the signed line and ellipse equations in Bernstein
+   form. Recover each exact authored knot when reversing a span.
+3. **Find intersections on that range.** Orient both curves along
+   the longer common image coordinate. Where a projective change of
+   parameter aligns that coordinate throughout, solve the weighted
+   height difference directly. For unrelated parameters try a local
+   height polynomial of degree at most six. Check the substitution
+   against every Bernstein coefficient of both curves. Bisect when
+   needed and require the test to hold on **both** children. Accept
+   an overlap only over the entire shared range and retain both ends.
+4. **Separate the other pairs.** If A(t) = B(s), then A(t) − B(t)
+   must be a chord of B. With positive weights, all directed chords
+   lie in the cone spanned by the directed control edges. Exclude a
+   pair when all gap controls lie strictly to one side of every edge.
+   For two rising spans subdivide at a common X + Y station, and
+   for two falling spans use X − Y. On these monotone spans the
+   station change equals |ΔX| + |ΔY|. A vertical tangent can make X
+   alone round to the endpoint while the Y interval is still large.
+   Opposite slopes meet at most once and use the ordinary bounded
+   curve test.
+   Check candidate points on both original curves before classifying
+   the intervals in depth. An unresolved search reports a failure.
+
+Run from the repository root with a [native package](NATIVE_WORKBENCH.md#build-and-verify)
+and a fresh output directory.
+
+```sh
+moon test --target native cad/brep/profile_events_wbtest.mbt
+moon run --target native scripts/verify_high_profiles.mbtx "$run/package/bin" "$run/high"
+```
+
+The [drawing check](../../scripts/verify_high_profiles.mbtx) builds
+its pole rows independently using the coefficients C(i,k)/C(n,k) of
+each power tᵏ. In `high/0/drawings.json`, find `assembly-front` under
+`visibility.views`. Filter its intervals to entries with a contour and
+read `from_mm` and `to_mm` in increasing X. The front contour stays
+visible from 0 to 10 mm.
+
+| Case | Front and rear degrees | Rear ρ | Crossing positions in mm | Rear intervals from the left |
+| --- | --- | ---: | --- | --- |
+| 0 | 6 and 7 | 1 | 1.504, 4.225, 7.504 | hidden, visible, hidden, visible |
+| 6 | 13 and 15 | 1.03 | 1.376, 4.025, 7.376 | visible, hidden, visible, hidden |
+
+The native program at `5c7c16a` rejected all nine plans with
+`Unresolved coincident spline trims`. The revised package returned
+five front-view contour intervals for each of the eight crossing
+pairs. The largest absolute X error at an interval end was
+1.031 × 10⁻⁸ mm against a limit of 10⁻⁷ mm. All nine used boundary
+visibility with zero sampled views and parts. Replaying from the
+extracted package reproduced all 117 output files byte for byte.
+The degree 32 test covers a projected
+turning point separately. The paired drawings reach degree 15.
+
+### Distinguish a shared curve from four narrow lobes
+
+For case 8 omit the rear height correction. Transform both profiles
+by `(x, h) → (x + 0.5 h, h + 0.25 x) / (1 + 0.07 x)`, multiplying the
+corresponding weights by the denominator. The projected X range now
+runs from 1 to 12.7/1.7 mm. The curves coincide throughout even though
+their independent parameters advance at different rates. From the
+front, the entire rear contour is hidden. Looking from behind reverses
+the two roles in the kernel test.
+
+In a separate negative control add a multiple of
+`t (t − ¼) (t − ½) (t − ¾) (t − 1)` to a polynomial profile with
+linear X. All five equally spaced stations agree with the other
+curve. The kernel keeps the five contacts and all four intervening
+lobes. Checking only the stations would discard the lobes.
+
+An additional regression comes from the edited ring pair. The plan
+view used to exhaust the precision of an X-only split. To isolate
+this case, compare `(10(1 − u³), 2 − 2u)` and `(10(1 − v⁴), 2 − v)`
+on the unit interval. The two projected arcs meet at the tip and
+at u = 1/16, v = 1/8. Retain both X stations, 10 and 10 − 10/4096 mm.
+
+These checks start with available contours. General singular
+contours and extended contacts with trim wires remain open.
+The overlap test requires monotone chart controls and a residual
+below 5 × 10⁻¹³ mm for each profile within eight subdivisions along
+any path. If this fails, the intersection search can still exhaust
+its budget on very steep or poorly conditioned shared arcs.
 
 ## Author a guided loft
 

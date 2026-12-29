@@ -33,7 +33,11 @@ fn Curve::angle_at(c : Curve, p : Vec) -> Double {
 }
 
 ///|
-fn Curve::extrema(c : Curve, d : Vec) -> Array[Double] {
+fn Curve::extrema(
+  c : Curve,
+  d : Vec,
+  bernstein~ : Bool = false,
+) -> Array[Double] {
   let result = [0.0, 1.0]
   fn add(t : Double) {
     if t > 1.0e-12 && t < 1.0 - 1.0e-12 {
@@ -59,6 +63,21 @@ fn Curve::extrema(c : Curve, d : Vec) -> Array[Double] {
           }
         }
         if up || down {
+          continue
+        }
+        if bernstein && net.basis.degree > 3 {
+          // Up to a positive factor the derivative of X/W is
+          // X_right W_left - X_left W_right, with the first or
+          // last pole removed from each Bernstein row. Preserve
+          // stationary image bounds at the far end of long rows.
+          let n = net.basis.degree
+          let x = poles.map(q => q.point.sub(poles[0].point).dot(d) * q.weight)
+          let weights = poles.map(q => q.weight)
+          let r = bernstein_product(x[1:].to_owned(), weights[:n].to_owned())
+          let l = bernstein_product(x[:n].to_owned(), weights[1:].to_owned())
+          for t in station_roots(r.mapi((i, z) => z - l[i])) {
+            add(u + t * (w - u))
+          }
           continue
         }
         // Translation cancels from X′W − XW′. Remove it first so a

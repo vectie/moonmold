@@ -2,6 +2,32 @@
 
 ## Native runtime
 
+- [High degree profiles](FREEFORM_TO_DELIVERY.md#intersect-high-degree-profiles)
+  can have different parameters at the same image point. Split both
+  at a common image coordinate. A knot on one curve can be closer
+  than the modelling tolerance to a distinct curve. Treating it as
+  a contact creates false visibility changes. On a reversed span,
+  mapping 0.33 back from local time can give 0.33000000000000007
+  and introduce an extra piece. Restore the original knot address.
+- A single height polynomial can fail on coincident rational outlines.
+  Check both homogeneous residuals on every subinterval before accepting
+  the overlap. Independent degree six profiles can agree at both ends
+  and every quarter station and still enclose four distinct lobes.
+- Converting a degree 12 rim to powers before intersecting a line
+  created a hidden sliver just before x = 10 mm. The same conversion
+  can lose a degree 32 turning point. Preserve homogeneous Bernstein
+  rows for image extrema, lines and ellipses. Run the paired drawing
+  check as well as the curve tests. Count every contour interval.
+- The two tips in the plan of `edited-a0.json` can run out of X
+  precision before Y is resolved. For monotone branches going in
+  the same direction use X + Y or X − Y so every change in either
+  coordinate counts. Replay both ring drawings after this change.
+- Keep same-shell tolerances on fitted edges. Applying independent
+  profile tests to them moved an oblique visibility change by about
+  1.19 mm at a 2 mm gap, even though the section and plan checks
+  still passed. Compare the unit normal of the nominal torus with
+  the assembly sightline at both contacts. Check the full drawing
+  output as well as the count of contours.
 - [Dividing a surface closed in U and V](FREEFORM_TO_DELIVERY.md#divide-a-sheet-with-two-periods)
   requires the tile origin in both coordinates. Use the integer
   displacement of a lifted rim to distinguish an axial cut from an

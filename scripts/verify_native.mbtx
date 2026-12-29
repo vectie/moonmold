@@ -1701,6 +1701,47 @@ async fn main {
       lines.any(row => row is { "hidden": false, .. } && at_height(row, gap * 4.5 / 8, 0.005)) else {
       fail("Incorrect rim visibility " + name)
     }
+    // Along the fitted inner rim, the two oblique visibility
+    // changes must still be near tangency on the nominal torus.
+    // Its section normal is ((r-13)x/r, (r-13)y/r, z) / 4.5.
+    guard images.filter(image => image is { "view": "assembly", .. })
+      is [{ "intervals": Array(oblique), .. }] else {
+      fail("Missing oblique view " + name)
+    }
+    let mut tangencies = 0
+    for row in oblique {
+      guard row
+        is {
+          "edge": _,
+          "hidden": true,
+          "start": Number(a, ..),
+          "end": Number(b, ..),
+          "from_mm": p,
+          "to_mm": q,
+          ..
+        } &&
+        at_height(row, gap * 4.5 / 8, 0.005) else {
+        continue
+      }
+      for (t, point) in [(a, p), (b, q)] {
+        guard t > 0 &&
+          t < 1 &&
+          point
+          is { "x": Number(x, ..), "y": Number(y, ..), "z": Number(z, ..), .. } else {
+          continue
+        }
+        let radius = (x * x + y * y).sqrt()
+        if radius < 13 {
+          let cosine = ((radius - 13) * (x - y) / radius + z) /
+            (4.5 * 3.0.sqrt())
+          guard cosine.abs() < 0.001 else {
+            fail("Displaced rim tangent " + name)
+          }
+          tangencies += 1
+        }
+      }
+    }
+    guard tangencies == 2 else { fail("Incorrect rim tangent count " + name) }
     println(name + " boundary drawing passed")
   }
 

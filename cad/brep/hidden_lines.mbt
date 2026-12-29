@@ -19,6 +19,7 @@ priv struct ViewPath {
   curve : Curve
   sample : (Double) -> Vec
   spans : Array[ImageSpan]
+  independent : Array[ImageSpan]
   cuts : Array[Double]
 }
 
@@ -199,7 +200,14 @@ pub fn visibility(
     let (lo, hi) = body.bounds()
     let far = lo.add(hi).dot(eye) * 0.5 + hi.sub(lo).length() * 0.5
     fn add(c : Curve, edge : Int32?, face : Int32?, sample : (Double) -> Vec) {
-      let spans = image_spans(c.placed(image))
+      // A fitted trim belongs to its own shell within modelling
+      // tolerance. Two independently projected components share no
+      // trim contract. Keep the precise knot addresses for that pair.
+      let projected = c.placed(image)
+      let trim = edge is Some(_) &&
+        c is Rational(net, _, _) &&
+        net.basis.degree > 3
+      let spans = image_spans(projected, profile=!trim)
       if spans.is_empty() {
         return
       }
@@ -210,7 +218,21 @@ pub fn visibility(
           cuts.push(spans[k].start)
         }
       }
-      paths.push({ body: owner, curve: c, edge, face, sample, spans, cuts, })
+      let independent = if trim && bodies.length() > 1 {
+        image_spans(projected)
+      } else {
+        spans
+      }
+      paths.push({
+        body: owner,
+        curve: c,
+        edge,
+        face,
+        sample,
+        spans,
+        independent,
+        cuts,
+      })
     }
     for i, e in body.edges {
       add(e.curve, Some(i), None, t => e.curve.at(t))
@@ -263,8 +285,11 @@ pub fn visibility(
         ) {
         continue
       }
-      for k, u in a.spans {
-        for m, w in b.spans {
+      let same_body = a.body == b.body
+      let left = if same_body { a.spans } else { a.independent }
+      let right = if same_body { b.spans } else { b.independent }
+      for k, u in left {
+        for m, w in right {
           if j == i && m >= k {
             continue
           }

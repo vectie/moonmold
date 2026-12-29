@@ -1456,6 +1456,7 @@ moon run scripts/verify_native.mbtx "$run/package/bin" "$run/checks"
 moon run scripts/verify_fold.mbtx "$run/package/bin" "$run/folds"
 moon run scripts/verify_sections.mbtx "$run/package/bin" "$run/sections"
 moon run scripts/verify_profiles.mbtx "$run/package/bin" "$run/profiles"
+moon run --target native scripts/verify_high_profiles.mbtx "$run/package/bin" "$run/high"
 moon run scripts/verify_stationary.mbtx "$run/package/bin" "$run/stationary"
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/singular"
 moon run scripts/verify_singular.mbtx "$run/package/bin" "$run/quadratic" --quadratic
@@ -1493,6 +1494,14 @@ It checks hatch segments at the base, inside the part and on the roof rim.
 The [profile check](../../scripts/verify_profiles.mbtx) moves one
 roof above and below the other and checks its hidden intervals at
 three pairs of analytically chosen crossing positions.
+
+The [high degree profile check](../../scripts/verify_high_profiles.mbtx)
+builds eight pairs of crossing roofs and one pair with coincident
+outlines. Open `high/0/review.pdf` and compare the four
+rear intervals in `high/0/drawings.json` with the
+[calculated crossing positions](FREEFORM_TO_DELIVERY.md#intersect-high-degree-profiles).
+The gap can be narrower than the printed line. In
+`high/8/drawings.json` the rear contour is hidden throughout.
 
 The [stationary line check](../../scripts/verify_stationary.mbtx)
 moves a crossing, reverses the normal and compares areas and
