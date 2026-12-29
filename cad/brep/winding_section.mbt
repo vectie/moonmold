@@ -1,0 +1,260 @@
+///|
+// A section is followed in the motion coordinate of the ruled tool.
+// Unwrap the sleeve only at joins and require agreement in both UVs.
+fn ruling_chains(spans : Array[RulingSpan]) -> Array[Array[RulingSpan]] raise {
+  let chains : Array[Array[RulingSpan]] = []
+  spans.sort_by((a, b) => a.lo.compare(b.lo))
+  for part in spans {
+    let p = part.sleeve[0].point
+    if part.lo == 0 {
+      chains.push([part])
+      continue
+    }
+    let matches = chains.filter(chain => {
+      let last = chain[chain.length() - 1]
+      let q = last.sleeve[3].point
+      (last.hi - part.lo).abs() < 1.0e-11 &&
+      near(last.blade[3].point, part.blade[0].point) &&
+      near(q, align_turn(p, q))
+    })
+    guard matches is [chain] else { fail("Unresolved ruling branch") }
+    let shift = (chain[chain.length() - 1].sleeve[3].point.x - p.x).round()
+    chain.push({
+      ..part,
+      sleeve: part.sleeve.map(a => { ..a, point: a.point.add(v(shift, 0, 0)), }),
+    })
+  }
+  guard chains.all(chain => (chain[chain.length() - 1].hi - 1).abs() < 1.0e-11) else {
+    fail("Ruling branch ends inside a chart")
+  }
+  chains
+}
+
+///|
+// Remove artificial split points on an affine trace. Retain the full
+// time map of a curved or variable-speed trace.
+fn ruling_path(
+  chain : Array[RulingSpan],
+  first : Bool,
+  swap : Bool,
+) -> @nurbs.Curve raise {
+  let rows = chain.map(e => {
+    (
+      e.hi,
+      if first {
+        e.sleeve
+      } else if swap {
+        e.blade.map(p => { ..p, point: v(p.point.y, p.point.x, 0), })
+      } else {
+        e.blade
+      },
+    )
+  })
+  let a = rows[0].1[0]
+  let b = rows[rows.length() - 1].1[3]
+  let d = b.point.sub(a.point)
+  let mut lo = 0.0
+  for (hi, ps) in rows {
+    for i, p in ps {
+      let t = lo + (hi - lo) * i.to_double() / 3
+      if p.point.sub(a.point.add(d.scale(t))).length() > 1.0e-12 {
+        return trim_rows_curve(3, rows)
+      }
+    }
+    lo = hi
+  }
+  @nurbs.curve(@nurbs.bezier(1), [a, b])
+}
+
+///|
+// A crossing box isolates a candidate at modelling tolerance. The
+// two trim endpoints must meet at the tighter UV loop tolerance.
+// Solve the original two parameter equations before splitting either
+// trace, including the translated copy of a curved opening.
+fn ruling_station(path : Curve, rim : Curve, p : Vec) -> Double raise {
+  guard path.parameter(p) is Some(a) && rim.parameter(p) is Some(b) else {
+    fail("Unresolved ruling trim")
+  }
+  let mut t = a
+  let mut u = b
+  for _ in 0..<8 {
+    let gap = rim.at(u).sub(path.at(t))
+    if gap.length() < 1.0e-13 && near(path.at(t), p) {
+      return t
+    }
+    let x = path.derivative(t)
+    let y = rim.derivative(u)
+    let det = x.cross(y).z
+    if det.abs() <= 1.0e-14 * x.length() * y.length() {
+      break
+    }
+    t = (t + gap.cross(y).z / det).clamp(min=0, max=1)
+    u = (u + gap.cross(x).z / det).clamp(min=0, max=1)
+  }
+  fail("Unresolved ruling trim")
+}
+
+///|
+// Both fitted paths have the same parameter. Clip once in their
+// common interval, including every relevant translated trim loop.
+fn SheetDomain::ruling_limits(
+  f : SheetDomain,
+  uv : @nurbs.Curve,
+  stops : Array[Double],
+) -> ((Double) -> Bool) raise {
+  let path = Curve::Rational(uv, 0, 1)
+  // The unit rims are coordinate equations. A translated corner
+  // can otherwise register twice on adjacent copies of the same rim.
+  fn station(t : Double) {
+    if !stops.any(k => (k - t).abs() < 1.0e-10) {
+      stops.push(t)
+    }
+  }
+  let wires = []
+  let (low, high) = path.cut_range(v(0, 0, 0), v(1, 0, 0))
+  for loop_ in f.loops {
+    if loop_.name == "" {
+      for axis in [v(0, 1, 0), v(1, 0, 0)] {
+        if f.axis != 0 && axis.x == 1 {
+          continue
+        }
+        let parts = path.extrema(axis)
+        for k in [0.0, 1] {
+          let mut before = 0.0
+          let mut prior = 0.0
+          for t in parts {
+            let d = path.at(t).dot(axis) - k
+            if d.abs() < 1.0e-12 {
+              station(t)
+            } else if d * prior < 0 && prior.abs() >= 1.0e-12 {
+              station(path.root(before, t, axis, k))
+            }
+            before = t
+            prior = d
+          }
+        }
+      }
+      continue
+    }
+    let sides = loop_.edges.map(edge => Side::{
+      curve: Rational(edge, 0, 1),
+      sources: [],
+    })
+    let (a, b) = cover_limits(sides)
+    let shifts = if f.axis == 0 { [0.0] } else { turn_copies(a, b, low, high) }
+    for k in shifts {
+      let shift = @solid.translation(v(k, 0, 0))
+      let wire = sides.map(e => { ..e, curve: e.curve.placed(shift), })
+      wires.push((loop_.outer, wire))
+      for j, side in wire {
+        if loop_.connector(loop_.edges[j]) {
+          continue
+        }
+        let hits = []
+        crossings(path, side.curve, p => hits.push(p))
+        for p in hits {
+          station(ruling_station(path, side.curve, p))
+        }
+      }
+    }
+  }
+  let outer = f.loops.any(w => w.outer && w.name != "")
+  fn(t) {
+    let p = path.at(t)
+    p.y > 0 &&
+    p.y < 1 &&
+    (f.axis != 0 || (p.x > 0 && p.x < 1)) &&
+    (!outer || wires.any(w => w.0 && inside(w.1, p))) &&
+    !wires.any(w => !w.0 && inside(w.1, p))
+  }
+}
+
+///|
+fn SheetDomain::winding_sections(
+  sleeve : SheetDomain,
+  tool : SheetDomain,
+  reverse : Bool,
+) -> Array[SheetSeam]? raise {
+  let s = sleeve.support
+  let t = tool.support
+  guard sleeve.axis != 0 &&
+    tool.axis == 0 &&
+    s.net[0].length() == 2 &&
+    (t.net.length() == 2 || t.net[0].length() == 2) &&
+    spline_plane(t) is None else {
+    return None
+  }
+  let delta = s.net[0][1].point.sub(s.net[0][0].point)
+  guard delta.length() > EPS &&
+    s.net.all(row => {
+      row[0].weight == row[1].weight &&
+      row[1].point.sub(row[0].point).sub(delta).length() < 1.0e-11
+    }) else {
+    return None
+  }
+  let profile = s.transpose().iso(0)
+  let swap = t.net.length() == 2
+  let rails = if swap { t } else { t.transpose() }
+  let left = rails.iso(0)
+  let right = rails.iso(1)
+  let pieces = []
+  let spans = right.spans(0, 1)
+  for i, (lo, hi, ps) in left.spans(0, 1) {
+    let basis = @nurbs.bezier(left.basis.degree)
+    let a = @nurbs.curve(basis, ps)
+    let b = @nurbs.curve(basis, spans[i].2)
+    for (u, r, row) in profile.spans(0, 1) {
+      let arc = @nurbs.curve(@nurbs.bezier(profile.basis.degree), row)
+      let cell = RulingCell::{ profile: arc, delta, a, b, }
+      cell.trace(u, r - u, lo, hi - lo, pieces)
+    }
+  }
+  let result = []
+  for chain in ruling_chains(pieces) {
+    let first = ruling_path(chain, true, false)
+    let second = ruling_path(chain, false, swap)
+    let stops = [0.0, 1]
+    let active = sleeve.ruling_limits(first, stops)
+    let material = tool.ruling_limits(second, stops)
+    stops.sort()
+    for i in 1..<stops.length() {
+      let lo = stops[i - 1]
+      let hi = stops[i]
+      let m = (lo + hi) / 2
+      if !active(m) || !material(m) {
+        continue
+      }
+      let x = subcurve_uv(first, lo, hi)
+      let y = subcurve_uv(second, lo, hi)
+      let curve = lift_trim(t, y)
+      let p = wrap_point(x.at(0.5).point)
+      let q = y.at(0.5).point
+      let dir = s.at(p.x, p.y).normal().cross(t.at(q.x, q.y).normal())
+      guard dir.length() > 1.0e-9 else { fail("Expected transverse rulings") }
+      let flip = (dir.dot(curve.at(0.5).tangent) < 0) != reverse
+      let edge = Curve::Rational(
+        if flip {
+          reversed_uv(curve)
+        } else {
+          curve
+        },
+        0,
+        1,
+      )
+      let a = if flip { reversed_uv(x) } else { x }
+      let b = if flip { reversed_uv(y) } else { y }
+      result.push(
+        if reverse {
+          SheetSeam::{ edge, first: b, second: a, }
+        } else {
+          { edge, first: a, second: b, }
+        },
+      )
+    }
+  }
+  if result.is_empty() {
+    None
+  } else {
+    Some(result)
+  }
+}

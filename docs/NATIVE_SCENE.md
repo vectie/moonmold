@@ -125,6 +125,14 @@ which edges belong to the chart cut. Only physical rims generate
 thickness walls. The label `/band` in a division diagram identifies a
 generated winding boundary. Rebuild it from the reported recipe.
 
+To derive a winding section, supply a full translated profile and
+a ruled sheet as in [twisted-rule](../fixtures/kernel/twisted-rule.sheet-pair.json).
+The pair uses `Turn` and `Rule`. No boundary is supplied. For the periodic
+support, the first coordinate of each reported UV trace can span
+several turns. Reduce it modulo one only at evaluation. Preserve the
+reported coordinate and parameter order for joining and clipping.
+See [construction limits](project/FREEFORM_TO_DELIVERY.md#find-winding-cuts-from-the-rails).
+
 To draw a [spiral strip](../fixtures/kernel/spiral.sheet-pair.json)
 use `Bound` with one named outer loop. Its last endpoint must equal
 the first in continuous UV. A side may advance several turns before

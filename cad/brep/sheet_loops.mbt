@@ -404,7 +404,14 @@ fn open_sheet_face(
     origin: support.net[0][0].point,
     moments: Array::make(10, 0.0),
   }
-  let area_mm2 = acc.spline(support, patch)
+  let centre = support.at(0.5, 0.5)
+  let area_mm2 = if !active.is_empty() &&
+    (support.net.length() == 2 || support.net[0].length() == 2) &&
+    !projectable(support, centre.du.cross(centre.dv)) {
+    ruled_area(support, loops.map(w => w.edges))
+  } else {
+    acc.spline(support, patch)
+  }
   { support, loops, wires, area_mm2, }
 }
 

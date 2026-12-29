@@ -82,6 +82,8 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
    and reopen either the editable pair or the resulting sheet.
    [Edit two winding rims](docs/project/NATIVE_WORKBENCH.md#edit-a-folded-band)
    that turn back on themselves, then cut a window in a returning strip.
+   [Cut a twisted sleeve](docs/project/NATIVE_WORKBENCH.md#cut-a-twisted-sleeve)
+   from two rising rails. Change the radius, reverse the turns or move a rail pole.
    [Draw a spiral](docs/project/NATIVE_WORKBENCH.md#draw-a-spiral)
    across two turns, widen it, open a window and export the thickened strip.
 

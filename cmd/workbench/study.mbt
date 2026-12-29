@@ -183,6 +183,18 @@ fn Desk::study_edit(
   }
   let pair = s.source
   match action {
+    "twist" => {
+      guard twist_dimensions(pair) is Some(_) else {
+        fail("Check twist dimensions")
+      }
+      let next = twisted_pair(
+        number("radius"),
+        number("height"),
+        number("extra"),
+        @string.parse_int(field("turns")),
+      )
+      s.apply({ ..pair, first: next.first, second: next.second, })
+    }
     "close" => d.study = None
     "iso" | "front" | "top" | "right" => d.angle = action
     "language" => d.zh = !d.zh
@@ -458,10 +470,10 @@ fn Desk::study_edit(
             }
             let q = e.grid.point(i, j)
             let p = q.add(@solid.v(number("dx"), number("dy"), number("dz")))
-            let weight = if e.grid is Net(net) {
-              net.net[i][j].weight
-            } else {
-              1.0
+            let weight = match e.grid {
+              Net(net) => net.net[i][j].weight
+              Path(c) => c.poles[i].weight
+              _ => 1.0
             }
             @json.from_json(
               e.build(e.grid.replace(i, j, p, weight, false, false)),

@@ -218,28 +218,41 @@ pub fn Sheet::divide(first : Sheet, second : Sheet) -> SheetDivision raise {
   let touches : Array[SheetTouch] = []
   let tangencies = []
   let overlaps = []
-  for (f, start) in ac {
-    for (g, next) in bc {
-      fn lift(seam : SheetSeam) -> SheetSeam raise {
-        {
-          ..seam,
-          first: a.lift_uv(seam.first, start),
-          second: b.lift_uv(seam.second, next),
+  let traced = try {
+    if a.axis != 0 {
+      a.winding_sections(b, false)
+    } else {
+      b.winding_sections(a, true)
+    }
+  } catch {
+    _ => None
+  }
+  if traced is Some(paths) {
+    seams.append(paths)
+  } else {
+    for (f, start) in ac {
+      for (g, next) in bc {
+        fn lift(seam : SheetSeam) -> SheetSeam raise {
+          {
+            ..seam,
+            first: a.lift_uv(seam.first, start),
+            second: b.lift_uv(seam.second, next),
+          }
         }
-      }
-      let hit = SheetContacts::{ points: [], lines: [], patches: [], }
-      seams.append(f.intersection(g, hit).map(lift))
-      for point in hit.points {
-        if !touches.any(t => near(t.point, point.point)) {
-          touches.push(point)
+        let hit = SheetContacts::{ points: [], lines: [], patches: [], }
+        seams.append(f.intersection(g, hit).map(lift))
+        for point in hit.points {
+          if !touches.any(t => near(t.point, point.point)) {
+            touches.push(point)
+          }
         }
-      }
-      tangencies.append(hit.lines.map(lift))
-      for h in hit.patches {
-        overlaps.push(SheetOverlap::{
-          ..h,
-          loops: h.loops.map(w => w.map(lift)),
-        })
+        tangencies.append(hit.lines.map(lift))
+        for h in hit.patches {
+          overlaps.push(SheetOverlap::{
+            ..h,
+            loops: h.loops.map(w => w.map(lift)),
+          })
+        }
       }
     }
   }

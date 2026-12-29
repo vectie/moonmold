@@ -539,6 +539,22 @@
   close the diagram of a winding band but must generate no wall.
   Filling the projected outline alone can make a sleeve look capped.
   Project the occupied UV strips and draw only the physical outlines.
+- For [winding cuts](FREEFORM_TO_DELIVERY.md#find-winding-cuts-from-the-rails),
+  translate the ruled cutter by +1 mm in Z. A rim corner appears in
+  two chart copies. Solve the unit coordinate equation once or the
+  duplicate event can produce a sliver. Expect two marks on the
+  unseparated sleeve. Scaling one complete rail's weights by 1.25
+  changes parameters while preserving the image. Integrate from
+  the saved UV curves because projection can recover another turn.
+  For a 0.06 × 0.06 window centred at (0.25, 0.5), the second turn
+  crosses two trim sides. An intersection box alone leaves a gap
+  above the loop tolerance. Refine both UV parameters together
+  before splitting. Expect three section arcs, including two marks on B.
+  The preset must disappear on a pole edit to avoid replacing the rails.
+  The asymmetric quadrant in `ruling_trace_wbtest.mbt` used to acquire
+  a false extremum within 10⁻⁷ of a knot. Interpolate endpoint jets and
+  check the whole interval. Dropping short edges indiscriminately can
+  hide a genuine neighbouring extremum.
 - For [spiral strips](FREEFORM_TO_DELIVERY.md#cut-a-spiral-across-multiple-turns)
   a narrow outline may fit on one face, yet an intersection can close
   around the support before clipping. Split the support for tracing.

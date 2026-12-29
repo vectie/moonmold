@@ -293,6 +293,7 @@ fn Desk::edit(d : Desk, fields : Map[String, String]) -> Unit raise {
       d.branch = 0
       d.focus = None
     }
+    "twist-pair" => d.study = Some(Study::open(twisted_pair(10, 8, 4, 2)))
     "demo-pair" => d.study = Some(Study::open(crossing_example()))
     "divide" =>
       d.study = Some(

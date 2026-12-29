@@ -386,6 +386,7 @@ fn Desk::page(d : Desk, error : String?) -> String {
   }
   start()
   button("demo-pair", l("Open example", "打开相交示例"), "")
+  button("twist-pair", l("Cut a twisted sleeve", "扭转切割套筒"), "")
   put("</form></details></aside><section>")
   start()
   for

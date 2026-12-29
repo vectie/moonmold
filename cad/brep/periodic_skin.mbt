@@ -167,13 +167,18 @@ fn PeriodicLayout::charts(layout : PeriodicLayout) -> Array[SheetChart] raise {
   for band in layout.bands {
     let support = band.support(layout.surface)
     for face in band.faces {
-      let patch = chart_patch(support, face, true, [])
-      let acc : Integral = {
-        origin: support.net[0][0].point,
-        moments: Array::make(10, 0.0),
-      }
-      let area_mm2 = acc.spline(support, patch)
       let uv = face.map(w => w.map(e => e.chart_uv()))
+      let area_mm2 = if support.net[0].length() == 2 &&
+        uv.any(w => w.any(c => c.basis.degree > 1)) {
+        ruled_area(support, uv)
+      } else {
+        let patch = chart_patch(support, face, true, [])
+        let acc : Integral = {
+          origin: support.net[0][0].point,
+          moments: Array::make(10, 0.0),
+        }
+        acc.spline(support, patch)
+      }
       let wires = face.map(w => {
         w.map(e => Curve::Rational(e.chart_curve(support), 0, 1))
       })

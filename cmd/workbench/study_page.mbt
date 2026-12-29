@@ -63,15 +63,20 @@ fn Desk::sheet_view(d : Desk, s : Study) -> String raise {
     for piece in pieces {
       let fill = if key.contains(piece.key) { "0.48" } else { "0.12" }
       let path = piece.loops.map(w => loop_outline(w, xy, true)).join("")
-      let paint = if s.division.axis(second) != 0 {
+      let periodic = s.division.axis(second) != 0
+      let swap = !periodic && net.net.length() == 2 && net.net[0].length() > 2
+      let paint = if periodic ||
+        swap ||
+        (net.net.length() > 2 && net.net[0].length() == 2) {
         let cover = wrapped_projection(
           piece,
           xy,
-          if net.v.degree == 1 {
+          if swap || net.v.degree == 1 {
             1
           } else {
             8
           },
+          swap~,
         )
         svg.write_string(
           "<path fill='\{color}' fill-rule='nonzero' fill-opacity='\{fill}' d='\{cover}'/>",
@@ -303,6 +308,10 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
             l(
               "Use a finite turn and height from 0 to 1.", "周向位置须为有限数，高度须在 0 到 1 之间。",
             )
+          "Check twist dimensions" =>
+            l(
+              "Use positive dimensions and 1–4 turns in either direction.", "尺寸须为正数，圈数可选正反向 1 到 4 圈。",
+            )
           "Enter turn and height per line" =>
             l(
               "Enter two numbers per line, separated by a space.", "每行填写两个数，中间用空格分隔。",
@@ -413,9 +422,8 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
       let ink = if i < marks.length() { "#ffac66" } else { "#a0f3ff" }
       let uv = if key == "a" { seam.first } else { seam.second }
       let n = (uv.poles.length() * 3).clamp(min=48, max=512)
-      let start = uv.at(0).point.x.floor()
       let offsets = if periodic {
-        [-start - 1, -start, 1 - start]
+        @brep.SheetLoop::{ name: "", outer: false, edges: [uv], }.display_turns()
       } else {
         [0.0]
       }
@@ -587,6 +595,41 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
       }
       put("</form></details>")
     }
+    if key == "b" && twist_dimensions(s.source) is Some((r, h, extra, count)) {
+      put(
+        "<details class=recut open><summary>" +
+        l("Twisted cut", "扭转切割") +
+        "</summary>",
+      )
+      form(key)
+      for
+        (field, label, value) in [
+          ("radius", l("Sleeve radius", "套筒半径"), r),
+          ("height", l("Height", "高度"), h),
+          ("extra", l("Overhang", "伸出量"), extra),
+        ] {
+        put(
+          "<label>" +
+          label +
+          " · mm<input type=number min=0.001 step=any name='\{field}' required value='\{value}'></label>",
+        )
+      }
+      put("<label>" + l("Turns", "圈数") + "<select name=turns>")
+      for turn in [-4, -3, -2, -1, 1, 2, 3, 4] {
+        put(
+          "<option" +
+          (if turn == count { " selected" } else { "" }) +
+          ">\{turn}</option>",
+        )
+      }
+      put(
+        "</select></label><p>" +
+        l("Negative turns reverse the twist.", "负数反向旋转。") +
+        "</p>",
+      )
+      button("twist", l("Update cut", "更新切割"), "class=primary")
+      put("</form></details>")
+    }
     if band_editor(recipe, s.division.axis(key == "b")) is Some(editor) {
       if !editor.active || editor.sector is Some(_) {
         let (text, show) = match (s.band_draft, editor.sector) {
@@ -721,6 +764,20 @@ fn Desk::study_page(d : Desk, s : Study, error : String?) -> String {
     let list = editors(Json(recipe)) catch { _ => [] }
     for k, e in list {
       let (m, n) = e.grid.size()
+      if e.grid is Path(_) {
+        let title = l("Move rail \{k+1} pole", "移动导轨 \{k+1} 控制点")
+        put("<details><summary>" + title + "</summary>")
+        form(key)
+        put(
+          "<input type=hidden name=net value='\{k}'><input type=hidden name=v value=1><label>" +
+          l("Pole", "控制点") +
+          " · 1–\{m}<input type=number name=u required min=1 max='\{m}' value='\{m/2+1}'></label>",
+        )
+        shift()
+        button("adjust", title + " · mm", "")
+        put("</form></details>")
+        continue
+      }
       let title = if e.grid is Net(_) {
         l("Move pole", "移动控制点")
       } else {

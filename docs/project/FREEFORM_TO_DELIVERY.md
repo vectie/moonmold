@@ -511,6 +511,99 @@ Automatic discovery of arbitrary winding intersections between two
 freeform supports, singular sets and general patch overlap remain open.
 See [contact classification](#distinguish-contact-from-a-cut).
 
+### Find winding cuts from the rails
+
+**Design question.** A sleeve and the two rails that define a cutter
+should determine the strip. Asking for a third drawing of the cut
+makes the designer maintain the same relationship twice. In the
+[reference pair](../../fixtures/kernel/twisted-rule.sheet-pair.json)
+there are no supplied intersections. The previous chart solver
+reported `Unresolved transverse spline chart`.
+
+1. **Construct.** Use a translated, closed rational profile and a ruled
+   sheet. The workbench constructs a special case from a radius, height,
+   overhang and signed turn count. The two cubic rails have rational
+   quarter circles in plan and linear rise in each quadrant's parameter.
+   Their pitch varies slightly with angle. Save the original typed
+   surfaces and region choices in the existing sheet-pair format.
+2. **Find sections.** For generator D, profile C(u) and rails A(s), B(s),
+   solve det(A−C, B−C, D) = 0. Clear positive denominators. Partition
+   each rail span at zeros of the determinant for each profile control.
+   Zero or one sign change in the profile Bernstein coefficients
+   excludes or isolates a root on the open interval. Solve for both
+   transverse parameters, accounting for unequal rail weights. Differentiate
+   the same relation at both endpoints. Refine the resulting cubic Hermite
+   UV paths until the rational difference hull bounds the
+   spatial discrepancy over the entire interval at 10⁻⁷ mm.
+3. **Cut both sheets.** Join only with agreement in both parameter
+   domains. Carry the integer phase and clip both curves at the same
+   stations. Integrate folded ruled faces using their known UV wires.
+   A cut that stops inside a sheet can leave a mark without splitting it.
+4. **Revise.** Change the radius to 8 mm. Check the retained area falls
+   from 80π to 64π mm². Undo and redo. Move a rail pole independently.
+   Restore the dimensional form only if regeneration reproduces both
+   original recipes exactly. Repeat with a sheared elliptical cylinder,
+   swapped arguments, reverse turns and unequal weights. Compare the
+   spatial edge to both surface evaluations at 38 stations per seam.
+5. **Deliver.** Reopen a selection, thicken, measure, exchange STEP and
+   check the rewritten file against the saved design. Keep the model
+   editable independently of its exchange file.
+
+**Independent area check.** Each horizontal section of the default
+sleeve has two opposite cut points. Each half therefore has area
+π × 10 × 8 mm². Each cutter quadrant rises 1 mm. With normalized
+quadrant parameter t and angular speed
+ω = √2 / (1 − (2 − √2)t(1 − t)), its area density in physical radius r
+is √(1 + (ωr)²). The package check integrates in radius analytically
+and applies Simpson's rule over t. The centre spans −10 to 10 mm
+and the outer pieces each span 4 mm.
+
+**Exchange measurements.** Keep one strip and fit a 0.25 mm outward
+skin at 0.001 mm tolerance. Read, rewrite and measure with Open
+CASCADE 7.9.3, then import the rewrite in MoonMold. Each reader
+found one solid. Face counts compare distinct source and STEP faces.
+
+| Input in mm | Open CASCADE adaptive volume (mm³) | Reimport (mm³) | Faces matched |
+| --- | ---: | ---: | ---: |
+| A1, R10 H8, two turns | 63.602865 | 63.602865 | 26/26 |
+| A2, R8 H12, −3 turns | 76.562341 | 76.562341 | 34/34 |
+| Same solid after moving the first rail's middle pole up 0.04 | 76.512825 | 76.512825 | 34/34 |
+| A1, R10 H8, two turns through a window | 63.389736 | 63.389736 | 30/30 |
+
+For the first two, the ideal half-annulus volume is
+πH(Rd + d²/2) at thickness d. Errors on the fitted solids are
+below 0.015 mm³. For the edited part the two readers compare the
+same STEP boundary. The half-annulus formula no longer applies.
+
+**Window check.** At (0.25, 0.5) in A, a 0.06 × 0.06 rectangular opening
+cuts the later turn. The three remaining intersection arcs separate A
+into two strips of 250.485318 mm² each. Only one of those arcs
+separates B. The others end inside B and remain imprints. Filling the
+opening restores two complete cuts.
+
+**Independent trace check.** The review archive includes a standalone
+MoonBit de Boor evaluator. It compares 1,025 points on each spatial
+edge to both UV lifts. Across 19 inputs, 39,975 comparisons per
+support, maximum errors were 8.60 × 10⁻⁸ mm on A and 5.73 × 10⁻¹⁴ mm
+on B, rounded up. This is a sampled check alongside the interval test.
+
+The asymmetric stress case translates four cubic Bézier quadrants
+by (2, 0, 8) mm, uses nonuniform knots and scales one rail's weights
+by 1.2. Direct integration of |C′ × D| gives 437.918057 mm²,
+equal to the sum of the two strips to six decimals. Each UV trace
+has 1,885 poles. On the validation machine, with regression tests
+running, the division took 87.48 s. Three runs of the default pair
+took 0.41–0.42 s each. Dense trims still need work before they are
+practical for interactive editing.
+
+**Boundary.** Before clipping, each supported branch traverses the
+full rail parameter. The sleeve needs a single linear extrusion
+direction. The cutter needs one linear span across the rails.
+Ambiguous roots, parallel rulings, unresolved joins and failed
+residual checks defer to the chart solver. Arbitrary double curvature,
+branch birth inside a span, tangency and coincident patches remain
+outside this construction.
+
 ## Execution order
 
 | Release | Phases | Acceptance evidence |
@@ -544,7 +637,7 @@ stated geometry and operation.
 
 | Passing case | Remaining limit |
 | --- | --- |
-| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Join winding rims through multiple crossings](#join-winding-rims-through-multiple-crossings). [Cut a spiral across multiple turns](#cut-a-spiral-across-multiple-turns). | Resolve automatic winding intersections, general singular loci and overlap outside the verified chart substitutions. |
+| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Join winding rims through multiple crossings](#join-winding-rims-through-multiple-crossings). [Cut a spiral across multiple turns](#cut-a-spiral-across-multiple-turns). [Find winding cuts from the rails](#find-winding-cuts-from-the-rails). | Resolve winding intersections between two general freeform surfaces, general singular loci and overlap outside the verified chart substitutions. |
 | v32 · [Open both ends](#open-both-ends), change the signed offset, restore the edited solid and [detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle). | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). [Edit one wall](#change-one-wall-without-refitting-its-neighbours) or [move a blind floor](#stop-a-passage-at-a-planar-floor). [Edit the radius stations](#edit-the-radius-stations). | The table uses existing named producers. Material islands inside holes and splitting or merging passages remain open. |

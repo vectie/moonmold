@@ -836,6 +836,37 @@ sheet can also be inspected using `sheet-face` and `sheet-charts`.
 The [construction record](FREEFORM_TO_DELIVERY.md#follow-a-cut-through-a-periodic-seam)
 lists the current limits on winding cuts and additional trims.
 
+### Cut a twisted sleeve
+
+Choose **Intersect sheets → Cut a twisted sleeve**, or open
+[twisted-rule.sheet-pair.json](../../fixtures/kernel/twisted-rule.sheet-pair.json).
+A is a full sleeve. B runs between two opposite rising rails. Each
+orange intersection follows the sleeve twice. Select A1 or A2 to
+keep one strip of 251.327 mm². The cutter has three selectable regions.
+
+1. In **Twisted cut** on B, change the sleeve radius from 10 to 8 mm.
+   Keep the height at 8 mm and the overhang at 4 mm. **Update cut**
+   should give 201.062 mm² for the retained strip.
+2. Try −2 turns for the opposite hand. Check the highlighted region
+   after changing direction. Choose again if an old key is missing.
+3. To change just one rail, move pole 2 on rail 2 by 0.02 mm in Z.
+   **Undo** returns to the dimensional controls. These controls are
+   available only while both surfaces still match the preset.
+4. Restore the original pair. Save it with one A region selected,
+   reopen, then thicken A by 0.25 mm with 0.001 mm tolerance.
+   Keep the pair for further rail edits. The STEP file carries the solid.
+
+To test a cut through an opening, start with the default pair.
+On A add an opening called `port`, centred at (0.25, 0.5) with width
+and height both 0.06 in the parameter chart. A keeps two regions.
+On B the orange dashed ends mark two imprints. Fill `port` to
+restore all three regions of B.
+
+The centre view shows the folded cutting surface. The diagrams on
+either side are parameter views. Use them to distinguish pieces
+that cover one another in the centre view.
+See the [construction and limits](FREEFORM_TO_DELIVERY.md#find-winding-cuts-from-the-rails).
+
 ### Draw a spiral
 
 Open [spiral.sheet-pair.json](../../fixtures/kernel/spiral.sheet-pair.json).

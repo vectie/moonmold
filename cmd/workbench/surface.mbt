@@ -207,6 +207,19 @@ fn editors(shape : Json) -> Array[Editor] raise {
       | ["Swap", _]
       | ["Untrim", _]
       | ["Extend", _, _] => descend(1)
+      ["Rule", _, _] =>
+        for k in [1, 2] {
+          out.push({
+            name,
+            grid: Path(@json.from_json(args[k])),
+            stations: None,
+            body: None,
+            pad: false,
+            frame,
+            walls: [],
+            wrap: wrapped(wrap, args, k),
+          })
+        }
       ["Net", data]
       | ["SplinePad", data]
       | ["Thicken", data, _]

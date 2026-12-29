@@ -6,7 +6,16 @@ fn wrapped_projection(
   piece : @brep.SheetPiece,
   project : (@solid.Vec) -> (Double, Double),
   rows : Int32,
+  swap~ : Bool = false,
 ) -> String {
+  // On a ruled sheet scan along the motion of the two rails.
+  fn chart(p : @solid.Vec) {
+    if swap {
+      @solid.v(p.y, p.x, 0)
+    } else {
+      p
+    }
+  }
   let xs = []
   let edges : Array[(@solid.Vec, @solid.Vec)] = []
   let band = piece.loops[0].name == "/band"
@@ -17,10 +26,10 @@ fn wrapped_projection(
   for loop_ in piece.loops {
     for curve in loop_.edges {
       let count = (curve.poles.length() * 3).clamp(min=24, max=512)
-      let mut p = curve.at(0).point
+      let mut p = chart(curve.at(0).point)
       xs.push(p.x)
       for i in 1..<=count {
-        let q = curve.at(i.to_double() / count.to_double()).point
+        let q = chart(curve.at(i.to_double() / count.to_double()).point)
         if p.x != q.x {
           let (a, b) = if p.x < q.x { (p, q) } else { (q, p) }
           if band {
@@ -92,13 +101,15 @@ fn wrapped_projection(
         let z = b.0 + (b.1 - b.0) * t
         Array::makei(rows + 1, k => {
           project(
-            @solid.v(
-              x,
-              (y + (z - y) * k.to_double() / rows.to_double()).clamp(
-                min=0,
-                max=1,
+            chart(
+              @solid.v(
+                x,
+                (y + (z - y) * k.to_double() / rows.to_double()).clamp(
+                  min=0,
+                  max=1,
+                ),
+                0,
               ),
-              0,
             ),
           )
         })

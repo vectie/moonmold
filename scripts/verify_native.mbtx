@@ -1073,6 +1073,87 @@ async fn main {
   }
   println("saddle cuts across the spiral passed")
 
+  // One quadrant rises 1 mm. Integrate sqrt(1 + (r*dtheta/dt)^2)
+  // analytically in radius, then use Simpson's rule over the quadrant.
+  fn blade_area(radius : Double) -> Double {
+    let root = 2.0.sqrt()
+    let mut sum = 0.0
+    for i in 0..<=256 {
+      let t = i.to_double() / 256
+      let speed = root / (1.0 - (2.0 - root) * t * (1.0 - t))
+      let x = radius * speed
+      let factor = if i == 0 || i == 256 {
+        1.0
+      } else if i % 2 == 1 {
+        4.0
+      } else {
+        2.0
+      }
+      sum += factor *
+        (radius * (1.0 + x * x).sqrt() + @math.asinh(x) / speed) /
+        2
+    }
+    sum * 8 / (3 * 256)
+  }
+  // Only a sleeve and two rails are supplied. Discover both cuts.
+  let twist = "fixtures/kernel/twisted-rule.sheet-pair.json"
+  let report = dir + "/twisted-rule.json"
+  run("moonmold-native-cad", ["sheet-divide", twist, report])
+  guard @json.parse(@fs.read_text(report))
+    is {
+      "division": {
+        "first": Array(strips),
+        "second": Array(blades),
+        "seams": Array(paths),
+        ..
+      },
+      ..
+    } &&
+    paths.length() == 2 &&
+    strips.length() == 2 else {
+    fail("Expected two helical cuts from the rails")
+  }
+  let inner = blade_area(10)
+  let outer = blade_area(14) - inner
+  let mut middle = 0
+  for blade in blades {
+    guard blade is { "area_mm2": Number(area, ..), .. } else {
+      fail("Missing cutter area")
+    }
+    if (area - 2 * inner).abs() < 1.0e-5 {
+      middle += 1
+    } else if (area - outer).abs() > 1.0e-5 {
+      fail("Incorrect overhang area")
+    }
+  }
+  guard blades.length() == 3 && middle == 1 else {
+    fail("Expected three cutter regions")
+  }
+  for strip in strips {
+    guard strip is { "area_mm2": Number(area, ..), .. } &&
+      (area - 80.0 * pi).abs() < 1.0e-5 else {
+      fail("Incorrect ruled cut area")
+    }
+  }
+  for seam in paths {
+    guard seam
+      is {
+        "first": {
+          "poles": [
+            { "point": { "x": Number(x, ..), "y": Number(y, ..), .. }, .. },
+            { "point": { "x": Number(u, ..), "y": Number(v, ..), .. }, .. },
+          ],
+          ..
+        },
+        ..
+      } &&
+      ((x - u).abs() - 2).abs() < 1.0e-8 &&
+      ((y - v).abs() - 1).abs() < 1.0e-8 else {
+      fail("Expected two complete turns from rim to rim")
+    }
+  }
+  println("twisted ruled cutter and both automatic winding sections passed")
+
   // A shared point, an entire repeated root and an area are different
   // dimensional contacts. None of these four examples separates a sheet.
   for name in ["touch", "tangent", "grazing", "overlap"] {
