@@ -130,7 +130,35 @@ fn fitted_pullback(
       let p = trim_coordinates(s, span.at(i.to_double() / 3).point)
       v(p.x, p.y, 1)
     })
-    let path = @nurbs.curve(cubic, uv_interpolant(samples))
+    // Interior samples can tilt a handle at an axis extremum. Pull the
+    // source tangent back on this support and preserve its zero components.
+    // The same whole-span lift test still decides whether to keep the fit.
+    let row = uv_interpolant(samples)
+    for (i, j, t) in [(0, 1, 0.0), (3, 2, 1.0)] {
+      let end = row[i].point
+      let f = s.at(end.x, end.y)
+      if f.du.cross(f.dv).length() < 1.0e-14 {
+        continue
+      }
+      let d = chart_delta(f, span.at(t).tangent)
+      let scale = d.length()
+      if scale == 0 {
+        continue
+      }
+      let p = row[j].point
+      fn align(a : Double, b : Double, delta : Double) {
+        if delta.abs() <= scale * 1.0e-12 {
+          a
+        } else {
+          b
+        }
+      }
+      row[j] = {
+        ..row[j],
+        point: v(align(end.x, p.x, d.x), align(end.y, p.y, d.y), 0),
+      }
+    }
+    let path = @nurbs.curve(cubic, row)
     // The lift can cross a knot. Its stations retain the parameter
     // of the proposed UV curve, so restrict the input to the same times.
     let agrees = try {

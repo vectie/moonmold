@@ -61,7 +61,11 @@ fn Curve::extrema(c : Curve, d : Vec) -> Array[Double] {
         if up || down {
           continue
         }
-        let p = homogeneous_span(poles)
+        // Translation cancels from X′W − XW′. Remove it first so a
+        // stationary end does not split again just before its knot.
+        let p = homogeneous_span(
+          poles.map(t => { ..t, point: t.point.sub(poles[0].point), }),
+        )
         let x = Poly(p.coeff.map(q => q.dot(d)))
         for
           t in x

@@ -667,6 +667,30 @@ test "a strict shared plane preserves analytic area, holes and empty parts" {
   }
   // At the transverse minimum there are two isolated quartic contacts.
   plan["section_offset_mm"] = Json(2.0 - 1.0 / (54 * 0.6 * 0.6))
+  guard drawing_review(Json::object(plan)).report
+    is Some(
+      {
+        "sections": { "sampled_parts": 0, .. },
+        "parts": [
+          {
+            "section": {
+              "loops": [_],
+              "contacts": [_, _],
+              "area_mm2": Number(area, ..),
+              ..
+            },
+            ..
+          },
+          _,
+        ],
+        ..
+      },
+    ) else {
+    fail("Missing quartic minima")
+  }
+  assert_true((area - 52.0569988).abs() < 2.0e-7)
+  // A near miss inside the guard interval still requires explicit fallback.
+  plan["section_offset_mm"] = Json(1.948559670782093)
   assert_true(rejected())
   plan["section_method"] = "auto"
   assert_true(

@@ -681,9 +681,18 @@ middle region. Select 2, 3 and 4 on each side. After the first
 click restores a selection the next clicks extend it. Undo seven
 times to return to the original pair.
 
-To check refusal, preview 1.948559670781893 mm. The applied
-plan remains available. Choose **Automatic** to see the sampled
-panel or move to 1.9 mm for a regular boundary cut.
+At 1.948559670781893 mm the two holes close. Select panel and
+look below the offset for both isolated contacts. In the sheet
+editor try `spur-levels/minimum.sheet-pair.json` and
+`spur-levels/peak.sheet-pair.json` separately from the original.
+Select A2 and B2. The plane areas are 52.057 and 14.096 mm².
+Undo three times after each edit to restore the original pair.
+
+To check refusal, enter 1.948559670782093 mm. At the displayed
+precision this looks like the same position. The kernel cannot
+resolve the separation there. The applied plan remains available.
+Choose **Automatic** to see the sampled panel or restore the exact
+minimum above to recover both contacts.
 
 ### Inspect hidden lines
 
@@ -865,7 +874,8 @@ The [ridge check](../../scripts/verify_ridge.mbtx) consumes all six
 verification cases from the matching run. It compares the section
 DXF across three parameterizations, then checks nine cut heights
 on the original and imported panels and tests both missing picks.
-For `--spur` the missing picks are checked at the upper rim.
+For `--spur` a tenth height covers the lower contacts. Both missing
+picks are checked at the minimum, the peak and the upper rim.
 
 The package includes the three executables and their digests. The verifier
 checks the checkout, compiles both building fixtures, the Gordon crown,

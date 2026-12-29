@@ -265,8 +265,9 @@ fn second_bounds(s : @nurbs.Surface) -> SecondBounds? {
 }
 
 ///|
-// Newton supplies a candidate. Strict definiteness over the entire
-// cell is what allows us to retire it without losing another branch.
+// Retire a cell only after proving strict definiteness of the Hessian
+// or a definite higher-order gap along its flat direction. Both paths
+// must agree with the original supports and normals.
 fn SectionField::isolated(
   g : SectionField,
   s : @nurbs.Surface,
@@ -290,10 +291,16 @@ fn SectionField::isolated(
   let a = if sign > 0 { u_bound.low } else { -u_bound.high }
   let b = if sign > 0 { v_bound.low } else { -v_bound.high }
   let c = u_bound.mixed_low.abs().max(u_bound.mixed_high.abs())
-  guard a > 0 && b > 0 && a * b - c * c > 1.0e-12 * (a + b) * (a + b) else {
-    return None
+  let point = if a > 0 && b > 0 && a * b - c * c > 1.0e-12 * (a + b) * (a + b) {
+    stationary_uv(s)
+  } else if b > 0 {
+    flat_extremum(s, sign)
+  } else if a > 0 {
+    flat_extremum(s.transpose(), sign).map(p => v(p.y, p.x, 0))
+  } else {
+    None
   }
-  guard stationary_uv(s) is Some(uv) else { return None }
+  guard point is Some(uv) else { return None }
   let r = x + width * uv.x
   let w = y + width * uv.y
   guard rim ||

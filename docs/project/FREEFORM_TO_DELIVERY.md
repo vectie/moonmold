@@ -371,7 +371,7 @@ stated geometry and operation.
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Create a row, change its producers and bind shared guides](#author-a-size-in-the-native-table). | The table uses existing named producers. Create new sketches, loft guides and station positions in the source model. |
 | v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. | Reproduce that result on [independently authored parts and assemblies](#remaining-exchange-limits) with periodic faces and differing placements. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
-| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). | Resolve mixtures of repeated branches, [isolated quartic contacts](#isolated-quartic-contacts), higher contact orders and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Full geometric tolerancing remains open. |
+| v37 · [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). | Resolve mixtures of repeated branches, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check arbitrary-degree and coupled silhouettes at small separations. Full geometric tolerancing remains open. |
 
 ## Priorities after the v37 pass
 
@@ -6412,15 +6412,56 @@ from `2f6cd31` reproduced 465 files byte for byte.
 
 #### Isolated quartic contacts
 
-At 2 − 1/(54s²) mm the two holes shrink to isolated points.
-The Hessian is singular in the longitudinal direction. Strict
-preview refuses the cut and automatic mode identifies the
-sampled panel. At 1.9 mm the regular boundary area is 55.581 mm².
-At the separate middle maximum, 2.001953125 mm, solid section
-retains a point but open-sheet division rejects a collapsed trim.
-Keep both failures visible. Check the complete local sign around
-each minimum and recover monotone trim spans at the maximum
-before allowing either edit.
+At `cc33e49` the strict cut at 2 − 1/(54s²) mm failed. The two
+holes shrink to isolated points where the Hessian is singular.
+At a separate middle maximum the solid section retained a point
+but the open sheets rejected a collapsed trim. The two operations
+now share the following checks.
+
+1. **Locate and classify.** Keep ordinary definite extrema on
+   the Hessian path. With one definite transverse direction,
+   inspect both subdivision walls and propose interior contacts
+   using derivatives of the stationary ridge. In local coordinates
+   x along the ridge and w measured from its tangent, factor the
+   signed numerator as x²ᵏ P + xᵏ w Q + w² R. Bound the discarded
+   terms over the actual cell and require R ≥ r > 0 and
+   4rP − Q² > 0 throughout. A negative determinant can describe
+   two genuine branches. [Test both signs and orders four, six
+   and eight](../../cad/brep/flat_extremum_wbtest.mbt). Confirm
+   the point and normal on the original supports before merging
+   witnesses from neighbouring cells.
+2. **Preserve the regular seam.** At a stationary UV coordinate,
+   [recover its tangent from the spatial curve](../../cad/brep/sheet_refit.mbt).
+   Verify each complete fitted span against its lift. Subtract the
+   first pole before forming X′W − XW′ for each rational extremum.
+   This leaves the derivative unchanged and removes cancellation
+   caused by large common coordinates. The test for a collapsed
+   trim still applies.
+3. **Rebuild the source and the import.** Repeat the two `--spur`
+   commands above. At the added minimum, the material includes
+   one loop of area 52.056999 mm² and no holes. The contacts
+   are at (2.5, 56/9) and (7.5, 56/9) mm with upward normals.
+   At the middle maximum the contact is at (5, 4) mm with a
+   downward normal. Neither contact type contributes perimeter.
+   Check each saved source name and integrate the area along Y.
+   At the minimum, evaluate Q as −1.2(Y − 5/9)²(Y + 5/18) to
+   avoid cancellation inside the fourth root.
+4. **Restore the edit.** On each open sheet the single seam
+   leaves two regions. An obsolete choice cannot transfer to
+   the point. After selecting A2 and B2, the minimum gives
+   52.349148 and 52.056999 mm². The maximum gives 14.331618 and
+   14.096499 mm². Three undos restore the original pair in
+   [the workbench](NATIVE_WORKBENCH.md). At 1.948559670782093 mm
+   the gap is still unresolved. Strict preview refuses the
+   revision, automatic preview names the sampled part, and
+   the last applied drawing remains downloadable.
+
+Rebuilding 31 plans from `cc33e49` kept all 31 PDFs, 186 SVGs,
+186 DXFs and 31 plans byte identical. Fifteen visibility reports
+changed. The assembly view of the reflected STEP panel lost a
+final visible interval on edge 5 with a chord of about 2 × 10⁻¹¹ mm.
+Other matched endpoint coordinates moved by at most 1.72 × 10⁻¹¹ mm.
+All non-visibility fields, including the sections, were unchanged.
 
 ### Check the roof against its floor
 

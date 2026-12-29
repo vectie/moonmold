@@ -319,13 +319,26 @@ test "a legacy drawing can preview boundary sections independently of its views"
 }
 
 ///|
-test "a cut at a quartic minimum names the sampled part only in automatic mode" {
+test "quartic contacts reopen but an unresolved nearby cut requires automatic mode" {
   let raw = read_source(
     @fs.read_file_to_string("fixtures/kernel/spur-cut.drawings.json"),
   )
   let d = Desk::open(raw)
   guard d.book is Some(book) else { fail("Expected a drawing") }
-  let args = "action=preview&number=MM-SPUR&revision=B&position=fixed&detail=keep&nx=0&ny=0&nz=1&offset=1.948559670781893&visibility=mesh&section_method="
+  let cut = "action=preview&number=MM-SPUR&revision=B&position=fixed&detail=keep&nx=0&ny=0&nz=1&visibility=mesh&offset="
+  revision(d, cut + "1.948559670781893&section_method=boundary")
+  let view = d.page(None)
+  assert_true(view.contains("Boundary sections 2/2"))
+  assert_true(
+    view.contains("XYZ ≈ 2.5, 6.222") && view.contains("XYZ ≈ 7.5, 6.222"),
+  )
+  revision(d, "action=apply")
+  guard Desk::open(book.current.source).book is Some(copy) else {
+    fail("Missing contacts")
+  }
+  assert_eq(copy.current.report, book.current.report)
+  revision(d, "action=undo")
+  let args = cut + "1.948559670782093&section_method="
   let refused = try {
     revision(d, args + "boundary")
     false

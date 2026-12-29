@@ -128,12 +128,18 @@
   self-intersection on the rim. Test missing picks even when the
   number of regions is unchanged.
 
-- Keep the two [remaining failures](FREEFORM_TO_DELIVERY.md#isolated-quartic-contacts)
-  separate. The 1.948559670781893 mm cut still exercises automatic
-  sampling. At 2.001953125 mm open-sheet division fails the short
-  monotone span check in SheetLoop::check. The solid section at
-  that height preserves a single point. Do not infer that an
-  open-sheet trim succeeded from the solid result.
+- Keep the two [contact tests](FREEFORM_TO_DELIVERY.md#isolated-quartic-contacts)
+  separate. At 1.948559670781893 mm the Hessian loses rank. Verify
+  the whole transverse term and both incident cells. A perturbation
+  to 1.948559670782093 mm still requires explicit sampling. These
+  inputs look identical at the displayed precision.
+
+- At 2.001953125 mm, refining the section root alone left two UV
+  stations less than 9 × 10⁻¹² apart. Interior interpolation had
+  tilted a stationary handle. Restore axial tangencies from the
+  spatial source, then verify the whole lift. Form the derivative
+  numerator in local coordinates to avoid introducing an extra
+  extremum next to a knot. Keep the collapsed trim check.
 
 - At weights 1.25 and 0.8 the separator also worked directly on
   a reparameterized bent panel. It changed 24 drawing files while
