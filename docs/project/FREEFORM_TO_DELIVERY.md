@@ -1405,7 +1405,7 @@ stated geometry and operation.
 | v32 · [Open both ends](#open-both-ends), change the signed offset, restore the edited solid and [detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle). [Fit and reopen both window patches](#fit-and-reopen-the-two-window-patches). | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). [Edit one wall](#change-one-wall-without-refitting-its-neighbours) or [move a blind floor](#stop-a-passage-at-a-planar-floor). [Edit the radius stations](#edit-the-radius-stations). | The table uses existing named producers. Material islands inside holes and splitting or merging passages remain open. |
-| v35 · [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. [Exchange degree-39 and degree-51 window walls as checked copies](#send-a-high-degree-window-to-a-second-kernel). [Move one occurrence of an independently authored periodic part](#move-one-occurrence-of-a-closed-spline-part). [Reopen a one-face ring](#close-a-surface-in-both-directions). | [External exchange](#remaining-exchange-limits) still needs trimmed periodic walls, general cyclic bases, independently authored freeform blends and more assembly encodings. |
+| v35 · [Recover a repeated curve after a second STEP writer](#recover-a-repeated-curve-after-a-second-step-writer). [Find the original faces through an internal knot](#recovering-a-join-inside-a-face). All 64 comparisons survived a second writer. [Match circular STEP edges to variable rounds and spherical caps](#keep-the-angle-at-a-rounded-corner) across 27 dimensional changes. [Exchange degree-39 and degree-51 window walls as checked copies](#send-a-high-degree-window-to-a-second-kernel). [Move one occurrence of an independently authored periodic part](#move-one-occurrence-of-a-closed-spline-part). [Reopen a one-face ring](#close-a-surface-in-both-directions). | [External exchange](#remaining-exchange-limits) still needs trimmed periodic walls, general cyclic bases, independently authored freeform blends and more assembly encodings. |
 | v36 · [Unfold parallel bends and measure first contact](#v36-workshop-and-motion-record) on a prescribed drive. | Unfold a closed hem or solve a linkage with independent inputs. |
 | v37 · [Follow a cut through a tangent curve](#follow-a-cut-through-a-tangent-curve). [Separate mixed stationary branches](#separate-mixed-stationary-branches). [Intersect high degree profiles](#intersect-high-degree-profiles). [Reuse geometry across sightlines](#reuse-geometry-across-sightlines). [Section a ring along a seam](#close-a-surface-in-both-directions). [Compare sections before and after piercing a winding band](#cut-the-diagonal-band-at-y--0). [Rebuild after a size change](#a-second-size-change-and-a-deleted-detail), [repair a missing detail](#repair-a-missing-drawing-detail), [cut an inclined section](#cut-an-inclined-section), [check shared cuts and dimension limits](#shared-cuts-and-dimension-limits), [resolve hidden lines through a bore](#visibility-on-trimmed-boundaries), [tilt a ring](#visibility-through-an-inclined-ring), [follow a fold on a weighted surface](#visibility-on-folded-spline-faces), [clip a fold at an opening](#clip-a-fold-at-an-opening), [separate two close silhouettes](#separate-two-close-silhouettes), [section a trimmed solid](#section-a-trimmed-solid), [cut through a floor or saddle](#cut-through-a-floor-or-saddle), [follow a stationary line](#follow-a-stationary-line) and [cut through a cusp](#cut-through-a-cusp). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Retain two isolated quartic contacts](#isolated-quartic-contacts). [Control form and orientation on an editable face](#geometric-controls-on-freeform-parts). | Resolve crossing cuts that both change sign, partially overlapping repeated branches, singularities with no definite transverse direction, higher contact orders and extended contact between contours and trim wires. Check steep coincident arcs with nonmonotone control polygons and singular folds on coupled surfaces. Multiple-datum systems, position and runout remain open. |
 
@@ -1930,6 +1930,54 @@ check moving the crossing, the full contact curves on both supports,
 the four contour pieces and the screen at three parameter speeds.
 The shortcut for projected contacts requires the stated monotonicity
 and two folds. General folded charts still need image intersections.
+
+## Recover a repeated curve after a second STEP writer
+
+The eight nominal solids in the two preceding examples survived
+native STEP exchange. Open CASCADE 7.9.3 also read each as one valid
+solid with six faces, 24 directed edge uses and a parameter curve
+on every use. After writing the models again with STEPControl_Writer
+in AsIs mode, MoonMold still opened all eight. The first attempt to
+cut those copies at 3 mm failed on every one.
+
+1. **Measure the discrepancy.** The writer rounded heights by up
+   to about 5 × 10⁻¹³ mm in the interior rows. This can split a
+   sampled double root into two simple roots or remove it from a
+   slice. Keep the received poles and their weights unchanged.
+2. **Recover candidates from the ends.** If interior fits fail,
+   try a line through the end roots. On one span also try a
+   quadratic. For multiplicity m let H be the (m − 1)st derivative
+   of the signed numerator with respect to v. Its zero is simple.
+   Use `−Hᵤ/Hᵥ` for the endpoint slopes, transform the slopes to the
+   trial chart and average the two estimates of the middle pole.
+   A zero denominator rules out this proposal.
+3. **Verify in model units.** On each knot interval try a constant
+   multiplier using the largest magnitude control of the product
+   at the start of the interval. Elevate to the source degree and
+   check every coefficient against 10⁻¹² times the corresponding
+   weight. This avoids amplifying the first column's rounding error.
+   Keep the strict pivot and the full cross-product check for a
+   varying multiplier. A 4 × 10⁻¹² mm edit of one interior pole
+   rejects the same quadratic candidate.
+4. **Reopen and recut.** Supply the independent copies to the
+   [native verifier](../../scripts/verify_branch_factors.mbtx)
+   with `--rewritten`. It compares each volume with the integral,
+   checks topology, re-evaluates the cut and the four view intervals
+   on each passing pair, and rejects sampled views. The reference
+   remains the editable design. The second writer is used only
+   for the independent exchange check.
+
+The native macOS arm64 package regenerated all eight drawings
+from the independent STEP copies. The maximum absolute section
+area change from the editable drawing was below 6 × 10⁻¹³ mm².
+Volumes differed from the analytic integrals by less than
+6 × 10⁻¹² mm³. Sampling each directed edge in the second reader
+at 4,097 parameters gave a largest spatial discrepancy below
+1.6 × 10⁻¹⁴ mm across the original and rewritten files.
+
+This check establishes agreement within the stated geometric
+tolerance. Unresolved multiple roots at the ends, unknown parameter
+changes and arbitrary changes in knot structure remain outside it.
 
 ## Intersect high degree profiles
 

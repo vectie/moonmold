@@ -103,3 +103,47 @@ test "intersecting odd branches require a region split before orientation" {
   guard field.numerator() is Some(gap) else { fail("Missing gap") }
   assert_true(mixed_branches(net, gap) is None)
 }
+
+///|
+// A second STEP writer rounds heights to twelve decimal places.
+// The middle rows lose the sampled multiple zero before the
+// complete field deviates by 10⁻¹² mm.
+test "rounded stationary graphs retain the exact cut and the two turning folds" {
+  let a = [0.1, 0.32, 0.18]
+  let b = [0.72, 0.51, 0.69]
+  for ratio in [1.0, 0.8, 1.25] {
+    let s = product_roof([a, a, b, b, b], 5, ratio~)
+    let rounded = @nurbs.surface(
+      s.u,
+      s.v,
+      s.net.map(row => {
+        row.map(p => {
+          let q = p.point
+          { ..p, point: v(q.x, q.y, (q.z * 1.0e12).round() / 1.0e12), }
+        })
+      }),
+    )
+    let body = spline_pad("roof", rounded).body()
+    close(cut_area(body.section(v(0, 0, 1), 3)), 28.8)
+    let lines = []
+    assert_true(spline_folds(rounded, v(0, 1, 0), (c, _) => lines.push(c)))
+    assert_eq(lines.length(), 2)
+  }
+}
+
+///|
+test "end slopes cannot conceal a change to an interior coefficient" {
+  let a = [0.1, 0.32, 0.18]
+  let b = [0.72, 0.51, 0.69]
+  let s = product_roof([a, a, b, b, b], 5, ratio=0.8)
+  let gap = @nurbs.surface(
+    s.u,
+    s.v,
+    s.net.map(row => row.map(p => { ..p, point: v(0, 0, p.point.z - 3), })),
+  )
+  let graphs = propose_factors(gap, [2, 3], 2, 1, 0.8, boundary=true).unwrap()
+  assert_true(verified_factors(gap, graphs, 0.8, false) is Some(_))
+  let p = gap.net[5][2]
+  gap.net[5][2] = { ..p, point: p.point.add(v(0, 0, 4.0e-12)), }
+  assert_true(verified_factors(gap, graphs, 0.8, false) is None)
+}

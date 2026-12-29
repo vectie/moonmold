@@ -2,6 +2,14 @@
 
 ## Native runtime
 
+- [Second-writer STEP copies](FREEFORM_TO_DELIVERY.md#recover-a-repeated-curve-after-a-second-step-writer)
+  retained the end derivatives while rounding interior controls.
+  At z = 3 mm the original slice proposals failed for all eight
+  copies. Recheck each homogeneous coefficient in model units.
+  `SectionField::numerator` folds the weight into z. To exercise
+  the same proof as a real plane cut, preserve the original weights
+  as `Pair::singular_section` does, especially for column speed 1.25.
+
 - [A cut meeting a contact](FREEFORM_TO_DELIVERY.md#follow-a-cut-through-a-tangent-curve)
   produces a fifth-order image contact even for straight parameter
   traces. The two derivative roots met at x = 5 mm but solving in

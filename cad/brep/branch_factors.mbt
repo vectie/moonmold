@@ -100,6 +100,9 @@ fn verified_factors(
     guard positive_controls(f[0].mapi((k, z) => z * sign - 1.0e-12 * w[k]), 8) else {
       return None
     }
+    if scaled_product(block, g) {
+      continue
+    }
     let pivot = if degree % 2 == 0 { g[0] } else { g[0].map(x => -x) }
     guard pivot.all(x => x > 0) else { return None }
     let bound = bernstein_product(pivot, w)
@@ -112,6 +115,36 @@ fn verified_factors(
     }
   }
   Some(positive)
+}
+
+///|
+// Test a single nonzero scale directly when the multiplier is
+// constant. Comparing against the weight of each original pole
+// avoids magnifying rounding of the first column by division.
+fn scaled_product(block : @nurbs.Surface, g : Array[Array[Double]]) -> Bool {
+  let n = block.net.length()
+  if g[0].length() > n {
+    return false
+  }
+  let mut j = 0
+  for k, col in g {
+    if col[0].abs() > g[j][0].abs() {
+      j = k
+    }
+  }
+  let p = block.net[0][j]
+  let c = p.point.z * p.weight / g[j][0]
+  guard c.is_finite() && c != 0 else { return false }
+  let elevate = Array::make(n - g[0].length() + 1, 1.0)
+  for k, col in g {
+    for i, x in bernstein_product(col, elevate) {
+      let p = block.net[i][k]
+      guard (c * x - p.point.z * p.weight).abs() <= 1.0e-12 * p.weight else {
+        return false
+      }
+    }
+  }
+  true
 }
 
 ///|
@@ -159,8 +192,14 @@ fn factored_branches(
   }
   charts.push((1.0, 1.0))
   for (r, q) in charts {
-    for n in 1..<=s.u.degree.min(8) {
-      guard propose_factors(s, orders, n, r, q, projected~) is Some(graphs) else {
+    let fits = Array::makei(s.u.degree.min(8), i => (i + 1, false))
+    // Preserve interior fits whenever available. A STEP writer can
+    // round the middle rows enough to separate a repeated root.
+    fits.push((1, true))
+    fits.push((2, true))
+    for (n, boundary) in fits {
+      guard propose_factors(s, orders, n, r, q, projected~, boundary~)
+        is Some(graphs) else {
         continue
       }
       guard verified_factors(s, graphs, q, projected) is Some(initial) else {
@@ -312,6 +351,33 @@ fn branch_positions(
 }
 
 ///|
+// For a zero of multiplicity m, the (m-1)st transverse derivative
+// has a simple root. Implicit differentiation gives its slope at
+// the end of the span. The common derivative scale cancels.
+fn end_slope(s : @nurbs.Surface, t : Double, m : Int32, last : Bool) -> Double? {
+  guard s.u.degree + 1 == s.net.length() && s.v.degree + 1 == s.net[0].length() else {
+    return None
+  }
+  fn row(i : Int32) {
+    let mut x = s.net[i].map(p => p.point.z * p.weight)
+    for _ in 1..<m {
+      x = Array::makei(x.length() - 1, k => x[k + 1] - x[k])
+    }
+    x
+  }
+  let y = row(if last { s.u.degree } else { 0 })
+  let z = row(if last { s.u.degree - 1 } else { 1 })
+  let dx = view_value(z.mapi((j, q) => q - y[j]), t) * s.u.degree.to_double()
+  let dy = view_value(Array::makei(y.length() - 1, k => y[k + 1] - y[k]), t) *
+    (y.length() - 1).to_double()
+  if dy == 0 {
+    None
+  } else {
+    Some(if last { dx / dy } else { -dx / dy })
+  }
+}
+
+///|
 fn propose_factors(
   s : @nurbs.Surface,
   orders : Array[Int32],
@@ -319,9 +385,13 @@ fn propose_factors(
   r : Double,
   q : Double,
   projected~ : Bool = false,
+  boundary~ : Bool = false,
 ) -> Array[RootGraph]? {
   let stations = []
   for i in 0..<=(2 * n) {
+    if boundary && i != 0 && i != 2 * n {
+      continue
+    }
     let t = i.to_double() / (2 * n).to_double()
     let row = branch_slice(s, t / (r * (1 - t) + t))
     guard branch_positions(row, orders) is Some(values) else { return None }
@@ -335,7 +405,29 @@ fn propose_factors(
       let t = row[j]
       q * t / (1 - t + q * t)
     })
-    guard root_ratio(values) is Some((a, b)) else { return None }
+    let (a, b) = if boundary {
+      let b = if n == 1 {
+        values
+      } else {
+        let l = stations[0][j]
+        let h = stations[1][j]
+        guard end_slope(s, l, order, false) is Some(dx) &&
+          end_slope(s, h, order, true) is Some(dy) else {
+          return None
+        }
+        let x = 1.0 - l + q * l
+        let y = 1.0 - h + q * h
+        // In the trial chart each endpoint derivative determines
+        // the middle quadratic pole. Average the two estimates.
+        let first = values[0] + q * dx / (2.0 * r * x * x)
+        let last = values[1] - q * r * dy / (2.0 * y * y)
+        [values[0], (first + last) / 2, values[1]]
+      }
+      (Array::make(n + 1, 1.0), b)
+    } else {
+      guard root_ratio(values) is Some(pair) else { return None }
+      pair
+    }
     for i, x in a {
       guard x.is_finite() && b[i] > 0 && b[i] < x else { return None }
     }

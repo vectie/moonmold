@@ -330,9 +330,15 @@ fn strip_area(paths : Tracks, gain : Double, n : Int32) -> Double {
 
 ///|
 async fn main {
-  guard @env.args() is [_, bin, dir] && !@fs.exists(dir) else {
-    fail("Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY")
+  let (bin, dir, source) = match @env.args() {
+    [_, bin, dir] => (bin, dir, None)
+    [_, bin, dir, "--rewritten", path] => (bin, dir, Some(path))
+    _ =>
+      fail(
+        "Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY [--rewritten DIRECTORY]",
+      )
   }
+  guard !@fs.exists(dir) else { fail("Choose a new output directory") }
   @fs.mkdir(dir)
   async fn run(cmd : String, input : String, output : String) -> Unit {
     guard @process.run(bin + "/moonmold-native-cad", [cmd, input, output]).exit_code ==
@@ -451,7 +457,11 @@ async fn main {
     let cut = check_drawing(base, paths, gain)
     @fs.write_text(base + ".scene.json", Json::object(scene).stringify())
     run("exchange", base + ".scene.json", base + "-step")
-    run("import-step", base + "-step/model.step", base + "-read")
+    let step = match source {
+      None => base + "-step/model.step"
+      Some(path) => path + "/" + i.to_string() + ".step.stp"
+    }
+    run("import-step", step, base + "-read")
     guard @json.parse(@fs.read_text(base + "-step/exchange.json"))
       is { "objects": [{ "volume_mm3": Number(native, ..), .. }], .. } &&
       @json.parse(@fs.read_text(base + "-read/scene-manifest.json"))
@@ -487,6 +497,7 @@ async fn main {
     guard near(cut, recut) else { fail("STEP changed section area") }
     let report : Json = {
       "case": i,
+      "rewritten": source is Some(_),
       "shift": shift,
       "gain": gain,
       "ratio": ratio,

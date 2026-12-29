@@ -1515,6 +1515,15 @@ compare `from_mm.x` and `to_mm.x` on the four front-view contour
 intervals before and after importing the solid. Both projected
 curves change visibility at the same physical point.
 
+To [test a second STEP writer](FREEFORM_TO_DELIVERY.md#recover-a-repeated-curve-after-a-second-step-writer),
+open each `branches/N-step/model.step` in the second kernel and
+save it as `N.step.stp` under `$run/exchange` for N from 0 to 7.
+Run the same check against these independently serialized parts.
+
+```sh
+moon run --target native scripts/verify_branch_factors.mbtx "$run/package/bin" "$run/reimport" --rewritten "$run/exchange"
+```
+
 The [stationary line check](../../scripts/verify_stationary.mbtx)
 moves a crossing, reverses the normal and compares areas and
 front and rear visibility intervals. It also integrates four
