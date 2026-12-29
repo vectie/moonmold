@@ -105,3 +105,41 @@ test "two periodic surfaces close on different turns of the two covers" {
     }
   }
 }
+
+///|
+test "inserting knots where a closed window turns preserves both pieces" {
+  let (tube, _) = wrapped_cut(0)
+  guard window_tool(0.8, 0.6, -4) is Net(tool) else { fail("Expected net") }
+  let first = tool.refine(along_u=true, knot=0.25)
+  let both = first.refine(along_u=true, knot=0.75)
+  let side = tool.refine(along_u=false, knot=0.5 + 9.75.sqrt() / 8)
+  for net in [first, both, side] {
+    let d = tube.divide(Net(net))
+    check_patch_edges(d, 2)
+    for (parts, area) in [(d.first, 19.931858), (d.second, 20.280990)] {
+      assert_eq(parts.length(), 2)
+      assert_true(parts.any(p => (p.area_mm2 - area).abs() < 2.0e-6))
+    }
+  }
+}
+
+///|
+test "a turning station on a second pipe's seam is a single event" {
+  let (tube, _) = wrapped_cut(0)
+  let sleeve = tube
+    .build()
+    .refine(along_u=false, knot=0.25)
+    .refine(along_u=false, knot=0.75)
+  for (y, z) in [(2.0, 0.0), (1.2, 1.6)] {
+    let pipe = transverse_pipe(y, z)
+    let d = Sheet::Net(sleeve).divide(pipe)
+    check_patch_edges(d, 4)
+    assert_eq(d.first.length(), 3)
+    assert_eq(d.second.length(), 3)
+    assert_eq(
+      d.first.filter(p => (p.area_mm2 - 12.630165).abs() < 2.0e-6).length(),
+      2,
+    )
+    assert_true(d.second.any(p => (p.area_mm2 - 248.794967).abs() < 2.0e-6))
+  }
+}

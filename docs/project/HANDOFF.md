@@ -2,6 +2,23 @@
 
 ## Native runtime
 
+- [A straight generator](FREEFORM_TO_DELIVERY.md#follow-the-straight-edge-on-a-weighted-wall)
+  between rails of different weights is generally nonlinear in UV
+  time. Comparing endpoints, matching faces and reopening the STEP
+  file all missed an invalid weighted B1 sidewall. Check the lifted
+  point against the line at the same parameter on both uses. Restrict
+  the degree-one span first, then exchange the endpoint weights.
+  Measure the fitted skin separately from the ideal normal offset.
+
+- [Turning at a knot](FREEFORM_TO_DELIVERY.md#keep-the-window-when-a-knot-touches-its-edge)
+  is a curve–surface contact within a regular surface–surface cut.
+  Keep the contact flag when another face of the same box reports
+  the point first. Carry an exact zero into the stationary UV handle.
+  A tiny residual slope caused an extra extremum beside the knot
+  and `Cannot isolate a sheet trim at a knot` during lifting. Check
+  both saved piece keys after refinement. A second simple crossing
+  on the same rational boundary must survive.
+
 - [Radius stations](FREEFORM_TO_DELIVERY.md#edit-the-radius-stations)
   cross two naming scopes. A selected edge can belong to the
   occurrence `crown`. A finish resolves the same reference in `part`.

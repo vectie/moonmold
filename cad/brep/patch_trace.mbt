@@ -34,7 +34,8 @@ fn patch_intervals(
   corner : (PatchStation) -> Unit,
 ) -> Array[(PatchStation, PatchStation)] raise {
   let events : Array[PatchStation] = []
-  fn add(s : Double, p : Vec) -> Unit raise {
+  let turns = []
+  fn add(s : Double, p : Vec, turn : Int32) -> Unit raise {
     fn snap(x : Double) {
       if x < 1.0e-12 {
         0.0
@@ -46,6 +47,9 @@ fn patch_intervals(
     }
     let s = snap(s)
     let p = v(snap(p.x), snap(p.y), snap(p.z))
+    if turn >= 0 {
+      turns.push((s, p, turn))
+    }
     if !events.any(e => {
         (e.s - s).abs() < 1.0e-12 && e.p.sub(p).length() < 1.0e-12
       }) {
@@ -53,19 +57,54 @@ fn patch_intervals(
     }
   }
   for k in [0.0, 1] {
-    patch_crossings(a, b.iso(k), p => add(k, p))
-    patch_crossings(a, b.transpose().iso(k), p => add(p.z, v(p.x, p.y, k)))
-    patch_crossings(b, a.iso(k), p => add(p.x, v(k, p.z, p.y)))
-    patch_crossings(b, a.transpose().iso(k), p => add(p.x, v(p.z, k, p.y)))
+    patch_crossings(a, b.iso(k), p => add(k, p, -1))
+    patch_crossings(
+      a,
+      b.transpose().iso(k),
+      p => add(p.z, v(p.x, p.y, k), -1),
+      touch=p => add(p.z, v(p.x, p.y, k), 2),
+    )
+    patch_crossings(b, a.iso(k), p => add(p.x, v(k, p.z, p.y), -1), touch=p => {
+      add(p.x, v(k, p.z, p.y), 0)
+    })
+    patch_crossings(
+      b,
+      a.transpose().iso(k),
+      p => add(p.x, v(p.z, k, p.y), -1),
+      touch=p => add(p.x, v(p.z, k, p.y), 1),
+    )
   }
   events.sort_by((a, b) => a.s.compare(b.s))
-  let mut start = None
+  let mut start : PatchStation? = None
   let intervals = []
-  for j in events {
+  for event in events {
+    // Only a certified double root can set a derivative to zero.
+    // Another face of the box can report this same point first.
+    let turning = [false, false, false]
+    let slope = [event.slope.x, event.slope.y, event.slope.z]
+    for (s, p, i) in turns {
+      if (s - event.s).abs() < 1.0e-12 && p.sub(event.p).length() < 1.0e-12 {
+        guard slope[i].abs() <= 1.0e-11 else { fail("Inconsistent patch turn") }
+        slope[i] = 0
+        turning[i] = true
+      }
+    }
+    let j = { ..event, slope: v(slope[0], slope[1], slope[2]), }
     let mut entering = j.s == 0
     let mut leaving = j.s == 1
-    for (x, dx) in [(j.p.x, j.slope.x), (j.p.y, j.slope.y), (j.p.z, j.slope.z)] {
+    for
+      i, (x, dx) in [(j.p.x, j.slope.x), (j.p.y, j.slope.y), (j.p.z, j.slope.z)] {
       if x == 0 || x == 1 {
+        if turning[i] {
+          let dd = j.acceleration(a, b)
+          let d = [dd.x, dd.y, dd.z][i]
+          guard d.abs() > 1.0e-11 else { fail("Grazing a patch boundary") }
+          if (x == 0) != (d > 0) {
+            entering = true
+            leaving = true
+          }
+          continue
+        }
         guard dx.abs() > 1.0e-11 else { fail("Grazing a patch boundary") }
         if (x == 0) == (dx > 0) {
           entering = true
@@ -80,7 +119,15 @@ fn patch_intervals(
       corner(j)
       continue
     }
-    if entering {
+    if !entering && !leaving {
+      // The arc stays on this side. End a span exactly at the
+      // extremum so its two tangent handles stay in the cell.
+      guard start is Some(first) && first.s < j.s else {
+        fail("Unpaired interior patch turn")
+      }
+      intervals.push((first, j))
+      start = Some(j)
+    } else if entering {
       guard start is None else { fail("Ambiguous patch entry") }
       start = Some(j)
     } else {

@@ -906,6 +906,11 @@ On a closed surface the left and right edges are the same meridian.
    Y 0.6, Z 0 removes the intersection. The edit is refused and
    the prior selection remains. Thicken the original A1 by 0.25 mm
    with tolerance 0.001 mm to export the plug.
+   Repeat with [window-knots.sheet-pair.json](../../fixtures/kernel/window-knots.sheet-pair.json).
+   Expand the pole editor on B. Its 5 × 4 net has the same shape
+   as the original 3 × 2 net. The same two areas and selections
+   should survive the four added knot lines. Moving B outward again
+   leaves A1 at 11.944 mm².
 2. Open [return.sheet-pair.json](../../fixtures/kernel/return.sheet-pair.json).
    The tool ends partway across the window. Its remaining arc
    returns to the same edge of B and bounds a 7.254 mm² region B2.

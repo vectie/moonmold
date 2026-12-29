@@ -158,3 +158,36 @@ test "straight STEP edges follow the wall parameter even with a shifted centre p
     }
   }
 }
+
+///|
+test "a weighted generator keeps the line parameter on both sides of a STEP wall" {
+  let b = @nurbs.bezier(1)
+  let wall = @nurbs.surface(
+    b,
+    b,
+    [0.0, 1.0].map(x => {
+      [
+        { point: @solid.v(x, 0, 0), weight: 3.3363840884405747, },
+        { point: @solid.v(x, 0, 0.25), weight: 1, },
+      ]
+    }),
+  )
+  for surface in [wall, wall.transpose()] {
+    for (a, z) in [(0.0, 1.0), (0.18, 0.93)] {
+      let line = @brep.Curve::Line(wall.at(1, a).point, wall.at(1, z).point)
+      for edge in [line, line.reverse()] {
+        guard iso_pcurve(edge, surface) is Some(path) else {
+          fail("Missing wall curve")
+        }
+        assert_eq(path.basis.degree, 1)
+        for i in 0..<=64 {
+          let t = i.to_double() / 64
+          let p = path.at(t).point
+          assert_true(
+            surface.at(p.x, p.y).point.sub(edge.at(t)).length() < 1.0e-11,
+          )
+        }
+      }
+    }
+  }
+}

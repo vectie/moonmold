@@ -262,6 +262,21 @@ fn iso_pcurve(edge : @brep.Curve, surface : @nurbs.Surface) -> @nurbs.Curve? {
     if uniform_line(edge, iso, x, y) {
       return source
     }
+    // A ruled side may connect two rails with different weights.
+    // Its straight generator advances by w1*t / ((1-t)*w0+t*w1).
+    // Swapping the restricted endpoint weights gives its exact
+    // inverse, including when the edge runs backwards.
+    if iso.spans(x, y) is [(_, _, [left, right])] &&
+      left.point.sub(edge.at(0)).length() <= 1.0e-9 &&
+      right.point.sub(edge.at(1)).length() <= 1.0e-9 {
+      let inverse = @nurbs.curve(@nurbs.bezier(1), [
+        { point: a, weight: right.weight, },
+        { point: b, weight: left.weight, },
+      ]) catch {
+        _ => return None
+      }
+      return Some(inverse)
+    }
   }
   fn uv(t : Double, _near : Double) {
     if t == 0 {

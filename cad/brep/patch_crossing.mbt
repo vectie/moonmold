@@ -66,8 +66,15 @@ fn patch_crossings(
   surface : @nurbs.Surface,
   edge : @nurbs.Curve,
   emit : (Vec) -> Unit raise,
+  touch? : (Vec) -> Unit raise,
 ) -> Unit raise {
   let hits : Array[Vec] = []
+  fn record(p : Vec) -> Unit raise {
+    if !hits.any(other => other.sub(p).length() < 1.0e-12) {
+      hits.push(p)
+      emit(p)
+    }
+  }
   fn visit(
     cell : WallCell,
     c : @nurbs.Curve,
@@ -88,11 +95,30 @@ fn patch_crossings(
         cell.v0 + (cell.v1 - cell.v0) * q.y,
         lo + (hi - lo) * q.z,
       )
-      if !hits.any(other => other.sub(p).length() < 1.0e-12) {
-        hits.push(p)
-        emit(p)
-      }
+      record(p)
       return
+    }
+    if touch is Some(accept) &&
+      stationary_crossing(
+        surface,
+        edge,
+        v((cell.u0 + cell.u1) / 2, (cell.v0 + cell.v1) / 2, (lo + hi) / 2),
+      )
+      is Some(p) &&
+      p.x >= cell.u0 - 1.0e-13 &&
+      p.x <= cell.u1 + 1.0e-13 &&
+      p.y >= cell.v0 - 1.0e-13 &&
+      p.y <= cell.v1 + 1.0e-13 &&
+      p.z >= lo - 1.0e-13 &&
+      p.z <= hi + 1.0e-13 {
+      let f = surface.at(p.x, p.y)
+      if isolated_patch_touch(cell.net, c, f.du.cross(f.dv).unit(), f.du.unit()) {
+        if !hits.any(other => other.sub(p).length() < 1.0e-12) {
+          hits.push(p)
+          accept(p)
+        }
+        return
+      }
     }
     guard depth < 30 else { fail("Unresolved crossing at patch boundary") }
     if along.span > cell.along.span.max(cell.across.span) {

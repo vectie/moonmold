@@ -1261,7 +1261,7 @@ async fn main {
     println(name + " winding sections and cutter area passed")
   }
 
-  for name in ["window", "return", "pipe"] {
+  for name in ["window", "window-knots", "return", "pipe"] {
     let src = "fixtures/kernel/" + name + ".sheet-pair.json"
     let report = dir + "/" + name + ".json"
     run("moonmold-native-cad", ["sheet-divide", src, report])
@@ -1276,7 +1276,7 @@ async fn main {
         ..
       } &&
       edges.length() ==
-      (if name == "window" { 2 } else if name == "pipe" { 4 } else { 1 }) else {
+      (if name == "return" { 1 } else if name == "pipe" { 4 } else { 2 }) else {
       fail("Incorrect transverse section " + name)
     }
     let (left, right) = transverse_areas(name)
@@ -1300,6 +1300,52 @@ async fn main {
     }
     println(name + " transverse regions passed")
   }
+
+  // Reuse both selections from the unsplit support. Equal areas
+  // alone would miss a lost or rebound region after knot insertion.
+  guard @json.parse(@fs.read_text(dir + "/window.json"))
+    is {
+      "division": {
+        "first": [{ "key": first_key, .. }, _],
+        "second": [{ "key": second_key, .. }, _],
+        ..
+      },
+      ..
+    } &&
+    @json.parse(@fs.read_text("fixtures/kernel/window-knots.sheet-pair.json"))
+    is Object(refined) else {
+    fail("Missing original window selection")
+  }
+  refined["keep_first"] = [first_key]
+  refined["keep_second"] = [second_key]
+  let saved_window = dir + "/selected-window.sheet-pair.json"
+  let reopened = dir + "/selected-window.json"
+  @fs.write_text(saved_window, Json::object(refined).stringify())
+  run("moonmold-native-cad", ["sheet-divide", saved_window, reopened])
+  let (sleeve, cutter) = transverse_areas("window")
+  guard @json.parse(@fs.read_text(reopened))
+    is {
+      "repair_first": false,
+      "repair_second": false,
+      "first": {
+        "missing": [],
+        "components": [{ "keys": [ak], "area_mm2": Number(aa, ..), .. }],
+        ..
+      },
+      "second": {
+        "missing": [],
+        "components": [{ "keys": [bk], "area_mm2": Number(ba, ..), .. }],
+        ..
+      },
+      ..
+    } &&
+    ak == first_key &&
+    bk == second_key &&
+    (aa - sleeve[0]).abs() < 2.0e-6 &&
+    (ba - cutter[0]).abs() < 2.0e-6 else {
+    fail("Changed window selection at a tangent knot")
+  }
+  println("both window selections after knot insertion passed")
 
   // A shared point, an entire repeated root and an area are different
   // dimensional contacts. None of these four examples separates a sheet.

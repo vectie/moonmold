@@ -886,12 +886,130 @@ Independent quadrature on each complete support agreed with the sum
 of its regions within 6.62 × 10⁻¹¹ mm². The sampled checks complement
 the kernel's bound over each whole joined span.
 
-**Limits.** This covers regular transverse components with isolatable
-boundary crossings. A tangency at an original knot, a singularity,
-coincident patches, an ambiguous join or exhausted subdivision can
-still require a different intersection method. The two supports may
-each close in one parameter. A single sheet periodic in both directions
-is outside this construction.
+### Keep the window when a knot touches its edge
+
+On `a3ea8c0`, refining the cutting sheet at the bottom of the
+[window](../../fixtures/kernel/window.sheet-pair.json) gave
+`Open interior spline section`. Knot insertion leaves the geometry
+unchanged. Both saved regions must survive a change of basis.
+
+1. **Reproduce the edit.** Insert U knots 0.25 and 0.75 at heights
+   2 and 6 mm. Insert V knots 0.5 ± √9.75/8 at the two width extrema.
+   The [5 × 4 control net](../../fixtures/kernel/window-knots.sheet-pair.json)
+   has four contacts with internal knot lines. The two surface
+   normals remain independent along the entire intersection.
+2. **Distinguish a turn from a crossing.** In a local graph, a
+   boundary curve can touch the opposite surface. Solve for the two
+   tangential coordinates and zero normal velocity. Re-evaluate
+   the original curve and patch at the candidate. The position
+   residual must be at most 10⁻¹⁴ mm. A failed solve leaves the
+   cell for subdivision.
+3. **Exclude another root.** In [patch_touch.mbt](../../cad/brep/patch_touch.mbt),
+   form the tensor polynomial H = W₁W₂(A − B). Its controls are
+   the pairwise pole differences times both weights. A chord joining
+   two zeros lies in the kernel of the mean derivative along that
+   chord. Project onto the tangent plane and bound all three minors
+   of this two-row matrix with Bernstein differences. The patch
+   minor must exclude zero. In the resulting cone of possible chord
+   directions, require strict one-sided second derivative of the
+   normal component of H. Starting from zero value and zero slope
+   it cannot return to zero on that chord. The numerical test uses
+   floating-point bounds. Retain strict crossing tests for choosing
+   new subdivision planes.
+4. **Keep one arc.** Differentiate the four-parameter intersection
+   twice. Its acceleration points into one cell. Split the arc at
+   the turn in that cell and record only the matching point in its
+   neighbour. Set the confirmed stationary component of both tangent
+   handles to zero. A second boundary may report the same event,
+   including at a periodic seam. Check both lifted curves after
+   joining with the existing 10⁻⁷ mm limit.
+5. **Reopen the saved keys.** The [package check](../../scripts/verify_native.mbtx)
+   carries both original selections into the refined pair. Compare
+   the two opening areas with width integrals and require no repairs.
+   The [boundary test](../../cad/brep/patch_crossing_wbtest.mbt)
+   uses x = 2t/(1 + t), z = (x − 1/4)²(x − 3/4). It needs a touch
+   at t = 1/7 and a separate crossing at t = 3/5. The [pipe test](../../cad/brep/patch_join_wbtest.mbt)
+   places turns on a second sheet's seam and between its meridians.
+
+#### Independent replay
+
+Reparameterize either coordinate by x = mt/(1 + (m − 1)t).
+Map each knot x to x/(m − (m − 1)x). For control i of degree p,
+multiply its weight by the product of 1 + (m − 1)t over the next
+p transformed knots. Apply both factors at each tensor control.
+This keeps the Euclidean controls and the physical patch unchanged.
+Use U factors 0.5, 1.5, 2 and 3 with V factors 0.5 and 2. Also
+exchange the operands and transpose the net on the unweighted and
+(2, 2) cases. Translate the original cutter radially by ±0.01 and
+±0.2 mm to move the turns off the knots.
+
+Across those 17 cases, independent de Boor evaluation at 34,850
+stations found a maximum spatial discrepancy below 8.85 × 10⁻⁸ mm.
+Check each opening by integrating its width over height. The
+largest difference from the area reported for the opening was
+7.35 × 10⁻⁷ mm². Separately, the area of each full support and
+the sum of its pieces differed by at most 6.03 × 10⁻¹¹ mm².
+All 28 prior sheet pairs retained identical division reports.
+
+#### Follow the straight edge on a weighted wall
+
+Thicken A1 and B1 separately by 0.25 mm with a 0.001 mm fit.
+The B1 wall of the weighted window exposed an exchange error.
+The two ends of a straight generator had weights 3.33638408844
+and 1. Its linear UV segment covered the correct interval at the
+wrong speed. The internal reimport and face matching succeeded.
+Open CASCADE rejected the solid with a measured 7.79 × 10⁻⁶ mm
+gap at an edge tolerance of 10⁻⁷ mm.
+
+For a single degree-one span with endpoint weights a and b, the
+fraction of distance travelled at parameter t is bt/((1−t)a+tb).
+The inverse uses the same endpoints with the weights exchanged.
+In the [STEP writer](../../cad/scene/step_pcurve.mbt), restrict
+the span to the directed edge before swapping. Retain the straight
+3D line. Check [both directions and subintervals](../../cad/scene/step_sheet_pcurve_wbtest.mbt).
+On the same weighted solid the maximum discrepancy sampled at
+4,097 stations per edge use fell below 8.77 × 10⁻¹³ mm on export
+and 1.12 × 10⁻¹¹ mm after external rewriting.
+
+Open CASCADE read one valid solid before and after rewriting
+each of six STEP files. All 24 faces matched their sources.
+Volumes below are measured on the reopened fitted offsets.
+
+| Cutter | A1 (mm²) | B1 (mm²) | A1 solid (mm³) | B1 solid (mm³) |
+| --- | ---: | ---: | ---: | ---: |
+| Four tangent knots | 19.931858 | 20.280990 | 5.04469422 | 5.21276937 |
+| Same shape with weights (2, 2) | 19.931858 | 20.280990 | 5.04469417 | 5.21741981 |
+| Moved outward by 0.2 mm | 11.943986 | 12.072930 | 3.02134233 | 3.10581164 |
+
+Changing the basis can change the fitted offset. For the original
+window the ideal B1 volume is 5.21541762 mm³. In the cutter width
+integral replace the arc element g = √(1 + h²/16) by
+gd + d²/(8g²) for outward distance d. Both weighted and unweighted
+fits differ from the ideal by less than 0.00265 mm³. Check position
+separately. For each rewritten solid, evaluate both recovered skins
+on a grid of 32 subdivisions per nonempty knot interval. Compare
+the second point with the first plus the exact normal times 0.25 mm.
+Use the radial unit vector on A and (−0.8, −0.6, h/4)/g on B.
+Across 235,526 positions the largest sampled error was 0.000692 mm.
+The grid includes the untrimmed portions of the supports. It gives
+no maximum-error guarantee between stations.
+
+**Limits.** This handles isolated quadratic turns at knot lines
+on otherwise transverse sheet pairs along the winding path.
+Higher-order contact, an arc lying on a knot, singular surface
+intersections, coincident patches, an ambiguous join or exhausted
+subdivision can still require a different intersection method.
+Each support may close in one parameter. A single sheet periodic
+in both directions remains outside this construction.
+
+**Next acceptance case.** Change the cutter to x = 9.5 + h⁴/32.
+Its degree-four radial controls are 17.5, 1.5, 17.5, 1.5 and 17.5
+at heights 0, 2, 4, 6 and 8. The width still spans −4 to 4.
+The unsplit cutter gives A1 = 22.190919 and B1 = 22.792587 mm².
+Inserting V = 0.5 + √9.75/8 yields `Open interior spline section`.
+Here the second derivative vanishes at the contact. Resolve the
+order and side, then repeat the selection and exchange checks above.
+Do not classify this case by the sign of a rounded second derivative.
 
 ## Execution order
 
@@ -926,7 +1044,7 @@ stated geometry and operation.
 
 | Passing case | Remaining limit |
 | --- | --- |
-| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Join winding rims through multiple crossings](#join-winding-rims-through-multiple-crossings). [Cut a spiral across multiple turns](#cut-a-spiral-across-multiple-turns). [Find winding cuts from the rails](#find-winding-cuts-from-the-rails). [Vary the two rims](#vary-the-two-rims). [Bend both surfaces](#bend-both-surfaces). [Trace returning arcs, closed windows and crossing pipes](#follow-a-section-through-a-reversal). | Resolve tangency at patch interfaces, general singular loci, overlap outside the verified chart substitutions and supports closed in both directions. |
+| v31 · [Rebuild a guided part](#v31-construction-record), [follow a partial intersection](#follow-a-partial-intersection), [distinguish contact from a cut](#distinguish-contact-from-a-cut), [reuse a shared sheet](#reuse-a-shared-sheet) and [cut a perforated band twice](#cut-a-perforated-band-twice). [Carry a singular seam between two sheets](#carry-a-singular-seam-between-two-sheets). [Check the roof against its floor](#check-the-roof-against-its-floor). [Cut a variable-width cusp](#cut-a-variable-width-cusp). [Cut an asymmetric cusp](#cut-an-asymmetric-cusp). [Follow a returning branch](#follow-a-returning-branch). [Separate tangent lobes](#separate-tangent-lobes). [Separate branches with equal curvature](#separate-branches-with-equal-curvature). [Keep the region between two contacts](#keep-the-region-between-two-contacts). [Follow a curved ridge](#follow-a-curved-ridge). [Separate arms on a rational ridge](#separate-arms-on-a-rational-ridge). [Follow a third transverse branch](#a-third-transverse-branch). [Join winding rims through multiple crossings](#join-winding-rims-through-multiple-crossings). [Cut a spiral across multiple turns](#cut-a-spiral-across-multiple-turns). [Find winding cuts from the rails](#find-winding-cuts-from-the-rails). [Vary the two rims](#vary-the-two-rims). [Bend both surfaces](#bend-both-surfaces). [Trace returning arcs, closed windows and crossing pipes](#follow-a-section-through-a-reversal). [Keep a selection at four tangent knots](#keep-the-window-when-a-knot-touches-its-edge). | Resolve higher contact and coincident arcs at patch interfaces, general singular loci, overlap outside the verified chart substitutions and supports closed in both directions. |
 | v32 · [Open both ends](#open-both-ends), change the signed offset, restore the edited solid and [detect contact inside a hollow grip](#first-contact-inside-a-hollow-handle). | Isolate all self-contacts on folded, overhanging walls. |
 | v33 · [Rebuild a variable corner](#revising-a-rounded-corner-after-a-cut), [round a loop](#roll-a-ball-around-a-spatial-intersection), [an open chain](#round-an-open-chain-to-its-end-faces), [vary the radius](#vary-the-ball-radius) and [stop on a curved wall](#stop-a-round-on-a-curved-wall). [Repair a split round beneath a cut](#repair-a-split-spatial-round). [Replay dependent rounds](#replay-dependent-rounds), [repair two cutters](#repair-rounds-inside-cutters) and [check six STEP solids](#independent-open-round-measurements) with adaptive integration. | Resolve branches, multiple cap seams and distant interference along the path. External fixed integration and dense Boolean partitioning remain unreliable on small rounds. |
 | v34 · [Review failures and edit linked sizes](#review-a-whole-size-table). [Bind shared guides](#author-a-size-in-the-native-table), [author a guided loft](#author-a-guided-loft), [constrain a sweep path](#edit-a-path-sweep), [draw a section](#draw-and-revise-a-section), [drive its dimensions](#drive-the-section-and-path-together), [link stations](#solve-linked-sections-together) and [carry multiple passages](#carry-through-passages-between-sections). [Insert a section without refitting](#insert-a-section-without-refitting). [Edit one wall](#change-one-wall-without-refitting-its-neighbours) or [move a blind floor](#stop-a-passage-at-a-planar-floor). [Edit the radius stations](#edit-the-radius-stations). | The table uses existing named producers. Material islands inside holes and splitting or merging passages remain open. |

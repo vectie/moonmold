@@ -31,3 +31,32 @@ test "a quadratic crossing the same patch twice needs both roots" {
     },
   )
 }
+
+///|
+test "a rational boundary can touch and pierce the same patch" {
+  let s = @nurbs.surface(
+    @nurbs.bezier(1),
+    @nurbs.bezier(1),
+    [0.0, 1.0].map(u => [0.0, 1.0].map(t => { point: v(u, t, 0), weight: 1, })),
+  )
+  // x = 2t/(1+t), z = (x-1/4)^2(x-3/4).
+  let heights = [-3.0 / 64, 19.0 / 192, -11.0 / 64, 9.0 / 64]
+  let c = @nurbs.curve(
+    @nurbs.bezier(3),
+    heights.mapi((i, h) => {
+      point: v(i.to_double() / 3, 0.36, h),
+      weight: [1.0, 2, 4, 8][i],
+    }),
+  )
+  let hits = []
+  let turns = []
+  patch_crossings(s, c, p => hits.push(p), touch=p => {
+    turns.push(p)
+    hits.push(p)
+  })
+  assert_eq(turns.length(), 1)
+  hits.sort_by((a, b) => a.z.compare(b.z))
+  assert_eq(hits.length(), 2)
+  assert_true(hits[0].sub(v(0.25, 0.36, 1.0 / 7)).length() < 1.0e-11)
+  assert_true(hits[1].sub(v(0.75, 0.36, 0.6)).length() < 1.0e-11)
+}
