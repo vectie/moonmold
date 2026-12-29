@@ -53,12 +53,24 @@ fn normal_skin(
   check_gap([s], other, d, tol)
   if closed is Some(tiles) {
     guard double_period(other) else { fail("Offset opens a closed sheet seam") }
+    // Both lifts of a clipped edge must use the same grid. A common
+    // crossing computed on separate grids can otherwise give two wall
+    // knots one ulp apart that collapse in a second STEP writer.
+    let (base, fit) = if tiles.any(t => t.region is Clipped(_)) {
+      s.aligned(other)
+    } else {
+      (s, other)
+    }
     let patches = []
     for tile in tiles {
-      let src = tile.support(s)
-      let dst = tile.support(other)
+      let src = tile.support(base)
+      let dst = tile.support(fit)
       let (a, b) = if d > 0 { (src, dst) } else { (dst, src) }
-      patches.append(normal_patches(id, a, b, d, tile.loops, false))
+      match tile.region {
+        Intact(wires) =>
+          patches.append(normal_patches(id, a, b, d, wires, false))
+        Clipped(wires) => add_chart_skin(patches, id, a, b, d, wires)
+      }
     }
     let body = stitch(patches)
     guard body.validated_solids().length() == 1 else {

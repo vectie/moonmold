@@ -223,7 +223,20 @@ fn regular_faces(
   input : Array[SheetLoop],
 ) -> Array[SheetFace] raise {
   if closed_layout(s, input) is Some(tiles) {
-    tiles.map(tile => open_sheet_face(tile.support(s), tile.loops))
+    tiles.map(tile => {
+      let support = tile.support(s)
+      match tile.region {
+        Intact(wires) => open_sheet_face(support, wires)
+        Clipped(wires) =>
+          regular_chart(
+            support,
+            wires,
+            3,
+            tile.u,
+            Some((tile.u, tile.v, tile.width, tile.height)),
+          ).as_face()
+      }
+    })
   } else if periodic_layout(s, input) is Some(layout) {
     layout.charts().map(chart => chart.as_face())
   } else {

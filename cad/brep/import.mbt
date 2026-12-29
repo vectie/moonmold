@@ -167,7 +167,7 @@ fn split_imported_strip(
   let front = positive != swap
   let w = if front { wire } else { wire.rev().map(c => c.reverse()) }
   let tiles = if wire.length() == 8 {
-    closed_tiles([]).map(t => t.support(s))
+    closed_grid(0, 0.5, 0, 0.5).map(t => t.support(s))
   } else {
     let (a, b) = s.split(0.5)
     [a, b]

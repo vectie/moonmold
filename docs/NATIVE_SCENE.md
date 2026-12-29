@@ -127,14 +127,21 @@ generated winding boundary. Rebuild it from the reported recipe.
 
 With both parameter directions closed, a complete sheet or a sheet
 with [local openings](../fixtures/kernel/double-port.scene.json)
-uses four regular charts. `sheet-charts` returns
+that fit between two cuts in each direction uses four regular charts.
+If a trim crosses a cut, each connected region in the tile gets its
+own chart. Several entries may share a window, and empty tiles are
+omitted. `sheet-charts` returns
 `moonmold.sheet-charts.v2` for this case. Each chart has `axis = 3`
 and a `window` of [u₀, v₀, Δu, Δv]. Map a local point (u, v) to
 (u₀ + u Δu, v₀ + v Δv) and reduce each coordinate modulo one.
 The `start` field alone gives only u₀. An empty source string marks
 an internal chart edge. `loop/port/0` marks a real edge of the
 opening. Open and singly closed inputs retain their v1 output.
-Both axes need room for two cuts outside the projected openings.
+An edge split at a cut repeats its source label on each fragment.
+The [spiral port](../fixtures/kernel/spiral-port.scene.json) spans
+1.5 turns in U and more than one in V. Keep its continuous UV
+coordinates. Setting its sole loop's `outer` to true retains the
+plug. Projected self-contact and overlapping holes are rejected.
 Full doubly closed supports cannot yet be used by `sheet-divide`.
 
 To derive a winding section, supply a closed sleeve and
@@ -185,7 +192,7 @@ outline. A contact with a translated copy is invalid. To edit the
 outline, retain its source pair alongside any exported solid.
 
 To supply the rims yourself, use [`["Band", support, lower, upper]`](../fixtures/kernel/folded-band.sheet-pair.json).
-The support must build as a surface closed in one direction. Each rim
+For a support closed in one direction, each rim
 is a nonempty, connected array of rational curves in the **original**
 UV coordinates with Z = 0. Both advance one turn from first to last
 point, with equal transverse coordinates at those endpoints. Advance
@@ -194,6 +201,19 @@ transverse coordinate. They can double back and start at unrelated
 phases. They must be simple and disjoint even across period copies.
 The kernel owns the two chart connectors. Omit them from the input.
 For openings, wrap the band in `Bound` and supply named inner loops.
+
+On a doubly closed support, use the same operation with a shared
+integer displacement (p, q) from the start to the end of each rim.
+It must be nonzero with coprime components. A vertical turn can
+use (0, 1), a diagonal (1, 1) and a coil (2, 1). The transverse
+coordinate is pV − qU. Supply the lower rim first, then its upper
+neighbour on the same continuous cover. For the
+[pierced diagonal band](../fixtures/kernel/diagonal-belt.scene.json)
+both rims advance by (1, 1) and V − U is −0.125 and +0.125.
+An opening can straddle a diagram cut. It must miss both physical
+rims and lie inside the selected band. Entries starting with
+`band/` identify physical rim segments. Keep the full recipe
+alongside STEP for [opening recovery](project/FREEFORM_TO_DELIVERY.md#cut-through-both-parameter-seams).
 
 The [perforated sleeve](../fixtures/kernel/perforated.sheet-pair.json)
 retains named holes through a second cut. In a v2 pair, use the single

@@ -88,17 +88,22 @@ fn TrimIndex::touches(
   wire : TrimIndex,
   other : TrimIndex,
   dx : Double,
+  dy~ : Double = 0,
 ) -> Bool raise {
-  let transform = @solid.translation(v(dx, 0, 0))
+  let transform = @solid.translation(v(dx, dy, 0))
   let hits = []
   for i, box in wire.boxes {
     hits.clear()
-    other.tree.candidates(box, dx, hits)
+    other.tree.candidates(
+      { ..box, y0: box.y0 + dy, y1: box.y1 + dy, },
+      dx,
+      hits,
+    )
     if hits.is_empty() {
       continue
     }
     let path = wire.parts[i].curve
-    let c = if dx == 0 { path } else { path.placed(transform) }
+    let c = if dx == 0 && dy == 0 { path } else { path.placed(transform) }
     for j in hits {
       let mut touch = false
       crossings(c, other.parts[j].curve, _ => touch = true)

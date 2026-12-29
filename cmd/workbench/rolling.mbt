@@ -104,9 +104,52 @@ fn project_rim(
 }
 
 ///|
-// A short chain can project to less than one button width. Put its
-// number beside an endpoint in both the editor and the draft.
-fn rim_markers(
+// Different edges of a thin wall often share a projected endpoint.
+// Keep free labels in place. Move a colliding one to the closest
+// available site on the board without changing its path index.
+priv struct RimLabels {
+  centers : Array[(Double, Double)]
+  pitch : Double
+}
+
+///|
+fn RimLabels::place(
+  labels : RimLabels,
+  x : Double,
+  y : Double,
+) -> (Double, Double) {
+  let step = labels.pitch
+  fn clear(a : Double, b : Double) -> Bool {
+    labels.centers.all(p => {
+      (a - p.0).abs() >= step - 1.0e-6 || (b - p.1).abs() >= step - 1.0e-6
+    })
+  }
+  let mut best = (x, y)
+  if !clear(x, y) {
+    let mut cost = 1.0e30
+    for i in -(800.0 / step).to_int()..<=(800.0 / step).to_int() {
+      let a = x + step * i.to_double()
+      if a < 48 || a > 848 {
+        continue
+      }
+      for j in -(576.0 / step).to_int()..<=(576.0 / step).to_int() {
+        let b = y + step * j.to_double()
+        // Prefer fanning out vertically to drawing over the same leader.
+        let d = (2 * i * i + j * j).to_double()
+        if b >= 48 && b <= 624 && d < cost && clear(a, b) {
+          best = (a, b)
+          cost = d
+        }
+      }
+    }
+  }
+  labels.centers.push(best)
+  best
+}
+
+///|
+fn RimLabels::markers(
+  labels : RimLabels,
   view : @format.Viewport,
   paths : Array[@brep.Curve],
   tint : String,
@@ -119,11 +162,16 @@ fn rim_markers(
   }
   let a = first.at(0)
   let b = last.at(1)
-  guard a.sub(b).length() > 1.0e-7 else { return ("", cx, cy) }
+  let open = a.sub(b).length() > 1.0e-7
+  if !open && !numbered {
+    return ("", cx, cy)
+  }
   let p = view.project(a)
   let q = view.project(b)
   let (start, y) = if p.0 >= q.0 { p } else { q }
-  let (start, y, dx) = if start < 755 {
+  let (start, y, dx) = if !open {
+    (cx, cy, 0.0)
+  } else if start < 755 {
     (start, y, 88.0)
   } else {
     let (left, h) = if p.0 < q.0 { p } else { q }
@@ -132,10 +180,14 @@ fn rim_markers(
   let x = (start + dx).clamp(min=48, max=848)
   let y1 = y.clamp(min=48, max=624)
   let svg = StringBuilder()
-  if numbered {
+  let (x, y1) = if numbered { labels.place(x, y1) } else { (x, y1) }
+  if numbered && (open || x != cx || y1 != cy) {
     svg.write_string(
       "<path d='M\{start} \{y} L\{x} \{y1}' stroke='#192f40' stroke-width='4'/><path d='M\{start} \{y} L\{x} \{y1}' stroke='\{tint}' stroke-width='2'/>",
     )
+  }
+  if !open {
+    return (svg.to_string(), x, y1)
   }
   svg.write_string(
     "<rect x='\{p.0-6}' y='\{p.1-6}' width='12' height='12' fill='\{tint}' stroke='#192f40' stroke-width='2'/>",
@@ -155,15 +207,24 @@ fn Desk::rim_overlay(d : Desk, p : Item) -> String {
   svg.write_string(
     "<svg aria-hidden=true viewBox='0 0 896 672' style='position:absolute;inset:0;width:100%;height:100%;pointer-events:none' fill=none>",
   )
+  let labels = RimLabels::{ centers: [], pitch: 40, }
+  let numbers = StringBuilder()
   fn draw(paths : Array[@brep.Curve], tint : String, label : String?) {
     let (data, x, y) = project_rim(view, paths)
     svg.write_string(
       "<path d='\{data}' stroke='#28323d' stroke-width='6'/><path d='\{data}' stroke='\{tint}' stroke-width='3'/>",
     )
-    let (marks, x, y) = rim_markers(view, paths, tint, label is Some(_), x, y)
+    let (marks, x, y) = labels.markers(
+      view,
+      paths,
+      tint,
+      label is Some(_),
+      x,
+      y,
+    )
     svg.write_string(marks)
     if label is Some(n) {
-      svg.write_string(
+      numbers.write_string(
         "<circle cx='\{x}' cy='\{y}' r='16' fill='#192f40' stroke='\{tint}' stroke-width='2'/><text x='\{x}' y='\{y}' dy='.35em' text-anchor='middle' fill='white' font-size='16'>\{n}</text>",
       )
     }
@@ -195,6 +256,7 @@ fn Desk::rim_overlay(d : Desk, p : Item) -> String {
       },
     )
   }
+  svg.write_string(numbers.to_string())
   svg.write_string("</svg>")
   svg.to_string()
 }

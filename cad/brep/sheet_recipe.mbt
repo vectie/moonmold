@@ -139,8 +139,12 @@ fn sew_sheets(id : String, faces : Array[(String, Sheet, Bool)]) -> Part raise {
     let sources = [id + "/" + key]
     if closed_layout(s, loops) is Some(tiles) {
       for tile in tiles {
+        let support = tile.support(s)
         patches.push(
-          sheet_patch(tile.support(s), tile.loops, positive, sources),
+          match tile.region {
+            Intact(wires) => sheet_patch(support, wires, positive, sources)
+            Clipped(wires) => chart_patch(support, wires, positive, sources)
+          },
         )
       }
     } else if periodic_layout(s, loops) is Some(layout) {

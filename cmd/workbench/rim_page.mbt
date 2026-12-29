@@ -89,6 +89,7 @@ fn Desk::rim_page(d : Desk, r : RimReview, error : String?) -> String {
       pick()
       put("<svg viewBox='0 0 896 672' fill=none aria-hidden=true>")
       let buttons = StringBuilder()
+      let labels = RimLabels::{ centers: [], pitch: 88, }
       fn outline(paths : Array[@brep.Curve], i : Int32) {
         let (path, cx, cy) = project_rim(view, paths)
         let active = selected == Some(i)
@@ -105,7 +106,7 @@ fn Desk::rim_page(d : Desk, r : RimReview, error : String?) -> String {
           "<g \{dash}><path d='\{path}' stroke='#112d38' stroke-width='\{width+3}'/><path d='\{path}' stroke='\{tint}' stroke-width='\{width}'/></g>",
         )
         if i >= 0 {
-          let (marks, cx, cy) = rim_markers(view, paths, tint, true, cx, cy)
+          let (marks, cx, cy) = labels.markers(view, paths, tint, true, cx, cy)
           put(marks)
           let x = cx * 100 / 896
           let y = cy * 100 / 672

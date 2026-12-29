@@ -1,4 +1,39 @@
 ///|
+// Change the integer basis of the parameter lattice. In this frame a
+// primitive (p,q) winding is one horizontal turn and the transverse
+// coordinate is -q*u + p*v. The inverse preserves every lattice copy.
+priv struct TurnBasis {
+  p : Double
+  q : Double
+  a : Double
+  b : Double
+}
+
+///|
+fn turn_basis(low : Array[@nurbs.Curve]) -> TurnBasis raise {
+  guard !low.is_empty() else { fail("Provide two winding rims") }
+  for c in low {
+    c.validate()
+  }
+  let d = low[low.length() - 1].at(1).point.sub(low[0].at(0).point)
+  let p = d.x.round()
+  let q = d.y.round()
+  guard d.sub(v(p, q, 0)).length() < 1.0e-11 && (p.abs() + q.abs()) * EPS < 1 else {
+    fail("Close the band rim at an integer winding")
+  }
+  let mut x = (p.abs(), if p < 0 { -1.0 } else { 1.0 }, 0.0)
+  let mut y = (q.abs(), 0.0, if q < 0 { -1.0 } else { 1.0 })
+  while y.0 > 0 {
+    let k = (x.0 / y.0).floor()
+    let r = (x.0 - k * y.0, x.1 - k * y.1, x.2 - k * y.2)
+    x = y
+    y = r
+  }
+  guard x.0 == 1 else { fail("Use a primitive winding for both rims") }
+  { p, q, a: x.1, b: x.2, }
+}
+
+///|
 // Author both rims in the support's UV coordinates. The periodic
 // coordinate advances one turn from start to finish, possibly
 // reversing in between. The other coordinate runs from low to high.
@@ -9,7 +44,23 @@ fn winding_boundary(
 ) -> SheetLoop raise {
   let axis = periodic_axis(support)
   guard axis != 0 else { fail("A band needs a periodic support") }
-  fn exchange(c : @nurbs.Curve) -> @nurbs.Curve raise {
+  let basis = if double_period(support) { Some(turn_basis(low)) } else { None }
+  fn exchange(c : @nurbs.Curve, inverse : Bool) -> @nurbs.Curve raise {
+    if basis is Some(f) {
+      return @nurbs.curve(
+        c.basis,
+        c.poles.map(t => {
+          let x = t.point.x
+          let y = t.point.y
+          let point = if inverse {
+            v(f.p * x - f.b * y, f.q * x + f.a * y, 0)
+          } else {
+            v(f.a * x + f.b * y, f.p * y - f.q * x, 0)
+          }
+          { ..t, point, }
+        }),
+      )
+    }
     if axis == 1 {
       return c
     }
@@ -28,7 +79,7 @@ fn winding_boundary(
       guard c.poles.all(p => p.point.z == 0) else {
         fail("Use UV coordinates for the band")
       }
-      exchange(c)
+      exchange(c, false)
     })
     let start = path[0].at(0).point
     let end = path[path.length() - 1].at(1).point
@@ -56,9 +107,25 @@ fn winding_boundary(
     outer: true,
     edges: ring.map(e => e.curve),
   }
-  let (_, index) = rim.check(wrap=true)
+  let (_, index) = rim.check(wrap=true, planar=basis is Some(_))
   check_band_copies(rim, index.parts)
-  { ..rim, edges: rim.edges.map(exchange), }
+  if basis is Some(_) {
+    let box = index.tree.bounds()
+    guard (box.y1 - box.y0) * EPS < 1 else {
+      fail("Cannot separate transverse copies")
+    }
+    for dy in turn_copies(box.y0, box.y1, box.y0, box.y1) {
+      if dy <= 0 {
+        continue
+      }
+      for dx in turn_copies(box.x0, box.x1, box.x0, box.x1) {
+        guard !index.touches(index, dx, dy~) else {
+          fail("Winding band overlaps a transverse copy")
+        }
+      }
+    }
+  }
+  { ..rim, edges: rim.edges.map(e => exchange(e, true)), }
 }
 
 ///|

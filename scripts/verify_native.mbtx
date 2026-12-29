@@ -1545,6 +1545,83 @@ async fn main {
   }
   println("raised doubly closed control net passed")
 
+  // Two rims each wind once in U and V. A local port crosses the
+  // planar connector. Only the two rims and the opening have walls.
+  let diagonal = "fixtures/kernel/diagonal-belt.scene.json"
+  let belt = torus + "-belt"
+  run("moonmold", ["build", diagonal, belt])
+  check_boundary(
+    @json.parse(@fs.read_text(belt + "/scene-manifest.json")),
+    belt, 256.73522381927444, 64, faces=28,
+  )
+  let read_belt = belt + "-read"
+  run("moonmold-native-cad", ["import-step", belt + "/model.step", read_belt])
+  guard @json.parse(@fs.read_text(read_belt + "/model.scene.json"))
+    is { "objects": [{ "shape": ["Imported", Array(patches)], .. }], .. } &&
+    patches.length() == 28 else { fail("Incomplete winding band exchange") }
+  for face in patches {
+    guard face is {
+      "surface": ["Spline", {
+        "u": { "knots": Array(us), .. },
+        "v": { "knots": Array(vs), .. },
+        ..
+      }],
+      ..
+    } else { fail("Missing belt support") }
+    for stations in [us, vs] {
+      for j in 1..<stations.length() {
+        guard stations[j-1] is Number(a, ..) && stations[j] is Number(b, ..) &&
+          (a == b || b - a > 1.0e-12) else {
+          fail("A common crossing produced two wall knots")
+        }
+      }
+    }
+  }
+  let correspondence = belt + ".json"
+  run("moonmold-native-cad", [
+    "recover-sheet", diagonal, belt + "/model.step", correspondence,
+  ])
+  guard @json.parse(@fs.read_text(correspondence))
+    is { "faces": Array(recovered), .. } &&
+    recovered.length() == 28 &&
+    recovered.filter(f => f is { "sources": [String(key)], .. } &&
+      key.contains("/loop/port/")).length() == 4 else {
+    fail("Unexpected winding rim or opening walls")
+  }
+  println("pierced winding band exchange passed")
+  // Y = 0 sees two quarter annuli. The port removes an angular
+  // interval of 2*beta from one of them. The outer skin is fitted.
+  let belt_plan : Json = {
+    "schema": "vectie.moonmold.drawing-plan.v6",
+    "number": "MM-BAND",
+    "revision": "A",
+    "scene": @json.parse(@fs.read_text(diagonal)),
+    "details": [],
+    "section_normal": { "x": 0, "y": 1, "z": 0 },
+    "section_offset_mm": 0,
+    "section_method": "boundary",
+    "tolerances": [],
+    "visibility": "boundary",
+  }
+  let belt_view = belt + "-drawing"
+  @fs.write_text(belt_view + ".json", belt_plan.stringify())
+  run("moonmold-native-cad", ["drawings", belt_view + ".json", belt_view])
+  guard @json.parse(@fs.read_text(belt_view + "/drawings.json"))
+    is {
+      "sections": { "sampled_parts": 0, .. },
+      "visibility": { "sampled_views": 0, "views": Array(views), .. },
+      "parts": [
+        { "section": { "area_mm2": Number(cut_area, ..), "loops": [_, _, _], .. }, .. },
+      ],
+      ..
+    } &&
+    views.length() == 4 &&
+    views.all(view => view is { "method": "boundary", .. }) &&
+    (cut_area - 4.25 * (@math.PI / 2 - beta)).abs() < 0.005 else {
+    fail("Incorrect pierced band section or missing boundary view")
+  }
+  println("pierced winding band boundary drawing passed")
+
   // Pull a single interior pole of a weighted (26,27) panel. Changing
   // only the sides of the solid cannot satisfy this volume check.
   let file = "fixtures/kernel/degree-ten-plug.scene.json"

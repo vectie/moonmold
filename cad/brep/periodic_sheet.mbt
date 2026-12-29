@@ -319,17 +319,22 @@ fn PeriodicBand::support(
   band : PeriodicBand,
   s : @nurbs.Surface,
 ) -> @nurbs.Surface raise {
+  half_window(s, band.start)
+}
+
+///|
+fn half_window(s : @nurbs.Surface, origin : Double) -> @nurbs.Surface raise {
   // Fitting a normal offset introduces knots after the cuts were
   // chosen. Use the exact station for both half turns if either end
   // coincides with a new knot. A sliver a few ulps wide loses its
   // tangent when a STEP writer rounds neighbouring control points.
   for k in s.u.knots {
-    let start = k + (2.0 * (band.start - k)).round() * 0.5
-    if (start - band.start).abs() < 2.0e-15 {
+    let start = k + (2.0 * (origin - k)).round() * 0.5
+    if (start - origin).abs() < 2.0e-15 {
       return periodic_window(s, start, 0.5)
     }
   }
-  periodic_window(s, band.start, 0.5)
+  periodic_window(s, origin, 0.5)
 }
 
 ///|

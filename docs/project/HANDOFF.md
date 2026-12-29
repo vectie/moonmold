@@ -2,6 +2,34 @@
 
 ## Native runtime
 
+- The pierced winding band exposes twelve rim paths. Source and
+  offset endpoints can project to nearly the same point. Do not
+  deduplicate by screen position. Each path maps to a separate
+  edit. Share one set of label centers per board, keep draft buttons
+  farther apart than SVG labels, and draw the numbers after all the
+  paths. Check both 390 and 1440 px with browser scripting disabled.
+
+- [Trims covering both periods](FREEFORM_TO_DELIVERY.md#cut-through-both-parameter-seams)
+  may have no clear cut in U or V. Test the actual wire against
+  its lattice copies. Include the V coordinates of all U crossings
+  before choosing the V cuts. An artificial link in a winding band
+  closes its planar walk for point containment only. Crossing that
+  link is legal. Keep both links out of rim collision and wall
+  generation, including when the support is transposed.
+  In the diagonal belt, independent lifts produced wall knots at
+  0.4545454545454545 and 0.4545454545454547. A second writer printed
+  both as 0.454545454545. Align the source and fitted grids before
+  clipping. A second failure on the wider (2, 1) band came from
+  cutting at 0.18749999999999978 next to a fitted knot at 3/16.
+  Apply the half-turn knot rule in both directions. Keep the
+  strict STEP reader. Test the complement area
+  with the UV wires, since reconstructing a slanted wire from space
+  loses accuracy on a folded patch.
+  After alignment a projected quadratic can carry a cubic basis.
+  Check both inverse elevation equations before using the conic
+  implicit equation. Otherwise the cubic determinant degenerates
+  and a tangential degree-six trim can exhaust box subdivision.
+
 - [Two closed parameters](FREEFORM_TO_DELIVERY.md#close-a-surface-in-both-directions)
   need independent tests. `periodic_axis` returns the first match.
   A value of 1 does not tell you whether the other direction closes.

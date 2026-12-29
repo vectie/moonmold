@@ -141,10 +141,29 @@ fn ImageSpan::intersections(
 // parallel outlines can otherwise keep overlapping boxes for their
 // entire length. The caller checks both bounded parameter ranges.
 fn Curve::conic_hits(c : Curve, other : Curve) -> Array[Double]? raise {
-  guard c is Rational(net, a, b) && net.basis.degree == 2 else { return None }
+  guard c is Rational(net, a, b) && net.basis.degree <= 3 else { return None }
   let hits = []
   for (_, _, poles) in net.spans(a, b) {
-    guard poles is [p, q, r] else { return None }
+    let (p, q, r) = match poles {
+      [p, q, r] => (p, q, r)
+      [p, u, w, r] => {
+        // A common basis for a skin and its offset can elevate an
+        // exact conic to degree three. Invert elevation at both ends
+        // in homogeneous coordinates about p before implicitization.
+        let a = (3.0 * u.weight - p.weight) / 2
+        let b = (3.0 * w.weight - r.weight) / 2
+        guard a > 0 && (a - b).abs() <= 1.0e-13 * a else { return None }
+        let x = u.point.sub(p.point).scale(1.5 * u.weight / a)
+        let y = w.point
+          .sub(p.point)
+          .scale(3.0 * w.weight)
+          .sub(r.point.sub(p.point).scale(r.weight))
+          .scale(0.5 / b)
+        guard x.sub(y).length() < 1.0e-12 else { return None }
+        (p, { point: p.point.add(x), weight: a, }, r)
+      }
+      _ => return None
+    }
     let x = q.point.sub(p.point)
     let y = r.point.sub(p.point)
     let d = x.cross(y).z

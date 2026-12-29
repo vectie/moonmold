@@ -23,7 +23,7 @@ fn Side::chart_curve(side : Side, s : @nurbs.Surface) -> @nurbs.Curve raise {
       }
     }
     Line(a, b) if a.y == b.y => {
-      let c = s.transpose().iso(a.y)
+      let c = subcurve_uv(s.transpose().iso(a.y), a.x.min(b.x), a.x.max(b.x))
       if b.x > a.x {
         c
       } else {
@@ -82,29 +82,41 @@ fn PeriodicLayout::thicken(
     let low = band.support(a)
     let high = band.support(b)
     for wires in band.faces {
-      patches.push(
-        chart_patch(low, wires, false, [
-          id + (if d > 0 { "/source" } else { "/offset" }),
-        ]),
-      )
-      patches.push(
-        chart_patch(high, wires, true, [
-          id + (if d > 0 { "/offset" } else { "/source" }),
-        ]),
-      )
-      for wire in wires {
-        for e in wire {
-          if e.sources is [name] {
-            let wall = @nurbs.ruled(e.chart_curve(low), e.chart_curve(high)).transpose()
-            patches.push(skin(wall, spline_wire(wall), true, [id + "/" + name]))
-          }
-        }
-      }
+      add_chart_skin(patches, id, low, high, d, wires)
     }
   }
   let body = stitch(patches)
   ignore(body.properties())
   { form: Boundary(body), }
+}
+
+///|
+fn add_chart_skin(
+  patches : Array[Patch],
+  id : String,
+  low : @nurbs.Surface,
+  high : @nurbs.Surface,
+  d : Double,
+  wires : Array[Array[Side]],
+) -> Unit raise {
+  patches.push(
+    chart_patch(low, wires, false, [
+      id + (if d > 0 { "/source" } else { "/offset" }),
+    ]),
+  )
+  patches.push(
+    chart_patch(high, wires, true, [
+      id + (if d > 0 { "/offset" } else { "/source" }),
+    ]),
+  )
+  for wire in wires {
+    for e in wire {
+      if e.sources is [name] {
+        let wall = @nurbs.ruled(e.chart_curve(low), e.chart_curve(high)).transpose()
+        patches.push(skin(wall, spline_wire(wall), true, [id + "/" + name]))
+      }
+    }
+  }
 }
 
 ///|
@@ -155,7 +167,14 @@ pub fn Sheet::charts(recipe : Sheet) -> Array[SheetChart] raise {
   let (s, loops) = recipe.sheet_input()
   if closed_layout(s, loops) is Some(tiles) {
     return tiles.map(tile => {
-      let face = open_sheet_face(tile.support(s), tile.loops)
+      let support = tile.support(s)
+      let window = Some((tile.u, tile.v, tile.width, tile.height))
+      let active = match tile.region {
+        Clipped(wires) =>
+          return regular_chart(support, wires, 3, tile.u, window)
+        Intact(loops) => loops
+      }
+      let face = open_sheet_face(support, active)
       let sources = face.loops.map(w => {
         w.edges.mapi((i, _) => {
           if w.name.is_empty() {
@@ -168,7 +187,7 @@ pub fn Sheet::charts(recipe : Sheet) -> Array[SheetChart] raise {
       {
         axis: 3,
         start: tile.u,
-        window: Some((tile.u, tile.v, tile.width, tile.height)),
+        window,
         sources,
         support: face.support,
         uv: face.loops.map(w => w.edges),
@@ -211,32 +230,34 @@ fn PeriodicLayout::charts(layout : PeriodicLayout) -> Array[SheetChart] raise {
   for band in layout.bands {
     let support = band.support(layout.surface)
     for face in band.faces {
-      let uv = face.map(w => w.map(e => e.chart_uv()))
-      let area_mm2 = if uv.any(w => w.any(c => c.basis.degree > 1)) {
-        uv_wire_area(support, uv)
-      } else {
-        let patch = chart_patch(support, face, true, [])
-        let acc : Integral = {
-          origin: support.net[0][0].point,
-          moments: Array::make(10, 0.0),
-        }
-        acc.spline(support, patch)
-      }
-      let wires = face.map(w => {
-        w.map(e => Curve::Rational(e.chart_curve(support), 0, 1))
-      })
-      let sources = face.map(w => w.map(e => e.sources.get(0).unwrap_or("")))
-      result.push(SheetChart::{
-        axis: layout.axis,
-        start: band.start,
-        window: None,
-        support,
-        sources,
-        uv,
-        wires,
-        area_mm2,
-      })
+      result.push(regular_chart(support, face, layout.axis, band.start, None))
     }
   }
   result
+}
+
+///|
+fn regular_chart(
+  support : @nurbs.Surface,
+  face : Array[Array[Side]],
+  axis : Int32,
+  start : Double,
+  window : (Double, Double, Double, Double)?,
+) -> SheetChart raise {
+  let uv = face.map(w => w.map(e => e.chart_uv()))
+  let area_mm2 = if axis == 3 || uv.any(w => w.any(c => c.basis.degree > 1)) {
+    uv_wire_area(support, uv)
+  } else {
+    let patch = chart_patch(support, face, true, [])
+    let acc : Integral = {
+      origin: support.net[0][0].point,
+      moments: Array::make(10, 0.0),
+    }
+    acc.spline(support, patch)
+  }
+  let wires = face.map(w => {
+    w.map(e => Curve::Rational(e.chart_curve(support), 0, 1))
+  })
+  let sources = face.map(w => w.map(e => e.sources.get(0).unwrap_or("")))
+  { axis, start, window, support, sources, uv, wires, area_mm2, }
 }

@@ -422,6 +422,35 @@ test "nearby rational silhouettes change depth order at the analytic stations" {
 }
 
 ///|
+test "a degree-elevated outline keeps the tangency to a reversed degree-six trim" {
+  // The second parabola adds (t - 1/2)^2 / 4 to t^2.
+  fn profile(d : Double) -> @nurbs.Curve raise {
+    @nurbs.curve(@nurbs.bezier(2), [
+      { point: v(0, d, 0), weight: 1, },
+      { point: v(0.5, -d, 0), weight: 1, },
+      { point: v(1, 1 + d, 0), weight: 1, },
+    ])
+  }
+  let a = Curve::Rational(profile(0).elevate(), 0, 1)
+  let b = Curve::Rational(
+    profile(0.0625).elevate().elevate().elevate().elevate(),
+    1,
+    0,
+  )
+  let left = []
+  let right = []
+  for u in image_spans(a) {
+    for w in image_spans(b) {
+      u.split_pair(w, left, right)
+    }
+  }
+  for ts in [left, right] {
+    assert_true(!ts.is_empty())
+    assert_true(ts.all(t => (t - 0.5).abs() < 1.0e-7))
+  }
+}
+
+///|
 test "three crossings of close rational cubics survive reversed and retimed trims" {
   // The two X maps agree after t -> 2t/(1+t). The numerator
   // of their Y difference is gap*(t-0.2)*(t-0.5)*(t-0.8).

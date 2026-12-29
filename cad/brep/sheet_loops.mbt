@@ -151,8 +151,9 @@ fn SheetLoop::checked_parts(
 fn SheetLoop::check(
   loop_ : SheetLoop,
   wrap~ : Bool = false,
+  planar~ : Bool = false,
 ) -> (SheetLoop, TrimIndex) raise {
-  let (edges, index) = loop_.checked_parts(wrap~)
+  let (edges, index) = loop_.checked_parts(wrap~, planar~)
   let name = loop_.name
   let area = winding(index.parts)
   guard area.abs() > 1.0e-14 else { fail("Empty sheet trim " + name) }

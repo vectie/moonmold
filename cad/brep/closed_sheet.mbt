@@ -11,7 +11,13 @@ priv struct ClosedTile {
   v : Double
   width : Double
   height : Double
-  loops : Array[SheetLoop]
+  region : ClosedRegion
+}
+
+///|
+priv enum ClosedRegion {
+  Intact(Array[SheetLoop])
+  Clipped(Array[Array[Side]])
 }
 
 ///|
@@ -19,6 +25,9 @@ fn ClosedTile::support(
   tile : ClosedTile,
   s : @nurbs.Surface,
 ) -> @nurbs.Surface raise {
+  if tile.region is Clipped(_) {
+    return half_window(half_window(s, tile.u).transpose(), tile.v).transpose()
+  }
   let col = periodic_window(s, tile.u, tile.width)
   periodic_window(col.transpose(), tile.v, tile.height).transpose()
 }
@@ -27,12 +36,10 @@ fn ClosedTile::support(
 // Find two clear cuts on a circle. Use the ordinary half turns when
 // possible. Otherwise place cuts in distinct gaps or on either side
 // of the largest gap. No opening may touch an artificial chart edge.
-fn closed_cuts(ranges : Array[(Double, Double)]) -> (Double, Double) raise {
+fn closed_cuts(ranges : Array[(Double, Double)]) -> (Double, Double)? {
   let intervals = []
   for (a, b) in ranges {
-    guard b - a < 1 - 4 * EPS else {
-      fail("No free chart cut through the closed sheet")
-    }
+    guard b - a < 1 - 4 * EPS else { return None }
     let lo = a - a.floor()
     let hi = b - a.floor()
     intervals.push((lo, hi.min(1)))
@@ -43,7 +50,7 @@ fn closed_cuts(ranges : Array[(Double, Double)]) -> (Double, Double) raise {
   if intervals.all(r => {
       r.0 > EPS && r.1 < 1 - EPS && (r.1 < 0.5 - EPS || r.0 > 0.5 + EPS)
     }) {
-    return (0, 0.5)
+    return Some((0, 0.5))
   }
   intervals.sort_by((a, b) => a.0.compare(b.0))
   let gaps = []
@@ -59,30 +66,47 @@ fn closed_cuts(ranges : Array[(Double, Double)]) -> (Double, Double) raise {
     gaps.push((end, gap))
   }
   gaps.sort_by((a, b) => b.1.compare(a.1))
-  guard gaps is [(a, w), ..] else {
-    fail("Openings leave no clear cut around the sheet")
-  }
+  guard gaps is [(a, w), ..] else { return None }
   if w > 0.5 + 4 * EPS {
     let start = a + (w - 0.5) / 2
-    return (start, start + 0.5)
+    return Some((start, start + 0.5))
   }
   if gaps.length() == 1 {
-    return (a + w / 3, a + 2 * w / 3)
+    return Some((a + w / 3, a + 2 * w / 3))
   }
   let x = a + w / 2
   let y = gaps[1].0 + gaps[1].1 / 2
-  (x.min(y), x.max(y))
+  Some((x.min(y), x.max(y)))
+}
+
+///|
+fn closed_grid(
+  a : Double,
+  b : Double,
+  c : Double,
+  d : Double,
+) -> Array[ClosedTile] {
+  let tiles : Array[ClosedTile] = []
+  for (y, h) in [(c, d - c), (d, 1 - (d - c))] {
+    for (x, w) in [(a, b - a), (b, 1 - (b - a))] {
+      tiles.push({ u: x, v: y, width: w, height: h, region: Intact([]), })
+    }
+  }
+  tiles
 }
 
 ///|
 // U varies first, then V. Translate each complete UV loop by whole
 // turns before checking it in its owning tile, so equivalent copies
 // collide and an opening across either original seam stays one loop.
-fn closed_tiles(input : Array[SheetLoop]) -> Array[ClosedTile] raise {
+fn closed_tiles(
+  s : @nurbs.Surface,
+  input : Array[SheetLoop],
+) -> Array[ClosedTile] raise {
   fn extent(loop_ : SheetLoop, axis : Vec) -> (Double, Double) raise {
     let mut low = 1.0e100
     let mut high = -1.0e100
-    guard !loop_.outer && !loop_.edges.is_empty() else {
+    guard !loop_.edges.is_empty() else {
       fail("Expected named openings on a closed sheet")
     }
     for edge in loop_.edges {
@@ -95,14 +119,13 @@ fn closed_tiles(input : Array[SheetLoop]) -> Array[ClosedTile] raise {
   }
   let us = input.map(w => extent(w, v(1, 0, 0)))
   let vs = input.map(w => extent(w, v(0, 1, 0)))
-  let (a, b) = closed_cuts(us)
-  let (c, d) = closed_cuts(vs)
-  let tiles : Array[ClosedTile] = []
-  for (y, h) in [(c, d - c), (d, 1 - (d - c))] {
-    for (x, w) in [(a, b - a), (b, 1 - (b - a))] {
-      tiles.push({ u: x, v: y, width: w, height: h, loops: [], })
-    }
+  guard !input.any(w => w.outer) &&
+    closed_cuts(us) is Some((a, b)) &&
+    closed_cuts(vs) is Some((c, d)) else {
+    return clip_closed_sheet(s, input)
   }
+  let tiles = closed_grid(a, b, c, d)
+  let buckets : Array[Array[SheetLoop]] = tiles.map(_ => [])
   for i, loop_ in input {
     let dx = (us[i].0 - a).floor()
     let dy = (vs[i].0 - c).floor()
@@ -125,9 +148,12 @@ fn closed_tiles(input : Array[SheetLoop]) -> Array[ClosedTile] raise {
         }),
       )
     })
-    tile.loops.push({ ..loop_, edges, })
+    buckets[row + col].push({ ..loop_, edges, })
   }
-  tiles.map(tile => { ..tile, loops: verify_sheet_loops(tile.loops), })
+  tiles.mapi((i, tile) => {
+    ..tile,
+    region: Intact(verify_sheet_loops(buckets[i])),
+  })
 }
 
 ///|
@@ -135,9 +161,20 @@ fn closed_layout(
   s : @nurbs.Surface,
   input : Array[SheetLoop],
 ) -> Array[ClosedTile]? raise {
-  if !input.any(w => w.outer) && double_period(s) {
-    Some(closed_tiles(input))
-  } else {
-    None
+  guard double_period(s) else { return None }
+  // Preserve the original single-chart path for ordinary local disks.
+  if input.any(w => w.outer && w.name != "/band") &&
+    input.all(w => {
+      w.edges.all(e => {
+        e.poles.all(p => {
+          p.point.x > EPS &&
+          p.point.x < 1 - EPS &&
+          p.point.y > EPS &&
+          p.point.y < 1 - EPS
+        })
+      })
+    }) {
+    return None
   }
+  Some(closed_tiles(s, input))
 }

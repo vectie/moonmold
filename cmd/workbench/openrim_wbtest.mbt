@@ -116,3 +116,21 @@ test "a second cutter divides the selected open chain into named fragments" {
   revision(d, "action=undo")
   assert_eq(d.model.source, applied)
 }
+
+///|
+test "twelve rim labels sharing a projected endpoint remain distinguishable" {
+  for step in [40.0, 88] {
+    for (x, y) in [(48.0, 624.0), (716, 395), (848, 48)] {
+      let labels = RimLabels::{ centers: [], pitch: step, }
+      assert_eq(labels.place(x, y), (x, y))
+      for i in 1..<12 {
+        let p = labels.place(x, y)
+        assert_true(p.0 >= 48 && p.0 <= 848 && p.1 >= 48 && p.1 <= 624)
+        for j in 0..<i {
+          let q = labels.centers[j]
+          assert_true((p.0 - q.0).abs() >= step || (p.1 - q.1).abs() >= step)
+        }
+      }
+    }
+  }
+}
