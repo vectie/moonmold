@@ -237,6 +237,7 @@ fn Domain::contours(
   eye : Vec,
   out : Array[Curve],
   fit : (Curve, (Double) -> Vec) -> Unit,
+  separated~ : ((Curve) -> Unit)? = None,
 ) -> Bool raise {
   match d.patch.surface {
     Plane(_, n) => return n.dot(eye).abs() > 1.0e-12
@@ -314,13 +315,18 @@ fn Domain::contours(
               }
             }
           } else if uniform_view(s, eye, 6) == 2 {
-            return spline_folds(s, eye, (c, sample) => {
-              if whole {
-                fit(c, sample)
-              } else {
-                d.clip_fold(c, sample, fit)
-              }
-            })
+            return spline_folds(
+              s,
+              eye,
+              (c, sample) => {
+                if whole {
+                  fit(c, sample)
+                } else {
+                  d.clip_fold(c, sample, fit)
+                }
+              },
+              separated=if whole { separated } else { None },
+            )
           }
         }
         _ => ()

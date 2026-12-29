@@ -1506,11 +1506,14 @@ The gap can be narrower than the printed line. In
 
 The [mixed branch check](../../scripts/verify_branch_factors.mbtx)
 compares the [two contacts](FREEFORM_TO_DELIVERY.md#separate-mixed-stationary-branches)
-on five editable roofs. Open `branches/0/review.pdf` and the
+on eight editable roofs. Open `branches/0/review.pdf` and the
 STEP copy in `branches/0-recut/review.pdf`. In `branches/0.json`
 look for one seam and one tangency. Both selections persist after
 the weight edit in case 2. Reversing the height in case 4 requests
-repair on both sides.
+repair on both sides. For [cases 5 to 7](FREEFORM_TO_DELIVERY.md#follow-a-cut-through-a-tangent-curve),
+compare `from_mm.x` and `to_mm.x` on the four front-view contour
+intervals before and after importing the solid. Both projected
+curves change visibility at the same physical point.
 
 The [stationary line check](../../scripts/verify_stationary.mbtx)
 moves a crossing, reverses the normal and compares areas and

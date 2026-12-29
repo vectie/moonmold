@@ -119,10 +119,10 @@ fn mixed_branches(
   base : @nurbs.Surface,
   gap : @nurbs.Surface,
 ) -> Array[SingularBranch]? raise {
-  if factored_branches(base, gap, false) is Some(lines) {
+  if factored_branches(base, gap, false, false) is Some(lines) {
     return Some(lines)
   }
-  factored_branches(base.transpose(), gap.transpose(), true)
+  factored_branches(base.transpose(), gap.transpose(), true, false)
 }
 
 ///|
@@ -133,13 +133,17 @@ fn factored_branches(
   base : @nurbs.Surface,
   s : @nurbs.Surface,
   flip : Bool,
+  projected : Bool,
 ) -> Array[SingularBranch]? raise {
   guard s.v.degree >= 3 else { return None }
   let first = branch_slice(s, 0)
   guard first.length() >= 2 && first.any(r => r.1 > 1) else { return None }
   let last = branch_slice(s, 1)
   let orders = first.map(r => r.1)
-  guard last.map(r => r.1) == orders else { return None }
+  guard last.length() == orders.length() &&
+    branch_positions(last, orders) is Some(_) else {
+    return None
+  }
   guard orders.fold(init=0, (n, m) => n + m) <= s.v.degree else { return None }
   // Estimate projective speed from the first derivative of the
   // weight function. The first knot interval accounts for inserted
@@ -156,22 +160,51 @@ fn factored_branches(
   charts.push((1.0, 1.0))
   for (r, q) in charts {
     for n in 1..<=s.u.degree.min(8) {
-      guard propose_factors(s, orders, n, r, q) is Some(graphs) else {
+      guard propose_factors(s, orders, n, r, q, projected~) is Some(graphs) else {
         continue
       }
-      guard verified_factors(s, graphs, q, s.v.degree == 3 * base.v.degree - 1)
-        is Some(initial) else {
+      guard verified_factors(s, graphs, q, projected) is Some(initial) else {
         continue
       }
       let mut sign = initial
       let lines = []
-      for g in graphs {
-        let c = Curve::Rational(lift_trim(base, g.path()), 0, 1)
+      for index, g in graphs {
         let crossing = g.order % 2 == 1
+        if projected && !crossing {
+          continue
+        }
+        let net = lift_trim(base, g.path())
+        if projected {
+          // A transverse intersection in the chart can have fifth
+          // order contact in projection. Retain the shared vertex
+          // before losing depth.
+          let stops = [1.0]
+          for j, h in graphs {
+            if j == index || h.order % 2 == 0 {
+              continue
+            }
+            let left = bernstein_product(g.a, h.b)
+            let right = bernstein_product(g.b, h.a)
+            stops.append(station_roots(left.mapi((i, v) => v - right[i])))
+          }
+          stops.sort()
+          let mut start = 0.0
+          for end in stops {
+            if end - start > 1.0e-12 {
+              lines.push(SingularBranch::{
+                edge: Rational(net, start, end),
+                crossing: true,
+              })
+              start = end
+            }
+          }
+          continue
+        }
+        let c = Curve::Rational(net, 0, 1)
         if crossing {
           sign = !sign
         }
-        lines.push(SingularBranch::{
+        lines.push({
           edge: if !crossing || sign != flip {
             c
           } else {
@@ -248,36 +281,75 @@ fn root_ratio(values : Array[Double]) -> (Array[Double], Array[Double])? {
 }
 
 ///|
+// A slice through an encounter sees just one zero with the sum
+// of the orders. Try both directions along the slice. An incorrect
+// assignment still has to pass the full product identity.
+fn branch_positions(
+  row : Array[(Double, Int32)],
+  orders : Array[Int32],
+) -> Array[Double]? {
+  for reverse in [false, true] {
+    let positions = []
+    let mut j = 0
+    for i in 0..<row.length() {
+      let (t, order) = row[if reverse { row.length() - 1 - i } else { i }]
+      let mut remaining = order
+      while remaining > 0 && j < orders.length() {
+        remaining -= orders[j]
+        positions.push(t)
+        j += 1
+      }
+      if remaining != 0 {
+        break
+      }
+    } nobreak {
+      if j == orders.length() {
+        return Some(positions)
+      }
+    }
+  }
+  None
+}
+
+///|
 fn propose_factors(
   s : @nurbs.Surface,
   orders : Array[Int32],
   n : Int32,
   r : Double,
   q : Double,
+  projected~ : Bool = false,
 ) -> Array[RootGraph]? {
   let stations = []
   for i in 0..<=(2 * n) {
     let t = i.to_double() / (2 * n).to_double()
     let row = branch_slice(s, t / (r * (1 - t) + t))
-    guard row.map(p => p.1) == orders else { return None }
-    stations.push(row)
+    guard branch_positions(row, orders) is Some(values) else { return None }
+    stations.push(values)
   }
   let graphs = []
   let mut lo = [0.0]
   let mut denom = [1.0]
   for j, order in orders {
     let values = stations.map(row => {
-      let t = row[j].0
+      let t = row[j]
       q * t / (1 - t + q * t)
     })
     guard root_ratio(values) is Some((a, b)) else { return None }
     for i, x in a {
       guard x.is_finite() && b[i] > 0 && b[i] < x else { return None }
     }
-    let lower = bernstein_product(a, lo)
-    let upper = bernstein_product(b, denom)
-    guard positive_controls(upper.mapi((i, x) => x - lower[i]), 8) else {
-      return None
+    // Even factors cannot reverse the orientation of a cut. Only
+    // two odd factors passing each other would do so. A projected
+    // fold is an unoriented curve and needs no such restriction.
+    if !projected && order % 2 == 1 {
+      let lower = bernstein_product(a, lo)
+      let upper = bernstein_product(b, denom)
+      guard positive_controls(upper.mapi((i, x) => x - lower[i]), 8) else {
+        return None
+      }
+      lo = b
+      denom = a
     }
     graphs.push(RootGraph::{
       a: a.mapi((i, x) => @math.pow(r, i.to_double()) * (q * (x - b[i]) + b[i])),
@@ -285,8 +357,6 @@ fn propose_factors(
       order,
       positive: true,
     })
-    lo = b
-    denom = a
   }
   Some(graphs)
 }

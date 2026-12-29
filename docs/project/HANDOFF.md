@@ -2,6 +2,15 @@
 
 ## Native runtime
 
+- [A cut meeting a contact](FREEFORM_TO_DELIVERY.md#follow-a-cut-through-a-tangent-curve)
+  produces a fifth-order image contact even for straight parameter
+  traces. The two derivative roots met at x = 5 mm but solving in
+  the projected coordinates moved the transition by 0.014 mm.
+  Splitting the 3D curves alone still let a second image comparison
+  create a hidden sliver. Only skip that comparison for a proven
+  pair on the same face. Keep comparisons against all trim edges and
+  other bodies. Check the screen example as well as the clear view.
+
 - [Mixed stationary branches](FREEFORM_TO_DELIVERY.md#separate-mixed-stationary-branches)
   can have zero derivative at both a crossing and a contact. For
   projection, classify the roots of the image determinant separately.

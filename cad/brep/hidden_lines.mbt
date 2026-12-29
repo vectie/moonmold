@@ -13,6 +13,7 @@ pub struct VisibilitySpan {
 
 ///|
 priv struct ViewPath {
+  separated : Bool
   body : Int32
   edge : Int32?
   face : Int32?
@@ -199,7 +200,13 @@ pub fn visibility(
   for owner, body in bodies {
     let (lo, hi) = body.bounds()
     let far = lo.add(hi).dot(eye) * 0.5 + hi.sub(lo).length() * 0.5
-    fn add(c : Curve, edge : Int32?, face : Int32?, sample : (Double) -> Vec) {
+    fn add(
+      c : Curve,
+      edge : Int32?,
+      face : Int32?,
+      sample : (Double) -> Vec,
+      separated : Bool,
+    ) {
       // A fitted trim belongs to its own shell within modelling
       // tolerance. Two independently projected components share no
       // trim contract. Keep the precise knot addresses for that pair.
@@ -213,7 +220,7 @@ pub fn visibility(
       }
       let cuts = [0.0, 1.0]
       for k in 1..<spans.length() {
-        if !spans[k - 1].continues(spans[k]) {
+        if !separated && !spans[k - 1].continues(spans[k]) {
           cuts.push(spans[k - 1].end)
           cuts.push(spans[k].start)
         }
@@ -224,6 +231,7 @@ pub fn visibility(
         spans
       }
       paths.push({
+        separated,
         body: owner,
         curve: c,
         edge,
@@ -235,12 +243,17 @@ pub fn visibility(
       })
     }
     for i, e in body.edges {
-      add(e.curve, Some(i), None, t => e.curve.at(t))
+      add(e.curve, Some(i), None, t => e.curve.at(t), false)
     }
     for i, f in body.faces {
       let d = body.patch(f).domain(cache_trims=true)
       let contours = []
-      if d.contours(eye, contours, (c, sample) => add(c, None, Some(i), sample)) {
+      if d.contours(
+          eye,
+          contours,
+          (c, sample) => add(c, None, Some(i), sample, false),
+          separated=Some(c => add(c, None, Some(i), t => c.at(t), true)),
+        ) {
         let single = f.surface is Plane(_, _) ||
           (
             f.surface is Spline(net) &&
@@ -260,7 +273,7 @@ pub fn visibility(
             p.face is Some(_) &&
             (p.curve.same(c) || p.curve.same(c.reverse()))
           }) {
-          add(c, None, Some(i), t => c.at(t))
+          add(c, None, Some(i), t => c.at(t), false)
         }
       }
     }
@@ -270,6 +283,9 @@ pub fn visibility(
   for i, a in paths {
     for j in 0..<=i {
       let b = paths[j]
+      if a.separated && b.separated && a.body == b.body && a.face == b.face {
+        continue
+      }
       // On a ring the only distinct silhouettes sharing a ray are
       // double tangencies. Their parameters and cusps are already
       // explicit stops. Intersecting the two fitted sides at a cusp

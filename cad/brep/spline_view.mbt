@@ -129,21 +129,62 @@ fn Net::fold_field(field : Net, scale : Double) -> @nurbs.Surface raise {
 }
 
 ///|
+// A strictly increasing image coordinate depending only on u makes
+// every projected fold a graph. Separable weights keep v out of it.
+fn longitudinal_view(s : @nurbs.Surface, eye : Vec) -> Bool {
+  let head = s.net[0]
+  let last = s.net[s.net.length() - 1][0].point
+  let delta = last.sub(head[0].point)
+  let along = eye.cross(head[head.length() - 1].point.sub(head[0].point))
+  let axis = if along.dot(delta) < 0 { along.scale(-1) } else { along }
+  if axis.length() <= EPS {
+    return false
+  }
+  for i, row in s.net {
+    let p = row[0]
+    if i > 0 && p.point.sub(s.net[i - 1][0].point).dot(axis) <= 0 {
+      return false
+    }
+    for j, q in row {
+      if q.point.sub(p.point).dot(axis) != 0 ||
+        q.weight * head[0].weight != head[j].weight * p.weight {
+        return false
+      }
+    }
+  }
+  true
+}
+
+///|
 fn Net::grid_folds(
   field : Net,
   scale : Double,
   cell : @nurbs.Surface,
   eye : Vec,
   add : (Curve, (Double) -> Vec) -> Unit raise,
+  separated : (Curve) -> Unit raise,
 ) -> Bool raise {
   let gap = field.fold_field(scale)
   guard sign_grid(gap) is Some((us, vs, signs)) else {
     // Subdivision cannot establish a strict derivative on a
     // repeated branch. Test the whole signed field first.
-    if mixed_branches(cell, gap) is Some(lines) {
+    for flip in [false, true] {
+      let chart = if flip { cell.transpose() } else { cell }
+      let field = if flip { gap.transpose() } else { gap }
+      guard factored_branches(chart, field, flip, true) is Some(lines) else {
+        continue
+      }
+      // At each u the image height is strictly monotone between
+      // adjacent turning points. With just two folds the only common
+      // image points are the chart encounters already split above.
+      let simple = lines.filter(l => l.edge is Rational(_, 0.0, _)).length() ==
+        2 &&
+        longitudinal_view(chart, eye)
       for item in lines {
-        if item.crossing {
-          let c = item.edge
+        let c = item.edge
+        if simple {
+          separated(c)
+        } else {
           add(c, t => c.at(t))
         }
       }
@@ -179,6 +220,7 @@ fn spline_folds(
   s : @nurbs.Surface,
   eye : Vec,
   add : (Curve, (Double) -> Vec) -> Unit raise,
+  separated~ : ((Curve) -> Unit)? = None,
 ) -> Bool raise {
   let mut projects = false
   let us = s.u.breaks()
@@ -257,7 +299,13 @@ fn spline_folds(
           extrema[1] > tol &&
           !input.fold_axis(tol) &&
           !input.transpose().fold_axis(tol) &&
-          input.grid_folds(scale, cell, eye, add) {
+          input.grid_folds(scale, cell, eye, add, c => {
+            if us.length() == 2 && vs.length() == 2 && separated is Some(emit) {
+              emit(c)
+            } else {
+              add(c, t => c.at(t))
+            }
+          }) {
           return
         }
         let net = input

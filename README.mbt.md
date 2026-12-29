@@ -129,7 +129,9 @@ shared by its tabs. Save the scene before stopping it with Ctrl+C.
     using their drawing coordinates. The gap is narrower than the stroke on paper.
     On the [mixed roof](fixtures/kernel/mixed.drawings.json), check
     [why just one of two contacts cuts the plate](docs/project/FREEFORM_TO_DELIVERY.md#separate-mixed-stationary-branches)
-    at z = 3 mm.
+    at z = 3 mm. In the [meeting example](fixtures/kernel/meeting.drawings.json)
+    the two contours [exchange visibility](docs/project/FREEFORM_TO_DELIVERY.md#follow-a-cut-through-a-tangent-curve)
+    at x = 5 mm.
 
 11. Open the [drilled crown](fixtures/kernel/port.drawings.json).
     The 2 mm bore interrupts the front silhouette on sheet 2.
