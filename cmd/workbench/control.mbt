@@ -56,6 +56,23 @@ fn DrawingDesk::edit_control(
     Some("Profile") => Profile
     Some("Flatness") => Flatness
     Some("Cylindricity") => Cylindricity
+    Some("Position") => {
+      guard datum is Some(primary) else { fail("Control frame") }
+      let secondary = pick("secondary") catch { _ => fail("Control frame") }
+      let tertiary = pick("tertiary") catch { _ => fail("Control frame") }
+      let x = fields.get("basic_x").unwrap_or("")
+      let y = fields.get("basic_y").unwrap_or("")
+      let (x_mm, y_mm) = if x == "" && y == "" {
+        review.basic_position(book.part, face, primary, secondary, tertiary)
+      } else {
+        (@string.parse_double(x), @string.parse_double(y)) catch {
+          _ => fail("Invalid basic position")
+        }
+      }
+      Position({ secondary, tertiary, x_mm, y_mm, })
+    }
+    Some("CircularRunout") => CircularRunout
+    Some("TotalRunout") => TotalRunout
     Some("Parallelism") => Parallelism
     Some("Perpendicularity") => Perpendicularity
     Some("Angularity") if fields.get("angle").unwrap_or("") == "" => {
@@ -90,7 +107,12 @@ fn DrawingDesk::edit_control(
     entries[i] = control
   }
   next["controls"] = Json(entries)
-  next["schema"] = "vectie.moonmold.drawing-plan.v7"
+  next["schema"] = if rule is (Position(_) | CircularRunout | TotalRunout) ||
+    next.get("schema") == Some(Json("vectie.moonmold.drawing-plan.v8")) {
+    "vectie.moonmold.drawing-plan.v8"
+  } else {
+    "vectie.moonmold.drawing-plan.v7"
+  }
   // Upgrade by preserving all prior view policies, including explicit mesh.
   for
     (key, value) in [

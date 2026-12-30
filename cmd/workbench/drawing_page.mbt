@@ -227,7 +227,19 @@ fn Desk::drawing_page(d : Desk, book : DrawingDesk, error : String?) -> String {
           c.object == book.part && review.control_issues.get(i) == Some("angle")
         })
         .contains(true)
-      let path = if angle { "angle.svg" } else { "detail.png" }
+      let position = review.controls
+        .mapi((i, c) => {
+          c.object == book.part &&
+          review.control_issues.get(i) == Some("position")
+        })
+        .contains(true)
+      let path = if angle {
+        "angle.svg"
+      } else if position {
+        "position.svg"
+      } else {
+        "detail.png"
+      }
       put(
         "<div class=proof><img src='/\{path}?v=\{d.version}' alt='" +
         l("Revised part", "修订后的零件") +

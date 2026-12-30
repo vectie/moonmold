@@ -1,0 +1,264 @@
+{
+  "schema": "vectie.moonmold.drawing-plan.v8",
+  "section_normal": {
+    "x": 0,
+    "y": 1,
+    "z": 0
+  },
+  "tolerances": [],
+  "number": "MM-POSITION",
+  "revision": "A",
+  "section_fraction": 0.5,
+  "scene": {
+    "schema": "vectie.moonmold.native-scene.v3",
+    "units": "mm",
+    "coordinate_frame": "z-up-right-handed",
+    "objects": [
+      {
+        "id": "plate",
+        "material": "alloy",
+        "rgb": 5341840,
+        "presentation_only": false,
+        "shape": [
+          "Cut",
+          [
+            "Box",
+            90,
+            54,
+            12
+          ],
+          [
+            [
+              "Move",
+              {
+                "x": 15,
+                "y": 27,
+                "z": -1
+              },
+              [
+                "Feature",
+                "left-bore",
+                [
+                  "Cylinder",
+                  14,
+                  14,
+                  14,
+                  64
+                ]
+              ]
+            ],
+            [
+              "Move",
+              {
+                "x": 75,
+                "y": 27,
+                "z": -1
+              },
+              [
+                "Feature",
+                "right-bore",
+                [
+                  "Cylinder",
+                  14,
+                  14,
+                  14,
+                  64
+                ]
+              ]
+            ]
+          ]
+        ]
+      }
+    ],
+    "views": [
+      {
+        "name": "render",
+        "width": 640,
+        "height": 480,
+        "eye": {
+          "x": 1.2,
+          "y": -1.5,
+          "z": 0.9
+        },
+        "up": {
+          "x": 0,
+          "y": 0,
+          "z": 1
+        },
+        "hide": []
+      }
+    ]
+  },
+  "details": [],
+  "visibility": "boundary",
+  "section_method": "boundary",
+  "controls": [
+    {
+      "object": "plate",
+      "face": {
+        "occurrence": "part",
+        "kind": "Face",
+        "owners": [
+          [
+            "~/top"
+          ]
+        ],
+        "seams": []
+      },
+      "rule": "Parallelism",
+      "zone_mm": 0.05,
+      "datum": {
+        "occurrence": "part",
+        "kind": "Face",
+        "owners": [
+          [
+            "~/bottom"
+          ]
+        ],
+        "seams": []
+      }
+    },
+    {
+      "object": "plate",
+      "face": {
+        "occurrence": "part",
+        "kind": "Face",
+        "owners": [
+          [
+            "~/front"
+          ]
+        ],
+        "seams": []
+      },
+      "rule": "Perpendicularity",
+      "zone_mm": 0.025,
+      "datum": {
+        "occurrence": "part",
+        "kind": "Face",
+        "owners": [
+          [
+            "~/bottom"
+          ]
+        ],
+        "seams": []
+      }
+    },
+    {
+      "object": "plate",
+      "face": {
+        "occurrence": "part",
+        "kind": "Face",
+        "owners": [
+          [
+            "left-bore/barrel/0"
+          ]
+        ],
+        "seams": []
+      },
+      "rule": "Cylindricity",
+      "zone_mm": 0.015
+    },
+    {
+      "object": "plate",
+      "face": {
+        "occurrence": "part",
+        "kind": "Face",
+        "owners": [
+          [
+            "left-bore/barrel/0"
+          ]
+        ],
+        "seams": []
+      },
+      "datum": {
+        "occurrence": "part",
+        "kind": "Face",
+        "owners": [
+          [
+            "~/top"
+          ]
+        ],
+        "seams": []
+      },
+      "rule": [
+        "Position",
+        {
+          "secondary": {
+            "occurrence": "part",
+            "kind": "Face",
+            "owners": [
+              [
+                "~/left"
+              ]
+            ],
+            "seams": []
+          },
+          "tertiary": {
+            "occurrence": "part",
+            "kind": "Face",
+            "owners": [
+              [
+                "~/front"
+              ]
+            ],
+            "seams": []
+          },
+          "x_mm": 15,
+          "y_mm": 27
+        }
+      ],
+      "zone_mm": 0.08
+    },
+    {
+      "object": "plate",
+      "face": {
+        "occurrence": "part",
+        "kind": "Face",
+        "owners": [
+          [
+            "right-bore/barrel/0"
+          ]
+        ],
+        "seams": []
+      },
+      "datum": {
+        "occurrence": "part",
+        "kind": "Face",
+        "owners": [
+          [
+            "~/top"
+          ]
+        ],
+        "seams": []
+      },
+      "rule": [
+        "Position",
+        {
+          "secondary": {
+            "occurrence": "part",
+            "kind": "Face",
+            "owners": [
+              [
+                "~/left"
+              ]
+            ],
+            "seams": []
+          },
+          "tertiary": {
+            "occurrence": "part",
+            "kind": "Face",
+            "owners": [
+              [
+                "~/front"
+              ]
+            ],
+            "seams": []
+          },
+          "x_mm": 75,
+          "y_mm": 27
+        }
+      ],
+      "zone_mm": 0.08
+    }
+  ]
+}

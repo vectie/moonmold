@@ -2,6 +2,19 @@
 
 ## Native runtime
 
+- Keep drawing-plan v8 when changing view policies, editing older
+  controls in a mixed plan or applying a revised scene. V7 must
+  reject axis controls. A second patch on the same cylinder can
+  name the same datum. Use connected faces to group the patches
+  and fix the axis from the same member for every selection.
+- A world-top repair image showed only a narrow edge on the rotated
+  [plate revision](V37.md#ordered-datums-position-and-runout).
+  Project the controlled bore and its two centres in the primary
+  datum view. Run the [axis verifier](../../scripts/verify_axis_controls.mbtx)
+  and open `moved-bore.drawings.json` to check it. Keep the basic
+  coordinates fixed across a model edit until the designer previews
+  and accepts a new requirement.
+
 - Run the [partially shared rim check](NATIVE_WORKBENCH.md#draw-partially-shared-rims)
   after changing curve conversion, trim visibility or sightline
   tolerances. A STEP cubic trace uses equal time per segment.

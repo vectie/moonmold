@@ -81,6 +81,14 @@ pub fn variant_meshes(@json.Json) -> Array[(@solid.Mesh, Int32)] raise
 // Errors
 
 // Types and methods
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct AxisPosition {
+  secondary : @brep.Reference
+  tertiary : @brep.Reference
+  x_mm : Double
+  y_mm : Double
+}
+
 pub struct Compiler {
   // private fields
 }
@@ -111,9 +119,11 @@ pub struct DrawingReview {
 }
 pub fn DrawingReview::angle_preview(Self, String) -> String raise
 pub fn DrawingReview::basic_angle(Self, String, @brep.Reference, @brep.Reference) -> Double raise
+pub fn DrawingReview::basic_position(Self, String, @brep.Reference, @brep.Reference, @brep.Reference, @brep.Reference) -> (Double, Double) raise
 pub fn DrawingReview::dxf(Self, Int32) -> String?
 pub fn DrawingReview::pages(Self) -> Int32
 pub fn DrawingReview::pdf(Self) -> String raise
+pub fn DrawingReview::position_preview(Self, String) -> String? raise
 pub fn DrawingReview::svg(Self, Int32) -> String?
 
 pub(all) enum RadiusEdit {
@@ -218,6 +228,9 @@ pub(all) enum SurfaceRule {
   Parallelism
   Perpendicularity
   Angularity(Double)
+  Position(AxisPosition)
+  CircularRunout
+  TotalRunout
 }
 pub fn SurfaceRule::name(Self) -> String
 

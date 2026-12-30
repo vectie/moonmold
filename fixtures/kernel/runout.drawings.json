@@ -1,0 +1,133 @@
+{
+  "schema": "vectie.moonmold.drawing-plan.v8",
+  "section_normal": {
+    "x": 0,
+    "y": 1,
+    "z": 0
+  },
+  "tolerances": [],
+  "number": "MM-RUNOUT",
+  "revision": "A",
+  "section_fraction": 0.5,
+  "scene": {
+    "schema": "vectie.moonmold.native-scene.v3",
+    "units": "mm",
+    "coordinate_frame": "z-up-right-handed",
+    "objects": [
+      {
+        "id": "sleeve",
+        "material": "alloy",
+        "rgb": 5341840,
+        "presentation_only": false,
+        "shape": [
+          "Cut",
+          [
+            "Feature",
+            "outer",
+            [
+              "Cylinder",
+              40,
+              40,
+              30,
+              64
+            ]
+          ],
+          [
+            [
+              "Move",
+              {
+                "x": 0,
+                "y": 0,
+                "z": -1
+              },
+              [
+                "Feature",
+                "bore",
+                [
+                  "Cylinder",
+                  16,
+                  16,
+                  32,
+                  64
+                ]
+              ]
+            ]
+          ]
+        ]
+      }
+    ],
+    "views": [
+      {
+        "name": "render",
+        "width": 640,
+        "height": 480,
+        "eye": {
+          "x": 1.2,
+          "y": -1.5,
+          "z": 0.9
+        },
+        "up": {
+          "x": 0,
+          "y": 0,
+          "z": 1
+        },
+        "hide": []
+      }
+    ]
+  },
+  "details": [],
+  "visibility": "boundary",
+  "section_method": "boundary",
+  "controls": [
+    {
+      "object": "sleeve",
+      "face": {
+        "occurrence": "part",
+        "kind": "Face",
+        "owners": [
+          [
+            "outer/barrel/0"
+          ]
+        ],
+        "seams": []
+      },
+      "datum": {
+        "occurrence": "part",
+        "kind": "Face",
+        "owners": [
+          [
+            "bore/barrel/0"
+          ]
+        ],
+        "seams": []
+      },
+      "rule": "CircularRunout",
+      "zone_mm": 0.025
+    },
+    {
+      "object": "sleeve",
+      "face": {
+        "occurrence": "part",
+        "kind": "Face",
+        "owners": [
+          [
+            "outer/top"
+          ]
+        ],
+        "seams": []
+      },
+      "datum": {
+        "occurrence": "part",
+        "kind": "Face",
+        "owners": [
+          [
+            "bore/barrel/1"
+          ]
+        ],
+        "seams": []
+      },
+      "rule": "TotalRunout",
+      "zone_mm": 0.04
+    }
+  ]
+}

@@ -9,6 +9,20 @@ pub(all) enum SurfaceRule {
   Parallelism
   Perpendicularity
   Angularity(Double)
+  Position(AxisPosition)
+  CircularRunout
+  TotalRunout
+}
+
+///|
+/// Fixed basic axis coordinates in an ordered three-plane datum frame.
+/// The primary plane is the control's datum.
+#derive(Eq, FromJson, ToJson)
+pub(all) struct AxisPosition {
+  secondary : @brep.Reference
+  tertiary : @brep.Reference
+  x_mm : Double
+  y_mm : Double
 }
 
 ///|
@@ -30,6 +44,9 @@ pub fn SurfaceRule::name(rule : SurfaceRule) -> String {
     Parallelism => "Parallelism"
     Perpendicularity => "Perpendicularity"
     Angularity(_) => "Angularity"
+    Position(_) => "Position"
+    CircularRunout => "CircularRunout"
+    TotalRunout => "TotalRunout"
   }
 }
 
@@ -44,7 +61,7 @@ fn SurfaceRule::angle(rule : SurfaceRule) -> Double? {
 }
 
 ///|
-fn read_controls(value : Json) -> Array[SurfaceControl] raise {
+fn read_controls(value : Json, axes : Bool) -> Array[SurfaceControl] raise {
   let entries : Array[SurfaceControl] = @json.from_json(value)
   guard Json(entries) == value else {
     fail("Unexpected surface control fields")
@@ -59,10 +76,20 @@ fn read_controls(value : Json) -> Array[SurfaceControl] raise {
     if c.rule is Angularity(a) {
       guard a > 0 && a < 90 else { fail("Invalid basic angle") }
     }
-    guard (c.rule.angle() is Some(_)) == (c.datum is Some(_)) else {
+    let refs = [Some(c.face), c.datum]
+    let axis = c.rule is (Position(_) | CircularRunout | TotalRunout)
+    guard !axis || axes else { fail("Axis controls require drawing plan v8") }
+    if c.rule is Position(p) {
+      guard p.x_mm.is_finite() && p.y_mm.is_finite() else {
+        fail("Invalid basic position")
+      }
+      refs.push(Some(p.secondary))
+      refs.push(Some(p.tertiary))
+    }
+    guard (axis || c.rule.angle() is Some(_)) == (c.datum is Some(_)) else {
       fail("Check control datum")
     }
-    for r in [Some(c.face), c.datum] {
+    for r in refs {
       if r is Some(f) {
         guard f.kind is Face && f.occurrence == "part" else {
           fail("Choose a face reference")
@@ -120,8 +147,9 @@ priv struct ResolvedControl {
   target : Int32
   members : Array[Int32]
   reference : Int32?
-  datum_label : String?
   angle : Double?
+  axis : ControlAxis?
+  labels : Array[String]
 }
 
 ///|
@@ -147,14 +175,33 @@ fn resolve_controls(
       }
     }
     let face = body.faces[target]
-    let mut reference = None
-    let mut datum_label = None
     let mut angle = None
-    if c.rule is Cylindricity {
+    let mut axis = None
+    let mut members = [target]
+    let indices = []
+    if c.rule is (Position(_) | CircularRunout | TotalRunout) {
+      let found = resolve_axis(body, target, c) catch {
+        e => {
+          issues[i] = match e {
+            AxisIssue(reason) => reason
+            _ => if c.rule is Position(_) { "frame" } else { "axis" }
+          }
+          continue
+        }
+      }
+      axis = Some(found)
+      if face.surface is Cylinder(_, _) {
+        members = cylinder_faces(body, target)
+      }
+      for group in found.datums {
+        indices.push(group[0])
+      }
+    } else if c.rule is Cylindricity {
       guard face.surface is Cylinder(_, _) else {
         issues[i] = "cylinder"
         continue
       }
+      members = cylinder_faces(body, target)
     } else if !(c.rule is Profile) {
       guard plane_direction(face) is Some(n) else {
         issues[i] = "plane"
@@ -177,26 +224,35 @@ fn resolve_controls(
           continue
         }
         angle = Some(actual)
-        reference = Some(j)
-        let names = datums.get(part).unwrap_or([])
-        if !names.contains(j) {
-          names.push(j)
-        }
-        datums[part] = names
-        let k = names.search_by(a => a == j).unwrap()
-        datum_label = Some("D" + (k + 1).to_string())
+        indices.push(j)
       }
     }
-    let members = if c.rule is Cylindricity {
-      cylinder_faces(body, target)
-    } else {
-      [target]
-    }
-    let key = (part, members[0], c.rule.name(), reference)
+    let names = datums.get(part).unwrap_or([])
+    let labels = indices.map(j => {
+      if !names.contains(j) {
+        names.push(j)
+      }
+      "D" + (names.search_by(a => a == j).unwrap() + 1).to_string()
+    })
+    datums[part] = names
+    let key = (
+      part,
+      members[0],
+      c.rule.name(),
+      indices.map(j => j.to_string()).join("/"),
+    )
     guard !seen.contains(key) else { fail("Duplicate surface control") }
     seen[key] = true
     let group = groups.get(c.object).unwrap_or([])
-    group.push({ source: c, target, members, reference, datum_label, angle, })
+    group.push({
+      source: c,
+      target,
+      members,
+      reference: indices.get(0),
+      angle,
+      axis,
+      labels,
+    })
     groups[c.object] = group
   }
   groups

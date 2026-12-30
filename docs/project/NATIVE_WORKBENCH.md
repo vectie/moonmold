@@ -1439,6 +1439,40 @@ support persistent annotations. Their diameters remain editable.
 These are nominal design requirements. No deviation of a manufactured
 part is measured.
 
+### Locate a bore and control runout
+
+Open the [two-bore plate](../../fixtures/kernel/position.drawings.json).
+On G4 and G5, pages 6 and 7, compare the three datum views in
+order. D2 is the top, D3 the left and D4 the front. The primary
+normal points out of the part. X points inward from the second
+plane. Y follows the right-hand rule. The three planes meet at
+(0, 0, 12) mm. The left and right axes are at (15, 27) and
+(75, 27) mm in this frame. The 0.08 mm zone is a diameter.
+
+1. Choose **Axis position**, a cylinder and the primary plane.
+   Open **Position · datum frame** and select two perpendicular
+   planes. Enter both coordinates or leave both blank to read the
+   current position. Apply only after checking the preview.
+2. Open the verifier's `moved-bore.drawings.json`. The part has been
+   rotated. The square marks X = 15 and the cross marks X = 18 in
+   the datum view. Y stays at 27. To retain the old requirement,
+   restore the model. To revise it, set X to 18 or clear both fields.
+   Preview G4, apply, undo and redo. Delivery resumes after repair.
+3. On the [sleeve](../../fixtures/kernel/runout.drawings.json), choose
+   a barrel patch of the inner bore as the datum. G1 specifies
+   circular runout on the outer cylinder, G2 total runout on the
+   end face. Reversing the selected half of the bore retains D1.
+   The `eccentric` example needs a nominally coaxial model.
+
+Run this from the repository root after building the package below.
+
+```sh
+moon run --target native scripts/verify_axis_controls.mbtx "$run/package/bin" "$run/axes"
+"$run/package/bin/moonmold" serve 8080 "$run/axes/moved-bore.drawings.json"
+```
+
+See the [nominal checks and replay results](V37.md#ordered-datums-position-and-runout).
+
 ## Build and verify
 
 From the repository root, choose a fresh directory under the suite root.

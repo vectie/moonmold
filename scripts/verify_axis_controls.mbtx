@@ -1,0 +1,216 @@
+----
+import {
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+// Run the actual exchange executable, including cold replay. No kernel
+// imports here. Compute the expected points from the two fixture layouts.
+async fn main {
+  guard @env.args() is [_, bin, root] && !@fs.exists(root) else {
+    fail("Expected BIN and a fresh output directory")
+  }
+  @fs.mkdir(root)
+  let cli = bin + "/moonmold-native-cad"
+  async fn source(name : String) {
+    @json.parse(@fs.read_text("fixtures/kernel/" + name + ".drawings.json"))
+  }
+  async fn issue(name : String, plan : Json, pages : Int32) -> Json {
+    let dir = root + "/" + name
+    let input = dir + ".drawings.json"
+    @fs.write_text(input, plan.stringify(indent=2))
+    assert_eq(@process.run(cli, ["drawings", input, dir]).exit_code, 0)
+    let saved = dir + "/drawing-plan.json"
+    assert_eq(@json.parse(@fs.read_text(saved)), plan)
+    let report = @json.parse(@fs.read_text(dir + "/drawings.json"))
+    guard report
+      is {
+        "schema": "vectie.moonmold.drawings.v7",
+        "pages": Array(sheets),
+        "construction_release": false,
+        "sections": { "sampled_parts": 0, .. },
+        "visibility": { "sampled_views": 0, .. },
+        ..
+      } &&
+      sheets.length() == pages else {
+      fail("Invalid boundary report for " + name)
+    }
+    let again = dir + "-again"
+    assert_eq(@process.run(cli, ["drawings", saved, again]).exit_code, 0)
+    let files = ["review.pdf", "drawing-plan.json", "drawings.json"]
+    for n in 1..<=pages {
+      for ext in ["svg", "dxf"] {
+        files.push("sheet-" + n.to_string() + "." + ext)
+      }
+    }
+    for file in files {
+      assert_true(
+        @fs.read_binary(dir + "/" + file) == @fs.read_binary(again + "/" + file),
+      )
+    }
+    println(
+      name + " reissued " + files.length().to_string() + " identical files",
+    )
+    report
+  }
+  async fn stale(name : String, part : String, plan : Json) {
+    let dir = root + "/" + name
+    @fs.write_text(dir + ".drawings.json", plan.stringify(indent=2))
+    let p = @process.run(
+      cli,
+      ["drawings", dir + ".drawings.json", dir],
+      stdout=Collect,
+      stderr=DuplicateStdout,
+      accepted_exit_code=_ => true,
+    )
+    guard p.exit_code != 0 &&
+      !@fs.exists(dir) &&
+      p.stdout_text().contains("Unresolved surface controls for " + part) else {
+      fail("Expected a blocked revision for " + part)
+    }
+    println(name + " blocked before output")
+  }
+  let plate = source("position")
+  guard plate is Object(doc) &&
+    plate
+    is {
+      "scene": { "objects": [Object(part)], .. },
+      "controls": [_, _, _, { "rule": ["Position", Object(basic)], .. }, _],
+      ..
+    } &&
+    part.get("shape") is Some(["Cut", _, [["Move", Object(hole), _], _]]) else {
+    fail("Invalid position fixture")
+  }
+  for revision in ["A", "B"] {
+    let moved = revision == "B"
+    if moved {
+      doc["revision"] = "B"
+      hole["x"] = 18
+      // Local +X goes to +Y, +Y to +Z, +Z to +X.
+      let transform : Json = {
+        "x": { "x": 0, "y": 1, "z": 0 },
+        "y": { "x": 0, "y": 0, "z": 1 },
+        "z": { "x": 1, "y": 0, "z": 0 },
+        "origin": { "x": 5, "y": -9, "z": 16 },
+      }
+      part["shape"] = ["Transform", transform, part["shape"]]
+      stale("moved-bore", "plate", plate)
+      basic["x_mm"] = 18
+    }
+    let result = issue("position-" + revision, plate, 7)
+    guard result
+      is {
+        "parts": [
+          {
+            "controls": [
+              _,
+              _,
+              _,
+              {
+                "face_sources": ["left-bore/barrel/0", "left-bore/barrel/1"],
+                "datums": [
+                  { "id": "D2", "face_sources": ["~/top"], .. },
+                  { "id": "D3", "face_sources": ["~/left"], .. },
+                  { "id": "D4", "face_sources": ["~/front"], .. },
+                ],
+                "datum_frame": { "origin": origin, "z": z, .. },
+                "nominal_position_mm": { "x": Number(x, ..), "y": 27, .. },
+                "page": 6,
+                ..
+              },
+              { "nominal_position_mm": { "x": 75, "y": 27, .. }, "page": 7, .. },
+            ],
+            ..
+          },
+        ],
+        ..
+      } else {
+      fail("Missing axis coordinates")
+    }
+    if moved {
+      assert_true(
+        origin is { "x": 17, "y": -9, "z": 16, .. } &&
+        z is { "x": 1, "y": 0, "z": 0, .. } &&
+        x == 18,
+      )
+    } else {
+      assert_true(
+        origin is { "x": 0, "y": 0, "z": 12, .. } &&
+        z is { "x": 0, "y": 0, "z": 1, .. } &&
+        x == 15,
+      )
+    }
+  }
+  let ring = source("runout")
+  guard ring is Object(sheet) &&
+    ring
+    is {
+      "scene": {
+        "objects": [{ "shape": ["Cut", _, [["Move", Object(shift), _]]], .. }],
+        ..
+      },
+      "controls": [Object(radial), Object(axial)],
+      ..
+    } else {
+    fail("Invalid sleeve fixture")
+  }
+  for revision in ["A", "B"] {
+    if revision == "B" {
+      sheet["revision"] = "B"
+      shift["x"] = 0.01
+      stale("eccentric", "sleeve", ring)
+      shift["x"] = 0
+      radial["rule"] = "TotalRunout"
+      axial["rule"] = "CircularRunout"
+    }
+    let result = issue("runout-" + revision, ring, 4)
+    guard result
+      is {
+        "parts": [
+          {
+            "controls": [
+              {
+                "datums": [
+                  {
+                    "id": "D1",
+                    "face_sources": ["bore/barrel/0", "bore/barrel/1"],
+                    ..
+                  },
+                ],
+                "datum_axis": a,
+                "zone_kind": "radial",
+                "face_sources": ["outer/barrel/0", "outer/barrel/1"],
+                "page": 3,
+                ..
+              },
+              {
+                "datums": [{ "id": "D1", .. }],
+                "datum_axis": b,
+                "zone_kind": "axial",
+                "page": 4,
+                ..
+              },
+            ],
+            ..
+          },
+        ],
+        ..
+      } &&
+      a == b &&
+      a is { "direction": { "x": 0, "y": 0, "z": 1, .. }, .. } else {
+      fail("The two barrel references must resolve to one datum axis")
+    }
+    let title = if revision == "A" { "Circular runout" } else { "Total runout" }
+    for ext in ["svg", "dxf"] {
+      assert_true(
+        @fs.read_text(root + "/runout-" + revision + "/sheet-3." + ext).contains(
+          title,
+        ),
+      )
+    }
+  }
+}

@@ -22,7 +22,8 @@ fn is_drawing(source : Json) -> Bool {
     | "vectie.moonmold.drawing-plan.v4"
     | "vectie.moonmold.drawing-plan.v5"
     | "vectie.moonmold.drawing-plan.v6"
-    | "vectie.moonmold.drawing-plan.v7",
+    | "vectie.moonmold.drawing-plan.v7"
+    | "vectie.moonmold.drawing-plan.v8",
     ..
   }
 }
@@ -332,6 +333,12 @@ fn DrawingDesk::file(
   if path == "/proof.svg?v=\{version}" {
     return book.view().svg(book.page).map(value => ("image/svg+xml", value))
   }
+  if path == "/position.svg?v=\{version}" {
+    return book
+      .view()
+      .position_preview(book.part)
+      .map(svg => ("image/svg+xml", svg))
+  }
   if path == "/angle.svg?v=\{version}" {
     let svg = book.view().angle_preview(book.part) catch { _ => return None }
     return Some(("image/svg+xml", svg))
@@ -479,7 +486,9 @@ fn DrawingDesk::settings(
   next.remove("visibility")
   next.remove("section_method")
   if next.contains("controls") {
-    next["schema"] = "vectie.moonmold.drawing-plan.v7"
+    if next.get("schema") != Some(Json("vectie.moonmold.drawing-plan.v8")) {
+      next["schema"] = "vectie.moonmold.drawing-plan.v7"
+    }
     next["visibility"] = Json(policy)
     next["section_method"] = Json(section)
     next["section_normal"] = normal

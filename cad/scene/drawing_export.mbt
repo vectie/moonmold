@@ -104,7 +104,8 @@ pub fn drawing_review(raw : Json) -> DrawingReview raise {
       | "vectie.moonmold.drawing-plan.v4"
       | "vectie.moonmold.drawing-plan.v5"
       | "vectie.moonmold.drawing-plan.v6"
-      | "vectie.moonmold.drawing-plan.v7",
+      | "vectie.moonmold.drawing-plan.v7"
+      | "vectie.moonmold.drawing-plan.v8",
       "section_normal": vector,
       "scene": scene,
       ..
@@ -115,13 +116,15 @@ pub fn drawing_review(raw : Json) -> DrawingReview raise {
     let normal = section_normal(direction)
     let values = fields.copy()
     values.remove("section_normal")
-    let geometric = raw is { "schema": "vectie.moonmold.drawing-plan.v7", .. }
+    let axes = raw is { "schema": "vectie.moonmold.drawing-plan.v8", .. }
+    let geometric = axes ||
+      raw is { "schema": "vectie.moonmold.drawing-plan.v7", .. }
     let controls = if geometric {
       guard values.get("controls") is Some(entries) else {
         fail("Missing surface controls")
       }
       values.remove("controls")
-      read_controls(entries)
+      read_controls(entries, axes)
     } else {
       []
     }
@@ -291,7 +294,9 @@ fn DrawingPlan::review(
       unresolved.push(c.object)
     }
   }
-  let geometric = source is { "schema": "vectie.moonmold.drawing-plan.v7", .. }
+  let axes = source is { "schema": "vectie.moonmold.drawing-plan.v8", .. }
+  let geometric = axes ||
+    source is { "schema": "vectie.moonmold.drawing-plan.v7", .. }
   let review : DrawingReview = {
     controls,
     control_issues,
@@ -392,7 +397,9 @@ fn DrawingPlan::review(
     ({ "page": i + 1, "svg": id + ".svg", "dxf": id + ".dxf" } : Json)
   })
   let report : Json = {
-    "schema": if geometric {
+    "schema": if axes {
+      "vectie.moonmold.drawings.v7"
+    } else if geometric {
       "vectie.moonmold.drawings.v6"
     } else if section_method != "mesh" {
       "vectie.moonmold.drawings.v5"
