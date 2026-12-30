@@ -324,6 +324,7 @@ fn SectionField::isolated(
   y : Double,
   width : Double,
   rim : Bool,
+  flat_only~ : Bool = false,
 ) -> SheetTouch? raise {
   guard s.u.degree >= 2 && s.v.degree >= 2 else { return None }
   let sign = if s.net[0][0].point.z +
@@ -340,14 +341,16 @@ fn SectionField::isolated(
   let a = if sign > 0 { u_bound.low } else { -u_bound.high }
   let b = if sign > 0 { v_bound.low } else { -v_bound.high }
   let c = u_bound.mixed_low.abs().max(u_bound.mixed_high.abs())
-  let point = if a > 0 && b > 0 && a * b - c * c > 1.0e-12 * (a + b) * (a + b) {
+  let point = if flat_only {
+    homogeneous_extremum(s, sign)
+  } else if a > 0 && b > 0 && a * b - c * c > 1.0e-12 * (a + b) * (a + b) {
     stationary_uv(s)
   } else if b > 0 {
     flat_extremum(s, sign)
   } else if a > 0 {
     flat_extremum(s.transpose(), sign).map(p => v(p.y, p.x, 0))
   } else {
-    None
+    homogeneous_extremum(s, sign)
   }
   guard point is Some(uv) else { return None }
   let r = x + width * uv.x

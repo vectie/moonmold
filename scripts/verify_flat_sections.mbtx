@@ -1,0 +1,178 @@
+----
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/math",
+}
+----
+
+///|
+// In normalized coordinates the signed height above 3 mm is
+// gain * ((u-3/8)^2 + (v-9/16)^2)^n. Convert powers by polarizing
+// each factor over the Bernstein knots, independently of the kernel.
+fn panel(n : Int32, gain : Double) -> Json {
+  let d = n * 2
+  fn choose(i : Int32, k : Int32) {
+    let mut r = 1.0
+    for j in 0..<k {
+      r *= (i - j).to_double() / (j + 1).to_double()
+    }
+    r
+  }
+  fn offset(i : Int32, k : Int32, a : Double) {
+    let mut r = 0.0
+    for j in 0..<=k {
+      r += choose(i, j) *
+        choose(d - i, k - j) *
+        @math.pow(-a, (k - j).to_double()) *
+        @math.pow(1 - a, j.to_double())
+    }
+    r / choose(d, k)
+  }
+  let net = Array::makei(d + 1, i => {
+    Array::makei(d + 1, j => {
+      let mut z = 0.0
+      for k in 0..<=n {
+        z += choose(n, k) *
+          offset(i, 2 * k, 0.375) *
+          offset(j, d - 2 * k, 0.5625)
+      }
+      let p : Json = {
+        "point": {
+          "x": 10.0 * i.to_double() / d.to_double(),
+          "y": 8.0 * j.to_double() / d.to_double(),
+          "z": 3.0 + gain * z,
+        },
+        "weight": 1,
+      }
+      p
+    })
+  })
+  let basis : Json = {
+    "degree": d,
+    "knots": Json(Array::make(d + 1, 0) + Array::make(d + 1, 1)),
+  }
+  { "u": basis, "v": basis, "net": net }
+}
+
+///|
+async fn main {
+  guard @env.args() is [_, bin, root] && !@fs.exists(root) else {
+    fail("Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY")
+  }
+  @fs.mkdir(root)
+  let plan = @json.parse(
+    @fs.read_text("fixtures/kernel/contact-quartic.drawings.json"),
+  )
+  guard plan is Object(doc) &&
+    plan is { "scene": { "objects": [Object(part)], .. }, .. } else {
+    fail("Missing panel")
+  }
+  async fn run(action : String, input : String, output : String) {
+    assert_eq(
+      @process.run(bin + "/moonmold-native-cad", [action, input, output]).exit_code,
+      0,
+    )
+  }
+  for n in [2, 3] {
+    for gain in [1.0, -1] {
+      let name = (if gain > 0 { "bowl" } else { "cap" }) + (2 * n).to_string()
+      let net = panel(n, gain)
+      doc["number"] = Json("MM-" + name)
+      part["shape"] = ["Feature", "roof", ["SplinePad", net]]
+      let pair : Json = {
+        "schema": "moonmold.sheet-pair.v2",
+        "first": ["Net", net],
+        "second": ["Net", panel(n, 0)],
+        "keep_first": [],
+        "keep_second": [],
+      }
+      let path = root + "/" + name
+      @fs.write_text(path + ".sheet-pair.json", pair.stringify())
+      run("sheet-divide", path + ".sheet-pair.json", path + ".json")
+      guard @json.parse(@fs.read_text(path + ".json"))
+        is {
+          "division": {
+            "touches": [
+              {
+                "point": {
+                  "x": Number(x, ..),
+                  "y": Number(y, ..),
+                  "z": Number(z, ..),
+                  ..
+                },
+                ..
+              },
+            ],
+            "seams": [],
+            "first": [_],
+            "second": [_],
+            ..
+          },
+          ..
+        } &&
+        (x - 3.75).abs() + (y - 4.5).abs() + (z - 3).abs() < 1.0e-7 else {
+        fail("Missing point on " + name)
+      }
+      let h = @math.pow(0.0625, n.to_double())
+      for (rev, dz) in [("A", 0.0), ("B", gain * h), ("C", -gain * h)] {
+        let base = path + "-" + rev
+        doc["revision"] = Json(rev)
+        doc["section_offset_mm"] = Json(3.0 + dz)
+        @fs.write_text(base + ".drawings.json", plan.stringify())
+        run("drawings", base + ".drawings.json", base)
+        let report = @json.parse(@fs.read_text(base + "/drawings.json"))
+        guard report
+          is {
+            "parts": [{ "section": section, .. }],
+            "sections": { "sampled_parts": 0, .. },
+            "visibility": { "sampled_views": 0, .. },
+            "construction_release": false,
+            ..
+          } &&
+          section
+          is {
+            "method": "boundary",
+            "loops": Array(loops),
+            "area_mm2": Number(area, ..),
+            ..
+          } else {
+          fail("Missing exact section for " + base)
+        }
+        let hole = rev == "B"
+        let disk = if hole { 5.0 * @math.PI } else { 0.0 }
+        let expected = if gain > 0 { 80.0 - disk } else { disk }
+        assert_true((area - expected).abs() < 1.0e-5)
+        assert_eq(
+          loops.length(),
+          (if gain > 0 { 1 } else { 0 }) + (if hole { 1 } else { 0 }),
+        )
+        if rev == "A" {
+          guard section
+            is {
+              "contacts": [
+                {
+                  "point": {
+                    "x": Number(u, ..),
+                    "y": Number(w, ..),
+                    "z": Number(t, ..),
+                    ..
+                  },
+                  ..
+                },
+              ],
+              ..
+            } &&
+            (u - 3.75).abs() + (w - 4.5).abs() + (t - 3).abs() < 1.0e-7 else {
+            fail("Missing isolated contact in " + base)
+          }
+        } else {
+          assert_false(section is { "contacts": _, .. })
+        }
+        println(name + " " + rev + " " + area.to_string() + " mm2")
+      }
+    }
+  }
+}

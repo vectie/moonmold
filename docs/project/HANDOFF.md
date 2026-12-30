@@ -2,6 +2,20 @@
 
 ## Native runtime
 
+- Run the [flat and grazing checks](V37.md#flat-points-and-grazing-sections)
+  when changing plane cuts. One isolated point can lie on a
+  one-sided face. It has no stroke or area. A narrow strip between
+  two curves still needs both wall crossings. Keep the event order
+  from the plane pair to avoid reordering unrelated sheets.
+- Keep the power-basis input in `verify_branch_factors.mbtx --high-orders`.
+  Evaluating the Bernstein product in the kernel and in a test fixture
+  can hide the same rounding error. On the ninth-order wall, the
+  independently built simple root missed the roof endpoint by
+  4.5 × 10⁻⁷ mm. Check the entire factored row before using the root
+  sum. Do not enlarge the stitching tolerance. Test near misses both
+  on explicit graphs and on the multiplied height net. The latter
+  loses information as the stationary roots approach each other.
+
 - Check [one shared crest](V37.md#one-stroke-along-a-shared-crest)
   after editing fold clipping or ray classification. A visible
   physical rim already owns its coincident interval. A seam on

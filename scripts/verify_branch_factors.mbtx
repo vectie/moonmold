@@ -586,7 +586,72 @@ fn check_sectors(
 }
 
 ///|
+// Form the product in powers, independently of the kernel's Bernstein
+// multiplication. Rounding near the triple root tests whether the
+// planar wall and roof still issue the same two closed loops.
+async fn high_orders(bin : String, dir : String) -> Unit {
+  guard !@fs.exists(dir) else { fail("Choose a new output directory") }
+  @fs.mkdir(dir)
+  let plan = @json.parse(
+    @fs.read_text("fixtures/kernel/contact-quartic.drawings.json"),
+  )
+  guard plan is Object(doc) &&
+    plan is { "scene": { "objects": [Object(part)], .. }, .. } else {
+    fail("Missing panel")
+  }
+  for n in [7, 8, 9, 10] {
+    let paths = tracks(0, true, Pinch(n))
+    let number = "order" + n.to_string()
+    doc["number"] = Json("MM-" + number)
+    for (rev, sign) in [("A", 1.0), ("B", -1.0)] {
+      let gain = sign * (if n == 10 { 18.0 } else { 5.0 })
+      let (net, volume) = roof(paths, gain, 1)
+      doc["revision"] = Json(rev)
+      part["shape"] = ["Feature", "roof", ["SplinePad", net]]
+      let base = dir + "/" + number + rev
+      let input = base + ".drawings.json"
+      @fs.write_text(input, plan.stringify())
+      assert_eq(
+        @process.run(bin + "/moonmold-native-cad", ["drawings", input, base]).exit_code,
+        0,
+      )
+      guard @json.parse(@fs.read_text(base + "/drawings.json"))
+        is {
+          "sections": { "sampled_parts": 0, .. },
+          "visibility": { "sampled_views": 0, .. },
+          "construction_release": false,
+          "bom": [{ "unit_mm3": Number(actual, ..), .. }],
+          "parts": [
+            {
+              "section": {
+                "method": "boundary",
+                "area_mm2": Number(area, ..),
+                "loops": [_, _],
+                ..
+              },
+              ..
+            },
+          ],
+          ..
+        } else {
+        fail("Missing boundary in " + base)
+      }
+      let a = (n + 1).to_double()
+      let thin = 160.0 * @math.pow(0.5, a) / a
+      assert_true((actual - volume).abs() < 1.0e-5)
+      assert_true(
+        (area - (if gain > 0 { 80 - thin } else { thin })).abs() < 1.0e-5,
+      )
+      println(number + rev + " " + area.to_string() + " mm2")
+    }
+  }
+}
+
+///|
 async fn main {
+  if @env.args() is [_, bin, dir, "--high-orders"] {
+    return high_orders(bin, dir)
+  }
   let (args, source) = match @env.args() {
     [.. rest, "--rewritten", path] => (rest.to_owned(), Some(path))
     args => (args, None)

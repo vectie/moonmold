@@ -231,6 +231,20 @@ pub fn Curve::sheet_pcurve(c : Curve, s : @nurbs.Surface) -> @nurbs.Curve? {
     if c.matches_pcurve(s, line) {
       return Some(line)
     }
+    // On a short high-degree interval the error of inverting a
+    // clipped span can exceed the gap near a flat junction. Recover
+    // the parent chart first, then verify the restricted image.
+    if c is Rational(full, u, w) &&
+      (u != 0 || w != 1) &&
+      full.basis.degree > 8 * (s.u.degree + s.v.degree) &&
+      full.poles.length() == full.basis.degree + 1 &&
+      (Some(invert_trim(s, full)) catch { _ => None }) is Some(parent) &&
+      parent.spans(u, w) is [(_, _, row)] {
+      let segment = @nurbs.curve(@nurbs.bezier(row.length() - 1), row)
+      if c.matches_pcurve(s, segment) {
+        return Some(segment)
+      }
+    }
     guard recovery_spans(c) is [path] else { return None }
     let uv = invert_trim(s, path)
     if c.matches_pcurve(s, uv) {

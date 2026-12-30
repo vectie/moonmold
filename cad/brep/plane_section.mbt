@@ -80,11 +80,19 @@ pub fn SectionLoop::crossings(
   axis : Vec,
   offset : Double,
 ) -> Array[Vec] {
+  wire_crossings(loop_.edges.map(e => e.curve), axis, offset)
+}
+
+///|
+fn wire_crossings(
+  wire : Array[Curve],
+  axis : Vec,
+  offset : Double,
+) -> Array[Vec] {
   let hits = []
-  for j, edge in loop_.edges {
-    let c = edge.curve
+  for j, c in wire {
     let stops = c.extrema(axis)
-    let next = loop_.edges[(j + 1) % loop_.edges.length()].curve.at(0)
+    let next = wire[(j + 1) % wire.length()].at(0)
     let mut p = c.at(0)
     for i in 1..<stops.length() {
       let q = if i + 1 == stops.length() { next } else { c.at(stops[i]) }
@@ -187,6 +195,36 @@ fn transverse_iso(s : @nurbs.Surface, o : Vec, n : Vec) -> Curve? {
 }
 
 ///|
+// A simple root near an (n-1)-fold root can drift beyond stitching
+// tolerance even when its height residual is tiny. Use the sum of
+// roots only if the full Bernstein product confirms both stations.
+fn companion_root(
+  row : Array[Double],
+  x : Double,
+  y : Double,
+  noise : Double,
+) -> (Int32, Double)? {
+  let n = row.length() - 1
+  let coeff = power(row).0
+  let gain = coeff[n]
+  guard gain.abs() > noise else { return None }
+  for i, a in [y, x] {
+    let b = -coeff[n - 1] / gain - (n - 1).to_double() * a
+    if !(b > 0 && b < 1 && (if i == 0 { b < a } else { b > a })) {
+      continue
+    }
+    let mut product = [-b * gain, (1 - b) * gain]
+    for _ in 1..<n {
+      product = bernstein_product(product, [-a, 1 - a])
+    }
+    if product.mapi((j, z) => (z - row[j]).abs()).all(d => d < noise) {
+      return Some((i, b))
+    }
+  }
+  None
+}
+
+///|
 // A crossing face can contain an entire shared edge as well as
 // interior curves. The edge has already been settled by both uses.
 fn Pair::plane_profiles(
@@ -223,6 +261,38 @@ fn Pair::plane_profiles(
       }
     })
   }
+  // On a planar wall a high-order cut can pass inside the border
+  // tolerance for a long interval. Cast across the section line.
+  // The two events still delimit a real gap or a strip of material.
+  if face.surface is Plane(_, wall) &&
+    rim.is_empty() &&
+    pair.events.length() > 2 &&
+    face.loops.any(w => {
+      w.any(e => e is Rational(grid, _, _) && grid.basis.degree >= 3)
+    }) &&
+    n.cross(wall).length() > 1.0e-11 {
+    // Match Pair::straight so unchanged cuts keep their loop order.
+    let along = wall.cross(n).unit()
+    let pts = pair.events.copy()
+    pts.sort_by((p, q) => p.dot(along).compare(q.dot(along)))
+    let out = []
+    for i in 1..<pts.length() {
+      let c = Curve::Line(pts[i - 1], pts[i])
+      let p = c.at(0.5)
+      let mut inside = false
+      for wire in face.loops {
+        for q in wire_crossings(wire, along, p.dot(along)) {
+          if q.sub(p).dot(n) > 0 {
+            inside = !inside
+          }
+        }
+      }
+      if inside {
+        out.push(c)
+      }
+    }
+    return orient(out)
+  }
   guard face.surface is Spline(net) else { return orient(pair.sections()) }
   if pair.b.patch.surface is Plane(o, _) &&
     (net.net.length() == 2 || net.net[0].length() == 2) {
@@ -247,7 +317,7 @@ fn Pair::plane_profiles(
 }
 
 ///|
-/// A point on a crossing face with a definite local height extremum.
+/// A point on a section plane with a definite local height extremum.
 /// The normal points into the half-space occupied by the local face.
 #derive(ToJson)
 pub struct SectionContact {
@@ -327,9 +397,18 @@ pub fn Body::section_with_contacts(
       let hits = []
       for (u, w, ps) in net.spans(a, b) {
         let row = ps.map(p => p.point.sub(o).dot(n) * p.weight)
-        for t in span_stations(ps, row, u > 0) {
-          hits.push(e.curve.at(u + t * (w - u)))
+        let ts = span_stations(ps, row, u > 0)
+        let points = ts.map(t => e.curve.at(u + t * (w - u)))
+        if ts is [x, y] && x > 0 && y < 1 {
+          let noise = ps.fold(init=0.0, (m, p) => m.max(p.weight)) * 1.0e-13
+          if companion_root(row, x, y, noise) is Some((i, t)) {
+            let p = e.curve.at(u + t * (w - u))
+            if !near(points[i], p) {
+              points[i] = p
+            }
+          }
         }
+        hits.append(points)
       }
       hits
     } else {
@@ -344,7 +423,26 @@ pub fn Body::section_with_contacts(
     pts
   })
   for i, f in body.faces {
-    guard sides[i] is Crossing else { continue }
+    guard sides[i] is Crossing else {
+      // A one-sided flat contact has zero area. Preserve its point
+      // when the complete higher-order support proves the contact.
+      if f.surface is Spline(net) &&
+        net.u.degree >= 4 &&
+        net.v.degree >= 4 &&
+        complete_tensor(net, body.patch(f)) {
+        let field = SectionField::new(net, plane, common=true)
+        if field.numerator() is Some(gap) &&
+          field.isolated(gap, 0, 0, 1, false, flat_only=true) is Some(touch) {
+          contacts.push({
+            face: i,
+            sources: f.sources,
+            point: touch.point,
+            normal: touch.normal,
+          })
+        }
+      }
+      continue
+    }
     let rim = []
     let face = body.patch(f)
     let pts = []

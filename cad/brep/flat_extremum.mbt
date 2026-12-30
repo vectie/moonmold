@@ -84,3 +84,62 @@ fn flat_extremum(s : @nurbs.Surface, sign : Double) -> Vec? raise {
   }
   None
 }
+
+///|
+// When every second derivative vanishes, try a translated even
+// homogeneous form H(u-x,v-y). Degree n-1 gives two linear equations
+// for the centre. Check all lower and higher coefficients, including
+// mixed terms. On the unit square in the infinity norm it suffices
+// to check H(1,t) and H(t,1) for -1 <= t <= 1 by central symmetry.
+fn homogeneous_extremum(s : @nurbs.Surface, sign : Double) -> Vec? raise {
+  guard s.u.degree >= 4 && s.v.degree >= 4 && gap_polynomial(s) is Some(g) else {
+    return None
+  }
+  for n = 4; n <= s.u.degree.min(s.v.degree); n = n + 2 {
+    let edge = Array::makei(n + 1, j => g.cols[j].0[n - j])
+    let a = n.to_double() * edge[0]
+    let b = edge[1]
+    let c = edge[n - 1]
+    let d = n.to_double() * edge[n]
+    let det = a * d - b * c
+    if a * sign <= g.tolerance ||
+      d * sign <= g.tolerance ||
+      det.abs() <= g.tolerance * (a.abs() + d.abs()) {
+      continue
+    }
+    let r = -g.cols[0].0[n - 1]
+    let t = -g.cols[n - 1].0[0]
+    let x = (r * d - t * b) / det
+    let y = (a * t - c * r) / det
+    if !(x >= 0 && x <= 1 && y >= 0 && y <= 1) {
+      continue
+    }
+    let shifted = shift_columns(g.cols, Poly([y]))
+    let mut residual = 0.0
+    let mut tail = 0.0
+    for j, q in shifted {
+      for i, z in q.substitute(Poly([x, 1])).0 {
+        if i + j < n {
+          residual += z.abs() *
+            @math.pow(x.max(1 - x), i.to_double()) *
+            @math.pow(y.max(1 - y), j.to_double())
+        } else if i + j == n {
+          edge[j] = z
+        } else {
+          tail += z.abs()
+        }
+      }
+    }
+    if residual >= g.tolerance * 0.1 {
+      continue
+    }
+    fn positive(h : Array[Double]) {
+      let row = Poly(h).scale(sign).substitute(Poly([-1, 2])).controls()
+      positive_controls(row.map(q => q - tail - g.tolerance), 12)
+    }
+    if positive(edge) && positive(edge.rev()) {
+      return Some(v(x, y, 0))
+    }
+  }
+  None
+}

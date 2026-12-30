@@ -20,7 +20,6 @@ fn contact_power(
   let n = if projected { (s.u.degree + 1) / 3 - 1 - m } else { s.u.degree - m }
   let degree = if projected { 3 * (m + 2) - 1 } else { m + 1 }
   guard (if at_end { n >= 2 } else { m >= 2 && n >= 3 }) &&
-    n <= 8 &&
     s.v.degree == degree &&
     s.net.length() == s.u.degree + 1 &&
     s.net[0].length() == s.v.degree + 1 else {
@@ -48,7 +47,14 @@ fn contact_power(
     raw.map(row => power(row).0[m + 1])
   }
   let scatter = leading.fold(init=0.0, (x, y) => x.max((y - leading[0]).abs()))
-  let tol = (scatter / s.net[0][0].weight).max(1.0e-14).min(1.0e-12)
+  // A product of d linear factors accumulates rounding at each
+  // multiplication even when the leading coefficients happen to agree.
+  let rounding = s.u.degree.to_double() *
+    2.220446049250313e-16 *
+    leading[0].abs()
+  let tol = (scatter.max(rounding) / s.net[0][0].weight)
+    .max(1.0e-14)
+    .min(1.0e-12)
   // At a strip junction the knot fixes the contact location.
   // Only the opposite end of the gap has a nonzero ordinate.
   let params = if at_end {

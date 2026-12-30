@@ -39,7 +39,17 @@ fn Body::cut_side(
       let (a, c) = bounds[u.edge]
       low = low.min(a)
       high = high.max(c)
-      if low < -tol && high > tol {
+      // A high-order contact can bound a wide strip whose vertical
+      // relief is smaller than the alignment tolerance. A single rim
+      // with resolved samples on both sides certifies a crossing.
+      if (low < -tol && high > tol) ||
+        (
+          a < -1.0e-12 &&
+          c > 1.0e-12 &&
+          (a < -tol || c > tol) &&
+          b.edges[u.edge].curve is Rational(net, _, _) &&
+          net.basis.degree >= 3
+        ) {
         return Crossing
       }
     }

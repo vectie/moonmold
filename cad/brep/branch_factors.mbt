@@ -21,6 +21,17 @@ fn branch_slice(s : @nurbs.Surface, u : Double) -> Array[(Double, Int32)] {
       roots.push((a + (b - a) * t, order))
     }
   }
+  // A simple zero beside a repeated zero can have a very small
+  // slope. On a single polynomial span reserve one degree for it
+  // when the other root already accounts for all remaining degrees.
+  // This only proposes factors. Verify their full product below.
+  if path.poles.length() == s.v.degree + 1 &&
+    roots is [(x, m), (y, n)] &&
+    m + n > s.v.degree &&
+    m != n &&
+    m.max(n) == s.v.degree - 1 {
+    return if m > n { [(x, m), (y, 1)] } else { [(x, 1), (y, n)] }
+  }
   roots
 }
 

@@ -92,7 +92,7 @@ test "sixth degree contact leaves two separately selectable wedges" {
 
 ///|
 test "nearby stationary values are not merged into high order contacts" {
-  for n in 3..<=6 {
+  for n in 3..<=10 {
     let fs = contact_tracks(n, 0.5)
     let a = RootGraph::{ a: [1, 1], b: fs[0], order: 3, positive: true, }
     for shift in [4.0e-13, -4.0e-13] {
@@ -279,10 +279,16 @@ test "rounding the poles to twelve places preserves the contact and both trims" 
 
 ///|
 test "the end gap fit cannot turn a small resolved miss into a pure contact" {
-  for n in [3, 4] {
+  for n in [3, 4, 7, 8, 9, 10] {
     let fs = contact_tracks(n, 0.5)
     let a = RootGraph::{ a: [1, 1], b: fs[0], order: 3, positive: true, }
-    for dz in [4.0e-13, -4.0e-13] {
+    // With only the multiplied height net, moving both fitted roots
+    // can cancel the first-order shift in their sum. The remaining
+    // coefficient signal scales with (1/2)^n. Hold that signal fixed
+    // above quartic order. The explicit graph test keeps the same
+    // absolute 4e-13 separation through order ten.
+    let shift = 4.0e-13 * @math.pow(2, (n - 4).max(0).to_double())
+    for dz in [shift, -shift] {
       let b = fs[3].map(x => x + dz)
       let ends = RootGraph::{
         a: [1, 1],
