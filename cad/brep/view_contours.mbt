@@ -187,10 +187,11 @@ fn Domain::clip_fold(
   sample : (Double) -> Vec,
   fit : (Curve, (Double) -> Vec) -> Unit,
   on_rim : (Curve) -> Bool,
+  covered : (Int32, Int32) -> Bool,
 ) -> Unit raise {
   let path = CurveCuts::new(c)
-  for wire in d.patch.loops {
-    for edge in wire {
+  for i, wire in d.patch.loops {
+    for j, edge in wire {
       // A fold traced inside a knot cell cannot cross the outer
       // parameter rectangle. On a one-to-one support its encounter
       // with a natural rim can only touch or follow it. Retain the
@@ -203,7 +204,11 @@ fn Domain::clip_fold(
         }
         continue
       }
+      let before = path.shared.length()
       curve_events(path, CurveCuts::new(edge), _ => ())
+      if path.shared.length() > before && !covered(i, j) {
+        ignore(path.shared.pop())
+      }
     }
   }
   fn emit(a : Double, b : Double) {
@@ -226,8 +231,12 @@ fn Domain::clip_fold(
     if hi <= lo || (hi < 1 && near(c.at(lo), c.at(hi))) {
       continue
     }
-    let p = sample((lo + hi) / 2)
-    if d.contains(p) || d.border(p) {
+    // Each common interval has two cuts. Its boundary edge already
+    // carries the face adjacency and is tested against every occluder.
+    let mid = (lo + hi) / 2
+    let p = sample(mid)
+    if !path.shared.any(range => range.0 <= mid && mid <= range.1) &&
+      (d.contains(p) || d.border(p)) {
       if start is None {
         start = Some(lo)
       }
@@ -266,6 +275,7 @@ fn Domain::contours(
   out : Array[Curve],
   fit : (Curve, (Double) -> Vec) -> Unit,
   separated~ : ((Curve, FoldFamily) -> Unit)? = None,
+  covered~ : (Int32, Int32) -> Bool = (_, _) => true,
 ) -> Bool raise {
   match d.patch.surface {
     Plane(_, n) => return n.dot(eye).abs() > 1.0e-12
@@ -356,7 +366,7 @@ fn Domain::contours(
           if tensor_contours(s, eye, iso) {
             if !whole {
               for c in iso {
-                d.clip_fold(c, t => c.at(t), fit, on_rim)
+                d.clip_fold(c, t => c.at(t), fit, on_rim, covered)
               }
             }
           } else if uniform_view(s, eye, 6) == 2 {
@@ -367,7 +377,7 @@ fn Domain::contours(
                 if whole {
                   fit(c, sample)
                 } else {
-                  d.clip_fold(c, sample, fit, on_rim)
+                  d.clip_fold(c, sample, fit, on_rim, covered)
                 }
               },
               separated=if whole { separated } else { None },

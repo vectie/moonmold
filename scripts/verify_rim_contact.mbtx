@@ -1,0 +1,222 @@
+----
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/async/process",
+  "moonbitlang/x/fs",
+}
+----
+
+///|
+fn notch(h : Double) -> Json {
+  let line : Json = { "degree": 1, "knots": [0, 0, 1, 1] }
+  let basis : Json = { "degree": 2, "knots": [0, 0, 0, 1, 1, 1] }
+  fn pole(x : Double, y : Double, z : Double) -> Json {
+    { "point": { "x": x, "y": y, "z": z }, "weight": 1 }
+  }
+  let net = [0.0, 5, 10].map(x => {
+    [0.0, 4, 8].map(y => {
+      pole(
+        x,
+        y,
+        2.0 +
+        (if x == 5 { 0.5 } else { 0.0 }) +
+        (if y == 4 { 2.0 } else { 0.0 }),
+      )
+    })
+  })
+  let corners = [
+    pole(0, 0, 0),
+    pole(1, 0, 0),
+    pole(1, 1, 0),
+    pole(0.7, 1, 0),
+    pole(0.7, h, 0),
+    pole(0.3, h, 0),
+    pole(0.3, 1, 0),
+    pole(0, 1, 0),
+  ]
+  let edges = corners.mapi((i, p) => {
+    let edge : Json = {
+      "basis": line,
+      "poles": [p, corners[(i + 1) % corners.length()]],
+    }
+    edge
+  })
+  let recipe : Json = [
+    "Bound",
+    ["Net", { "u": basis, "v": basis, "net": net }],
+    [{ "name": "notch", "outer": true, "edges": edges }],
+  ]
+  let part : Json = {
+    "id": "notched",
+    "material": "alloy",
+    "presentation_only": false,
+    "rgb": 5406866,
+    "shape": ["Freeform", ["SheetSkin", recipe, -0.1, 0.001]],
+  }
+  let screen : Json = {
+    "id": "screen",
+    "material": "steel",
+    "presentation_only": false,
+    "rgb": 8947848,
+    "shape": ["Move", { "x": 4, "y": -2, "z": 0 }, ["Box", 1, 1, 5]],
+  }
+  {
+    "schema": "vectie.moonmold.native-scene.v3",
+    "units": "mm",
+    "coordinate_frame": "z-up-right-handed",
+    "objects": [part, screen],
+    "views": [
+      {
+        "name": "render",
+        "width": 640,
+        "height": 480,
+        "eye": { "x": 1.2, "y": -1.5, "z": 0.9 },
+        "up": { "x": 0, "y": 0, "z": 1 },
+        "hide": [],
+      },
+    ],
+  }
+}
+
+///|
+fn plan(scene : Json) -> Json {
+  {
+    "schema": "vectie.moonmold.drawing-plan.v6",
+    "number": "MM-NOTCH",
+    "revision": "A",
+    "section_normal": { "x": 1, "y": 0, "z": 0 },
+    "section_offset_mm": 4.5,
+    "visibility": "boundary",
+    "section_method": "boundary",
+    "scene": scene,
+    "details": [],
+    "tolerances": [],
+  }
+}
+
+///|
+async fn main {
+  guard @env.args() is [_, bin, root] && !@fs.path_exists(root) else {
+    fail("Expected CLI NEW_DIRECTORY")
+  }
+  @fs.create_dir(root)
+  async fn run(args : Array[String]) {
+    assert_eq(@process.run(bin, args).exit_code, 0)
+  }
+  for (name, h) in [("touch", 0.5), ("recess", 0.49), ("clear", 0.51)] {
+    let base = root + "/" + name
+    @fs.write_string_to_file(base + ".scene.json", notch(h).stringify(indent=2))
+    run(["exchange", base + ".scene.json", base + "-step"])
+    run(["import-step", base + "-step/model.step", base + "-read"])
+    let areas = []
+    for
+      (id, path) in [
+        (base, base + ".scene.json"),
+        (base + "-read", base + "-read/model.scene.json"),
+      ] {
+      @fs.write_string_to_file(
+        id + ".drawings.json",
+        plan(@json.parse(@fs.read_file_to_string(path))).stringify(indent=2),
+      )
+      run(["drawings", id + ".drawings.json", id + "-paper"])
+      areas.push(check_sheet(id + "-paper/drawings.json", h))
+    }
+    assert_true((areas[0] - areas[1]).abs() < 1.0e-8)
+    println(name)
+  }
+}
+
+///|
+// The parabolic crest is y=4, z=3+u(1-u). Select it in model
+// coordinates so reversing STEP edges or changing IDs is harmless.
+fn crest(p : Json) -> Double? {
+  guard p is { "x": Number(x, ..), "y": Number(y, ..), "z": Number(z, ..), .. } &&
+    (y - 4).abs() < 1.0e-7 &&
+    (z - 3 - x * (10 - x) / 100).abs() < 1.0e-7 else {
+    return None
+  }
+  Some(x)
+}
+
+///|
+fn check_sheet(file : String, h : Double) -> Double raise {
+  guard @json.parse(@fs.read_file_to_string(file))
+    is {
+      "construction_release": false,
+      "sections": { "sampled_parts": 0, .. },
+      "visibility": { "sampled_views": 0, "views": Array(views), .. },
+      "parts": [
+        {
+          "object": id,
+          "section": { "area_mm2": Number(area, ..), "loops": [_], .. },
+          ..
+        },
+        { "section": { "area_mm2": Number(box, ..), .. }, .. },
+      ],
+      ..
+    } &&
+    (box - 5).abs() < 1.0e-8 &&
+    area > 0.4 &&
+    area < 0.43 else {
+    fail("Unexpected sections in " + file)
+  }
+  let mut checked = 0
+  for view in views {
+    guard view
+      is {
+        "view": String(key),
+        "objects": Array(ids),
+        "intervals": Array(rows),
+        ..
+      } &&
+      (key == "assembly-front" || key == "front") &&
+      ids.contains(id) else {
+      continue
+    }
+    let assembly = key == "assembly-front"
+    let expected = if h < 0.5 {
+      [(0.0, 3.0, false, false), (7.0, 10.0, false, false)]
+    } else if h > 0.5 {
+      if assembly {
+        [(0.0, 4.0, false, false), (4, 5, true, false), (5, 10, false, false)]
+      } else {
+        [(0.0, 10.0, false, false)]
+      }
+    } else if assembly {
+      [
+        (0.0, 3.0, false, false),
+        (3, 4, false, true),
+        (4, 5, true, true),
+        (5, 7, false, true),
+        (7, 10, false, false),
+      ]
+    } else {
+      [(0.0, 3.0, false, false), (3, 7, false, true), (7, 10, false, false)]
+    }
+    for row in rows {
+      guard row
+        is { "object": part, "from_mm": p, "to_mm": q, "hidden": hidden, .. } &&
+        part == id &&
+        crest(p) is Some(x) &&
+        crest(q) is Some(y) else {
+        continue
+      }
+      let edge = row is { "edge": _, .. }
+      guard expected.search_by(e => {
+          (e.0 - x.min(y)).abs() < 1.0e-7 &&
+          (e.1 - x.max(y)).abs() < 1.0e-7 &&
+          Json(e.2) == hidden &&
+          e.3 == edge
+        })
+        is Some(i) else {
+        fail("Duplicate or misplaced crest on " + key + " in " + file)
+      }
+      ignore(expected.remove(i))
+    }
+    guard expected.is_empty() else { fail("Missing crest in " + file) }
+    checked += 1
+  }
+  assert_eq(checked, 2)
+  area
+}

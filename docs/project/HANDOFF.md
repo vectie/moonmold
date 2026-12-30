@@ -2,6 +2,16 @@
 
 ## Native runtime
 
+- Check [one shared crest](V37.md#one-stroke-along-a-shared-crest)
+  after editing fold clipping or ray classification. A visible
+  physical rim already owns its coincident interval. A seam on
+  the same support has no stroke. Preserve the contour on one
+  incident face and use the same source root for both ray tests.
+  Otherwise one face can hide the other at their shared tangent.
+  Run `scripts/verify_rim_contact.mbtx` with the CAD executable
+  and a fresh directory. Compare the front views of both the
+  assembly and the part before and after STEP.
+
 - On a returning spline a closest point selects at most one of
   several valid addresses. Split at actual extrema before matching.
   On a steep shared outline the reverse problem occurs. A control

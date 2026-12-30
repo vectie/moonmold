@@ -128,7 +128,15 @@ fn ViewSupport::blocks(
     guard ray.rim_hits(root.net) is Some(contacts) else {
       let own = s.owner == path.body &&
         (
-          path.face == Some(s.face) ||
+        // Adjacent trims of one support have the same tangent
+        // root. Keep looking for other hits beyond that root.
+          (
+            path.face is Some(i) &&
+            (
+              i == s.face ||
+              same_support(support, bodies[s.owner].faces[i].surface)
+            )
+          ) ||
           (
             path.edge is Some(e) &&
             bodies[s.owner].edges[e].faces.contains(s.face)
@@ -289,6 +297,12 @@ pub fn visibility(
           eye,
           contours,
           (c, sample) => add(c, None, Some(i), sample, None),
+          covered=(wire, side) => {
+            // A physical rim is drawn separately. A smooth seam is
+            // suppressed, so keep its fold on the first adjacent face.
+            let k = f.loops[wire][side].edge
+            !body.view_seam(k) || body.edges[k].faces[0] != i
+          },
           separated=Some((c, family) => {
             add(c, None, Some(i), t => c.at(t), Some(family))
           }),
