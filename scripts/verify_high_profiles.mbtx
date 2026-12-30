@@ -89,6 +89,7 @@ async fn main {
     fail("Expected profile pair")
   }
   @fs.mkdir(dir)
+  check_screen(bin, dir)
   for
     i, (n, m, s, r, g, ratio) in [
       (6, 7, 0.54, -0.31, 0.001, 1.0),
@@ -180,5 +181,113 @@ async fn main {
       "intervals": cuts.length(),
     }
     println(report.stringify())
+  }
+}
+
+///|
+// Both roofs have the same X and Z at their central fold, with
+// different parameter speeds. A 2 mm screen hides the nearer roof
+// between its two sides. The rear fold is hidden across all 10 mm.
+async fn check_screen(bin : String, dir : String) -> Unit {
+  let plan = @json.parse(@fs.read_text("fixtures/kernel/steep.drawings.json"))
+  guard plan is Object(root) &&
+    plan
+    is {
+      "scene": {
+        "objects": [_, _, { "shape": ["Move", Object(offset), _], .. }],
+        ..
+      },
+      ..
+    } else {
+    fail("Expected two roofs and a screen")
+  }
+  for (revision, start) in [("A", 3.0), ("B", 6.25)] {
+    let path = dir + "/steep-" + revision
+    root["revision"] = Json(revision)
+    offset["x"] = Json(start)
+    @fs.write_text(path + ".json", plan.stringify(indent=2))
+    for
+      (input, out) in [
+        (path + ".json", path),
+        (path + "/drawing-plan.json", path + "-again"),
+      ] {
+      assert_eq(
+        @process.run(bin + "/moonmold-native-cad", ["drawings", input, out]).exit_code,
+        0,
+      )
+    }
+    let report = @json.parse(@fs.read_text(path + "/drawings.json"))
+    guard report
+      is {
+        "pages": Array(pages),
+        "construction_release": false,
+        "sections": { "sampled_parts": 0, .. },
+        "parts": Array(parts),
+        "visibility": { "sampled_views": 0, "views": Array(views), .. },
+        ..
+      } &&
+      pages.length() == 6 &&
+      parts.length() == 3 &&
+      views.filter(v => v is { "view": "assembly-front", .. })
+      is [{ "intervals": Array(rows), .. }] else {
+      fail("Expected six boundary sheets")
+    }
+    for i, area in [80.0, 80, 2] {
+      guard parts[i]
+        is {
+          "section": { "method": "boundary", "area_mm2": Number(a, ..), .. },
+          ..
+        } &&
+        (a - area).abs() < 1.0e-8 else {
+        fail("Incorrect section")
+      }
+    }
+    let expected = [
+      ("crown", 0.0, start, false),
+      ("crown", start, start + 2, true),
+      ("crown", start + 2, 10.0, false),
+      ("back", 0.0, 10.0, true),
+    ]
+    for row in rows {
+      guard row is { "contour": _, .. } else { continue }
+      guard row
+        is {
+          "object": String(name),
+          "hidden": hidden,
+          "from_mm": { "x": Number(x, ..), .. },
+          "to_mm": { "x": Number(y, ..), .. },
+          ..
+        } &&
+        expected.search_by(e => {
+          e.0 == name &&
+          Json(e.3) == hidden &&
+          (x.min(y) - e.1).abs() < 1.0e-7 &&
+          (x.max(y) - e.2).abs() < 1.0e-7
+        })
+        is Some(k) else {
+        fail("Unexpected visible or hidden interval")
+      }
+      ignore(expected.remove(k))
+    }
+    assert_true(expected.is_empty())
+    let files = ["review.pdf", "drawing-plan.json", "drawings.json"]
+    for i in 1..<=6 {
+      for ext in ["svg", "dxf"] {
+        files.push("sheet-" + i.to_string() + "." + ext)
+      }
+    }
+    for file in files {
+      assert_true(
+        @fs.read_binary(path + "/" + file) ==
+        @fs.read_binary(path + "-again/" + file),
+      )
+    }
+    println(
+      "Steep " +
+      revision +
+      " screen at " +
+      start.to_string() +
+      " mm, 15 identical files",
+    )
   }
 }

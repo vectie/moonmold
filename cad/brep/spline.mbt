@@ -96,21 +96,41 @@ fn check_spline_wire(s : @nurbs.Surface, patch : Patch) -> Unit raise {
 
 ///|
 // Positive separable weights certify a single-valued height field.
-fn graph_grid(s : @nurbs.Surface) -> Unit raise {
+fn graph_grid(s : @nurbs.Surface, subdivisions~ : Int32 = 0) -> Unit raise {
   s.validate()
   let rows = s.net
   let a = rows[0][0]
+  let mut ordered_x = true
+  let mut ordered_y = true
   for i, row in rows {
     for j, p in row {
       let q = p.point
+      ordered_x = ordered_x && (i == 0 || q.x > rows[i - 1][j].point.x + EPS)
+      ordered_y = ordered_y && (j == 0 || q.y > row[j - 1].point.y + EPS)
       guard (q.x - row[0].point.x).abs() <= EPS &&
         (q.y - rows[0][j].point.y).abs() <= EPS &&
-        (i == 0 || q.x > rows[i - 1][j].point.x + EPS) &&
-        (j == 0 || q.y > row[j - 1].point.y + EPS) &&
         (p.weight * a.weight - row[0].weight * rows[0][j].weight).abs() <=
         1.0e-12 * p.weight * a.weight else {
         fail("Expected ordered XY grid and separable weights")
       }
+    }
+  }
+  if !ordered_x || !ordered_y {
+    guard subdivisions > 0 else {
+      fail("Expected ordered XY grid and separable weights")
+    }
+    // Positive weights and ordered poles on each side prove strict
+    // coordinate order on the whole axis. Keep the authored net.
+    let (left, right) = (if ordered_x { s.transpose() } else { s }).split(0.5)
+    for part in [left, right] {
+      graph_grid(
+        if ordered_x {
+          part.transpose()
+        } else {
+          part
+        },
+        subdivisions=subdivisions - 1,
+      )
     }
   }
 }
@@ -133,7 +153,7 @@ fn check_roof_clearance(s : @nurbs.Surface) -> Unit raise {
 ///|
 /// Close a spline roof to the XY datum.
 pub fn spline_pad(id : String, s : @nurbs.Surface) -> Part raise {
-  graph_grid(s)
+  graph_grid(s, subdivisions=8)
   check_roof_clearance(s)
   let wire = spline_wire(s)
   let floor = wire.map(c => {

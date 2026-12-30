@@ -147,7 +147,6 @@ fn Profile::same_graph(a : Profile, b : Profile, depth : Int32) -> Bool {
   if left.last().sub(lower.last()).length() > 1.0e-12 {
     return false
   }
-  let axis = v(1.0 / width, 0, 0)
   // A low degree keeps the local interpolation well conditioned.
   // Subdivide the shared domain for a non-polynomial graph.
   for n in (if depth == 0 { 2 } else { 6 })..<=6 {
@@ -164,9 +163,11 @@ fn Profile::same_graph(a : Profile, b : Profile, depth : Int32) -> Bool {
     })
     let height = bernstein_controls(samples)
     fn follows(c : Profile) {
-      guard chart_map(c.0, v(lo, 0, 0), axis, n) is Some(mapping) else {
+      let coord = c.0.map(p => (p.point.x - lo) / width)
+      if coord.any(x => x < -1.0e-12 || x > 1.0 + 1.0e-12) {
         return false
       }
+      let mapping = chart_substitution(c.0, coord, n)
       for k, values in mapping.source {
         let mut z = 0.0
         for i, s in values {
@@ -296,6 +297,17 @@ fn ImageSpan::profile_hits(
     return false
   }
   let sign = if h > 0 { 1.0 } else { -1.0 }
+  // At a vertical tangent, height over X can have a singular
+  // derivative while X over signed Y is a low-degree polynomial.
+  if u.first().sub(w.first()).length() <= 1.0e-12 &&
+    u.last().sub(w.last()).length() <= 1.0e-12 {
+    fn transpose(p : @nurbs.Pole) {
+      @nurbs.Pole::{ ..p, point: v(sign * p.point.y, p.point.x, 0), }
+    }
+    if Profile(u.0.map(transpose)).same_graph(Profile(w.0.map(transpose)), 0) {
+      return true
+    }
+  }
   fn shear(p : @nurbs.Pole) {
     let q = p.point
     @nurbs.Pole::{ ..p, point: v(q.x + sign * q.y, q.y, 0), }
@@ -307,6 +319,11 @@ fn ImageSpan::profile_hits(
     right[right.length() - 1].point.x,
   )
   if end <= start {
+    return true
+  }
+  let p = Profile::between(left, start, end)
+  let q = Profile::between(right, start, end)
+  if p.same_graph(q, 0) {
     return true
   }
   let mut remaining = 12000
@@ -329,11 +346,6 @@ fn ImageSpan::profile_hits(
     visit(left, lower, lo, mid)
     visit(right, upper, mid, hi)
   }
-  visit(
-    Profile::between(left, start, end),
-    Profile::between(right, start, end),
-    start,
-    end,
-  )
+  visit(p, q, start, end)
   true
 }

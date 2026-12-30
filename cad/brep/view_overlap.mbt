@@ -57,19 +57,53 @@ fn Curve::trim_overlap(c : Curve, lo : Double, hi : Double) -> Curve {
 fn Curve::trim_spans(c : Curve) -> Array[TrimSpan] raise {
   guard c.overlap_curve() is Rational(net, a, b) else { return [] }
   let basis = @nurbs.bezier(net.basis.degree)
-  net
-  .spans(a, b)
-  .map(pair => {
-    let (lo, hi, row) = pair
-    let mut low = row[0].point
-    let mut high = low
-    for p in row {
-      let q = p.point
-      low = v(low.x.min(q.x), low.y.min(q.y), low.z.min(q.z))
-      high = v(high.x.max(q.x), high.y.max(q.y), high.z.max(q.z))
+  let spans = []
+  for (lo, hi, row) in net.spans(a, b) {
+    let arc = @nurbs.curve(basis, row)
+    fn bounds(ps : Array[@nurbs.Pole]) {
+      let mut low = ps[0].point
+      let mut high = low
+      for p in ps {
+        let q = p.point
+        low = v(low.x.min(q.x), low.y.min(q.y), low.z.min(q.z))
+        high = v(high.x.max(q.x), high.y.max(q.y), high.z.max(q.z))
+      }
+      Limits::{ low, high, }
     }
-    { lo, hi, curve: @nurbs.curve(basis, row), box: { low, high, }, }
-  })
+    // An endpoint can have several preimages on a returning edge.
+    // Isolate each visit on a monotone coordinate, keeping the knot
+    // addresses intact when the turn falls inside a Bezier span.
+    let box = bounds(row)
+    let d = box.high.sub(box.low)
+    let axis = if d.x >= d.y && d.x >= d.z {
+      v(1, 0, 0)
+    } else if d.y >= d.z {
+      v(0, 1, 0)
+    } else {
+      v(0, 0, 1)
+    }
+    let cuts = Curve::Rational(arc, 0, 1).extrema(axis, bernstein=true)
+    if cuts.length() == 2 {
+      spans.push(TrimSpan::{ lo, hi, curve: arc, box, })
+      continue
+    }
+    fn address(t : Double) {
+      lo * (1 - t) + hi * t
+    }
+    for i in 1..<cuts.length() {
+      let x = cuts[i - 1]
+      let y = cuts[i]
+      if arc.spans(x, y) is [(_, _, ps)] {
+        spans.push({
+          lo: address(x),
+          hi: address(y),
+          curve: @nurbs.curve(basis, ps),
+          box: bounds(ps),
+        })
+      }
+    }
+  }
+  spans
 }
 
 ///|
@@ -106,7 +140,11 @@ fn matching_trim_span(p : Array[@nurbs.Pole], q : Array[@nurbs.Pole]) -> Bool {
     row[1].weight /
     row[0].weight
   }
-  let r = speed(q) / speed(p)
+  let r = if speed(p) == 0 || speed(q) == 0 {
+    speed(p.rev()) / speed(q.rev())
+  } else {
+    speed(q) / speed(p)
+  }
   guard r > 0 && r.is_finite() && r != 1 else { return false }
   let mut scale = 1.0
   let adjusted = []

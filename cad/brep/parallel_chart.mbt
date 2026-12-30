@@ -44,6 +44,18 @@ fn chart_map(
   }
   coord[0] = 0
   coord[row.length() - 1] = 1
+  Some(chart_substitution(row, coord, m))
+}
+
+///|
+// Algebraic substitution only. Surface pullback requires the ordered
+// chart checked above. For a projected profile the curve extrema
+// already establish monotonicity, even if its control polygon turns.
+fn chart_substitution(
+  row : Array[@nurbs.Pole],
+  coord : Array[Double],
+  m : Int32,
+) -> ChartMap {
   let w = row.map(p => p.weight / row[0].weight)
   let x = w.mapi((i, c) => c * coord[i])
   let y = w.mapi((i, c) => c * (1 - coord[i]))
@@ -67,7 +79,7 @@ fn chart_map(
   fn rows(cols : Array[Array[Double]]) -> Array[Array[Double]] {
     ws[m].mapi((i, s) => cols.map(col => col[i] / s))
   }
-  Some({ source: rows(source), target: rows(target), weights: ws[m], })
+  { source: rows(source), target: rows(target), weights: ws[m], }
 }
 
 ///|

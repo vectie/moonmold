@@ -2,6 +2,17 @@
 
 ## Native runtime
 
+- On a returning spline a closest point selects at most one of
+  several valid addresses. Split at actual extrema before matching.
+  On a steep shared outline the reverse problem occurs. A control
+  polygon can turn even when the coordinate increases everywhere.
+  Preserve the order check for surface pullback. In the profile
+  comparison use the monotone image spans and verify the full
+  substitution in a well-conditioned direction. Rerun the
+  [screen move](V37.md#move-a-screen-in-front-of-two-roofs)
+  with `scripts/verify_high_profiles.mbtx` as well as the
+  [shared rim verifier](../../scripts/verify_trim_overlap.mbtx).
+
 - Keep drawing-plan v8 when changing view policies, editing older
   controls in a mixed plan or applying a revised scene. V7 must
   reject axis controls. A second patch on the same cylinder can
