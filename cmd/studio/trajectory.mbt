@@ -1,6 +1,7 @@
 ///|
 #derive(ToJson)
 priv struct SamplePose {
+  pairs : Array[PairCheck]
   at : Double
   positions : Array[Array[Double]]
   marker : Vec
@@ -41,6 +42,7 @@ fn Design::trajectory(
     let b = rig.poses[m.follower.occurrence]
     let distance = left.transform(a).clearance(right.transform(b))
     samples.push(SamplePose::{
+      pairs: raw.pairs(rig.poses),
       at,
       positions: rig.positions,
       marker: b.point(marker),

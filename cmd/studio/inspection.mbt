@@ -1,6 +1,7 @@
 ///|
 #derive(Eq, FromJson, ToJson)
 priv enum Gauge {
+  Survey(Int32, Vec, Double, Int32)
   Mass(String, Double)
   Distance(@brep.Reference, @brep.Reference)
   Local(@brep.Reference, Vec, Double, Double)
@@ -11,6 +12,7 @@ priv enum Gauge {
 ///|
 fn Gauge::parts(g : Gauge) -> Array[String] {
   match g {
+    Survey(_, _, _, _) => []
     Mass(id, _) => [id]
     Clearance(a, b) => [a, b]
     Local(k, _, _, _) => [k.occurrence]
@@ -45,6 +47,7 @@ fn Gauge::inspect(g : Gauge, d : Design) -> Finding raise {
     rows.push((en, zh, distance_text(value) + " " + unit))
   }
   let evidence : Json = match g {
+    Survey(_, _, _, _) => return d.survey(g)
     Mass(id, rho) => {
       guard rho > 0 && rho.is_finite() else { fail("Enter density in g/cm³") }
       let m = d.body(id).properties()
@@ -173,7 +176,8 @@ fn Gauge::inspect(g : Gauge, d : Design) -> Finding raise {
 fn Design::refresh(d : Design, old : Design?) -> Design {
   let checks = d.timeline.gauges.unwrap_or([])
   let findings = checks.map(g => {
-    if old is Some(prior) &&
+    if !(g is Survey(_, _, _, _)) &&
+      old is Some(prior) &&
       d.revision is Some(rev) &&
       prior.findings.search_by(f => f.request == g) is Some(k) &&
       g

@@ -135,6 +135,29 @@ fn Studio::draw_model(s : Studio, p : Paint) -> Unit raise {
     }
   }
   let x0 = LEFT + 28
+  if s.overlay() is Some(o) {
+    for (a, b) in o.strokes {
+      let u = c.basis().project(a)
+      let v1 = c.basis().project(b)
+      if u.x >= 0 &&
+        u.x < width.to_double() &&
+        v1.x >= 0 &&
+        v1.x < width.to_double() &&
+        u.y >= 0 &&
+        u.y < height.to_double() &&
+        v1.y >= 0 &&
+        v1.y < height.to_double() {
+        p.line(
+          LEFT + u.x.to_int(),
+          TOP + u.y.to_int(),
+          LEFT + v1.x.to_int(),
+          TOP + v1.y.to_int(),
+          0xE55629,
+          thickness=2,
+        )
+      }
+    }
+  }
   let y0 = TOP + height - 30
   p.line(x0, y0, x0 + step.to_int(), y0, SUB)
   for x in [x0, x0 + step.to_int()] {

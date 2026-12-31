@@ -1,6 +1,13 @@
 ///|
 fn Command::checking(op : Command) -> Bool {
-  op is (Weight | Measure | Surface | Interference | Tolerances | Results)
+  op
+  is (Weight
+  | Measure
+  | Surface
+  | Interference
+  | Tolerances
+  | Results
+  | SurveyModel)
 }
 
 ///|
@@ -22,6 +29,8 @@ fn Station::inspect(a : Station, s : Studio) -> Design raise {
         v(0, -1, 0),
       ][a.choices[0]]
     let g : Gauge = match a.op {
+      SurveyModel =>
+        Survey(a.choices[1], direction, a.number(0), a.index(1) + 1)
       Weight =>
         Mass(
           d.parts[a.picks.get(0).map(p => p.part).unwrap_or(s.tree)].id,

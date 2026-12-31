@@ -16,6 +16,7 @@ fn Command::caption(c : Command, s : Studio) -> String {
     Results => s.l("Saved checks", "已存检查")
     Components => s.l("Components", "组件")
     Surfaces => s.l("Surfaces", "曲面")
+    SurveyModel => s.l("Whole model", "全模型")
     Routes => s.l("Profile tools", "截面工具")
     Solid => s.l("Sketch to solid", "草图生成实体")
     Drill => s.l("Hole", "孔")
@@ -200,6 +201,30 @@ fn Station::fields(
     Weight => ([], [l("g/cm³", "克/立方厘米")])
     Drawings | Measure | Interference => ([], [])
     Results => ([], [l("Check", "检查编号")])
+    SurveyModel =>
+      (
+        [
+          ["+Z", "+X", "+Y", "-Z", "-X", "-Y"],
+          [
+            l("Wall", "壁厚"),
+            l("Draft", "拔模"),
+            l("Pull access", "脱模方向"),
+            l("Curvature", "曲率"),
+            l("Zebra", "斑马纹"),
+            l("Section", "截面"),
+            l("Closest pair", "最近零件对"),
+          ],
+        ],
+        [
+          match a.choices[1] {
+            1 => l("Min angle °", "最小角度")
+            3 => l("Max /mm", "最大 /mm")
+            5 => l("Plane mm", "截面位置")
+            _ => l("Min mm", "最小值 mm")
+          },
+          l("Per face", "每面采样"),
+        ],
+      )
     Surface | Tolerances =>
       (
         [["+Z", "+X", "+Y", "-Z", "-X", "-Y"]],
@@ -390,6 +415,13 @@ fn Station::fields(
 fn Station::visible(a : Station, i : Int32) -> Bool {
   let k = a.choices[0]
   match a.op {
+    SurveyModel =>
+      match a.choices[1] {
+        2 => i == 1
+        4 => false
+        5 | 6 => i == 0
+        _ => true
+      }
     Components =>
       match k {
         0 | 1 => i < 5
@@ -507,7 +539,7 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
   } else if assembly {
     [Attach, Actuate, Travel, Components]
   } else if checking {
-    [Weight, Measure, Surface, Interference, Tolerances, Results]
+    [Weight, Measure, Surface, Interference, Tolerances, Results, SurveyModel]
   } else {
     [Solid, Drill, Rows, Hollow, RoundEdges, FaceChange, Routes, Surfaces]
   }
@@ -634,7 +666,7 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
   if checking {
     p.text(
       17,
-      TOP + 297,
+      TOP + 322,
       l("Saved   ", "已存   ") + s.design.findings.length().to_string(),
       INK,
     )
@@ -642,7 +674,7 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
       p,
       buttons,
       14,
-      TOP + 312,
+      TOP + 332,
       161,
       l("Save report", "保存报告"),
       CommandAction(5),
@@ -751,6 +783,11 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
     )
   } else if checking {
     match a.op {
+      SurveyModel =>
+        l(
+          "Orange needs review. Gray is unknown. Section moves with ↑ and ↓.",
+          "橙色需复核，灰色未解析。上下键移动截面。",
+        )
       Tolerances =>
         l(
           "Select ordered pairs of datums. Each pair contributes one tolerance.",

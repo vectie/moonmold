@@ -153,6 +153,7 @@ fn Studio::frame(s : Studio) -> Picture raise {
     } else {
       None
     },
+    overlay=s.overlay(),
   )
   s.drawing = Some(f)
   f

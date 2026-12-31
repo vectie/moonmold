@@ -123,7 +123,9 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
           a.number(2),
           a.index(3) + 1,
         )
-        let contacts = a.samples.filter(r => !(r.distance.contact is Separated))
+        let contacts = a.samples.filter(r => {
+          r.pairs.any(p => !(p.distance.contact is Separated))
+        })
         a.result = contacts.length().to_string() +
           s.l(" contact samples", " 个接触采样点")
         return
@@ -202,6 +204,14 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
 
 ///|
 fn Station::key(a : Station, s : Studio, k : Int32) -> Unit raise {
+  if a.op == SurveyModel &&
+    a.choices[1] == 5 &&
+    (k == 1073741906 || k == 1073741905) {
+    a.values[0] = (a.number(0) +
+    (if k == 1073741906 { s.snap } else { -s.snap })).to_string()
+    a.command(s, 1)
+    return
+  }
   if a.board is Some(b) {
     if s.field is Some(_) {
       if k == 13 {

@@ -100,6 +100,7 @@ fn Picture::render(
   w : Int32,
   h : Int32,
   focus : Pick?,
+  overlay~ : Overlay? = None,
 ) -> Picture raise {
   let raster = @format.Raster::new(w, h, 0xEDF1F4)
   let basis = c.basis()
@@ -118,7 +119,9 @@ fn Picture::render(
       let pick = Pick::{ part: i, kind: Face, index: j, }
       let owner = faces.length()
       faces.push(pick)
-      let rgb = if focus == Some(pick) { 0x36B8AC } else { p.rgb }
+      let rgb = overlay
+        .bind(o => o.colors.get(owner))
+        .unwrap_or(if focus == Some(pick) { 0x36B8AC } else { p.rgb })
       for k in p.view.starts[j]..<p.view.starts[j + 1] {
         let (a, b, t) = m.triangles[k]
         let normal = m.vertices[b]
@@ -128,7 +131,17 @@ fn Picture::render(
           continue
         }
         let lum = normal.unit().dot(light)
-        let color = shade(rgb, 0.68 + 0.5 * lum)
+        let color = if overlay is Some({ zebra: true, .. }) {
+          let u = normal.unit()
+          let ray = u.scale(2 * u.dot(basis.eye)).sub(basis.eye)
+          if @math.sin(28 * ray.dot(basis.right)) > 0 {
+            0xF4F7FA
+          } else {
+            0x193544
+          }
+        } else {
+          shade(rgb, 0.68 + 0.5 * lum)
+        }
         raster.triangle(points[i][a], points[i][b], points[i][t], color, owner~)
       }
     }
