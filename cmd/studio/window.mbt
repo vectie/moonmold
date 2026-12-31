@@ -251,7 +251,18 @@ fn run(s : Studio, once : Bool) -> Unit raise {
         }
       }
       redraw = false
-      if wait_event(e) == 0 {
+      if s.editor is Some(editor) &&
+        editor.scan is Some(scan) &&
+        scan.direction < 2 {
+        scan.advance()
+        redraw = true
+        if scan.direction == 2 {
+          s.message(scan.reason.filter(x => !x.is_empty()).join("   /   "))
+        }
+        if poll_event(e) == 0 {
+          continue
+        }
+      } else if wait_event(e) == 0 {
         return
       }
       for i in 0..<64 {

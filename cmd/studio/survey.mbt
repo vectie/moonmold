@@ -271,6 +271,23 @@ fn Design::survey(d : Design, request : Gauge) -> Finding raise {
 
 ///|
 fn Studio::overlay(s : Studio) -> Overlay? {
+  if s.review is Some(r) &&
+    r.rims.get(r.index) is Some(m) &&
+    m.witness is Some(q) {
+    let colors = []
+    for p in s.show().parts {
+      for i, _ in p.body.faces {
+        colors.push(
+          if p.id == r.id && i + 1 == m.face {
+            0xE37B36
+          } else {
+            p.rgb
+          },
+        )
+      }
+    }
+    return Some({ colors, strokes: [(m.centre, q)], zebra: false, })
+  }
   guard s.station is Some(a) else { return None }
   if a.op == Construct && s.draft is Some(d) {
     return a.work_preview(d) catch { _ => None }

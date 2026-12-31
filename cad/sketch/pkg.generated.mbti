@@ -55,6 +55,7 @@ pub(all) struct Entity {
 
 #derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) enum Kind {
+  Curvature
   Distance
   Horizontal
   Vertical

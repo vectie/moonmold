@@ -33,6 +33,7 @@ pub(all) enum Variable {
 ///|
 #derive(Eq, FromJson, ToJson)
 pub(all) enum Kind {
+  Curvature
   Distance
   Horizontal
   Vertical

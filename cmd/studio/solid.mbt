@@ -17,6 +17,9 @@ priv enum FormTool {
   Taper
   Turn
   ToFace
+  Both
+  Through
+  StopShort
 }
 
 ///|
@@ -52,15 +55,37 @@ fn Feature::shape(
   let mut offset = 0.0
   let mut length = f.amount
   match f.tool {
-    ToFace => {
+    Both => {
+      guard f.second > 0 && length > 0 else { fail("Enter both depths") }
+      offset = -f.second
+      length += f.second
+    }
+    Through => {
+      guard !d.parts.is_empty() && f.mode is (Subtract | Intersect) else {
+        fail("Choose Cut or Common for Through all")
+      }
+      let mut lo = 0.0
+      let mut hi = 0.0
+      for p in d.parts {
+        let (a, b) = box_placed(p.body.bounds(), frame.inverse())
+        lo = lo.min(a.z)
+        hi = hi.max(b.z)
+      }
+      offset = lo - 1
+      length = hi - lo + 2
+    }
+    ToFace | StopShort => {
+      guard f.tool != StopShort || f.amount > 0 else {
+        fail("Choose a positive offset")
+      }
       guard f.stop is Some(k) else { fail("Pick an end face") }
       let target = Support::Attached(k).frame(d)
       guard target.z.cross(frame.z).length() < 1.0e-7 else {
         fail("Choose a parallel limit")
       }
       let distance = frame.z.dot(target.origin.sub(frame.origin))
-      length = distance.abs()
-      offset = distance.min(0)
+      length = distance.abs() - (if f.tool == StopShort { f.amount } else { 0 })
+      offset = if distance < 0 { -length } else { 0 }
     }
     Symmetric => offset = -length / 2
     Reverse => offset = -length

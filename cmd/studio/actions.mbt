@@ -13,6 +13,7 @@ const FOOT : Int32 = 34
 ///|
 #derive(Eq)
 priv enum Action {
+  ReviewAction(Int32)
   Parameters
   Param(ParamAction)
   Home
@@ -108,6 +109,7 @@ fn Studio::save(s : Studio, step : Bool, scene~ : Bool = false) -> Unit raise {
 ///|
 fn Studio::action(s : Studio, a : Action) -> Unit raise {
   match a {
+    ReviewAction(k) => s.review_action(k)
     Parameters => {
       s.select(None)
       s.editor = Some(ParameterEditor::new(s.design.timeline))
@@ -264,7 +266,8 @@ fn Studio::action(s : Studio, a : Action) -> Unit raise {
     Cancel =>
       if s.start {
         s.start = false
-      } else if s.rebind ||
+      } else if s.review is Some(_) ||
+        s.rebind ||
         s.field is Some(_) ||
         s.draft is Some(_) ||
         !s.typed.is_empty() ||
@@ -278,6 +281,14 @@ fn Studio::action(s : Studio, a : Action) -> Unit raise {
 
 ///|
 fn Studio::key(s : Studio, k : Int32, shift : Bool) -> Unit raise {
+  if s.review is Some(_) {
+    if k == 27 {
+      s.cancel()
+    } else if k == 13 && s.draft is Some(_) {
+      s.action(Apply)
+    }
+    return
+  }
   if s.editor is Some(e) {
     if k == 27 {
       s.cancel()

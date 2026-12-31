@@ -53,10 +53,8 @@ fn Timeline::index_layout(
   t : Timeline,
   previous : SpatialIndex?,
 ) -> SpatialIndex raise {
-  guard t.joints().is_empty() &&
-    t.groups.unwrap_or([]).is_empty() &&
-    t.exchange.bind(o => o.tree) is None else {
-    fail("Use a static native layout")
+  guard t.exchange.bind(o => o.tree) is None else {
+    fail("Use a native layout")
   }
   let timeline = t.measured(None)
   let base = scene_objects(Timeline::{ ..timeline, instances: None, }.source())
@@ -115,7 +113,9 @@ fn Timeline::index_layout(
       a.low.x.compare(b.low.x)
     }
   })
-  { definitions, entries, order, reused, compiled, }
+  SpatialIndex::{ definitions, entries, order, reused, compiled, }.posed(
+    timeline,
+  )
 }
 
 ///|
@@ -202,7 +202,12 @@ fn window_report(path : String, lo : Vec, hi : Vec, dir : String) -> Unit raise 
   let idx = journal.design.index_layout(None)
   let visible = idx.window(lo, hi)
   let report : Json = {
-    "scope": "static-window-review",
+    "scope": if journal.design.joints().is_empty() {
+      "static-window-review"
+    } else {
+      "posed-window-review"
+    },
+    "pages": (visible.length() + 127) / 128,
     "total": idx.order.length(),
     "definitions": idx.definitions.length(),
     "compiled": idx.compiled,
@@ -214,7 +219,7 @@ fn window_report(path : String, lo : Vec, hi : Vec, dir : String) -> Unit raise 
     "bounds_mm": Json((lo, hi)),
   }
   if !visible.is_empty() {
-    let design = idx.load(visible)
+    let design = idx.load(visible[:visible.length().min(128)].to_owned())
     let s = Studio::loaded(design, 1200 - LEFT - RIGHT, 760 - TOP - FOOT)
     let p = Paint::open(1200, 760)
     defer p.close()
@@ -227,6 +232,9 @@ fn window_report(path : String, lo : Vec, hi : Vec, dir : String) -> Unit raise 
     )
   } else {
     @fs.create_dir(dir)
+  }
+  if visible.length() > 128 {
+    save_record(dir + "/layout.index.json", Json(idx.cache()))
   }
   @fs.write_string_to_file(dir + "/index.json", report.stringify(indent=2))
 }

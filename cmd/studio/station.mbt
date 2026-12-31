@@ -176,9 +176,16 @@ fn Station::build(a : Station, s : Studio) -> Design raise {
         Taper,
         Turn,
         ToFace,
+        Both,
+        Through,
+        StopShort,
       ][a.choices[0]]
     let mode = [Combine::Create, Union, Subtract, Intersect][a.choices[1]]
-    let stop = if tool == ToFace { Some(a.key_at(s, 0)) } else { None }
+    let stop = if tool is (ToFace | StopShort) {
+      Some(a.key_at(s, 0))
+    } else {
+      None
+    }
     return s.solid_preview({
       sketch: sk,
       region: region.key,

@@ -25,6 +25,25 @@ fn State::errors(s : State, r : Rule) -> Array[Double] raise {
     [d.x, d.y]
   }
   match kind {
+    Curvature => {
+      // Ordered cubic joins. Tangency uses the signed turn and curvature
+      // uses dP × ddP / |dP|³, independent of the two parameter speeds.
+      guard s.shape(a) is Cubic(_, p, q, r) &&
+        s.shape(b) is Cubic(j, k, l, _) &&
+        r == j else {
+        fail("Join the end of one cubic to the start of the next")
+      }
+      let u = s.point(r).sub(s.point(q))
+      let w = s.point(k).sub(s.point(r))
+      let n = u.length().min(w.length())
+      guard n > 1.0e-7 else { fail("Separate endpoint handles") }
+      let first = u.unit().cross(s.point(p).sub(s.point(q))).z / u.dot(u)
+      let second = w.unit().cross(s.point(l).sub(s.point(k))).z / w.dot(w)
+      [
+        n * @math.atan2(u.cross(w).z, u.dot(w)),
+        n * n * (first - second) * 2 / 3,
+      ]
+    }
     Distance | Horizontal | Vertical | Coincident => {
       let d = s.point(b).sub(s.point(a))
       match kind {

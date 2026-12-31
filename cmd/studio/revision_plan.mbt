@@ -115,16 +115,26 @@ fn Design::downstream(d : Design, old : Design) -> Json raise {
 ///|
 #derive(ToJson, FromJson)
 priv enum RevisionEdit {
+  Assign(Array[(String, Double)])
+  ConfigureInputs(String, Array[(String, Double)])
   Set(String, Double)
   Modify(@brep.Reference, @brep.Edit)
+  Model(String, Op)
+  Across(Array[String], Feature)
   RepairSupport(Int32, Int32, Int32)
   AddSketch(Profile)
+  Infer(Int32, Int32, Bool)
+  Constrain(Int32, @sketch.Rule)
+  Outline(Int32, @brep.Reference)
+  SpatialPath(Int32, @sketch.Spatial)
+  SplitCubic(Int32, Int32, Double, Bool)
   DragPoint(Int32, Int32, Vec)
   DropRule(Int32, Int32)
   Activate(String)
   DimensionSheet(String)
   RepairMark(Int32, Int32, Int32, @brep.Reference)
   Rigid(String, Array[String])
+  Position(Array[(Int32, Int32)], Array[Double])
   Ungroup(Int32)
   Refold(String, String, Double)
   FoldRun(String, Run)
@@ -142,12 +152,83 @@ priv enum RevisionEdit {
 }
 
 ///|
+fn RevisionEdit::on_definition(
+  edit : RevisionEdit,
+  t : Timeline,
+) -> Timeline raise {
+  match edit {
+    Modify(k, action) => t.add(k.occurrence, Direct(k, action))
+    Model(id, op) => {
+      guard !id.trim().is_empty() &&
+        (
+          !(op is BevelPair(_, _, _, _)) ||
+          (op is BevelPair(key, _, _, _) && key.occurrence == id)
+        ) else {
+        fail("Choose the feature owner")
+      }
+      t.add(id, op)
+    }
+    Set(name, n) => t.assigned([(name, n)])
+    Assign(values) => t.assigned(values)
+    Enable(part, key, _) | MoveStep(part, key, _) | RemoveStep(part, key) => {
+      guard t.steps.search_by(f => f.part == part && f.id == key) is Some(i) else {
+        fail("Missing step " + part + " / " + key)
+      }
+      match edit {
+        Enable(_, _, on) =>
+          if t.steps[i].enabled == on {
+            t
+          } else {
+            t.change(i, Toggle)
+          }
+        MoveStep(_, _, pos) => t.change(i, Reorder(pos - 1))
+        _ => t.change(i, Remove)
+      }
+    }
+    _ => fail("Select an edit on shared stock")
+  }
+}
+
+///|
 fn RevisionEdit::plan(edit : RevisionEdit, d : Design) -> Timeline raise {
   let t = d.timeline
   match edit {
-    Modify(k, action) => t.add(k.occurrence, Direct(k, action))
+    Across(ids, f) => {
+      guard f.mode != Create && !ids.is_empty() else {
+        fail("Choose existing solids")
+      }
+      let mut next = t
+      for i, id in ids {
+        guard ids.search_by(x => x == id) == Some(i) &&
+          d.definition_id(id) == id else {
+          fail("Choose unique definitions")
+        }
+        ignore(d.body(id))
+        next = next.add(id, Build(f))
+      }
+      next
+    }
     RepairSupport(i, j, k) => t.repair_pick(i - 1, j - 1, k - 1)
     AddSketch(profile) => t.sketch(t.sketches().length(), profile)
+    Infer(i, _, _)
+    | Constrain(i, _)
+    | Outline(i, _)
+    | SpatialPath(i, _)
+    | SplitCubic(i, _, _, _) => {
+      guard t.sketches().get(i) is Some(p) else { fail("Select a sketch") }
+      let q = match edit {
+        Infer(_, k, dim) => p.infer_rules(d, k, dim)
+        Constrain(_, rule) => p.add_rule(rule, d)
+        Outline(_, key) => p.outline(d, key)
+        SpatialPath(_, rail) => {
+          ignore(rail.solve())
+          { ..p, rail: Some(rail), }
+        }
+        SplitCubic(_, index, u, both) => p.trim_cubic(index, u, both)
+        _ => fail("Select a sketch operation")
+      }
+      t.commit_sketch(i, q)
+    }
     DragPoint(index, id, point) => {
       guard t.sketches().get(index) is Some(p) &&
         p.points.any(row => row.0 == id) else {
@@ -172,16 +253,16 @@ fn RevisionEdit::plan(edit : RevisionEdit, d : Design) -> Timeline raise {
     }
     Thicken(id, i, wall) => t.add(id, Thicken(i, wall))
     StitchSheets(id, rows) => t.add(id, SewSheets(rows))
-    Set(name, n) => {
-      let table = t.table()
-      guard table.rows.search_by(p => p.name == name && p.source is Fixed(_))
-        is Some(i) else {
-        fail("Select an independent parameter")
+    ConfigureInputs(name, values) => {
+      guard t.family is Some(sizes) &&
+        sizes.search_by(v => v.name == name) is Some(i) else {
+        fail("Unknown configuration " + name)
       }
-      {
-        ..t,
-        parameters: Some(table.assign({ ..table.rows[i], source: Fixed(n), })),
-      }
+      let row = sizes[i]
+      let inputs = Timeline::{ ..t, parameters: Some(row.apply(t.table())), }
+        .assigned(values)
+        .table()
+      row.configure(t, inputs~)
     }
     Require(r) => { ..t, requirements: Some(r), }
     Configure(sizes) => { ..t, family: Some(sizes), }
@@ -190,6 +271,7 @@ fn RevisionEdit::plan(edit : RevisionEdit, d : Design) -> Timeline raise {
     RepairMark(page, index, slot, key) =>
       d.repair_mark(page - 1, index - 1, slot - 1, key)
     Rigid(base, ids) => d.rigid(base, ids)
+    Position(axes, values) => t.position(axes, values)
     Refold(id, output, k) => {
       guard d.parts.search_by(p => p.id == id && !p.presentation) is Some(i) else {
         fail("Select sheet stock")
@@ -224,21 +306,13 @@ fn RevisionEdit::plan(edit : RevisionEdit, d : Design) -> Timeline raise {
       ignore(groups.remove(i))
       { ..t, groups: Some(groups), }
     }
-    Enable(part, key, _) | MoveStep(part, key, _) | RemoveStep(part, key) => {
-      guard t.steps.search_by(f => f.part == part && f.id == key) is Some(i) else {
-        fail("Missing step " + part + " / " + key)
-      }
-      match edit {
-        Enable(_, _, on) =>
-          if t.steps[i].enabled == on {
-            t
-          } else {
-            t.change(i, Toggle)
-          }
-        MoveStep(_, _, pos) => t.change(i, Reorder(pos - 1))
-        _ => t.change(i, Remove)
-      }
-    }
+    Modify(_, _)
+    | Model(_, _)
+    | Assign(_)
+    | Set(_, _)
+    | Enable(_, _, _)
+    | MoveStep(_, _, _)
+    | RemoveStep(_, _) => edit.on_definition(t)
   }
 }
 
@@ -257,20 +331,21 @@ fn save_record(path : String, value : Json) -> Unit raise {
 }
 
 ///|
-fn Studio::propose(s : Studio, input : Json, apply : Bool) -> Json raise {
+fn Studio::prepare_revision(s : Studio, input : Json) -> (Design, Int32) raise {
   guard input
     is { "schema": "vectie.moonmold.revision.v1", "edits": Array(rows), .. } &&
     input is Object(fields) &&
     fields.length() == 2 &&
     !rows.is_empty() else {
-    fail("Expected revision edits")
+    fail(s.l("Expected revision edits", "请选择修改请求"))
   }
+  (s.design.revise(group_assignments(rows)), rows.length())
+}
+
+///|
+fn Studio::propose(s : Studio, input : Json, apply : Bool) -> Json raise {
   let before = s.design
-  let mut d = before
-  for row in rows {
-    let edit : RevisionEdit = @json.from_json(row)
-    d = rebuild(edit.plan(d), Some(d))
-  }
+  let (d, _) = s.prepare_revision(input)
   if apply {
     s.accept(d)
     s.journal()

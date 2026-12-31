@@ -90,6 +90,7 @@ fn Studio::modify(s : Studio, m : Change) -> Unit raise {
 ///|
 fn Op::numbers(op : Op) -> Array[Double] {
   match op {
+    BevelPair(_, _, x, y) => [x, y]
     Repeat(r) =>
       match r.kind {
         0 | 4 => [r.pitch, r.spacing]
@@ -103,9 +104,9 @@ fn Op::numbers(op : Op) -> Array[Double] {
     Mold(_, r) => [r.span, r.rise, r.wall]
     Row(_, r) => [r.diameter, r.pitch, r.shift]
     Build(r) =>
-      if r.tool is (Thin | Taper) {
+      if r.tool is (Thin | Taper | Both) {
         [r.amount, r.second]
-      } else if r.tool == ToFace {
+      } else if r.tool is (ToFace | Through) {
         []
       } else {
         [r.amount]
@@ -130,6 +131,12 @@ fn Op::replace(op : Op, field : Int32, n : Double) -> Op raise {
     fail("Invalid dimension")
   }
   match op {
+    BevelPair(e, f, x, y) =>
+      if field == 0 {
+        BevelPair(e, f, n, y)
+      } else {
+        BevelPair(e, f, x, n)
+      }
     Routed(r) =>
       Routed(if field == 0 { { ..r, span: n, } } else { { ..r, angle: n, } })
     Formed(recipe) => Formed(recipe.resize(field, n))

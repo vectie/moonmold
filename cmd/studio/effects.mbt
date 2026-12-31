@@ -16,7 +16,7 @@ fn Series::count(r : Series) -> Int32 {
   }
   match r.kind {
     0 => r.rows * r.columns
-    1 | 3 => r.columns
+    1 | 3 | 5 => r.columns
     _ => 1
   }
 }

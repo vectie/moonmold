@@ -1,6 +1,7 @@
 ///|
 #derive(Eq)
 priv enum ParamAction {
+  Explore
   NewSize
   NextSize
   SaveSize
@@ -23,6 +24,7 @@ priv enum ParamAction {
 
 ///|
 priv struct ParameterEditor {
+  mut scan : Scan?
   mut sizes : Array[Variant]
   mut size : Int32
   mut table : Parameters
@@ -34,6 +36,7 @@ priv struct ParameterEditor {
 ///|
 fn ParameterEditor::new(t : Timeline) -> ParameterEditor {
   {
+    scan: None,
     table: t.table(),
     sites: t.sites(),
     row: 0,
@@ -107,6 +110,12 @@ fn ParameterEditor::edit(
     s.accept(d)
     return
   }
+  if op == Explore && e.scan is Some(active) && active.direction < 2 {
+    e.scan = None
+    s.message("")
+    return
+  }
+  e.scan = None
   s.draft = None
   s.drawing = None
   s.message("")
@@ -164,7 +173,7 @@ fn ParameterEditor::edit(
       e.size = -1
     }
     Set | Close | Commit => ()
-    Preview => {
+    Preview | Explore => {
       let base = if e.sizes.get(e.size) is Some(size) {
         size.configure(s.design.timeline, inputs=t)
       } else {
@@ -183,6 +192,21 @@ fn ParameterEditor::edit(
         Some(s.design),
       )
       s.draft = Some(d)
+      if op == Explore {
+        guard t.rows.get(e.row) is Some(row) && row.source is Fixed(x) else {
+          fail("Choose an input")
+        }
+        e.scan = Some({
+          d,
+          name: row.name,
+          start: x,
+          pass: [x, x],
+          reject: [None, None],
+          reason: ["", ""],
+          direction: 0,
+          step: 0,
+        })
+      }
       let count = d.timeline
         .sites()
         .filter(v => {
@@ -573,6 +597,25 @@ fn ParameterEditor::panel(
         )
       } else {
         p.text(x, 285, l("Add a dimension first", "请先添加尺寸"), SUB)
+      }
+      if r.source is Fixed(_) {
+        let active = e.scan is Some(scan) && scan.direction < 2
+        param_button(
+          p,
+          list,
+          x,
+          378,
+          208,
+          if active {
+            l("Stop scan", "停止扫描")
+          } else {
+            l("Explore range", "探查范围")
+          },
+          Explore,
+        )
+        if e.scan is Some(scan) {
+          scan.paint(p, s, x)
+        }
       }
       param_button(
         p,

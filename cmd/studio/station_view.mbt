@@ -54,6 +54,7 @@ fn Station::fields(
             l("Mirror", "镜像"),
             l("Along path", "沿路径"),
             l("Translate", "平移"),
+            l("Follow tangent", "沿切线"),
           ],
           [
             l("New body", "新实体"),
@@ -437,7 +438,7 @@ fn Station::fields(
       (
         [
           [
-            l("Drive", "驱动"),
+            l("Drive · drag part", "驱动 · 拖动零件"),
             l("Release", "释放"),
             l("Couple", "耦合"),
             l("Remove", "移除"),
@@ -492,6 +493,9 @@ fn Station::fields(
             l("Draft", "拔模"),
             l("Revolve", "旋转"),
             l("To face", "到面"),
+            l("Two depths", "双向拉伸"),
+            l("Through all", "贯穿全部"),
+            l("Face offset", "到面偏距"),
           ],
           [
             l("New part", "新零件"),
@@ -505,10 +509,14 @@ fn Station::fields(
           l("Region", "区域"),
           if a.choices[0] == 5 {
             l("Angle °", "角度（度）")
+          } else if a.choices[0] == 9 {
+            l("Stop short", "距终止面")
           } else {
             l("Depth", "深度")
           },
-          if a.choices[0] == 4 {
+          if a.choices[0] == 7 {
+            l("Back depth", "反向深度")
+          } else if a.choices[0] == 4 {
             l("Draft °", "拔模角（度）")
           } else {
             l("Wall", "壁厚")
@@ -604,7 +612,7 @@ fn Station::visible(a : Station, i : Int32) -> Bool {
     Replicate =>
       match i {
         2 => a.values[1] != "0"
-        3 => k < 2 || k == 3
+        3 => k < 2 || k == 3 || k == 5
         4 => k == 0
         5 => k < 2 || k == 4
         6 => k == 0 || k == 4
@@ -650,7 +658,10 @@ fn Station::visible(a : Station, i : Int32) -> Bool {
     Attach => i == 5 || (k != 0 && (i == 0 || i >= 3 || k >= 3))
     Actuate => i == 0 || (k != 3 && (i < 3 || k >= 2))
     Travel => k == 0 || i != 3
-    Solid => i < 2 || (i == 2 && k != 6) || (i == 3 && (k == 3 || k == 4))
+    Solid =>
+      i < 2 ||
+      (i == 2 && k != 6 && k != 8) ||
+      (i == 3 && (k == 3 || k == 4 || k == 7))
     Drill => i < 4 || k != 0
     Library => k != 5 || i != 3
     Rows => (i != 2 || k != 3) && (i < 4 || a.choices[1] != 0)
@@ -1057,7 +1068,7 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
     )
   } else if a.op == Solid {
     l(
-      "Choose a sketch and a region. Select the limit for To face.", "输入草图与区域编号。到面拉伸需选择终止面。",
+      "Choose a sketch and region. Select a limit for To face or Face offset.", "输入草图与区域编号。到面拉伸和到面偏距需选择终止面。",
     )
   } else if a.op == RoundEdges {
     l(

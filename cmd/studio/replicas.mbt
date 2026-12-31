@@ -13,12 +13,17 @@ priv struct Series {
 }
 
 ///|
+fn Series::follows_path(r : Series) -> Bool {
+  r.kind == 3 || r.kind == 5
+}
+
+///|
 fn Series::poses(
   r : Series,
   t : Timeline,
   d : Design,
 ) -> Array[@solid.Frame] raise {
-  let f = if r.frame < 0 || r.kind == 3 {
+  let f = if r.frame < 0 || r.follows_path() {
     @solid.identity()
   } else {
     guard t.sketches().get(r.frame) is Some(p) else {
@@ -31,6 +36,7 @@ fn Series::poses(
   }
   let out = []
   match r.kind {
+    5 => return path_poses(t.path_curve(r.frame), r.columns)
     0 =>
       for j in 0..<r.rows {
         for i in 0..<r.columns {

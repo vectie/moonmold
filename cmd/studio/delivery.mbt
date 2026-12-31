@@ -101,6 +101,22 @@ fn Studio::drop_step(s : Studio, path : String) -> Unit raise {
     )
   }
   let name = path.to_lower()
+  if name.has_suffix(".json") {
+    let (next, count) = s.prepare_revision(read_record(path))
+    guard next.parts.get(s.tree) is Some(p) && !p.presentation else {
+      fail(
+        s.l("Preview needs the selected solid", "预览需要选定的实体"),
+      )
+    }
+    s.select(None)
+    s.start = false
+    s.draft = Some(next)
+    s.review_part(count.to_string() + s.l(" edits", " 项修改"))
+    s.message(
+      s.l("Enter to apply · Esc to cancel", "回车应用 · Esc 取消"),
+    )
+    return
+  }
   guard name.has_suffix(".step") || name.has_suffix(".stp") else {
     fail(s.l("Drop a STEP file", "请拖放 STEP 文件"))
   }

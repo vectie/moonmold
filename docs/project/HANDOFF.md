@@ -2,6 +2,20 @@
 
 ## Native runtime
 
+- Automatically generated drawing labels must use the characters supported by the existing PDF writer. Parentheses around the hole table unit caused the whole issue to fall back to SVG only. Check the actual PDF, DXF and SVG for both [rail configurations](../../fixtures/studio/rails.configuration.json). Preserve user labels and the explicit format list.
+
+- [v89](V89.md) solves a run of distinct Set edits together. A repeated input or any structural operation starts a new step. The same grouping must run before both desktop preview and CLI planning. Keep the [near-edge example](../../fixtures/studio/rails.near.json) as a regression for the three v78 observations below. Its measured web is 19.99 mm. The 13.99 mm value is the surplus above the 6 mm requirement.
+
+- The large layout keeps rest frames in the journal and solved frames in the index. Never bake an already posed window back into a mated parent. Compare placed coordinates with geometry tolerance. Equivalent transforms in the indexed and full paths produced Z = 25 and 25.000000000000004 mm. Preserve exact equality for names and topology.
+
+- Keep the 128-object native scene limit at the page boundary. A layout review only examines requested pairs or overlap candidates. Regenerate derived pages after a shared definition or mate changes. A journal saved by layout still needs the applicable engineering checks.
+
+- v78 rail review at `57aec88`. Apply [the four-bore checks](../../fixtures/studio/rails.require.json) to the mounting rails and set Pitch to 27.99 mm. Both occurrences pass, both STEP bodies match and the web margin is 13.99 mm. The last bore has just 104 − (16 + 3 × 27.99) − 4 = 0.03 mm of end material. Increasing Diameter to 8.08 mm breaks out. Neither complete bores nor the web limit specifies an end margin.
+
+- From that 27.99 mm state, previewing Diameter 10 then Pitch 24 fails on the first edit and produces no report. Reversing those edits succeeds. The revision protocol rebuilds every intermediate state. One undo entry does not imply simultaneous parameter assignment.
+
+- In [the configuration example](../../fixtures/studio/rails.configuration.json), Mounting has four bores per rail and Pilot has one. Both automatic sheets dimension only the 104 × 24 × 6 mm envelope. A conflict-free link report checks existing marks and cannot establish that all distinguishing dimensions were supplied.
+
 - [v68–v78](V78.md) keep copy identity outside the copied STEP entity table. A local face named `step/1` may occur in every tool. Resolve references in the occurrence before lowering a Finish to part-local keys, including the second and subsequent openings. A structural size must provide the same settings columns as its siblings or the previously selected row can leak into the next preview.
 
 - In a sheet division, the Boolean in `Keep` selects the **second** operand when true. Passing it for a key taken from the first operand rejects a valid choice as stale. Preserve the recipe until thickening. Building just the underlying net would discard the trim.

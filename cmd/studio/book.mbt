@@ -35,6 +35,7 @@ priv struct Mark {
 ///|
 #derive(FromJson, ToJson)
 priv enum Symbol {
+  HoleTable
   Note(String)
   Balloon(@brep.Reference)
   Leader(@brep.Reference, String)
@@ -247,6 +248,14 @@ fn Leaf::layout(
       v(a.x + z.x * a.scale, a.y - z.y * a.scale, 0)
     }
     match m.item {
+      HoleTable => {
+        guard leaf.part is Some(id) &&
+          leaf.views.get(m.view) is Some(view) &&
+          view.direction == 0 else {
+          fail("Choose the part top view for the hole table")
+        }
+        l.schedule(d.schedule(id), x, y, view, origins[m.view])
+      }
       Note(t) => label(t)
       Detail(k) => {
         let at = anchor(k)

@@ -107,7 +107,13 @@ fn Station::defaults(a : Station, i : Int32) -> Unit {
         a.values[5] = ["0", "0", "10", "90", "0"][k]
         a.values[6] = if k == 2 { "2" } else { "0" }
       }
-      Solid => a.values[2] = if a.choices[0] == 5 { "360" } else { "12" }
+      Solid => {
+        let k = a.choices[0]
+        a.values[2] = if k == 5 { "360" } else if k == 9 { "1" } else { "12" }
+        if k == 8 && a.choices[1] < 2 {
+          a.choices[1] = 2
+        }
+      }
       Drill => {
         a.choices[1] = 0
         let k = a.choices[0]

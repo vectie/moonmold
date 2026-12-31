@@ -66,6 +66,29 @@ fn Pad::button(p : Pad, s : Studio, i : Int32) -> Unit raise {
     8 => p.update(q.copy_entity(p.current, Offset(p.number())), d)
     9 => p.update(q.copy_entity(p.current, Pattern(p.copies, p.number())), d)
     18 => p.details = !p.details
+    33 | 34 => p.update(q.infer_rules(d, p.node.unwrap_or(0), i == 34), d)
+    35 => {
+      guard q.plan.entities.get(p.prior) is Some(a) &&
+        q.plan.entities.get(p.current) is Some(b) else {
+        fail(s.l("Pick two cubics", "选择两条样条"))
+      }
+      p.update(
+        q.add_rule({ kind: Curvature, a: a.id, b: b.id, axis: 0, value: 0, }, d),
+        d,
+      )
+    }
+    36 => {
+      p.mobile = q.mobile(d)
+      s.message(
+        s.l("Movable coordinates", "可动坐标") +
+        " " +
+        Json(p.mobile).stringify() +
+        " · " +
+        s.l("Redundant", "冗余") +
+        " " +
+        Json(p.layout.redundant).stringify(),
+      )
+    }
     19 => p.infer = !p.infer
     29 | 30 => {
       let source = @string.parse_int(p.amount) - 1

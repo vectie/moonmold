@@ -1,5 +1,6 @@
 ///|
 priv struct Pad {
+  mut mobile : Array[@sketch.Variable]
   mut details : Bool
   mut infer : Bool
   mut copies : Int32
@@ -36,6 +37,7 @@ fn Pad::new(
   h : Int32,
 ) -> Pad raise {
   let pad = Pad::{
+    mobile: [],
     details: false,
     infer: true,
     copies: 2,
@@ -97,6 +99,7 @@ fn Pad::display(p : Pad, q : Profile, d : Design) -> Unit raise {
   let solved = q.settle(d)
   let layout = solved.solve(d)
   p.layout = layout
+  p.mobile = []
   p.model = solved
   p.issue = ""
   p.cells = if layout.curves.is_empty() {

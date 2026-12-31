@@ -8,6 +8,9 @@ fn SpatialIndex::merge_window(
   edited : Design,
   ids : Array[String],
 ) -> (Timeline, SpatialIndex) raise {
+  guard t.joints().is_empty() && t.groups.unwrap_or([]).is_empty() else {
+    fail("Edit mated definitions in the layout session")
+  }
   let src = scene_objects(original)
   let rows = scene_objects(edited.source)
   guard !ids.is_empty() && src.length() == rows.length() && src.length() <= 128 else {

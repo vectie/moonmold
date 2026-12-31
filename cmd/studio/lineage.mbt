@@ -3,7 +3,9 @@
 fn Timeline::supports(t : Timeline, i : Int32) -> Array[@brep.Reference] {
   let f = t.steps[i]
   let keys = f.op.keys().copy()
-  if f.op is Repeat(r) && r.kind != 3 && t.sketches().get(r.frame) is Some(p) {
+  if f.op is Repeat(r) &&
+    !r.follows_path() &&
+    t.sketches().get(r.frame) is Some(p) {
     match p.plane {
       Attached(k) => keys.push(k)
       Work(w) => keys.append(w.keys)
@@ -146,7 +148,9 @@ fn Timeline::repair_pick(
     }
   }
   let f = t.steps[i]
-  if f.op is Repeat(r) && r.kind != 3 && t.sketches().get(r.frame) is Some(p) {
+  if f.op is Repeat(r) &&
+    !r.follows_path() &&
+    t.sketches().get(r.frame) is Some(p) {
     return t.sketch(r.frame, @json.from_json(substitute(Json(p))))
   }
   if f.op is Build(r) && slot >= f.op.keys().length() {

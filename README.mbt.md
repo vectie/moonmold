@@ -16,6 +16,10 @@ PNG projections from a local MoonBit process. Scripts are disabled.
 
 [Editing a product without losing its intent, v68 to v78](docs/project/V68_TO_V78.md)
 
+[From an edit to a checked design, v79 to v89](docs/project/V79_TO_V89.md) · [Studio workflows](docs/project/V89.md)
+
+Open the [rails](fixtures/studio/mounting-rails.mold.json) and drop the [27.99 mm pitch request](fixtures/studio/rails.near.json) into Studio. Review the final bore. Its edge is only 0.03 mm from the end. Cancel, then preview a [4 mm edge requirement](fixtures/studio/rails.margin.json). Explore Pitch in the parameter editor to see where the design stops rebuilding.
+
 Try a 32 mm pitch on the rails. Preview flags the missed cut on each occurrence. Use the [four-bore requirements](fixtures/studio/rails.require.json) to make that result mandatory. The [native editing guide](docs/project/V78.md) covers configuration changes, drawing repair, local assembly edits and replay.
 
 Open the [mounting rails](fixtures/studio/mounting-rails.mold.json) and change Diameter from 8 to 10 mm. Check all eight bores, including the nested occurrence. Set Pitch to 12 mm with Diameter at 10 mm to see the minimum web condition reject the preview. Use the [adjustable vise](fixtures/studio/vise.mold.json) to inspect size checks and slider travel.

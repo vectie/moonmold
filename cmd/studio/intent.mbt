@@ -1,6 +1,8 @@
 ///|
 #derive(FromJson, ToJson)
 priv enum Requirement {
+  EndMargin(String, Double)
+  BoreSpacing(String, Double)
   Gap(String, String, Double)
   InBox(String, Vec, Vec)
   Linked(Destination, Destination)
@@ -100,6 +102,33 @@ fn Timeline::measured(input : Timeline, previous : Design?) -> Timeline raise {
 fn Design::validate_fit(d : Design) -> Unit raise {
   for req in d.timeline.requirements.unwrap_or([]) {
     match req {
+      EndMargin(id, mm) | BoreSpacing(id, mm) => {
+        let edge = req is EndMargin(_, _)
+        let rows = d.rims(id)
+        guard mm >= 0 && !rows.is_empty() else {
+          fail("Select plain bores and a nonnegative margin")
+        }
+        for m in rows {
+          let label = if edge { "end margin" } else { "bore spacing" }
+          guard (if edge { m.edge_mm } else { m.web_mm }) is Some(n) else {
+            fail(id + " / " + m.copy_key + " · unresolved " + label)
+          }
+          guard n + 1.0e-9 >= mm else {
+            fail(
+              id +
+              " / " +
+              m.copy_key +
+              " · " +
+              label +
+              " " +
+              n.to_string() +
+              " < " +
+              mm.to_string() +
+              " mm",
+            )
+          }
+        }
+      }
       PlanarWall(id, key, mm) => check_planar_wall(d.body(id), key, mm)
       RoundRadius(id, key, mm) => check_round_radius(d.body(id), key, mm)
       PatternBoundary(id, key, n) => {
@@ -235,6 +264,12 @@ fn Design::intent_report(d : Design) -> Json raise {
     "requirements": Json(t.requirements.unwrap_or([])),
     "independent_sites": Json(unlinked),
     "effects": Json(effects),
+    "bore_margins": Json(
+      d.parts
+      .filter(p => !p.presentation)
+      .map(p => d.rims(p.id, all=effects))
+      .flatten(),
+    ),
     "checks_for_review": Json(
       blockers.map(f => Json(f.request)) + review.map(e => Json(e)),
     ),

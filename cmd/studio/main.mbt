@@ -12,6 +12,106 @@ fn main {
   let w = 1200 - LEFT - RIGHT
   let h = 760 - TOP - FOOT
   let s = match args {
+    [_, "layout", path, request, dir] => {
+      let input = read_record(request)
+      guard input
+        is { "schema": "vectie.moonmold.layout.v1", "operations": ops, .. } &&
+        input is Object(fields) &&
+        fields.length() == 2 else {
+        fail("Choose a layout request")
+      }
+      layout_session(
+        @json.from_json(read_record(path)),
+        @json.from_json(ops),
+        dir,
+      )
+      return
+    }
+    [_, "page", path, x, y, z, u, r, q, index, out] => {
+      let cache : LayoutCache = @json.from_json(read_record(path))
+      fn n(s : String) -> Double raise {
+        @string.parse_double(s)
+      }
+      let (scene, count) = cache.page(
+        v(n(x), n(y), n(z)),
+        v(n(u), n(r), n(q)),
+        @string.parse_int(index),
+      )
+      save_record(out, scene)
+      println(count)
+      return
+    }
+    [_, "campaign", first, count, dir] => {
+      campaign(@string.parse_int(first), @string.parse_int(count), dir)
+      return
+    }
+    [_, "replay-trial", path, out] => {
+      guard read_record(path)
+        is { "family": Number(family, ..), "input": row, "exchange": check, .. } &&
+        [0.0, 1.0, 2.0, 3.0].contains(family) &&
+        check is (True | False) else {
+        fail("Choose a campaign case")
+      }
+      let c : Experiment = @json.from_json(row)
+      let (status, detail) = c.trial(family.to_int(), check is True)
+      save_record(out, { "outcome": status, "detail": detail })
+      guard status == "agree" else { fail(detail) }
+      return
+    }
+    [_, "motion", path, request, out] => {
+      let plan : MotionPlan = @json.from_json(read_record(request))
+      save_record(out, plan.compare(open_design(path, w, h).design))
+      return
+    }
+    [_, "recover", path, part, key, out] => {
+      let j : Journal = @json.from_json(read_record(path))
+      save_record(out, Json(j.recover(part, key)))
+      return
+    }
+    [_, "diagnose", path, out] => {
+      let j : Journal = @json.from_json(read_record(path))
+      save_record(out, j.isolate())
+      return
+    }
+    [_, "domain", path, name, low, high, count, out] => {
+      save_record(
+        out,
+        open_design(path, w, h).design.domain(
+          name,
+          @string.parse_double(low),
+          @string.parse_double(high),
+          @string.parse_int(count),
+        ),
+      )
+      return
+    }
+    [_, "envelope", path, x, y, z, u, r, q, radius, out] => {
+      fn n(s : String) -> Double raise {
+        @string.parse_double(s)
+      }
+      save_record(
+        out,
+        open_design(path, w, h).design.envelope(
+          v(n(x), n(y), n(z)),
+          v(n(u), n(r), n(q)),
+          n(radius),
+        ),
+      )
+      return
+    }
+    [_, "walls", path, x, y, z, out] => {
+      save_record(
+        out,
+        open_design(path, w, h).design.survey_walls(
+          v(
+            @string.parse_double(x),
+            @string.parse_double(y),
+            @string.parse_double(z),
+          ),
+        ),
+      )
+      return
+    }
     [_, "sequence", path, events, out] => {
       let (ok, result) = sequence_report(
         read_record(path),
@@ -213,7 +313,7 @@ fn main {
     [_, "new"] => Studio::new(blank(), w, h)
     _ =>
       fail(
-        "moonmold-studio [new | preview PROJECT REQUEST REPORT | revise PROJECT REQUEST NEW_PROJECT | sequence PROJECT CASE REPORT | reach PROJECT REQUEST REPORT | drawings PROJECT REPORT | divide PROJECT FIRST SECOND REPORT | merge-window PROJECT ORIGINAL EDITED DIR INSTANCE... | open PROJECT_OR_STEP | snapshot [PROJECT_OR_STEP] PNG | replay-case CASE REPORT | lab SEED COUNT DIR | window PROJECT X0 Y0 Z0 X1 Y1 Z1 DIR | flat PROJECT_OR_STEP PART K DIR | lineage PROJECT REPORT | repair PROJECT FEATURE SLOT ENTITY OUTPUT | audit PROJECT REPORT | impact PROJECT NAME VALUE REPORT | link PROJECT EXTERNAL PART INDEX NEW_PROJECT | family PROJECT DIR | deliver PROJECT_OR_STEP DIR | compare PROJECT_OR_STEP RETURNED_STEP REPORT | restore-names SOURCE RETURNED_STEP NEW_STEP | smoke | version]",
+        "moonmold-studio [new | diagnose PROJECT REPORT | recover PROJECT PART KEY NEW_PROJECT | domain PROJECT INPUT LO HI DIVISIONS REPORT | walls PROJECT X Y Z REPORT | envelope PROJECT X0 Y0 Z0 X1 Y1 Z1 RADIUS REPORT | motion PROJECT REQUEST REPORT | layout PROJECT REQUEST DIR | page INDEX X0 Y0 Z0 X1 Y1 Z1 PAGE OUT | campaign FIRST COUNT DIR | replay-trial CASE OUT | preview PROJECT REQUEST REPORT | revise PROJECT REQUEST NEW_PROJECT | sequence PROJECT CASE REPORT | reach PROJECT REQUEST REPORT | drawings PROJECT REPORT | divide PROJECT FIRST SECOND REPORT | merge-window PROJECT ORIGINAL EDITED DIR INSTANCE... | open PROJECT_OR_STEP | snapshot [PROJECT_OR_STEP] PNG | replay-case CASE REPORT | lab SEED COUNT DIR | window PROJECT X0 Y0 Z0 X1 Y1 Z1 DIR | flat PROJECT_OR_STEP PART K DIR | lineage PROJECT REPORT | repair PROJECT FEATURE SLOT ENTITY OUTPUT | audit PROJECT REPORT | impact PROJECT NAME VALUE REPORT | link PROJECT EXTERNAL PART INDEX NEW_PROJECT | family PROJECT DIR | deliver PROJECT_OR_STEP DIR | compare PROJECT_OR_STEP RETURNED_STEP REPORT | restore-names SOURCE RETURNED_STEP NEW_STEP | smoke | version]",
       )
   }
   if args is ([_, "snapshot", path] | [_, "snapshot", _, path]) {

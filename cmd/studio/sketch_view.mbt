@@ -105,6 +105,14 @@ fn Pad::plot(d : Pad, p : Paint, s : Studio) -> Unit raise {
   }
   for (id, a) in d.model.points {
     let (x, y) = d.screen(a)
+    if x >= 12 && x < w - 12 && y >= 12 && y < h - 12 {
+      if d.mobile.contains(X(id)) {
+        p.rect(LEFT + x - 12, TOP + y - 1, 25, 3, 0xBF5728)
+      }
+      if d.mobile.contains(Y(id)) {
+        p.rect(LEFT + x - 1, TOP + y - 12, 3, 25, 0xBF5728)
+      }
+    }
     if x >= 0 && y >= 0 && x < w && y < h {
       p.rect(
         LEFT + x - 4,
@@ -416,6 +424,10 @@ fn Pad::panel(d : Pad, s : Studio, p : Paint) -> Array[Button] raise {
         (l("Project #", "投影编号"), 30),
         (l("Split at t", "按 t 分割"), 31),
         (l("Trim to t", "保留到 t"), 32),
+        (l("Constrain", "自动约束"), 33),
+        (l("Dimension", "自动标注"), 34),
+        (l("G2 join", "曲率连续"), 35),
+        (l("Mobility", "可动方向"), 36),
       ] {
       control(
         p,
@@ -429,7 +441,7 @@ fn Pad::panel(d : Pad, s : Studio, p : Paint) -> Array[Button] raise {
         enabled=match n {
           29 | 30 => d.index > 0
           31 | 32 => sel
-          19 | 20 => true
+          19 | 20 | 33 | 34 | 36 => true
           28 => d.node is Some(_)
           12 => !d.model.plan.rules.is_empty()
           9 | 24 => sel
@@ -439,22 +451,8 @@ fn Pad::panel(d : Pad, s : Studio, p : Paint) -> Array[Button] raise {
     }
     p.text(
       x,
-      y + 391,
-      l("# earlier sketch · 0 < t < 1", "# 在前的草图 · 0 < t < 1"),
-      SUB,
-      limit=208,
-    )
-    p.text(
-      x,
-      y + 415,
-      l("Pick geometry, then mirror line.", "先选几何，再选镜像轴。"),
-      SUB,
-      limit=208,
-    )
-    p.text(
-      x,
       y + 439,
-      l("Set count, then enter pitch.", "先设总数，再输入间距。"),
+      l("Picked point sets the datum.", "选中点作为标注基准"),
       SUB,
       limit=208,
     )

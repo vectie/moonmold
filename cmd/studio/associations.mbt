@@ -1,7 +1,7 @@
 ///|
 fn Symbol::references(item : Symbol) -> Array[@brep.Reference] {
   match item {
-    Note(_) | ListParts => []
+    Note(_) | ListParts | HoleTable => []
     Size(a, b, _) | Control(a, Some(b), _) => [a, b]
     Balloon(k)
     | Leader(k, _)
@@ -65,6 +65,7 @@ fn Design::dimension_sheet(d : Design, id : String) -> Timeline raise {
     fail("Choose a part with unique planar extent faces")
   }
   marks.push({ view: 0, x: 271, y: 46, item: ListParts, })
+  marks.push({ view: 0, x: 271, y: 78, item: HoleTable, })
   let sheet : Leaf = { title: id, part: Some(id), views, marks, }
   let book = d.timeline.book.unwrap_or({ sheets: [], revision: 0, })
   { ..d.timeline, book: Some({ ..book, sheets: book.sheets + [sheet], }), }
@@ -80,7 +81,7 @@ fn Symbol::rebind(
     fail("Choose the same kind of drawing entity")
   }
   match item {
-    Note(_) | ListParts => fail("No drawing reference")
+    Note(_) | ListParts | HoleTable => fail("No drawing reference")
     Size(a, b, h) => if slot == 0 { Size(k, b, h) } else { Size(a, k, h) }
     Control(a, b, n) =>
       if slot == 0 {
@@ -142,8 +143,30 @@ fn Design::drawing_review(d : Design) -> Json {
             })
           }
         }
+        let review : Json = if s.part is Some(id) {
+          let table = d.schedule(id)
+          let linked = s.marks.any(m => m.item is HoleTable)
+          let missing = table.missing.copy()
+          if !linked {
+            for h in table.holes {
+              missing.push(h.key)
+            }
+          }
+          if dims.length() < 3 {
+            missing.push("Review overall dimensions")
+          }
+          {
+            "linked_table": linked,
+            "schedule": Json(table),
+            "unaccounted": Json(missing),
+            "scope": "overall dimensions and plain bores",
+          }
+        } else {
+          Json::null()
+        }
         {
           "sheet": j + 1,
+          "coverage": review,
           "dimensions": Json(dims),
           "conflicts": Json(layout.conflicts),
         }

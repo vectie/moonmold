@@ -36,6 +36,7 @@ priv struct Step {
 ///|
 #derive(ToJson, FromJson)
 priv enum Op {
+  BevelPair(@brep.Reference, @brep.Reference, Double, Double)
   Repeat(Series)
   Thicken(Int32, Double)
   SewSheets(Array[(String, Int32, Bool)])
@@ -64,6 +65,7 @@ fn Op::creates(op : Op) -> Bool {
 ///|
 fn Op::keys(op : Op) -> Array[@brep.Reference] {
   match op {
+    BevelPair(edge, side, _, _) => [edge, side]
     Formed(_)
     | Routed(_)
     | Thicken(_, _)
@@ -90,6 +92,8 @@ fn Op::keys(op : Op) -> Array[@brep.Reference] {
 ///|
 fn Step::lower(f : Step, body : Json, t : Timeline, doc : Json) -> Json raise {
   match f.op {
+    BevelPair(edge, side, x, y) =>
+      evaluate(t, doc, None).bevel_pair(f.id, body, edge, side, x, y)
     Formed(recipe) => {
       let shape = recipe.compile(false, timeline=t).0
       if f.offset is Some(p) {
@@ -126,7 +130,8 @@ fn Step::lower(f : Step, body : Json, t : Timeline, doc : Json) -> Json raise {
       let linked = profile.plane is (Attached(_) | Work(_)) ||
         profile.blocks is Some(_) ||
         !profile.links.is_empty() ||
-        r.stop is Some(_)
+        r.stop is Some(_) ||
+        r.tool == Through
       let seed = evaluate(t, if linked { doc } else { blank() }, None)
       let shape = r.shape(f.id, t, seed)
       match r.mode {
@@ -368,7 +373,7 @@ fn Timeline::source(
       for projection in p.links {
         refs.push(projection.source)
       }
-      if p.blocks is Some(_) {
+      if p.blocks is Some(_) || r.tool == Through {
         Json((t.profiles, doc()))
       } else {
         Json(p)
@@ -391,11 +396,12 @@ fn Timeline::source(
       lowered[key] = { ..old, reused: true, }
       return old.output
     }
-    let needs_parts = f.op is Mold(_, _) ||
+    let needs_parts = f.op is (Mold(_, _) | BevelPair(_, _, _, _)) ||
       (
         f.op is Build(r) &&
         (
           !refs.is_empty() ||
+          r.tool == Through ||
           t.sketches().get(r.sketch) is Some({ blocks: Some(_), .. })
         )
       )

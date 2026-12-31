@@ -39,6 +39,7 @@ fn Tool::edit(t : Tool, value : Double) -> @brep.Edit {
 
 ///|
 priv enum Gesture {
+  SlideDrive(Int32, Int32, Int32, Double, Double, Double)
   Idle
   Orbit(Int32, Int32, Camera)
   Pan(Int32, Int32, Camera)
@@ -47,6 +48,7 @@ priv enum Gesture {
 
 ///|
 priv struct Studio {
+  mut review : Review?
   mut editor : ParameterEditor?
   mut design : Design
   mut camera : Camera
@@ -107,6 +109,7 @@ fn Studio::loaded(
 ) -> Studio {
   {
     design,
+    review: None,
     editor: None,
     camera: fit(design, width, height),
     selected: None,
@@ -183,6 +186,7 @@ fn Studio::message(s : Studio, text : String, problem~ : Bool = false) -> Unit {
 
 ///|
 fn Studio::cancel(s : Studio) -> Unit {
+  s.review = None
   s.editor = None
   s.field = None
   s.rebind = false
@@ -295,11 +299,22 @@ fn Studio::begin(
     s.gesture = Pan(x, y, s.camera)
     return
   }
-  if s.draft is Some(_) {
+  if s.draft is Some(_) || s.review is Some(_) {
     return
   }
   let p = s.frame().pick(s.design, x, y, s.filter)
   if s.station is Some(a) {
+    if a.op == Actuate && a.choices[0] == 0 && p is Some(hit) {
+      let j = a.index(0)
+      let k = a.index(1)
+      if s.design.timeline.joints().get(j) is Some(m) &&
+        s.design.parts[hit.part].id == m.follower.occurrence &&
+        m.channels.get(k) is Some(c) &&
+        c.input is Drive(q) {
+        s.gesture = SlideDrive(x, j, k, q, c.low, c.high)
+        return
+      }
+    }
     if p is Some(hit) {
       if a.picks.search_by(q => q == hit) is Some(k) {
         ignore(a.picks.remove(k))
@@ -337,6 +352,7 @@ fn Studio::begin(
       fail(s.l("Select the same entity type", "请选择同一类型"))
     }
     let op = match f.op {
+      BevelPair(_, side, x, y) => BevelPair(key, side, x, y)
       Direct(_, e) => Direct(key, e)
       Finish(_, e) => Finish(key, e)
       Formed(_)
@@ -404,6 +420,16 @@ fn Studio::motion(s : Studio, x : Int32, y : Int32) -> Bool raise {
     return false
   }
   match s.gesture {
+    SlideDrive(start, j, k, q, lo, hi) => {
+      guard s.station is Some(a) && a.op == Actuate else { return false }
+      let n = (q + (x - start).to_double() * (hi - lo) / s.width.to_double())
+        .min(hi)
+        .max(lo)
+      a.values[2] = n.to_string()
+      s.draft = None
+      s.draft = Some(s.design.revise([Position([(j, k)], [n])]))
+      a.result = s.l("Drive ", "驱动 ") + distance_text(n)
+    }
     Idle => {
       if s.draft is Some(_) {
         return false

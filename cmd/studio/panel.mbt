@@ -31,6 +31,9 @@ fn control(
 
 ///|
 fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
+  if s.review is Some(r) {
+    return r.panel(s, p)
+  }
   let w = p.canvas.width
   let h = p.canvas.height
   let x = w - RIGHT
@@ -543,6 +546,16 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
         top + 85,
         l("Drag an edge to round it.", "拖动边添加圆角。"),
         SUB,
+      )
+      control(
+        p,
+        list,
+        a,
+        top + 180,
+        208,
+        l("Review design", "设计复核"),
+        ReviewAction(0),
+        enabled=s.draft is None && !s.design.parts[s.tree].presentation,
       )
       if s.hover is Some(hit) {
         let who = s.design.parts[hit.part].id

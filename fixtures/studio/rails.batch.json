@@ -1,0 +1,7 @@
+{
+  "schema": "vectie.moonmold.revision.v1",
+  "edits": [
+    ["Set", "Diameter", 10],
+    ["Set", "Pitch", 24]
+  ]
+}

@@ -57,12 +57,27 @@ async fn main {
     fail("Configuration preview")
   }
   run(["revise", rails, settings, dir + "/configured.mold.json"])
+  run(["family", dir + "/configured.mold.json", dir + "/variants"])
+  for (i, title) in [(1, "4 BORES"), (2, "1 BORE")] {
+    let sheets = dir + "/variants/size-" + i.to_string() + "/sheets/"
+    for file in ["set.pdf", "sheet-1.dxf", "sheet-1.svg"] {
+      guard @fs.read_text(sheets + file).contains(title) else {
+        fail("Missing " + title + " in " + file)
+      }
+    }
+  }
   run(["drawings", dir + "/configured.mold.json", dir + "/drawing.json"])
   guard read("drawing.json")
     is {
       "sheets": [
         {
           "dimensions": [{ "mm": 104, .. }, { "mm": 24, .. }, { "mm": 6, .. }],
+          "coverage": {
+            "linked_table": true,
+            "schedule": { "holes": [_], "material": "brass", .. },
+            "unaccounted": [],
+            ..
+          },
           "conflicts": [],
           ..
         },
@@ -78,6 +93,114 @@ async fn main {
     "fixtures/studio/rails.require.json",
     dir + "/strict.mold.json",
   ])
+  let strict = dir + "/strict.mold.json"
+  let near = dir + "/near.mold.json"
+  run(["revise", strict, "fixtures/studio/rails.near.json", near])
+  run(["walls", near, "0", "0", "1", dir + "/walls.json"])
+  for (radius, state) in [("3", "separated"), ("5", "contact")] {
+    let name = "tool-" + radius + ".json"
+    run([
+      "envelope",
+      near,
+      "16",
+      "12",
+      "-1",
+      "16",
+      "12",
+      "12",
+      radius,
+      dir + "/" + name,
+    ])
+    guard read(name) is { "state": String(actual), .. } && state == actual else {
+      fail("Check the cylindrical tool envelope")
+    }
+  }
+  guard read("walls.json")
+    is { "parts": Array(parts), "global_minimum_certified": false, .. } &&
+    parts.length() == 2 else {
+    fail("Missing rail survey")
+  }
+  for part in parts {
+    guard part
+      is {
+        "planar_openings": [
+          _,
+          _,
+          _,
+          {
+            "edge_mm": Number(m, ..),
+            "witness": { "x": Number(x, ..), .. },
+            ..
+          },
+        ],
+        ..
+      } &&
+      (m - 0.03).abs() < 1.0e-7 &&
+      (x - 104).abs() < 1.0e-7 else {
+      fail("Expected 0.03 mm at the last hole")
+    }
+  }
+  let reversed : Json = {
+    "schema": "vectie.moonmold.revision.v1",
+    "edits": [["Set", "Pitch", 24], ["Set", "Diameter", 10]],
+  }
+  @fs.write_text(dir + "/reverse.json", reversed.stringify())
+  run([
+    "revise",
+    near,
+    "fixtures/studio/rails.batch.json",
+    dir + "/batch.mold.json",
+  ])
+  run(["revise", near, dir + "/reverse.json", dir + "/reverse.mold.json"])
+  assert_eq(read("batch.mold.json"), read("reverse.mold.json"))
+  run(["diagnose", near, dir + "/diagnose.json"])
+  let broken = @json.parse(@fs.read_text(rails))
+  guard broken
+    is {
+      "design": { "parameters": { "rows": [_, Object(row), ..], .. }, .. },
+      ..
+    } else {
+    fail("Missing rail pitch")
+  }
+  row["source"] = ["Fixed", 28]
+  @fs.write_text(dir + "/tangent.mold.json", broken.stringify())
+  run(["diagnose", dir + "/tangent.mold.json", dir + "/failure.json"])
+  guard read("failure.json")
+    is {
+      "stage": "features",
+      "issuable": false,
+      "verified_suppressions": [["Enable", "rail", "row", false]],
+      ..
+    } else {
+    fail("Check the tangent bore diagnostic")
+  }
+  run([
+    "recover",
+    dir + "/tangent.mold.json",
+    "rail",
+    "row",
+    dir + "/recovered.mold.json",
+  ])
+  run(["diagnose", dir + "/recovered.mold.json", dir + "/recovered.json"])
+  guard read("recovered.json") is { "stage": "complete", .. } else {
+    fail("Check recovered journal")
+  }
+  guard read("diagnose.json") is { "stage": "complete", "issuable": false, .. } else {
+    fail("Inspect the model history")
+  }
+  let limited = dir + "/limited.mold.json"
+  run(["revise", rails, "fixtures/studio/rails.margin.json", limited])
+  run(["domain", limited, "Pitch", "11", "30", "5", dir + "/limits.json"])
+  guard read("limits.json")
+    is {
+      "intervals": [{ "low": Number(lo, ..), "high": Number(hi, ..), .. }],
+      "certified": false,
+      ..
+    } &&
+    (lo - 14).abs() < 1.0e-6 &&
+    (hi - 80.0 / 3).abs() < 1.0e-6 else {
+    fail("Check material limits")
+  }
   let refused = @process.run(
     bin + "/moonmold-studio",
     ["impact", dir + "/strict.mold.json", "Pitch", "32", dir + "/invalid.json"],
@@ -104,6 +227,21 @@ async fn main {
     fail("Check repeated through holes on both occurrences")
   }
   let vise = "fixtures/studio/vise.mold.json"
+  run(["motion", vise, "fixtures/studio/vise.motion.json", dir + "/motion.json"])
+  guard read("motion.json")
+    is {
+      "active": {
+        "target_found": true,
+        "target_inputs": [Number(input, ..)],
+        "sweeps": [{ "fraction_of_travel": _, .. }],
+        ..
+      },
+      "configurations": [_, _, _],
+      ..
+    } &&
+    (input + 10).abs() < 0.001 else {
+    fail("Check motion trace")
+  }
   let target : Json = {
     "joint": 0,
     "channel": 0,
@@ -252,6 +390,41 @@ async fn main {
   t["instances"] = Json(instances)
   let large = dir + "/large.mold.json"
   @fs.write_text(large, seed.stringify())
+  let moves : Json = {
+    "schema": "vectie.moonmold.layout.v1",
+    "operations": [
+      ["Shift", "copy-9999", { "x": 1, "y": 0, "z": 0 }],
+      ["InspectPair", "copy-9999", "copy-9998"],
+    ],
+  }
+  @fs.write_text(dir + "/moves.json", moves.stringify())
+  run(["layout", large, dir + "/moves.json", dir + "/layout"])
+  guard read("layout/review.json")
+    is {
+      "events": [
+        { "changed": ["copy-9999"], "retained": 9999, "compiled": 0, .. },
+        { "result": _, .. },
+      ],
+      ..
+    } else {
+    fail("Check retained definitions")
+  }
+  run([
+    "page",
+    dir + "/layout/layout.index.json",
+    "-100",
+    "-100",
+    "-100",
+    "2200",
+    "2200",
+    "200",
+    "78",
+    dir + "/page.json",
+  ])
+  guard read("page.json") is { "objects": Array(objects), .. } &&
+    objects.length() == 16 else {
+    fail("Check the final page")
+  }
   run(["window", large, "-5", "-5", "-5", "30", "30", "100", dir + "/window"])
   guard read("window/index.json")
     is {
@@ -314,6 +487,28 @@ async fn main {
   ])
   guard read("replay.json") is { "outcome": "pass", .. } else {
     fail("Check replay")
+  }
+  run(["campaign", "0", "4", dir + "/pilot"])
+  let replay : Json = {
+    "family": 1,
+    "input": @json.parse(
+      @fs.read_text("fixtures/studio/drill-reorder.case.json"),
+    ),
+    "exchange": true,
+  }
+  @fs.write_text(dir + "/trial.json", replay.stringify())
+  run(["replay-trial", dir + "/trial.json", dir + "/trial-result.json"])
+  guard read("trial-result.json") is { "outcome": "agree", .. } else {
+    fail("Check shared stock replay")
+  }
+  guard read("pilot/results.json")
+    is {
+      "totals": { "agree": 4, .. },
+      "step_attempts": 4,
+      "exceptions": [],
+      ..
+    } else {
+    fail("Check four independent trials")
   }
   println("Studio checks passed")
 }
