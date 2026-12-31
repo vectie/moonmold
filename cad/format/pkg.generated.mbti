@@ -27,6 +27,17 @@ pub fn zip(Array[(String, Bytes)]) -> Bytes
 // Errors
 
 // Types and methods
+pub struct Raster {
+  width : Int32
+  height : Int32
+  colors : FixedArray[Int32]
+  depth : FixedArray[Double]
+  owners : FixedArray[Int32]
+}
+pub fn Raster::new(Int32, Int32, Int32) -> Self raise
+pub fn Raster::png(Self) -> Bytes
+pub fn Raster::triangle(Self, @solid.Vec, @solid.Vec, @solid.Vec, Int32, owner? : Int32) -> Unit
+
 pub struct Viewport {
   // private fields
 }

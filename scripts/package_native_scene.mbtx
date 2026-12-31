@@ -16,29 +16,45 @@ async fn run(program : String, args : Array[String]) -> String {
 ///|
 /// Ship only native MoonBit programs. None requires a source checkout.
 async fn main {
-  guard @env.args() is [_, target] &&
-    target.has_prefix("/Users/kq/moonsuite/") &&
+  let (target, studio) = match @env.args() {
+    [_, path] => (path, false)
+    [_, path, "--studio"] => (path, true)
+    _ => fail("Expected NEW_OUTPUT_DIRECTORY [--studio]")
+  }
+  guard target.has_prefix("/Users/kq/moonsuite/") &&
     !target.contains("..") &&
     !@fs.path_exists(target) else {
     fail(
       "Choose a fresh MoonSuite directory for the portable native scene tools",
     )
   }
+  let programs = [
+    ("native_cad", "moonmold-native-cad"),
+    ("workbench", "moonmold"),
+    ("moonflow_adapter", "moonmold-moonflow"),
+  ]
+  if studio {
+    programs.push(("studio", "moonmold-studio"))
+  }
   ignore(
-    run("moon", [
-      "build", "--target", "native", "--release", "--strip", "cmd/native_cad", "cmd/workbench",
-      "cmd/moonflow_adapter",
-    ]),
+    run(
+      "moon",
+      ["build", "--target", "native", "--release", "--strip"] +
+      programs.map(pair => "cmd/" + pair.0),
+    ),
   )
   @fs.create_dir(target)
   @fs.create_dir(target + "/bin")
   let entries : Array[Json] = []
-  for
-    (pkg, name) in [
-      ("native_cad", "moonmold-native-cad"),
-      ("workbench", "moonmold"),
-      ("moonflow_adapter", "moonmold-moonflow"),
-    ] {
+  async fn record(file : String) {
+    let sha = run("shasum", ["-a", "256", target + "/" + file])
+      .split(" ")
+      .next()
+      .unwrap()
+      .to_owned()
+    entries.push({ "path": file, "sha256": sha })
+  }
+  for (pkg, name) in programs {
     let file = "bin/" + name
     let source = "_build/native/release/build/cmd/" + pkg + "/" + pkg + ".exe"
     let dest = target + "/" + file
@@ -52,14 +68,41 @@ async fn main {
         )
       "workbench" =>
         assert_eq(run(dest, ["version"]), "vectie.moonmold.workbench.v1")
+      "studio" => {
+        // Relocate the window library without making the CLI or the
+        // local form workbench load a desktop runtime.
+        let home = "/opt/homebrew/opt/sdl3/"
+        let lib = "lib/libSDL3.0.dylib"
+        let copy = target + "/" + lib
+        @fs.create_dir(target + "/lib")
+        @fs.write_bytes_to_file(copy, @fs.read_file_to_bytes(home + lib))
+        @fs.write_bytes_to_file(
+          target + "/lib/SDL3-LICENSE.txt",
+          @fs.read_file_to_bytes(home + "LICENSE.txt"),
+        )
+        ignore(
+          run("install_name_tool", ["-id", "@loader_path/libSDL3.0.dylib", copy]),
+        )
+        ignore(
+          run("install_name_tool", [
+            "-change",
+            home + lib,
+            "@executable_path/../" + lib,
+            dest,
+          ]),
+        )
+        for path in [copy, dest] {
+          ignore(run("codesign", ["--force", "--sign", "-", path]))
+          ignore(run("codesign", ["--verify", path]))
+          assert_false(run("otool", ["-L", path]).contains("/opt/homebrew/"))
+        }
+        record(lib)
+        record("lib/SDL3-LICENSE.txt")
+        assert_eq(run(dest, ["version"]), "vectie.moonmold.studio.v1")
+      }
       _ => ignore(@json.parse(run(dest, ["capability"])))
     }
-    let sha = run("shasum", ["-a", "256", dest])
-      .split(" ")
-      .next()
-      .unwrap()
-      .to_owned()
-    entries.push({ "path": file, "sha256": sha })
+    record(file)
   }
   let manifest : Json = {
     "protocol": "vectie.moonmold.native-scene.v1",

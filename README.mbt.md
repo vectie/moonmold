@@ -8,6 +8,15 @@ MoonMold is a MoonBit CAD kernel, local workbench and MoonFlow adapter.
 It builds and runs natively. The workbench sends plain HTML forms and
 PNG projections from a local MoonBit process. Scripts are disabled.
 
+[Native modeling and exchange plan, v38 to v46](docs/project/V38_TO_V46.md)
+
+## Native desktop on Apple silicon
+
+[Studio](docs/project/V38.md) opens a native window. Select a face,
+edge or vertex, drag a dimension and apply or discard the exact preview.
+Run `moon run --target native cmd/studio` with SDL3 installed, or
+launch the packaged `bin/moonmold-studio`.
+
 ## Start the workbench
 
 Use the MoonBit toolchain with native compilation and the dependencies

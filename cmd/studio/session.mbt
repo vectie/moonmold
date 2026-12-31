@@ -1,0 +1,327 @@
+///|
+#derive(Eq)
+priv enum Tool {
+  Push
+  Diameter
+  Bore
+  Bevel
+  Round
+}
+
+///|
+fn Pick::tools(p : Pick, d : Design) -> Array[Tool] {
+  let part = d.parts[p.part]
+  if part.presentation {
+    return []
+  }
+  match p.kind {
+    Vertex => []
+    Edge => [Round, Bevel]
+    Face =>
+      match part.body.faces[p.index].surface {
+        Plane(_, _) => [Push, Bore]
+        Cylinder(_, _) => [Diameter]
+        _ => []
+      }
+  }
+}
+
+///|
+fn Tool::edit(t : Tool, value : Double) -> @brep.Edit {
+  match t {
+    Push => Offset(value)
+    Diameter => Diameter(value)
+    Bore => Drill({ u: 0, v: 0, diameter: value, depth: None, entry: Plain, })
+    Bevel => Chamfer(value, [])
+    Round => Fillet(value, [])
+  }
+}
+
+///|
+priv enum Gesture {
+  Idle
+  Orbit(Int32, Int32, Camera)
+  Pan(Int32, Int32, Camera)
+  Drag(Int32, Int32, Double, Double, Double)
+}
+
+///|
+priv struct Studio {
+  mut design : Design
+  mut camera : Camera
+  mut selected : Pick?
+  mut datum : @brep.Datum?
+  mut hover : Pick?
+  mut tool : Tool?
+  mut gesture : Gesture
+  mut draft : Design?
+  mut typed : String
+  mut typing : Bool
+  mut snap : Double
+  mut notice : String
+  mut problem : Bool
+  mut zh : Bool
+  mut filter : @brep.Kind?
+  undo : Array[Json]
+  redo : Array[Json]
+  mut width : Int32
+  mut height : Int32
+  mut drawing : Picture?
+  mut start : Bool
+  mut tree : Int32
+}
+
+///|
+fn Studio::new(source : Json, width : Int32, height : Int32) -> Studio raise {
+  let design = compile(source, None)
+  {
+    design,
+    camera: fit(design, width, height),
+    selected: None,
+    datum: None,
+    hover: None,
+    tool: None,
+    gesture: Idle,
+    draft: None,
+    typed: "",
+    typing: false,
+    snap: 1,
+    notice: "",
+    problem: false,
+    zh: false,
+    filter: None,
+    undo: [],
+    redo: [],
+    width,
+    height,
+    drawing: None,
+    start: false,
+    tree: 0,
+  }
+}
+
+///|
+fn Studio::l(s : Studio, en : String, zh : String) -> String {
+  if s.zh {
+    zh
+  } else {
+    en
+  }
+}
+
+///|
+fn Studio::show(s : Studio) -> Design {
+  s.draft.unwrap_or(s.design)
+}
+
+///|
+fn Studio::frame(s : Studio) -> Picture raise {
+  if s.drawing is Some(f) {
+    return f
+  }
+  let f = Picture::render(
+    s.show(),
+    s.camera,
+    s.width,
+    s.height,
+    if s.draft is None {
+      s.selected
+    } else {
+      None
+    },
+  )
+  s.drawing = Some(f)
+  f
+}
+
+///|
+fn Studio::message(s : Studio, text : String, problem~ : Bool = false) -> Unit {
+  s.notice = text
+  s.problem = problem
+}
+
+///|
+fn Studio::cancel(s : Studio) -> Unit {
+  s.draft = None
+  s.gesture = Idle
+  s.typed = ""
+  s.typing = false
+  s.message("")
+  s.drawing = None
+}
+
+///|
+fn Studio::select(s : Studio, pick : Pick?) -> Unit {
+  s.cancel()
+  s.selected = pick
+  s.hover = None
+  s.datum = None
+  s.tool = None
+  if pick is Some(p) {
+    s.tree = p.part
+    let part = s.design.parts[p.part]
+    if !part.presentation {
+      s.datum = Some(part.body.datum(part.id, s.design.reference(p))) catch {
+        _ => None
+      }
+      s.tool = p.tools(s.design).get(0)
+    }
+  }
+}
+
+///|
+fn distance_text(n : Double) -> String {
+  ((n * 1000).round() / 1000).to_string()
+}
+
+///|
+fn Studio::preview(s : Studio, value : String) -> Unit {
+  s.draft = None
+  s.drawing = None
+  s.typed = value
+  s.message("")
+  guard s.selected is Some(p) && s.tool is Some(t) else { return }
+  if value.is_empty() || value == "-" || value == "." {
+    return
+  }
+  try {
+    let n = @string.parse_double(value)
+    guard n.is_finite() && n != 0 && (t == Push || n > 0) else {
+      fail(s.l("Check the distance", "请检查距离"))
+    }
+    s.draft = Some(s.design.change(p, t.edit(n)))
+  } catch {
+    e => s.message(e.to_string(), problem=true)
+  }
+}
+
+///|
+fn Studio::accept(s : Studio, d : Design) -> Unit {
+  s.undo.push(s.design.source)
+  s.redo.clear()
+  s.design = d
+  s.tree = 0
+  s.start = false
+  s.select(None)
+}
+
+///|
+fn Studio::restore(s : Studio, forward : Bool) -> Unit raise {
+  let (a, b) = if forward { (s.redo, s.undo) } else { (s.undo, s.redo) }
+  guard a.last() is Some(source) else { return }
+  let next = compile(source, Some(s.design))
+  b.push(s.design.source)
+  ignore(a.pop())
+  s.design = next
+  s.tree = 0
+  s.select(None)
+}
+
+///|
+fn Studio::begin(
+  s : Studio,
+  x : Int32,
+  y : Int32,
+  button : Int32,
+) -> Unit raise {
+  if button == 3 {
+    s.gesture = Orbit(x, y, s.camera)
+    return
+  }
+  if button == 2 {
+    s.gesture = Pan(x, y, s.camera)
+    return
+  }
+  if s.draft is Some(_) {
+    return
+  }
+  let p = s.frame().pick(s.design, x, y, s.filter)
+  let last = s.tool
+  let same = p == s.selected
+  s.select(p)
+  if same {
+    s.tool = last
+  }
+  guard s.tool is Some(t) && p is Some(hit) else { return }
+  let basis = s.camera.basis()
+  let (dx, dy, base) = match t {
+    Push => {
+      guard s.design.parts[hit.part].body.faces[hit.index].surface
+        is Plane(_, n) else {
+        return
+      }
+      let sign = if s.design.parts[hit.part].body.faces[hit.index].positive {
+        1.0
+      } else {
+        -1.0
+      }
+      let a = n.dot(basis.right) * sign
+      let b = n.dot(basis.down) * sign
+      let length = a * a + b * b
+      if length < 0.04 {
+        (0.0, -1.0, 0.0)
+      } else {
+        (a / length, b / length, 0.0)
+      }
+    }
+    Diameter => {
+      guard s.design.parts[hit.part].body.faces[hit.index].surface
+        is Cylinder(_, r) else {
+        return
+      }
+      (0.0, -1.0, 2 * r)
+    }
+    _ => (0.0, -1.0, 0.0)
+  }
+  s.gesture = Drag(x, y, dx, dy, base)
+}
+
+///|
+fn Studio::motion(s : Studio, x : Int32, y : Int32) -> Bool raise {
+  match s.gesture {
+    Idle => {
+      if s.draft is Some(_) {
+        return false
+      }
+      let p = s.frame().pick(s.design, x, y, s.filter)
+      if p == s.hover {
+        return false
+      }
+      s.hover = p
+      return true
+    }
+    Orbit(a, b, c) =>
+      s.camera = {
+        ..c,
+        yaw: c.yaw - (x - a).to_double() * 0.009,
+        pitch: (c.pitch + (y - b).to_double() * 0.009)
+        .max(-1.5707963)
+        .min(1.5707963),
+      }
+    Pan(a, b, c) =>
+      s.camera = {
+        ..c,
+        x: c.x + (x - a).to_double(),
+        y: c.y + (y - b).to_double(),
+      }
+    Drag(a, b, dx, dy, base) => {
+      if (x - a).abs() + (y - b).abs() < 4 && s.typed.is_empty() {
+        return false
+      }
+      let delta = (dx * (x - a).to_double() + dy * (y - b).to_double()) /
+        s.camera.scale
+      let value = base + (delta / s.snap).round() * s.snap
+      let next = if (value - base).abs() < 1.0e-9 {
+        ""
+      } else {
+        distance_text(value)
+      }
+      if next == s.typed {
+        return false
+      }
+      s.preview(next)
+    }
+  }
+  s.drawing = None
+  true
+}

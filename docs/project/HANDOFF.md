@@ -2,6 +2,21 @@
 
 ## Native runtime
 
+- [Studio](V38.md) and the form workbench are separate native hosts.
+  Build the Apple silicon window with the package script's `--studio`
+  switch. Check the relocated SDL install name and both signatures
+  from the unzipped copy. The three existing programs remain usable
+  without the desktop library.
+- Never persist raster indices. Capture the selected occurrence and
+  resolve its exact topology before applying a change. A new failed
+  preview must clear the previous draft. The mounting plate needs
+  through drilling. A finite cylinder ending at Z = 14 leaves a blind
+  hole after changing the plate thickness from 12 to 15 mm.
+- The macOS window receives coordinates in logical points. Use the
+  actual canvas offset before unprojecting, and keep the target under
+  the pointer on wheel zoom. Check the minimum 900 × 600 window in
+  both languages. Latin labels use Helvetica Neue for ² and ³.
+
 - Run the [flat and grazing checks](V37.md#flat-points-and-grazing-sections)
   when changing plane cuts. One isolated point can lie on a
   one-sided face. It has no stroke or area. A narrow strip between

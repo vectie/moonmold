@@ -12,20 +12,69 @@ fn tint(rgb : Int32, light : Double, glint : Double) -> Int32 {
 }
 
 ///|
-priv struct Raster {
+/// Screen-space samples. Ownership is local to this frame and never
+/// substitutes for a reference on the engineering body.
+pub struct Raster {
   width : Int32
   height : Int32
   colors : FixedArray[Int32]
   depth : FixedArray[Double]
+  owners : FixedArray[Int32]
 }
 
 ///|
-fn Raster::triangle(
+/// Allocate a pickable color buffer with -1 for uncovered pixels.
+///
+/// ```mbt check
+/// test {
+///   let r = @format.Raster::new(32, 24, 0xffffff)
+///   r.triangle(
+///     @solid.v(0, 0, 1),
+///     @solid.v(8, 0, 1),
+///     @solid.v(0, 8, 1),
+///     0,
+///     owner=4,
+///   )
+///   assert_eq(r.owners[1], 4)
+/// }
+/// ```
+pub fn Raster::new(
+  width : Int32,
+  height : Int32,
+  background : Int32,
+) -> Raster raise {
+  guard width > 0 && height > 0 && width <= 8192 && height <= 8192 else {
+    fail("Invalid viewport size")
+  }
+  let n = width * height
+  {
+    width,
+    height,
+    colors: FixedArray::make(n, background),
+    depth: FixedArray::make(n, -1.0e30),
+    owners: FixedArray::make(n, -1),
+  }
+}
+
+///|
+/// Capture a frame at its actual pixel resolution.
+pub fn Raster::png(r : Raster) -> Bytes {
+  encode_rgb(
+    Array::makei(r.colors.length(), i => r.colors[i]),
+    r.width,
+    r.height,
+  )
+}
+
+///|
+/// Draw a projected triangle. The nearest fragment owns the pixel.
+pub fn Raster::triangle(
   r : Raster,
   a : @solid.Vec,
   b : @solid.Vec,
   c : @solid.Vec,
   rgb : Int32,
+  owner~ : Int32 = -1,
 ) -> Unit {
   let det = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y)
   if det.abs() < 1.0e-9 {
@@ -60,6 +109,9 @@ fn Raster::triangle(
         if z > r.depth[i] {
           r.depth[i] = z
           r.colors[i] = rgb
+          if r.owners.length() > 0 {
+            r.owners[i] = owner
+          }
         }
       }
     }
@@ -236,6 +288,7 @@ pub fn Viewport::png(v : Viewport) -> Bytes {
     height: height * 2,
     colors: FixedArray::make(width * height * 4, 0),
     depth: FixedArray::make(width * height * 4, -1.0e30),
+    owners: [],
   }
   let key = facing
     .scale(0.7)
