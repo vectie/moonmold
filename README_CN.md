@@ -8,6 +8,8 @@ MoonMold 是用 MoonBit 开发的 CAD 内核、本地工作台和 MoonFlow 适�
 
 ## 原生桌面窗口
 
+[装配与机构](docs/project/V42.md)支持配合、关节输入和行程采样。
+
 [实体建模](docs/project/V41.md)涵盖草图成形、面工具和带螺纹孔的安装支架。
 
 [草图编辑](docs/project/V40.md)可从空白基准面或已有零件的平面开始。

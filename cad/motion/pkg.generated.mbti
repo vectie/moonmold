@@ -10,11 +10,20 @@ import {
 // Values
 pub fn inspect_range(Double, Double, Double, (Double) -> Witness?, invariant? : Witness, tolerance? : Double, limit? : Int32) -> Sweep raise
 
+pub fn solve(Array[Link]) -> Rig raise
+
 pub fn sweep_pair(@brep.Body, Drive, @brep.Body, Drive, Double, Double) -> Sweep raise
 
 // Errors
 
 // Types and methods
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) struct Channel {
+  low : Double
+  high : Double
+  input : Input
+}
+
 #derive(Eq, @json.FromJson, @json.ToJson)
 pub(all) enum Drive {
   Slide(@solid.Vec, Double)
@@ -34,6 +43,35 @@ pub(all) struct FourBar {
 pub fn FourBar::solve(Self, Double, @solid.Vec, @solid.Vec) -> Pose raise
 pub fn FourBar::trace(Self, Array[Double], @solid.Vec, @solid.Vec) -> Array[Pose?]
 
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) enum Input {
+  Drive(Double)
+  Floating(Double)
+  Ratio(Int32, Int32, Double, Double)
+}
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) enum Joint {
+  Fixed
+  Pivot
+  Slider
+  Planar
+  Ball
+}
+pub fn Joint::arity(Self) -> Int32
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Link {
+  base : String
+  moving : String
+  axis : @solid.Frame
+  plug : @solid.Frame
+  joint : Joint
+  channels : Array[Channel]
+  opposed : Bool
+  gap : Double
+}
+
 #derive(@json.ToJson)
 pub struct Pose {
   degrees : Double
@@ -42,6 +80,15 @@ pub struct Pose {
   marker : @solid.Vec
   velocity_per_radian : @solid.Vec
   holding_nmm : Double
+}
+
+#derive(@json.ToJson)
+pub struct Rig {
+  poses : Map[String, @solid.Frame]
+  positions : Array[Array[Double]]
+  mobility : Int32
+  remaining : Int32
+  residual : Double
 }
 
 #derive(@json.ToJson)

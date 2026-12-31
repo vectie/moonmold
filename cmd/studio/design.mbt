@@ -15,6 +15,8 @@ priv struct Part {
 priv struct Design {
   timeline : Timeline
   source : Json
+  rest : Design?
+  rig : @motion.Rig?
   revision : @scene.Revision?
   parts : Array[Part]
 }
@@ -26,7 +28,17 @@ fn compile(source : Json, previous : Design?) -> Design raise {
 
 ///|
 fn rebuild(timeline : Timeline, previous : Design?) -> Design raise {
-  let result = evaluate(timeline, timeline.source(), previous)
+  let source = timeline.source()
+  let result = if timeline.joints().is_empty() {
+    evaluate(timeline, source, previous)
+  } else {
+    let raw = evaluate(
+      timeline,
+      source,
+      previous.map(old => old.rest.unwrap_or(old)),
+    )
+    raw.assemble(previous)
+  }
   for i, profile in timeline.sketches() {
     if !timeline.steps.any(f => f.op is Build(recipe) && recipe.sketch == i) {
       ignore(profile.solve(result))
@@ -46,7 +58,14 @@ fn evaluate(
   }
   if items.is_empty() &&
     source is { "schema": "vectie.moonmold.sketch-space.v1", .. } {
-    let result = Design::{ source, timeline, revision: None, parts: [], }
+    let result = Design::{
+      source,
+      timeline,
+      rest: None,
+      rig: None,
+      revision: None,
+      parts: [],
+    }
 
     return result
   }
@@ -80,7 +99,14 @@ fn evaluate(
     }
   })
   guard !parts.is_empty() else { fail("The scene has no parts") }
-  let result = Design::{ timeline, source, revision: Some(revision), parts, }
+  let result = Design::{
+    timeline,
+    source,
+    rest: None,
+    rig: None,
+    revision: Some(revision),
+    parts,
+  }
 
   result
 }

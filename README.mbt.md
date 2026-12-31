@@ -12,6 +12,8 @@ PNG projections from a local MoonBit process. Scripts are disabled.
 
 ## Native desktop on Apple silicon
 
+[Assembly](docs/project/V42.md) covers mates, joint inputs and sampled travel.
+
 [Solid authoring](docs/project/V41.md) covers sketch solids, face tools and the threaded mounting bracket.
 
 [Sketching](docs/project/V40.md) starts with a blank plane or a planar face.

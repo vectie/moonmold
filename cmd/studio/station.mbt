@@ -7,6 +7,9 @@ priv enum Command {
   Hollow
   RoundEdges
   FaceChange
+  Attach
+  Actuate
+  Travel
 }
 
 ///|
@@ -17,6 +20,7 @@ priv struct Station {
   choices : Array[Int32]
   mut input : Int32
   mut typing : Bool
+  mut samples : Array[SamplePose]
   mut result : String
 }
 
@@ -30,6 +34,9 @@ fn Station::new(s : Studio, op : Command) -> Station {
     Rows => ["8", "48", "2", "0", "3", "0.4"]
     Hollow | RoundEdges => ["2"]
     FaceChange => ["2", "0", "0"]
+    Attach => ["0", "0", "0", "-180", "180", "0"]
+    Actuate => ["1", "1", "0", "1", "1", "1"]
+    Travel => ["1", "1", "20", "8"]
   }
   {
     op,
@@ -38,6 +45,7 @@ fn Station::new(s : Studio, op : Command) -> Station {
     choices: [0, 0, 0],
     input: 0,
     typing: false,
+    samples: [],
     result: "",
   }
 }
@@ -85,6 +93,9 @@ fn Station::key_list(
 fn Station::build(a : Station, s : Studio) -> Design raise {
   let d = s.design
   let t = d.timeline
+  if a.op is (Attach | Actuate) {
+    return a.joint(s)
+  }
   if a.op == Solid {
     let sk = a.index(0)
     guard t.sketches().get(sk) is Some(p) else {
@@ -119,7 +130,7 @@ fn Station::build(a : Station, s : Studio) -> Design raise {
   let k = a.key_at(s, 0)
   let id = k.occurrence
   let op : Op = match a.op {
-    Solid => fail("Select a solid operation")
+    Solid | Attach | Actuate | Travel => fail("Select a solid operation")
     Drill => {
       let depth = a.number(3)
       let entry : @brep.HoleEntry = match a.choices[0] {

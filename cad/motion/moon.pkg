@@ -1,5 +1,6 @@
 import {
   "vectie/moonmold/cad/brep",
+  "vectie/moonmold/cad/sketch",
   "vectie/moonmold/cad/solid",
   "moonbitlang/core/math",
 }

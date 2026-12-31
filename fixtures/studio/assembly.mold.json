@@ -1,0 +1,3967 @@
+{
+  "schema": "vectie.moonmold.studio-project.v1",
+  "undo": [
+    {
+      "base": {
+        "schema": "vectie.moonmold.sketch-space.v1",
+        "objects": []
+      },
+      "steps": [],
+      "cursor": 0
+    },
+    {
+      "base": {
+        "schema": "vectie.moonmold.sketch-space.v1",
+        "objects": []
+      },
+      "profiles": [
+        {
+          "plane": "XY",
+          "points": [
+            [
+              1,
+              {
+                "x": -44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              2,
+              {
+                "x": 44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              3,
+              {
+                "x": 44,
+                "y": 28,
+                "z": 0
+              }
+            ],
+            [
+              4,
+              {
+                "x": -44,
+                "y": 28,
+                "z": 0
+              }
+            ]
+          ],
+          "plan": {
+            "next": 5,
+            "entities": [
+              {
+                "id": 1,
+                "shape": [
+                  "Line",
+                  1,
+                  2
+                ],
+                "construction": false
+              },
+              {
+                "id": 2,
+                "shape": [
+                  "Line",
+                  2,
+                  3
+                ],
+                "construction": false
+              },
+              {
+                "id": 3,
+                "shape": [
+                  "Line",
+                  3,
+                  4
+                ],
+                "construction": false
+              },
+              {
+                "id": 4,
+                "shape": [
+                  "Line",
+                  4,
+                  1
+                ],
+                "construction": false
+              }
+            ],
+            "free": [
+              [
+                "X",
+                1
+              ],
+              [
+                "Y",
+                1
+              ],
+              [
+                "X",
+                2
+              ],
+              [
+                "Y",
+                2
+              ],
+              [
+                "X",
+                3
+              ],
+              [
+                "Y",
+                3
+              ],
+              [
+                "X",
+                4
+              ],
+              [
+                "Y",
+                4
+              ]
+            ],
+            "rules": [
+              {
+                "kind": "Horizontal",
+                "a": 1,
+                "b": 2,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 2,
+                "b": 3,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Horizontal",
+                "a": 3,
+                "b": 4,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 4,
+                "b": 1,
+                "axis": 0,
+                "value": 0
+              }
+            ]
+          },
+          "links": []
+        }
+      ],
+      "steps": [],
+      "cursor": 0
+    },
+    {
+      "base": {
+        "schema": "vectie.moonmold.sketch-space.v1",
+        "objects": []
+      },
+      "profiles": [
+        {
+          "plane": "XY",
+          "points": [
+            [
+              1,
+              {
+                "x": -44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              2,
+              {
+                "x": 44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              3,
+              {
+                "x": 44,
+                "y": 28,
+                "z": 0
+              }
+            ],
+            [
+              4,
+              {
+                "x": -44,
+                "y": 28,
+                "z": 0
+              }
+            ]
+          ],
+          "plan": {
+            "next": 5,
+            "entities": [
+              {
+                "id": 1,
+                "shape": [
+                  "Line",
+                  1,
+                  2
+                ],
+                "construction": false
+              },
+              {
+                "id": 2,
+                "shape": [
+                  "Line",
+                  2,
+                  3
+                ],
+                "construction": false
+              },
+              {
+                "id": 3,
+                "shape": [
+                  "Line",
+                  3,
+                  4
+                ],
+                "construction": false
+              },
+              {
+                "id": 4,
+                "shape": [
+                  "Line",
+                  4,
+                  1
+                ],
+                "construction": false
+              }
+            ],
+            "free": [
+              [
+                "X",
+                1
+              ],
+              [
+                "Y",
+                1
+              ],
+              [
+                "X",
+                2
+              ],
+              [
+                "Y",
+                2
+              ],
+              [
+                "X",
+                3
+              ],
+              [
+                "Y",
+                3
+              ],
+              [
+                "X",
+                4
+              ],
+              [
+                "Y",
+                4
+              ]
+            ],
+            "rules": [
+              {
+                "kind": "Horizontal",
+                "a": 1,
+                "b": 2,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 2,
+                "b": 3,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Horizontal",
+                "a": 3,
+                "b": 4,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 4,
+                "b": 1,
+                "axis": 0,
+                "value": 0
+              }
+            ]
+          },
+          "links": []
+        }
+      ],
+      "steps": [
+        {
+          "part": "part-edit-1",
+          "id": "edit-1",
+          "label": "edit-1",
+          "enabled": true,
+          "op": [
+            "Build",
+            {
+              "sketch": 0,
+              "region": "e1p0s0n1,e2p0s0n1,e3p0s0n1,e4p0s0n1",
+              "tool": "OneSide",
+              "amount": 12,
+              "second": 2,
+              "mode": "Create"
+            }
+          ]
+        }
+      ],
+      "cursor": 1
+    },
+    {
+      "base": {
+        "schema": "vectie.moonmold.sketch-space.v1",
+        "objects": []
+      },
+      "profiles": [
+        {
+          "plane": "XY",
+          "points": [
+            [
+              1,
+              {
+                "x": -44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              2,
+              {
+                "x": 44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              3,
+              {
+                "x": 44,
+                "y": 28,
+                "z": 0
+              }
+            ],
+            [
+              4,
+              {
+                "x": -44,
+                "y": 28,
+                "z": 0
+              }
+            ]
+          ],
+          "plan": {
+            "next": 5,
+            "entities": [
+              {
+                "id": 1,
+                "shape": [
+                  "Line",
+                  1,
+                  2
+                ],
+                "construction": false
+              },
+              {
+                "id": 2,
+                "shape": [
+                  "Line",
+                  2,
+                  3
+                ],
+                "construction": false
+              },
+              {
+                "id": 3,
+                "shape": [
+                  "Line",
+                  3,
+                  4
+                ],
+                "construction": false
+              },
+              {
+                "id": 4,
+                "shape": [
+                  "Line",
+                  4,
+                  1
+                ],
+                "construction": false
+              }
+            ],
+            "free": [
+              [
+                "X",
+                1
+              ],
+              [
+                "Y",
+                1
+              ],
+              [
+                "X",
+                2
+              ],
+              [
+                "Y",
+                2
+              ],
+              [
+                "X",
+                3
+              ],
+              [
+                "Y",
+                3
+              ],
+              [
+                "X",
+                4
+              ],
+              [
+                "Y",
+                4
+              ]
+            ],
+            "rules": [
+              {
+                "kind": "Horizontal",
+                "a": 1,
+                "b": 2,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 2,
+                "b": 3,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Horizontal",
+                "a": 3,
+                "b": 4,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 4,
+                "b": 1,
+                "axis": 0,
+                "value": 0
+              }
+            ]
+          },
+          "links": []
+        }
+      ],
+      "steps": [
+        {
+          "part": "part-edit-1",
+          "id": "edit-1",
+          "label": "edit-1",
+          "enabled": true,
+          "op": [
+            "Build",
+            {
+              "sketch": 0,
+              "region": "e1p0s0n1,e2p0s0n1,e3p0s0n1,e4p0s0n1",
+              "tool": "OneSide",
+              "amount": 12,
+              "second": 2,
+              "mode": "Create"
+            }
+          ]
+        },
+        {
+          "part": "part-edit-1",
+          "id": "edit-2",
+          "label": "edit-2",
+          "enabled": true,
+          "op": [
+            "Direct",
+            {
+              "occurrence": "part-edit-1",
+              "kind": "Edge",
+              "owners": [
+                [
+                  "edit-1/side/e1p0s0n1"
+                ],
+                [
+                  "edit-1/side/e2p0s0n1"
+                ]
+              ],
+              "seams": [],
+              "witness": {
+                "point": {
+                  "x": 44,
+                  "y": -28,
+                  "z": 6
+                },
+                "direction": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 1
+                },
+                "role": "Tangent",
+                "restricted": false
+              }
+            },
+            [
+              "Fillet",
+              2,
+              [
+                {
+                  "occurrence": "part-edit-1",
+                  "kind": "Edge",
+                  "owners": [
+                    [
+                      "edit-1/side/e1p0s0n1"
+                    ],
+                    [
+                      "edit-1/side/e4p0s0n1"
+                    ]
+                  ],
+                  "seams": [],
+                  "witness": {
+                    "point": {
+                      "x": -44,
+                      "y": -28,
+                      "z": 6
+                    },
+                    "direction": {
+                      "x": 0,
+                      "y": 0,
+                      "z": -1
+                    },
+                    "role": "Tangent",
+                    "restricted": false
+                  }
+                }
+              ]
+            ]
+          ]
+        }
+      ],
+      "cursor": 2
+    },
+    {
+      "base": {
+        "schema": "vectie.moonmold.sketch-space.v1",
+        "objects": []
+      },
+      "profiles": [
+        {
+          "plane": "XY",
+          "points": [
+            [
+              1,
+              {
+                "x": -44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              2,
+              {
+                "x": 44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              3,
+              {
+                "x": 44,
+                "y": 28,
+                "z": 0
+              }
+            ],
+            [
+              4,
+              {
+                "x": -44,
+                "y": 28,
+                "z": 0
+              }
+            ]
+          ],
+          "plan": {
+            "next": 5,
+            "entities": [
+              {
+                "id": 1,
+                "shape": [
+                  "Line",
+                  1,
+                  2
+                ],
+                "construction": false
+              },
+              {
+                "id": 2,
+                "shape": [
+                  "Line",
+                  2,
+                  3
+                ],
+                "construction": false
+              },
+              {
+                "id": 3,
+                "shape": [
+                  "Line",
+                  3,
+                  4
+                ],
+                "construction": false
+              },
+              {
+                "id": 4,
+                "shape": [
+                  "Line",
+                  4,
+                  1
+                ],
+                "construction": false
+              }
+            ],
+            "free": [
+              [
+                "X",
+                1
+              ],
+              [
+                "Y",
+                1
+              ],
+              [
+                "X",
+                2
+              ],
+              [
+                "Y",
+                2
+              ],
+              [
+                "X",
+                3
+              ],
+              [
+                "Y",
+                3
+              ],
+              [
+                "X",
+                4
+              ],
+              [
+                "Y",
+                4
+              ]
+            ],
+            "rules": [
+              {
+                "kind": "Horizontal",
+                "a": 1,
+                "b": 2,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 2,
+                "b": 3,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Horizontal",
+                "a": 3,
+                "b": 4,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 4,
+                "b": 1,
+                "axis": 0,
+                "value": 0
+              }
+            ]
+          },
+          "links": []
+        },
+        {
+          "plane": "XY",
+          "points": [
+            [
+              1,
+              {
+                "x": -40,
+                "y": 14,
+                "z": 0
+              }
+            ],
+            [
+              2,
+              {
+                "x": 40,
+                "y": 14,
+                "z": 0
+              }
+            ],
+            [
+              3,
+              {
+                "x": 40,
+                "y": 20,
+                "z": 0
+              }
+            ],
+            [
+              4,
+              {
+                "x": -40,
+                "y": 20,
+                "z": 0
+              }
+            ]
+          ],
+          "plan": {
+            "next": 5,
+            "entities": [
+              {
+                "id": 1,
+                "shape": [
+                  "Line",
+                  1,
+                  2
+                ],
+                "construction": false
+              },
+              {
+                "id": 2,
+                "shape": [
+                  "Line",
+                  2,
+                  3
+                ],
+                "construction": false
+              },
+              {
+                "id": 3,
+                "shape": [
+                  "Line",
+                  3,
+                  4
+                ],
+                "construction": false
+              },
+              {
+                "id": 4,
+                "shape": [
+                  "Line",
+                  4,
+                  1
+                ],
+                "construction": false
+              }
+            ],
+            "free": [
+              [
+                "X",
+                1
+              ],
+              [
+                "Y",
+                1
+              ],
+              [
+                "X",
+                2
+              ],
+              [
+                "Y",
+                2
+              ],
+              [
+                "X",
+                3
+              ],
+              [
+                "Y",
+                3
+              ],
+              [
+                "X",
+                4
+              ],
+              [
+                "Y",
+                4
+              ]
+            ],
+            "rules": [
+              {
+                "kind": "Horizontal",
+                "a": 1,
+                "b": 2,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 2,
+                "b": 3,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Horizontal",
+                "a": 3,
+                "b": 4,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 4,
+                "b": 1,
+                "axis": 0,
+                "value": 0
+              }
+            ]
+          },
+          "links": []
+        }
+      ],
+      "steps": [
+        {
+          "part": "part-edit-1",
+          "id": "edit-1",
+          "label": "edit-1",
+          "enabled": true,
+          "op": [
+            "Build",
+            {
+              "sketch": 0,
+              "region": "e1p0s0n1,e2p0s0n1,e3p0s0n1,e4p0s0n1",
+              "tool": "OneSide",
+              "amount": 12,
+              "second": 2,
+              "mode": "Create"
+            }
+          ]
+        },
+        {
+          "part": "part-edit-1",
+          "id": "edit-2",
+          "label": "edit-2",
+          "enabled": true,
+          "op": [
+            "Direct",
+            {
+              "occurrence": "part-edit-1",
+              "kind": "Edge",
+              "owners": [
+                [
+                  "edit-1/side/e1p0s0n1"
+                ],
+                [
+                  "edit-1/side/e2p0s0n1"
+                ]
+              ],
+              "seams": [],
+              "witness": {
+                "point": {
+                  "x": 44,
+                  "y": -28,
+                  "z": 6
+                },
+                "direction": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 1
+                },
+                "role": "Tangent",
+                "restricted": false
+              }
+            },
+            [
+              "Fillet",
+              2,
+              [
+                {
+                  "occurrence": "part-edit-1",
+                  "kind": "Edge",
+                  "owners": [
+                    [
+                      "edit-1/side/e1p0s0n1"
+                    ],
+                    [
+                      "edit-1/side/e4p0s0n1"
+                    ]
+                  ],
+                  "seams": [],
+                  "witness": {
+                    "point": {
+                      "x": -44,
+                      "y": -28,
+                      "z": 6
+                    },
+                    "direction": {
+                      "x": 0,
+                      "y": 0,
+                      "z": -1
+                    },
+                    "role": "Tangent",
+                    "restricted": false
+                  }
+                }
+              ]
+            ]
+          ]
+        }
+      ],
+      "cursor": 2
+    },
+    {
+      "base": {
+        "schema": "vectie.moonmold.sketch-space.v1",
+        "objects": []
+      },
+      "profiles": [
+        {
+          "plane": "XY",
+          "points": [
+            [
+              1,
+              {
+                "x": -44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              2,
+              {
+                "x": 44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              3,
+              {
+                "x": 44,
+                "y": 28,
+                "z": 0
+              }
+            ],
+            [
+              4,
+              {
+                "x": -44,
+                "y": 28,
+                "z": 0
+              }
+            ]
+          ],
+          "plan": {
+            "next": 5,
+            "entities": [
+              {
+                "id": 1,
+                "shape": [
+                  "Line",
+                  1,
+                  2
+                ],
+                "construction": false
+              },
+              {
+                "id": 2,
+                "shape": [
+                  "Line",
+                  2,
+                  3
+                ],
+                "construction": false
+              },
+              {
+                "id": 3,
+                "shape": [
+                  "Line",
+                  3,
+                  4
+                ],
+                "construction": false
+              },
+              {
+                "id": 4,
+                "shape": [
+                  "Line",
+                  4,
+                  1
+                ],
+                "construction": false
+              }
+            ],
+            "free": [
+              [
+                "X",
+                1
+              ],
+              [
+                "Y",
+                1
+              ],
+              [
+                "X",
+                2
+              ],
+              [
+                "Y",
+                2
+              ],
+              [
+                "X",
+                3
+              ],
+              [
+                "Y",
+                3
+              ],
+              [
+                "X",
+                4
+              ],
+              [
+                "Y",
+                4
+              ]
+            ],
+            "rules": [
+              {
+                "kind": "Horizontal",
+                "a": 1,
+                "b": 2,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 2,
+                "b": 3,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Horizontal",
+                "a": 3,
+                "b": 4,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 4,
+                "b": 1,
+                "axis": 0,
+                "value": 0
+              }
+            ]
+          },
+          "links": []
+        },
+        {
+          "plane": "XY",
+          "points": [
+            [
+              1,
+              {
+                "x": -40,
+                "y": 14,
+                "z": 0
+              }
+            ],
+            [
+              2,
+              {
+                "x": 40,
+                "y": 14,
+                "z": 0
+              }
+            ],
+            [
+              3,
+              {
+                "x": 40,
+                "y": 20,
+                "z": 0
+              }
+            ],
+            [
+              4,
+              {
+                "x": -40,
+                "y": 20,
+                "z": 0
+              }
+            ]
+          ],
+          "plan": {
+            "next": 5,
+            "entities": [
+              {
+                "id": 1,
+                "shape": [
+                  "Line",
+                  1,
+                  2
+                ],
+                "construction": false
+              },
+              {
+                "id": 2,
+                "shape": [
+                  "Line",
+                  2,
+                  3
+                ],
+                "construction": false
+              },
+              {
+                "id": 3,
+                "shape": [
+                  "Line",
+                  3,
+                  4
+                ],
+                "construction": false
+              },
+              {
+                "id": 4,
+                "shape": [
+                  "Line",
+                  4,
+                  1
+                ],
+                "construction": false
+              }
+            ],
+            "free": [
+              [
+                "X",
+                1
+              ],
+              [
+                "Y",
+                1
+              ],
+              [
+                "X",
+                2
+              ],
+              [
+                "Y",
+                2
+              ],
+              [
+                "X",
+                3
+              ],
+              [
+                "Y",
+                3
+              ],
+              [
+                "X",
+                4
+              ],
+              [
+                "Y",
+                4
+              ]
+            ],
+            "rules": [
+              {
+                "kind": "Horizontal",
+                "a": 1,
+                "b": 2,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 2,
+                "b": 3,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Horizontal",
+                "a": 3,
+                "b": 4,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 4,
+                "b": 1,
+                "axis": 0,
+                "value": 0
+              }
+            ]
+          },
+          "links": []
+        }
+      ],
+      "steps": [
+        {
+          "part": "part-edit-1",
+          "id": "edit-1",
+          "label": "edit-1",
+          "enabled": true,
+          "op": [
+            "Build",
+            {
+              "sketch": 0,
+              "region": "e1p0s0n1,e2p0s0n1,e3p0s0n1,e4p0s0n1",
+              "tool": "OneSide",
+              "amount": 12,
+              "second": 2,
+              "mode": "Create"
+            }
+          ]
+        },
+        {
+          "part": "part-edit-1",
+          "id": "edit-2",
+          "label": "edit-2",
+          "enabled": true,
+          "op": [
+            "Direct",
+            {
+              "occurrence": "part-edit-1",
+              "kind": "Edge",
+              "owners": [
+                [
+                  "edit-1/side/e1p0s0n1"
+                ],
+                [
+                  "edit-1/side/e2p0s0n1"
+                ]
+              ],
+              "seams": [],
+              "witness": {
+                "point": {
+                  "x": 44,
+                  "y": -28,
+                  "z": 6
+                },
+                "direction": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 1
+                },
+                "role": "Tangent",
+                "restricted": false
+              }
+            },
+            [
+              "Fillet",
+              2,
+              [
+                {
+                  "occurrence": "part-edit-1",
+                  "kind": "Edge",
+                  "owners": [
+                    [
+                      "edit-1/side/e1p0s0n1"
+                    ],
+                    [
+                      "edit-1/side/e4p0s0n1"
+                    ]
+                  ],
+                  "seams": [],
+                  "witness": {
+                    "point": {
+                      "x": -44,
+                      "y": -28,
+                      "z": 6
+                    },
+                    "direction": {
+                      "x": 0,
+                      "y": 0,
+                      "z": -1
+                    },
+                    "role": "Tangent",
+                    "restricted": false
+                  }
+                }
+              ]
+            ]
+          ]
+        },
+        {
+          "part": "part-edit-1",
+          "id": "edit-3",
+          "label": "edit-3",
+          "enabled": true,
+          "op": [
+            "Build",
+            {
+              "sketch": 1,
+              "region": "e1p0s0n1,e2p0s0n1,e3p0s0n1,e4p0s0n1",
+              "tool": "OneSide",
+              "amount": 24,
+              "second": 2,
+              "mode": "Union"
+            }
+          ]
+        }
+      ],
+      "cursor": 3
+    },
+    {
+      "base": {
+        "schema": "vectie.moonmold.sketch-space.v1",
+        "objects": []
+      },
+      "profiles": [
+        {
+          "plane": "XY",
+          "points": [
+            [
+              1,
+              {
+                "x": -44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              2,
+              {
+                "x": 44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              3,
+              {
+                "x": 44,
+                "y": 28,
+                "z": 0
+              }
+            ],
+            [
+              4,
+              {
+                "x": -44,
+                "y": 28,
+                "z": 0
+              }
+            ]
+          ],
+          "plan": {
+            "next": 5,
+            "entities": [
+              {
+                "id": 1,
+                "shape": [
+                  "Line",
+                  1,
+                  2
+                ],
+                "construction": false
+              },
+              {
+                "id": 2,
+                "shape": [
+                  "Line",
+                  2,
+                  3
+                ],
+                "construction": false
+              },
+              {
+                "id": 3,
+                "shape": [
+                  "Line",
+                  3,
+                  4
+                ],
+                "construction": false
+              },
+              {
+                "id": 4,
+                "shape": [
+                  "Line",
+                  4,
+                  1
+                ],
+                "construction": false
+              }
+            ],
+            "free": [
+              [
+                "X",
+                1
+              ],
+              [
+                "Y",
+                1
+              ],
+              [
+                "X",
+                2
+              ],
+              [
+                "Y",
+                2
+              ],
+              [
+                "X",
+                3
+              ],
+              [
+                "Y",
+                3
+              ],
+              [
+                "X",
+                4
+              ],
+              [
+                "Y",
+                4
+              ]
+            ],
+            "rules": [
+              {
+                "kind": "Horizontal",
+                "a": 1,
+                "b": 2,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 2,
+                "b": 3,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Horizontal",
+                "a": 3,
+                "b": 4,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 4,
+                "b": 1,
+                "axis": 0,
+                "value": 0
+              }
+            ]
+          },
+          "links": []
+        },
+        {
+          "plane": "XY",
+          "points": [
+            [
+              1,
+              {
+                "x": -40,
+                "y": 14,
+                "z": 0
+              }
+            ],
+            [
+              2,
+              {
+                "x": 40,
+                "y": 14,
+                "z": 0
+              }
+            ],
+            [
+              3,
+              {
+                "x": 40,
+                "y": 20,
+                "z": 0
+              }
+            ],
+            [
+              4,
+              {
+                "x": -40,
+                "y": 20,
+                "z": 0
+              }
+            ]
+          ],
+          "plan": {
+            "next": 5,
+            "entities": [
+              {
+                "id": 1,
+                "shape": [
+                  "Line",
+                  1,
+                  2
+                ],
+                "construction": false
+              },
+              {
+                "id": 2,
+                "shape": [
+                  "Line",
+                  2,
+                  3
+                ],
+                "construction": false
+              },
+              {
+                "id": 3,
+                "shape": [
+                  "Line",
+                  3,
+                  4
+                ],
+                "construction": false
+              },
+              {
+                "id": 4,
+                "shape": [
+                  "Line",
+                  4,
+                  1
+                ],
+                "construction": false
+              }
+            ],
+            "free": [
+              [
+                "X",
+                1
+              ],
+              [
+                "Y",
+                1
+              ],
+              [
+                "X",
+                2
+              ],
+              [
+                "Y",
+                2
+              ],
+              [
+                "X",
+                3
+              ],
+              [
+                "Y",
+                3
+              ],
+              [
+                "X",
+                4
+              ],
+              [
+                "Y",
+                4
+              ]
+            ],
+            "rules": [
+              {
+                "kind": "Horizontal",
+                "a": 1,
+                "b": 2,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 2,
+                "b": 3,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Horizontal",
+                "a": 3,
+                "b": 4,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 4,
+                "b": 1,
+                "axis": 0,
+                "value": 0
+              }
+            ]
+          },
+          "links": []
+        }
+      ],
+      "steps": [
+        {
+          "part": "part-edit-1",
+          "id": "edit-1",
+          "label": "edit-1",
+          "enabled": true,
+          "op": [
+            "Build",
+            {
+              "sketch": 0,
+              "region": "e1p0s0n1,e2p0s0n1,e3p0s0n1,e4p0s0n1",
+              "tool": "OneSide",
+              "amount": 12,
+              "second": 2,
+              "mode": "Create"
+            }
+          ]
+        },
+        {
+          "part": "part-edit-1",
+          "id": "edit-2",
+          "label": "edit-2",
+          "enabled": true,
+          "op": [
+            "Direct",
+            {
+              "occurrence": "part-edit-1",
+              "kind": "Edge",
+              "owners": [
+                [
+                  "edit-1/side/e1p0s0n1"
+                ],
+                [
+                  "edit-1/side/e2p0s0n1"
+                ]
+              ],
+              "seams": [],
+              "witness": {
+                "point": {
+                  "x": 44,
+                  "y": -28,
+                  "z": 6
+                },
+                "direction": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 1
+                },
+                "role": "Tangent",
+                "restricted": false
+              }
+            },
+            [
+              "Fillet",
+              2,
+              [
+                {
+                  "occurrence": "part-edit-1",
+                  "kind": "Edge",
+                  "owners": [
+                    [
+                      "edit-1/side/e1p0s0n1"
+                    ],
+                    [
+                      "edit-1/side/e4p0s0n1"
+                    ]
+                  ],
+                  "seams": [],
+                  "witness": {
+                    "point": {
+                      "x": -44,
+                      "y": -28,
+                      "z": 6
+                    },
+                    "direction": {
+                      "x": 0,
+                      "y": 0,
+                      "z": -1
+                    },
+                    "role": "Tangent",
+                    "restricted": false
+                  }
+                }
+              ]
+            ]
+          ]
+        },
+        {
+          "part": "part-edit-1",
+          "id": "edit-3",
+          "label": "edit-3",
+          "enabled": true,
+          "op": [
+            "Build",
+            {
+              "sketch": 1,
+              "region": "e1p0s0n1,e2p0s0n1,e3p0s0n1,e4p0s0n1",
+              "tool": "OneSide",
+              "amount": 24,
+              "second": 2,
+              "mode": "Union"
+            }
+          ]
+        },
+        {
+          "part": "part-edit-1",
+          "id": "edit-4",
+          "label": "edit-4",
+          "enabled": true,
+          "op": [
+            "Row",
+            {
+              "occurrence": "part-edit-1",
+              "kind": "Face",
+              "owners": [
+                [
+                  "edit-1/top"
+                ]
+              ],
+              "seams": [],
+              "witness": {
+                "point": {
+                  "x": 0,
+                  "y": -8.804737854124365,
+                  "z": 12
+                },
+                "direction": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 1
+                },
+                "role": "Planar",
+                "restricted": false
+              }
+            },
+            {
+              "diameter": 8,
+              "pitch": 48,
+              "count": 2,
+              "shift": 0,
+              "entry": [
+                "RoundThread",
+                3,
+                0.4,
+                false
+              ],
+              "style": 0
+            }
+          ]
+        }
+      ],
+      "cursor": 4
+    },
+    {
+      "base": {
+        "schema": "vectie.moonmold.sketch-space.v1",
+        "objects": []
+      },
+      "profiles": [
+        {
+          "plane": "XY",
+          "points": [
+            [
+              1,
+              {
+                "x": -44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              2,
+              {
+                "x": 44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              3,
+              {
+                "x": 44,
+                "y": 28,
+                "z": 0
+              }
+            ],
+            [
+              4,
+              {
+                "x": -44,
+                "y": 28,
+                "z": 0
+              }
+            ]
+          ],
+          "plan": {
+            "next": 5,
+            "entities": [
+              {
+                "id": 1,
+                "shape": [
+                  "Line",
+                  1,
+                  2
+                ],
+                "construction": false
+              },
+              {
+                "id": 2,
+                "shape": [
+                  "Line",
+                  2,
+                  3
+                ],
+                "construction": false
+              },
+              {
+                "id": 3,
+                "shape": [
+                  "Line",
+                  3,
+                  4
+                ],
+                "construction": false
+              },
+              {
+                "id": 4,
+                "shape": [
+                  "Line",
+                  4,
+                  1
+                ],
+                "construction": false
+              }
+            ],
+            "free": [
+              [
+                "X",
+                1
+              ],
+              [
+                "Y",
+                1
+              ],
+              [
+                "X",
+                2
+              ],
+              [
+                "Y",
+                2
+              ],
+              [
+                "X",
+                3
+              ],
+              [
+                "Y",
+                3
+              ],
+              [
+                "X",
+                4
+              ],
+              [
+                "Y",
+                4
+              ]
+            ],
+            "rules": [
+              {
+                "kind": "Horizontal",
+                "a": 1,
+                "b": 2,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 2,
+                "b": 3,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Horizontal",
+                "a": 3,
+                "b": 4,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 4,
+                "b": 1,
+                "axis": 0,
+                "value": 0
+              }
+            ]
+          },
+          "links": []
+        },
+        {
+          "plane": "XY",
+          "points": [
+            [
+              1,
+              {
+                "x": -40,
+                "y": 14,
+                "z": 0
+              }
+            ],
+            [
+              2,
+              {
+                "x": 40,
+                "y": 14,
+                "z": 0
+              }
+            ],
+            [
+              3,
+              {
+                "x": 40,
+                "y": 20,
+                "z": 0
+              }
+            ],
+            [
+              4,
+              {
+                "x": -40,
+                "y": 20,
+                "z": 0
+              }
+            ]
+          ],
+          "plan": {
+            "next": 5,
+            "entities": [
+              {
+                "id": 1,
+                "shape": [
+                  "Line",
+                  1,
+                  2
+                ],
+                "construction": false
+              },
+              {
+                "id": 2,
+                "shape": [
+                  "Line",
+                  2,
+                  3
+                ],
+                "construction": false
+              },
+              {
+                "id": 3,
+                "shape": [
+                  "Line",
+                  3,
+                  4
+                ],
+                "construction": false
+              },
+              {
+                "id": 4,
+                "shape": [
+                  "Line",
+                  4,
+                  1
+                ],
+                "construction": false
+              }
+            ],
+            "free": [
+              [
+                "X",
+                1
+              ],
+              [
+                "Y",
+                1
+              ],
+              [
+                "X",
+                2
+              ],
+              [
+                "Y",
+                2
+              ],
+              [
+                "X",
+                3
+              ],
+              [
+                "Y",
+                3
+              ],
+              [
+                "X",
+                4
+              ],
+              [
+                "Y",
+                4
+              ]
+            ],
+            "rules": [
+              {
+                "kind": "Horizontal",
+                "a": 1,
+                "b": 2,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 2,
+                "b": 3,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Horizontal",
+                "a": 3,
+                "b": 4,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 4,
+                "b": 1,
+                "axis": 0,
+                "value": 0
+              }
+            ]
+          },
+          "links": []
+        }
+      ],
+      "steps": [
+        {
+          "part": "part-edit-1",
+          "id": "edit-1",
+          "label": "edit-1",
+          "enabled": true,
+          "op": [
+            "Build",
+            {
+              "sketch": 0,
+              "region": "e1p0s0n1,e2p0s0n1,e3p0s0n1,e4p0s0n1",
+              "tool": "OneSide",
+              "amount": 12,
+              "second": 2,
+              "mode": "Create"
+            }
+          ]
+        },
+        {
+          "part": "part-edit-1",
+          "id": "edit-2",
+          "label": "edit-2",
+          "enabled": true,
+          "op": [
+            "Direct",
+            {
+              "occurrence": "part-edit-1",
+              "kind": "Edge",
+              "owners": [
+                [
+                  "edit-1/side/e1p0s0n1"
+                ],
+                [
+                  "edit-1/side/e2p0s0n1"
+                ]
+              ],
+              "seams": [],
+              "witness": {
+                "point": {
+                  "x": 44,
+                  "y": -28,
+                  "z": 6
+                },
+                "direction": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 1
+                },
+                "role": "Tangent",
+                "restricted": false
+              }
+            },
+            [
+              "Fillet",
+              2,
+              [
+                {
+                  "occurrence": "part-edit-1",
+                  "kind": "Edge",
+                  "owners": [
+                    [
+                      "edit-1/side/e1p0s0n1"
+                    ],
+                    [
+                      "edit-1/side/e4p0s0n1"
+                    ]
+                  ],
+                  "seams": [],
+                  "witness": {
+                    "point": {
+                      "x": -44,
+                      "y": -28,
+                      "z": 6
+                    },
+                    "direction": {
+                      "x": 0,
+                      "y": 0,
+                      "z": -1
+                    },
+                    "role": "Tangent",
+                    "restricted": false
+                  }
+                }
+              ]
+            ]
+          ]
+        },
+        {
+          "part": "part-edit-1",
+          "id": "edit-3",
+          "label": "edit-3",
+          "enabled": true,
+          "op": [
+            "Build",
+            {
+              "sketch": 1,
+              "region": "e1p0s0n1,e2p0s0n1,e3p0s0n1,e4p0s0n1",
+              "tool": "OneSide",
+              "amount": 24,
+              "second": 2,
+              "mode": "Union"
+            }
+          ]
+        },
+        {
+          "part": "part-edit-1",
+          "id": "edit-4",
+          "label": "edit-4",
+          "enabled": true,
+          "op": [
+            "Row",
+            {
+              "occurrence": "part-edit-1",
+              "kind": "Face",
+              "owners": [
+                [
+                  "edit-1/top"
+                ]
+              ],
+              "seams": [],
+              "witness": {
+                "point": {
+                  "x": 0,
+                  "y": -8.804737854124365,
+                  "z": 12
+                },
+                "direction": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 1
+                },
+                "role": "Planar",
+                "restricted": false
+              }
+            },
+            {
+              "diameter": 8,
+              "pitch": 44,
+              "count": 2,
+              "shift": 0,
+              "entry": [
+                "RoundThread",
+                3,
+                0.4,
+                false
+              ],
+              "style": 0
+            }
+          ]
+        }
+      ],
+      "cursor": 4
+    },
+    {
+      "base": {
+        "schema": "vectie.moonmold.sketch-space.v1",
+        "objects": []
+      },
+      "profiles": [
+        {
+          "plane": "XY",
+          "points": [
+            [
+              1,
+              {
+                "x": -44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              2,
+              {
+                "x": 44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              3,
+              {
+                "x": 44,
+                "y": 28,
+                "z": 0
+              }
+            ],
+            [
+              4,
+              {
+                "x": -44,
+                "y": 28,
+                "z": 0
+              }
+            ]
+          ],
+          "plan": {
+            "next": 5,
+            "entities": [
+              {
+                "id": 1,
+                "shape": [
+                  "Line",
+                  1,
+                  2
+                ],
+                "construction": false
+              },
+              {
+                "id": 2,
+                "shape": [
+                  "Line",
+                  2,
+                  3
+                ],
+                "construction": false
+              },
+              {
+                "id": 3,
+                "shape": [
+                  "Line",
+                  3,
+                  4
+                ],
+                "construction": false
+              },
+              {
+                "id": 4,
+                "shape": [
+                  "Line",
+                  4,
+                  1
+                ],
+                "construction": false
+              }
+            ],
+            "free": [
+              [
+                "X",
+                1
+              ],
+              [
+                "Y",
+                1
+              ],
+              [
+                "X",
+                2
+              ],
+              [
+                "Y",
+                2
+              ],
+              [
+                "X",
+                3
+              ],
+              [
+                "Y",
+                3
+              ],
+              [
+                "X",
+                4
+              ],
+              [
+                "Y",
+                4
+              ]
+            ],
+            "rules": [
+              {
+                "kind": "Horizontal",
+                "a": 1,
+                "b": 2,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 2,
+                "b": 3,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Horizontal",
+                "a": 3,
+                "b": 4,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 4,
+                "b": 1,
+                "axis": 0,
+                "value": 0
+              }
+            ]
+          },
+          "links": []
+        },
+        {
+          "plane": "XY",
+          "points": [
+            [
+              1,
+              {
+                "x": -40,
+                "y": 14,
+                "z": 0
+              }
+            ],
+            [
+              2,
+              {
+                "x": 40,
+                "y": 14,
+                "z": 0
+              }
+            ],
+            [
+              3,
+              {
+                "x": 40,
+                "y": 20,
+                "z": 0
+              }
+            ],
+            [
+              4,
+              {
+                "x": -40,
+                "y": 20,
+                "z": 0
+              }
+            ]
+          ],
+          "plan": {
+            "next": 5,
+            "entities": [
+              {
+                "id": 1,
+                "shape": [
+                  "Line",
+                  1,
+                  2
+                ],
+                "construction": false
+              },
+              {
+                "id": 2,
+                "shape": [
+                  "Line",
+                  2,
+                  3
+                ],
+                "construction": false
+              },
+              {
+                "id": 3,
+                "shape": [
+                  "Line",
+                  3,
+                  4
+                ],
+                "construction": false
+              },
+              {
+                "id": 4,
+                "shape": [
+                  "Line",
+                  4,
+                  1
+                ],
+                "construction": false
+              }
+            ],
+            "free": [
+              [
+                "X",
+                1
+              ],
+              [
+                "Y",
+                1
+              ],
+              [
+                "X",
+                2
+              ],
+              [
+                "Y",
+                2
+              ],
+              [
+                "X",
+                3
+              ],
+              [
+                "Y",
+                3
+              ],
+              [
+                "X",
+                4
+              ],
+              [
+                "Y",
+                4
+              ]
+            ],
+            "rules": [
+              {
+                "kind": "Horizontal",
+                "a": 1,
+                "b": 2,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 2,
+                "b": 3,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Horizontal",
+                "a": 3,
+                "b": 4,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 4,
+                "b": 1,
+                "axis": 0,
+                "value": 0
+              }
+            ]
+          },
+          "links": []
+        }
+      ],
+      "steps": [
+        {
+          "part": "part-edit-1",
+          "id": "edit-1",
+          "label": "edit-1",
+          "enabled": true,
+          "op": [
+            "Build",
+            {
+              "sketch": 0,
+              "region": "e1p0s0n1,e2p0s0n1,e3p0s0n1,e4p0s0n1",
+              "tool": "OneSide",
+              "amount": 15,
+              "second": 2,
+              "mode": "Create"
+            }
+          ]
+        },
+        {
+          "part": "part-edit-1",
+          "id": "edit-2",
+          "label": "edit-2",
+          "enabled": true,
+          "op": [
+            "Direct",
+            {
+              "occurrence": "part-edit-1",
+              "kind": "Edge",
+              "owners": [
+                [
+                  "edit-1/side/e1p0s0n1"
+                ],
+                [
+                  "edit-1/side/e2p0s0n1"
+                ]
+              ],
+              "seams": [],
+              "witness": {
+                "point": {
+                  "x": 44,
+                  "y": -28,
+                  "z": 6
+                },
+                "direction": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 1
+                },
+                "role": "Tangent",
+                "restricted": false
+              }
+            },
+            [
+              "Fillet",
+              2,
+              [
+                {
+                  "occurrence": "part-edit-1",
+                  "kind": "Edge",
+                  "owners": [
+                    [
+                      "edit-1/side/e1p0s0n1"
+                    ],
+                    [
+                      "edit-1/side/e4p0s0n1"
+                    ]
+                  ],
+                  "seams": [],
+                  "witness": {
+                    "point": {
+                      "x": -44,
+                      "y": -28,
+                      "z": 6
+                    },
+                    "direction": {
+                      "x": 0,
+                      "y": 0,
+                      "z": -1
+                    },
+                    "role": "Tangent",
+                    "restricted": false
+                  }
+                }
+              ]
+            ]
+          ]
+        },
+        {
+          "part": "part-edit-1",
+          "id": "edit-3",
+          "label": "edit-3",
+          "enabled": true,
+          "op": [
+            "Build",
+            {
+              "sketch": 1,
+              "region": "e1p0s0n1,e2p0s0n1,e3p0s0n1,e4p0s0n1",
+              "tool": "OneSide",
+              "amount": 24,
+              "second": 2,
+              "mode": "Union"
+            }
+          ]
+        },
+        {
+          "part": "part-edit-1",
+          "id": "edit-4",
+          "label": "edit-4",
+          "enabled": true,
+          "op": [
+            "Row",
+            {
+              "occurrence": "part-edit-1",
+              "kind": "Face",
+              "owners": [
+                [
+                  "edit-1/top"
+                ]
+              ],
+              "seams": [],
+              "witness": {
+                "point": {
+                  "x": 0,
+                  "y": -8.804737854124365,
+                  "z": 12
+                },
+                "direction": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 1
+                },
+                "role": "Planar",
+                "restricted": false
+              }
+            },
+            {
+              "diameter": 8,
+              "pitch": 44,
+              "count": 2,
+              "shift": 0,
+              "entry": [
+                "RoundThread",
+                3,
+                0.4,
+                false
+              ],
+              "style": 0
+            }
+          ]
+        }
+      ],
+      "cursor": 4
+    },
+    {
+      "base": {
+        "schema": "vectie.moonmold.sketch-space.v1",
+        "objects": []
+      },
+      "profiles": [
+        {
+          "plane": "XY",
+          "points": [
+            [
+              1,
+              {
+                "x": -44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              2,
+              {
+                "x": 44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              3,
+              {
+                "x": 44,
+                "y": 28,
+                "z": 0
+              }
+            ],
+            [
+              4,
+              {
+                "x": -44,
+                "y": 28,
+                "z": 0
+              }
+            ]
+          ],
+          "plan": {
+            "next": 5,
+            "entities": [
+              {
+                "id": 1,
+                "shape": [
+                  "Line",
+                  1,
+                  2
+                ],
+                "construction": false
+              },
+              {
+                "id": 2,
+                "shape": [
+                  "Line",
+                  2,
+                  3
+                ],
+                "construction": false
+              },
+              {
+                "id": 3,
+                "shape": [
+                  "Line",
+                  3,
+                  4
+                ],
+                "construction": false
+              },
+              {
+                "id": 4,
+                "shape": [
+                  "Line",
+                  4,
+                  1
+                ],
+                "construction": false
+              }
+            ],
+            "free": [
+              [
+                "X",
+                1
+              ],
+              [
+                "Y",
+                1
+              ],
+              [
+                "X",
+                2
+              ],
+              [
+                "Y",
+                2
+              ],
+              [
+                "X",
+                3
+              ],
+              [
+                "Y",
+                3
+              ],
+              [
+                "X",
+                4
+              ],
+              [
+                "Y",
+                4
+              ]
+            ],
+            "rules": [
+              {
+                "kind": "Horizontal",
+                "a": 1,
+                "b": 2,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 2,
+                "b": 3,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Horizontal",
+                "a": 3,
+                "b": 4,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 4,
+                "b": 1,
+                "axis": 0,
+                "value": 0
+              }
+            ]
+          },
+          "links": []
+        },
+        {
+          "plane": "XY",
+          "points": [
+            [
+              1,
+              {
+                "x": -40,
+                "y": 14,
+                "z": 0
+              }
+            ],
+            [
+              2,
+              {
+                "x": 40,
+                "y": 14,
+                "z": 0
+              }
+            ],
+            [
+              3,
+              {
+                "x": 40,
+                "y": 20,
+                "z": 0
+              }
+            ],
+            [
+              4,
+              {
+                "x": -40,
+                "y": 20,
+                "z": 0
+              }
+            ]
+          ],
+          "plan": {
+            "next": 5,
+            "entities": [
+              {
+                "id": 1,
+                "shape": [
+                  "Line",
+                  1,
+                  2
+                ],
+                "construction": false
+              },
+              {
+                "id": 2,
+                "shape": [
+                  "Line",
+                  2,
+                  3
+                ],
+                "construction": false
+              },
+              {
+                "id": 3,
+                "shape": [
+                  "Line",
+                  3,
+                  4
+                ],
+                "construction": false
+              },
+              {
+                "id": 4,
+                "shape": [
+                  "Line",
+                  4,
+                  1
+                ],
+                "construction": false
+              }
+            ],
+            "free": [
+              [
+                "X",
+                1
+              ],
+              [
+                "Y",
+                1
+              ],
+              [
+                "X",
+                2
+              ],
+              [
+                "Y",
+                2
+              ],
+              [
+                "X",
+                3
+              ],
+              [
+                "Y",
+                3
+              ],
+              [
+                "X",
+                4
+              ],
+              [
+                "Y",
+                4
+              ]
+            ],
+            "rules": [
+              {
+                "kind": "Horizontal",
+                "a": 1,
+                "b": 2,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 2,
+                "b": 3,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Horizontal",
+                "a": 3,
+                "b": 4,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 4,
+                "b": 1,
+                "axis": 0,
+                "value": 0
+              }
+            ]
+          },
+          "links": []
+        },
+        {
+          "plane": "XY",
+          "points": [
+            [
+              1,
+              {
+                "x": 60,
+                "y": 0,
+                "z": 0
+              }
+            ],
+            [
+              2,
+              {
+                "x": 80,
+                "y": 0,
+                "z": 0
+              }
+            ],
+            [
+              3,
+              {
+                "x": 80,
+                "y": 6,
+                "z": 0
+              }
+            ],
+            [
+              4,
+              {
+                "x": 60,
+                "y": 6,
+                "z": 0
+              }
+            ]
+          ],
+          "plan": {
+            "next": 5,
+            "entities": [
+              {
+                "id": 1,
+                "shape": [
+                  "Line",
+                  1,
+                  2
+                ],
+                "construction": false
+              },
+              {
+                "id": 2,
+                "shape": [
+                  "Line",
+                  2,
+                  3
+                ],
+                "construction": false
+              },
+              {
+                "id": 3,
+                "shape": [
+                  "Line",
+                  3,
+                  4
+                ],
+                "construction": false
+              },
+              {
+                "id": 4,
+                "shape": [
+                  "Line",
+                  4,
+                  1
+                ],
+                "construction": false
+              }
+            ],
+            "free": [
+              [
+                "X",
+                1
+              ],
+              [
+                "Y",
+                1
+              ],
+              [
+                "X",
+                2
+              ],
+              [
+                "Y",
+                2
+              ],
+              [
+                "X",
+                3
+              ],
+              [
+                "Y",
+                3
+              ],
+              [
+                "X",
+                4
+              ],
+              [
+                "Y",
+                4
+              ]
+            ],
+            "rules": [
+              {
+                "kind": "Horizontal",
+                "a": 1,
+                "b": 2,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 2,
+                "b": 3,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Horizontal",
+                "a": 3,
+                "b": 4,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 4,
+                "b": 1,
+                "axis": 0,
+                "value": 0
+              }
+            ]
+          },
+          "links": []
+        }
+      ],
+      "steps": [
+        {
+          "part": "part-edit-1",
+          "id": "edit-1",
+          "label": "edit-1",
+          "enabled": true,
+          "op": [
+            "Build",
+            {
+              "sketch": 0,
+              "region": "e1p0s0n1,e2p0s0n1,e3p0s0n1,e4p0s0n1",
+              "tool": "OneSide",
+              "amount": 15,
+              "second": 2,
+              "mode": "Create"
+            }
+          ]
+        },
+        {
+          "part": "part-edit-1",
+          "id": "edit-2",
+          "label": "edit-2",
+          "enabled": true,
+          "op": [
+            "Direct",
+            {
+              "occurrence": "part-edit-1",
+              "kind": "Edge",
+              "owners": [
+                [
+                  "edit-1/side/e1p0s0n1"
+                ],
+                [
+                  "edit-1/side/e2p0s0n1"
+                ]
+              ],
+              "seams": [],
+              "witness": {
+                "point": {
+                  "x": 44,
+                  "y": -28,
+                  "z": 6
+                },
+                "direction": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 1
+                },
+                "role": "Tangent",
+                "restricted": false
+              }
+            },
+            [
+              "Fillet",
+              2,
+              [
+                {
+                  "occurrence": "part-edit-1",
+                  "kind": "Edge",
+                  "owners": [
+                    [
+                      "edit-1/side/e1p0s0n1"
+                    ],
+                    [
+                      "edit-1/side/e4p0s0n1"
+                    ]
+                  ],
+                  "seams": [],
+                  "witness": {
+                    "point": {
+                      "x": -44,
+                      "y": -28,
+                      "z": 6
+                    },
+                    "direction": {
+                      "x": 0,
+                      "y": 0,
+                      "z": -1
+                    },
+                    "role": "Tangent",
+                    "restricted": false
+                  }
+                }
+              ]
+            ]
+          ]
+        },
+        {
+          "part": "part-edit-1",
+          "id": "edit-3",
+          "label": "edit-3",
+          "enabled": true,
+          "op": [
+            "Build",
+            {
+              "sketch": 1,
+              "region": "e1p0s0n1,e2p0s0n1,e3p0s0n1,e4p0s0n1",
+              "tool": "OneSide",
+              "amount": 24,
+              "second": 2,
+              "mode": "Union"
+            }
+          ]
+        },
+        {
+          "part": "part-edit-1",
+          "id": "edit-4",
+          "label": "edit-4",
+          "enabled": true,
+          "op": [
+            "Row",
+            {
+              "occurrence": "part-edit-1",
+              "kind": "Face",
+              "owners": [
+                [
+                  "edit-1/top"
+                ]
+              ],
+              "seams": [],
+              "witness": {
+                "point": {
+                  "x": 0,
+                  "y": -8.804737854124365,
+                  "z": 12
+                },
+                "direction": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 1
+                },
+                "role": "Planar",
+                "restricted": false
+              }
+            },
+            {
+              "diameter": 8,
+              "pitch": 44,
+              "count": 2,
+              "shift": 0,
+              "entry": [
+                "RoundThread",
+                3,
+                0.4,
+                false
+              ],
+              "style": 0
+            }
+          ]
+        },
+        {
+          "part": "part-edit-5",
+          "id": "edit-5",
+          "label": "edit-5",
+          "enabled": true,
+          "op": [
+            "Build",
+            {
+              "sketch": 2,
+              "region": "e1p0s0n1,e2p0s0n1,e3p0s0n1,e4p0s0n1",
+              "tool": "OneSide",
+              "amount": 5,
+              "second": 0,
+              "mode": "Create"
+            }
+          ]
+        }
+      ],
+      "cursor": 5
+    }
+  ],
+  "design": {
+    "base": {
+      "schema": "vectie.moonmold.sketch-space.v1",
+      "objects": []
+    },
+    "profiles": [
+      {
+        "plane": "XY",
+        "points": [
+          [
+            1,
+            {
+              "x": -44,
+              "y": -28,
+              "z": 0
+            }
+          ],
+          [
+            2,
+            {
+              "x": 44,
+              "y": -28,
+              "z": 0
+            }
+          ],
+          [
+            3,
+            {
+              "x": 44,
+              "y": 28,
+              "z": 0
+            }
+          ],
+          [
+            4,
+            {
+              "x": -44,
+              "y": 28,
+              "z": 0
+            }
+          ]
+        ],
+        "plan": {
+          "next": 5,
+          "entities": [
+            {
+              "id": 1,
+              "shape": [
+                "Line",
+                1,
+                2
+              ],
+              "construction": false
+            },
+            {
+              "id": 2,
+              "shape": [
+                "Line",
+                2,
+                3
+              ],
+              "construction": false
+            },
+            {
+              "id": 3,
+              "shape": [
+                "Line",
+                3,
+                4
+              ],
+              "construction": false
+            },
+            {
+              "id": 4,
+              "shape": [
+                "Line",
+                4,
+                1
+              ],
+              "construction": false
+            }
+          ],
+          "free": [
+            [
+              "X",
+              1
+            ],
+            [
+              "Y",
+              1
+            ],
+            [
+              "X",
+              2
+            ],
+            [
+              "Y",
+              2
+            ],
+            [
+              "X",
+              3
+            ],
+            [
+              "Y",
+              3
+            ],
+            [
+              "X",
+              4
+            ],
+            [
+              "Y",
+              4
+            ]
+          ],
+          "rules": [
+            {
+              "kind": "Horizontal",
+              "a": 1,
+              "b": 2,
+              "axis": 0,
+              "value": 0
+            },
+            {
+              "kind": "Vertical",
+              "a": 2,
+              "b": 3,
+              "axis": 0,
+              "value": 0
+            },
+            {
+              "kind": "Horizontal",
+              "a": 3,
+              "b": 4,
+              "axis": 0,
+              "value": 0
+            },
+            {
+              "kind": "Vertical",
+              "a": 4,
+              "b": 1,
+              "axis": 0,
+              "value": 0
+            }
+          ]
+        },
+        "links": []
+      },
+      {
+        "plane": "XY",
+        "points": [
+          [
+            1,
+            {
+              "x": -40,
+              "y": 14,
+              "z": 0
+            }
+          ],
+          [
+            2,
+            {
+              "x": 40,
+              "y": 14,
+              "z": 0
+            }
+          ],
+          [
+            3,
+            {
+              "x": 40,
+              "y": 20,
+              "z": 0
+            }
+          ],
+          [
+            4,
+            {
+              "x": -40,
+              "y": 20,
+              "z": 0
+            }
+          ]
+        ],
+        "plan": {
+          "next": 5,
+          "entities": [
+            {
+              "id": 1,
+              "shape": [
+                "Line",
+                1,
+                2
+              ],
+              "construction": false
+            },
+            {
+              "id": 2,
+              "shape": [
+                "Line",
+                2,
+                3
+              ],
+              "construction": false
+            },
+            {
+              "id": 3,
+              "shape": [
+                "Line",
+                3,
+                4
+              ],
+              "construction": false
+            },
+            {
+              "id": 4,
+              "shape": [
+                "Line",
+                4,
+                1
+              ],
+              "construction": false
+            }
+          ],
+          "free": [
+            [
+              "X",
+              1
+            ],
+            [
+              "Y",
+              1
+            ],
+            [
+              "X",
+              2
+            ],
+            [
+              "Y",
+              2
+            ],
+            [
+              "X",
+              3
+            ],
+            [
+              "Y",
+              3
+            ],
+            [
+              "X",
+              4
+            ],
+            [
+              "Y",
+              4
+            ]
+          ],
+          "rules": [
+            {
+              "kind": "Horizontal",
+              "a": 1,
+              "b": 2,
+              "axis": 0,
+              "value": 0
+            },
+            {
+              "kind": "Vertical",
+              "a": 2,
+              "b": 3,
+              "axis": 0,
+              "value": 0
+            },
+            {
+              "kind": "Horizontal",
+              "a": 3,
+              "b": 4,
+              "axis": 0,
+              "value": 0
+            },
+            {
+              "kind": "Vertical",
+              "a": 4,
+              "b": 1,
+              "axis": 0,
+              "value": 0
+            }
+          ]
+        },
+        "links": []
+      },
+      {
+        "plane": "XY",
+        "points": [
+          [
+            1,
+            {
+              "x": 60,
+              "y": 0,
+              "z": 0
+            }
+          ],
+          [
+            2,
+            {
+              "x": 80,
+              "y": 0,
+              "z": 0
+            }
+          ],
+          [
+            3,
+            {
+              "x": 80,
+              "y": 6,
+              "z": 0
+            }
+          ],
+          [
+            4,
+            {
+              "x": 60,
+              "y": 6,
+              "z": 0
+            }
+          ]
+        ],
+        "plan": {
+          "next": 5,
+          "entities": [
+            {
+              "id": 1,
+              "shape": [
+                "Line",
+                1,
+                2
+              ],
+              "construction": false
+            },
+            {
+              "id": 2,
+              "shape": [
+                "Line",
+                2,
+                3
+              ],
+              "construction": false
+            },
+            {
+              "id": 3,
+              "shape": [
+                "Line",
+                3,
+                4
+              ],
+              "construction": false
+            },
+            {
+              "id": 4,
+              "shape": [
+                "Line",
+                4,
+                1
+              ],
+              "construction": false
+            }
+          ],
+          "free": [
+            [
+              "X",
+              1
+            ],
+            [
+              "Y",
+              1
+            ],
+            [
+              "X",
+              2
+            ],
+            [
+              "Y",
+              2
+            ],
+            [
+              "X",
+              3
+            ],
+            [
+              "Y",
+              3
+            ],
+            [
+              "X",
+              4
+            ],
+            [
+              "Y",
+              4
+            ]
+          ],
+          "rules": [
+            {
+              "kind": "Horizontal",
+              "a": 1,
+              "b": 2,
+              "axis": 0,
+              "value": 0
+            },
+            {
+              "kind": "Vertical",
+              "a": 2,
+              "b": 3,
+              "axis": 0,
+              "value": 0
+            },
+            {
+              "kind": "Horizontal",
+              "a": 3,
+              "b": 4,
+              "axis": 0,
+              "value": 0
+            },
+            {
+              "kind": "Vertical",
+              "a": 4,
+              "b": 1,
+              "axis": 0,
+              "value": 0
+            }
+          ]
+        },
+        "links": []
+      }
+    ],
+    "mates": [
+      {
+        "base": {
+          "occurrence": "part-edit-1",
+          "kind": "Face",
+          "owners": [
+            [
+              "edit-3/top"
+            ]
+          ],
+          "seams": [],
+          "witness": {
+            "point": {
+              "x": 0,
+              "y": 17,
+              "z": 24
+            },
+            "direction": {
+              "x": 0,
+              "y": 0,
+              "z": 1
+            },
+            "role": "Planar",
+            "restricted": false
+          }
+        },
+        "follower": {
+          "occurrence": "part-edit-5",
+          "kind": "Face",
+          "owners": [
+            [
+              "edit-5/bottom"
+            ]
+          ],
+          "seams": [],
+          "witness": {
+            "point": {
+              "x": 70,
+              "y": 3,
+              "z": 0
+            },
+            "direction": {
+              "x": 0,
+              "y": 0,
+              "z": -1
+            },
+            "role": "Planar",
+            "restricted": false
+          }
+        },
+        "kind": "Fixed",
+        "channels": [],
+        "oppose": true,
+        "gap": 0
+      }
+    ],
+    "steps": [
+      {
+        "part": "part-edit-1",
+        "id": "edit-1",
+        "label": "edit-1",
+        "enabled": true,
+        "op": [
+          "Build",
+          {
+            "sketch": 0,
+            "region": "e1p0s0n1,e2p0s0n1,e3p0s0n1,e4p0s0n1",
+            "tool": "OneSide",
+            "amount": 15,
+            "second": 2,
+            "mode": "Create"
+          }
+        ]
+      },
+      {
+        "part": "part-edit-1",
+        "id": "edit-2",
+        "label": "edit-2",
+        "enabled": true,
+        "op": [
+          "Direct",
+          {
+            "occurrence": "part-edit-1",
+            "kind": "Edge",
+            "owners": [
+              [
+                "edit-1/side/e1p0s0n1"
+              ],
+              [
+                "edit-1/side/e2p0s0n1"
+              ]
+            ],
+            "seams": [],
+            "witness": {
+              "point": {
+                "x": 44,
+                "y": -28,
+                "z": 6
+              },
+              "direction": {
+                "x": 0,
+                "y": 0,
+                "z": 1
+              },
+              "role": "Tangent",
+              "restricted": false
+            }
+          },
+          [
+            "Fillet",
+            2,
+            [
+              {
+                "occurrence": "part-edit-1",
+                "kind": "Edge",
+                "owners": [
+                  [
+                    "edit-1/side/e1p0s0n1"
+                  ],
+                  [
+                    "edit-1/side/e4p0s0n1"
+                  ]
+                ],
+                "seams": [],
+                "witness": {
+                  "point": {
+                    "x": -44,
+                    "y": -28,
+                    "z": 6
+                  },
+                  "direction": {
+                    "x": 0,
+                    "y": 0,
+                    "z": -1
+                  },
+                  "role": "Tangent",
+                  "restricted": false
+                }
+              }
+            ]
+          ]
+        ]
+      },
+      {
+        "part": "part-edit-1",
+        "id": "edit-3",
+        "label": "edit-3",
+        "enabled": true,
+        "op": [
+          "Build",
+          {
+            "sketch": 1,
+            "region": "e1p0s0n1,e2p0s0n1,e3p0s0n1,e4p0s0n1",
+            "tool": "OneSide",
+            "amount": 24,
+            "second": 2,
+            "mode": "Union"
+          }
+        ]
+      },
+      {
+        "part": "part-edit-1",
+        "id": "edit-4",
+        "label": "edit-4",
+        "enabled": true,
+        "op": [
+          "Row",
+          {
+            "occurrence": "part-edit-1",
+            "kind": "Face",
+            "owners": [
+              [
+                "edit-1/top"
+              ]
+            ],
+            "seams": [],
+            "witness": {
+              "point": {
+                "x": 0,
+                "y": -8.804737854124365,
+                "z": 12
+              },
+              "direction": {
+                "x": 0,
+                "y": 0,
+                "z": 1
+              },
+              "role": "Planar",
+              "restricted": false
+            }
+          },
+          {
+            "diameter": 8,
+            "pitch": 44,
+            "count": 2,
+            "shift": 0,
+            "entry": [
+              "RoundThread",
+              3,
+              0.4,
+              false
+            ],
+            "style": 0
+          }
+        ]
+      },
+      {
+        "part": "part-edit-5",
+        "id": "edit-5",
+        "label": "edit-5",
+        "enabled": true,
+        "op": [
+          "Build",
+          {
+            "sketch": 2,
+            "region": "e1p0s0n1,e2p0s0n1,e3p0s0n1,e4p0s0n1",
+            "tool": "OneSide",
+            "amount": 5,
+            "second": 0,
+            "mode": "Create"
+          }
+        ]
+      }
+    ],
+    "cursor": 5
+  },
+  "redo": []
+}

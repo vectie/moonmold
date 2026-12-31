@@ -4,12 +4,14 @@ fn Studio::enter(s : Studio, op : Command) -> Unit {
   s.station = Some(Station::new(s, op))
   s.filter = match op {
     RoundEdges => Some(Edge)
+    Attach => None
     _ => Some(Face)
   }
 }
 
 ///|
 fn Station::reset(a : Station, s : Studio) -> Unit {
+  a.samples = []
   a.result = ""
   s.cancel()
 }
@@ -33,6 +35,7 @@ fn Station::defaults(a : Station, i : Int32) -> Unit {
 fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
   a.typing = false
   match i {
+    4 => s.report(".trajectory.json", a.evidence(s).stringify(indent=2) + "\n")
     0 => {
       a.reset(s)
       s.station = None
@@ -42,13 +45,32 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
     }
     1 => {
       a.reset(s)
+      if a.op == Travel {
+        a.samples = s.design.trajectory(
+          a.index(0),
+          a.index(1),
+          a.number(2),
+          a.index(3) + 1,
+        )
+        let contacts = a.samples.filter(r => !(r.distance.contact is Separated))
+        a.result = contacts.length().to_string() +
+          s.l(" contact samples", " 个接触采样点")
+        return
+      }
       let d = a.build(s)
       let part = if a.op == Solid && a.choices[1] == 0 {
         d.parts.length() - 1
       } else {
         a.picks.get(0).map(p => p.part).unwrap_or(s.tree)
       }
-      a.result = distance_text(d.parts[part].volume) + " mm³"
+      a.result = if a.op is (Attach | Actuate) && d.rig is Some(r) {
+        s.l("DOF ", "自由度 ") +
+        r.mobility.to_string() +
+        s.l("    Free ", "    未驱动 ") +
+        r.remaining.to_string()
+      } else {
+        distance_text(d.parts[part].volume) + " mm³"
+      }
       s.draft = Some(d)
       s.camera = fit(
         d,

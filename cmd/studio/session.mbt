@@ -279,7 +279,7 @@ fn Studio::begin(
       if a.picks.search_by(q => q == hit) is Some(k) {
         ignore(a.picks.remove(k))
       } else {
-        if !(a.op is (Hollow | RoundEdges | FaceChange)) {
+        if !(a.op is (Hollow | RoundEdges | FaceChange | Attach)) {
           a.picks.clear()
         }
         a.picks.push(hit)

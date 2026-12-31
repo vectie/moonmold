@@ -1,6 +1,9 @@
 ///|
 fn Command::caption(c : Command, s : Studio) -> String {
   match c {
+    Attach => s.l("Mate", "配合")
+    Actuate => s.l("Joint input", "关节输入")
+    Travel => s.l("Trace motion", "运动轨迹")
     Solid => s.l("Sketch to solid", "草图生成实体")
     Drill => s.l("Hole", "孔")
     Rows => s.l("Hole pattern", "孔阵列")
@@ -25,6 +28,72 @@ fn Station::fields(
   let rh = l("Round thread RH", "右旋圆牙")
   let lh = l("Round thread LH", "左旋圆牙")
   match a.op {
+    Attach =>
+      (
+        [
+          [
+            l("Rigid", "固定"),
+            l("Revolute", "旋转"),
+            l("Slider", "滑动"),
+            l("Planar", "平面"),
+            l("Spherical", "球面"),
+          ],
+          [l("Opposed", "反向"), l("Aligned", "同向")],
+          [l("Driven", "驱动"), l("Free", "自由")],
+        ],
+        if a.choices[0] == 4 {
+          [
+            "Rx",
+            "Ry",
+            "Rz",
+            l("Min", "下限"),
+            l("Max", "上限"),
+            l("Gap", "间隙"),
+          ]
+        } else {
+          [
+            "U / Z",
+            "V",
+            l("Turn °", "转角 °"),
+            l("Min", "下限"),
+            l("Max", "上限"),
+            l("Gap", "间隙"),
+          ]
+        },
+      )
+    Actuate =>
+      (
+        [
+          [
+            l("Drive", "驱动"),
+            l("Release", "释放"),
+            l("Couple", "耦合"),
+            l("Remove", "移除"),
+          ],
+        ],
+        [
+          l("Joint", "关节"),
+          l("Axis", "轴"),
+          if a.choices[0] == 2 {
+            l("Offset", "偏移")
+          } else {
+            l("Value", "数值")
+          },
+          l("Source", "源关节"),
+          l("Source axis", "源轴"),
+          l("Ratio", "倍率"),
+        ],
+      )
+    Travel =>
+      (
+        [],
+        [
+          l("Joint", "关节"),
+          l("Axis", "轴"),
+          l("End", "终止"),
+          l("Intervals", "分段数"),
+        ],
+      )
     Solid =>
       (
         [
@@ -139,6 +208,8 @@ fn Station::fields(
 fn Station::visible(a : Station, i : Int32) -> Bool {
   let k = a.choices[0]
   match a.op {
+    Attach => i == 5 || (k != 0 && (i == 0 || i >= 3 || k >= 3))
+    Actuate => i == 0 || (k != 3 && (i < 3 || k == 2))
     Solid => i < 2 || (i == 2 && k != 6) || (i == 3 && (k == 3 || k == 4))
     Drill => i < 4 || k != 0
     Rows => (i != 2 || k != 3) && (i < 4 || a.choices[1] != 0)
@@ -187,8 +258,26 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
     CommandAction(3),
   )
   p.rect(0, TOP - 1, w, 1, RULE)
-  p.text(17, TOP + 27, l("MODEL", "建模"), SUB, strong=true, size=12)
-  for i, op in [Command::Solid, Drill, Rows, Hollow, RoundEdges, FaceChange] {
+  let assembly = a.op is (Attach | Actuate | Travel)
+  let ops = if assembly {
+    [Command::Attach, Actuate, Travel]
+  } else {
+    [Solid, Drill, Rows, Hollow, RoundEdges, FaceChange]
+  }
+  control(
+    p,
+    buttons,
+    15,
+    TOP + 6,
+    159,
+    if assembly {
+      l("Assembly   >", "装配   >")
+    } else {
+      l("Model   >", "建模   >")
+    },
+    OpenTool(if assembly { Solid } else { Attach }),
+  )
+  for i, op in ops {
     control(
       p,
       buttons,
@@ -200,6 +289,36 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
       on=op == a.op,
       enabled=op == Solid || !s.design.parts.is_empty(),
     )
+  }
+  if assembly {
+    let mates = s.show().timeline.joints()
+    p.text(
+      18,
+      TOP + 187,
+      l("JOINTS    ", "关节    ") + mates.length().to_string(),
+      SUB,
+      strong=true,
+      size=12,
+    )
+    for i, m in mates {
+      if TOP + 213 + i * 27 > h - 50 {
+        break
+      }
+      p.text(
+        18,
+        TOP + 213 + i * 27,
+        (i + 1).to_string() +
+        "   " +
+        m.base.occurrence +
+        " > " +
+        m.follower.occurrence,
+        INK,
+        limit=154,
+      )
+    }
+    if !a.samples.is_empty() {
+      a.trace_view(s, p, x, h)
+    }
   }
   if a.op == Solid {
     let idx = a.index(0) catch { _ => -1 }
@@ -252,7 +371,7 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
     )
     y += 36
   }
-  if s.draft is Some(_) {
+  if s.draft is Some(_) || !a.samples.is_empty() {
     p.text(x, h - 131, l("PREVIEW", "预览"), SUB, size=12, strong=true)
     p.text(x, h - 107, a.result, INK, strong=true, limit=208)
   }
@@ -263,16 +382,28 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
     x + 108,
     h - 86,
     100,
-    l("Apply", "应用"),
-    CommandAction(2),
+    if a.op == Travel {
+      l("Report", "报告")
+    } else {
+      l("Apply", "应用")
+    },
+    CommandAction(if a.op == Travel { 4 } else { 2 }),
     primary=true,
-    enabled=s.draft is Some(_),
+    enabled=s.draft is Some(_) || !a.samples.is_empty(),
   )
   let prompt = if !s.notice.is_empty() {
     s.notice
   } else if s.draft is Some(_) {
     l(
       "Enter applies the preview. Esc cancels.", "回车应用预览，Esc 取消。",
+    )
+  } else if a.op == Attach {
+    l(
+      "Pick a base and a follower. Face normals define the joint axis.", "依次选择基座与从动件。面法向确定关节轴。",
+    )
+  } else if a.op == Travel {
+    l(
+      "Motion checks are sampled. Contact between samples is unknown.", "仅检查采样位置，采样点之间的接触未知。",
     )
   } else if a.op == Solid {
     l(
@@ -291,4 +422,54 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
   p.text(18, h - 12, prompt, INK, limit=w - 32)
   flush(p.ctx)
   buttons
+}
+
+///|
+fn Station::trace_view(
+  a : Station,
+  s : Studio,
+  p : Paint,
+  x : Int32,
+  h : Int32,
+) -> Unit {
+  let basis = s.camera.basis()
+  let mut last : Vec? = None
+  let mut min_gap = a.samples[0].distance.gap_mm
+  for sample in a.samples {
+    min_gap = min_gap.min(sample.distance.gap_mm)
+    let q = basis.project(sample.marker)
+    if q.x < 4 ||
+      q.y < 4 ||
+      q.x >= s.width.to_double() - 4 ||
+      q.y >= s.height.to_double() - 4 {
+      last = None
+      continue
+    }
+    let color = match sample.distance.contact {
+      Separated => ACCENT
+      Touching => 0xAF7800
+      Interference => 0xB83C36
+    }
+    if last is Some(b) {
+      p.line(
+        LEFT + b.x.to_int(),
+        TOP + b.y.to_int(),
+        LEFT + q.x.to_int(),
+        TOP + q.y.to_int(),
+        color,
+        thickness=2,
+      )
+    }
+    p.rect(LEFT + q.x.to_int() - 3, TOP + q.y.to_int() - 3, 7, 7, color, r=3)
+    last = Some(q)
+  }
+  p.text(
+    x,
+    h - 188,
+    s.l("Sampled gap", "采样间隙"),
+    SUB,
+    size=12,
+    strong=true,
+  )
+  p.text(x, h - 166, distance_text(min_gap) + " mm", INK)
 }
