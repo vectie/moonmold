@@ -12,25 +12,27 @@ PNG projections from a local MoonBit process. Scripts are disabled.
 
 ## Native desktop on Apple silicon
 
-[Stock and molded details](docs/project/V45.md) include development review.
+Launch `bin/moonmold-studio new` from the desktop package. From a
+source checkout with SDL3 installed, use
+`moon run --target native cmd/studio new`. Drop a local STEP file
+to open it. Press Z to undo or Y to redo.
 
-[Drawings](docs/project/V44.md) place linked dimensions and issue multiple sheets.
+| Task | Where to start |
+| --- | --- |
+| Pick a face, edge or vertex and drag a dimension | [Viewport](docs/project/V38.md) |
+| Change a parameter, reorder an operation or repair a reference | [History](docs/project/V39.md) |
+| Draw a constrained profile and select a bounded region | [Sketch](docs/project/V40.md) |
+| Build the [threaded bracket](fixtures/studio/bracket.mold.json) | [Tools → Model](docs/project/V41.md) |
+| Mate the [second component](fixtures/studio/assembly.mold.json) and drive joints | [Assembly](docs/project/V42.md) |
+| Review references, contact and a tolerance stack | [Inspect](docs/project/V43.md) |
+| Place linked dimensions and issue sheets | [Drawings](docs/project/V44.md) |
+| Check a [hem](fixtures/studio/hem.mold.json), cut a member or add a molded feature | [Shop](docs/project/V45.md) |
+| Open a STEP return, compare and reissue the [revised assembly](fixtures/studio/revised.mold.json) | [Delivery](docs/project/V46.md) |
 
-[Engineering checks](docs/project/V43.md) stay linked to model references.
-
-[Assembly](docs/project/V42.md) covers mates, joint inputs and sampled travel.
-
-[Solid authoring](docs/project/V41.md) covers sketch solids, face tools and the threaded mounting bracket.
-
-[Sketching](docs/project/V40.md) starts with a blank plane or a planar face.
-
-[Studio](docs/project/V38.md) opens a native window. Select a face,
-edge or vertex, drag a dimension and apply or discard the exact preview.
-Run `moon run --target native cmd/studio` with SDL3 installed, or
-launch the packaged `bin/moonmold-studio`.
-[Project history](docs/project/V39.md) keeps feature edits, rollback and
-undo across sessions. Save a project to continue editing and export a
-scene for other tools.
+Save a project to retain the feature journal, mates, inspection
+requests, sheets and undo history. Delivery writes a fresh directory
+with separate engineering, drawing and mesh outputs. A manufacturing
+candidate is review data only.
 
 ## Start the workbench
 

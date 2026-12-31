@@ -62,6 +62,10 @@ pub fn paper_pdf(Array[Paper]) -> String raise
 
 pub fn plan_factory(String) -> (@json.Json, @json.Json, Array[(String, String)]) raise
 
+pub fn read_transfer(String) -> (@json.Json, @json.Json?, Double, Double) raise
+
+pub fn recover_names(@json.Json, @json.Json, Array[Int32]) -> @json.Json raise
+
 pub fn recover_sheet(String, String, String?) -> @json.Json raise
 
 pub fn revision(String, Revision?) -> Revision raise
@@ -76,9 +80,13 @@ pub fn size_grid(@json.Json) -> SizeGrid raise
 
 pub fn step_text(String) -> String raise
 
+pub fn transfer_tree(@json.Json, Map[String, @solid.Frame]) -> @json.Json raise
+
 pub fn trim_source(@json.Json, @brep.Reference, @solid.Frame) -> (@brep.Body, @brep.TrimSource) raise
 
 pub fn variant_meshes(@json.Json) -> Array[(@solid.Mesh, Int32)] raise
+
+pub fn write_transfer(@json.Json, @json.Json?, Double, Double) -> String raise
 
 // Errors
 

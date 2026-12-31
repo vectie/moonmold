@@ -8,22 +8,25 @@ MoonMold 是用 MoonBit 开发的 CAD 内核、本地工作台和 MoonFlow 适�
 
 ## 原生桌面窗口
 
-[钣金、型材与模塑特征](docs/project/V45.md)支持展开和备料审查。
+在 Apple 芯片 Mac 上运行发布包里的 `bin/moonmold-studio new`。
+已安装 SDL3 的开发环境可运行 `moon run --target native cmd/studio new`。
+拖入本地 STEP 文件可打开模型。按 Z 撤销，按 Y 重做。
 
-[工程图](docs/project/V44.md)支持关联尺寸与多页发布。
+| 任务 | 入口 |
+| --- | --- |
+| 选择面、边、顶点并拖动尺寸 | [原生视口](docs/project/V38.md) |
+| 修改参数、调整特征顺序或修复引用 | [特征历史](docs/project/V39.md) |
+| 约束轮廓并选取闭合区域 | [草图](docs/project/V40.md) |
+| 从空白创建[带螺纹孔的安装支架](fixtures/studio/bracket.mold.json) | [工具 → 建模](docs/project/V41.md) |
+| 配合[第二个零件](fixtures/studio/assembly.mold.json)并驱动关节 | [装配](docs/project/V42.md) |
+| 核对基准、接触和公差叠加 | [检查](docs/project/V43.md) |
+| 放置关联尺寸并发布图纸 | [工程图](docs/project/V44.md) |
+| 对照[卷边](fixtures/studio/hem.mold.json)与展开件、斜切型材、添加模塑特征 | [制造](docs/project/V45.md) |
+| 对比外部回写的 STEP，重新交付[修订后的支架装配](fixtures/studio/revised.mold.json) | [交付包](docs/project/V46.md) |
 
-[工程检查](docs/project/V43.md)随模型引用更新。
+保存项目可保留特征历史、配合、检查请求、图纸和撤销记录。交付包在新目录中分别保存工程几何、图纸与派生网格。制造候选仅供审查。
 
-[装配与机构](docs/project/V42.md)支持配合、关节输入和行程采样。
-
-[实体建模](docs/project/V41.md)涵盖草图成形、面工具和带螺纹孔的安装支架。
-
-[草图编辑](docs/project/V40.md)可从空白基准面或已有零件的平面开始。
-
-在 Apple 芯片 Mac 上运行发布包里的 `bin/moonmold-studio`。选择面、边或顶点，
-拖动或输入尺寸，检查体积后按回车应用。按 Esc 取消。按 Z 撤销，按 Y 重做。
-[视口操作与验收](docs/project/V38.md)
-[特征历史](docs/project/V39.md)支持重命名、重排、抑制和重选支撑。保存项目可保留撤销记录，导出场景可供其他工具使用。
+[从 v38 到 v46 的差距分析与分阶段验收](docs/project/V38_TO_V46.md)
 
 ## 启动工作台
 

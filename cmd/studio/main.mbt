@@ -9,17 +9,40 @@ fn main {
     return
   }
   guard sdl_version() >= 3002000 else { fail("SDL 3.2 or newer is required") }
-  let source = match args {
-    [_, "open", path] | [_, "snapshot", path, _] =>
-      @json.parse(@fs.read_file_to_string(path))
-    [_] | [_, "smoke"] | [_, "snapshot", _] => plate()
-    [_, "new"] => blank()
+  let w = 1200 - LEFT - RIGHT
+  let h = 760 - TOP - FOOT
+  let s = match args {
+    [_, "open", path] | [_, "snapshot", path, _] => open_design(path, w, h)
+    [_, "deliver", path, dir] => {
+      open_design(path, w, h).deliver(dir)
+      return
+    }
+    [_, "restore-names", original, returned, output] => {
+      open_design(original, w, h).restore_names(
+        open_design(returned, w, h),
+        output,
+      )
+      return
+    }
+    [_, "compare", path, other, report] => {
+      let original = open_design(path, w, h)
+      let incoming = open_design(other, w, h)
+      let (ok, result, _) = original.design.compare_exchange(incoming.design)
+      @fs.write_file(
+        report,
+        @utf8.encode(result.stringify(indent=2) + "\n")[:],
+        create_mode=CreateNew,
+      )
+      guard ok else { fail("Exchange changed. See " + report) }
+      return
+    }
+    [_] | [_, "smoke"] | [_, "snapshot", _] => Studio::new(plate(), w, h)
+    [_, "new"] => Studio::new(blank(), w, h)
     _ =>
       fail(
-        "moonmold-studio [new | open PROJECT | snapshot [PROJECT] PNG | smoke | version]",
+        "moonmold-studio [new | open PROJECT_OR_STEP | snapshot [PROJECT_OR_STEP] PNG | deliver PROJECT_OR_STEP DIR | compare PROJECT_OR_STEP RETURNED_STEP REPORT | restore-names SOURCE RETURNED_STEP NEW_STEP | smoke | version]",
       )
   }
-  let s = Studio::new(source, 1200 - LEFT - RIGHT, 760 - TOP - FOOT)
   if args is ([_, "snapshot", path] | [_, "snapshot", _, path]) {
     let pixels = Paint::open(1200, 760)
     defer pixels.close()

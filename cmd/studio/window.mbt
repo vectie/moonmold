@@ -86,6 +86,20 @@ fn Studio::event(
       }
       true
     }
+    0x1000 => {
+      // SDL_DropEvent.data on the same 64-bit native host as SDL_TextInputEvent.
+      let ptr = e[10]
+        .reinterpret_as_uint()
+        .to_uint64()
+        .lor(e[11].reinterpret_as_uint().to_uint64() << 32)
+      guard ptr != 0 else { return false }
+      let count = text_len(ptr).to_int()
+      guard count > 0 else { return false }
+      let buf = Bytes::make(count, 0)
+      ignore(copy_text(buf, ptr, count.to_uint64()))
+      s.drop_step(@utf8.decode(buf[:]))
+      true
+    }
     0x303 => {
       guard s.field is Some(n) else { return false }
       let ptr = e[6]
@@ -246,7 +260,7 @@ fn run(s : Studio, once : Bool) -> Unit raise {
           }
         }
         redraw = redraw || changed
-        if i == 63 || e[0] == 0x206 || poll_event(e) == 0 {
+        if i == 63 || e[0] == 0x1000 || e[0] == 0x206 || poll_event(e) == 0 {
           break
         }
       }

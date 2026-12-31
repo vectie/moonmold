@@ -5,6 +5,7 @@ fn Step::rational_edge(
   a : Double,
   b : Double,
   plane? : @solid.Frame,
+  units~ : (Double, Double) = (1, 1),
 ) -> String {
   let p = net.basis.degree
   let (poles, mult, knots) = if a == 0 && b == 1 {
@@ -35,9 +36,9 @@ fn Step::rational_edge(
           let uv = f.inverse().point(q.point)
           s.add(
             "CARTESIAN_POINT('',(" +
-            step_real(uv.x) +
+            step_real(uv.x / units.0) +
             "," +
-            step_real(uv.y) +
+            step_real(uv.y / units.1) +
             "))",
           )
         }

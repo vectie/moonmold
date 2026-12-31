@@ -3,6 +3,8 @@
 // give each cylindrical patch a pair of distinct generator edges.
 priv struct Step {
   rows : Array[String]
+  mm : Double
+  rad : Double
 }
 
 ///|
@@ -29,7 +31,7 @@ fn coords(p : @solid.Vec) -> String {
 
 ///|
 fn Step::point(s : Step, p : @solid.Vec) -> String {
-  s.add("CARTESIAN_POINT('',\{coords(p)})")
+  s.add("CARTESIAN_POINT('',\{coords(p.scale(1.0/s.mm))})")
 }
 
 ///|
@@ -105,10 +107,10 @@ fn Step::curve(s : Step, c : @brep.Curve) -> String raise {
       let b = y.scale(@math.cos(theta)).sub(x.scale(@math.sin(theta)))
       let pos = s.axis(o, x.cross(y).unit(), a.unit())
       if (a.length() - b.length()).abs() < 1.0e-9 {
-        s.add("CIRCLE('',\{pos},\{step_real(a.length())})")
+        s.add("CIRCLE('',\{pos},\{step_real(a.length()/s.mm)})")
       } else {
         s.add(
-          "ELLIPSE('',\{pos},\{step_real(a.length())},\{step_real(b.length())})",
+          "ELLIPSE('',\{pos},\{step_real(a.length()/s.mm)},\{step_real(b.length()/s.mm)})",
         )
       }
     }
@@ -130,14 +132,17 @@ fn Step::support(s : Step, surface : @brep.Surface) -> String raise {
     Spline(net) => s.tensor(net)
     Plane(o, n) => s.add("PLANE('',\{axis(step_plane(o,n))})")
     Cylinder(f, r) =>
-      s.add("CYLINDRICAL_SURFACE('',\{axis(f)},\{step_real(r)})")
+      s.add("CYLINDRICAL_SURFACE('',\{axis(f)},\{step_real(r/s.mm)})")
     Cone(f, r, m) =>
       s.add(
-        "CONICAL_SURFACE('',\{axis(f)},\{step_real(r)},\{step_real(@math.atan(m))})",
+        "CONICAL_SURFACE('',\{axis(f)},\{step_real(r/s.mm)},\{step_real(@math.atan(m)/s.rad)})",
       )
-    Sphere(f, r) => s.add("SPHERICAL_SURFACE('',\{axis(f)},\{step_real(r)})")
+    Sphere(f, r) =>
+      s.add("SPHERICAL_SURFACE('',\{axis(f)},\{step_real(r/s.mm)})")
     Torus(f, r, t) =>
-      s.add("TOROIDAL_SURFACE('',\{axis(f)},\{step_real(r)},\{step_real(t)})")
+      s.add(
+        "TOROIDAL_SURFACE('',\{axis(f)},\{step_real(r/s.mm)},\{step_real(t/s.mm)})",
+      )
     Extrusion(c, d) => {
       let vector = s.add("VECTOR('',\{s.dir(d)},1.)")
       s.add("SURFACE_OF_LINEAR_EXTRUSION('',\{s.curve(c)},\{vector})")
@@ -164,7 +169,13 @@ fn Step::solids(
     for j in e.faces {
       match (b.faces[j].surface, space) {
         (Plane(o, n), Rational(net, a, end)) => {
-          let uv = s.rational_edge(net, a, end, plane=step_plane(o, n))
+          let uv = s.rational_edge(
+            net,
+            a,
+            end,
+            plane=step_plane(o, n),
+            units=(s.mm, s.mm),
+          )
           pcurves.push(s.pcurve(supports[j], uv))
         }
         (
@@ -178,7 +189,13 @@ fn Step::solids(
             _ => 0.0
           }
           if wall_pcurve(space, frame, radius, slope) is Some(path) {
-            let uv = s.rational_edge(path, 0, 1, plane=@solid.identity())
+            let uv = s.rational_edge(
+              path,
+              0,
+              1,
+              plane=@solid.identity(),
+              units=(s.rad, s.mm),
+            )
             pcurves.push(s.pcurve(supports[j], uv))
           }
         }
@@ -186,7 +203,13 @@ fn Step::solids(
             b.faces[k].surface is Spline(_)
           }) =>
           if wall_pcurve(space, frame, radius, 0, sphere=true) is Some(path) {
-            let uv = s.rational_edge(path, 0, 1, plane=@solid.identity())
+            let uv = s.rational_edge(
+              path,
+              0,
+              1,
+              plane=@solid.identity(),
+              units=(s.rad, s.rad),
+            )
             pcurves.push(s.pcurve(supports[j], uv))
           }
         (Spline(surface), _) => {
@@ -265,9 +288,17 @@ fn encode_step(
   parts : Array[Component],
   bodies : Array[@brep.Body],
   tree? : ProductTree,
+  length_unit~ : Double = 1,
+  angle_unit~ : Double = 1,
   sheet_source? : @brep.Body,
 ) -> String raise {
-  let s : Step = { rows: [], }
+  guard length_unit.is_finite() &&
+    length_unit > 0 &&
+    angle_unit.is_finite() &&
+    angle_unit > 0 else {
+    fail("Invalid exchange units")
+  }
+  let s : Step = { rows: [], mm: length_unit, rad: angle_unit, }
   let app = s.add("APPLICATION_CONTEXT('automotive design')")
   ignore(
     s.add(
@@ -282,11 +313,48 @@ fn encode_step(
   )
   let def = s.add("PRODUCT_DEFINITION('design','',\{formation},\{view})")
   let shape = s.add("PRODUCT_DEFINITION_SHAPE('','',\{def})")
-  let mm = s.add("(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))")
-  let rad = s.add("(NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.))")
+  let metric = s.add("(LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.))")
+  let mm = if s.mm == 1 {
+    metric
+  } else {
+    let dims = s.add("DIMENSIONAL_EXPONENTS(1.,0.,0.,0.,0.,0.,0.)")
+    let ratio = s.add(
+      "LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE(\{step_real(s.mm)}),\{metric})",
+    )
+    let label = if s.mm == 25.4 {
+      "INCH"
+    } else if s.mm == 1000 {
+      "METRE"
+    } else if s.mm == 10 {
+      "CENTIMETRE"
+    } else {
+      "LENGTH"
+    }
+    s.add(
+      "(CONVERSION_BASED_UNIT('\{label}',\{ratio}) LENGTH_UNIT() NAMED_UNIT(\{dims}))",
+    )
+  }
+  let radians = s.add("(NAMED_UNIT(*) PLANE_ANGLE_UNIT() SI_UNIT($,.RADIAN.))")
+  let rad = if s.rad == 1 {
+    radians
+  } else {
+    let dims = s.add("DIMENSIONAL_EXPONENTS(0.,0.,0.,0.,0.,0.,0.)")
+    let ratio = s.add(
+      "PLANE_ANGLE_MEASURE_WITH_UNIT(PLANE_ANGLE_MEASURE(\{step_real(s.rad)}),\{radians})",
+    )
+    let label = if (s.rad - @math.PI / 180).abs() < 1.0e-14 {
+      "DEGREE"
+    } else {
+      "ANGLE"
+    }
+    s.add(
+      "(CONVERSION_BASED_UNIT('\{label}',\{ratio}) NAMED_UNIT(\{dims}) PLANE_ANGLE_UNIT())",
+    )
+  }
   let sr = s.add("(NAMED_UNIT(*) SI_UNIT($,.STERADIAN.) SOLID_ANGLE_UNIT())")
+  let uncertainty = if s.mm == 1 { "1.E-7" } else { step_real(1.0e-7 / s.mm) }
   let tol = s.add(
-    "UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.E-7),\{mm},'distance_accuracy_value','')",
+    "UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(\{uncertainty}),\{mm},'distance_accuracy_value','')",
   )
   let geo = s.add(
     "(GEOMETRIC_REPRESENTATION_CONTEXT(3) GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((\{tol})) GLOBAL_UNIT_ASSIGNED_CONTEXT((\{mm},\{rad},\{sr})) REPRESENTATION_CONTEXT('','3D'))",

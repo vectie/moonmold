@@ -34,6 +34,7 @@ priv enum Action {
   Snap
   Save(Bool)
   ExportScene
+  Deliver
   Inspect(Int32)
   Page(Int32)
   PartPage(Int32)
@@ -93,7 +94,7 @@ fn Studio::save(s : Studio, step : Bool, scene~ : Bool = false) -> Unit raise {
     )
   }
   let data = if step {
-    s.design.revision.unwrap().step
+    s.design.exchange_step()
   } else {
     (if scene { s.design.source } else { s.journal() }).stringify(indent=2) +
     "\n"
@@ -105,6 +106,19 @@ fn Studio::save(s : Studio, step : Bool, scene~ : Bool = false) -> Unit raise {
 ///|
 fn Studio::action(s : Studio, a : Action) -> Unit raise {
   match a {
+    Deliver => {
+      guard s.draft is None &&
+        s.typed.is_empty() &&
+        s.field is None &&
+        !s.rebind else {
+        fail(
+          s.l("Apply or cancel the draft first", "请先应用或取消草稿"),
+        )
+      }
+      let dir = fresh_file("MoonMold", ".delivery")
+      s.deliver(dir)
+      s.message(s.l("Saved ", "已保存 ") + dir)
+    }
     OpenTool(op) => s.enter(op)
     SetValue(i) =>
       if s.station is Some(a) {

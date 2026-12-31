@@ -63,14 +63,24 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
     0xDDE8EC,
     size=14,
     strong=true,
-    limit=w - LEFT - 535,
+    limit=w - LEFT - 594,
   )
   control(
     p,
     list,
-    w - 416,
+    w - 470,
     10,
-    97,
+    86,
+    l("Delivery", "交付包"),
+    Deliver,
+    enabled=!s.start && !s.design.parts.is_empty(),
+  )
+  control(
+    p,
+    list,
+    w - 376,
+    10,
+    80,
     l("Scene", "导出场景"),
     ExportScene,
     enabled=!s.start && !s.design.parts.is_empty(),
@@ -78,9 +88,9 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
   control(
     p,
     list,
-    w - 310,
+    w - 288,
     10,
-    61,
+    54,
     if s.zh {
       "EN"
     } else {
@@ -91,9 +101,9 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
   control(
     p,
     list,
-    w - 240,
+    w - 226,
     10,
-    124,
+    114,
     l("Export STEP", "导出 STEP"),
     Save(true),
     enabled=!s.start && !s.design.parts.is_empty(),
@@ -101,9 +111,9 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
   control(
     p,
     list,
-    w - 107,
+    w - 104,
     10,
-    90,
+    87,
     l("Save", "保存"),
     Save(false),
     primary=true,
@@ -119,9 +129,9 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
     control(
       p,
       list,
-      w - 513,
+      w - 556,
       10,
-      88,
+      78,
       l("Sketch", "草图"),
       Sketch(profile),
       enabled=s.draft is None,
@@ -183,6 +193,21 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
       )
     }
     control(p, list, a, b + 123, 106, l("Cancel", "取消"), Cancel)
+    p.text(
+      a,
+      b + 191,
+      if s.problem {
+        s.notice
+      } else {
+        l("Or drop a STEP file here.", "也可以拖放 STEP 文件。")
+      },
+      if s.problem {
+        0xb34a36
+      } else {
+        SUB
+      },
+      limit=474,
+    )
     return list
   }
   control(

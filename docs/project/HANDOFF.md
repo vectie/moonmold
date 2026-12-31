@@ -2,6 +2,8 @@
 
 ## Native runtime
 
+- [STEP transfer](V46.md) scales spatial lengths, angular coordinates and parameter curves separately. Generic STEP writers may rename every occurrence even with intact geometry. Preserve the strict discrepancy before explicit identifier recovery. Keep the 900 x 600 layout test so that Delivery cannot cover Sketch.
+
 - [Stock](V45.md) compares the neutral development with the formed middle radius. An open hem is a half turn. A preview of the flat scene must never be committed as a replacement body.
 
 - [Drawings](V44.md) keeps visibility caches scoped to one board session. Resolve anchors and check all sheets before creating the issue. Preserve Unicode in SVG and disclose the portable label subset.
