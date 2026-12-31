@@ -16,6 +16,7 @@ priv enum Command {
   Interference
   Tolerances
   Results
+  Drawings
 }
 
 ///|
@@ -27,6 +28,7 @@ priv struct Station {
   mut input : Int32
   mut typing : Bool
   mut samples : Array[SamplePose]
+  mut board : Board?
   mut result : String
 }
 
@@ -47,6 +49,7 @@ fn Station::new(s : Studio, op : Command) -> Station {
     Measure | Interference => []
     Surface => ["1", "2"]
     Tolerances => ["0", "0.1"]
+    Drawings => []
     Results => ["1"]
   }
   {
@@ -57,6 +60,7 @@ fn Station::new(s : Studio, op : Command) -> Station {
     input: 0,
     typing: false,
     samples: [],
+    board: None,
     result: "",
   }
 }
@@ -153,6 +157,7 @@ fn Station::build(a : Station, s : Studio) -> Design raise {
     | Surface
     | Interference
     | Tolerances
+    | Drawings
     | Results => fail("Select a solid operation")
     Drill => {
       let depth = a.number(3)

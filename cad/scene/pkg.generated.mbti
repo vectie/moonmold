@@ -58,6 +58,8 @@ pub fn material_regions(@json.Json) -> Array[@brep.MaterialRegion] raise
 
 pub fn motion(String) -> @json.Json raise
 
+pub fn paper_pdf(Array[Paper]) -> String raise
+
 pub fn plan_factory(String) -> (@json.Json, @json.Json, Array[(String, String)]) raise
 
 pub fn recover_sheet(String, String, String?) -> @json.Json raise
@@ -125,6 +127,23 @@ pub fn DrawingReview::pages(Self) -> Int32
 pub fn DrawingReview::pdf(Self) -> String raise
 pub fn DrawingReview::position_preview(Self, String) -> String? raise
 pub fn DrawingReview::svg(Self, Int32) -> String?
+
+pub struct Linework {
+  // private fields
+}
+pub fn Linework::new(Array[@brep.Display], (@solid.Vec) -> @solid.Vec) -> Self
+
+pub struct Paper {
+  // private fields
+}
+pub fn Paper::box(Self, Double, Double, Double, Double) -> Unit
+pub fn Paper::dxf(Self) -> String
+pub fn Paper::label(Self, Double, Double, String, Double) -> Unit raise
+pub fn Paper::line(Self, Double, Double, Double, Double) -> Unit
+pub fn Paper::new() -> Self
+pub fn Paper::place(Self, Linework, @solid.Vec, @solid.Vec, Double) -> Unit
+pub fn Paper::svg(Self) -> String
+pub fn Paper::visit(Self, (@solid.Vec, @solid.Vec, Bool) -> Unit, (Double, Double, String, Double) -> Unit) -> Unit
 
 pub(all) enum RadiusEdit {
   InsertRadius(Double, Double)

@@ -255,6 +255,11 @@ fn Studio::begin(
   y : Int32,
   button : Int32,
 ) -> Unit raise {
+  if s.station is Some(a) && a.board is Some(b) && !b.picking {
+    let (u, w, k) = b.fit(s)
+    b.place(a, s, (x.to_double() - u) / k, (y.to_double() - w) / k)
+    return
+  }
   if s.pad is Some(pad) {
     pad.press(s, x, y, button)
     return
@@ -284,6 +289,7 @@ fn Studio::begin(
           | RoundEdges
           | FaceChange
           | Attach
+          | Drawings
           | Measure
           | Tolerances
           | Interference)) {
@@ -359,6 +365,9 @@ fn Studio::begin(
 
 ///|
 fn Studio::motion(s : Studio, x : Int32, y : Int32) -> Bool raise {
+  if s.station is Some(a) && a.board is Some(b) && !b.picking {
+    return b.move_pointer(s, x, y)
+  }
   if s.pad is Some(pad) {
     return pad.move_pointer(s, x, y)
   }

@@ -150,6 +150,9 @@ fn Studio::event(
       true
     }
     0x402 => {
+      if s.station is Some(a) && a.board is Some(b) {
+        b.drag = None
+      }
       if s.pad is Some(pad) {
         pad.release(s)
         return true
@@ -158,6 +161,9 @@ fn Studio::event(
       false
     }
     0x403 => {
+      if s.station is Some(a) && a.board is Some(b) && !b.picking {
+        return false
+      }
       let x = number(9) - LEFT.to_double()
       let y = number(10) - TOP.to_double()
       guard !s.start &&

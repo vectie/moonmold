@@ -2,6 +2,8 @@
 
 ## Native runtime
 
+- [Drawings](V44.md) keeps visibility caches scoped to one board session. Resolve anchors and check all sheets before creating the issue. Preserve Unicode in SVG and disclose the portable label subset.
+
 - [Inspection](V43.md) must key reuse on every contributing root. A wall sample and a clear ray describe one location, and missing probe results remain unresolved.
 
 - [Assembly](V42.md) resolves mate frames on the rest geometry before applying solved poses. Keep pose transforms out of the next solve. Sampled travel does not certify a continuous path.

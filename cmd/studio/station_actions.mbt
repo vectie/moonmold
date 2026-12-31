@@ -1,10 +1,14 @@
 ///|
-fn Studio::enter(s : Studio, op : Command) -> Unit {
+fn Studio::enter(s : Studio, op : Command) -> Unit raise {
   s.cancel()
-  s.station = Some(Station::new(s, op))
+  let next = Station::new(s, op)
+  if op == Drawings {
+    next.board = Some(Board::new(s.design))
+  }
+  s.station = Some(next)
   s.filter = match op {
     RoundEdges => Some(Edge)
-    Attach | Measure | Tolerances => None
+    Drawings | Attach | Measure | Tolerances => None
     _ => Some(Face)
   }
 }
@@ -34,6 +38,10 @@ fn Station::defaults(a : Station, i : Int32) -> Unit {
 ///|
 fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
   a.typing = false
+  if i != 0 && a.board is Some(b) {
+    b.act(a, s, i)
+    return
+  }
   match i {
     5 =>
       s.report(
@@ -111,6 +119,26 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
 
 ///|
 fn Station::key(a : Station, s : Studio, k : Int32) -> Unit raise {
+  if a.board is Some(b) {
+    if s.field is Some(_) {
+      if k == 13 {
+        b.act(a, s, 30)
+      }
+      if k == 27 {
+        s.cancel()
+      }
+      if (k == 8 || k == 127) && !s.typed.is_empty() {
+        let chars = s.typed.to_array()
+        ignore(chars.pop())
+        s.typed = String::from_array(chars)
+      }
+    } else if k == 27 {
+      a.command(s, 0)
+    } else if k == 8 || k == 127 {
+      b.act(a, s, 9)
+    }
+    return
+  }
   if k == 27 {
     a.command(s, 0)
     return

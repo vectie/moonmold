@@ -9,6 +9,7 @@ fn Command::caption(c : Command, s : Studio) -> String {
     Surface => s.l("Face probe", "面检查")
     Interference => s.l("Interference", "干涉")
     Tolerances => s.l("Tolerance stack", "公差叠加")
+    Drawings => s.l("Drawings", "工程图")
     Results => s.l("Saved checks", "已存检查")
     Solid => s.l("Sketch to solid", "草图生成实体")
     Drill => s.l("Hole", "孔")
@@ -35,7 +36,7 @@ fn Station::fields(
   let lh = l("Round thread LH", "左旋圆牙")
   match a.op {
     Weight => ([], [l("g/cm³", "克/立方厘米")])
-    Measure | Interference => ([], [])
+    Drawings | Measure | Interference => ([], [])
     Results => ([], [l("Check", "检查编号")])
     Surface | Tolerances =>
       (
@@ -250,12 +251,21 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
   p.text(18, 32, "MoonMold", 0xFFFFFF, strong=true, size=17)
   let assembly = a.op is (Attach | Actuate | Travel)
   let checking = a.op.checking()
-  let group = if assembly { 1 } else if checking { 2 } else { 0 }
+  let group = if a.op == Drawings {
+    3
+  } else if assembly {
+    1
+  } else if checking {
+    2
+  } else {
+    0
+  }
   for
     i, (label, op) in [
       (l("Model", "建模"), Command::Solid),
       (l("Assembly", "装配"), Attach),
       (l("Inspect", "检查"), Weight),
+      (l("Drawings", "工程图"), Drawings),
     ] {
     control(
       p,
@@ -270,6 +280,10 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
     )
   }
   control(p, buttons, w - 125, 10, 108, l("Close", "关闭"), CommandAction(0))
+  if a.board is Some(b) {
+    b.paint(a, s, p, buttons)
+    return buttons
+  }
   if !s.show().parts.is_empty() {
     s.draw_model(p)
   } else if s.design.timeline.sketches().last() is Some(q) {

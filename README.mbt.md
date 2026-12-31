@@ -12,6 +12,8 @@ PNG projections from a local MoonBit process. Scripts are disabled.
 
 ## Native desktop on Apple silicon
 
+[Drawings](docs/project/V44.md) place linked dimensions and issue multiple sheets.
+
 [Engineering checks](docs/project/V43.md) stay linked to model references.
 
 [Assembly](docs/project/V42.md) covers mates, joint inputs and sampled travel.
