@@ -12,6 +12,10 @@ PNG projections from a local MoonBit process. Scripts are disabled.
 
 [Editable product families, v47 to v56](docs/project/V47_TO_V56.md)
 
+[Changes that preserve engineering intent, v57 to v67](docs/project/V57_TO_V67.md)
+
+Open the [mounting rails](fixtures/studio/mounting-rails.mold.json) and change Diameter from 8 to 10 mm. Check all eight bores, including the nested occurrence. Set Pitch to 12 mm with Diameter at 10 mm to see the minimum web condition reject the preview. Use the [adjustable vise](fixtures/studio/vise.mold.json) to inspect size checks and slider travel.
+
 ## Native desktop on Apple silicon
 
 Launch `bin/moonmold-studio new` from the desktop package. From a

@@ -2,6 +2,16 @@
 
 ## Native runtime
 
+- [Reference replay](V59.md) must resolve parameter bindings before excluding mates and instances from a definition-only build. The vise used to lose Opening at the two reference cursors even though the whole assembly rebuilt. Inspect every lineage row. A diagnostic report may contain failures even when writing it succeeded. The same ordering applies to upstream extents.
+
+- [Travel evidence](V60.md) uses distance from the start internally. For a decreasing drive, subtract that distance to get the input. Encode an absent contact as JSON null. MoonBit's derived option encoding otherwise wraps a present number in an array, which prevents report consumers from reading it as a number.
+
+- [Sheet poles](V63.md) are indexed in the evaluated net. Even two straight paths can produce a 4 × 4 net. Do not assume that a four-point edit translates the whole patch. Check the signed wall against both bounds of a thickened sheet.
+
+- [Nested placement](V64.md) keeps an internal occurrence key through reparenting. STEP needs the entire slot path. Compose parent frames before solving and convert world poses back to parent space for export. Build all links before serializing module slots or a child can disappear from a parent already written.
+
+- [Tolerance frames](V65.md) preserve the entered numeric precision. The three-decimal viewport formatter can turn a positive zone into zero. Keep the sub-micron regression in the drawing suite.
+
 - [V56 vise](V56.md) exercises Opening at fixed margins and jaw sizes. In a copy of the saved family, change only V44 Margin from 6 to 10. The left hole moves but bolt1 stays at X = 6. Binding InstanceOffset("bolt1", 0) to Margin eliminated that interference in the experiment. Independently try V52 BearingWidth = 14 or V68 Jaw = 16. Both caused bearing/slide interference at full opening. All three STEP comparisons matched 11 parts and the family marked travel for review. Exchange fidelity and assembly fit answer different questions.
 
 - To reproduce a missed interval, add a fixed 2 mm cube with minimum corner (183, 14, 25) to V44 and a handle/cube clearance check. Compare slider Drive(0) with Drive(-2). The measured gap changes from 13.341 mm to 8 mm³ of overlap. Both family traces report zero sampled overlaps because they start at the upper stop and first advance 8.8 mm. Preserve the samples-only distinction. The interval checks in cad/scene/motion.mbt require a valid speed bound before reuse with coupled joints.

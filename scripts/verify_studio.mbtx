@@ -1,0 +1,152 @@
+----
+import {
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+// Verify the relocated Studio executable from the same fixtures as the
+// editable projects. Write derived evidence separately from the originals.
+async fn main {
+  guard @env.args() is [_, bin, dir] && !@fs.exists(dir) else {
+    fail("Expected BIN_DIRECTORY NEW_OUTPUT_DIRECTORY")
+  }
+  @fs.mkdir(dir)
+  async fn run(args : Array[String]) -> Unit {
+    let result = @process.run(bin + "/moonmold-studio", args)
+    guard result.exit_code == 0 else { fail(args.join(" ")) }
+  }
+  async fn read(name : String) -> Json {
+    @json.parse(@fs.read_text(dir + "/" + name), reject_duplicate_keys=true)
+  }
+  let rails = "fixtures/studio/mounting-rails.mold.json"
+  run(["snapshot", rails, dir + "/rails.png"])
+  run(["impact", rails, "Diameter", "10", dir + "/rails.json"])
+  guard read("rails.json")
+    is {
+      "parts": [
+        { "volume_mm3": Number(first, ..), .. },
+        { "volume_mm3": Number(second, ..), .. },
+      ],
+      ..
+    } &&
+    (first - (104.0 * 24 * 6 - 4 * 5 * 5 * 3.141592653589793 * 6)).abs() <
+    1.0e-6 &&
+    (first - second).abs() < 1.0e-6 else {
+    fail("Check repeated through holes on both occurrences")
+  }
+  let vise = "fixtures/studio/vise.mold.json"
+  run(["lineage", vise, dir + "/lineage.json"])
+  guard read("lineage.json") is { "features": Array(rows), .. } &&
+    rows.length() == 2 &&
+    rows.all(row => row is { "references": [{ "status": "retained", .. }], .. }) else {
+    fail("Check both vise feature references")
+  }
+  run(["impact", vise, "Margin", "10", dir + "/impact.json"])
+  guard read("impact.json")
+    is {
+      "parts": Array(parts),
+      "parameters": Array(inputs),
+      "intent": { "manufacturing_authority": false, .. },
+      "topology": _,
+      ..
+    } &&
+    parts.any(p => p is { "id": "bolt1", "retained": false, .. }) &&
+    inputs.any(r => r is { "name": "Margin", "after": 10, .. }) else {
+    fail("Check left bolt placement")
+  }
+  let invalid = @json.parse(@fs.read_text(vise))
+  guard invalid is { "design": { "family": Array(sizes), .. }, .. } else {
+    fail("Missing vise sizes")
+  }
+  for (i, key) in [(1, "BearingWidth"), (2, "Jaw")] {
+    guard sizes[i] is { "inputs": Array(rows), .. } &&
+      rows.search_by(p => p is { "name": String(id), .. } && id == key)
+      is Some(j) &&
+      rows[j] is Object(m) else {
+      fail("Missing input " + key)
+    }
+    m["source"] = if i == 1 { ["Fixed", 14] } else { ["Fixed", 16] }
+  }
+  let invalid_file = dir + "/incompatible.mold.json"
+  @fs.write_text(invalid_file, invalid.stringify())
+  run(["audit", invalid_file, dir + "/audit.json"])
+  guard read("audit.json")
+    is {
+      "sizes": [
+        { "intent": _, .. },
+        { "error": String(a), .. },
+        { "error": String(b), .. },
+      ],
+      ..
+    } &&
+    a.contains("clearance") &&
+    b.contains("clearance") else {
+    fail("Check the sizes before issue")
+  }
+  run([
+    "flat",
+    "fixtures/studio/hem.mold.json",
+    "part-edit-1",
+    "0.4",
+    dir + "/hem",
+  ])
+  guard read("hem/bends.json")
+    is {
+      "authority": "review-only",
+      "bends": [{ "bend": { "degrees": 180, .. }, .. }],
+      ..
+    } else {
+    fail("Review the hem")
+  }
+  let seed = @json.parse(@fs.read_text(vise))
+  guard seed is { "design": Object(t), .. } else { fail("Missing journal") }
+  for
+    key in [
+      "parameters", "family", "requirements", "mates", "profiles", "gauges", "book",
+    ] {
+    t.remove(key)
+  }
+  t["steps"] = []
+  t["cursor"] = 0
+  let instances : Array[Json] = Array::makei(9999, i => {
+    let j = i + 1
+    {
+      "slot": "copy-" + j.to_string(),
+      "group": 0,
+      "source": ["Shared", "spindle"],
+      "pose": {
+        "origin": { "x": j % 100 * 20, "y": j / 100 * 20, "z": 0 },
+        "x": { "x": 1, "y": 0, "z": 0 },
+        "y": { "x": 0, "y": 1, "z": 0 },
+        "z": { "x": 0, "y": 0, "z": 1 },
+      },
+    }
+  })
+  t["instances"] = Json(instances)
+  let large = dir + "/large.mold.json"
+  @fs.write_text(large, seed.stringify())
+  run(["window", large, "-5", "-5", "-5", "30", "30", "100", dir + "/window"])
+  guard read("window/index.json")
+    is {
+      "total": 10000,
+      "compiled": 1,
+      "visible": [_, _, _, _],
+      "window_candidates": [],
+      ..
+    } else {
+    fail("Check local loading")
+  }
+  run([
+    "replay-case",
+    "fixtures/studio/drill-reorder.case.json",
+    dir + "/replay.json",
+  ])
+  guard read("replay.json") is { "outcome": "pass", .. } else {
+    fail("Check replay")
+  }
+  println("Studio checks passed")
+}

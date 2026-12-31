@@ -1,0 +1,94 @@
+{
+  "schema": "vectie.moonmold.studio-project.v1",
+  "undo": [],
+  "redo": [],
+  "design": {
+    "base": {
+      "schema": "vectie.moonmold.native-scene.v3",
+      "coordinate_frame": "z-up-right-handed",
+      "units": "mm",
+      "objects": [
+        {
+          "id": "rail",
+          "material": "steel",
+          "rgb": 9732753,
+          "presentation_only": false,
+          "shape": ["Feature", "bar", ["Box", 104, 24, 6]]
+        }
+      ],
+      "views": [
+        {
+          "name": "iso",
+          "width": 960,
+          "height": 720,
+          "eye": {"x": 1, "y": -1.4, "z": 1},
+          "up": {"x": 0, "y": 0, "z": 1},
+          "hide": []
+        }
+      ]
+    },
+    "parameters": {
+      "rows": [
+        {"name": "Diameter", "unit": "Millimetres", "source": ["Fixed", 8]},
+        {"name": "Pitch", "unit": "Millimetres", "source": ["Fixed", 24]},
+        {"name": "Web", "unit": "Millimetres", "source": ["Difference", "Pitch", "Diameter"]},
+        {"name": "Minimum", "unit": "Millimetres", "source": ["Fixed", 6]},
+        {"name": "Remaining", "unit": "Millimetres", "source": ["AtLeast", "Web", "Minimum"]}
+      ],
+      "bindings": [
+        {"target": ["FeatureField", "rail", "bore", "Drill", 0], "name": "Diameter"},
+        {"target": ["FeatureField", "rail", "row", "Repeat0", 0], "name": "Pitch"}
+      ]
+    },
+    "requirements": [["Gap", "rail", "module-2.rear", 12]],
+    "steps": [
+      {
+        "part": "rail", "id": "bore", "label": "Pilot hole", "enabled": true,
+        "op": [
+          "Direct",
+          {"occurrence": "rail", "kind": "Face", "owners": [["bar/top"]], "seams": []},
+          ["Drill", {"u": -36, "v": 0, "diameter": 8, "entry": "Plain"}]
+        ]
+      },
+      {
+        "part": "rail", "id": "row", "label": "Three copies", "enabled": true,
+        "op": [
+          "Repeat",
+          {
+            "source": "rail",
+            "features": ["bore"],
+            "mode": "Subtract",
+            "kind": 0, "frame": -1,
+            "columns": 3, "rows": 1,
+            "pitch": 24, "spacing": 0
+          }
+        ]
+      }
+    ],
+    "cursor": 2,
+    "modules": [
+      {
+        "id": 2, "parent": 1,
+        "pose": {
+          "origin": {"x": 0, "y": 40, "z": 0},
+          "x": {"x": 1, "y": 0, "z": 0},
+          "y": {"x": 0, "y": 1, "z": 0},
+          "z": {"x": 0, "y": 0, "z": 1}
+        }
+      }
+    ],
+    "instances": [
+      {
+        "slot": "rear",
+        "group": 2,
+        "source": ["Shared", "rail"],
+        "pose": {
+          "origin": {"x": 0, "y": 0, "z": 0},
+          "x": {"x": 1, "y": 0, "z": 0},
+          "y": {"x": 0, "y": 1, "z": 0},
+          "z": {"x": 0, "y": 0, "z": 1}
+        }
+      }
+    ]
+  }
+}
