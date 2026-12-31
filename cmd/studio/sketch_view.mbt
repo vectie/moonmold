@@ -121,6 +121,26 @@ fn Pad::plot(d : Pad, p : Paint, s : Studio) -> Unit raise {
       p.rect(LEFT + x - 2, TOP + y - 2, 5, 5, 0xFFFFFF, r=2)
     }
   }
+  if d.details {
+    for rule in d.model.plan.rules {
+      if d.dimension_anchor(rule) is Some((u, y)) &&
+        u >= 36 &&
+        u < w - 36 &&
+        y >= 11 &&
+        y < h - 11 {
+        p.rect(LEFT + u - 36, TOP + y - 11, 72, 22, WASH, r=5)
+        p.text(
+          LEFT + u,
+          TOP + y + 4,
+          distance_text(rule.value),
+          ACCENT,
+          center=true,
+          limit=68,
+          strong=true,
+        )
+      }
+    }
+  }
   if d.pointing is Some(q) {
     let mut a = q
     for b in d.picks.rev() {
@@ -166,7 +186,17 @@ fn Pad::panel(d : Pad, s : Studio, p : Paint) -> Array[Button] raise {
     YZ => "YZ"
     Attached(k) => k.occurrence + " / " + l("Face", "面")
   }
-  p.text(LEFT + 16, 32, plane, 0xDDE8EC, strong=true, limit=w - LEFT - 422)
+  p.text(LEFT + 16, 32, plane, 0xDDE8EC, strong=true, limit=w - LEFT - 544)
+  control(
+    p,
+    list,
+    w - 506,
+    10,
+    104,
+    l("Refine", "细化"),
+    PadAction(18),
+    on=d.details,
+  )
   control(
     p,
     list,
@@ -366,60 +396,126 @@ fn Pad::panel(d : Pad, s : Studio, p : Paint) -> Array[Button] raise {
     size=12,
   )
   let sel = d.current >= 0
-  for
-    i, label in [
-      l("Horizontal", "水平"),
-      l("Vertical", "竖直"),
-      l("Length / R", "长度或半径"),
-      l("Equal", "相等"),
-      l("Parallel", "平行"),
-      l("Normal", "垂直"),
-      l("Concentric", "同心"),
-      l("Drop last", "移除末项"),
-    ] {
-    control(
-      p,
-      list,
-      x + i % 2 * 108,
-      y + 87 + i / 2 * 35,
-      100,
-      label,
-      if i == 7 {
-        PadAction(12)
-      } else {
-        Rule(i)
-      },
-      enabled=if i == 7 {
-        !d.model.plan.rules.is_empty()
-      } else {
-        sel && (i < 3 || d.prior >= 0)
-      },
+  if d.details {
+    for
+      j, (label, n) in [
+        (l("Auto H/V", "自动水平竖直"), 19),
+        (l("Count ", "总数 ") + (d.copies + 1).to_string(), 20),
+        (l("Mirror line", "沿线镜像"), 21),
+        (l("Pattern", "阵列"), 9),
+        (l("Fillet", "圆角"), 22),
+        (l("Chamfer", "倒角"), 23),
+        (l("Slot", "槽"), 24),
+        (l("Trim circle", "修剪圆"), 25),
+        (l("Tangent L", "左相切"), 26),
+        (l("Tangent R", "右相切"), 27),
+        (l("Text", "文字"), 28),
+        (l("Drop last", "移除末项"), 12),
+      ] {
+      control(
+        p,
+        list,
+        x + j % 2 * 108,
+        y + 87 + j / 2 * 35,
+        100,
+        label,
+        PadAction(n),
+        on=n == 19 && d.infer,
+        enabled=match n {
+          19 | 20 => true
+          28 => d.node is Some(_)
+          12 => !d.model.plan.rules.is_empty()
+          9 | 24 => sel
+          _ => sel && d.prior >= 0
+        },
+      )
+    }
+    p.text(
+      x,
+      y + 322,
+      l("Drag a dimension to resize.", "拖动尺寸可调整大小。"),
+      SUB,
+      limit=208,
     )
-  }
-  for
-    i, (label, n) in [
-      (l("Mirror Y", "关于 Y 镜像"), 7),
-      (l("Offset", "偏移"), 8),
-      (l("Pattern x3", "阵列 3 件"), 9),
-      (l("Guide", "构造线"), 13),
-      (l("Trim", "修剪"), 10),
-      (l("Extend", "延伸"), 11),
-      (l("Rise / R / X", "弓高或半径"), 14),
-      (l("Ellipse Y", "椭圆 Y"), 15),
-    ] {
-    control(
-      p,
-      list,
-      x + i % 2 * 108,
-      y + 251 + i / 2 * 35,
-      100,
-      label,
-      PadAction(n),
-      enabled=sel,
+    p.text(
+      x,
+      y + 348,
+      l("Pick geometry, then mirror line.", "先选几何，再选镜像轴。"),
+      SUB,
+      limit=208,
     )
+    p.text(
+      x,
+      y + 374,
+      l("Set count, then enter pitch.", "先设总数，再输入间距。"),
+      SUB,
+      limit=208,
+    )
+  } else {
+    for
+      i, label in [
+        l("Horizontal", "水平"),
+        l("Vertical", "竖直"),
+        l("Length / R", "长度或半径"),
+        l("Equal", "相等"),
+        l("Parallel", "平行"),
+        l("Normal", "垂直"),
+        l("Concentric", "同心"),
+        l("Drop last", "移除末项"),
+      ] {
+      control(
+        p,
+        list,
+        x + i % 2 * 108,
+        y + 87 + i / 2 * 35,
+        100,
+        label,
+        if i == 7 {
+          PadAction(12)
+        } else {
+          Rule(i)
+        },
+        enabled=if i == 7 {
+          !d.model.plan.rules.is_empty()
+        } else {
+          sel && (i < 3 || d.prior >= 0)
+        },
+      )
+    }
+    for
+      i, (label, n) in [
+        (l("Mirror Y", "关于 Y 镜像"), 7),
+        (l("Offset", "偏移"), 8),
+        (l("Pattern x", "阵列 ×") + (d.copies + 1).to_string(), 9),
+        (l("Guide", "构造线"), 13),
+        (l("Trim", "修剪"), 10),
+        (l("Extend", "延伸"), 11),
+        (l("Rise / R / X", "弓高或半径"), 14),
+        (l("Ellipse Y", "椭圆 Y"), 15),
+      ] {
+      control(
+        p,
+        list,
+        x + i % 2 * 108,
+        y + 251 + i / 2 * 35,
+        100,
+        label,
+        PadAction(n),
+        enabled=sel,
+      )
+    }
   }
-  let msg = if !s.notice.is_empty() {
+  let msg = if s.field == Some(-3) && !s.problem {
+    l("A–Z, 0–9   Enter to place    ", "A–Z、0–9  回车放置    ") +
+    s.typed +
+    "|"
+  } else if !s.notice.is_empty() {
     s.notice
+  } else if d.details && d.tool == Select {
+    l(
+      "Select a point for text, a line for a slot or a pair for a corner. Use Value for size.",
+      "选点放置文字，选线生成槽，选两条线编辑角。用数值设定大小。",
+    )
   } else if d.project {
     l(
       "Pick a straight edge or vertex to link", "选择直边或顶点建立投影关联",

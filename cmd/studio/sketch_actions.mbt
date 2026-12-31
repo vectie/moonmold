@@ -29,6 +29,18 @@ fn Studio::open_pad(s : Studio, k : Int32) -> Unit raise {
 
 ///|
 fn Pad::button(p : Pad, s : Studio, i : Int32) -> Unit raise {
+  if s.field == Some(-3) {
+    if i == 28 {
+      guard p.node is Some(k) else { fail("Choose the text origin") }
+      p.update(
+        p.model.lettering(p.model.point(k), p.number(), s.typed),
+        s.design,
+      )
+    }
+    s.field = None
+    s.typed = ""
+    return
+  }
   p.input = false
   let d = s.design
   let q = p.model
@@ -52,7 +64,47 @@ fn Pad::button(p : Pad, s : Studio, i : Int32) -> Unit raise {
     6 => if !s.design.parts.is_empty() { p.project = !p.project }
     7 => p.update(q.copy_entity(p.current, Mirror), d)
     8 => p.update(q.copy_entity(p.current, Offset(p.number())), d)
-    9 => p.update(q.copy_entity(p.current, Pattern(2, p.number())), d)
+    9 => p.update(q.copy_entity(p.current, Pattern(p.copies, p.number())), d)
+    18 => p.details = !p.details
+    19 => p.infer = !p.infer
+    20 => {
+      let n = p.number()
+      guard n >= 2 && n <= 97 && n == n.round() else {
+        fail("Choose 2 to 97 items")
+      }
+      p.copies = n.to_int() - 1
+    }
+    21 => p.update(q.reflect(p.prior, p.current), d)
+    22 | 23 => p.update(q.corner(p.prior, p.current, p.number(), i == 22), d)
+    24 => p.update(q.slot(p.current, p.number()), d)
+    25 => p.update(q.cut_circle(p.prior, p.current), d)
+    26 | 27 => {
+      guard q.plan.entities.get(p.prior) is Some(a) &&
+        q.plan.entities.get(p.current) is Some(b) else {
+        fail("Choose a line and a circle or arc")
+      }
+      p.update(
+        q.rule(d, {
+          kind: if i == 26 {
+            TangentLeft
+          } else {
+            TangentRight
+          },
+          a: a.id,
+          b: b.id,
+          axis: 0,
+          value: 0,
+        }),
+        d,
+      )
+    }
+    28 => {
+      guard p.node is Some(_) else {
+        fail(s.l("Pick the text origin", "选择文字起点"))
+      }
+      s.typed = ""
+      s.field = Some(-3)
+    }
     10 | 11 => p.update(q.meet(d, p.prior, p.current, i == 11), d)
     16 | 17 => {
       guard p.node is Some(id) else { fail("Select a point") }
@@ -105,6 +157,23 @@ fn Pad::button(p : Pad, s : Studio, i : Int32) -> Unit raise {
 
 ///|
 fn Pad::key(p : Pad, s : Studio, k : Int32) -> Unit raise {
+  if k == 27 && p.adjusting is Some((_, _, original)) {
+    p.adjusting = None
+    p.display(original, s.design)
+    return
+  }
+  if s.field == Some(-3) {
+    if k == 13 {
+      p.button(s, 28)
+    } else if k == 27 {
+      p.button(s, 0)
+    } else if k == 8 && !s.typed.is_empty() {
+      let chars = s.typed.to_array()
+      ignore(chars.pop())
+      s.typed = String::from_array(chars)
+    }
+    return
+  }
   if k == 27 {
     if p.input || p.project || !p.picks.is_empty() || p.tool != Select {
       p.input = false

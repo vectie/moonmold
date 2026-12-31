@@ -1,5 +1,9 @@
 ///|
 priv struct Pad {
+  mut details : Bool
+  mut infer : Bool
+  mut copies : Int32
+  mut adjusting : (Int32, Int32, Profile)?
   index : Int32
   mut model : Profile
   mut layout : @sketch.Layout
@@ -32,6 +36,10 @@ fn Pad::new(
   h : Int32,
 ) -> Pad raise {
   let pad = Pad::{
+    details: false,
+    infer: true,
+    copies: 2,
+    adjusting: None,
     index: i,
     model: p,
     layout: p.solve(d),
@@ -194,6 +202,16 @@ fn Pad::press(
   }
   let a = p.world(x, y)
   if p.tool == Select {
+    if p.details {
+      for j, r in p.model.plan.rules {
+        if p.dimension_anchor(r) is Some((u, v1)) &&
+          (x - u).abs() <= 36 &&
+          (y - v1).abs() <= 11 {
+          p.adjusting = Some((j, x, p.model))
+          return
+        }
+      }
+    }
     let mut best = 8.0 / p.scale
     for (id, q) in p.model.points {
       let dist = q.sub(a).length()
@@ -247,12 +265,29 @@ fn Pad::press(
     p.picks = picks
     return
   }
-  p.update(p.model.draw(p.tool, picks), s.design)
+  let drawn = p.model.draw(p.tool, picks)
+  p.update(
+    if p.infer && p.tool == Segment {
+      drawn.infer_segment(drawn.plan.entities.length() - 1)
+    } else {
+      drawn
+    },
+    s.design,
+  )
   p.current = p.model.plan.entities.length() - 1
 }
 
 ///|
 fn Pad::move_pointer(p : Pad, s : Studio, x : Int32, y : Int32) -> Bool raise {
+  if p.adjusting is Some((index, start, q)) {
+    let rules = q.plan.rules.copy()
+    let r = rules[index]
+    let delta = ((x - start).to_double() / p.scale / s.snap).round() * s.snap
+    rules[index] = { ..r, value: r.value + delta, }
+    s.message("")
+    p.display({ ..q, plan: { ..q.plan, rules, }, }, s.design)
+    return true
+  }
   if p.scroll is Some((a, b, u, w)) {
     p.pan = (u + (x - a).to_double(), w + (y - b).to_double())
     return true
@@ -271,6 +306,16 @@ fn Pad::move_pointer(p : Pad, s : Studio, x : Int32, y : Int32) -> Bool raise {
 
 ///|
 fn Pad::release(p : Pad, s : Studio) -> Unit raise {
+  if p.adjusting is Some((_, _, q)) {
+    p.adjusting = None
+    if s.problem {
+      p.display(q, s.design)
+    } else if p.model.plan.rules != q.plan.rules {
+      p.undo.push(q)
+      p.redo.clear()
+    }
+    return
+  }
   p.scroll = None
   if p.moving is Some(q) {
     p.moving = None
@@ -334,5 +379,20 @@ fn Pad::constrain(p : Pad, s : Studio, k : Int32) -> Unit raise {
       }
     }
   }
-  p.update(q.rule(s.design, r), s.design)
+  let updated = q.rule(s.design, r) catch {
+    err => {
+      if r.dimension() &&
+        q.plan.rules.search_by(a => a.kind == r.kind && a.a == r.a && a.b == r.b)
+        is Some(j) {
+        fail(
+          s.l(
+            "Conflicting dimension. Drag the existing value in Refine. Rule ", "尺寸冲突，请在细化中拖动原尺寸。约束 ",
+          ) +
+          (j + 1).to_string(),
+        )
+      }
+      fail(s.l("Constraint failed  ", "约束失败  ") + err.to_string())
+    }
+  }
+  p.update(updated, s.design)
 }

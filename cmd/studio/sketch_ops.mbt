@@ -121,6 +121,7 @@ fn Profile::meet(
 ///|
 priv enum CopySketch {
   Mirror
+  Reflect(Vec, Vec)
   Pattern(Int32, Double)
   Offset(Double)
 }
@@ -138,7 +139,7 @@ fn Profile::copy_entity(
   for index in 1..<=count {
     let shift = match op {
       Pattern(_, dx) => v(dx * index.to_double(), 0, 0)
-      Mirror => v(0, 0, 0)
+      Mirror | Reflect(_, _) => v(0, 0, 0)
       Offset(delta) =>
         match shape {
           Line(a, b) =>
@@ -152,6 +153,8 @@ fn Profile::copy_entity(
       let (q, k) = result.add_point(
         if op is Mirror {
           v(-a.x, a.y, 0)
+        } else if op is Reflect(origin, axis) {
+          origin.add(axis.scale(2 * axis.dot(a.sub(origin)))).sub(a.sub(origin))
         } else {
           a.add(shift)
         },
@@ -163,7 +166,16 @@ fn Profile::copy_entity(
       Line(a, b) => Line(clone(a), clone(b))
       Circle(a, r) =>
         Circle(clone(a), if op is Offset(delta) { r + delta } else { r })
-      Arc(a, b, h) => Arc(clone(a), clone(b), if op is Mirror { -h } else { h })
+      Arc(a, b, h) =>
+        Arc(
+          clone(a),
+          clone(b),
+          if op is (Mirror | Reflect(_, _)) {
+            -h
+          } else {
+            h
+          },
+        )
       Cubic(a, b, c, e) => Cubic(clone(a), clone(b), clone(c), clone(e))
       Ellipse(a, x, y) => Ellipse(clone(a), x, y)
       Oval(a, x, y) => Oval(clone(a), x, y)
