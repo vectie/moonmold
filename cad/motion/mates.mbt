@@ -14,6 +14,7 @@ pub(all) enum Input {
   Drive(Double)
   Floating(Double)
   Ratio(Int32, Int32, Double, Double)
+  Cam(Int32, Int32, Double, Double)
 }
 
 ///|
@@ -101,6 +102,9 @@ fn close_links(links : Array[Link], values : Array[Double]) -> Closure {
       link.channels.map(c => {
         match c.input {
           Ratio(i, j, k, b) => positions[i][j] * k + b
+          Cam(i, j, lift, base) =>
+            base +
+            0.5 * lift * (1 - @math.cos(positions[i][j] * @math.PI / 180))
           _ => {
             let n = values[cursor]
             cursor += 1
@@ -222,7 +226,7 @@ pub fn solve(links : Array[Link]) -> Rig raise {
         fail("Reversed joint limits")
       }
       match c.input {
-        Ratio(j, k, m, b) => {
+        Ratio(j, k, m, b) | Cam(j, k, m, b) => {
           guard j >= 0 &&
             j < i &&
             links[j].channels.get(k) is Some(_) &&

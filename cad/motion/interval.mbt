@@ -35,6 +35,7 @@ pub fn inspect_range(
   invariant? : Witness,
   tolerance~ : Double = 0.001,
   limit~ : Int32 = 256,
+  contact_only~ : Bool = false,
 ) -> Sweep raise {
   guard stop > start &&
     start.is_finite() &&
@@ -95,7 +96,8 @@ pub fn inspect_range(
     let span = (b - a) * speed
     // Gap is Lipschitz, so intersect the two endpoint cones.
     let bound = ((x + y - span) * 0.5 - 1.0e-7).max(0).min(x).min(y)
-    if bound > 0 && (contact is Some(_) || bound >= best - tolerance) {
+    if bound > 0 &&
+      (contact_only || contact is Some(_) || bound >= best - tolerance) {
       lower = lower.min(bound)
       return
     }

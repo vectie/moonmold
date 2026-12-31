@@ -96,10 +96,17 @@ fn Timeline::detach(t : Timeline, j : Int32) -> Timeline raise {
   ignore(mates.remove(j))
   for i, m in mates {
     let channels = m.channels.map(c => {
-      if c.input is Ratio(index, k, a, b) {
+      if c.input is (Ratio(index, k, a, b) | Cam(index, k, a, b)) {
         guard index != j else { fail("Remove the coupling first") }
         if index > j {
-          return { ..c, input: Ratio(index - 1, k, a, b), }
+          return {
+            ..c,
+            input: if c.input is Cam(_, _, _, _) {
+              Cam(index - 1, k, a, b)
+            } else {
+              Ratio(index - 1, k, a, b)
+            },
+          }
         }
       }
       c

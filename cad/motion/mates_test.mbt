@@ -83,3 +83,13 @@ test "a separate component can be grounded and a moving child solved in reverse"
   assert_true((s.poses["anchor"].origin.z - 5).abs() < 1.0e-6)
   assert_eq(s.poses["pin"].origin.z, 0.0)
 }
+
+///|
+test "harmonic cam lifts its follower and bounds a coupled motion" {
+  let links = [
+    mechanism("table", "cam", Pivot, [Drive(90)]),
+    mechanism("cam", "rod", Slider, [Cam(0, 0, 12, 2)]),
+  ]
+  let rig = @motion.solve(links)
+  assert_true((rig.positions[1][0] - 8).abs() < 1.0e-8)
+}

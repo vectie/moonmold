@@ -8,7 +8,9 @@ import {
 }
 
 // Values
-pub fn inspect_range(Double, Double, Double, (Double) -> Witness?, invariant? : Witness, tolerance? : Double, limit? : Int32) -> Sweep raise
+pub fn inspect_range(Double, Double, Double, (Double) -> Witness?, invariant? : Witness, tolerance? : Double, limit? : Int32, contact_only? : Bool) -> Sweep raise
+
+pub fn rate_bound(Array[Link], String, @brep.Body, Int32, Int32) -> Double raise
 
 pub fn solve(Array[Link]) -> Rig raise
 
@@ -48,6 +50,7 @@ pub(all) enum Input {
   Drive(Double)
   Floating(Double)
   Ratio(Int32, Int32, Double, Double)
+  Cam(Int32, Int32, Double, Double)
 }
 
 #derive(Eq, @json.FromJson, @json.ToJson)

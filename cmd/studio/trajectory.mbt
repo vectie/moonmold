@@ -62,6 +62,7 @@ fn Design::slider_review(d : Design) -> Json? {
   let traces : Array[Json] = []
   let mut overlap = 0
   let mut unresolved = 0
+  let mut warnings = 0
   for i, m in d.timeline.joints() {
     guard m.kind is Slider && m.channels is [{ input: Drive(_), .. } as c] else {
       continue
@@ -75,7 +76,39 @@ fn Design::slider_review(d : Design) -> Json? {
           }
         }
       }
-      { "joint": i, "follower": m.follower.occurrence, "samples": Json(poses) }
+      let checks : Array[Json] = []
+      for g in d.timeline.gauges.unwrap_or([]) {
+        if g is Clearance(first, second) && c.high > c.low {
+          let request : Study = {
+            first,
+            second,
+            joint: i,
+            channel: 0,
+            start: c.high,
+            stop: c.low,
+            allow_touch: true,
+          }
+          let (status, report) = request.review(d)
+          if status == "unresolved" {
+            unresolved += 1
+          }
+          if status == "interference" ||
+            (
+              status == "contact" &&
+              report is { "first_observed_input": Number(at, ..), .. } &&
+              at != c.low
+            ) {
+            warnings += 1
+          }
+          checks.push(report)
+        }
+      }
+      {
+        "joint": i,
+        "follower": m.follower.occurrence,
+        "samples": Json(poses),
+        "intervals": Json(checks),
+      }
     } catch {
       err => {
         unresolved += 1
@@ -93,7 +126,8 @@ fn Design::slider_review(d : Design) -> Json? {
   }
   Some({
     "schema": "vectie.moonmold.slider-review.v1",
-    "coverage": "samples-only",
+    "coverage": "all-pair-samples-and-saved-clearance-intervals",
+    "interval_reviews": warnings,
     "overlaps": overlap,
     "unresolved": unresolved,
     "traces": Json(traces),
@@ -143,6 +177,17 @@ fn Station::joint(a : Station, s : Studio) -> Design raise {
         let input : @motion.Input = match a.choices[0] {
           0 => Drive(a.number(2))
           1 => Floating(a.number(2))
+          4 => Cam(a.index(3), a.index(4), a.number(5), a.number(2))
+          5 | 6 | 7 => {
+            let u = a.number(5)
+            guard u > 0 else { fail("Enter a positive ratio, radius or lead") }
+            let factor = match a.choices[0] {
+              5 => -u
+              6 => u * @math.PI / 180
+              _ => u / 360
+            }
+            Ratio(a.index(3), a.index(4), factor, a.number(2))
+          }
           _ => Ratio(a.index(3), a.index(4), a.number(5), a.number(2))
         }
         t.drive(j, k, input)

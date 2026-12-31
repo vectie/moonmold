@@ -110,7 +110,8 @@ fn Studio::family(s : Studio, dir : String) -> Unit raise {
         "checks": Json(model.findings.map(f => f.disposition)),
         "travel": match travel {
           None => Json::null()
-          Some({ "unresolved": 0, "overlaps": 0, .. }) => "sample"
+          Some({ "unresolved": 0, "overlaps": 0, "interval_reviews": 0, .. }) =>
+            "sample"
           Some({ "unresolved": 0, .. }) => "review"
           _ => "unresolved"
         },

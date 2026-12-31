@@ -132,6 +132,19 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
     1 => {
       a.reset(s)
       if a.op == Travel {
+        if a.choices[0] > 0 {
+          let g = Gauge::TravelLimit(a.study(s))
+          let d = s.design
+          let checks = d.timeline.gauges.unwrap_or([])
+          guard !checks.contains(g) else { fail("Already saved in Results") }
+          let next = rebuild(
+            { ..d.timeline, gauges: Some(checks + [g]), },
+            Some(d),
+          )
+          a.result = next.findings.last().unwrap().label(s)
+          s.draft = Some(next)
+          return
+        }
         a.samples = s.design.trajectory(
           a.index(0),
           a.index(1),

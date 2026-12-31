@@ -357,24 +357,39 @@ fn Station::fields(
             l("Release", "释放"),
             l("Couple", "耦合"),
             l("Remove", "移除"),
+            l("Cam", "凸轮"),
+            l("Gear", "齿轮"),
+            l("Rack", "齿条"),
+            l("Lead screw", "丝杠"),
           ],
         ],
         [
           l("Joint", "关节"),
           l("Axis", "轴"),
-          if a.choices[0] == 2 {
+          if a.choices[0] >= 2 {
             l("Offset", "偏移")
           } else {
             l("Value", "数值")
           },
           l("Source", "源关节"),
           l("Source axis", "源轴"),
-          l("Ratio", "倍率"),
+          match a.choices[0] {
+            4 => l("Lift", "升程")
+            6 => l("Pitch R", "节圆半径")
+            7 => l("Lead", "导程")
+            _ => l("Ratio", "倍率")
+          },
         ],
       )
     Travel =>
       (
-        [],
+        [
+          [
+            l("Sample report", "采样报告"),
+            l("Find first contact", "首次接触"),
+            l("Allow touch", "允许贴合"),
+          ],
+        ],
         [
           l("Joint", "关节"),
           l("Axis", "轴"),
@@ -534,7 +549,8 @@ fn Station::visible(a : Station, i : Int32) -> Bool {
         _ => i < 5
       }
     Attach => i == 5 || (k != 0 && (i == 0 || i >= 3 || k >= 3))
-    Actuate => i == 0 || (k != 3 && (i < 3 || k == 2))
+    Actuate => i == 0 || (k != 3 && (i < 3 || k >= 2))
+    Travel => k == 0 || i != 3
     Solid => i < 2 || (i == 2 && k != 6) || (i == 3 && (k == 3 || k == 4))
     Drill => i < 4 || k != 0
     Library => k != 5 || i != 3
@@ -858,12 +874,12 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
     x + 108,
     h - 86,
     100,
-    if a.op == Travel {
+    if a.op == Travel && a.choices[0] == 0 {
       l("Report", "报告")
     } else {
       l("Apply", "应用")
     },
-    CommandAction(if a.op == Travel { 4 } else { 2 }),
+    CommandAction(if a.op == Travel && a.choices[0] == 0 { 4 } else { 2 }),
     primary=true,
     enabled=(s.draft is Some(_) && !a.flat) || !a.samples.is_empty(),
   )
@@ -929,6 +945,11 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
   } else if a.op == Attach {
     l(
       "Pick a base and a follower. Face normals define the joint axis.", "依次选择基座与从动件。面法向确定关节轴。",
+    )
+  } else if a.op == Travel && a.choices[0] > 0 {
+    l(
+      "Pick a pair or clear for joint parts. Apply saves the search in Results.",
+      "选取两零件，清空则用配合双方。应用后可在检查结果中查看。",
     )
   } else if a.op == Travel {
     l(
