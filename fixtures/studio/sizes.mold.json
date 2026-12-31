@@ -1,0 +1,746 @@
+{
+  "schema": "vectie.moonmold.studio-project.v1",
+  "undo": [
+    {
+      "base": {
+        "schema": "vectie.moonmold.sketch-space.v1",
+        "objects": []
+      },
+      "steps": [],
+      "cursor": 0
+    },
+    {
+      "base": {
+        "schema": "vectie.moonmold.sketch-space.v1",
+        "objects": []
+      },
+      "profiles": [
+        {
+          "plane": "XY",
+          "points": [
+            [
+              1,
+              {
+                "x": -44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              2,
+              {
+                "x": 44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              3,
+              {
+                "x": 44,
+                "y": 28,
+                "z": 0
+              }
+            ],
+            [
+              4,
+              {
+                "x": -44,
+                "y": 28,
+                "z": 0
+              }
+            ]
+          ],
+          "plan": {
+            "next": 5,
+            "entities": [
+              {
+                "id": 1,
+                "shape": [
+                  "Line",
+                  1,
+                  2
+                ],
+                "construction": false
+              },
+              {
+                "id": 2,
+                "shape": [
+                  "Line",
+                  2,
+                  3
+                ],
+                "construction": false
+              },
+              {
+                "id": 3,
+                "shape": [
+                  "Line",
+                  3,
+                  4
+                ],
+                "construction": false
+              },
+              {
+                "id": 4,
+                "shape": [
+                  "Line",
+                  4,
+                  1
+                ],
+                "construction": false
+              }
+            ],
+            "free": [
+              [
+                "X",
+                1
+              ],
+              [
+                "Y",
+                1
+              ],
+              [
+                "X",
+                2
+              ],
+              [
+                "Y",
+                2
+              ],
+              [
+                "X",
+                3
+              ],
+              [
+                "Y",
+                3
+              ],
+              [
+                "X",
+                4
+              ],
+              [
+                "Y",
+                4
+              ]
+            ],
+            "rules": [
+              {
+                "kind": "Horizontal",
+                "a": 1,
+                "b": 2,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 2,
+                "b": 3,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Horizontal",
+                "a": 3,
+                "b": 4,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 4,
+                "b": 1,
+                "axis": 0,
+                "value": 0
+              }
+            ]
+          },
+          "links": []
+        }
+      ],
+      "steps": [],
+      "cursor": 0
+    },
+    {
+      "base": {
+        "schema": "vectie.moonmold.sketch-space.v1",
+        "objects": []
+      },
+      "profiles": [
+        {
+          "plane": "XY",
+          "points": [
+            [
+              1,
+              {
+                "x": -44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              2,
+              {
+                "x": 44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              3,
+              {
+                "x": 44,
+                "y": 28,
+                "z": 0
+              }
+            ],
+            [
+              4,
+              {
+                "x": -44,
+                "y": 28,
+                "z": 0
+              }
+            ]
+          ],
+          "plan": {
+            "next": 5,
+            "entities": [
+              {
+                "id": 1,
+                "shape": [
+                  "Line",
+                  1,
+                  2
+                ],
+                "construction": false
+              },
+              {
+                "id": 2,
+                "shape": [
+                  "Line",
+                  2,
+                  3
+                ],
+                "construction": false
+              },
+              {
+                "id": 3,
+                "shape": [
+                  "Line",
+                  3,
+                  4
+                ],
+                "construction": false
+              },
+              {
+                "id": 4,
+                "shape": [
+                  "Line",
+                  4,
+                  1
+                ],
+                "construction": false
+              }
+            ],
+            "free": [
+              [
+                "X",
+                1
+              ],
+              [
+                "Y",
+                1
+              ],
+              [
+                "X",
+                2
+              ],
+              [
+                "Y",
+                2
+              ],
+              [
+                "X",
+                3
+              ],
+              [
+                "Y",
+                3
+              ],
+              [
+                "X",
+                4
+              ],
+              [
+                "Y",
+                4
+              ]
+            ],
+            "rules": [
+              {
+                "kind": "Horizontal",
+                "a": 1,
+                "b": 2,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 2,
+                "b": 3,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Horizontal",
+                "a": 3,
+                "b": 4,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 4,
+                "b": 1,
+                "axis": 0,
+                "value": 0
+              }
+            ]
+          },
+          "links": []
+        }
+      ],
+      "steps": [
+        {
+          "part": "part-edit-1",
+          "id": "edit-1",
+          "label": "edit-1",
+          "enabled": true,
+          "op": [
+            "Build",
+            {
+              "sketch": 0,
+              "region": "e1p0s0n1,e2p0s0n1,e3p0s0n1,e4p0s0n1",
+              "tool": "OneSide",
+              "amount": 12,
+              "second": 2,
+              "mode": "Create"
+            }
+          ]
+        }
+      ],
+      "cursor": 1
+    },
+    {
+      "base": {
+        "schema": "vectie.moonmold.sketch-space.v1",
+        "objects": []
+      },
+      "profiles": [
+        {
+          "plane": "XY",
+          "points": [
+            [
+              1,
+              {
+                "x": -44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              2,
+              {
+                "x": 44,
+                "y": -28,
+                "z": 0
+              }
+            ],
+            [
+              3,
+              {
+                "x": 44,
+                "y": 28,
+                "z": 0
+              }
+            ],
+            [
+              4,
+              {
+                "x": -44,
+                "y": 28,
+                "z": 0
+              }
+            ]
+          ],
+          "plan": {
+            "next": 5,
+            "entities": [
+              {
+                "id": 1,
+                "shape": [
+                  "Line",
+                  1,
+                  2
+                ],
+                "construction": false
+              },
+              {
+                "id": 2,
+                "shape": [
+                  "Line",
+                  2,
+                  3
+                ],
+                "construction": false
+              },
+              {
+                "id": 3,
+                "shape": [
+                  "Line",
+                  3,
+                  4
+                ],
+                "construction": false
+              },
+              {
+                "id": 4,
+                "shape": [
+                  "Line",
+                  4,
+                  1
+                ],
+                "construction": false
+              }
+            ],
+            "free": [
+              [
+                "X",
+                1
+              ],
+              [
+                "Y",
+                1
+              ],
+              [
+                "X",
+                2
+              ],
+              [
+                "Y",
+                2
+              ],
+              [
+                "X",
+                3
+              ],
+              [
+                "Y",
+                3
+              ],
+              [
+                "X",
+                4
+              ],
+              [
+                "Y",
+                4
+              ]
+            ],
+            "rules": [
+              {
+                "kind": "Horizontal",
+                "a": 1,
+                "b": 2,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 2,
+                "b": 3,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Horizontal",
+                "a": 3,
+                "b": 4,
+                "axis": 0,
+                "value": 0
+              },
+              {
+                "kind": "Vertical",
+                "a": 4,
+                "b": 1,
+                "axis": 0,
+                "value": 0
+              }
+            ]
+          },
+          "links": []
+        }
+      ],
+      "gauges": [
+        [
+          "Mass",
+          "part-edit-1",
+          7.85
+        ]
+      ],
+      "steps": [
+        {
+          "part": "part-edit-1",
+          "id": "edit-1",
+          "label": "edit-1",
+          "enabled": true,
+          "op": [
+            "Build",
+            {
+              "sketch": 0,
+              "region": "e1p0s0n1,e2p0s0n1,e3p0s0n1,e4p0s0n1",
+              "tool": "OneSide",
+              "amount": 12,
+              "second": 2,
+              "mode": "Create"
+            }
+          ]
+        }
+      ],
+      "cursor": 1
+    }
+  ],
+  "design": {
+    "base": {
+      "schema": "vectie.moonmold.sketch-space.v1",
+      "objects": []
+    },
+    "parameters": {
+      "rows": [
+        {
+          "name": "Height",
+          "unit": "Millimetres",
+          "source": [
+            "Fixed",
+            18
+          ]
+        }
+      ],
+      "bindings": [
+        {
+          "target": [
+            "FeatureField",
+            "part-edit-1",
+            "edit-1",
+            "OneSide",
+            0
+          ],
+          "name": "Height"
+        }
+      ]
+    },
+    "family": [
+      {
+        "name": "Compact",
+        "inputs": [
+          {
+            "name": "Height",
+            "unit": "Millimetres",
+            "source": [
+              "Fixed",
+              12
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Tall",
+        "inputs": [
+          {
+            "name": "Height",
+            "unit": "Millimetres",
+            "source": [
+              "Fixed",
+              18
+            ]
+          }
+        ]
+      }
+    ],
+    "profiles": [
+      {
+        "plane": "XY",
+        "points": [
+          [
+            1,
+            {
+              "x": -44,
+              "y": -28,
+              "z": 0
+            }
+          ],
+          [
+            2,
+            {
+              "x": 44,
+              "y": -28,
+              "z": 0
+            }
+          ],
+          [
+            3,
+            {
+              "x": 44,
+              "y": 28,
+              "z": 0
+            }
+          ],
+          [
+            4,
+            {
+              "x": -44,
+              "y": 28,
+              "z": 0
+            }
+          ]
+        ],
+        "plan": {
+          "next": 5,
+          "entities": [
+            {
+              "id": 1,
+              "shape": [
+                "Line",
+                1,
+                2
+              ],
+              "construction": false
+            },
+            {
+              "id": 2,
+              "shape": [
+                "Line",
+                2,
+                3
+              ],
+              "construction": false
+            },
+            {
+              "id": 3,
+              "shape": [
+                "Line",
+                3,
+                4
+              ],
+              "construction": false
+            },
+            {
+              "id": 4,
+              "shape": [
+                "Line",
+                4,
+                1
+              ],
+              "construction": false
+            }
+          ],
+          "free": [
+            [
+              "X",
+              1
+            ],
+            [
+              "Y",
+              1
+            ],
+            [
+              "X",
+              2
+            ],
+            [
+              "Y",
+              2
+            ],
+            [
+              "X",
+              3
+            ],
+            [
+              "Y",
+              3
+            ],
+            [
+              "X",
+              4
+            ],
+            [
+              "Y",
+              4
+            ]
+          ],
+          "rules": [
+            {
+              "kind": "Horizontal",
+              "a": 1,
+              "b": 2,
+              "axis": 0,
+              "value": 0
+            },
+            {
+              "kind": "Vertical",
+              "a": 2,
+              "b": 3,
+              "axis": 0,
+              "value": 0
+            },
+            {
+              "kind": "Horizontal",
+              "a": 3,
+              "b": 4,
+              "axis": 0,
+              "value": 0
+            },
+            {
+              "kind": "Vertical",
+              "a": 4,
+              "b": 1,
+              "axis": 0,
+              "value": 0
+            }
+          ]
+        },
+        "links": []
+      }
+    ],
+    "gauges": [
+      [
+        "Mass",
+        "part-edit-1",
+        7.85
+      ]
+    ],
+    "steps": [
+      {
+        "part": "part-edit-1",
+        "id": "edit-1",
+        "label": "edit-1",
+        "enabled": true,
+        "op": [
+          "Build",
+          {
+            "sketch": 0,
+            "region": "e1p0s0n1,e2p0s0n1,e3p0s0n1,e4p0s0n1",
+            "tool": "OneSide",
+            "amount": 18,
+            "second": 2,
+            "mode": "Create"
+          }
+        ]
+      }
+    ],
+    "cursor": 1
+  },
+  "redo": []
+}

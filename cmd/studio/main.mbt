@@ -33,6 +33,10 @@ fn main {
       )
       return
     }
+    [_, "family", path, dir] => {
+      open_design(path, w, h).family(dir)
+      return
+    }
     [_, "deliver", path, dir] => {
       open_design(path, w, h).deliver(dir)
       return
@@ -60,7 +64,7 @@ fn main {
     [_, "new"] => Studio::new(blank(), w, h)
     _ =>
       fail(
-        "moonmold-studio [new | open PROJECT_OR_STEP | snapshot [PROJECT_OR_STEP] PNG | impact PROJECT NAME VALUE REPORT | deliver PROJECT_OR_STEP DIR | compare PROJECT_OR_STEP RETURNED_STEP REPORT | restore-names SOURCE RETURNED_STEP NEW_STEP | smoke | version]",
+        "moonmold-studio [new | open PROJECT_OR_STEP | snapshot [PROJECT_OR_STEP] PNG | impact PROJECT NAME VALUE REPORT | family PROJECT DIR | deliver PROJECT_OR_STEP DIR | compare PROJECT_OR_STEP RETURNED_STEP REPORT | restore-names SOURCE RETURNED_STEP NEW_STEP | smoke | version]",
       )
   }
   if args is ([_, "snapshot", path] | [_, "snapshot", _, path]) {

@@ -1,6 +1,10 @@
 ///|
 #derive(Eq)
 priv enum ParamAction {
+  NewSize
+  NextSize
+  SaveSize
+  DropSize
   PickRow(Int32)
   Add
   Delete
@@ -19,6 +23,8 @@ priv enum ParamAction {
 
 ///|
 priv struct ParameterEditor {
+  mut sizes : Array[Variant]
+  mut size : Int32
   mut table : Parameters
   sites : Array[Site]
   mut row : Int32
@@ -27,7 +33,14 @@ priv struct ParameterEditor {
 
 ///|
 fn ParameterEditor::new(t : Timeline) -> ParameterEditor {
-  { table: t.table(), sites: t.sites(), row: 0, site: 0, }
+  {
+    table: t.table(),
+    sites: t.sites(),
+    row: 0,
+    site: 0,
+    sizes: t.family.unwrap_or([]).copy(),
+    size: -1,
+  }
 }
 
 ///|
@@ -93,8 +106,24 @@ fn ParameterEditor::edit(
     guard t.rows.get(e.row) is Some(p) && s.field is Some(k) else {
       fail("Select a field")
     }
-    if k < 0 {
-      e.table = t.renamed(p.name, s.typed.trim().to_owned())
+    if k == -2 {
+      let item = t.capture(s.typed.trim().to_owned())
+      check_family(e.sizes + [item], t)
+      e.size = e.sizes.length()
+      e.sizes.push(item)
+    } else if k < 0 {
+      let name = s.typed.trim().to_owned()
+      e.table = t.renamed(p.name, name)
+      e.sizes = e.sizes.map(v => {
+        ..v,
+        inputs: v.inputs.map(input => {
+          if input.name == p.name {
+            { ..input, name, }
+          } else {
+            input
+          }
+        }),
+      })
     } else {
       let value = @string.parse_double(s.typed)
       guard value.is_finite() else { fail("Enter a finite number") }
@@ -104,10 +133,35 @@ fn ParameterEditor::edit(
   s.field = None
   s.typed = ""
   match op {
+    NewSize => s.field = Some(-2)
+    NextSize => {
+      guard !e.sizes.is_empty() else { fail("Create a size first") }
+      let next = (e.size + 1) % e.sizes.length()
+      e.table = e.sizes[next].apply(t)
+      e.size = next
+      e.edit(s, Preview)
+    }
+    SaveSize => {
+      guard e.sizes.get(e.size) is Some(v) else { fail("Select a size") }
+      e.sizes[e.size] = t.capture(v.name)
+    }
+    DropSize => {
+      guard e.sizes.get(e.size) is Some(_) else { fail("Select a size") }
+      ignore(e.sizes.remove(e.size))
+      e.size = -1
+    }
     Set | Close | Commit => ()
     Preview => {
       let d = rebuild(
-        { ..s.design.timeline, parameters: Some(t), },
+        {
+          ..s.design.timeline,
+          parameters: Some(t),
+          family: if e.sizes.is_empty() {
+            None
+          } else {
+            Some(e.sizes.copy())
+          },
+        },
         Some(s.design),
       )
       s.draft = Some(d)
@@ -267,6 +321,49 @@ fn ParameterEditor::panel(
   param_button(
     p,
     list,
+    184,
+    10,
+    86,
+    l("+ Size", "＋ 规格"),
+    NewSize,
+    enabled=!t.rows.is_empty(),
+  )
+  param_button(
+    p,
+    list,
+    278,
+    10,
+    120,
+    e.sizes
+    .get(e.size)
+    .map(v => v.name + "  >")
+    .unwrap_or(l("Next size", "切换规格")),
+    NextSize,
+    enabled=!e.sizes.is_empty(),
+  )
+  param_button(
+    p,
+    list,
+    406,
+    10,
+    82,
+    l("Update", "更新规格"),
+    SaveSize,
+    enabled=e.size >= 0,
+  )
+  param_button(
+    p,
+    list,
+    496,
+    10,
+    74,
+    l("Remove", "移除规格"),
+    DropSize,
+    enabled=e.size >= 0,
+  )
+  param_button(
+    p,
+    list,
     w - 216,
     10,
     94,
@@ -371,7 +468,9 @@ fn ParameterEditor::panel(
       p.text(
         x,
         245,
-        if k < 0 {
+        if k == -2 {
+          l("Size name", "规格名")
+        } else if k < 0 {
           l("New name", "新名称")
         } else {
           l("New value", "新值")

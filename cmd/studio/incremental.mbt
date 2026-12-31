@@ -41,7 +41,11 @@ fn Design::changes(d : Design, before : Design) -> Json raise {
       edits.push({
         "name": p.name,
         "unit": Json(p.unit),
-        "before": Json(old.get(p.name)),
+        "before": if old.get(p.name) is Some(n) {
+          Json(n)
+        } else {
+          Json::null()
+        },
         "after": now[p.name],
         "inputs": Json(p.source.reads()),
         "dimensions": Json(uses),

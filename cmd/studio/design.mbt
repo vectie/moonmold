@@ -30,6 +30,9 @@ fn compile(source : Json, previous : Design?) -> Design raise {
 
 ///|
 fn rebuild(input : Timeline, previous : Design?) -> Design raise {
+  if input.family is Some(sizes) {
+    check_family(sizes, input.table())
+  }
   let timeline = input.resolve_parameters(previous)
   let lowered = Map([])
   let source = timeline.source(
