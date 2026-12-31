@@ -14,6 +14,13 @@ fn span_mm(body : @brep.Body, k : Int32) -> Double {
 }
 
 ///|
+// Strip placements only after resolving dimensions. A joint or copy can
+// share a parameter with the definition even when it is not yet buildable.
+fn Timeline::definition_space(t : Timeline) -> Timeline {
+  { ..t, instances: None, mates: None, gauges: None, }
+}
+
+///|
 // Measure each producer at its final feature, before any consumer is lowered.
 // A cached number is only a display hint in a saved file.
 fn Timeline::measured(input : Timeline, previous : Design?) -> Timeline raise {
@@ -50,13 +57,9 @@ fn Timeline::measured(input : Timeline, previous : Design?) -> Timeline raise {
             _ => ()
           }
         }
-        let before = Timeline::{
-          ..input,
-          parameters: Some(updated),
-          instances: None,
-          cursor,
-          mates: None,
-        }.resolve_parameters(None)
+        let before = Timeline::{ ..input, parameters: Some(updated), cursor, }
+          .resolve_parameters(None)
+          .definition_space()
         let d = evaluate(before, before.source(), None)
         let n = span_mm(d.body(id), k)
         updated = updated.assign({ ..p, source: Extent(id, k, n), })

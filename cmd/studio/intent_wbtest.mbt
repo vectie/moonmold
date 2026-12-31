@@ -80,3 +80,26 @@ test "dimensions from earlier geometry are refreshed and cannot drive their own 
     )
   }
 }
+
+///|
+test "early definition queries retain occurrence and joint parameters while resolving bindings" {
+  let t = vise_design().timeline
+  let table = t
+    .table()
+    .assign({
+      name: "MeasuredBase",
+      unit: Millimetres,
+      source: Extent("base", 0, 1),
+    })
+  let measured = { ..t, parameters: Some(table), }
+  let d = rebuild(measured, None)
+  assert_eq(d.timeline.table().values()["MeasuredBase"], 92.0)
+  let trace = measured.trace_references()
+  guard trace is { "features": Array(items), .. } &&
+    items.length() == 2 &&
+    items.all(item => {
+      item is { "references": [{ "status": "retained", .. }], .. }
+    }) else {
+    fail(trace.stringify())
+  }
+}

@@ -19,13 +19,8 @@ fn Timeline::supports(t : Timeline, i : Int32) -> Array[@brep.Reference] {
 ///|
 fn Timeline::prefix(t : Timeline, i : Int32) -> Design raise {
   guard i >= 0 && i < t.steps.length() else { fail("Unknown feature") }
-  let input = Timeline::{
-    ..t,
-    cursor: i,
-    mates: None,
-    gauges: None,
-    instances: None,
-  }.measured(None)
+  let resolved = Timeline::{ ..t, cursor: i, }.measured(None)
+  let input = resolved.definition_space()
   evaluate(input, input.source(), None)
 }
 
