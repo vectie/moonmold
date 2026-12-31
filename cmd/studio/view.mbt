@@ -135,10 +135,11 @@ fn Studio::draw_model(s : Studio, p : Paint) -> Unit raise {
     }
   }
   let x0 = LEFT + 28
-  if s.overlay() is Some(o) {
-    for (a, b) in o.strokes {
-      let u = c.basis().project(a)
-      let v1 = c.basis().project(b)
+  let basis = c.basis()
+  for lines in [s.show().grid, s.overlay().map(o => o.strokes).unwrap_or([])] {
+    for (a, b) in lines {
+      let u = basis.project(a)
+      let v1 = basis.project(b)
       if u.x >= 0 &&
         u.x < width.to_double() &&
         v1.x >= 0 &&

@@ -197,6 +197,7 @@ fn Parameters::bind(
 fn Op::category(op : Op) -> String {
   match op {
     Repeat(r) => "Repeat" + r.kind.to_string()
+    Thicken(_, _) => "Thicken"
     Skin(_) => "Skin"
     Routed(r) => if Json(r.kind) is String(k) { k } else { "" }
     Formed(Fold(_, _, _, _, _, _, _, _, _)) => "Fold"

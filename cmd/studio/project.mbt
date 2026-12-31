@@ -96,6 +96,7 @@ fn Op::numbers(op : Op) -> Array[Double] {
         1 => [r.pitch]
         _ => []
       }
+    Thicken(_, w) => [w]
     Skin(p) => if p.tool == Stitch { [] } else { [p.wall] }
     Routed(r) => if r.kind == PathCut { [r.span] } else { [r.span, r.angle] }
     Formed(recipe) => recipe.sizes()
@@ -134,6 +135,7 @@ fn Op::replace(op : Op, field : Int32, n : Double) -> Op raise {
     Formed(recipe) => Formed(recipe.resize(field, n))
     Repeat(r) =>
       Repeat(if field == 0 { { ..r, pitch: n, } } else { { ..r, spacing: n, } })
+    Thicken(i, _) => Thicken(i, n)
     Skin(p) => Skin({ ..p, wall: n, })
     Mold(k, r) =>
       Mold(

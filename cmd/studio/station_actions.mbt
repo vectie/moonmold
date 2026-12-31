@@ -62,6 +62,18 @@ fn Station::defaults(a : Station, i : Int32) -> Unit {
   }
   if i == 0 {
     match a.op {
+      Surfaces => {
+        let values = match a.choices[0] {
+          6 => ["1", "0.1", "0.9", "0", "1"]
+          7 => ["1", "0.5"]
+          8 => ["1", "1", "2"]
+          9 => ["1", "2", "2", "1"]
+          _ => ["1", "2", "1", "0", "1"]
+        }
+        for j, value in values {
+          a.values[j] = value
+        }
+      }
       Library => {
         let defaults = match a.choices[0] {
           3 => ["80", "12", "20", "1", "90", "0", "0", "0.4"]
@@ -191,7 +203,10 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
       } else {
         a.picks.get(0).map(p => p.part).unwrap_or(s.tree)
       }
-      a.result = if a.op == Construct {
+      a.result = if a.op == Surfaces && a.choices[0] >= 4 && a.choices[0] != 11 {
+        s.l("Open sheets · ", "开放曲面 · ") +
+        d.timeline.nets().length().to_string()
+      } else if a.op == Construct {
         s.l("Work plane · Sketch ", "构造平面 · 草图 ") +
         (if a.number(5) == 0 {
           d.timeline.sketches().length()
@@ -242,7 +257,12 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
         }
         if (a.op == Replicate && a.choices[1] == 0 && a.editing is None) ||
           (a.op == Solid && a.choices[1] == 0) ||
-          (a.op is (Member | Flange | Library | Surfaces) && a.editing is None) ||
+          (
+            a.op is (Member | Flange | Library | Surfaces) &&
+            a.editing is None &&
+            d.parts.length() > 0 &&
+            (a.op != Surfaces || a.choices[0] < 4 || a.choices[0] == 11)
+          ) ||
           (a.op == Routes && a.choices[0] < 2 && a.editing is None) {
           s.tree = d.parts.length() - 1
         }

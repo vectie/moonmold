@@ -13,6 +13,7 @@ priv struct Part {
 
 ///|
 priv struct Design {
+  grid : Array[(Vec, Vec)]
   lowered : Map[(String, String), Lowering]
   timeline : Timeline
   source : Json
@@ -57,7 +58,7 @@ fn rebuild(input : Timeline, previous : Design?) -> Design raise {
   if timeline.cursor == timeline.steps.length() {
     result.validate_fit()
   }
-  { ..result.refresh(previous), lowered, }
+  { ..result.refresh(previous), lowered, grid: timeline.wire_grid(), }
 }
 
 ///|
@@ -72,6 +73,7 @@ fn evaluate(
   if items.is_empty() &&
     source is { "schema": "vectie.moonmold.sketch-space.v1", .. } {
     let result = Design::{
+      grid: [],
       lowered: Map([]),
       source,
       timeline,
@@ -115,6 +117,7 @@ fn evaluate(
   })
   guard !parts.is_empty() else { fail("The scene has no parts") }
   let result = Design::{
+    grid: [],
     lowered: Map([]),
     timeline,
     source,
@@ -214,16 +217,32 @@ fn Design::change(d : Design, p : Pick, edit : @brep.Edit) -> Design raise {
 
 ///|
 fn Design::bounds(d : Design) -> (Vec, Vec) {
-  if d.parts.is_empty() {
+  if d.parts.is_empty() && d.grid.is_empty() {
     return (v(-50, -32, 0), v(50, 32, 0))
   }
-  let (a, b) = d.parts[0].body.bounds()
+  let (a, b) = if d.parts.is_empty() {
+    (d.grid[0].0, d.grid[0].0)
+  } else {
+    d.parts[0].body.bounds()
+  }
   let mut lo = a
   let mut hi = b
   for part in d.parts {
     let (x, y) = part.body.bounds()
     lo = v(lo.x.min(x.x), lo.y.min(x.y), lo.z.min(x.z))
     hi = v(hi.x.max(y.x), hi.y.max(y.y), hi.z.max(y.z))
+  }
+  for (q, r) in d.grid {
+    lo = v(
+      lo.x.min(q.x).min(r.x),
+      lo.y.min(q.y).min(r.y),
+      lo.z.min(q.z).min(r.z),
+    )
+    hi = v(
+      hi.x.max(q.x).max(r.x),
+      hi.y.max(q.y).max(r.y),
+      hi.z.max(q.z).max(r.z),
+    )
   }
   (lo, hi)
 }

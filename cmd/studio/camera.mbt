@@ -63,6 +63,13 @@ fn fit(
   let basis = c.basis()
   let mut dx = 0.001
   let mut dy = 0.001
+  for (u, r) in d.grid {
+    for a in [u, r] {
+      let q = basis.project(a)
+      dx = dx.max(q.x.abs())
+      dy = dy.max(q.y.abs())
+    }
+  }
   for p in d.parts {
     for pt in p.view.mesh.vertices {
       let q = basis.project(pt)

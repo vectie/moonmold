@@ -128,6 +128,9 @@ fn Station::patch_edit(a : Station, s : Studio) -> Unit {
 ///|
 fn Station::patch_build(a : Station, s : Studio) -> Design raise {
   let t = s.design.timeline
+  if a.choices[0] >= 4 {
+    return a.sheet_build(s)
+  }
   let kind = [PatchTool::Loft, Fill, Bridge, Stitch][a.choices[0]]
   let editable = kind is (Loft | Fill)
   let recipe : Patch = {

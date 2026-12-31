@@ -133,10 +133,49 @@ fn Station::fields(
           l("Fill boundary", "边界填充"),
           l("Blend", "过渡曲面"),
           l("Stitch shell", "缝合壳体"),
+          l("Open loft", "开放放样"),
+          l("Open fill", "开放填充"),
+          l("Trim UV", "参数修剪"),
+          l("Split sheet", "分割曲面"),
+          l("Move poles", "移动控制点"),
+          l("Match edge", "匹配边界"),
+          l("Unstitch", "拆分壳体"),
+          l("Thicken", "加厚"),
         ],
       ]
-      if a.choices[0] == 2 {
+      if a.choices[0] == 2 || a.choices[0] == 9 {
         options.push(["G0", "G1", "G2"])
+      }
+      let k = a.choices[0]
+      let sheet = l("Sheet #", "曲面编号")
+      if k >= 6 {
+        return (
+          options,
+          match k {
+            6 => [sheet, "U min", "U max", "V min", "V max"]
+            7 => [sheet, "U"]
+            8 =>
+              [
+                sheet,
+                l("First pole", "首个控制点"),
+                l("Count", "数量"),
+                "",
+                "",
+                "ΔX",
+                "ΔY",
+                "ΔZ",
+              ]
+            9 =>
+              [
+                sheet,
+                l("Reference #", "参考曲面"),
+                "1–4 U− U+ V− V+ ",
+                l("Ref. edge", "参考边"),
+              ]
+            10 => [l("Stitch step", "缝合特征")]
+            _ => [sheet, "", l("Thickness", "厚度")]
+          },
+        )
       }
       (
         options,
@@ -575,7 +614,11 @@ fn Station::visible(a : Station, i : Int32) -> Bool {
       match k {
         0 => true
         1 => i != 1
-        2 => i == 0 || i == 2
+        2 | 11 => i == 0 || i == 2
+        5 | 10 => i == 0
+        6 => i < 5
+        8 => i < 3 || i > 4
+        9 => i < 4
         _ => i < 2
       }
     Routes =>
@@ -649,7 +692,7 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
     b.paint(a, s, p, buttons)
     return buttons
   }
-  if !s.show().parts.is_empty() {
+  if !s.show().parts.is_empty() || !s.show().grid.is_empty() {
     s.draw_model(p)
   } else if s.design.timeline.sketches().last() is Some(q) {
     let pad = Pad::new(s.design, 0, q, s.width, s.height)

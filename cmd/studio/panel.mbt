@@ -267,7 +267,11 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
     let i = profiles.length() - 1
     if profiles.last() is Some(q) {
       let pad = Pad::new(s.design, i, q, s.width, s.height)
-      pad.plot(p, s)
+      if s.show().grid.is_empty() {
+        pad.plot(p, s)
+      } else {
+        s.draw_model(p)
+      }
       p.text(
         18,
         TOP + 30,

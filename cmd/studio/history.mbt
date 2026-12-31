@@ -9,6 +9,7 @@ priv struct Timeline {
   requirements : Array[Requirement]?
   family : Array[Variant]?
   instances : Array[Instance]?
+  sheets : Array[SheetEdit]?
   profiles : Array[Profile]?
   mates : Array[Mate]?
   gauges : Array[Gauge]?
@@ -33,6 +34,7 @@ priv struct Step {
 #derive(ToJson, FromJson)
 priv enum Op {
   Repeat(Series)
+  Thicken(Int32, Double)
   Skin(Patch)
   Routed(Route)
   Formed(Stock)
@@ -49,6 +51,7 @@ fn Op::creates(op : Op) -> Bool {
   is (Build({ mode: Create, .. })
   | Formed(_)
   | Repeat({ mode: Create, .. })
+  | Thicken(_, _)
   | Skin(_)
   | Routed({ kind: Sweep | Loft, .. }))
 }
@@ -56,7 +59,7 @@ fn Op::creates(op : Op) -> Bool {
 ///|
 fn Op::keys(op : Op) -> Array[@brep.Reference] {
   match op {
-    Formed(_) | Routed(_) | Skin(_) | Repeat(_) => []
+    Formed(_) | Routed(_) | Thicken(_, _) | Skin(_) | Repeat(_) => []
     Mold(k, _) | Row(k, _) => [k]
     Build(recipe) => if recipe.stop is Some(k) { [k] } else { [] }
     Direct(
@@ -87,6 +90,8 @@ fn Step::lower(f : Step, body : Json, t : Timeline, doc : Json) -> Json raise {
     }
     Repeat(_) => fail("Missing pattern operands")
     Routed(r) => r.lower(t, body, f.id)
+    Thicken(i, wall) =>
+      ["Feature", Json(f.id), ["Freeform", Json(t.skin(i, wall))]]
     Skin(p) => ["Feature", Json(f.id), ["Freeform", Json(p.surfaces(t).0)]]
     Mold(k, recipe) => recipe.lower(k, f.id, body, evaluate(t, doc, None))
     Row(k, r) => r.lower(k, f.id, body)
@@ -155,6 +160,7 @@ fn Timeline::read(source : Json) -> Timeline raise {
     requirements: None,
     family: None,
     instances: None,
+    sheets: None,
     profiles: None,
     mates: None,
     gauges: None,
@@ -277,7 +283,9 @@ fn Timeline::source(
     let key = (f.part, f.id)
     let operation = Json((f.op, f.offset))
     let refs = f.op.keys().copy()
-    let profile = if f.op is Repeat(r) {
+    let profile = if f.op is Thicken(_, _) {
+      Json((t.profiles, t.sheets))
+    } else if f.op is Repeat(r) {
       Json((doc(), r.operands(lowered), t.sketches().get(r.frame)))
     } else if f.op is Formed(Catalog(stock)) && stock.form == PathStock {
       Json(t.sketches().get(stock.radius.to_int() - 1).bind(p => p.rail))
