@@ -28,7 +28,8 @@ fn compile(source : Json, previous : Design?) -> Design raise {
 }
 
 ///|
-fn rebuild(timeline : Timeline, previous : Design?) -> Design raise {
+fn rebuild(input : Timeline, previous : Design?) -> Design raise {
+  let timeline = input.resolve_parameters(previous)
   let source = timeline.source()
   let result = if timeline.joints().is_empty() {
     evaluate(timeline, source, previous)

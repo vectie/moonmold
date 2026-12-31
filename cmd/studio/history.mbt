@@ -5,6 +5,7 @@
 #derive(ToJson, FromJson)
 priv struct Timeline {
   base : Json
+  parameters : Parameters?
   profiles : Array[Profile]?
   mates : Array[Mate]?
   gauges : Array[Gauge]?
@@ -115,6 +116,7 @@ fn Timeline::read(source : Json) -> Timeline raise {
   base["objects"] = Json::array(rows)
   {
     base: Json::object(base),
+    parameters: None,
     profiles: None,
     mates: None,
     gauges: None,

@@ -13,6 +13,8 @@ const FOOT : Int32 = 34
 ///|
 #derive(Eq)
 priv enum Action {
+  Parameters
+  Param(ParamAction)
   Home
   OpenTool(Command)
   SetValue(Int32)
@@ -106,6 +108,11 @@ fn Studio::save(s : Studio, step : Bool, scene~ : Bool = false) -> Unit raise {
 ///|
 fn Studio::action(s : Studio, a : Action) -> Unit raise {
   match a {
+    Parameters => {
+      s.select(None)
+      s.editor = Some(ParameterEditor::new(s.design.timeline))
+    }
+    Param(op) => if s.editor is Some(e) { e.edit(s, op) }
     Deliver => {
       guard s.draft is None &&
         s.typed.is_empty() &&
@@ -271,6 +278,27 @@ fn Studio::action(s : Studio, a : Action) -> Unit raise {
 
 ///|
 fn Studio::key(s : Studio, k : Int32, shift : Bool) -> Unit raise {
+  if s.editor is Some(e) {
+    if k == 27 {
+      s.cancel()
+    } else if k == 13 {
+      e.edit(
+        s,
+        if s.field is Some(_) {
+          Set
+        } else if s.draft is Some(_) {
+          Commit
+        } else {
+          Preview
+        },
+      )
+    } else if (k == 8 || k == 127) && !s.typed.is_empty() {
+      let chars = s.typed.to_array()
+      ignore(chars.pop())
+      s.typed = String::from_array(chars)
+    }
+    return
+  }
   if s.station is Some(a) {
     a.key(s, k)
     return

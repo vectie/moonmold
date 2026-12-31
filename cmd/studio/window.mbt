@@ -74,6 +74,10 @@ fn Studio::event(
   fn number(i : Int32) {
     Float::reinterpret_from_int(e[i]).to_double()
   }
+  if s.editor is Some(_) &&
+    (e[0] == 0x400 || e[0] == 0x402 || e[0] == 0x403 || e[0] == 0x1000) {
+    return false
+  }
   match e[0] {
     0x204 => true
     0x20f => {
@@ -147,6 +151,7 @@ fn Studio::event(
         }
       }
       if !s.start &&
+        s.editor is None &&
         x >= LEFT &&
         y >= TOP &&
         x < LEFT + s.width &&

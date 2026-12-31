@@ -34,6 +34,9 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
   let w = p.canvas.width
   let h = p.canvas.height
   let x = w - RIGHT
+  if s.editor is Some(e) {
+    return e.panel(s, p)
+  }
   if s.station is Some(a) {
     return a.panel(s, p)
   }
@@ -63,7 +66,7 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
     0xDDE8EC,
     size=14,
     strong=true,
-    limit=w - LEFT - 594,
+    limit=w - LEFT - 694,
   )
   control(
     p,
@@ -121,6 +124,16 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
   )
   p.rect(0, TOP - 1, w, 1, RULE)
   if !s.start {
+    control(
+      p,
+      list,
+      w - 656,
+      10,
+      92,
+      l("Parameters", "参数"),
+      Parameters,
+      enabled=s.draft is None && s.field is None && !s.rebind,
+    )
     let profile = if s.selected is Some({ kind: Face, .. }) {
       -4
     } else {

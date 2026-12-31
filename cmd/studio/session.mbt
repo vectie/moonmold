@@ -47,6 +47,7 @@ priv enum Gesture {
 
 ///|
 priv struct Studio {
+  mut editor : ParameterEditor?
   mut design : Design
   mut camera : Camera
   mut selected : Pick?
@@ -90,6 +91,7 @@ fn Studio::new(source : Json, width : Int32, height : Int32) -> Studio raise {
   let design = rebuild(book.design, None)
   {
     design,
+    editor: None,
     camera: fit(design, width, height),
     selected: None,
     datum: None,
@@ -164,6 +166,7 @@ fn Studio::message(s : Studio, text : String, problem~ : Bool = false) -> Unit {
 
 ///|
 fn Studio::cancel(s : Studio) -> Unit {
+  s.editor = None
   s.field = None
   s.rebind = false
   s.draft = None
