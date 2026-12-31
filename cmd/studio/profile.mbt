@@ -5,6 +5,7 @@ priv enum Support {
   XZ
   YZ
   Attached(@brep.Reference)
+  Work(WorkPlane)
 }
 
 ///|
@@ -52,6 +53,7 @@ fn Design::resolve(
 ///|
 fn Support::frame(plane : Support, d : Design) -> @solid.Frame raise {
   match plane {
+    Work(w) => w.frame(d)
     XY => @solid.identity()
     XZ => { origin: v(0, 0, 0), x: v(1, 0, 0), y: v(0, 0, 1), z: v(0, -1, 0), }
     YZ => { origin: v(0, 0, 0), x: v(0, 1, 0), y: v(0, 0, 1), z: v(1, 0, 0), }

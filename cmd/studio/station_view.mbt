@@ -1,6 +1,7 @@
 ///|
 fn Command::caption(c : Command, s : Studio) -> String {
   match c {
+    Construct => s.l("Work plane", "构造平面")
     Attach => s.l("Mate", "配合")
     Actuate => s.l("Joint input", "关节输入")
     Travel => s.l("Trace motion", "运动轨迹")
@@ -43,6 +44,33 @@ fn Station::fields(
   let rh = l("Round thread RH", "右旋圆牙")
   let lh = l("Round thread LH", "左旋圆牙")
   match a.op {
+    Construct =>
+      (
+        [
+          [
+            l("Local frame", "局部坐标系"),
+            l("Offset datum", "偏移基准"),
+            l("Midplane", "中间平面"),
+            l("Tilt plane", "倾斜平面"),
+            l("Three points", "三点定面"),
+            l("Two point axis", "两点定轴"),
+            l("Round axis", "回转轴线"),
+            l("Planes to axis", "两面交轴"),
+            l("Tangent", "相切平面"),
+            l("Point on edge", "边上点"),
+            l("Three planes", "三面交点"),
+            l("Edge × plane", "边面交点"),
+          ],
+        ],
+        [
+          "X",
+          "Y",
+          "Z",
+          l("Angle °", "角度"),
+          l("Edge 0–1", "边参数"),
+          l("Sketch · 0 new", "草图 · 0 新建"),
+        ],
+      )
     Components =>
       (
         [
@@ -474,6 +502,7 @@ fn Station::fields(
 fn Station::visible(a : Station, i : Int32) -> Bool {
   let k = a.choices[0]
   match a.op {
+    Construct => i != 4 || k == 9
     SurveyModel =>
       match a.choices[1] {
         2 => i == 1
@@ -601,7 +630,17 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
   } else if checking {
     [Weight, Measure, Surface, Interference, Tolerances, Results, SurveyModel]
   } else {
-    [Solid, Drill, Rows, Hollow, RoundEdges, FaceChange, Routes, Surfaces]
+    [
+      Solid,
+      Drill,
+      Rows,
+      Hollow,
+      RoundEdges,
+      FaceChange,
+      Routes,
+      Surfaces,
+      Construct,
+    ]
   }
   p.text(17, TOP + 27, a.op.caption(s), SUB, strong=true, limit=160)
   for i, op in ops {
@@ -614,7 +653,8 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
       op.caption(s),
       OpenTool(op),
       on=op == a.op,
-      enabled=op is (Solid | Flange | Member | Library | Routes | Surfaces) ||
+      enabled=op
+        is (Solid | Flange | Member | Library | Routes | Surfaces | Construct) ||
         !s.design.parts.is_empty(),
     )
   }
@@ -840,6 +880,10 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
   } else if a.op == Flange {
     l(
       "Enter tangent lengths. Unfold for review or fold to apply.", "输入板段切线长度。展开仅供审查，折弯后可应用。",
+    )
+  } else if a.op == Construct {
+    l(
+      "Pick supports in order. Apply to sketch on this plane.", "依次点选支撑对象，应用后进入草图。",
     )
   } else if a.op == Library {
     l(

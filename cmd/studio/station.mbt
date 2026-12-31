@@ -1,6 +1,7 @@
 ///|
 #derive(Eq)
 priv enum Command {
+  Construct
   SurveyModel
   Components
   Surfaces
@@ -48,6 +49,7 @@ fn Station::new(s : Studio, op : Command) -> Station {
   let picks = if s.selected is Some(hit) { [hit] } else { [] }
   let sketch = s.design.timeline.sketches().length().max(1).to_string()
   let values = match op {
+    Construct => ["0", "0", "0", "0", "0.5", "0"]
     SurveyModel => ["1", "4"]
     Components => [(s.tree + 1).to_string(), "0", "100", "0", "0", "6", "20"]
     Surfaces => ["1", "2", "1", "0", "1", "0", "0", "0"]
@@ -130,6 +132,9 @@ fn Station::key_list(
 fn Station::build(a : Station, s : Studio) -> Design raise {
   let d = s.design
   let t = d.timeline
+  if a.op == Construct {
+    return a.work(s)
+  }
   if a.op == Components {
     return a.component(s)
   }
@@ -191,6 +196,7 @@ fn Station::build(a : Station, s : Studio) -> Design raise {
     | Measure
     | Surface
     | SurveyModel
+    | Construct
     | Interference
     | Tolerances
     | Flange

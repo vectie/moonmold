@@ -185,6 +185,7 @@ fn Pad::panel(d : Pad, s : Studio, p : Paint) -> Array[Button] raise {
     XZ => "XZ"
     YZ => "YZ"
     Attached(k) => k.occurrence + " / " + l("Face", "面")
+    Work(_) => l("Work plane", "构造平面")
   }
   p.text(LEFT + 16, 32, plane, 0xDDE8EC, strong=true, limit=w - LEFT - 544)
   control(

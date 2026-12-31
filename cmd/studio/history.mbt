@@ -91,7 +91,7 @@ fn Step::lower(f : Step, body : Json, t : Timeline, doc : Json) -> Json raise {
       guard t.sketches().get(r.sketch) is Some(profile) else {
         fail("Missing profile")
       }
-      let linked = profile.plane is Attached(_) ||
+      let linked = profile.plane is (Attached(_) | Work(_)) ||
         !profile.links.is_empty() ||
         r.stop is Some(_)
       let seed = evaluate(t, if linked { doc } else { blank() }, None)
@@ -280,6 +280,8 @@ fn Timeline::source(
     } else if f.op is Build(r) && t.sketches().get(r.sketch) is Some(p) {
       if p.plane is Attached(k) {
         refs.push(k)
+      } else if p.plane is Work(w) {
+        refs.append(w.keys)
       }
       for projection in p.links {
         refs.push(projection.source)

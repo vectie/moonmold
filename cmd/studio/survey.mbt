@@ -272,6 +272,9 @@ fn Design::survey(d : Design, request : Gauge) -> Finding raise {
 ///|
 fn Studio::overlay(s : Studio) -> Overlay? {
   guard s.station is Some(a) else { return None }
+  if a.op == Construct && s.draft is Some(d) {
+    return a.work_preview(d) catch { _ => None }
+  }
   let f = if a.op == SurveyModel && s.draft is Some(d) {
     d.findings.last()
   } else if a.op == Results {

@@ -293,6 +293,7 @@ fn Studio::begin(
           | RoundEdges
           | FaceChange
           | Attach
+          | Construct
           | Drawings
           | Measure
           | Tolerances

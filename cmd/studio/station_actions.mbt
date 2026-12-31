@@ -39,7 +39,7 @@ fn Studio::enter(s : Studio, op : Command) -> Unit raise {
   s.station = Some(next)
   s.filter = match op {
     RoundEdges => Some(Edge)
-    Drawings | Attach | Measure | Tolerances => None
+    Drawings | Attach | Measure | Tolerances | Construct => None
     _ => Some(Face)
   }
 }
@@ -169,7 +169,14 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
       } else {
         a.picks.get(0).map(p => p.part).unwrap_or(s.tree)
       }
-      a.result = if a.op == Surfaces &&
+      a.result = if a.op == Construct {
+        s.l("Work plane · Sketch ", "构造平面 · 草图 ") +
+        (if a.number(5) == 0 {
+          d.timeline.sketches().length()
+        } else {
+          a.index(5) + 1
+        }).to_string()
+      } else if a.op == Surfaces &&
         a.choices[0] == 2 &&
         d.timeline.steps[a.editing.unwrap_or(d.timeline.cursor - 1)].op
         is Skin(patch) {
@@ -202,6 +209,15 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
         s.station = None
         s.filter = None
         s.accept(d)
+        if a.op == Construct {
+          s.open_pad(
+            if a.number(5) == 0 {
+              d.timeline.sketches().length() - 1
+            } else {
+              a.index(5)
+            },
+          )
+        }
         if (a.op == Solid && a.choices[1] == 0) ||
           (a.op is (Member | Flange | Library | Surfaces) && a.editing is None) ||
           (a.op == Routes && a.choices[0] < 2 && a.editing is None) {
