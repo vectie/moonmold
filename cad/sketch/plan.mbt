@@ -11,6 +11,7 @@ pub(all) enum Shape {
   Arc(Int32, Int32, Double)
   Cubic(Int32, Int32, Int32, Int32)
   Oval(Int32, Double, Double)
+  Ellipse(Int32, Double, Double)
 }
 
 ///|
@@ -164,6 +165,27 @@ fn State::curves(s : State, id : Int32) -> Array[@brep.Curve] raise {
     }
     Cubic(a, b, c, d) =>
       [Bezier(s.point(a), s.point(b), s.point(c), s.point(d))]
+    Ellipse(a, w, h) => {
+      guard w > 0 && h > 0 && w <= 10000 && h <= 10000 else {
+        fail("Check ellipse radii")
+      }
+      let o = s.point(a)
+      let axes = [v(w, 0, 0), v(0, h, 0), v(-w, 0, 0), v(0, -h, 0)]
+      let basis = @nurbs.bezier(2)
+      Array::makei(4, i => {
+        let x = axes[i]
+        let y = axes[(i + 1) % 4]
+        Rational(
+          @nurbs.curve(basis, [
+            { point: o.add(x), weight: 1, },
+            { point: o.add(x).add(y), weight: 0.5.sqrt(), },
+            { point: o.add(y), weight: 1, },
+          ]),
+          0,
+          1,
+        )
+      })
+    }
     Oval(a, w, h) => {
       guard w > 0 && h > 0 && w <= 10000 && h <= 10000 else {
         fail("Check oval radii")

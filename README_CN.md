@@ -8,6 +8,8 @@ MoonMold 是用 MoonBit 开发的 CAD 内核、本地工作台和 MoonFlow 适�
 
 ## 原生桌面窗口
 
+[草图编辑](docs/project/V40.md)可从空白基准面或已有零件的平面开始。
+
 在 Apple 芯片 Mac 上运行发布包里的 `bin/moonmold-studio`。选择面、边或顶点，
 拖动或输入尺寸，检查体积后按回车应用。按 Esc 取消。按 Z 撤销，按 Y 重做。
 [视口操作与验收](docs/project/V38.md)

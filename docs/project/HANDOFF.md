@@ -2,6 +2,8 @@
 
 ## Native runtime
 
+- [Sketches](V40.md) can precede all solids. Disable geometry export until a real body exists. A projected vertex stays fixed to its source. Keep exact conic spans separate from the legacy cubic oval.
+
 - [Project files](V39.md) carry the journal. Keep the feature label
   independent from the reference key. Rebind from the earlier cursor
   when the final body hides the required support. Only checkpoint an

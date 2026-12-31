@@ -45,7 +45,7 @@ test "snap, cancel, numeric commit, reopen, undo and redo" {
   let after = s.design.source
   assert_true(after != before)
   let reopened = compile(@json.parse(after.stringify()), None)
-  assert_eq(reopened.revision.step, s.design.revision.step)
+  assert_eq(reopened.revision.unwrap().step, s.design.revision.unwrap().step)
   let area = 88.0 * 56 - 128 * @math.PI
   assert_true((reopened.parts[0].volume - 15 * area).abs() < 0.00001)
   s.action(Undo)

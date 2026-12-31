@@ -34,6 +34,9 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
   let w = p.canvas.width
   let h = p.canvas.height
   let x = w - RIGHT
+  if s.pad is Some(pad) {
+    return pad.panel(s, p)
+  }
   let list = []
   fn l(en : String, zh : String) {
     s.l(en, zh)
@@ -49,11 +52,15 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
   p.text(
     LEFT + 16,
     31,
-    s.design.parts[s.tree].id,
+    if s.design.parts.is_empty() {
+      l("Sketches", "草图")
+    } else {
+      s.design.parts[s.tree].id
+    },
     0xDDE8EC,
     size=14,
     strong=true,
-    limit=w - LEFT - 440,
+    limit=w - LEFT - 535,
   )
   control(
     p,
@@ -63,7 +70,7 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
     97,
     l("Scene", "导出场景"),
     ExportScene,
-    enabled=!s.start,
+    enabled=!s.start && !s.design.parts.is_empty(),
   )
   control(
     p,
@@ -86,7 +93,7 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
     124,
     l("Export STEP", "导出 STEP"),
     Save(true),
-    enabled=!s.start,
+    enabled=!s.start && !s.design.parts.is_empty(),
   )
   control(
     p,
@@ -100,6 +107,23 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
     enabled=!s.start,
   )
   p.rect(0, TOP - 1, w, 1, RULE)
+  if !s.start {
+    let profile = if s.selected is Some({ kind: Face, .. }) {
+      -4
+    } else {
+      s.design.timeline.sketches().length() - 1
+    }
+    control(
+      p,
+      list,
+      w - 513,
+      10,
+      88,
+      l("Sketch", "草图"),
+      Sketch(profile),
+      enabled=s.draft is None,
+    )
+  }
   control(p, list, 14, 59, 68, l("New", "新建"), Home, on=s.start)
   if s.start {
     p.rect(0, TOP, w, h - TOP, PAGE)
@@ -123,6 +147,15 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
       ] {
       control(p, list, a + k * 162, b + 60, 150, title, Make(k), primary=k == 0)
     }
+    control(
+      p,
+      list,
+      a + 162,
+      b + 123,
+      150,
+      l("Blank sketch", "空白草图"),
+      Sketch(-1),
+    )
     control(p, list, a, b + 123, 106, l("Cancel", "取消"), Cancel)
     return list
   }
@@ -164,6 +197,51 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
       l("Fit", "适配"),
     ] {
     control(p, list, w - 327 + i * 63, 59, 58, name, View(i))
+  }
+  if s.design.parts.is_empty() {
+    let profiles = s.design.timeline.sketches()
+    let i = profiles.length() - 1
+    if profiles.last() is Some(q) {
+      let pad = Pad::new(s.design, i, q, s.width, s.height)
+      pad.plot(p, s)
+      p.text(
+        18,
+        TOP + 30,
+        l("Sketch   ", "草图   ") + profiles.length().to_string(),
+        INK,
+        strong=true,
+      )
+      control(
+        p,
+        list,
+        16,
+        TOP + 49,
+        154,
+        l("Edit sketch", "编辑草图"),
+        Sketch(i),
+      )
+      p.text(
+        x + 18,
+        TOP + 30,
+        l("Regions   ", "区域   ") + pad.cells.length().to_string(),
+        INK,
+        strong=true,
+      )
+    } else {
+      control(
+        p,
+        list,
+        LEFT + 32,
+        TOP + 40,
+        183,
+        l("Create sketch", "创建草图"),
+        Sketch(-1),
+        primary=true,
+      )
+    }
+    p.text(16, h - 14, s.notice, SUB, limit=w - 32)
+    flush(p.ctx)
+    return list
   }
   s.draw_model(p)
   p.rect(LEFT - 1, TOP, 1, s.height, RULE)

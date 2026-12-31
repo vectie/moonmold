@@ -6,6 +6,7 @@ import {
   "moonbitlang/core/string",
   "moonbitlang/x/fs",
   "vectie/moonmold/cad/scene",
+  "vectie/moonmold/cad/sketch",
   "vectie/moonmold/cad/format",
   "vectie/moonmold/cad/solid",
   "vectie/moonmold/cad/brep",

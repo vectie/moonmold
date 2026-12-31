@@ -88,7 +88,11 @@ fn Curve::departure(c : Curve) -> (Double, Double) raise {
       }
     Bezier(a, b, p, _) =>
       v0.cross(p.sub(b.scale(2)).add(a)).z * 6 / (v0.dot(v0) * v0.length())
-    Trace(_) | Rational(_, _, _) => fail("Unsupported sketch curve")
+    Rational(net, a, b) => {
+      let acceleration = net.at(a).acceleration.scale((b - a) * (b - a))
+      v0.cross(acceleration).z / (v0.dot(v0) * v0.length())
+    }
+    Trace(_) => fail("Unsupported sketch curve")
   }
   let a = @math.atan2(t.y, t.x)
   (a, k)
@@ -118,10 +122,22 @@ pub fn sketch_cells(input : Array[(String, Curve)]) -> Array[Cell] raise {
   let marks : Array[Array[Double]] = Array::makei(input.length(), _ => [])
   let keys = Map([])
   for i, (key, c) in input {
+    if c is Rational(net, a, b) {
+      net.validate()
+      guard net.basis.degree == 2 &&
+        net.poles.length() == 3 &&
+        a >= 0 &&
+        a <= 1 &&
+        b >= 0 &&
+        b <= 1 &&
+        net.poles.all(k => k.point.z.abs() < EPS) else {
+        fail("Expected a planar rational quadratic span")
+      }
+    }
     guard !key.is_empty() &&
       !key.contains(",") &&
       !keys.contains(key) &&
-      !(c is (Trace(_) | Rational(_, _, _))) &&
+      !(c is Trace(_)) &&
       !near(c.at(0), c.at(1)) &&
       [0.0, 0.25, 0.75, 1.0].all(t => c.at(t).z.abs() < EPS) else {
       fail("Invalid sketch curve")

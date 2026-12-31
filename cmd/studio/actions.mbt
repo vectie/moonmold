@@ -14,6 +14,10 @@ const FOOT : Int32 = 34
 #derive(Eq)
 priv enum Action {
   Home
+  Sketch(Int32)
+  Draw(Pencil)
+  PadAction(Int32)
+  Rule(Int32)
   Make(Int32)
   Choose(Int32)
   Undo
@@ -64,6 +68,9 @@ fn Studio::save(s : Studio, step : Bool, scene~ : Bool = false) -> Unit raise {
   guard s.draft is None && s.typed.is_empty() && s.field is None && !s.rebind else {
     fail(s.l("Apply or cancel the draft first", "请先应用或取消草稿"))
   }
+  guard !(step || scene) || s.design.revision is Some(_) else {
+    fail(s.l("Create a solid before exporting", "请先创建实体"))
+  }
   let path = fresh_file(
     "MoonMold",
     if step {
@@ -74,7 +81,7 @@ fn Studio::save(s : Studio, step : Bool, scene~ : Bool = false) -> Unit raise {
       ".mold.json"
     },
   )
-  guard !step || !s.design.revision.needs_sheet_copy() else {
+  guard !step || !s.design.revision.unwrap().needs_sheet_copy() else {
     fail(
       s.l(
         "Use sheet exchange to keep the supporting files", "请使用曲面导出以保留配套文件",
@@ -82,7 +89,7 @@ fn Studio::save(s : Studio, step : Bool, scene~ : Bool = false) -> Unit raise {
     )
   }
   let data = if step {
-    s.design.revision.step
+    s.design.revision.unwrap().step
   } else {
     (if scene { s.design.source } else { s.journal() }).stringify(indent=2) +
     "\n"
@@ -94,6 +101,25 @@ fn Studio::save(s : Studio, step : Bool, scene~ : Bool = false) -> Unit raise {
 ///|
 fn Studio::action(s : Studio, a : Action) -> Unit raise {
   match a {
+    Sketch(k) => s.open_pad(k)
+    Draw(tool) =>
+      if s.pad is Some(p) {
+        p.tool = tool
+        p.input = false
+        p.picks = []
+        p.project = false
+        s.message("")
+      }
+    PadAction(i) =>
+      if s.pad is Some(p) {
+        s.message("")
+        p.button(s, i)
+      }
+    Rule(i) =>
+      if s.pad is Some(p) {
+        s.message("")
+        p.constrain(s, i)
+      }
     Home => {
       s.start = !s.start
       s.gesture = Idle
@@ -213,6 +239,10 @@ fn Studio::action(s : Studio, a : Action) -> Unit raise {
 
 ///|
 fn Studio::key(s : Studio, k : Int32, shift : Bool) -> Unit raise {
+  if s.pad is Some(p) {
+    p.key(s, k)
+    return
+  }
   if k == 27 {
     s.action(Cancel)
     return

@@ -150,6 +150,10 @@ fn Studio::event(
       true
     }
     0x402 => {
+      if s.pad is Some(pad) {
+        pad.release(s)
+        return true
+      }
       s.gesture = Idle
       false
     }
@@ -164,6 +168,10 @@ fn Studio::event(
         return false
       }
       let steps = if e[8] == 1 { -number(7) } else { number(7) }
+      if s.pad is Some(pad) && !pad.project {
+        pad.zoom(x, y, steps)
+        return true
+      }
       s.camera = s.camera.zoom(x, y, steps)
       s.drawing = None
       true

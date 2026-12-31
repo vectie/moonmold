@@ -15,7 +15,7 @@ priv struct Part {
 priv struct Design {
   timeline : Timeline
   source : Json
-  revision : @scene.Revision
+  revision : @scene.Revision?
   parts : Array[Part]
 }
 
@@ -30,9 +30,17 @@ fn rebuild(timeline : Timeline, previous : Design?) -> Design raise {
   guard source is { "objects": Array(items), .. } else {
     fail("Expected a native scene")
   }
+  if items.is_empty() &&
+    source is { "schema": "vectie.moonmold.sketch-space.v1", .. } {
+    let result = Design::{ source, timeline, revision: None, parts: [], }
+    for profile in timeline.sketches() {
+      ignore(profile.solve(result))
+    }
+    return result
+  }
   let revision = @scene.revision(
     source.stringify(),
-    previous.map(d => d.revision),
+    previous.bind(d => d.revision),
   )
   let parts = items.mapi((i, obj) => {
     guard obj
@@ -60,7 +68,11 @@ fn rebuild(timeline : Timeline, previous : Design?) -> Design raise {
     }
   })
   guard !parts.is_empty() else { fail("The scene has no parts") }
-  { timeline, source, revision, parts, }
+  let result = Design::{ timeline, source, revision: Some(revision), parts, }
+  for profile in timeline.sketches() {
+    ignore(profile.solve(result))
+  }
+  result
 }
 
 ///|
@@ -149,6 +161,9 @@ fn Design::change(d : Design, p : Pick, edit : @brep.Edit) -> Design raise {
 
 ///|
 fn Design::bounds(d : Design) -> (Vec, Vec) {
+  if d.parts.is_empty() {
+    return (v(-50, -32, 0), v(50, 32, 0))
+  }
   let (a, b) = d.parts[0].body.bounds()
   let mut lo = a
   let mut hi = b
@@ -158,4 +173,9 @@ fn Design::bounds(d : Design) -> (Vec, Vec) {
     hi = v(hi.x.max(y.x), hi.y.max(y.y), hi.z.max(y.z))
   }
   (lo, hi)
+}
+
+///|
+fn blank() -> Json {
+  { "schema": "vectie.moonmold.sketch-space.v1", "objects": [] }
 }

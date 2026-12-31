@@ -164,6 +164,7 @@ pub(all) enum Shape {
   Arc(Int32, Int32, Double)
   Cubic(Int32, Int32, Int32, Int32)
   Oval(Int32, Double, Double)
+  Ellipse(Int32, Double, Double)
 }
 
 #derive(@json.FromJson, @json.ToJson)

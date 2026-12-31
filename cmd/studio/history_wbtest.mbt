@@ -105,8 +105,8 @@ test "only roots affected by a dimension change rebuild" {
   s.action(Field(0))
   s.typed = "14"
   s.submit()
-  let (_, _, a) = s.design.revision.part(0)
-  let (_, _, b) = s.design.revision.part(1)
+  let (_, _, a) = s.design.revision.unwrap().part(0)
+  let (_, _, b) = s.design.revision.unwrap().part(1)
   assert_true(!a && b)
   let paint = Paint::open(900, 600)
   defer paint.close()

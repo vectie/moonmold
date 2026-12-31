@@ -11,7 +11,8 @@ fn main {
   guard sdl_version() >= 3002000 else { fail("SDL 3.2 or newer is required") }
   let source = match args {
     [_, "open", path] => @json.parse(@fs.read_file_to_string(path))
-    [_] | [_, "smoke"] | [_, "snapshot", _] | [_, "new"] => plate()
+    [_] | [_, "smoke"] | [_, "snapshot", _] => plate()
+    [_, "new"] => blank()
     _ =>
       fail(
         "moonmold-studio [new | open SCENE | snapshot PNG | smoke | version]",

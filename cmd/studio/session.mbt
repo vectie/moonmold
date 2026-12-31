@@ -73,6 +73,7 @@ priv struct Studio {
   mut width : Int32
   mut height : Int32
   mut drawing : Picture?
+  mut pad : Pad?
   mut start : Bool
   mut tree : Int32
 }
@@ -113,6 +114,7 @@ fn Studio::new(source : Json, width : Int32, height : Int32) -> Studio raise {
     width,
     height,
     drawing: None,
+    pad: None,
     start: false,
     tree: 0,
   }
@@ -251,6 +253,13 @@ fn Studio::begin(
   y : Int32,
   button : Int32,
 ) -> Unit raise {
+  if s.pad is Some(pad) {
+    pad.press(s, x, y, button)
+    return
+  }
+  if s.design.parts.is_empty() {
+    return
+  }
   if button == 3 {
     s.gesture = Orbit(x, y, s.camera)
     return
@@ -324,6 +333,12 @@ fn Studio::begin(
 
 ///|
 fn Studio::motion(s : Studio, x : Int32, y : Int32) -> Bool raise {
+  if s.pad is Some(pad) {
+    return pad.move_pointer(s, x, y)
+  }
+  if s.design.parts.is_empty() {
+    return false
+  }
   match s.gesture {
     Idle => {
       if s.draft is Some(_) {
