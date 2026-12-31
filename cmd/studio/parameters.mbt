@@ -140,6 +140,7 @@ fn Op::category(op : Op) -> String {
     Routed(r) => if Json(r.kind) is String(k) { k } else { "" }
     Formed(Fold(_, _, _, _, _, _, _, _, _)) => "Fold"
     Formed(Beam(_, _, _, _, _, _)) => "Beam"
+    Formed(Catalog(q)) => if Json(q.form) is String(k) { k } else { "" }
     Mold(_, _) => "Mold"
     Row(_, _) => "Row"
     Build(r) => if Json(r.tool) is String(name) { name } else { "" }

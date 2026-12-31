@@ -10,6 +10,7 @@ fn Command::caption(c : Command, s : Studio) -> String {
     Interference => s.l("Interference", "干涉")
     Tolerances => s.l("Tolerance stack", "公差叠加")
     Flange => s.l("Sheet metal", "钣金")
+    Library => s.l("Stock library", "备料库")
     Member => s.l("Frame cuts", "框架切割")
     Plastic => s.l("Molded detail", "模塑特征")
     Drawings => s.l("Drawings", "工程图")
@@ -147,6 +148,58 @@ fn Station::fields(
         ],
       )
     }
+    Library =>
+      (
+        [
+          [
+            l("Channel", "槽形折弯"),
+            l("Jog", "错位折弯"),
+            l("Bead", "折弯加强筋"),
+            l("Curved member", "弧形型材"),
+            l("Joint plate", "连接板"),
+            l("Path member", "路径型材"),
+          ],
+        ],
+        match a.choices[0] {
+          3 =>
+            [
+              l("Radius", "半径"),
+              l("Width", "宽度"),
+              l("Depth", "深度"),
+              l("Wall", "壁厚"),
+              l("Arc °", "圆心角"),
+              l("Trim A", "端部 A"),
+              l("Trim B", "端部 B"),
+            ]
+          4 =>
+            [
+              l("Width", "宽度"),
+              l("Height", "高度"),
+              l("Thickness", "厚度"),
+              l("Hole D", "孔径"),
+            ]
+          5 =>
+            [
+              l("Width", "宽度"),
+              l("Depth", "深度"),
+              l("Wall", "壁厚"),
+              "",
+              l("Segment", "线段序号"),
+              l("Path sketch", "路径草图"),
+            ]
+          _ =>
+            [
+              l("Run", "主板长"),
+              l("Leg", "折边长"),
+              l("Width", "宽度"),
+              l("Thickness", "厚度"),
+              l("Bend °", "弯角"),
+              l("Inside R", "内半径"),
+              l("Relief", "避让槽"),
+              l("K factor", "K 因子"),
+            ]
+        },
+      )
     Flange =>
       (
         [
@@ -213,6 +266,7 @@ fn Station::fields(
             l("Zebra", "斑马纹"),
             l("Section", "截面"),
             l("Closest pair", "最近零件对"),
+            l("Parting edges", "分型边"),
           ],
         ],
         [
@@ -345,6 +399,11 @@ fn Station::fields(
             rh,
             lh,
           ],
+          ..if k == 0 {
+            [[l("Custom", "自定义"), "M3", "M4", "M5", "M6", "M8"]]
+          } else {
+            []
+          },
         ],
         [
           diameter,
@@ -418,7 +477,7 @@ fn Station::visible(a : Station, i : Int32) -> Bool {
     SurveyModel =>
       match a.choices[1] {
         2 => i == 1
-        4 => false
+        4 | 7 => false
         5 | 6 => i == 0
         _ => true
       }
@@ -449,6 +508,7 @@ fn Station::visible(a : Station, i : Int32) -> Bool {
     Actuate => i == 0 || (k != 3 && (i < 3 || k == 2))
     Solid => i < 2 || (i == 2 && k != 6) || (i == 3 && (k == 3 || k == 4))
     Drill => i < 4 || k != 0
+    Library => k != 5 || i != 3
     Rows => (i != 2 || k != 3) && (i < 4 || a.choices[1] != 0)
     FaceChange => k != 3 && (i == 0 || k == 1)
     _ => true
@@ -522,7 +582,7 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
     ] {
     control(p, buttons, LEFT + 12 + 70 * i, 59, 65, name, View(i))
   }
-  if !(a.op is (Flange | Member)) {
+  if !(a.op is (Flange | Member | Library)) {
     control(
       p,
       buttons,
@@ -535,7 +595,7 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
   }
   p.rect(0, TOP - 1, w, 1, RULE)
   let ops = if shop {
-    [Command::Flange, Member, Plastic]
+    [Command::Flange, Member, Plastic, Library]
   } else if assembly {
     [Attach, Actuate, Travel, Components]
   } else if checking {
@@ -554,14 +614,14 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
       op.caption(s),
       OpenTool(op),
       on=op == a.op,
-      enabled=op is (Solid | Flange | Member | Routes | Surfaces) ||
+      enabled=op is (Solid | Flange | Member | Library | Routes | Surfaces) ||
         !s.design.parts.is_empty(),
     )
   }
   if shop {
     p.text(
       16,
-      TOP + 186,
+      TOP + 204,
       if a.editing is Some(i) {
         l("Edit   ", "编辑   ") + s.design.timeline.steps[i].label
       } else {
@@ -570,12 +630,12 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
       SUB,
       limit=158,
     )
-    if a.op == Flange {
+    if a.op == Flange || (a.op == Library && a.choices[0] < 3) {
       control(
         p,
         buttons,
         13,
-        TOP + 204,
+        TOP + 220,
         162,
         l("Unfold", "展开检查"),
         CommandAction(6),
@@ -583,8 +643,12 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
       )
       p.text(
         16,
-        TOP + 261,
-        l("Open hem  180°", "开口卷边  180 度"),
+        TOP + 270,
+        if a.op == Flange {
+          l("Open hem  180°", "开口卷边  180 度")
+        } else {
+          l("Review only", "仅供审查")
+        },
         SUB,
         limit=160,
       )
@@ -776,6 +840,10 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
   } else if a.op == Flange {
     l(
       "Enter tangent lengths. Unfold for review or fold to apply.", "输入板段切线长度。展开仅供审查，折弯后可应用。",
+    )
+  } else if a.op == Library {
+    l(
+      "Choose stock and set its dimensions. Preview before applying.", "选择备料类型并输入尺寸，预览后应用。",
     )
   } else if a.op == Member {
     l(

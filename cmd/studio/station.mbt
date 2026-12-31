@@ -22,6 +22,7 @@ priv enum Command {
   Results
   Drawings
   Flange
+  Library
   Member
   Plastic
 }
@@ -65,6 +66,7 @@ fn Station::new(s : Studio, op : Command) -> Station {
     Tolerances => ["0", "0.1"]
     Flange => ["56", "18", "26", "2", "90", "3", "0.4"]
     Member => ["180", "20", "30", "2", "45", "-30"]
+    Library => ["40", "18", "30", "2", "90", "3", "0", "0.4"]
     Plastic => ["18", "7", "1.5", "0", "0"]
     Drawings => []
     Results => ["1"]
@@ -192,6 +194,7 @@ fn Station::build(a : Station, s : Studio) -> Design raise {
     | Interference
     | Tolerances
     | Flange
+    | Library
     | Member
     | Plastic
     | Drawings

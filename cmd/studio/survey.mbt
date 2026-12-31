@@ -46,7 +46,7 @@ fn Design::survey(d : Design, request : Gauge) -> Finding raise {
     axis.length() > 0 &&
     limit.is_finite() &&
     mode >= 0 &&
-    mode <= 6 &&
+    mode <= 7 &&
     samples > 0 &&
     samples <= 64 else {
     fail("Check the direction and sample count (1–64)")
@@ -91,6 +91,29 @@ fn Design::survey(d : Design, request : Gauge) -> Finding raise {
                 ),
               )
             }
+          }
+        }
+      }
+      if mode == 7 && !part.presentation {
+        for i, edge in part.body.edges {
+          count += 1
+          let candidate = parting(part.body, part.id, edge, axis)
+          data.push({ "part": part.id, "edge": i, "candidate": Json(candidate) })
+          match candidate {
+            None => unknown += 1
+            Some(true) => {
+              hits += 1
+              let n = if edge.curve is Line(_, _) { 1 } else { 32 }
+              for j in 0..<n {
+                overlay.strokes.push(
+                  (
+                    edge.curve.at(j.to_double() / n.to_double()),
+                    edge.curve.at((j + 1).to_double() / n.to_double()),
+                  ),
+                )
+              }
+            }
+            _ => ()
           }
         }
       }
@@ -201,7 +224,7 @@ fn Design::survey(d : Design, request : Gauge) -> Finding raise {
     )
     rows.push(("Review", "复核", hits.to_string()))
     rows.push(("Unknown", "未知", unknown.to_string()))
-    if mode != 2 {
+    if mode != 2 && mode != 7 {
       let unit = match mode {
         1 => "°"
         3 => " /mm"
@@ -219,7 +242,9 @@ fn Design::survey(d : Design, request : Gauge) -> Finding raise {
   let evidence : Json = {
     "data": Json(data),
     "overlay": Json(overlay),
-    "scope": if mode == 6 {
+    "scope": if mode == 7 {
+      "edge-midpoints"
+    } else if mode == 6 {
       "all-pairs"
     } else if mode == 5 {
       "section"

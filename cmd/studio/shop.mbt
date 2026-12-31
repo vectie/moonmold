@@ -1,11 +1,28 @@
 ///|
 fn Command::shop(c : Command) -> Bool {
-  c is (Flange | Member | Plastic)
+  c is (Flange | Member | Plastic | Library)
+}
+
+///|
+fn stock_forms() -> Array[ShopForm] {
+  [Channel, Jog, Bead, ArcStock, Plate, PathStock]
 }
 
 ///|
 fn Station::recipe(a : Station) -> Stock raise {
-  if a.op == Member {
+  if a.op == Library {
+    Catalog({
+      form: stock_forms()[a.choices[0]],
+      a: a.number(0),
+      b: a.number(1),
+      c: a.number(2),
+      t: a.number(3),
+      angle: a.number(4),
+      radius: a.number(5),
+      notch: a.number(6),
+      k: a.number(7),
+    })
+  } else if a.op == Member {
     Beam(
       a.number(0),
       a.number(1),
@@ -39,6 +56,10 @@ fn Station::shop_edit(a : Station, s : Studio) -> Unit {
     return
   }
   let fields = match (a.op, step.op) {
+    (Library, Formed(Catalog(r))) => {
+      a.choices[0] = stock_forms().search_by(f => f == r.form).unwrap()
+      [r.a, r.b, r.c, r.t, r.angle, r.radius, r.notch, r.k]
+    }
     (Flange, Formed(Fold(u, w, span, t, angle, r, k, notch, trim))) => {
       a.choices[0] = (if notch { 1 } else { 0 }) + (if trim { 2 } else { 0 })
       [u, w, span, t, angle, r, k]
@@ -117,13 +138,14 @@ fn Station::shop_build(a : Station, s : Studio) -> Design raise {
 }
 
 ///|
-fn Stock::review(r : Stock) -> (Json, Design?) raise {
-  let (form, details) = r.compile(false)
+fn Stock::review(r : Stock, timeline? : Timeline) -> (Json, Design?) raise {
+  let (form, details) = r.compile(false, timeline?)
   let made = Studio::new(stock(form, "formed"), 500, 400).design
   let body = made.parts[0].body
   let (lo, hi) = body.bounds()
-  let pattern = if r is Fold(_, _, _, _, _, _, _, _, _) {
-    let flat = r.compile(true).0
+  let pattern = if r is Fold(_, _, _, _, _, _, _, _, _) ||
+    (r is Catalog(q) && q.develops()) {
+    let flat = r.compile(true, timeline?).0
     Some(Studio::new(stock(flat, "development"), 500, 400).design)
   } else {
     None

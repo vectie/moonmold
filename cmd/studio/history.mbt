@@ -73,7 +73,7 @@ fn Op::keys(op : Op) -> Array[@brep.Reference] {
 ///|
 fn Step::lower(f : Step, body : Json, t : Timeline, doc : Json) -> Json raise {
   match f.op {
-    Formed(recipe) => recipe.compile(false).0
+    Formed(recipe) => recipe.compile(false, timeline=t).0
     Routed(r) => r.lower(t, body, f.id)
     Skin(p) => ["Feature", Json(f.id), ["Freeform", Json(p.surfaces(t).0)]]
     Mold(k, recipe) => recipe.lower(k, f.id, body, evaluate(t, doc, None))
@@ -239,7 +239,9 @@ fn Timeline::source(
     let key = (f.part, f.id)
     let operation = Json(f.op)
     let refs = f.op.keys().copy()
-    let profile = if f.op is Skin(p) {
+    let profile = if f.op is Formed(Catalog(stock)) && stock.form == PathStock {
+      Json(t.sketches().get(stock.radius.to_int() - 1).bind(p => p.rail))
+    } else if f.op is Skin(p) {
       guard p.first >= 0 &&
         p.count >= 2 &&
         p.count <= t.sketches().length() - p.first else {

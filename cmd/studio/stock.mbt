@@ -1,6 +1,7 @@
 ///|
 #derive(FromJson, ToJson)
 priv enum Stock {
+  Catalog(ShopStock)
   Fold(Double, Double, Double, Double, Double, Double, Double, Bool, Bool)
   Beam(Double, Double, Double, Double, Double, Double)
 }
@@ -8,6 +9,7 @@ priv enum Stock {
 ///|
 fn Stock::sizes(r : Stock) -> Array[Double] {
   match r {
+    Catalog(q) => [q.a, q.b, q.c]
     Fold(a, b, w, _, _, _, _, _, _) => [a, b, w]
     Beam(a, w, h, _, _, _) => [a, w, h]
   }
@@ -18,6 +20,7 @@ fn Stock::resize(r : Stock, i : Int32, value : Double) -> Stock {
   let n = r.sizes()
   n[i] = value
   match r {
+    Catalog(q) => Catalog({ ..q, a: n[0], b: n[1], c: n[2], })
     Fold(_, _, _, t, angle, radius, k, relief, corner) =>
       Fold(n[0], n[1], n[2], t, angle, radius, k, relief, corner)
     Beam(_, _, _, t, a, b) => Beam(n[0], n[1], n[2], t, a, b)
@@ -36,8 +39,13 @@ fn profile_prism(points : Array[Vec], height : Double) -> Json {
 }
 
 ///|
-fn Stock::compile(r : Stock, flat : Bool) -> (Json, Json) raise {
+fn Stock::compile(
+  r : Stock,
+  flat : Bool,
+  timeline? : Timeline,
+) -> (Json, Json) raise {
   match r {
+    Catalog(q) => q.compile(flat, timeline)
     Fold(a, b, w, t, angle, radius, k, relief, corner) => {
       guard a > 0 &&
         b > 0 &&

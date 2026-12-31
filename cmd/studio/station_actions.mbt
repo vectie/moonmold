@@ -54,8 +54,22 @@ fn Station::reset(a : Station, s : Studio) -> Unit {
 
 ///|
 fn Station::defaults(a : Station, i : Int32) -> Unit {
+  if i == 1 && a.op == Drill && a.choices[1] > 0 {
+    a.values[0] = ["", "3.4", "4.5", "5.5", "6.6", "9"][a.choices[1]]
+  }
   if i == 0 {
     match a.op {
+      Library => {
+        let defaults = match a.choices[0] {
+          3 => ["80", "12", "20", "1", "90", "0", "0", "0.4"]
+          4 => ["70", "50", "4", "6", "90", "3", "0", "0.4"]
+          5 => ["20", "10", "1", "0", "1", "1", "0", "0.4"]
+          _ => ["40", "18", "30", "2", "90", "3", "0", "0.4"]
+        }
+        for j, value in defaults {
+          a.values[j] = value
+        }
+      }
       Components => a.values[1] = if a.choices[0] < 3 { "0" } else { "1" }
       Routes => {
         let k = a.choices[0]
@@ -67,6 +81,7 @@ fn Station::defaults(a : Station, i : Int32) -> Unit {
       }
       Solid => a.values[2] = if a.choices[0] == 5 { "360" } else { "12" }
       Drill => {
+        a.choices[1] = 0
         let k = a.choices[0]
         a.values[4] = if k >= 3 { "3" } else { "14" }
         a.values[5] = if k >= 3 { "0.4" } else if k == 2 { "90" } else { "2" }
@@ -85,12 +100,12 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
   }
   match i {
     7 => {
-      let (report, _) = a.recipe().review()
+      let (report, _) = a.recipe().review(timeline=s.design.timeline)
       s.report(".stock.json", report.stringify(indent=2) + "\n")
     }
     6 => {
       a.reset(s)
-      let (_, pattern) = a.recipe().review()
+      let (_, pattern) = a.recipe().review(timeline=s.design.timeline)
       guard pattern is Some(d) else { fail("No development") }
       s.draft = Some(d)
       a.flat = true
@@ -147,7 +162,7 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
         d.parts.length() - 1
       } else if (a.op.shop() || a.op == Routes) && a.editing is Some(_) {
         s.tree
-      } else if a.op is (Member | Flange) {
+      } else if a.op is (Member | Flange | Library) {
         d.parts.length() - 1
       } else if a.op == Solid && a.choices[1] == 0 {
         d.parts.length() - 1
@@ -188,7 +203,7 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
         s.filter = None
         s.accept(d)
         if (a.op == Solid && a.choices[1] == 0) ||
-          (a.op is (Member | Flange | Surfaces) && a.editing is None) ||
+          (a.op is (Member | Flange | Library | Surfaces) && a.editing is None) ||
           (a.op == Routes && a.choices[0] < 2 && a.editing is None) {
           s.tree = d.parts.length() - 1
         }
@@ -253,6 +268,11 @@ fn Station::key(a : Station, s : Studio, k : Int32) -> Unit raise {
     return
   }
   let number = a.values[a.input]
+  if a.op == Drill &&
+    a.input == 0 &&
+    ((k >= 48 && k <= 57) || k == 45 || k == 46 || k == 8 || k == 127) {
+    a.choices[1] = 0
+  }
   if (k >= 48 && k <= 57) || k == 45 || k == 46 {
     a.reset(s)
     let text = if a.typing { number } else { "" }
