@@ -317,6 +317,8 @@ fn Studio::begin(
     let op = match f.op {
       Direct(_, e) => Direct(key, e)
       Finish(_, e) => Finish(key, e)
+      Formed(_) => fail("Stock needs no support")
+      Mold(_, r) => Mold(key, r)
       Row(_, r) => Row(key, r)
       Build(r) => Build({ ..r, stop: Some(key), })
     }

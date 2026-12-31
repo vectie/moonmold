@@ -1,0 +1,44 @@
+{
+  "schema": "vectie.moonmold.studio-project.v1",
+  "undo": [
+    {
+      "base": {
+        "schema": "vectie.moonmold.sketch-space.v1",
+        "objects": []
+      },
+      "steps": [],
+      "cursor": 0
+    }
+  ],
+  "design": {
+    "base": {
+      "schema": "vectie.moonmold.sketch-space.v1",
+      "objects": []
+    },
+    "steps": [
+      {
+        "part": "part-edit-1",
+        "id": "edit-1",
+        "label": "edit-1",
+        "enabled": true,
+        "op": [
+          "Formed",
+          [
+            "Fold",
+            56,
+            18,
+            26,
+            2,
+            180,
+            3,
+            0.4,
+            true,
+            true
+          ]
+        ]
+      }
+    ],
+    "cursor": 1
+  },
+  "redo": []
+}

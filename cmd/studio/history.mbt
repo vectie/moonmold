@@ -26,6 +26,8 @@ priv struct Step {
 ///|
 #derive(ToJson, FromJson)
 priv enum Op {
+  Formed(Stock)
+  Mold(@brep.Reference, Molding)
   Build(Feature)
   Row(@brep.Reference, Row)
   Direct(@brep.Reference, @brep.Edit)
@@ -35,7 +37,8 @@ priv enum Op {
 ///|
 fn Op::keys(op : Op) -> Array[@brep.Reference] {
   match op {
-    Row(k, _) => [k]
+    Formed(_) => []
+    Mold(k, _) | Row(k, _) => [k]
     Build(recipe) => if recipe.stop is Some(k) { [k] } else { [] }
     Direct(
       k,
@@ -55,6 +58,8 @@ fn Op::keys(op : Op) -> Array[@brep.Reference] {
 ///|
 fn Step::lower(f : Step, body : Json, t : Timeline, doc : Json) -> Json raise {
   match f.op {
+    Formed(recipe) => recipe.compile(false).0
+    Mold(k, recipe) => recipe.lower(k, f.id, body, evaluate(t, doc, None))
     Row(k, r) => r.lower(k, f.id, body)
     Build(r) => {
       guard t.sketches().get(r.sketch) is Some(profile) else {
@@ -120,7 +125,8 @@ fn Timeline::read(source : Json) -> Timeline raise {
 
 ///|
 fn Step::uses(f : Step, other : Step) -> Bool {
-  if f.part == other.part && other.op is Build({ mode: Create, .. }) {
+  if f.part == other.part &&
+    other.op is (Build({ mode: Create, .. }) | Formed(_)) {
     return true
   }
   f.part == other.part &&
@@ -168,7 +174,7 @@ fn Timeline::source(t : Timeline) -> Json raise {
   }
   let names = Map([])
   for j, f in t.steps {
-    if f.op is Build({ mode: Create, .. }) {
+    if f.op is (Build({ mode: Create, .. }) | Formed(_)) {
       guard !indices.contains(f.part) else { fail("Duplicate part") }
       indices[f.part] = -1
     }
@@ -217,7 +223,7 @@ fn Timeline::source(t : Timeline) -> Json raise {
     if j >= t.cursor || !f.enabled {
       continue
     }
-    if f.op is Build({ mode: Create, .. }) {
+    if f.op is (Build({ mode: Create, .. }) | Formed(_)) {
       let shape = f.lower(Json::null(), t, doc())
       indices[f.part] = rows.length()
       rows.push({
@@ -298,7 +304,7 @@ fn Timeline::change(
       let id = t.next_id()
       steps.insert(i + 1, {
         ..f,
-        part: if f.op is Build({ mode: Create, .. }) {
+        part: if f.op is (Build({ mode: Create, .. }) | Formed(_)) {
           "part-" + id
         } else {
           f.part

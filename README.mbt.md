@@ -12,6 +12,8 @@ PNG projections from a local MoonBit process. Scripts are disabled.
 
 ## Native desktop on Apple silicon
 
+[Stock and molded details](docs/project/V45.md) include development review.
+
 [Drawings](docs/project/V44.md) place linked dimensions and issue multiple sheets.
 
 [Engineering checks](docs/project/V43.md) stay linked to model references.

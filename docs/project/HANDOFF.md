@@ -2,6 +2,8 @@
 
 ## Native runtime
 
+- [Stock](V45.md) compares the neutral development with the formed middle radius. An open hem is a half turn. A preview of the flat scene must never be committed as a replacement body.
+
 - [Drawings](V44.md) keeps visibility caches scoped to one board session. Resolve anchors and check all sheets before creating the issue. Preserve Unicode in SVG and disclose the portable label subset.
 
 - [Inspection](V43.md) must key reuse on every contributing root. A wall sample and a clear ray describe one location, and missing probe results remain unresolved.

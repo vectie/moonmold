@@ -17,6 +17,9 @@ priv enum Command {
   Tolerances
   Results
   Drawings
+  Flange
+  Member
+  Plastic
 }
 
 ///|
@@ -28,6 +31,9 @@ priv struct Station {
   mut input : Int32
   mut typing : Bool
   mut samples : Array[SamplePose]
+  mut editing : Int32?
+  mut support : @brep.Reference?
+  mut flat : Bool
   mut board : Board?
   mut result : String
 }
@@ -49,6 +55,9 @@ fn Station::new(s : Studio, op : Command) -> Station {
     Measure | Interference => []
     Surface => ["1", "2"]
     Tolerances => ["0", "0.1"]
+    Flange => ["56", "18", "26", "2", "90", "3", "0.4"]
+    Member => ["180", "20", "30", "2", "45", "-30"]
+    Plastic => ["18", "7", "1.5", "0", "0"]
     Drawings => []
     Results => ["1"]
   }
@@ -60,6 +69,9 @@ fn Station::new(s : Studio, op : Command) -> Station {
     input: 0,
     typing: false,
     samples: [],
+    editing: None,
+    support: None,
+    flat: false,
     board: None,
     result: "",
   }
@@ -108,6 +120,9 @@ fn Station::key_list(
 fn Station::build(a : Station, s : Studio) -> Design raise {
   let d = s.design
   let t = d.timeline
+  if a.op.shop() {
+    return a.shop_build(s)
+  }
   if a.op.checking() {
     return a.inspect(s)
   }
@@ -157,6 +172,9 @@ fn Station::build(a : Station, s : Studio) -> Design raise {
     | Surface
     | Interference
     | Tolerances
+    | Flange
+    | Member
+    | Plastic
     | Drawings
     | Results => fail("Select a solid operation")
     Drill => {

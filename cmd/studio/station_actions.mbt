@@ -5,6 +5,10 @@ fn Studio::enter(s : Studio, op : Command) -> Unit raise {
   if op == Drawings {
     next.board = Some(Board::new(s.design))
   }
+  if op.shop() {
+    next.shop_edit(s)
+  }
+  s.start = false
   s.station = Some(next)
   s.filter = match op {
     RoundEdges => Some(Edge)
@@ -15,6 +19,7 @@ fn Studio::enter(s : Studio, op : Command) -> Unit raise {
 
 ///|
 fn Station::reset(a : Station, s : Studio) -> Unit {
+  a.flat = false
   a.samples = []
   a.result = ""
   s.cancel()
@@ -43,6 +48,20 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
     return
   }
   match i {
+    7 => {
+      let (report, _) = a.recipe().review()
+      s.report(".stock.json", report.stringify(indent=2) + "\n")
+    }
+    6 => {
+      a.reset(s)
+      let (_, pattern) = a.recipe().review()
+      guard pattern is Some(d) else { fail("No development") }
+      s.draft = Some(d)
+      a.flat = true
+      s.camera = fit(d, s.width, s.height)
+      let (lo, hi) = d.bounds()
+      a.result = s.l("Flat  ", "展开  ") + distance_text(hi.x - lo.x) + " mm"
+    }
     5 =>
       s.report(
         ".inspection.json",
@@ -51,6 +70,9 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
     4 => s.report(".trajectory.json", a.evidence(s).stringify(indent=2) + "\n")
     0 => {
       a.reset(s)
+      if s.design.parts.is_empty() && s.design.timeline.sketches().is_empty() {
+        s.start = true
+      }
       s.station = None
       s.filter = None
       s.select(None)
@@ -71,7 +93,11 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
         return
       }
       let d = a.build(s)
-      let part = if a.op == Solid && a.choices[1] == 0 {
+      let part = if a.op.shop() && a.editing is Some(_) {
+        s.tree
+      } else if a.op is (Member | Flange) {
+        d.parts.length() - 1
+      } else if a.op == Solid && a.choices[1] == 0 {
         d.parts.length() - 1
       } else {
         a.picks.get(0).map(p => p.part).unwrap_or(s.tree)
@@ -100,11 +126,12 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
       )
     }
     2 =>
-      if s.draft is Some(d) {
+      if s.draft is Some(d) && !a.flat {
         s.station = None
         s.filter = None
         s.accept(d)
-        if a.op == Solid && a.choices[1] == 0 {
+        if (a.op == Solid && a.choices[1] == 0) ||
+          (a.op is (Member | Flange) && a.editing is None) {
           s.tree = d.parts.length() - 1
         }
       }
@@ -144,7 +171,7 @@ fn Station::key(a : Station, s : Studio, k : Int32) -> Unit raise {
     return
   }
   if k == 13 {
-    a.command(s, if s.draft is Some(_) { 2 } else { 1 })
+    a.command(s, if s.draft is Some(_) && !a.flat { 2 } else { 1 })
     return
   }
   if k == 102 {

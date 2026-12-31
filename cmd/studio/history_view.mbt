@@ -151,6 +151,9 @@ fn Studio::inspector(
           } else {
             "W "
           }
+        Formed(Fold(_, _, _, _, _, _, _, _, _)) => ["A ", "B ", "W "][k]
+        Formed(Beam(_, _, _, _, _, _)) => ["L ", "W ", "H "][k]
+        Mold(_, _) => ["W ", "H ", "T "][k]
         Row(_, _) => ["D ", "P ", "V "][k]
         _ => ["D ", "U ", "V "][k]
       }

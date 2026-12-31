@@ -90,6 +90,8 @@ fn Studio::modify(s : Studio, m : Change) -> Unit raise {
 ///|
 fn Op::numbers(op : Op) -> Array[Double] {
   match op {
+    Formed(recipe) => recipe.sizes()
+    Mold(_, r) => [r.span, r.rise, r.wall]
     Row(_, r) => [r.diameter, r.pitch, r.shift]
     Build(r) =>
       if r.tool is (Thin | Taper) {
@@ -119,6 +121,16 @@ fn Op::replace(op : Op, field : Int32, n : Double) -> Op raise {
     fail("Invalid dimension")
   }
   match op {
+    Formed(recipe) => Formed(recipe.resize(field, n))
+    Mold(k, r) =>
+      Mold(
+        k,
+        match field {
+          0 => { ..r, span: n, }
+          1 => { ..r, rise: n, }
+          _ => { ..r, wall: n, }
+        },
+      )
     Row(k, r) =>
       Row(
         k,

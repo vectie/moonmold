@@ -171,6 +171,17 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
       l("Blank sketch", "空白草图"),
       Sketch(-1),
     )
+    if s.design.parts.is_empty() {
+      control(
+        p,
+        list,
+        a + 324,
+        b + 123,
+        150,
+        l("Sheet or frame", "钣金或框架"),
+        OpenTool(Flange),
+      )
+    }
     control(p, list, a, b + 123, 106, l("Cancel", "取消"), Cancel)
     return list
   }
