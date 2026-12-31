@@ -88,7 +88,23 @@ fn Studio::new(source : Json, width : Int32, height : Int32) -> Studio raise {
   } else {
     { schema: BOOK, undo: [], redo: [], design: Timeline::read(source), }
   }
-  let design = rebuild(book.design, None)
+  Studio::loaded(
+    rebuild(book.design, None),
+    width,
+    height,
+    undo=book.undo,
+    redo=book.redo,
+  )
+}
+
+///|
+fn Studio::loaded(
+  design : Design,
+  width : Int32,
+  height : Int32,
+  undo~ : Array[Timeline] = [],
+  redo~ : Array[Timeline] = [],
+) -> Studio {
   {
     design,
     editor: None,
@@ -106,8 +122,8 @@ fn Studio::new(source : Json, width : Int32, height : Int32) -> Studio raise {
     problem: false,
     zh: false,
     filter: None,
-    undo: book.undo,
-    redo: book.redo,
+    undo,
+    redo,
     focus: None,
     field: None,
     rebind: false,

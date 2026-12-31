@@ -52,6 +52,8 @@ pub fn inspect_sheet(String) -> @json.Json raise
 
 pub fn limit_text(Double) -> String
 
+pub fn local_geometry(String) -> @brep.Body raise
+
 pub fn match_sheet(@json.Json, String) -> @json.Json raise
 
 pub fn material_regions(@json.Json) -> Array[@brep.MaterialRegion] raise

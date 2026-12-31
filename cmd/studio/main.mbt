@@ -20,6 +20,13 @@ fn main {
       )
       return
     }
+    [_, "window", path, x, y, z, u, r, w, dir] => {
+      fn n(s : String) -> Double raise {
+        @string.parse_double(s)
+      }
+      window_report(path, v(n(x), n(y), n(z)), v(n(u), n(r), n(w)), dir)
+      return
+    }
     [_, "lineage", path, report] => {
       let j : Journal = @json.from_json(
         @json.parse(@fs.read_file_to_string(path), reject_duplicate_keys=true),
@@ -149,7 +156,7 @@ fn main {
     [_, "new"] => Studio::new(blank(), w, h)
     _ =>
       fail(
-        "moonmold-studio [new | open PROJECT_OR_STEP | snapshot [PROJECT_OR_STEP] PNG | flat PROJECT_OR_STEP PART K DIR | lineage PROJECT REPORT | repair PROJECT FEATURE SLOT ENTITY OUTPUT | audit PROJECT REPORT | impact PROJECT NAME VALUE REPORT | link PROJECT EXTERNAL PART INDEX NEW_PROJECT | family PROJECT DIR | deliver PROJECT_OR_STEP DIR | compare PROJECT_OR_STEP RETURNED_STEP REPORT | restore-names SOURCE RETURNED_STEP NEW_STEP | smoke | version]",
+        "moonmold-studio [new | open PROJECT_OR_STEP | snapshot [PROJECT_OR_STEP] PNG | window PROJECT X0 Y0 Z0 X1 Y1 Z1 DIR | flat PROJECT_OR_STEP PART K DIR | lineage PROJECT REPORT | repair PROJECT FEATURE SLOT ENTITY OUTPUT | audit PROJECT REPORT | impact PROJECT NAME VALUE REPORT | link PROJECT EXTERNAL PART INDEX NEW_PROJECT | family PROJECT DIR | deliver PROJECT_OR_STEP DIR | compare PROJECT_OR_STEP RETURNED_STEP REPORT | restore-names SOURCE RETURNED_STEP NEW_STEP | smoke | version]",
       )
   }
   if args is ([_, "snapshot", path] | [_, "snapshot", _, path]) {
