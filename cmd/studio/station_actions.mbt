@@ -51,6 +51,9 @@ fn Studio::enter(s : Studio, op : Command) -> Unit raise {
 fn Station::reset(a : Station, s : Studio) -> Unit {
   a.flat = false
   a.samples = []
+  a.playing = false
+  a.frame = -1
+  a.pose = None
   a.result = ""
   s.cancel()
 }
@@ -133,6 +136,16 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
     return
   }
   match i {
+    80 => a.play(s)
+    81 | 82 => {
+      a.playing = false
+      a.seek(
+        s,
+        (a.frame + (if i == 81 { -1 } else { 1 }))
+        .max(0)
+        .min(a.samples.length() - 1),
+      )
+    }
     7 => {
       let (report, _) = a.recipe().review(timeline=s.design.timeline)
       s.report(".stock.json", report.stringify(indent=2) + "\n")
@@ -299,6 +312,23 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
 
 ///|
 fn Station::key(a : Station, s : Studio, k : Int32) -> Unit raise {
+  if a.op == Travel && !a.samples.is_empty() {
+    match k {
+      32 => {
+        a.command(s, 80)
+        return
+      }
+      1073741904 => {
+        a.command(s, 81)
+        return
+      }
+      1073741903 => {
+        a.command(s, 82)
+        return
+      }
+      _ => ()
+    }
+  }
   if a.op == SurveyModel &&
     a.choices[1] == 5 &&
     (k == 1073741906 || k == 1073741905) {

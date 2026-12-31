@@ -58,7 +58,7 @@ fn Studio::review_action(s : Studio, k : Int32) -> Unit raise {
       let edit : RevisionEdit = if k == 6 {
         Require(requirements)
       } else {
-        DimensionSheet(r.id)
+        DrawingSet(r.id)
       }
       let next = s.design.revise([edit])
       if k == 7 {

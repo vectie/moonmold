@@ -36,6 +36,7 @@ priv struct Mark {
 #derive(FromJson, ToJson)
 priv enum Symbol {
   HoleTable
+  BoreViews
   Note(String)
   Balloon(@brep.Reference)
   Leader(@brep.Reference, String)
@@ -248,6 +249,61 @@ fn Leaf::layout(
       v(a.x + z.x * a.scale, a.y - z.y * a.scale, 0)
     }
     match m.item {
+      BoreViews => {
+        guard leaf.part is Some(id) &&
+          leaf.views.get(m.view) is Some(view) &&
+          view.direction == 0 &&
+          parts is [part] else {
+          fail("Choose a part top view")
+        }
+        let holes = d.schedule(id).holes
+        let (lo, hi) = part.body.bounds()
+        let (point, name) = if holes is [first, ..] {
+          let mut i = 0
+          for j, h in holes {
+            if h.diameter < holes[i].diameter {
+              i = j
+            }
+          }
+          (
+            if i == 0 {
+              first.centre
+            } else {
+              holes[i].centre
+            },
+            "BORE " + (i + 1).to_string(),
+          )
+        } else {
+          (lo.add(hi).scale(0.5), "CENTRE")
+        }
+        let scale = view.scale * 2
+        p.detail(
+          cache[(leaf.part, 0)].0,
+          v(x, y, 0),
+          view.project(point),
+          scale,
+          30,
+        )
+        p.label(x - 30, y + 36, name + "   x" + distance_text(scale), 3.5)
+        let t = (point.y - lo.y) / (hi.y - lo.y)
+        let ratio = p.section(
+          part.body,
+          part.view,
+          v(0, 1, 0),
+          t,
+          v(x + 77, y, 0),
+          30,
+        )
+        p.label(x + 47, y + 36, "A-A   x" + distance_text(ratio), 3.5)
+        let line = view.y - (point.y - origins[m.view].y) * view.scale
+        let dx = (hi.x - lo.x) * view.scale / 2
+        for sign in [-1.0, 1.0] {
+          let edge = view.x + sign * dx
+          p.line(edge, line, edge + sign * 6, line)
+          p.label(edge + sign * 10 - 1, line + 1, "A", 3.5)
+        }
+        l.reserve(x - 30, y - 30, 137, 68)
+      }
       HoleTable => {
         guard leaf.part is Some(id) &&
           leaf.views.get(m.view) is Some(view) &&

@@ -1,7 +1,7 @@
 ///|
 fn Symbol::references(item : Symbol) -> Array[@brep.Reference] {
   match item {
-    Note(_) | ListParts | HoleTable => []
+    Note(_) | ListParts | HoleTable | BoreViews => []
     Size(a, b, _) | Control(a, Some(b), _) => [a, b]
     Balloon(k)
     | Leader(k, _)
@@ -81,7 +81,7 @@ fn Symbol::rebind(
     fail("Choose the same kind of drawing entity")
   }
   match item {
-    Note(_) | ListParts | HoleTable => fail("No drawing reference")
+    Note(_) | ListParts | HoleTable | BoreViews => fail("No drawing reference")
     Size(a, b, h) => if slot == 0 { Size(k, b, h) } else { Size(a, k, h) }
     Control(a, b, n) =>
       if slot == 0 {
@@ -129,10 +129,28 @@ fn Design::drawing_review(d : Design) -> Json {
       let outcome : Json = try {
         let layout = s.layout(d, j + 1, book.sheets.length(), book.revision)
         let dims : Array[Json] = []
+        let covered = Map([])
         for i, m in s.marks {
           if m.item is Size(a, b, vertical) {
             let view = s.views[m.view]
             let span = view.project(d.datum(a).origin.sub(d.datum(b).origin))
+            if s.part is Some(id) && view.direction != 3 {
+              let axis = if vertical {
+                if view.direction == 0 {
+                  1
+                } else {
+                  2
+                }
+              } else if view.direction == 2 {
+                1
+              } else {
+                0
+              }
+              let length = if vertical { span.y.abs() } else { span.x.abs() }
+              if (length - span_mm(d.body(id), axis)).abs() < 1.0e-6 {
+                covered[axis] = true
+              }
+            }
             dims.push({
               "mark": i + 1,
               "mm": if vertical {
@@ -152,11 +170,14 @@ fn Design::drawing_review(d : Design) -> Json {
               missing.push(h.key)
             }
           }
-          if dims.length() < 3 {
-            missing.push("Review overall dimensions")
+          for k, name in ["X", "Y", "Z"] {
+            if !covered.contains(k) {
+              missing.push("Review overall " + name)
+            }
           }
           {
             "linked_table": linked,
+            "detail_and_section": s.marks.any(m => m.item is BoreViews),
             "schedule": Json(table),
             "unaccounted": Json(missing),
             "scope": "overall dimensions and plain bores",

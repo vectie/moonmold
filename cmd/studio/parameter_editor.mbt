@@ -42,7 +42,9 @@ fn ParameterEditor::new(t : Timeline) -> ParameterEditor {
     row: 0,
     site: 0,
     sizes: t.family.unwrap_or([]).copy(),
-    size: -1,
+    size: t.active_size
+    .bind(name => t.family.unwrap_or([]).search_by(v => v.name == name))
+    .unwrap_or(-1),
   }
 }
 
@@ -125,10 +127,12 @@ fn ParameterEditor::edit(
       fail("Select a field")
     }
     if k == -2 {
-      let saved = t.capture(s.typed.trim().to_owned())
-      let item = {
-        ..saved,
-        settings: e.sizes.get(e.size.max(0)).bind(v => v.settings),
+      let name = s.typed.trim().to_owned()
+      let item = if e.sizes.get(e.size.max(0)) is Some(base) &&
+        base.settings is Some(_) {
+        { ..base.updated(t), name, }
+      } else {
+        t.capture(name)
       }
       check_family(e.sizes + [item], t)
       e.size = e.sizes.length()
@@ -138,6 +142,15 @@ fn ParameterEditor::edit(
       e.table = t.renamed(p.name, name)
       e.sizes = e.sizes.map(v => {
         ..v,
+        settings: v.settings.map(opts => {
+          opts.map(opt => {
+            match opt {
+              EnableAt(id, key, input, n) if input == p.name =>
+                EnableAt(id, key, name, n)
+              _ => opt
+            }
+          })
+        }),
         inputs: v.inputs.map(input => {
           if input.name == p.name {
             { ..input, name, }
@@ -165,7 +178,11 @@ fn ParameterEditor::edit(
     }
     SaveSize => {
       guard e.sizes.get(e.size) is Some(v) else { fail("Select a size") }
-      e.sizes[e.size] = { ..v, inputs: t.capture(v.name).inputs, }
+      e.sizes[e.size] = if v.settings is Some(_) {
+        v.updated(t)
+      } else {
+        t.capture(v.name)
+      }
     }
     DropSize => {
       guard e.sizes.get(e.size) is Some(_) else { fail("Select a size") }
@@ -177,7 +194,7 @@ fn ParameterEditor::edit(
       let base = if e.sizes.get(e.size) is Some(size) {
         size.configure(s.design.timeline, inputs=t)
       } else {
-        s.design.timeline
+        { ..s.design.timeline, active_size: None, }
       }
       let d = rebuild(
         {
@@ -216,6 +233,17 @@ fn ParameterEditor::edit(
       let reused = d.lowered.values().filter(a => a.reused).count()
       s.message(
         d.review_notice(s.zh) +
+        (if e.sizes.get(e.size) is Some(size) {
+          if size.inputs.any(p => !t.rows.contains(p)) {
+            s.l(
+              "   Temporary inputs · Update to save size", "   临时输入 · 点更新规格写回",
+            )
+          } else {
+            s.l("   Size rules applied", "   已重算规格规则")
+          }
+        } else {
+          ""
+        }) +
         s.l("   Changed dimensions  ", "   已更新尺寸  ") +
         count.to_string() +
         s.l("    Reused features  ", "    已复用特征  ") +
@@ -634,7 +662,11 @@ fn ParameterEditor::panel(
   p.text(
     16,
     h - 12,
-    if s.notice.is_empty() {
+    if s.notice.is_empty() && e.size >= 0 {
+      l(
+        "Preview recalculates size rules. Update saves inputs to this size.", "预览会重算规格规则。点更新规格才会写回本行输入。",
+      )
+    } else if s.notice.is_empty() {
       l(
         "Select a name or value to edit. Preview before applying.", "点选名称或数值进行编辑，预览后应用。",
       )

@@ -1,0 +1,7 @@
+{
+  "path": {"holes":[["rail","bore"],["module-2.rear","bore"]],"diameter":7.6,"radial":0.1,"allowance":0.05},
+  "bolt": {"diameter":7.6,"pitch":1,"left":false,"length":15},
+  "nut": {"diameter":7.6,"pitch":1,"left":false,"length":6},
+  "length":30,"axial_allowance":0.25,"minimum_turns":5,
+  "tool_radius":9,"tool_length":20
+}

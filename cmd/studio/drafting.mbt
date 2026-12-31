@@ -301,7 +301,8 @@ fn Board::act(b : Board, a : Station, s : Studio, id : Int32) -> Unit raise {
       } else {
         guard views.length() > 1 &&
           !marks.any(m => {
-            m.view == b.focus && !(m.item is (ListParts | HoleTable | Note(_)))
+            m.view == b.focus &&
+            !(m.item is (ListParts | HoleTable | BoreViews | Note(_)))
           }) else {
           fail("Remove dependent annotations first")
         }

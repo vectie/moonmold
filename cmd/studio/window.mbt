@@ -63,6 +63,10 @@ extern "c" fn wait_event(event : FixedArray[Int32]) -> Byte = "SDL_WaitEvent"
 
 ///|
 #borrow(event)
+extern "c" fn wait_frame(event : FixedArray[Int32], ms : Int32) -> Byte = "SDL_WaitEventTimeout"
+
+///|
+#borrow(event)
 extern "c" fn poll_event(event : FixedArray[Int32]) -> Byte = "SDL_PollEvent"
 
 ///|
@@ -260,6 +264,17 @@ fn run(s : Studio, once : Bool) -> Unit raise {
           s.message(scan.reason.filter(x => !x.is_empty()).join("   /   "))
         }
         if poll_event(e) == 0 {
+          continue
+        }
+      } else if s.station is Some(a) && a.playing {
+        if wait_frame(e, 90) == 0 {
+          a.seek(s, a.frame + 1) catch {
+            err => {
+              a.playing = false
+              s.message(err.to_string(), problem=true)
+            }
+          }
+          redraw = true
           continue
         }
       } else if wait_event(e) == 0 {

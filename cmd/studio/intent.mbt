@@ -1,6 +1,8 @@
 ///|
 #derive(FromJson, ToJson)
 priv enum Requirement {
+  PinFit(Passage)
+  Fasten(Fastening)
   EndMargin(String, Double)
   BoreSpacing(String, Double)
   Gap(String, String, Double)
@@ -56,7 +58,17 @@ fn Timeline::measured(input : Timeline, previous : Design?) -> Timeline raise {
               guard t.steps.search_by(f => f.id == key && f.part == part)
                 is Some(j) &&
                 j >= cursor else {
-                fail(p.name + " · measured feature depends on its result")
+                fail(
+                  p.name +
+                  " · measured feature depends on its result or a later producer · " +
+                  id +
+                  " → " +
+                  part +
+                  " / " +
+                  key +
+                  " via " +
+                  b.name,
+                )
               }
             }
             SketchRule(_, _) =>
@@ -102,6 +114,11 @@ fn Timeline::measured(input : Timeline, previous : Design?) -> Timeline raise {
 fn Design::validate_fit(d : Design) -> Unit raise {
   for req in d.timeline.requirements.unwrap_or([]) {
     match req {
+      PinFit(p) => d.passage(p).check()
+      Fasten(j) => {
+        let (ok, report) = d.fastening(j)
+        guard ok else { fail("Fastener review · " + report.stringify()) }
+      }
       EndMargin(id, mm) | BoreSpacing(id, mm) => {
         let edge = req is EndMargin(_, _)
         let rows = d.rims(id)
@@ -259,9 +276,22 @@ fn Design::intent_report(d : Design) -> Json raise {
   let review = effects.filter(e => e.review())
   {
     "schema": "vectie.moonmold.intent.v1",
+    "configuration": t.scope_report(),
+    "fasteners": Json(
+      t.requirements
+      .unwrap_or([])
+      .filter_map(req => if req is Fasten(j) { Some(j) } else { None })
+      .map(j => d.fastening(j).1),
+    ),
     "built": true,
     "limits": Json(limits),
     "requirements": Json(t.requirements.unwrap_or([])),
+    "passages": Json(
+      t.requirements
+      .unwrap_or([])
+      .filter_map(req => if req is PinFit(p) { Some(p) } else { None })
+      .map(p => d.passage(p)),
+    ),
     "independent_sites": Json(unlinked),
     "effects": Json(effects),
     "bore_margins": Json(

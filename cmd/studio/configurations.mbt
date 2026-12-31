@@ -87,6 +87,7 @@ fn Variant::configure(
   }
   {
     ..t,
+    active_size: Some(v.name),
     steps,
     parameters: Some(table),
     instances: t.instances.map(_ => copies),

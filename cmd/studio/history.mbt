@@ -8,6 +8,7 @@ priv struct Timeline {
   parameters : Parameters?
   requirements : Array[Requirement]?
   family : Array[Variant]?
+  active_size : String?
   materials : Map[String, String]?
   modules : Array[Module]?
   instances : Array[Instance]?
@@ -36,6 +37,7 @@ priv struct Step {
 ///|
 #derive(ToJson, FromJson)
 priv enum Op {
+  Perimeter(@brep.Reference, Double, Bool)
   BevelPair(@brep.Reference, @brep.Reference, Double, Double)
   Repeat(Series)
   Thicken(Int32, Double)
@@ -66,6 +68,7 @@ fn Op::creates(op : Op) -> Bool {
 fn Op::keys(op : Op) -> Array[@brep.Reference] {
   match op {
     BevelPair(edge, side, _, _) => [edge, side]
+    Perimeter(k, _, _) => [k]
     Formed(_)
     | Routed(_)
     | Thicken(_, _)
@@ -92,6 +95,25 @@ fn Op::keys(op : Op) -> Array[@brep.Reference] {
 ///|
 fn Step::lower(f : Step, body : Json, t : Timeline, doc : Json) -> Json raise {
   match f.op {
+    Perimeter(k, n, round) => {
+      guard k.occurrence == f.part && k.kind is Face && n > 0 else {
+        fail("Pick a face and positive edge size")
+      }
+      let (b, i) = evaluate(t, doc, None).resolve(k)
+      guard b.faces[i].surface is Plane(_, _) &&
+        b.faces[i].loops.get(0) is Some(wire) &&
+        !wire.is_empty() else {
+        fail("Select a planar outer perimeter")
+      }
+      let edges = wire.map(e => b.bind(f.part, Edge, e.edge))
+      let rest = edges[1:].to_owned()
+      let edit : @brep.Edit = if round {
+        Fillet(n, rest)
+      } else {
+        Chamfer(n, rest)
+      }
+      ["Direct", f.id, Json(edges[0]), Json(edit), body]
+    }
     BevelPair(edge, side, x, y) =>
       evaluate(t, doc, None).bevel_pair(f.id, body, edge, side, x, y)
     Formed(recipe) => {
@@ -205,6 +227,7 @@ fn Timeline::read(source : Json) -> Timeline raise {
     parameters: None,
     requirements: None,
     family: None,
+    active_size: None,
     materials: None,
     modules: None,
     instances: None,
@@ -396,7 +419,8 @@ fn Timeline::source(
       lowered[key] = { ..old, reused: true, }
       return old.output
     }
-    let needs_parts = f.op is (Mold(_, _) | BevelPair(_, _, _, _)) ||
+    let needs_parts = f.op
+      is (Mold(_, _) | BevelPair(_, _, _, _) | Perimeter(_, _, _)) ||
       (
         f.op is Build(r) &&
         (

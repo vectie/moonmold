@@ -18,6 +18,10 @@ PNG projections from a local MoonBit process. Scripts are disabled.
 
 [From an edit to a checked design, v79 to v89](docs/project/V79_TO_V89.md) · [Studio workflows](docs/project/V89.md)
 
+[Product requirements and design search, v90 to v100](docs/project/V90_TO_V100.md) · [Studio v100 examples](docs/project/V100.md)
+
+Try the [two-layer layout](fixtures/studio/stack.layout.json) and [pin fit search](fixtures/studio/stack.search.json) on the mounting rails. The search compares six options, records every rejection and returns a revision you can preview and undo. The selected design includes an editable journal and a checked STEP export.
+
 Open the [rails](fixtures/studio/mounting-rails.mold.json) and drop the [27.99 mm pitch request](fixtures/studio/rails.near.json) into Studio. Review the final bore. Its edge is only 0.03 mm from the end. Cancel, then preview a [4 mm edge requirement](fixtures/studio/rails.margin.json). Explore Pitch in the parameter editor to see where the design stops rebuilding.
 
 Try a 32 mm pitch on the rails. Preview flags the missed cut on each occurrence. Use the [four-bore requirements](fixtures/studio/rails.require.json) to make that result mandatory. The [native editing guide](docs/project/V78.md) covers configuration changes, drawing repair, local assembly edits and replay.

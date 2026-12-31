@@ -14,6 +14,10 @@ MoonMold 是用 MoonBit 开发的 CAD 内核、本地工作台和 MoonFlow 适�
 
 [从参数修改到设计复核，v79 至 v89](docs/project/V79_TO_V89.md) · [Studio 操作指南](docs/project/V89.md)
 
+[从配合要求到方案选型，v90 至 v100](docs/project/V90_TO_V100.md) · [Studio v100 操作指南](docs/project/V100.md)
+
+用[叠装布局](fixtures/studio/stack.layout.json)把两根导轨上下对齐，再用[定位销选型请求](fixtures/studio/stack.search.json)比较六组孔径与孔距。查看每个方案的淘汰原因，打开胜出方案的可编辑项目，或把修改请求拖回原装配预览、应用和撤销。
+
 打开[双导轨](fixtures/studio/mounting-rails.mold.json)，把[孔距 27.99 mm 的请求](fixtures/studio/rails.near.json)拖入 Studio。最后一个孔到端面只剩 0.03 mm。取消预览，再拖入[最小边距 4 mm 的要求](fixtures/studio/rails.margin.json)并应用。在参数编辑器选中 Pitch，点击「探查范围」查看局部可行区间。
 
 试着把双导轨的 Pitch 改成 32 mm。预览会指出两个实例上都缺少最后一个孔。应用[四孔要求](fixtures/studio/rails.require.json)后，这种修改会被拒绝。[原生编辑指南](docs/project/V78.md)包含配置、图纸修复、局部装配编辑和改模回放的用法。

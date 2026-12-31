@@ -9,6 +9,7 @@ priv enum LayoutEdit {
   Window(Vec, Vec)
   InspectPair(String, String)
   Intersections
+  Verify
 }
 
 ///|
@@ -199,9 +200,16 @@ fn layout_session(
   let mut t = j.design
   let mut idx = t.index_layout(None)
   let mut changed = false
+  let memo = Map([])
+  let mut verified = None
   let events : Array[Json] = []
   for op in edits {
     let result : Json = match op {
+      Verify => {
+        let (ok, report) = idx.verify_layout(t, memo)
+        verified = Some(ok)
+        report
+      }
       Window(lo, hi) => { "visible": Json(idx.window(lo, hi).map(e => e.name)) }
       Branch(id) => {
         let names = []
@@ -247,6 +255,7 @@ fn layout_session(
           .filter(pair => ids.contains(pair.0) || ids.contains(pair.1))
         }
         changed = true
+        verified = None
         idx = next
         {
           "compiled": idx.compiled,
@@ -267,8 +276,17 @@ fn layout_session(
   save_record(dir + "/design.mold.json", Json(record))
   save_record(dir + "/layout.index.json", Json(idx.cache()))
   save_record(dir + "/review.json", {
-    "scope": "layout-only",
-    "global_fit_evaluated": false,
+    "scope": if verified is Some(_) {
+      "layout and requirements"
+    } else {
+      "layout-only"
+    },
+    "global_fit_evaluated": verified is Some(_),
+    "passed": if verified is Some(ok) {
+      Json(ok)
+    } else {
+      Json::null()
+    },
     "events": Json(events),
     "occurrences": idx.order.length(),
     "manufacturing_authority": false,

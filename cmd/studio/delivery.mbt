@@ -12,9 +12,13 @@ fn open_design(path : String, w : Int32, h : Int32) -> Studio raise {
 ///|
 fn Studio::deliver(s : Studio, dir : String) -> Unit raise {
   guard !@fs.path_exists(dir) else { fail("Choose a new delivery folder") }
+  s.write_delivery(dir, s.checked_delivery())
+}
+
+///|
+fn Studio::checked_delivery(s : Studio) -> (String, Studio, Json) raise {
   let d = s.design
   d.validate_fit()
-  let intent = d.intent_report()
   if d.timeline.book is Some(book) {
     for i, leaf in book.sheets {
       let layout = leaf.layout(d, i + 1, book.sheets.length(), book.revision)
@@ -34,6 +38,18 @@ fn Studio::deliver(s : Studio, dir : String) -> Unit raise {
       comparison.stringify(),
     )
   }
+  (text, replay, comparison)
+}
+
+///|
+fn Studio::write_delivery(
+  s : Studio,
+  dir : String,
+  checked : (String, Studio, Json),
+) -> Unit raise {
+  let d = s.design
+  let intent = d.intent_report()
+  let (text, replay, comparison) = checked
   @fs.create_dir(dir)
   fn write(name : String, data : String) -> Unit raise {
     @fs.write_file(

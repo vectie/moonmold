@@ -116,7 +116,11 @@ fn Design::downstream(d : Design, old : Design) -> Json raise {
 #derive(ToJson, FromJson)
 priv enum RevisionEdit {
   Assign(Array[(String, Double)])
+  Connect(Array[Parameter], Array[Binding])
+  Disconnect(Destination)
   ConfigureInputs(String, Array[(String, Double)])
+  SaveInputs
+  DetachSize
   Set(String, Double)
   Modify(@brep.Reference, @brep.Edit)
   Model(String, Op)
@@ -132,6 +136,7 @@ priv enum RevisionEdit {
   DropRule(Int32, Int32)
   Activate(String)
   DimensionSheet(String)
+  DrawingSet(String)
   RepairMark(Int32, Int32, Int32, @brep.Reference)
   Rigid(String, Array[String])
   Position(Array[(Int32, Int32)], Array[Double])
@@ -142,6 +147,7 @@ priv enum RevisionEdit {
   ChangeLeg(String, Int32, Double)
   Configure(Array[Variant])
   Require(Array[Requirement])
+  Expect(Requirement)
   Enable(String, String, Bool)
   MoveStep(String, String, Int32)
   RemoveStep(String, String)
@@ -253,21 +259,37 @@ fn RevisionEdit::plan(edit : RevisionEdit, d : Design) -> Timeline raise {
     }
     Thicken(id, i, wall) => t.add(id, Thicken(i, wall))
     StitchSheets(id, rows) => t.add(id, SewSheets(rows))
+    Connect(rows, links) => t.connect(rows, links)
+    Disconnect(k) => { ..t, parameters: Some(t.table().bind(k, None)), }
+    DetachSize => { ..t, active_size: None, }
+    SaveInputs => t.save_inputs()
     ConfigureInputs(name, values) => {
       guard t.family is Some(sizes) &&
         sizes.search_by(v => v.name == name) is Some(i) else {
         fail("Unknown configuration " + name)
       }
       let row = sizes[i]
-      let inputs = Timeline::{ ..t, parameters: Some(row.apply(t.table())), }
+      let inputs = Timeline::{
+          ..t,
+          active_size: None,
+          parameters: Some(row.apply(t.table())),
+        }
         .assigned(values)
         .table()
       row.configure(t, inputs~)
     }
     Require(r) => { ..t, requirements: Some(r), }
-    Configure(sizes) => { ..t, family: Some(sizes), }
+    Expect(r) =>
+      { ..t, requirements: Some(t.requirements.unwrap_or([]) + [r]), }
+    Configure(sizes) => { ..t, family: Some(sizes), active_size: None, }
     Activate(name) => t.select_size(name)
     DimensionSheet(id) => d.dimension_sheet(id)
+    DrawingSet(id) => {
+      let t = d.dimension_sheet(id)
+      let page = t.book.unwrap().sheets.last().unwrap()
+      page.marks.push({ view: 0, x: 301, y: 216, item: BoreViews, })
+      t
+    }
     RepairMark(page, index, slot, key) =>
       d.repair_mark(page - 1, index - 1, slot - 1, key)
     Rigid(base, ids) => d.rigid(base, ids)

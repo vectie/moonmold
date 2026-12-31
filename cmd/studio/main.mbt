@@ -12,6 +12,22 @@ fn main {
   let w = 1200 - LEFT - RIGHT
   let h = 760 - TOP - FOOT
   let s = match args {
+    [_, "search", path, request, dir] => {
+      let input = read_record(request)
+      guard input is Object(fields) &&
+        fields
+        .keys()
+        .all(k => {
+          ["schema", "inputs", "requirements", "objective", "motion"].contains(
+            k,
+          )
+        }) else {
+        fail("Choose a design brief")
+      }
+      let brief : Brief = @json.from_json(input)
+      brief.search(open_design(path, w, h), dir)
+      return
+    }
     [_, "layout", path, request, dir] => {
       let input = read_record(request)
       guard input
@@ -56,6 +72,41 @@ fn main {
       let (status, detail) = c.trial(family.to_int(), check is True)
       save_record(out, { "outcome": status, "detail": detail })
       guard status == "agree" else { fail(detail) }
+      return
+    }
+    [_, "dependencies", path, out] => {
+      save_record(
+        out,
+        open_design(path, w, h).design.timeline.dependency_report(),
+      )
+      return
+    }
+    [_, "stacks", path, tolerance, out] => {
+      save_record(
+        out,
+        open_design(path, w, h).design.hole_stacks(
+          @string.parse_double(tolerance),
+        ),
+      )
+      return
+    }
+    [_, "fastener", path, request, out] => {
+      let (ok, report) = open_design(path, w, h).design.fastening(
+        @json.from_json(read_record(request)),
+      )
+      save_record(out, report)
+      guard ok else { fail("Review engagement and tool access") }
+      return
+    }
+    [_, "quality", path, out] => {
+      save_record(out, open_design(path, w, h).design.timeline.quality())
+      return
+    }
+    [_, "fit", path, request, out] => {
+      let p : Passage = @json.from_json(read_record(request))
+      let report = open_design(path, w, h).design.passage(p)
+      save_record(out, Json(report))
+      report.check()
       return
     }
     [_, "motion", path, request, out] => {
@@ -110,6 +161,13 @@ fn main {
           ),
         ),
       )
+      return
+    }
+    [_, "reference", path, request, out] => {
+      let baseline : Benchmark = @json.from_json(read_record(request))
+      let (ok, report) = baseline.verify(open_design(path, w, h).design)
+      save_record(out, report)
+      guard ok else { fail("Reference discrepancy") }
       return
     }
     [_, "sequence", path, events, out] => {
@@ -250,17 +308,7 @@ fn main {
     }
     [_, "impact", path, name, value, output] => {
       let d = open_design(path, w, h).design
-      let t = d.timeline
-      let table = t.table()
-      guard table.rows.search_by(r => r.name == name) is Some(i) &&
-        table.rows[i].source is Fixed(_) else {
-        fail("Select an independent parameter")
-      }
-      let changed = table.assign({
-        ..table.rows[i],
-        source: Fixed(@string.parse_double(value)),
-      })
-      let next = rebuild({ ..t, parameters: Some(changed), }, Some(d))
+      let next = d.revise([Set(name, @string.parse_double(value))])
       @fs.write_file(
         output,
         @utf8.encode(next.changes(d).stringify(indent=2) + "\n")[:],
@@ -313,7 +361,7 @@ fn main {
     [_, "new"] => Studio::new(blank(), w, h)
     _ =>
       fail(
-        "moonmold-studio [new | diagnose PROJECT REPORT | recover PROJECT PART KEY NEW_PROJECT | domain PROJECT INPUT LO HI DIVISIONS REPORT | walls PROJECT X Y Z REPORT | envelope PROJECT X0 Y0 Z0 X1 Y1 Z1 RADIUS REPORT | motion PROJECT REQUEST REPORT | layout PROJECT REQUEST DIR | page INDEX X0 Y0 Z0 X1 Y1 Z1 PAGE OUT | campaign FIRST COUNT DIR | replay-trial CASE OUT | preview PROJECT REQUEST REPORT | revise PROJECT REQUEST NEW_PROJECT | sequence PROJECT CASE REPORT | reach PROJECT REQUEST REPORT | drawings PROJECT REPORT | divide PROJECT FIRST SECOND REPORT | merge-window PROJECT ORIGINAL EDITED DIR INSTANCE... | open PROJECT_OR_STEP | snapshot [PROJECT_OR_STEP] PNG | replay-case CASE REPORT | lab SEED COUNT DIR | window PROJECT X0 Y0 Z0 X1 Y1 Z1 DIR | flat PROJECT_OR_STEP PART K DIR | lineage PROJECT REPORT | repair PROJECT FEATURE SLOT ENTITY OUTPUT | audit PROJECT REPORT | impact PROJECT NAME VALUE REPORT | link PROJECT EXTERNAL PART INDEX NEW_PROJECT | family PROJECT DIR | deliver PROJECT_OR_STEP DIR | compare PROJECT_OR_STEP RETURNED_STEP REPORT | restore-names SOURCE RETURNED_STEP NEW_STEP | smoke | version]",
+        "moonmold-studio [new | search PROJECT REQUEST DIR | reference PROJECT_OR_STEP REQUEST REPORT | dependencies PROJECT REPORT | quality PROJECT REPORT | fit PROJECT REQUEST REPORT | stacks PROJECT TOLERANCE REPORT | fastener PROJECT REQUEST REPORT | diagnose PROJECT REPORT | recover PROJECT PART KEY NEW_PROJECT | domain PROJECT INPUT LO HI DIVISIONS REPORT | walls PROJECT X Y Z REPORT | envelope PROJECT X0 Y0 Z0 X1 Y1 Z1 RADIUS REPORT | motion PROJECT REQUEST REPORT | layout PROJECT REQUEST DIR | page INDEX X0 Y0 Z0 X1 Y1 Z1 PAGE OUT | campaign FIRST COUNT DIR | replay-trial CASE OUT | preview PROJECT REQUEST REPORT | revise PROJECT REQUEST NEW_PROJECT | sequence PROJECT CASE REPORT | reach PROJECT REQUEST REPORT | drawings PROJECT REPORT | divide PROJECT FIRST SECOND REPORT | merge-window PROJECT ORIGINAL EDITED DIR INSTANCE... | open PROJECT_OR_STEP | snapshot [PROJECT_OR_STEP] PNG | replay-case CASE REPORT | lab SEED COUNT DIR | window PROJECT X0 Y0 Z0 X1 Y1 Z1 DIR | flat PROJECT_OR_STEP PART K DIR | lineage PROJECT REPORT | repair PROJECT FEATURE SLOT ENTITY OUTPUT | audit PROJECT REPORT | impact PROJECT NAME VALUE REPORT | link PROJECT EXTERNAL PART INDEX NEW_PROJECT | family PROJECT DIR | deliver PROJECT_OR_STEP DIR | compare PROJECT_OR_STEP RETURNED_STEP REPORT | restore-names SOURCE RETURNED_STEP NEW_STEP | smoke | version]",
       )
   }
   if args is ([_, "snapshot", path] | [_, "snapshot", _, path]) {

@@ -7,6 +7,7 @@ priv enum Trial {
   Redo
   Reopen
   Volume(String, Double)
+  Reference(Benchmark)
   Effect(String, String, String)
   Exchange
 }
@@ -57,6 +58,12 @@ fn sequence(project : Json, trials : Array[Trial]) -> (String, Json) {
             fail(Json(results).stringify())
           }
           evidence = Json(results)
+        }
+        Reference(reference) => {
+          phase = "independent measurements"
+          let (ok, report) = reference.verify(s.design)
+          guard ok else { fail(report.stringify()) }
+          evidence = report
         }
         Volume(id, expected) => {
           phase = "measurement"

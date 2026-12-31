@@ -1,6 +1,8 @@
 ///|
 #derive(FromJson, ToJson)
 priv enum SheetEdit {
+  Network(Array[(Int32, Double)], Array[(Int32, Double)])
+  Fair(Int32, Int32, Double, Double, Bool)
   Open(Patch)
   Crop(Int32, Double, Double, Double, Double)
   Divide(Int32, Double)
@@ -33,6 +35,17 @@ fn Timeline::patches(t : Timeline) -> Array[@brep.Sheet] raise {
   }
   for edit in t.sheets.unwrap_or([]) {
     match edit {
+      Network(rows, cols) => {
+        let net = @nurbs.network(
+          rows.map(p => p.1),
+          rows.map(p => t.path_curve(p.0)),
+          cols.map(p => p.1),
+          cols.map(p => t.path_curve(p.0)),
+        )
+        nets.push(Net(net))
+      }
+      Fair(i, iterations, strength, limit, tangents) =>
+        nets[i] = Net(fair_net(sheet(i), iterations, strength, limit, tangents))
       Load(s) => nets.push(s)
       Boundary(i, loops) => nets[i] = Bound(patch(i), loops)
       SketchTrim(i, index, key) => {
@@ -83,7 +96,14 @@ fn Timeline::patches(t : Timeline) -> Array[@brep.Sheet] raise {
       }
       Crop(i, a, b, c, d) => nets[i] = Net(sheet(i).trim(a, b, c, d))
       Divide(i, u) => {
-        let (a, b) = sheet(i).split(u)
+        let base = sheet(i)
+        // Reparameterising a crop can shift an existing interior knot by
+        // one ulp. Splitting beside it creates a nearly zero width span.
+        let knots = base.u.breaks()
+        let exact = knots.search_by(x => {
+          x > 0 && x < 1 && (x - u).abs() < 1.0e-14
+        })
+        let (a, b) = base.split(exact.map(k => knots[k]).unwrap_or(u))
         nets[i] = Net(a)
         nets.push(Net(b))
       }

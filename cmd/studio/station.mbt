@@ -38,6 +38,9 @@ priv struct Station {
   mut input : Int32
   mut typing : Bool
   mut samples : Array[SamplePose]
+  mut playing : Bool
+  mut frame : Int32
+  mut pose : Design?
   mut editing : Int32?
   mut support : @brep.Reference?
   mut flat : Bool
@@ -83,6 +86,9 @@ fn Station::new(s : Studio, op : Command) -> Station {
     input: 0,
     typing: false,
     samples: [],
+    playing: false,
+    frame: -1,
+    pose: None,
     editing: None,
     support: None,
     flat: false,

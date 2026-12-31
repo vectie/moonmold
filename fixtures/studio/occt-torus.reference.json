@@ -1,0 +1,6 @@
+{
+  "origin": "OpenCascade occt-double.step, torus R13 r4. V = 416 pi squared, A = 208 pi squared.",
+  "bodies": [
+    {"volume_mm3":4105.7554308532,"area_mm2":2052.8777154266,"centroid_mm":{"x":23,"y":-12,"z":8},"topology":[4,8,4,0]}
+  ]
+}

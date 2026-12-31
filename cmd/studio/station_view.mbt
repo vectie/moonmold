@@ -873,6 +873,19 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
     }
     if !a.samples.is_empty() {
       a.trace_view(s, p, x, h)
+      control(
+        p,
+        buttons,
+        x + 110,
+        h - 199,
+        98,
+        if a.playing {
+          l("Pause", "暂停")
+        } else {
+          l("Play", "播放")
+        },
+        CommandAction(80),
+      )
     }
   }
   if a.op == Solid {
@@ -996,6 +1009,11 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
   )
   let prompt = if !s.notice.is_empty() {
     s.notice
+  } else if a.op == Travel && !a.samples.is_empty() {
+    l(
+      "Space to play or pause · Left / Right to step · Stops on sampled pair contact",
+      "空格播放或暂停 · 左右键逐帧 · 选定零件采样接触时暂停",
+    )
   } else if a.flat {
     l(
       "Development for review. Fold to preview the solid.", "展开仅供审查。折弯后预览成形实体。",

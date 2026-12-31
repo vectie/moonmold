@@ -16,7 +16,16 @@ fn Timeline::assigned(
     seen[name] = true
     rows[i] = { ..rows[i], source: Fixed(n), }
   }
-  { ..t, parameters: Some({ ..table, rows, }), }
+  let inputs = { ..table, rows, }
+  if t.active_size is Some(name) {
+    let sizes = t.family.unwrap_or([])
+    guard sizes.search_by(v => v.name == name) is Some(i) else {
+      fail("Missing configuration " + name)
+    }
+    sizes[i].configure(t, inputs~)
+  } else {
+    { ..t, parameters: Some(inputs), }
+  }
 }
 
 ///|
@@ -150,6 +159,7 @@ fn Design::domain(
   }
   {
     "schema": "vectie.moonmold.domain.v1",
+    "configuration": d.timeline.scope_report(),
     "parameter": name,
     "current": current,
     "intervals": Json(ranges),

@@ -197,6 +197,7 @@ fn Parameters::bind(
 fn Op::category(op : Op) -> String {
   match op {
     BevelPair(_, _, _, _) => "BevelPair"
+    Perimeter(_, _, _) => "Perimeter"
     Repeat(r) => "Repeat" + r.kind.to_string()
     Thicken(_, _) => "Thicken"
     SewSheets(_) => "StitchSheets"

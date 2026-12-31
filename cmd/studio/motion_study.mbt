@@ -197,6 +197,11 @@ fn MotionPlan::run(plan : MotionPlan, d : Design) -> Json raise {
         "pair": Json(pair),
         "clearance": Json(contact),
         "translation_upper_mm": Json(depth),
+        "convex_penetration_mm": if depth is Some(_) {
+          Json(penetration(lhs, rhs))
+        } else {
+          Json::null()
+        },
       }
     })
     if hit && first is None {

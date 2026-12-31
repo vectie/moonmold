@@ -1,0 +1,10 @@
+{
+  "schema":"vectie.moonmold.search.v1",
+  "inputs":[["Diameter",[7.6,8,10]],["Pitch",[24,27]]],
+  "requirements":[
+    ["EndMargin","rail",4],
+    ["CompleteBores","rail",["bore","row"],4],
+    ["PinFit",{"holes":[["rail","bore"],["module-2.rear","bore"]],"diameter":7.6,"radial":0.1,"allowance":0.05}]
+  ],
+  "objective":"MinimumVolume"
+}

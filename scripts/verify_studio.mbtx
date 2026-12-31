@@ -57,9 +57,37 @@ async fn main {
     fail("Configuration preview")
   }
   run(["revise", rails, settings, dir + "/configured.mold.json"])
-  run(["family", dir + "/configured.mold.json", dir + "/variants"])
+  let active = dir + "/configured.mold.json"
+  run(["dependencies", active, dir + "/links.json"])
+  guard read("links.json")
+    is { "configuration": { "active": "Pilot", "overrides": [], .. }, .. } else {
+    fail("Lost active row")
+  }
+  run(["domain", active, "Pitch", "16", "28", "3", dir + "/pilot.json"])
+  guard read("pilot.json") is { "observations": Array(probes), .. } &&
+    probes.any(r => {
+      r is { "value": 28, "rejected": [String(reason)], .. } &&
+      reason.contains("Tangent")
+    }) else {
+    fail("Missed tangent in Pilot")
+  }
+  run([
+    "revise",
+    active,
+    "fixtures/studio/rails.drawing.json",
+    dir + "/drawn.mold.json",
+  ])
+  run(["family", dir + "/drawn.mold.json", dir + "/variants"])
   for (i, title) in [(1, "4 BORES"), (2, "1 BORE")] {
     let sheets = dir + "/variants/size-" + i.to_string() + "/sheets/"
+    for file in ["set.pdf", "sheet-2.dxf", "sheet-2.svg"] {
+      let text = @fs.read_text(sheets + file)
+      guard text.contains("A-A") &&
+        text.contains("BORE 1") &&
+        text.contains(title) else {
+        fail("Missing cut or detail " + file)
+      }
+    }
     for file in ["set.pdf", "sheet-1.dxf", "sheet-1.svg"] {
       guard @fs.read_text(sheets + file).contains(title) else {
         fail("Missing " + title + " in " + file)
@@ -94,6 +122,69 @@ async fn main {
     dir + "/strict.mold.json",
   ])
   let strict = dir + "/strict.mold.json"
+  for
+    (file, baseline) in [
+      ("occt-periodic-pair", "occt-pair"),
+      ("occt-double", "occt-torus"),
+    ] {
+    run([
+      "reference",
+      "fixtures/kernel/" + file + ".step",
+      "fixtures/studio/" + baseline + ".reference.json",
+      dir + "/" + baseline + ".json",
+    ])
+    guard read(baseline + ".json") is { "agree": true, .. } else {
+      fail("Reference mismatch")
+    }
+  }
+  run(["layout", rails, "fixtures/studio/stack.layout.json", dir + "/stack"])
+  let stack = dir + "/stack/design.mold.json"
+  guard read("stack/review.json") is { "passed": true, .. } else {
+    fail("Stack validation")
+  }
+  run(["stacks", stack, "0.01", dir + "/groups.json"])
+  guard read("groups.json") is { "stacks": [_, _, _, _], .. } else {
+    fail("Missing bore groups")
+  }
+  let fastener = "fixtures/studio/stack.fastener.json"
+  guard @json.parse(@fs.read_text(fastener)) is { "path": pin, .. } else {
+    fail("Missing pin")
+  }
+  @fs.write_text(dir + "/pin.json", pin.stringify())
+  run(["fit", stack, dir + "/pin.json", dir + "/clearance.json"])
+  run(["fastener", stack, fastener, dir + "/fastener.json"])
+  guard read("fastener.json") is { "pass": true, "worst_turns": 5.75, .. } else {
+    fail("Thread overlap")
+  }
+  let brief = "fixtures/studio/stack.search.json"
+  run(["search", stack, brief, dir + "/search"])
+  guard read("search/search.json")
+    is {
+      "ranked": [_, _],
+      "rejected": [_, _, _, _],
+      "selected": { "index": 4, .. },
+      "manufacturing_authority": false,
+      ..
+    } else {
+    fail("Expected diameter 10 and pitch 24")
+  }
+  run([
+    "revise",
+    stack,
+    dir + "/search/revision.json",
+    dir + "/chosen.mold.json",
+  ])
+  run([
+    "compare",
+    dir + "/chosen.mold.json",
+    dir + "/search/winner/model.step",
+    dir + "/winner.json",
+  ])
+  run(["search", rails, brief, dir + "/infeasible"])
+  guard read("infeasible/search.json") is { "selected": Null, "ranked": [], .. } &&
+    !@fs.exists(dir + "/infeasible/winner") else {
+    fail("Unexpected winner")
+  }
   let near = dir + "/near.mold.json"
   run(["revise", strict, "fixtures/studio/rails.near.json", near])
   run(["walls", near, "0", "0", "1", dir + "/walls.json"])
@@ -279,6 +370,10 @@ async fn main {
   @fs.write_text(dir + "/load.json", opened.stringify())
   let sheets = dir + "/sheets.mold.json"
   run(["revise", dir + "/empty.json", dir + "/load.json", sheets])
+  run(["quality", sheets, dir + "/quality.json"])
+  guard read("quality.json") is { "surfaces": [_, _], .. } else {
+    fail("Missing support sample reports")
+  }
   run(["divide", sheets, "0", "1", dir + "/pieces.json"])
   guard read("pieces.json")
     is { "first": [{ "key": a, .. }, ..], "second": [{ "key": b, .. }, ..], .. } else {
@@ -388,22 +483,35 @@ async fn main {
     }
   })
   t["instances"] = Json(instances)
+  t["requirements"] = [["Gap", "copy-9999", "copy-9998", 4]]
   let large = dir + "/large.mold.json"
   @fs.write_text(large, seed.stringify())
   let moves : Json = {
     "schema": "vectie.moonmold.layout.v1",
     "operations": [
+      "Verify",
+      ["Shift", "copy-9999", { "x": -18, "y": 0, "z": 0 }],
+      "Verify",
+      ["Shift", "copy-9999", { "x": 18, "y": 0, "z": 0 }],
       ["Shift", "copy-9999", { "x": 1, "y": 0, "z": 0 }],
       ["InspectPair", "copy-9999", "copy-9998"],
+      "Verify",
     ],
   }
   @fs.write_text(dir + "/moves.json", moves.stringify())
   run(["layout", large, dir + "/moves.json", dir + "/layout"])
   guard read("layout/review.json")
     is {
+      "global_fit_evaluated": true,
+      "passed": true,
       "events": [
+        { "passed": true, "requirements": 1, .. },
+        _,
+        { "passed": false, "issues": [_, _], .. },
+        _,
         { "changed": ["copy-9999"], "retained": 9999, "compiled": 0, .. },
         { "result": _, .. },
+        { "passed": true, .. },
       ],
       ..
     } else {

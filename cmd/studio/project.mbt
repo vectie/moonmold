@@ -91,6 +91,7 @@ fn Studio::modify(s : Studio, m : Change) -> Unit raise {
 fn Op::numbers(op : Op) -> Array[Double] {
   match op {
     BevelPair(_, _, x, y) => [x, y]
+    Perimeter(_, n, _) => [n]
     Repeat(r) =>
       match r.kind {
         0 | 4 => [r.pitch, r.spacing]
@@ -131,6 +132,7 @@ fn Op::replace(op : Op, field : Int32, n : Double) -> Op raise {
     fail("Invalid dimension")
   }
   match op {
+    Perimeter(k, _, round) => Perimeter(k, n, round)
     BevelPair(e, f, x, y) =>
       if field == 0 {
         BevelPair(e, f, n, y)

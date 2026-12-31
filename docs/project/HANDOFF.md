@@ -2,6 +2,16 @@
 
 ## Native runtime
 
+- [v100](V100.md) addresses the two v89 cases below. Old journals can have identical geometry under several rules. Activate a row explicitly before treating its rules as live. When updating or duplicating a structural row, copy its declared inputs only. Capturing all fixed parameters added Diameter and Minimum to a Pilot row that shared only Pitch, breaking the next family preview. The desktop action and SaveInputs now share the row update.
+
+- Cropping a network can remap an interior knot one floating-point step away from the requested split. Dividing at 0.5 after a 0.1–0.9 crop produced a sliver and a singular evaluation. Reuse an interior knot within 1e-14 in normalized parameter space. Keep checking both regenerated supports and their common boundary.
+
+- A layout verification describes a particular set of solved poses. A later edit invalidates its result, even when it reused every compiled definition. Read the final passed field as true, false or null. The older domain observations encode an optional rejection as a one-element array or null. Check the actual serialized reports with the installed CLI.
+
+- v89 at `30ba5e4`, configuration scope. Apply [the two sizes](../../fixtures/studio/rails.configuration.json) to the mounting rails. From Pilot, `Set("Pitch",24)` keeps the suppressed row (one brass bore per rail). `ConfigureInputs("Pilot",[("Pitch",24)])` reapplies EnableAt (four). Both deliveries match two STEP bodies. Family output still selects the saved 16 mm Pilot. The domain probe uses Set, so even its explicit sample at 28 mm passes while the configured override rejects a tangent bore. Distinguish current state, temporary overrides and saved rows when interpreting a range.
+
+- v89, assembly function. Start from [the 4 mm edge checks](../../fixtures/studio/rails.margin.json). Use separate layout sessions to Shift module-2.rear by (0,−40,18) and (0.5,−40,18) mm. Both full deliveries have no intent review items. Run envelope from (16,12,−1) to (16,12,25) with radius 3.8. The first has 0.2 mm radial clearance. The second interferes with the rear body. CompleteBores, EndMargin and Gap impose no shared pin axis. Keep the explicit envelope observation distinct from a persisted functional requirement.
+
 - Automatically generated drawing labels must use the characters supported by the existing PDF writer. Parentheses around the hole table unit caused the whole issue to fall back to SVG only. Check the actual PDF, DXF and SVG for both [rail configurations](../../fixtures/studio/rails.configuration.json). Preserve user labels and the explicit format list.
 
 - [v89](V89.md) solves a run of distinct Set edits together. A repeated input or any structural operation starts a new step. The same grouping must run before both desktop preview and CLI planning. Keep the [near-edge example](../../fixtures/studio/rails.near.json) as a regression for the three v78 observations below. Its measured web is 19.99 mm. The 13.99 mm value is the surplus above the 6 mm requirement.

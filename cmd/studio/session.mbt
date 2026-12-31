@@ -154,6 +154,9 @@ fn Studio::l(s : Studio, en : String, zh : String) -> String {
 
 ///|
 fn Studio::show(s : Studio) -> Design {
+  if s.station is Some({ pose: Some(p), .. }) {
+    return p
+  }
   s.draft.unwrap_or(s.design)
 }
 
@@ -353,6 +356,7 @@ fn Studio::begin(
     }
     let op = match f.op {
       BevelPair(_, side, x, y) => BevelPair(key, side, x, y)
+      Perimeter(_, n, round) => Perimeter(key, n, round)
       Direct(_, e) => Direct(key, e)
       Finish(_, e) => Finish(key, e)
       Formed(_)

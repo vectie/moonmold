@@ -19,5 +19,9 @@
   ["Reject",["Set","Pitch",32],"missing"],
   ["Edit",["Set","Diameter",10]],
   ["Volume","rail",13091.044407846124],
+  ["Reference",{"origin":"Analytic 104 x 24 x 6 box less four radius 5 cylinders, area 6528 + 40 pi","bodies":[
+    {"name":"rail","volume_mm3":13091.044407846124,"area_mm2":6653.663706143592,"centroid_mm":{"x":52,"y":12,"z":3},"topology":[24,36,14,-6]},
+    {"name":"module-2.rear","volume_mm3":13091.044407846124,"area_mm2":6653.663706143592,"centroid_mm":{"x":52,"y":52,"z":3},"topology":[24,36,14,-6]}
+  ]}],
   "Exchange"
 ]
