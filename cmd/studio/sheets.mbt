@@ -6,28 +6,86 @@ priv enum SheetEdit {
   Divide(Int32, Double)
   MovePoles(Int32, Int32, Int32, Vec)
   MatchEdge(Int32, Int32, Int32, Int32, Int32)
+  Load(@brep.Sheet)
+  Boundary(Int32, Array[@brep.SheetLoop])
+  SketchTrim(Int32, Int32, String)
+  Retain(Int32, Int32, Array[@brep.SheetPieceKey])
+  Mutual(Int32, Int32, Array[@brep.SheetPieceKey], Array[@brep.SheetPieceKey])
+  RestoreLoop(Int32, String)
+  Untrim(Int32)
 }
 
 ///|
 fn Timeline::nets(t : Timeline) -> Array[@nurbs.Surface] raise {
-  let nets = []
-  fn sheet(i : Int32) -> @nurbs.Surface raise {
+  t.patches().map(s => s.build())
+}
+
+///|
+fn Timeline::patches(t : Timeline) -> Array[@brep.Sheet] raise {
+  let nets : Array[@brep.Sheet] = []
+  fn patch(i : Int32) -> @brep.Sheet raise {
     guard nets.get(i) is Some(s) else { fail("Choose a sheet number") }
+    s
+  }
+  fn sheet(i : Int32) -> @nurbs.Surface raise {
+    guard patch(i) is Net(s) else { fail("Edit the support before trimming") }
     s
   }
   for edit in t.sheets.unwrap_or([]) {
     match edit {
+      Load(s) => nets.push(s)
+      Boundary(i, loops) => nets[i] = Bound(patch(i), loops)
+      SketchTrim(i, index, key) => {
+        guard t.sketches().get(index) is Some(profile) else {
+          fail("Choose a cutting sketch")
+        }
+        let seed = evaluate(t, t.base, None)
+        let cells = profile.solve(seed).cells()
+        guard cells.search_by(c => c.key == key) is Some(j) else {
+          fail("Choose the cutting region again")
+        }
+        let frame = profile.plane.frame(seed)
+        let support = patch(i).build()
+        let loops = cells[j].loops.mapi((n, wire) => {
+          let edges = wire.map(pair => pullback(pair.1, frame, support))
+          @brep.SheetLoop::{
+            name: "sketch-" + index.to_string() + "-" + n.to_string(),
+            outer: n == 0,
+            edges,
+          }
+        })
+        nets[i] = Bound(patch(i), loops)
+      }
+      Mutual(i, j, left, right) => {
+        guard i != j && !left.is_empty() && !right.is_empty() else {
+          fail("Select regions on both sheets")
+        }
+        let a = patch(i)
+        let b = patch(j)
+        nets[i] = Keep(a, b, false, left)
+        nets[j] = Keep(a, b, true, right)
+      }
+      Retain(i, j, keys) => {
+        guard i != j && !keys.is_empty() else {
+          fail("Choose a cutting sheet and regions")
+        }
+        let keep = @brep.Sheet::Keep(patch(i), patch(j), false, keys)
+        ignore(keep.open_faces())
+        nets[i] = keep
+      }
+      Untrim(i) => nets[i] = Net(patch(i).build())
+      RestoreLoop(i, name) => nets[i] = Restore(patch(i), name)
       Open(p) => {
         guard p.surfaces(t).0 is SheetSkin(Net(s), _, _) else {
           fail("Use an open surface recipe")
         }
-        nets.push(s)
+        nets.push(Net(s))
       }
-      Crop(i, a, b, c, d) => nets[i] = sheet(i).trim(a, b, c, d)
+      Crop(i, a, b, c, d) => nets[i] = Net(sheet(i).trim(a, b, c, d))
       Divide(i, u) => {
         let (a, b) = sheet(i).split(u)
-        nets[i] = a
-        nets.push(b)
+        nets[i] = Net(a)
+        nets.push(Net(b))
       }
       MovePoles(i, start, count, delta) => {
         let s = sheet(i)
@@ -40,14 +98,14 @@ fn Timeline::nets(t : Timeline) -> Array[@nurbs.Surface] raise {
           let p = net[j / n][j % n]
           net[j / n][j % n] = { ..p, point: p.point.add(delta), }
         }
-        nets[i] = @nurbs.surface(s.u, s.v, net)
+        nets[i] = Net(@nurbs.surface(s.u, s.v, net))
       }
       MatchEdge(i, j, a, b, k) => {
         let edges = [@nurbs.Side::U0, U1, V0, V1]
         guard i != j && edges.get(a) is Some(x) && edges.get(b) is Some(y) else {
           fail("Choose distinct sheets and edges 1 to 4")
         }
-        nets[i] = sheet(i).match_boundary(x, sheet(j), y, false, k, 1)
+        nets[i] = Net(sheet(i).match_boundary(x, sheet(j), y, false, k, 1))
       }
     }
   }
@@ -60,16 +118,30 @@ fn Timeline::skin(
   index : Int32,
   wall : Double,
 ) -> @brep.Construction raise {
-  guard t.nets().get(index) is Some(s) && wall != 0 else {
+  guard t.patches().get(index) is Some(s) && wall != 0 else {
     fail("Choose an open sheet and nonzero thickness")
   }
-  SheetSkin(Net(s), wall, 0.01)
+  SheetSkin(s, wall, 0.01)
 }
 
 ///|
 fn Timeline::wire_grid(t : Timeline) -> Array[(Vec, Vec)] raise {
   let lines = []
-  for sheet in t.nets() {
+  for recipe in t.patches() {
+    guard recipe is Net(sheet) else {
+      for face in recipe.open_faces() {
+        for wire in face.wires {
+          for edge in wire {
+            for j in 0..<32 {
+              lines.push(
+                (edge.at(j.to_double() / 32), edge.at((j + 1).to_double() / 32)),
+              )
+            }
+          }
+        }
+      }
+      continue
+    }
     for i in 0..<=10 {
       let a = i.to_double() / 10
       let mut u = sheet.at(a, 0).point
@@ -140,4 +212,26 @@ fn Station::sheet_build(a : Station, s : Studio) -> Design raise {
     _ => fail("Unknown sheet operation")
   }
   rebuild({ ..t, sheets: Some(edits), }, Some(s.design))
+}
+
+///|
+fn pullback(
+  c : @brep.Curve,
+  f : @solid.Frame,
+  s : @nurbs.Surface,
+) -> @nurbs.Curve raise {
+  let edge : @brep.Curve = match c {
+    Line(a, b) => Line(f.point(a), f.point(b))
+    Arc(o, x, y, a) => Arc(f.point(o), f.direction(x), f.direction(y), a)
+    Bezier(a, b, c, d) => Bezier(f.point(a), f.point(b), f.point(c), f.point(d))
+    Rational(q, a, b) => Rational(q.placed(f), a, b)
+    Trace(_) => fail("Choose an exact sketch edge")
+  }
+  if edge.exchange_pcurve(s) is Some(path) {
+    return path
+  }
+  guard edge.fitted_pcurve(s) is Some(path) else {
+    fail("Place the trim wire on the sheet")
+  }
+  path
 }

@@ -17,7 +17,7 @@ fn Study::search(r : Study, d : Design) -> @motion.Sweep raise {
   }
   let a = raw.body(r.first)
   let b = raw.body(r.second)
-  let links = d.timeline.joints().map(m => m.link(raw))
+  let links = raw.links()
   let speed = @motion.rate_bound(links, r.first, a, r.joint, r.channel) +
     @motion.rate_bound(links, r.second, b, r.joint, r.channel)
   let joint = links[r.joint]

@@ -3,6 +3,13 @@
 fn Timeline::supports(t : Timeline, i : Int32) -> Array[@brep.Reference] {
   let f = t.steps[i]
   let keys = f.op.keys().copy()
+  if f.op is Repeat(r) && r.kind != 3 && t.sketches().get(r.frame) is Some(p) {
+    match p.plane {
+      Attached(k) => keys.push(k)
+      Work(w) => keys.append(w.keys)
+      _ => ()
+    }
+  }
   if f.op is Build(r) && t.sketches().get(r.sketch) is Some(p) {
     match p.plane {
       Attached(k) => keys.push(k)
@@ -70,6 +77,18 @@ fn Timeline::trace_references(t : Timeline) -> Json {
   let items : Array[Json] = []
   for i, f in t.steps {
     let keys = t.supports(i)
+    if f.op is Repeat(r) {
+      items.push({
+        "feature": i + 1,
+        "id": f.id,
+        "part": f.part,
+        "source": r.source,
+        "producers": Json(r.features),
+        "members": Json(Array::makei(r.count(), k => r.copy_key(f.id, k))),
+        "references": Json(keys),
+      })
+      continue
+    }
     if keys.is_empty() {
       continue
     }
@@ -127,6 +146,9 @@ fn Timeline::repair_pick(
     }
   }
   let f = t.steps[i]
+  if f.op is Repeat(r) && r.kind != 3 && t.sketches().get(r.frame) is Some(p) {
+    return t.sketch(r.frame, @json.from_json(substitute(Json(p))))
+  }
   if f.op is Build(r) && slot >= f.op.keys().length() {
     let p = t.sketches()[r.sketch]
     return t.sketch(r.sketch, @json.from_json(substitute(Json(p))))

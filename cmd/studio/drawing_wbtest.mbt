@@ -134,3 +134,44 @@ test "issue the mounted bracket and detail after the revised inspection" {
     )
   }
 }
+
+///|
+test "linked overall dimensions, quantity and explicit drawing repair" {
+  let d = rails_at(24)
+  let t = d.dimension_sheet("rail")
+  let a = rebuild(t, Some(d))
+  let report = a.drawing_review()
+  assert_true(
+    report
+    is {
+      "sheets": [
+        {
+          "dimensions": [{ "mm": 104, .. }, { "mm": 24, .. }, { "mm": 6, .. }],
+          "conflicts": [],
+          ..
+        },
+      ],
+      "bom": [{ "quantity": 2, .. }],
+      ..
+    },
+  )
+  let page = t.book.unwrap().sheets[0]
+  let svg = page.layout(a, 1, 1, 1).paper.svg()
+  assert_true(svg.contains("rail"))
+  let top = page.marks[2].item.references()[1]
+  let bad = a.repair_mark(
+    0,
+    2,
+    1,
+    a.reference({ part: 0, kind: Face, index: a.effects()[3].faces[0] - 1, }),
+  )
+  let moved = rebuild(
+    { ..bad, parameters: rails_at(32).timeline.parameters, },
+    None,
+  )
+  assert_true(moved.drawing_review() is { "sheets": [{ "error": _, .. }], .. })
+  let repaired = rebuild(moved.repair_mark(0, 2, 1, top), Some(moved))
+  assert_true(
+    repaired.drawing_review() is { "sheets": [{ "conflicts": [], .. }], .. },
+  )
+}

@@ -14,6 +14,10 @@ PNG projections from a local MoonBit process. Scripts are disabled.
 
 [Changes that preserve engineering intent, v57 to v67](docs/project/V57_TO_V67.md)
 
+[Editing a product without losing its intent, v68 to v78](docs/project/V68_TO_V78.md)
+
+Try a 32 mm pitch on the rails. Preview flags the missed cut on each occurrence. Use the [four-bore requirements](fixtures/studio/rails.require.json) to make that result mandatory. The [native editing guide](docs/project/V78.md) covers configuration changes, drawing repair, local assembly edits and replay.
+
 Open the [mounting rails](fixtures/studio/mounting-rails.mold.json) and change Diameter from 8 to 10 mm. Check all eight bores, including the nested occurrence. Set Pitch to 12 mm with Diameter at 10 mm to see the minimum web condition reject the preview. Use the [adjustable vise](fixtures/studio/vise.mold.json) to inspect size checks and slider travel.
 
 ## Native desktop on Apple silicon

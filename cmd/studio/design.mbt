@@ -40,7 +40,8 @@ fn rebuild(input : Timeline, previous : Design?) -> Design raise {
     prior=previous.map(d => d.lowered).unwrap_or(Map([])),
     lowered~,
   )
-  let result = if timeline.joints().is_empty() {
+  let result = if timeline.joints().is_empty() &&
+    timeline.groups.unwrap_or([]).is_empty() {
     evaluate(timeline, source, previous)
   } else {
     let raw = evaluate(
@@ -56,7 +57,7 @@ fn rebuild(input : Timeline, previous : Design?) -> Design raise {
     }
   }
   if timeline.cursor == timeline.steps.length() {
-    result.validate_fit()
+    Design::{ ..result, lowered, }.validate_fit()
   }
   { ..result.refresh(previous), lowered, grid: timeline.wire_grid(), }
 }

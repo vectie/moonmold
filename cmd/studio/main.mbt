@@ -12,6 +12,44 @@ fn main {
   let w = 1200 - LEFT - RIGHT
   let h = 760 - TOP - FOOT
   let s = match args {
+    [_, "sequence", path, events, out] => {
+      let (ok, result) = sequence_report(
+        read_record(path),
+        @json.from_json(read_record(events)),
+      )
+      save_record(out, result)
+      guard ok else { fail("Sequence differs. See " + out) }
+      return
+    }
+    [_, "merge-window", path, original, edited, dir, .. ids] => {
+      apply_window(path, original, edited, dir, ids.to_owned())
+      return
+    }
+    [_, "drawings", path, out] => {
+      save_record(out, open_design(path, w, h).design.drawing_review())
+      return
+    }
+    [_, "reach", path, file, out] => {
+      let r : Reach = @json.from_json(read_record(file))
+      save_record(out, r.study(open_design(path, w, h).design))
+      return
+    }
+    [_, "divide", path, first, second, out] => {
+      let patches = open_design(path, w, h).design.timeline.patches()
+      guard patches.get(@string.parse_int(first)) is Some(a) &&
+        patches.get(@string.parse_int(second)) is Some(b) else {
+        fail("Select two sheet indices")
+      }
+      save_record(out, Json(a.divide(b)))
+      return
+    }
+    [_, "preview", path, file, out] | [_, "revise", path, file, out] => {
+      save_record(
+        out,
+        open_design(path, w, h).propose(read_record(file), args[1] == "revise"),
+      )
+      return
+    }
     [_, "flat", path, part, k, dir] => {
       open_design(path, w, h).design.flat_files(
         part,
@@ -92,10 +130,7 @@ fn main {
       let results : Array[Json] = []
       for size in t.family.unwrap_or([]) {
         let row : Json = try {
-          let candidate = rebuild(
-            { ..t, parameters: Some(size.apply(t.table())), },
-            Some(d),
-          )
+          let candidate = rebuild(size.configure(t), Some(d))
           { "name": size.name, "intent": candidate.intent_report() }
         } catch {
           err => { "name": size.name, "error": err.to_string() }
@@ -178,7 +213,7 @@ fn main {
     [_, "new"] => Studio::new(blank(), w, h)
     _ =>
       fail(
-        "moonmold-studio [new | open PROJECT_OR_STEP | snapshot [PROJECT_OR_STEP] PNG | replay-case CASE REPORT | lab SEED COUNT DIR | window PROJECT X0 Y0 Z0 X1 Y1 Z1 DIR | flat PROJECT_OR_STEP PART K DIR | lineage PROJECT REPORT | repair PROJECT FEATURE SLOT ENTITY OUTPUT | audit PROJECT REPORT | impact PROJECT NAME VALUE REPORT | link PROJECT EXTERNAL PART INDEX NEW_PROJECT | family PROJECT DIR | deliver PROJECT_OR_STEP DIR | compare PROJECT_OR_STEP RETURNED_STEP REPORT | restore-names SOURCE RETURNED_STEP NEW_STEP | smoke | version]",
+        "moonmold-studio [new | preview PROJECT REQUEST REPORT | revise PROJECT REQUEST NEW_PROJECT | sequence PROJECT CASE REPORT | reach PROJECT REQUEST REPORT | drawings PROJECT REPORT | divide PROJECT FIRST SECOND REPORT | merge-window PROJECT ORIGINAL EDITED DIR INSTANCE... | open PROJECT_OR_STEP | snapshot [PROJECT_OR_STEP] PNG | replay-case CASE REPORT | lab SEED COUNT DIR | window PROJECT X0 Y0 Z0 X1 Y1 Z1 DIR | flat PROJECT_OR_STEP PART K DIR | lineage PROJECT REPORT | repair PROJECT FEATURE SLOT ENTITY OUTPUT | audit PROJECT REPORT | impact PROJECT NAME VALUE REPORT | link PROJECT EXTERNAL PART INDEX NEW_PROJECT | family PROJECT DIR | deliver PROJECT_OR_STEP DIR | compare PROJECT_OR_STEP RETURNED_STEP REPORT | restore-names SOURCE RETURNED_STEP NEW_STEP | smoke | version]",
       )
   }
   if args is ([_, "snapshot", path] | [_, "snapshot", _, path]) {

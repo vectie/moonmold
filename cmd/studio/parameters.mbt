@@ -198,10 +198,12 @@ fn Op::category(op : Op) -> String {
   match op {
     Repeat(r) => "Repeat" + r.kind.to_string()
     Thicken(_, _) => "Thicken"
+    SewSheets(_) => "StitchSheets"
     Skin(_) => "Skin"
     Routed(r) => if Json(r.kind) is String(k) { k } else { "" }
     Formed(Fold(_, _, _, _, _, _, _, _, _)) => "Fold"
     Formed(Beam(_, _, _, _, _, _)) => "Beam"
+    Formed(Bent(_)) => "Bends"
     Formed(Catalog(q)) => if Json(q.form) is String(k) { k } else { "" }
     Mold(_, _) => "Mold"
     Row(_, _) => "Row"

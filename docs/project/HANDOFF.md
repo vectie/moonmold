@@ -2,6 +2,14 @@
 
 ## Native runtime
 
+- [v68–v78](V78.md) keep copy identity outside the copied STEP entity table. A local face named `step/1` may occur in every tool. Resolve references in the occurrence before lowering a Finish to part-local keys, including the second and subsequent openings. A structural size must provide the same settings columns as its siblings or the previously selected row can leak into the next preview.
+
+- In a sheet division, the Boolean in `Keep` selects the **second** operand when true. Passing it for a key taken from the first operand rejects a valid choice as stale. Preserve the recipe until thickening. Building just the underlying net would discard the trim.
+
+- For a window merge use the exact original window scene and pick the changed instance names explicitly. Undo the occurrence pose before storing the independent shape or the parent will place it twice. Preserve the original stock on STEP refold and review the inferred bend hand and K.
+
+- [V67 mounting rails](../../fixtures/studio/mounting-rails.mold.json) constrain web and assembly gap. Change only the fixed Pitch input from 24 mm. The fourth Ø8 centre is at X = 16 + 3 × Pitch on 104 mm stock. At 28 mm the cut fails at tangency. At 29 mm it breaks out and at 32 mm it misses the stock. Both latter deliveries passed STEP readback with no intent review items in v67. At 32 mm impact reported ambiguous faces and the web margin rose from 10 to 18 mm. From v68, review the individual effects and use [complete bore requirements](../../fixtures/studio/rails.require.json) when four are required per occurrence.
+
 - [Reference replay](V59.md) must resolve parameter bindings before excluding mates and instances from a definition-only build. The vise used to lose Opening at the two reference cursors even though the whole assembly rebuilt. Inspect every lineage row. A diagnostic report may contain failures even when writing it succeeded. The same ordering applies to upstream extents.
 
 - [Travel evidence](V60.md) uses distance from the start internally. For a decreasing drive, subtract that distance to get the input. Encode an absent contact as JSON null. MoonBit's derived option encoding otherwise wraps a present number in an array, which prevents report consumers from reading it as a number.

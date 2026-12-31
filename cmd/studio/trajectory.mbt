@@ -28,7 +28,7 @@ fn Design::trajectory(
   }
   guard d.rest is Some(raw) else { fail("Create a mate first") }
   let start = from.unwrap_or(current)
-  let links = t.joints().map(item => item.link(raw))
+  let links = raw.links()
   let (left, _) = raw.resolve(m.base)
   let (right, _) = raw.resolve(m.follower)
   let origin = raw.datum(m.follower)

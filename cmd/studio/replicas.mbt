@@ -92,6 +92,16 @@ fn Series::operands(
 }
 
 ///|
+fn Series::copy_key(r : Series, id : String, i : Int32) -> String {
+  let row = if r.kind == 0 { i / r.columns } else { 0 }
+  let col = i - row * r.columns + 1
+  id +
+  "-copy-" +
+  col.to_string() +
+  (if row == 0 { "" } else { "-row-" + (row + 1).to_string() })
+}
+
+///|
 fn Series::lower(
   r : Series,
   t : Timeline,
@@ -128,7 +138,7 @@ fn Series::lower(
   let shapes : Array[Json] = r
     .poses(t, d)
     .mapi((i, pose) => {
-      let tag = id + "-copy-" + (i + 1).to_string()
+      let tag = r.copy_key(id, i)
       ["Feature", Json(tag), ["Imported", Json(seed.replica(pose))]]
     })
   let group : Json = if shapes.length() == 1 {

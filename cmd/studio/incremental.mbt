@@ -23,7 +23,11 @@ fn Parameters::downstream(t : Parameters, name : String) -> Array[String] {
 }
 
 ///|
-fn Design::changes(d : Design, before : Design) -> Json raise {
+fn Design::changes(
+  d : Design,
+  before : Design,
+  family~ : Bool = true,
+) -> Json raise {
   let old = before.timeline.table().values()
   let table = d.timeline.table()
   let now = table.values()
@@ -68,6 +72,12 @@ fn Design::changes(d : Design, before : Design) -> Json raise {
     "features": Json(steps),
     "parts": Json(parts),
     "topology": d.evolution(before),
+    "downstream": d.downstream(before),
+    "sizes": if family {
+      d.configuration_impact(before)
+    } else {
+      Json::null()
+    },
     "intent": d.intent_report(),
   }
 }

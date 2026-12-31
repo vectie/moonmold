@@ -340,7 +340,17 @@ pub fn Body::history(
 /// Repeated instances share geometry, never occurrence identity.
 pub fn Part::scope(part : Part, id : String) -> Part {
   fn names(keys : Array[String]) -> Array[String] {
-    keys.map(k => if k.has_prefix("~/") { id + k[1:].to_owned() } else { k })
+    keys.map(k => {
+      if k.has_prefix("~/") {
+        id + k[1:].to_owned()
+      } else if k.has_prefix("step/") && !id.has_prefix("~") {
+        // An explicitly named imported solid has a local STEP entity table.
+        // Anonymous Boolean operands must keep their original import names.
+        id + "/" + k
+      } else {
+        k
+      }
+    })
   }
   fn rename(s : Side) -> Side {
     { ..s, sources: names(s.sources), }

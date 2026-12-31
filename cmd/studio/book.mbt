@@ -220,7 +220,11 @@ fn Leaf::layout(
   }
   let groups = Map([])
   let names = []
-  for part in parts {
+  for part in d.parts {
+    if part.presentation ||
+      (leaf.part is Some(id) && d.definition_id(id) != d.definition_id(part.id)) {
+      continue
+    }
     let key = d.definition_id(part.id)
     if !groups.contains(key) {
       names.push(key)

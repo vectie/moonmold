@@ -58,8 +58,8 @@ fn Timeline::configured(t : Timeline, id : String, size : String) -> Json raise 
   guard sizes.search_by(s => s.name == size) is Some(i) else {
     fail("Missing size " + size)
   }
-  let parameters = sizes[i].apply(t.table())
-  let copies = t
+  let configured = sizes[i].configure(t)
+  let copies = configured
     .copies()
     .map(p => {
       if p.source is Sized(key, _) {
@@ -68,11 +68,9 @@ fn Timeline::configured(t : Timeline, id : String, size : String) -> Json raise 
         p
       }
     })
-  let variant = Timeline::{
-    ..t,
-    instances: Some(copies),
-    parameters: Some(parameters),
-  }.measured(None)
+  let variant = Timeline::{ ..configured, instances: Some(copies), }.measured(
+    None,
+  )
   local_item(scene_objects(variant.source()), id)
 }
 

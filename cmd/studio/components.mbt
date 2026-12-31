@@ -160,6 +160,14 @@ fn Design::definition_id(d : Design, id : String) -> String {
 
 ///|
 fn Design::bom(d : Design) -> Json {
+  let materials = Map([])
+  if d.source is { "objects": Array(items), .. } {
+    for item in items {
+      if item is { "id": String(id), "material": String(material), .. } {
+        materials[id] = material
+      }
+    }
+  }
   let groups : Map[String, Array[String]] = Map([])
   let volumes = Map([])
   for p in d.parts {
@@ -180,6 +188,7 @@ fn Design::bom(d : Design) -> Json {
       "occurrences": Json(names),
       "module_paths": Json(names.map(n => paths.get(n).unwrap_or([]))),
       "quantity": names.length(),
+      "material": materials.get(names[0]).unwrap_or(""),
       "volume_mm3": volumes[id],
     })
   }

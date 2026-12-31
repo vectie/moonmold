@@ -8,11 +8,13 @@ priv struct Timeline {
   parameters : Parameters?
   requirements : Array[Requirement]?
   family : Array[Variant]?
+  materials : Map[String, String]?
   modules : Array[Module]?
   instances : Array[Instance]?
   sheets : Array[SheetEdit]?
   profiles : Array[Profile]?
   mates : Array[Mate]?
+  groups : Array[RigidSet]?
   gauges : Array[Gauge]?
   exchange : Origin?
   book : Book?
@@ -36,6 +38,7 @@ priv struct Step {
 priv enum Op {
   Repeat(Series)
   Thicken(Int32, Double)
+  SewSheets(Array[(String, Int32, Bool)])
   Skin(Patch)
   Routed(Route)
   Formed(Stock)
@@ -53,6 +56,7 @@ fn Op::creates(op : Op) -> Bool {
   | Formed(_)
   | Repeat({ mode: Create, .. })
   | Thicken(_, _)
+  | SewSheets(_)
   | Skin(_)
   | Routed({ kind: Sweep | Loft, .. }))
 }
@@ -60,7 +64,12 @@ fn Op::creates(op : Op) -> Bool {
 ///|
 fn Op::keys(op : Op) -> Array[@brep.Reference] {
   match op {
-    Formed(_) | Routed(_) | Thicken(_, _) | Skin(_) | Repeat(_) => []
+    Formed(_)
+    | Routed(_)
+    | Thicken(_, _)
+    | Skin(_)
+    | Repeat(_)
+    | SewSheets(_) => []
     Mold(k, _) | Row(k, _) => [k]
     Build(recipe) => if recipe.stop is Some(k) { [k] } else { [] }
     Direct(
@@ -93,6 +102,20 @@ fn Step::lower(f : Step, body : Json, t : Timeline, doc : Json) -> Json raise {
     Routed(r) => r.lower(t, body, f.id)
     Thicken(i, wall) =>
       ["Feature", Json(f.id), ["Freeform", Json(t.skin(i, wall))]]
+    SewSheets(rows) => {
+      let sheets = t.patches()
+      let faces = rows.map(row => {
+        guard sheets.get(row.1) is Some(sheet) else {
+          fail("Choose a sheet for " + row.0)
+        }
+        (row.0, sheet, row.2)
+      })
+      [
+        "Feature",
+        Json(f.id),
+        ["Freeform", Json(@brep.Construction::Sewn(faces))],
+      ]
+    }
     Skin(p) => ["Feature", Json(f.id), ["Freeform", Json(p.surfaces(t).0)]]
     Mold(k, recipe) => recipe.lower(k, f.id, body, evaluate(t, doc, None))
     Row(k, r) => r.lower(k, f.id, body)
@@ -114,7 +137,24 @@ fn Step::lower(f : Step, body : Json, t : Timeline, doc : Json) -> Json raise {
       }
     }
     Direct(k, edit) => ["Direct", f.id, Json(k), Json(edit), body]
-    Finish(k, edit) => ["Finish", f.id, Json(k), Json(edit), body]
+    Finish(k, edit) => {
+      // Keep occurrence keys in the journal. The solid evaluator receives
+      // part-local keys for every opening, including additional picks.
+      fn within(pick : @brep.Reference) -> @brep.Reference raise {
+        guard pick.occurrence == k.occurrence && Json(pick) is Object(fields) else {
+          fail("Choose openings on one part")
+        }
+        fields["occurrence"] = "part"
+        @json.from_json(Json::object(fields))
+      }
+      let finish = match edit {
+        Openings(others, wall) =>
+          @brep.Finish::Openings(others.map(within), wall)
+        ThroughShell(end, wall, tol) => ThroughShell(within(end), wall, tol)
+        _ => edit
+      }
+      ["Finish", f.id, Json(within(k)), Json(finish), body]
+    }
   }
 }
 
@@ -160,11 +200,13 @@ fn Timeline::read(source : Json) -> Timeline raise {
     parameters: None,
     requirements: None,
     family: None,
+    materials: None,
     modules: None,
     instances: None,
     sheets: None,
     profiles: None,
     mates: None,
+    groups: None,
     gauges: None,
     exchange: None,
     book: None,
@@ -191,7 +233,8 @@ fn Step::uses(f : Step, other : Step) -> Bool {
       group.any(name => {
         name.has_prefix(other.id + "/") ||
         name == other.id ||
-        (other.op is Row(_, _) && name.has_prefix(other.id + "-hole-"))
+        (other.op is Row(_, _) && name.has_prefix(other.id + "-hole-")) ||
+        (other.op is Repeat(_) && name.has_prefix(other.id + "-copy-"))
       })
     })
   })
@@ -210,7 +253,13 @@ fn Timeline::dependents(t : Timeline, index : Int32) -> Array[Int32] {
           (
             t.steps[k].op.creates() ||
             key.owners.any(group => {
-              group.any(n => n.has_prefix(t.steps[k].id + "/"))
+              group.any(n => {
+                n.has_prefix(t.steps[k].id + "/") ||
+                (
+                  t.steps[k].op is Repeat(_) &&
+                  n.has_prefix(t.steps[k].id + "-copy-")
+                )
+              })
             })
           )
         })
@@ -285,7 +334,7 @@ fn Timeline::source(
     let key = (f.part, f.id)
     let operation = Json((f.op, f.offset))
     let refs = f.op.keys().copy()
-    let profile = if f.op is Thicken(_, _) {
+    let profile = if f.op is (Thicken(_, _) | SewSheets(_)) {
       Json((t.profiles, t.sheets))
     } else if f.op is Repeat(r) {
       Json((doc(), r.operands(lowered), t.sketches().get(r.frame)))
@@ -412,6 +461,7 @@ fn Timeline::source(
     obj["shape"] = lower(f, body)
     rows[i] = Json::object(obj)
   }
+  t.assign_materials(rows)
   t.place(doc())
 }
 

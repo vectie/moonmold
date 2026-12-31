@@ -1,6 +1,7 @@
 ///|
 #derive(FromJson, ToJson)
 priv enum Stock {
+  Bent(Run)
   Catalog(ShopStock)
   Fold(Double, Double, Double, Double, Double, Double, Double, Bool, Bool)
   Beam(Double, Double, Double, Double, Double, Double)
@@ -9,6 +10,7 @@ priv enum Stock {
 ///|
 fn Stock::sizes(r : Stock) -> Array[Double] {
   match r {
+    Bent(run) => [run.legs.get(0).unwrap_or(0), run.width, run.thickness]
     Catalog(q) => [q.a, q.b, q.c]
     Fold(a, b, w, _, _, _, _, _, _) => [a, b, w]
     Beam(a, w, h, _, _, _) => [a, w, h]
@@ -20,6 +22,13 @@ fn Stock::resize(r : Stock, i : Int32, value : Double) -> Stock {
   let n = r.sizes()
   n[i] = value
   match r {
+    Bent(run) => {
+      let legs = run.legs.copy()
+      if !legs.is_empty() {
+        legs[0] = n[0]
+      }
+      Bent({ ..run, legs, width: n[1], thickness: n[2], })
+    }
     Catalog(q) => Catalog({ ..q, a: n[0], b: n[1], c: n[2], })
     Fold(_, _, _, t, angle, radius, k, relief, corner) =>
       Fold(n[0], n[1], n[2], t, angle, radius, k, relief, corner)
@@ -45,6 +54,7 @@ fn Stock::compile(
   timeline? : Timeline,
 ) -> (Json, Json) raise {
   match r {
+    Bent(run) => run.form(flat)
     Catalog(q) => q.compile(flat, timeline)
     Fold(a, b, w, t, angle, radius, k, relief, corner) => {
       guard a > 0 &&

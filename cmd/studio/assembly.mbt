@@ -36,7 +36,7 @@ fn Mate::link(m : Mate, d : Design) -> @motion.Link raise {
 
 ///|
 fn Design::assemble(d : Design, previous : Design?) -> Design raise {
-  let rig = @motion.solve(d.timeline.joints().map(m => m.link(d)))
+  let rig = @motion.solve(d.links())
   guard d.source is Object(doc) && doc.get("objects") is Some(Array(items)) else {
     fail("Missing scene")
   }

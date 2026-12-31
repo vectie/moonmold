@@ -10,6 +10,10 @@ MoonMold 是用 MoonBit 开发的 CAD 内核、本地工作台和 MoonFlow 适�
 
 [从设计意图到差异验证，v57 至 v67](docs/project/V57_TO_V67.md)
 
+[修改模型后的功能验证，v68 至 v78](docs/project/V68_TO_V78.md)
+
+试着把双导轨的 Pitch 改成 32 mm。预览会指出两个实例上都缺少最后一个孔。应用[四孔要求](fixtures/studio/rails.require.json)后，这种修改会被拒绝。[原生编辑指南](docs/project/V78.md)包含配置、图纸修复、局部装配编辑和改模回放的用法。
+
 打开[双安装导轨](fixtures/studio/mounting-rails.mold.json)，在项目参数里将 Diameter 从 8 改为 10 mm。检查两条导轨的八个孔是否同时更新。再把 Pitch 改为 12 mm，孔间净宽将只剩 2 mm，预览应提示低于 6 mm 的下限。用[可调夹具](fixtures/studio/vise.mold.json)检查多规格与滑块行程。
 
 ## 原生桌面窗口

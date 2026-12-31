@@ -15,6 +15,16 @@ fn Studio::deliver(s : Studio, dir : String) -> Unit raise {
   let d = s.design
   d.validate_fit()
   let intent = d.intent_report()
+  if d.timeline.book is Some(book) {
+    for i, leaf in book.sheets {
+      let layout = leaf.layout(d, i + 1, book.sheets.length(), book.revision)
+      guard layout.conflicts.is_empty() else {
+        fail(
+          "Sheet " + (i + 1).to_string() + " · " + layout.conflicts.join(", "),
+        )
+      }
+    }
+  }
   let text = d.exchange_step()
   let replay = from_step(text, s.width, s.height)
   let (ok, comparison, _) = d.compare_exchange(replay.design)
@@ -49,6 +59,7 @@ fn Studio::deliver(s : Studio, dir : String) -> Unit raise {
     @fs.read_file_to_string(target + "/scene-manifest.json"),
   )
   let drawing : Json = if d.timeline.book is Some(book) {
+    write("associations.json", d.drawing_review().stringify(indent=2) + "\n")
     let full = book.issue(d, dir + "/sheets")
     {
       "sheet_count": book.sheets.length(),

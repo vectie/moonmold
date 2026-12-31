@@ -1,0 +1,8 @@
+{
+  "schema":"vectie.moonmold.revision.v1",
+  "edits":[["Require",[
+    ["Gap","rail","module-2.rear",12],
+    ["CompleteBores","rail",["bore","row"],4],
+    ["CompleteBores","module-2.rear",["bore","row"],4]
+  ]]]
+}

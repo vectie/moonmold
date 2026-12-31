@@ -81,6 +81,7 @@ test "switch, compare and issue two saved sizes from a single parametric templat
     )
     let invalid = Variant::{
       name: "Too thin",
+      settings: None,
       inputs: [{ name: "Height", unit: Millimetres, source: Fixed(-1), }],
     }
     let broken = Studio::{

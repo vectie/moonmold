@@ -167,6 +167,22 @@ fn Pad::snap(p : Pad, a : Vec, step : Double) -> Vec {
       limit = dist
     }
   }
+  for (_, curve) in p.layout.curves {
+    if curve is Line(x, y) &&
+      p.grip is Some(id) &&
+      p.model.points.any(row => row.0 == id && (row.1 == x || row.1 == y)) {
+      continue
+    }
+    let mid = curve.at(0.5)
+    if a.sub(mid).length() < limit {
+      q = mid
+      limit = a.sub(mid).length()
+    }
+    if curve is Arc(o, _, _, _) && a.sub(o).length() < limit {
+      q = o
+      limit = a.sub(o).length()
+    }
+  }
   q
 }
 

@@ -1,0 +1,19 @@
+{
+  "schema":"vectie.moonmold.revision.v1",
+  "edits":[
+    ["Configure",[
+      {
+        "name":"Mounting",
+        "inputs":[{"name":"Pitch","unit":"Millimetres","source":["Fixed",24]}],
+        "settings":[["EnableAt","rail","row","Pitch",20],["Material","rail","steel"]]
+      },
+      {
+        "name":"Pilot",
+        "inputs":[{"name":"Pitch","unit":"Millimetres","source":["Fixed",16]}],
+        "settings":[["EnableAt","rail","row","Pitch",20],["Material","rail","brass"]]
+      }
+    ]],
+    ["Activate","Pilot"],
+    ["DimensionSheet","rail"]
+  ]
+}

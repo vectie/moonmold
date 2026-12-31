@@ -66,6 +66,32 @@ test "fill an exact planar loop and stitch a closed shell from ordered face path
     rails.push((p.add(u), p.add(u).add(w)))
   }
   let closed = path_session(rails)
+  let t = closed.design.timeline
+  let patches = Array::makei(6, i => {
+    SheetEdit::Load(Rule(t.path_curve(2 * i), t.path_curve(2 * i + 1)))
+  })
+  let rows = Array::makei(6, i => ("panel-" + i.to_string(), i, true))
+  let open = rebuild({ ..t, sheets: Some(patches), }, None)
+  let stitched = rebuild(
+    RevisionEdit::StitchSheets("box", rows).plan(open),
+    Some(open),
+  )
+  assert_true((stitched.parts[0].volume - 240).abs() < 1.0e-6)
+  let cold = rebuild(@json.from_json(Json(stitched.timeline)), None)
+  assert_eq(cold.source, stitched.source)
+  assert_true(
+    try {
+      ignore(
+        rebuild(
+          RevisionEdit::StitchSheets("bad", rows[:5].to_owned()).plan(open),
+          Some(open),
+        ),
+      )
+      false
+    } catch {
+      _ => true
+    },
+  )
   let tool = closed.station.unwrap()
   tool.choices[0] = 3
   tool.values[1] = "12"

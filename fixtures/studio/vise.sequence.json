@@ -1,0 +1,12 @@
+[
+  ["Edit",["Activate","V44"]],
+  ["Edit",["Set","Margin",10]],
+  "Undo",
+  "Redo",
+  "Reopen",
+  ["Edit",["Activate","V52"]],
+  ["Reject",["Set","BearingWidth",14],"clearance"],
+  ["Edit",["Activate","V68"]],
+  ["Reject",["Set","Jaw",16],"clearance"],
+  "Exchange"
+]

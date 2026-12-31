@@ -23,6 +23,71 @@ async fn main {
     @json.parse(@fs.read_text(dir + "/" + name), reject_duplicate_keys=true)
   }
   let rails = "fixtures/studio/mounting-rails.mold.json"
+  run([
+    "sequence",
+    rails,
+    "fixtures/studio/rails.sequence.json",
+    dir + "/sequence.json",
+  ])
+  run(["impact", rails, "Pitch", "32", dir + "/miss.json"])
+  guard read("miss.json")
+    is {
+      "intent": {
+        "status": "review",
+        "checks_for_review": [
+          { "copy_key": "row-copy-3", "status": "missing", .. },
+          { "status": "missing", .. },
+        ],
+        ..
+      },
+      ..
+    } else {
+    fail("Expected both missing bores")
+  }
+  let settings = "fixtures/studio/rails.configuration.json"
+  run(["preview", rails, settings, dir + "/planned.json"])
+  guard read("planned.json")
+    is {
+      "sizes": [
+        { "name": "Mounting", "intent": _, .. },
+        { "name": "Pilot", "intent": _, .. },
+      ],
+      ..
+    } else {
+    fail("Configuration preview")
+  }
+  run(["revise", rails, settings, dir + "/configured.mold.json"])
+  run(["drawings", dir + "/configured.mold.json", dir + "/drawing.json"])
+  guard read("drawing.json")
+    is {
+      "sheets": [
+        {
+          "dimensions": [{ "mm": 104, .. }, { "mm": 24, .. }, { "mm": 6, .. }],
+          "conflicts": [],
+          ..
+        },
+      ],
+      "bom": [{ "quantity": 2, "material": "brass", .. }],
+      ..
+    } else {
+    fail("Drawing and configured BOM")
+  }
+  run([
+    "revise",
+    rails,
+    "fixtures/studio/rails.require.json",
+    dir + "/strict.mold.json",
+  ])
+  let refused = @process.run(
+    bin + "/moonmold-studio",
+    ["impact", dir + "/strict.mold.json", "Pitch", "32", dir + "/invalid.json"],
+    stderr=Collect,
+  )
+  guard refused.exit_code != 0 &&
+    refused.stderr_text().contains("missing") &&
+    !@fs.exists(dir + "/invalid.json") else {
+    fail("Required bore count must block the edit")
+  }
   run(["snapshot", rails, dir + "/rails.png"])
   run(["impact", rails, "Diameter", "10", dir + "/rails.json"])
   guard read("rails.json")
@@ -39,6 +104,64 @@ async fn main {
     fail("Check repeated through holes on both occurrences")
   }
   let vise = "fixtures/studio/vise.mold.json"
+  let target : Json = {
+    "joint": 0,
+    "channel": 0,
+    "part": "slide",
+    "marker": { "x": 68, "y": 0, "z": 26 },
+    "target": { "x": 58, "y": 0, "z": 26 },
+    "tolerance": 0.001,
+    "contacts": [["bearing", "slide"]],
+  }
+  @fs.write_text(dir + "/target.json", target.stringify())
+  run(["reach", vise, dir + "/target.json", dir + "/reach.json"])
+  guard read("reach.json")
+    is {
+      "reached": true,
+      "input": Number(q, ..),
+      "collision_free_certified": false,
+      ..
+    } &&
+    (q + 10).abs() < 0.001 else {
+    fail("Check the driven vise target")
+  }
+  guard @json.parse(@fs.read_text("fixtures/kernel/crossing.sheet-pair.json"))
+    is { "first": left, "second": right, .. } else {
+    fail("Missing crossing sheets")
+  }
+  let blank : Json = {
+    "schema": "vectie.moonmold.sketch-space.v1",
+    "objects": [],
+  }
+  let opened : Json = {
+    "schema": "vectie.moonmold.revision.v1",
+    "edits": [["Sheet", ["Load", left]], ["Sheet", ["Load", right]]],
+  }
+  @fs.write_text(dir + "/empty.json", blank.stringify())
+  @fs.write_text(dir + "/load.json", opened.stringify())
+  let sheets = dir + "/sheets.mold.json"
+  run(["revise", dir + "/empty.json", dir + "/load.json", sheets])
+  run(["divide", sheets, "0", "1", dir + "/pieces.json"])
+  guard read("pieces.json")
+    is { "first": [{ "key": a, .. }, ..], "second": [{ "key": b, .. }, ..], .. } else {
+    fail("Missing region keys")
+  }
+  let cut : Json = {
+    "schema": "vectie.moonmold.revision.v1",
+    "edits": [
+      ["Sheet", ["Mutual", 0, 1, [a], [b]]],
+      ["Thicken", "panel", 0, 0.25],
+    ],
+  }
+  @fs.write_text(dir + "/retain.json", cut.stringify())
+  run(["revise", sheets, dir + "/retain.json", dir + "/panel.mold.json"])
+  run(["snapshot", dir + "/panel.mold.json", dir + "/panel.png"])
+  run([
+    "sequence",
+    vise,
+    "fixtures/studio/vise.sequence.json",
+    dir + "/vise-sequence.json",
+  ])
   run(["lineage", vise, dir + "/lineage.json"])
   guard read("lineage.json") is { "features": Array(rows), .. } &&
     rows.length() == 2 &&
@@ -139,6 +262,50 @@ async fn main {
       ..
     } else {
     fail("Check local loading")
+  }
+  let change : Json = {
+    "schema": "vectie.moonmold.revision.v1",
+    "edits": [
+      [
+        "Modify",
+        {
+          "occurrence": "copy-1",
+          "kind": "Face",
+          "owners": [["screw/top"]],
+          "seams": [],
+        },
+        ["Offset", 2],
+      ],
+    ],
+  }
+  let original = dir + "/window/window.scene.json"
+  @fs.write_text(dir + "/change.json", change.stringify())
+  run(["revise", original, dir + "/change.json", dir + "/local.mold.json"])
+  run([
+    "merge-window",
+    large,
+    original,
+    dir + "/local.mold.json",
+    dir + "/merged",
+    "copy-1",
+  ])
+  guard read("merged/changes.json")
+    is { "compiled": 1, "retained": 9999, "global_fit_evaluated": false, .. } else {
+    fail("Check changed occurrence")
+  }
+  run([
+    "window",
+    dir + "/merged/design.mold.json",
+    "-5",
+    "-5",
+    "89",
+    "30",
+    "30",
+    "100",
+    dir + "/raised",
+  ])
+  guard read("raised/index.json") is { "visible": ["copy-1"], .. } else {
+    fail("Changed height did not survive parent reload")
   }
   run([
     "replay-case",

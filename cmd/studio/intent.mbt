@@ -4,6 +4,11 @@ priv enum Requirement {
   Gap(String, String, Double)
   InBox(String, Vec, Vec)
   Linked(Destination, Destination)
+  CompleteBores(String, Array[String], Int32)
+  VolumeChange(String, String, Double, Double)
+  PlanarWall(String, String, Double)
+  RoundRadius(String, String, Double)
+  PatternBoundary(String, String, Int32)
 }
 
 ///|
@@ -17,7 +22,7 @@ fn span_mm(body : @brep.Body, k : Int32) -> Double {
 // Strip placements only after resolving dimensions. A joint or copy can
 // share a parameter with the definition even when it is not yet buildable.
 fn Timeline::definition_space(t : Timeline) -> Timeline {
-  { ..t, instances: None, mates: None, gauges: None, }
+  { ..t, instances: None, mates: None, groups: None, gauges: None, }
 }
 
 ///|
@@ -95,6 +100,64 @@ fn Timeline::measured(input : Timeline, previous : Design?) -> Timeline raise {
 fn Design::validate_fit(d : Design) -> Unit raise {
   for req in d.timeline.requirements.unwrap_or([]) {
     match req {
+      PlanarWall(id, key, mm) => check_planar_wall(d.body(id), key, mm)
+      RoundRadius(id, key, mm) => check_round_radius(d.body(id), key, mm)
+      PatternBoundary(id, key, n) => {
+        let copies = d
+          .effects()
+          .filter(e => {
+            e.part == id &&
+            e.feature == key &&
+            e.copy_key.has_prefix(key + "-copy-")
+          })
+        guard n > 0 &&
+          copies.length() == n &&
+          copies.all(e => !e.faces.is_empty()) else {
+          fail(id + " / " + key + " · missing pattern boundary")
+        }
+      }
+      CompleteBores(id, features, n) => {
+        let rows = d
+          .effects()
+          .filter(e => e.part == id && features.contains(e.feature))
+        guard n > 0 &&
+          rows.length() == n &&
+          features.all(k => rows.any(e => e.feature == k)) &&
+          rows.all(e => e.status == "complete") else {
+          let issues = rows
+            .filter(e => e.review())
+            .map(e => e.copy_key + " " + e.status)
+          fail(
+            id +
+            " · expected " +
+            n.to_string() +
+            " complete bores · " +
+            issues.join(", "),
+          )
+        }
+      }
+      VolumeChange(id, key, lo, hi) => {
+        guard d.lowered.get((id, key)) is Some(entry) else {
+          fail("Missing feature " + id + " / " + key)
+        }
+        fn volume(shape : Json) -> Double raise {
+          if shape is Null {
+            return 0
+          }
+          evaluate(d.timeline, stock(shape, id), None).parts[0].volume
+        }
+        let change = volume(entry.output) - volume(entry.input)
+        guard change >= lo && change <= hi else {
+          fail(
+            id +
+            " / " +
+            key +
+            " · material change " +
+            change.to_string() +
+            " mm³",
+          )
+        }
+      }
       Gap(a, b, min) => {
         let result = d.body(a).clearance(d.body(b))
         guard a != b &&
@@ -163,14 +226,19 @@ fn Design::intent_report(d : Design) -> Json raise {
   let blockers = d.findings.filter(f => {
     ["interference", "unresolved", "review"].contains(f.disposition)
   })
+  let effects = d.effects()
+  let review = effects.filter(e => e.review())
   {
     "schema": "vectie.moonmold.intent.v1",
     "built": true,
     "limits": Json(limits),
     "requirements": Json(t.requirements.unwrap_or([])),
     "independent_sites": Json(unlinked),
-    "checks_for_review": Json(blockers.map(f => f.request)),
-    "status": if !blockers.is_empty() {
+    "effects": Json(effects),
+    "checks_for_review": Json(
+      blockers.map(f => Json(f.request)) + review.map(e => Json(e)),
+    ),
+    "status": if !blockers.is_empty() || !review.is_empty() {
       "review"
     } else if t.cursor < t.steps.length() {
       "partial"

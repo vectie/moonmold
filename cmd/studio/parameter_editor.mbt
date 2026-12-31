@@ -116,7 +116,11 @@ fn ParameterEditor::edit(
       fail("Select a field")
     }
     if k == -2 {
-      let item = t.capture(s.typed.trim().to_owned())
+      let saved = t.capture(s.typed.trim().to_owned())
+      let item = {
+        ..saved,
+        settings: e.sizes.get(e.size.max(0)).bind(v => v.settings),
+      }
       check_family(e.sizes + [item], t)
       e.size = e.sizes.length()
       e.sizes.push(item)
@@ -152,7 +156,7 @@ fn ParameterEditor::edit(
     }
     SaveSize => {
       guard e.sizes.get(e.size) is Some(v) else { fail("Select a size") }
-      e.sizes[e.size] = t.capture(v.name)
+      e.sizes[e.size] = { ..v, inputs: t.capture(v.name).inputs, }
     }
     DropSize => {
       guard e.sizes.get(e.size) is Some(_) else { fail("Select a size") }
@@ -161,9 +165,14 @@ fn ParameterEditor::edit(
     }
     Set | Close | Commit => ()
     Preview => {
+      let base = if e.sizes.get(e.size) is Some(size) {
+        size.configure(s.design.timeline, inputs=t)
+      } else {
+        s.design.timeline
+      }
       let d = rebuild(
         {
-          ..s.design.timeline,
+          ..base,
           parameters: Some(t),
           family: if e.sizes.is_empty() {
             None
@@ -182,7 +191,8 @@ fn ParameterEditor::edit(
         .length()
       let reused = d.lowered.values().filter(a => a.reused).count()
       s.message(
-        s.l("Changed dimensions  ", "已更新尺寸  ") +
+        d.review_notice(s.zh) +
+        s.l("   Changed dimensions  ", "   已更新尺寸  ") +
         count.to_string() +
         s.l("    Reused features  ", "    已复用特征  ") +
         reused.to_string() +

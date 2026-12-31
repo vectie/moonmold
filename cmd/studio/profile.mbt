@@ -77,20 +77,31 @@ fn Profile::solve(
 ) -> @sketch.Layout raise {
   let inv = p.plane.frame(d).inverse()
   let rows = p.points.copy()
+  let entities = p.plan.entities.copy()
   for link in p.links {
     let (body, i) = d.resolve(link.source)
     let q = inv.point(
       match link.source.kind {
         Vertex => body.vertices[i]
         Edge => {
-          guard body.edges[i].curve is Line(a, b) else {
-            fail("Project a straight edge")
+          let curve = body.edges[i].curve
+          if !link.end && curve is Arc(_, _, _, _) {
+            guard entities.search_by(e => {
+                e.shape is Arc(id, _, _) && id == link.id
+              })
+              is Some(j) &&
+              entities[j].shape is Arc(a, b, _) else {
+              fail("Reproject the changed edge")
+            }
+            entities[j] = {
+              ..entities[j],
+              shape: Arc(a, b, projected_rise(curve, inv)),
+            }
           }
-          if link.end {
-            b
-          } else {
-            a
+          guard curve is (Line(_, _) | Arc(_, _, _, _)) else {
+            fail("Choose a segment or circular edge")
           }
+          curve.at(if link.end { 1 } else { 0 })
         }
         Face => fail("Project a vertex or a straight edge")
       },
@@ -106,7 +117,6 @@ fn Profile::solve(
   if p.rail is Some(r) {
     ignore(r.solve())
   }
-  let entities = p.plan.entities.copy()
   for b in p.blocks.unwrap_or([]) {
     b.apply(d, inv, rows, entities, limit)
   }
@@ -183,6 +193,20 @@ fn Profile::entity(
 }
 
 ///|
+fn projected_rise(c : @brep.Curve, inv : @solid.Frame) -> Double raise {
+  let a = inv.point(c.at(0))
+  let b = inv.point(c.at(1))
+  let m = inv.point(c.at(0.5))
+  guard (a.z - b.z).abs() < 1.0e-7 &&
+    (a.z - m.z).abs() < 1.0e-7 &&
+    a.sub(b).length() > 1.0e-7 else {
+    fail("Choose a circular edge parallel to the sketch")
+  }
+  let dir = b.sub(a).unit()
+  m.sub(a).dot(v(-dir.y, dir.x, 0))
+}
+
+///|
 fn Profile::project(
   p : Profile,
   d : Design,
@@ -199,7 +223,14 @@ fn Profile::project(
     v(0, 0, 0),
     link=Some({ id: 0, source: key, end: true, }),
   )
-  b.entity(Line(i, j), construction=true).settle(d)
+  let (body, k) = d.resolve(key)
+  guard key.kind is Edge else { fail("Select an edge or vertex") }
+  let shape : @sketch.Shape = if body.edges[k].curve is Arc(_, _, _, _) {
+    Arc(i, j, projected_rise(body.edges[k].curve, p.plane.frame(d).inverse()))
+  } else {
+    Line(i, j)
+  }
+  b.entity(shape, construction=true).settle(d)
 }
 
 ///|
@@ -272,4 +303,38 @@ fn Timeline::sketch(t : Timeline, index : Int32, p : Profile) -> Timeline raise 
     fail("Missing sketch")
   }
   { ..t, profiles: Some(profiles), }
+}
+
+///|
+// A dimension grip edits a directly linked independent input. A derived
+// value has no unique inverse. Keep its expression and identify the driver.
+fn Timeline::commit_sketch(
+  t : Timeline,
+  i : Int32,
+  q : Profile,
+) -> Timeline raise {
+  let result = t.sketch(i, q)
+  guard t.sketches().get(i) is Some(old) && t.parameters is Some(table) else {
+    return result
+  }
+  let mut next = table
+  for b in table.bindings {
+    guard b.target is SketchRule(index, key) && index == i else { continue }
+    let rule = q.plan.rules.filter(r => @sketch.Rule::{ ..r, value: 0, } == key)
+    let prior = old.plan.rules.filter(r => {
+      @sketch.Rule::{ ..r, value: 0, } == key
+    })
+    guard rule is [a] && prior is [before] && before.value != a.value else {
+      continue
+    }
+    guard table.rows.search_by(p => p.name == b.name && p.source is Fixed(_))
+      is Some(j) else {
+      fail("Edit the inputs of " + b.name)
+    }
+    if next.rows[j] != table.rows[j] && next.rows[j].source != Fixed(a.value) {
+      fail("Conflicting changes to " + b.name)
+    }
+    next = next.assign({ ..table.rows[j], source: Fixed(a.value), })
+  }
+  { ..result, parameters: Some(next), }
 }

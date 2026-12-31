@@ -53,7 +53,9 @@ fn Timeline::index_layout(
   t : Timeline,
   previous : SpatialIndex?,
 ) -> SpatialIndex raise {
-  guard t.joints().is_empty() && t.exchange.bind(o => o.tree) is None else {
+  guard t.joints().is_empty() &&
+    t.groups.unwrap_or([]).is_empty() &&
+    t.exchange.bind(o => o.tree) is None else {
     fail("Use a static native layout")
   }
   let timeline = t.measured(None)

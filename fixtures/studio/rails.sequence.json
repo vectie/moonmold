@@ -1,0 +1,23 @@
+[
+  ["Volume","rail",13769.62842102152],
+  ["Edit",["Set","Pitch",29]],
+  ["Effect","rail","row-copy-3","breakout"],
+  "Undo",
+  ["Effect","module-2.rear","row-copy-3","complete"],
+  "Redo",
+  "Reopen",
+  ["Edit",["Set","Pitch",32]],
+  ["Volume","rail",14071.22131576614],
+  ["Effect","rail","row-copy-3","missing"],
+  ["Reject",["Require",[["CompleteBores","rail",["bore","row"],4]]],"missing"],
+  ["Reject",["Set","Pitch",28],"Tangent"],
+  ["Edit",["Enable","rail","row",false]],
+  ["Volume","rail",14674.40710525538],
+  ["Edit",["Set","Pitch",24]],
+  ["Edit",["Enable","rail","row",true]],
+  ["Edit",["Require",[["Gap","rail","module-2.rear",12],["CompleteBores","rail",["bore","row"],4]]]],
+  ["Reject",["Set","Pitch",32],"missing"],
+  ["Edit",["Set","Diameter",10]],
+  ["Volume","rail",13091.044407846124],
+  "Exchange"
+]

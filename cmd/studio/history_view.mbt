@@ -159,6 +159,7 @@ fn Studio::inspector(
           }
         Formed(Fold(_, _, _, _, _, _, _, _, _)) => ["A ", "B ", "W "][k]
         Formed(Beam(_, _, _, _, _, _)) => ["L ", "W ", "H "][k]
+        Formed(Bent(_)) => ["L1 ", "W ", "T "][k]
         Mold(_, _) => ["W ", "H ", "T "][k]
         Row(_, _) => ["D ", "P ", "V "][k]
         Routed(r) =>

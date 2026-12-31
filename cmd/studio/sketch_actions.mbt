@@ -50,7 +50,7 @@ fn Pad::button(p : Pad, s : Studio, i : Int32) -> Unit raise {
       guard !q.points.is_empty() || q.rail is Some(_) else {
         fail(s.l("Draw a sketch first", "请先绘制草图"))
       }
-      let t = d.timeline.sketch(p.index, q)
+      let t = d.timeline.commit_sketch(p.index, q)
       let result = rebuild(t, Some(d))
       s.pad = None
       s.accept(result)
