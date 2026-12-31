@@ -10,6 +10,12 @@ priv enum Command {
   Attach
   Actuate
   Travel
+  Weight
+  Measure
+  Surface
+  Interference
+  Tolerances
+  Results
 }
 
 ///|
@@ -37,6 +43,11 @@ fn Station::new(s : Studio, op : Command) -> Station {
     Attach => ["0", "0", "0", "-180", "180", "0"]
     Actuate => ["1", "1", "0", "1", "1", "1"]
     Travel => ["1", "1", "20", "8"]
+    Weight => ["7.85"]
+    Measure | Interference => []
+    Surface => ["1", "2"]
+    Tolerances => ["0", "0.1"]
+    Results => ["1"]
   }
   {
     op,
@@ -93,6 +104,9 @@ fn Station::key_list(
 fn Station::build(a : Station, s : Studio) -> Design raise {
   let d = s.design
   let t = d.timeline
+  if a.op.checking() {
+    return a.inspect(s)
+  }
   if a.op is (Attach | Actuate) {
     return a.joint(s)
   }
@@ -130,7 +144,16 @@ fn Station::build(a : Station, s : Studio) -> Design raise {
   let k = a.key_at(s, 0)
   let id = k.occurrence
   let op : Op = match a.op {
-    Solid | Attach | Actuate | Travel => fail("Select a solid operation")
+    Solid
+    | Attach
+    | Actuate
+    | Travel
+    | Weight
+    | Measure
+    | Surface
+    | Interference
+    | Tolerances
+    | Results => fail("Select a solid operation")
     Drill => {
       let depth = a.number(3)
       let entry : @brep.HoleEntry = match a.choices[0] {

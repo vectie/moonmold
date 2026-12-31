@@ -4,7 +4,7 @@ fn Studio::enter(s : Studio, op : Command) -> Unit {
   s.station = Some(Station::new(s, op))
   s.filter = match op {
     RoundEdges => Some(Edge)
-    Attach => None
+    Attach | Measure | Tolerances => None
     _ => Some(Face)
   }
 }
@@ -35,6 +35,11 @@ fn Station::defaults(a : Station, i : Int32) -> Unit {
 fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
   a.typing = false
   match i {
+    5 =>
+      s.report(
+        ".inspection.json",
+        s.design.inspection().stringify(indent=2) + "\n",
+      )
     4 => s.report(".trajectory.json", a.evidence(s).stringify(indent=2) + "\n")
     0 => {
       a.reset(s)
@@ -63,7 +68,13 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
       } else {
         a.picks.get(0).map(p => p.part).unwrap_or(s.tree)
       }
-      a.result = if a.op is (Attach | Actuate) && d.rig is Some(r) {
+      a.result = if a.op.checking() {
+        if a.op == Results {
+          s.l("Remove check", "移除检查")
+        } else {
+          d.findings.last().unwrap().label(s)
+        }
+      } else if a.op is (Attach | Actuate) && d.rig is Some(r) {
         s.l("DOF ", "自由度 ") +
         r.mobility.to_string() +
         s.l("    Free ", "    未驱动 ") +

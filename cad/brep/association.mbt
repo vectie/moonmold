@@ -14,6 +14,18 @@ pub fn Body::next_boundary(
   origin : Vec,
   direction : Vec,
 ) -> (Int32, Double) raise {
+  guard b.forward_hit(origin, direction) is Some(hit) else {
+    fail("No boundary ahead of the profile")
+  }
+  hit
+}
+
+///|
+fn Body::forward_hit(
+  b : Body,
+  origin : Vec,
+  direction : Vec,
+) -> (Int32, Double)? raise {
   guard direction.length() > EPS else { fail("Missing direction") }
   let axis = direction.unit()
   let (lo, hi) = b.bounds()
@@ -49,9 +61,9 @@ pub fn Body::next_boundary(
       }
     }
   }
-  guard index >= 0 else { fail("No boundary ahead of the profile") }
+  guard index >= 0 else { return None }
   guard !ambiguous else { fail("Next boundary meets a corner") }
-  (index, best)
+  Some((index, best))
 }
 
 ///|

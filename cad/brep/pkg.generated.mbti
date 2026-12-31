@@ -80,6 +80,7 @@ pub fn Body::locate(Self, String, Reference) -> Int32 raise
 pub fn Body::material_regions(Self, Self, previous? : Array[MaterialChoice]) -> Array[MaterialRegion] raise
 pub fn Body::mesh(Self, density? : Int32) -> @solid.Mesh raise
 pub fn Body::next_boundary(Self, @solid.Vec, @solid.Vec) -> (Int32, Double) raise
+pub fn Body::probe(Self, String, Reference, @solid.Vec) -> Probe raise
 pub fn Body::project_face(Self, String, Reference, @solid.Frame) -> Array[Array[(Reference, Curve)]] raise
 pub fn Body::properties(Self) -> Properties raise
 pub fn Body::rolling_chains(Self, String) -> Array[(Reference, Array[Curve])]
@@ -348,11 +349,30 @@ pub(all) struct PassageStop {
 }
 
 #derive(@json.ToJson)
+pub struct Probe {
+  point : @solid.Vec
+  normal : @solid.Vec
+  principal_abs_per_mm : (Double, Double)?
+  thickness_mm : Double?
+  opposite_face : Int32?
+  draft_degrees : Double
+  access : RayResult
+}
+
+#derive(@json.ToJson)
 pub struct Properties {
   volume_mm3 : Double
   area_mm2 : Double
   centroid_mm : @solid.Vec
   inertia_mm5 : Array[Double]
+}
+
+#derive(@json.ToJson)
+pub(all) enum RayResult {
+  FacingAway
+  ClearRay
+  Blocked(Int32, Double)
+  Unknown
 }
 
 #derive(Eq, Hash, @json.FromJson, @json.ToJson)

@@ -16,6 +16,7 @@ priv struct Design {
   timeline : Timeline
   source : Json
   rest : Design?
+  findings : Array[Finding]
   rig : @motion.Rig?
   revision : @scene.Revision?
   parts : Array[Part]
@@ -44,7 +45,7 @@ fn rebuild(timeline : Timeline, previous : Design?) -> Design raise {
       ignore(profile.solve(result))
     }
   }
-  result
+  result.refresh(previous)
 }
 
 ///|
@@ -62,6 +63,7 @@ fn evaluate(
       source,
       timeline,
       rest: None,
+      findings: [],
       rig: None,
       revision: None,
       parts: [],
@@ -103,6 +105,7 @@ fn evaluate(
     timeline,
     source,
     rest: None,
+    findings: [],
     rig: None,
     revision: Some(revision),
     parts,

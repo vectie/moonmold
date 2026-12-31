@@ -2,6 +2,8 @@
 
 ## Native runtime
 
+- [Inspection](V43.md) must key reuse on every contributing root. A wall sample and a clear ray describe one location, and missing probe results remain unresolved.
+
 - [Assembly](V42.md) resolves mate frames on the rest geometry before applying solved poses. Keep pose transforms out of the next solve. Sampled travel does not certify a continuous path.
 
 - [Solid features](V41.md) use SDL3 text symbols. A 12 mm through depth can evaluate to 12.000000000000002. Snap the near-integer thread span count within 1e-12 before rounding up. Keep the measured depth. An extra Hermite segment changed volume after translating a hole.

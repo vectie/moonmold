@@ -4,6 +4,12 @@ fn Command::caption(c : Command, s : Studio) -> String {
     Attach => s.l("Mate", "配合")
     Actuate => s.l("Joint input", "关节输入")
     Travel => s.l("Trace motion", "运动轨迹")
+    Weight => s.l("Mass properties", "质量属性")
+    Measure => s.l("Datum distance", "基准间距")
+    Surface => s.l("Face probe", "面检查")
+    Interference => s.l("Interference", "干涉")
+    Tolerances => s.l("Tolerance stack", "公差叠加")
+    Results => s.l("Saved checks", "已存检查")
     Solid => s.l("Sketch to solid", "草图生成实体")
     Drill => s.l("Hole", "孔")
     Rows => s.l("Hole pattern", "孔阵列")
@@ -28,6 +34,18 @@ fn Station::fields(
   let rh = l("Round thread RH", "右旋圆牙")
   let lh = l("Round thread LH", "左旋圆牙")
   match a.op {
+    Weight => ([], [l("g/cm³", "克/立方厘米")])
+    Measure | Interference => ([], [])
+    Results => ([], [l("Check", "检查编号")])
+    Surface | Tolerances =>
+      (
+        [["+Z", "+X", "+Y", "-Z", "-X", "-Y"]],
+        if a.op == Surface {
+          [l("Min wall", "最小壁厚"), l("Draft °", "最小拔模角")]
+        } else {
+          [l("Min gap", "最小间隙"), l("± mm", "公差 mm")]
+        },
+      )
     Attach =>
       (
         [
@@ -230,7 +248,27 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
   p.rect(0, 0, w, h, 0xffffff)
   p.rect(0, 0, w, 51, 0x142937)
   p.text(18, 32, "MoonMold", 0xFFFFFF, strong=true, size=17)
-  p.text(LEFT + 16, 32, a.op.caption(s), 0xDDE8EC, strong=true)
+  let assembly = a.op is (Attach | Actuate | Travel)
+  let checking = a.op.checking()
+  let group = if assembly { 1 } else if checking { 2 } else { 0 }
+  for
+    i, (label, op) in [
+      (l("Model", "建模"), Command::Solid),
+      (l("Assembly", "装配"), Attach),
+      (l("Inspect", "检查"), Weight),
+    ] {
+    control(
+      p,
+      buttons,
+      LEFT + i * 94,
+      10,
+      88,
+      label,
+      OpenTool(op),
+      primary=i == group,
+      enabled=i == 0 || !s.design.parts.is_empty(),
+    )
+  }
   control(p, buttons, w - 125, 10, 108, l("Close", "关闭"), CommandAction(0))
   if !s.show().parts.is_empty() {
     s.draw_model(p)
@@ -258,25 +296,14 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
     CommandAction(3),
   )
   p.rect(0, TOP - 1, w, 1, RULE)
-  let assembly = a.op is (Attach | Actuate | Travel)
   let ops = if assembly {
     [Command::Attach, Actuate, Travel]
+  } else if checking {
+    [Weight, Measure, Surface, Interference, Tolerances, Results]
   } else {
     [Solid, Drill, Rows, Hollow, RoundEdges, FaceChange]
   }
-  control(
-    p,
-    buttons,
-    15,
-    TOP + 6,
-    159,
-    if assembly {
-      l("Assembly   >", "装配   >")
-    } else {
-      l("Model   >", "建模   >")
-    },
-    OpenTool(if assembly { Solid } else { Attach }),
-  )
+  p.text(17, TOP + 27, a.op.caption(s), SUB, strong=true, limit=160)
   for i, op in ops {
     control(
       p,
@@ -339,6 +366,24 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
       }
     }
   }
+  if checking {
+    p.text(
+      17,
+      TOP + 297,
+      l("Saved   ", "已存   ") + s.design.findings.length().to_string(),
+      INK,
+    )
+    control(
+      p,
+      buttons,
+      14,
+      TOP + 312,
+      161,
+      l("Save report", "保存报告"),
+      CommandAction(5),
+      enabled=!s.design.findings.is_empty() && s.draft is None,
+    )
+  }
   let (options, labels) = a.fields(s)
   let mut y = TOP + 15
   for i, values in options {
@@ -371,11 +416,39 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
     )
     y += 36
   }
-  if s.draft is Some(_) || !a.samples.is_empty() {
+  if checking {
+    let selected = if s.draft is Some(d) && a.op != Results {
+      d.findings.last()
+    } else if a.op == Results {
+      s.design.findings.get(a.index(0) catch { _ => -1 })
+    } else {
+      None
+    }
+    if selected is Some(f) {
+      p.text(x, y + 24, f.label(s), ACCENT, strong=true)
+      for i, (en, zh, value) in f.rows {
+        p.text(x, y + 52 + 25 * i, l(en, zh), SUB, limit=90)
+        p.text(x + 97, y + 52 + 25 * i, value, INK, limit=116)
+      }
+    }
+  }
+  if !checking && (s.draft is Some(_) || !a.samples.is_empty()) {
     p.text(x, h - 131, l("PREVIEW", "预览"), SUB, size=12, strong=true)
     p.text(x, h - 107, a.result, INK, strong=true, limit=208)
   }
-  control(p, buttons, x, h - 86, 99, l("Preview", "预览"), CommandAction(1))
+  control(
+    p,
+    buttons,
+    x,
+    h - 86,
+    99,
+    if a.op == Results {
+      l("Remove", "移除")
+    } else {
+      l("Preview", "预览")
+    },
+    CommandAction(1),
+  )
   control(
     p,
     buttons,
@@ -397,6 +470,34 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
     l(
       "Enter applies the preview. Esc cancels.", "回车应用预览，Esc 取消。",
     )
+  } else if checking {
+    match a.op {
+      Tolerances =>
+        l(
+          "Select ordered pairs of datums. Each pair contributes one tolerance.",
+          "成对选择基准。每对计入一项公差。",
+        )
+      Interference =>
+        l(
+          "Pick one entity from each part.", "在两个零件上分别选择一个对象。",
+        )
+      Surface =>
+        l(
+          "Local sample only. Ray access excludes cutter size.", "仅检查局部采样。射线不包含刀具尺寸。",
+        )
+      Measure =>
+        l(
+          "Pick two entities. Distance is between datum origins.", "选择两个对象，测量基准原点间距。",
+        )
+      Results =>
+        l(
+          "Select a check by number. Save report includes all checks.", "按编号查看。保存报告包含全部检查。",
+        )
+      _ =>
+        l(
+          "Select a part. Verify the density before applying.", "选择零件，应用前核对材料密度。",
+        )
+    }
   } else if a.op == Attach {
     l(
       "Pick a base and a follower. Face normals define the joint axis.", "依次选择基座与从动件。面法向确定关节轴。",
