@@ -226,12 +226,12 @@ fn Design::compare_exchange(
         .mapi((j, i) => {
           let key = expected[i].name
           let path = if d.timeline.exchange.bind(src => src.tree) is None {
-            key + ".body"
+            d.product_path(key)
           } else {
             key
           }
           let label = if other.timeline.exchange.bind(src => src.tree) is None {
-            actual[j].name + ".body"
+            other.product_path(actual[j].name)
           } else {
             actual[j].name
           }

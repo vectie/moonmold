@@ -211,8 +211,8 @@ fn Design::reference(d : Design, p : Pick) -> @brep.Reference raise {
 ///|
 fn Design::change(d : Design, p : Pick, edit : @brep.Edit) -> Design raise {
   guard p.kind == edit.target_kind() else { fail("Select a compatible entity") }
-  let key = d.reference(p)
-  rebuild(d.timeline.add(d.parts[p.part].id, Direct(key, edit)), Some(d))
+  let key = d.author_key(p)
+  rebuild(d.timeline.add(key.occurrence, Direct(key, edit)), Some(d))
 }
 
 ///|

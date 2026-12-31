@@ -85,7 +85,20 @@ fn Station::defaults(a : Station, i : Int32) -> Unit {
           a.values[j] = value
         }
       }
-      Components => a.values[1] = if a.choices[0] < 3 { "0" } else { "1" }
+      Components => {
+        a.values[1] = if a.choices[0] < 3 || a.choices[0] == 6 {
+          "0"
+        } else {
+          "1"
+        }
+        if a.choices[0] == 6 {
+          a.values[5] = "0"
+          a.values[2] = "0"
+        }
+        if a.choices[0] == 7 {
+          a.values[2] = "1"
+        }
+      }
       Routes => {
         let k = a.choices[0]
         a.values[2] = ["1", "2", "2", "4", "4"][k]
@@ -175,7 +188,9 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
       }
       let d = a.build(s)
       let part = if a.op == Components {
-        if a.choices[0] < 3 {
+        if a.choices[0] == 6 {
+          0
+        } else if a.choices[0] < 3 {
           d.parts.length() - 1
         } else {
           d.parts.length() - d.timeline.copies().length() + a.index(1)

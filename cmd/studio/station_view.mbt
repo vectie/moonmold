@@ -110,19 +110,35 @@ fn Station::fields(
             l("Break link", "断开关联"),
             l("Replace", "替换定义"),
             l("Place", "调整位置"),
+            l("Nest module", "嵌套模块"),
+            l("Use size", "指定规格"),
           ],
         ],
         [
-          l("Source", "来源零件"),
-          if a.choices[0] < 3 {
+          if a.choices[0] == 6 {
+            l("Module", "模块")
+          } else {
+            l("Source", "来源零件")
+          },
+          if a.choices[0] == 6 {
+            l("Parent / 0", "父模块 / 0")
+          } else if a.choices[0] < 3 {
             l("Module / 0", "模块或 0")
           } else {
             l("Copy", "实例编号")
           },
-          "X",
+          if a.choices[0] == 7 {
+            l("Size #", "规格编号")
+          } else {
+            "X"
+          },
           "Y",
           "Z",
-          l("Diameter", "直径"),
+          if a.choices[0] == 6 {
+            "Z °"
+          } else {
+            l("Diameter", "直径")
+          },
           l("Length", "长度"),
         ],
       )
@@ -608,6 +624,8 @@ fn Station::visible(a : Station, i : Int32) -> Bool {
         2 => i > 0
         3 => i == 1
         4 => i < 2
+        6 => i < 6
+        7 => i < 3
         _ => i >= 1 && i <= 4
       }
     Surfaces =>

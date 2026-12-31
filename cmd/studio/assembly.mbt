@@ -113,5 +113,24 @@ fn Timeline::detach(t : Timeline, j : Int32) -> Timeline raise {
     })
     mates[i] = { ..m, channels, }
   }
-  { ..t, mates: Some(mates), }
+  let checks = t.gauges
+    .unwrap_or([])
+    .map(g => {
+      if g is TravelLimit(study) {
+        guard study.joint != j else { fail("Remove the travel study first") }
+        if study.joint > j {
+          return Gauge::TravelLimit({ ..study, joint: study.joint - 1, })
+        }
+      }
+      g
+    })
+  {
+    ..t,
+    mates: Some(mates),
+    gauges: if t.gauges is Some(_) {
+      Some(checks)
+    } else {
+      None
+    },
+  }
 }

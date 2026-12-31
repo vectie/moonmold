@@ -1,6 +1,7 @@
 ///|
 #derive(FromJson, ToJson)
 priv enum Definition {
+  Sized(String, String)
   Shared(String)
   Local(Json)
   Linked(String, Json)
@@ -47,8 +48,9 @@ fn local_item(items : Array[Json], name : String) -> Json raise {
 }
 
 ///|
-fn Instance::item(p : Instance, base : Array[Json]) -> Json raise {
+fn Instance::item(p : Instance, base : Array[Json], t : Timeline) -> Json raise {
   let obj = match p.source {
+    Sized(id, name) => t.configured(id, name)
     Shared(id) => local_item(base, id)
     Local(row) | Linked(_, row) => row
     Fastener(d, l) => {
@@ -95,6 +97,14 @@ fn placed_item(row : Json, id : String, pose : @solid.Frame) -> Json raise {
 ///|
 fn Timeline::place(t : Timeline, source : Json) -> Json raise {
   let copies = t.copies()
+  let seen = Map([])
+  for m in t.modules.unwrap_or([]) {
+    guard m.id > 0 && !seen.contains(m.id) else {
+      fail("Choose a unique positive module")
+    }
+    seen[m.id] = true
+    ignore(t.path(m.id))
+  }
   if copies.is_empty() {
     return source
   }
@@ -105,7 +115,9 @@ fn Timeline::place(t : Timeline, source : Json) -> Json raise {
   let rows = items.copy()
   for p in copies {
     guard p.group >= 0 else { fail("Use nonnegative module numbers") }
-    rows.push(placed_item(p.item(items), p.name(), p.pose))
+    rows.push(
+      placed_item(p.item(items, t), p.name(), t.placement(p.group).then(p.pose)),
+    )
   }
   guard source is Object(doc) else { fail("Missing scene") }
   let next = if items.is_empty() && stock(Json::null(), "shell") is Object(base) {
@@ -129,6 +141,14 @@ fn Design::definition_id(d : Design, id : String) -> String {
     if c.name() == id {
       match c.source {
         Shared(key) => return key
+        Sized(key, size) =>
+          return key +
+            "-size-" +
+            (d.timeline.family
+            .unwrap_or([])
+            .search_by(v => v.name == size)
+            .unwrap_or(-1) +
+            1).to_string()
         Fastener(dia, length) =>
           return "fastener-" + dia.to_string() + "x" + length.to_string()
         _ => return id
@@ -150,10 +170,15 @@ fn Design::bom(d : Design) -> Json {
     }
   }
   let rows : Array[Json] = []
+  let paths = Map([])
+  for p in d.timeline.copies() {
+    paths[p.name()] = d.timeline.path(p.group) catch { _ => [] }
+  }
   for id, names in groups {
     rows.push({
       "definition": id,
       "occurrences": Json(names),
+      "module_paths": Json(names.map(n => paths.get(n).unwrap_or([]))),
       "quantity": names.length(),
       "volume_mm3": volumes[id],
     })
@@ -183,14 +208,16 @@ fn Design::product_tree(d : Design) -> Json raise {
       definitions.push({ "id": "def-" + key, "parts": [part], "slots": [] })
       known[key] = part
     }
+    let parent = d.timeline.placement(group)
     let world = d.rig
       .bind(r => r.poses.get(id))
       .unwrap_or(@solid.identity())
+      .then(parent)
       .then(pose)
     let placement : Json = {
       "id": slot,
       "child": "def-" + key,
-      "pose": Json(world),
+      "pose": Json(parent.inverse().then(world)),
     }
     if group == 0 {
       root.push(placement)
@@ -204,12 +231,23 @@ fn Design::product_tree(d : Design) -> Json raise {
     }
   }
   for p in d.timeline.copies() {
-    insert(p.name(), p.item(base), p.pose, p.group, p.slot)
+    insert(p.name(), p.item(base, d.timeline), p.pose, p.group, p.slot)
+    for id in d.timeline.path(p.group) {
+      ignore(children.get_or_init(id, () => []))
+    }
+  }
+  for group, _ in children {
+    let key = "module-" + group.to_string()
+    let m = d.timeline.branch(group)
+    let slots = if m.parent == 0 { root } else { children[m.parent] }
+    slots.push({ "id": key, "child": key, "pose": Json(m.pose) })
   }
   for group, slots in children {
-    let key = "module-" + group.to_string()
-    definitions.push({ "id": key, "parts": [], "slots": Json(slots) })
-    root.push({ "id": key, "child": key, "pose": Json(@solid.identity()) })
+    definitions.push({
+      "id": "module-" + group.to_string(),
+      "parts": [],
+      "slots": Json(slots),
+    })
   }
   definitions.push({ "id": "assembly", "slots": Json(root), "parts": [] })
   {
@@ -226,7 +264,10 @@ fn Station::component(s : Station, studio : Studio) -> Design raise {
   let t = d.timeline
   let copies = t.copies().copy()
   let k = s.choices[0]
-  let src = if k == 0 || k == 1 || k == 4 {
+  if k == 6 {
+    return s.nest(d)
+  }
+  let src = if k == 7 || k == 0 || k == 1 || k == 4 {
     let base = d.definitions()
     guard base.get(s.index(0)) is Some(row) &&
       row is { "id": String(id), "presentation_only": false, .. } else {
@@ -234,6 +275,11 @@ fn Station::component(s : Station, studio : Studio) -> Design raise {
     }
     if k == 1 {
       Definition::Local(row)
+    } else if k == 7 {
+      guard t.family.unwrap_or([]).get(s.index(2)) is Some(size) else {
+        fail("Choose a saved size number")
+      }
+      Sized(id, size.name)
     } else {
       Shared(id)
     }
@@ -249,8 +295,8 @@ fn Station::component(s : Station, studio : Studio) -> Design raise {
     let i = s.index(1)
     guard copies.get(i) is Some(old) else { fail("Choose a placed component") }
     copies[i] = match k {
-      3 => { ..old, source: Local(old.item(d.definitions())), }
-      4 => { ..old, source: src, }
+      3 => { ..old, source: Local(old.item(d.definitions(), t)), }
+      4 | 7 => { ..old, source: src, }
       _ => { ..old, pose: position, }
     }
   }

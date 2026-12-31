@@ -8,6 +8,7 @@ priv struct Timeline {
   parameters : Parameters?
   requirements : Array[Requirement]?
   family : Array[Variant]?
+  modules : Array[Module]?
   instances : Array[Instance]?
   sheets : Array[SheetEdit]?
   profiles : Array[Profile]?
@@ -159,6 +160,7 @@ fn Timeline::read(source : Json) -> Timeline raise {
     parameters: None,
     requirements: None,
     family: None,
+    modules: None,
     instances: None,
     sheets: None,
     profiles: None,
