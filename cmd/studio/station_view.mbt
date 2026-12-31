@@ -14,6 +14,7 @@ fn Command::caption(c : Command, s : Studio) -> String {
     Plastic => s.l("Molded detail", "模塑特征")
     Drawings => s.l("Drawings", "工程图")
     Results => s.l("Saved checks", "已存检查")
+    Surfaces => s.l("Surfaces", "曲面")
     Routes => s.l("Profile tools", "截面工具")
     Solid => s.l("Sketch to solid", "草图生成实体")
     Drill => s.l("Hole", "孔")
@@ -39,6 +40,32 @@ fn Station::fields(
   let rh = l("Round thread RH", "右旋圆牙")
   let lh = l("Round thread LH", "左旋圆牙")
   match a.op {
+    Surfaces => {
+      let options = [
+        [
+          l("Surface loft", "曲面放样"),
+          l("Fill boundary", "边界填充"),
+          l("Blend", "过渡曲面"),
+          l("Stitch shell", "缝合壳体"),
+        ],
+      ]
+      if a.choices[0] == 2 {
+        options.push(["G0", "G1", "G2"])
+      }
+      (
+        options,
+        [
+          l("First path", "起始路径"),
+          l("Paths", "路径数"),
+          l("Thickness", "厚度"),
+          l("Extend", "延伸比例"),
+          l("Pole", "控制点"),
+          "ΔX",
+          "ΔY",
+          "ΔZ",
+        ],
+      )
+    }
     Routes => {
       let k = a.choices[0]
       let options = [
@@ -336,6 +363,13 @@ fn Station::fields(
 fn Station::visible(a : Station, i : Int32) -> Bool {
   let k = a.choices[0]
   match a.op {
+    Surfaces =>
+      match k {
+        0 => true
+        1 => i != 1
+        2 => i == 0 || i == 2
+        _ => i < 2
+      }
     Routes =>
       match k {
         0 => i < 6
@@ -440,7 +474,7 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
   } else if checking {
     [Weight, Measure, Surface, Interference, Tolerances, Results]
   } else {
-    [Solid, Drill, Rows, Hollow, RoundEdges, FaceChange, Routes]
+    [Solid, Drill, Rows, Hollow, RoundEdges, FaceChange, Routes, Surfaces]
   }
   p.text(17, TOP + 27, a.op.caption(s), SUB, strong=true, limit=160)
   for i, op in ops {
@@ -453,7 +487,7 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
       op.caption(s),
       OpenTool(op),
       on=op == a.op,
-      enabled=op is (Solid | Flange | Member | Routes) ||
+      enabled=op is (Solid | Flange | Member | Routes | Surfaces) ||
         !s.design.parts.is_empty(),
     )
   }
@@ -534,14 +568,14 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
     let idx = a.index(0) catch { _ => -1 }
     if s.design.timeline.sketches().get(idx) is Some(q) {
       let cells = q.solve(s.design).cells() catch { _ => [] }
-      p.text(18, TOP + 298, l("REGIONS", "区域"), SUB, strong=true, size=12)
+      p.text(18, TOP + 354, l("REGIONS", "区域"), SUB, strong=true, size=12)
       for i, cell in cells {
-        if TOP + 324 + i * 24 > h - FOOT - 10 {
+        if TOP + 380 + i * 24 > h - FOOT - 10 {
           break
         }
         p.text(
           18,
-          TOP + 324 + i * 24,
+          TOP + 380 + i * 24,
           (i + 1).to_string() + "    " + distance_text(cell.area_mm2) + " mm²",
           INK,
           limit=159,

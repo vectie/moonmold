@@ -136,6 +136,7 @@ fn Parameters::bind(
 ///|
 fn Op::category(op : Op) -> String {
   match op {
+    Skin(_) => "Skin"
     Routed(r) => if Json(r.kind) is String(k) { k } else { "" }
     Formed(Fold(_, _, _, _, _, _, _, _, _)) => "Fold"
     Formed(Beam(_, _, _, _, _, _)) => "Beam"

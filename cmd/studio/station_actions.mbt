@@ -2,6 +2,9 @@
 fn Studio::enter(s : Studio, op : Command) -> Unit raise {
   s.cancel()
   let next = Station::new(s, op)
+  if op == Surfaces {
+    next.patch_edit(s)
+  }
   if op == Routes &&
     s.focus is Some(i) &&
     s.design.timeline.steps[i].op is Routed(r) {
@@ -125,7 +128,13 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
         return
       }
       let d = a.build(s)
-      let part = if a.op == Routes && a.choices[0] < 2 && a.editing is None {
+      let part = if a.op == Surfaces {
+        if a.editing is Some(_) {
+          s.tree
+        } else {
+          d.parts.length() - 1
+        }
+      } else if a.op == Routes && a.choices[0] < 2 && a.editing is None {
         d.parts.length() - 1
       } else if (a.op.shop() || a.op == Routes) && a.editing is Some(_) {
         s.tree
@@ -136,7 +145,12 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
       } else {
         a.picks.get(0).map(p => p.part).unwrap_or(s.tree)
       }
-      a.result = if a.op.checking() {
+      a.result = if a.op == Surfaces &&
+        a.choices[0] == 2 &&
+        d.timeline.steps[a.editing.unwrap_or(d.timeline.cursor - 1)].op
+        is Skin(patch) {
+        patch.surfaces(d.timeline).1
+      } else if a.op.checking() {
         if a.op == Results {
           s.l("Remove check", "移除检查")
         } else {
@@ -165,7 +179,7 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
         s.filter = None
         s.accept(d)
         if (a.op == Solid && a.choices[1] == 0) ||
-          (a.op is (Member | Flange) && a.editing is None) ||
+          (a.op is (Member | Flange | Surfaces) && a.editing is None) ||
           (a.op == Routes && a.choices[0] < 2 && a.editing is None) {
           s.tree = d.parts.length() - 1
         }

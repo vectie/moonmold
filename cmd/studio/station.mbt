@@ -1,6 +1,7 @@
 ///|
 #derive(Eq)
 priv enum Command {
+  Surfaces
   Routes
   Solid
   Drill
@@ -44,6 +45,7 @@ fn Station::new(s : Studio, op : Command) -> Station {
   let picks = if s.selected is Some(hit) { [hit] } else { [] }
   let sketch = s.design.timeline.sketches().length().max(1).to_string()
   let values = match op {
+    Surfaces => ["1", "2", "1", "0", "1", "0", "0", "0"]
     Routes => ["1", "1", "1", "2", "0.01", "0", "0"]
     Solid => [sketch, "1", "12", "2"]
     Drill => ["8", "0", "0", "0", "14", "2"]
@@ -122,6 +124,9 @@ fn Station::key_list(
 fn Station::build(a : Station, s : Studio) -> Design raise {
   let d = s.design
   let t = d.timeline
+  if a.op == Surfaces {
+    return a.patch_build(s)
+  }
   if a.op == Routes {
     return a.route_build(s)
   }
@@ -168,7 +173,7 @@ fn Station::build(a : Station, s : Studio) -> Design raise {
   let k = a.key_at(s, 0)
   let id = k.occurrence
   let op : Op = match a.op {
-    Routes => fail("Choose a profile tool")
+    Routes | Surfaces => fail("Choose a profile tool")
     Solid
     | Attach
     | Actuate

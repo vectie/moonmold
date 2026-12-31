@@ -320,7 +320,7 @@ fn Studio::begin(
     let op = match f.op {
       Direct(_, e) => Direct(key, e)
       Finish(_, e) => Finish(key, e)
-      Formed(_) | Routed(_) => fail("No support to rebind")
+      Formed(_) | Routed(_) | Skin(_) => fail("No support to rebind")
       Mold(_, r) => Mold(key, r)
       Row(_, r) => Row(key, r)
       Build(r) => Build({ ..r, stop: Some(key), })

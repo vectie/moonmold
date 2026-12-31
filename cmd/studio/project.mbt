@@ -90,6 +90,7 @@ fn Studio::modify(s : Studio, m : Change) -> Unit raise {
 ///|
 fn Op::numbers(op : Op) -> Array[Double] {
   match op {
+    Skin(p) => if p.tool == Stitch { [] } else { [p.wall] }
     Routed(r) => if r.kind == PathCut { [r.span] } else { [r.span, r.angle] }
     Formed(recipe) => recipe.sizes()
     Mold(_, r) => [r.span, r.rise, r.wall]
@@ -125,6 +126,7 @@ fn Op::replace(op : Op, field : Int32, n : Double) -> Op raise {
     Routed(r) =>
       Routed(if field == 0 { { ..r, span: n, } } else { { ..r, angle: n, } })
     Formed(recipe) => Formed(recipe.resize(field, n))
+    Skin(p) => Skin({ ..p, wall: n, })
     Mold(k, r) =>
       Mold(
         k,

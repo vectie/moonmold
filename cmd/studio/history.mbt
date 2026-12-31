@@ -29,6 +29,7 @@ priv struct Step {
 ///|
 #derive(ToJson, FromJson)
 priv enum Op {
+  Skin(Patch)
   Routed(Route)
   Formed(Stock)
   Mold(@brep.Reference, Molding)
@@ -43,13 +44,14 @@ fn Op::creates(op : Op) -> Bool {
   op
   is (Build({ mode: Create, .. })
   | Formed(_)
+  | Skin(_)
   | Routed({ kind: Sweep | Loft, .. }))
 }
 
 ///|
 fn Op::keys(op : Op) -> Array[@brep.Reference] {
   match op {
-    Formed(_) | Routed(_) => []
+    Formed(_) | Routed(_) | Skin(_) => []
     Mold(k, _) | Row(k, _) => [k]
     Build(recipe) => if recipe.stop is Some(k) { [k] } else { [] }
     Direct(
@@ -72,6 +74,7 @@ fn Step::lower(f : Step, body : Json, t : Timeline, doc : Json) -> Json raise {
   match f.op {
     Formed(recipe) => recipe.compile(false).0
     Routed(r) => r.lower(t, body, f.id)
+    Skin(p) => ["Feature", Json(f.id), ["Freeform", Json(p.surfaces(t).0)]]
     Mold(k, recipe) => recipe.lower(k, f.id, body, evaluate(t, doc, None))
     Row(k, r) => r.lower(k, f.id, body)
     Build(r) => {
@@ -234,7 +237,14 @@ fn Timeline::source(
     let key = (f.part, f.id)
     let operation = Json(f.op)
     let refs = f.op.keys().copy()
-    let profile = if f.op is Routed(r) {
+    let profile = if f.op is Skin(p) {
+      guard p.first >= 0 &&
+        p.count >= 2 &&
+        p.count <= t.sketches().length() - p.first else {
+        fail("Check surface paths")
+      }
+      Json(Array::makei(p.count, i => t.sketches()[p.first + i].rail))
+    } else if f.op is Routed(r) {
       let profiles = t.sketches()
       let inputs = r.regions.mapi((i, _) => Json(profiles.get(r.start + i)))
       if r.path >= 0 {
