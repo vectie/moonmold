@@ -2,6 +2,9 @@
 fn Studio::enter(s : Studio, op : Command) -> Unit raise {
   s.cancel()
   let next = Station::new(s, op)
+  if op == Replicate {
+    next.edit_series(s)
+  }
   if op == Surfaces {
     next.patch_edit(s)
   }
@@ -165,6 +168,12 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
         } else {
           d.parts.length() - d.timeline.copies().length() + a.index(1)
         }
+      } else if a.op == Replicate && a.choices[1] == 0 {
+        if a.editing is Some(i) {
+          d.parts.search_by(p => p.id == d.timeline.steps[i].part).unwrap()
+        } else {
+          d.parts.length() - 1
+        }
       } else if a.op == Surfaces {
         if a.editing is Some(_) {
           s.tree
@@ -231,7 +240,8 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
             },
           )
         }
-        if (a.op == Solid && a.choices[1] == 0) ||
+        if (a.op == Replicate && a.choices[1] == 0 && a.editing is None) ||
+          (a.op == Solid && a.choices[1] == 0) ||
           (a.op is (Member | Flange | Library | Surfaces) && a.editing is None) ||
           (a.op == Routes && a.choices[0] < 2 && a.editing is None) {
           s.tree = d.parts.length() - 1

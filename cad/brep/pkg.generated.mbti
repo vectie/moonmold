@@ -83,6 +83,7 @@ pub fn Body::next_boundary(Self, @solid.Vec, @solid.Vec) -> (Int32, Double) rais
 pub fn Body::probe(Self, String, Reference, @solid.Vec) -> Probe raise
 pub fn Body::project_face(Self, String, Reference, @solid.Frame) -> Array[Array[(Reference, Curve)]] raise
 pub fn Body::properties(Self) -> Properties raise
+pub fn Body::replica(Self, @solid.Frame) -> Array[InputFace] raise
 pub fn Body::rolling_chains(Self, String) -> Array[(Reference, Array[Curve])]
 pub fn Body::rolling_loops(Self, String) -> Array[(Reference, Array[Curve])]
 pub fn Body::rolling_midline(Self, Int32) -> Curve raise

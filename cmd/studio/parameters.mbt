@@ -196,6 +196,7 @@ fn Parameters::bind(
 ///|
 fn Op::category(op : Op) -> String {
   match op {
+    Repeat(r) => "Repeat" + r.kind.to_string()
     Skin(_) => "Skin"
     Routed(r) => if Json(r.kind) is String(k) { k } else { "" }
     Formed(Fold(_, _, _, _, _, _, _, _, _)) => "Fold"
@@ -286,7 +287,8 @@ fn Timeline::sites(t : Timeline) -> Array[Site] {
         index: i,
         value: n,
         label: f.part + " / " + f.label + " · " + slot,
-        unit: if (f.op is Build({ tool: Turn, .. }) && k == 0) ||
+        unit: if f.op is Repeat({ kind: 1, .. }) ||
+          (f.op is Build({ tool: Turn, .. }) && k == 0) ||
           (f.op is Build({ tool: Taper, .. }) && k == 1) ||
           (f.op is Routed({ kind: Sweep | Loft | PolarCut, .. }) && k == 1) {
           Degrees

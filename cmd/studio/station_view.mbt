@@ -1,6 +1,7 @@
 ///|
 fn Command::caption(c : Command, s : Studio) -> String {
   match c {
+    Replicate => s.l("Pattern", "阵列")
     Construct => s.l("Work plane", "构造平面")
     Attach => s.l("Mate", "配合")
     Actuate => s.l("Joint input", "关节输入")
@@ -44,6 +45,34 @@ fn Station::fields(
   let rh = l("Round thread RH", "右旋圆牙")
   let lh = l("Round thread LH", "左旋圆牙")
   match a.op {
+    Replicate =>
+      (
+        [
+          [
+            l("Grid", "矩形"),
+            l("Polar", "环形"),
+            l("Mirror", "镜像"),
+            l("Along path", "沿路径"),
+            l("Translate", "平移"),
+          ],
+          [
+            l("New body", "新实体"),
+            l("Join", "合并"),
+            l("Cut", "切除"),
+            l("Common", "相交"),
+          ],
+        ],
+        [
+          l("Source part", "来源零件"),
+          l("Step · 0 body", "起始特征 · 0 实体"),
+          l("Steps", "特征数"),
+          l("Copies", "数量"),
+          l("Rows", "行数"),
+          l("Pitch / °", "间距 / °"),
+          l("Y pitch", "行距"),
+          l("Plane / path", "平面 / 路径"),
+        ],
+      )
     Construct =>
       (
         [
@@ -517,6 +546,15 @@ fn Station::fields(
 fn Station::visible(a : Station, i : Int32) -> Bool {
   let k = a.choices[0]
   match a.op {
+    Replicate =>
+      match i {
+        2 => a.values[1] != "0"
+        3 => k < 2 || k == 3
+        4 => k == 0
+        5 => k < 2 || k == 4
+        6 => k == 0 || k == 4
+        _ => true
+      }
     Construct => i != 4 || k == 9
     SurveyModel =>
       match a.choices[1] {
@@ -656,6 +694,7 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
       Routes,
       Surfaces,
       Construct,
+      Replicate,
     ]
   }
   p.text(17, TOP + 27, a.op.caption(s), SUB, strong=true, limit=160)

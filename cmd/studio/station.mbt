@@ -1,6 +1,7 @@
 ///|
 #derive(Eq)
 priv enum Command {
+  Replicate
   Construct
   SurveyModel
   Components
@@ -49,6 +50,7 @@ fn Station::new(s : Studio, op : Command) -> Station {
   let picks = if s.selected is Some(hit) { [hit] } else { [] }
   let sketch = s.design.timeline.sketches().length().max(1).to_string()
   let values = match op {
+    Replicate => ["1", "0", "1", "2", "1", "100", "20", "0"]
     Construct => ["0", "0", "0", "0", "0.5", "0"]
     SurveyModel => ["1", "4"]
     Components => [(s.tree + 1).to_string(), "0", "100", "0", "0", "6", "20"]
@@ -132,6 +134,9 @@ fn Station::key_list(
 fn Station::build(a : Station, s : Studio) -> Design raise {
   let d = s.design
   let t = d.timeline
+  if a.op == Replicate {
+    return a.replicate(s)
+  }
   if a.op == Construct {
     return a.work(s)
   }
@@ -187,7 +192,7 @@ fn Station::build(a : Station, s : Studio) -> Design raise {
   let k = a.key_at(s, 0)
   let id = k.occurrence
   let op : Op = match a.op {
-    Routes | Surfaces | Components => fail("Choose a profile tool")
+    Replicate | Routes | Surfaces | Components => fail("Choose a profile tool")
     Solid
     | Attach
     | Actuate

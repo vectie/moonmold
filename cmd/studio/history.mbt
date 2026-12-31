@@ -32,6 +32,7 @@ priv struct Step {
 ///|
 #derive(ToJson, FromJson)
 priv enum Op {
+  Repeat(Series)
   Skin(Patch)
   Routed(Route)
   Formed(Stock)
@@ -47,6 +48,7 @@ fn Op::creates(op : Op) -> Bool {
   op
   is (Build({ mode: Create, .. })
   | Formed(_)
+  | Repeat({ mode: Create, .. })
   | Skin(_)
   | Routed({ kind: Sweep | Loft, .. }))
 }
@@ -54,7 +56,7 @@ fn Op::creates(op : Op) -> Bool {
 ///|
 fn Op::keys(op : Op) -> Array[@brep.Reference] {
   match op {
-    Formed(_) | Routed(_) | Skin(_) => []
+    Formed(_) | Routed(_) | Skin(_) | Repeat(_) => []
     Mold(k, _) | Row(k, _) => [k]
     Build(recipe) => if recipe.stop is Some(k) { [k] } else { [] }
     Direct(
@@ -83,6 +85,7 @@ fn Step::lower(f : Step, body : Json, t : Timeline, doc : Json) -> Json raise {
         shape
       }
     }
+    Repeat(_) => fail("Missing pattern operands")
     Routed(r) => r.lower(t, body, f.id)
     Skin(p) => ["Feature", Json(f.id), ["Freeform", Json(p.surfaces(t).0)]]
     Mold(k, recipe) => recipe.lower(k, f.id, body, evaluate(t, doc, None))
@@ -163,6 +166,11 @@ fn Timeline::read(source : Json) -> Timeline raise {
 
 ///|
 fn Step::uses(f : Step, other : Step) -> Bool {
+  if f.op is Repeat(r) &&
+    other.part == r.source &&
+    (r.features.contains(other.id) || other.op.creates()) {
+    return true
+  }
   if f.part == other.part && other.op.creates() {
     return true
   }
@@ -268,7 +276,9 @@ fn Timeline::source(
     let key = (f.part, f.id)
     let operation = Json((f.op, f.offset))
     let refs = f.op.keys().copy()
-    let profile = if f.op is Formed(Catalog(stock)) && stock.form == PathStock {
+    let profile = if f.op is Repeat(r) {
+      Json((doc(), r.operands(lowered), t.sketches().get(r.frame)))
+    } else if f.op is Formed(Catalog(stock)) && stock.form == PathStock {
       Json(t.sketches().get(stock.radius.to_int() - 1).bind(p => p.rail))
     } else if f.op is Skin(p) {
       guard p.first >= 0 &&
@@ -319,7 +329,13 @@ fn Timeline::source(
     }
     let needs_parts = f.op is Mold(_, _) ||
       (f.op is Build(_) && !refs.is_empty())
-    let output = f.lower(body, t, if needs_parts { doc() } else { blank() }) catch {
+    let output = try {
+      if f.op is Repeat(r) {
+        r.lower(t, doc(), body, f.id, lowered)
+      } else {
+        f.lower(body, t, if needs_parts { doc() } else { blank() })
+      }
+    } catch {
       err => fail(f.part + " / " + f.label + " · " + err.to_string())
     }
     lowered[key] = {
