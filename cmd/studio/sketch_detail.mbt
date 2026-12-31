@@ -150,9 +150,10 @@ fn Profile::cut_circle(p : Profile, i : Int32, j : Int32) -> Profile raise {
 fn Profile::infer_segment(p : Profile, previous : Int32) -> Profile raise {
   guard p.shape(previous) is Line(a, b) else { return p }
   let delta = p.point(b).sub(p.point(a))
-  let kind : @sketch.Kind = if delta.x.abs() < 1.0e-7 {
+  let tol = delta.length() * 0.015
+  let kind : @sketch.Kind = if delta.x.abs() < tol {
     Vertical
-  } else if delta.y.abs() < 1.0e-7 {
+  } else if delta.y.abs() < tol {
     Horizontal
   } else {
     return p

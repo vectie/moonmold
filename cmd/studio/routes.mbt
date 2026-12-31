@@ -68,6 +68,7 @@ fn Route::lower(
   }
   let contours = r.regions.mapi((i, key) => {
     guard t.sketches().get(r.start + i) is Some(q) &&
+      q.blocks is None &&
       q.links.is_empty() &&
       !(q.plane is (Attached(_) | Work(_))) else {
       fail("Use independent local sections")

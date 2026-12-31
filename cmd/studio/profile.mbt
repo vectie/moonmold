@@ -23,6 +23,7 @@ priv struct Profile {
   points : Array[(Int32, Vec)]
   plan : @sketch.Plan
   links : Array[Projection]
+  blocks : Array[Block]?
   rail : @sketch.Spatial?
 }
 
@@ -33,6 +34,7 @@ fn empty_profile(plane : Support) -> Profile {
     points: [],
     plan: { next: 1, entities: [], free: [], rules: [], },
     links: [],
+    blocks: None,
     rail: None,
   }
 }
@@ -68,7 +70,11 @@ fn Support::frame(plane : Support, d : Design) -> @solid.Frame raise {
 }
 
 ///|
-fn Profile::solve(p : Profile, d : Design) -> @sketch.Layout raise {
+fn Profile::solve(
+  p : Profile,
+  d : Design,
+  limit~ : Int32 = 2147483647,
+) -> @sketch.Layout raise {
   let inv = p.plane.frame(d).inverse()
   let rows = p.points.copy()
   for link in p.links {
@@ -100,7 +106,12 @@ fn Profile::solve(p : Profile, d : Design) -> @sketch.Layout raise {
   if p.rail is Some(r) {
     ignore(r.solve())
   }
-  p.plan.solve(rows)
+  let entities = p.plan.entities.copy()
+  for b in p.blocks.unwrap_or([]) {
+    b.apply(d, inv, rows, entities, limit)
+  }
+  let plan = { ..p.plan, entities, }
+  plan.solve(rows)
 }
 
 ///|
@@ -198,7 +209,8 @@ fn Profile::drag(
   id : Int32,
   position : Vec,
 ) -> Profile raise {
-  guard !p.links.any(l => l.id == id) else {
+  guard !p.blocks.unwrap_or([]).any(b => b.nodes.any(pair => pair.1 == id)) &&
+    !p.links.any(l => l.id == id) else {
     fail("Projected point follows the part")
   }
   let points = p.points.map(row => {
@@ -215,7 +227,30 @@ fn Profile::drag(
 
 ///|
 fn Profile::rule(p : Profile, d : Design, r : @sketch.Rule) -> Profile raise {
-  Profile::{ ..p, plan: { ..p.plan, rules: p.plan.rules + [r], }, }.settle(d)
+  let candidate = { ..p, plan: { ..p.plan, rules: p.plan.rules + [r], }, }
+  candidate.settle(d) catch {
+    err => {
+      let alternatives = []
+      for i in 0..<p.plan.rules.length() {
+        let rules = candidate.plan.rules.copy()
+        ignore(rules.remove(i))
+        try {
+          ignore(Profile::{ ..p, plan: { ..p.plan, rules, }, }.solve(d))
+          alternatives.push(i + 1)
+        } catch {
+          _ => ()
+        }
+      }
+      if !alternatives.is_empty() {
+        fail(
+          err.to_string() +
+          " · try removing one of " +
+          Json(alternatives).stringify(),
+        )
+      }
+      fail(err.to_string())
+    }
+  }
 }
 
 ///|
@@ -225,6 +260,9 @@ fn Timeline::sketches(t : Timeline) -> Array[Profile] {
 
 ///|
 fn Timeline::sketch(t : Timeline, index : Int32, p : Profile) -> Timeline raise {
+  guard p.blocks.unwrap_or([]).all(b => b.source >= 0 && b.source < index) else {
+    fail("Use an earlier sketch")
+  }
   let profiles = t.sketches().copy()
   if index == profiles.length() {
     profiles.push(p)

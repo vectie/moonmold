@@ -412,6 +412,10 @@ fn Pad::panel(d : Pad, s : Studio, p : Paint) -> Array[Button] raise {
         (l("Tangent R", "右相切"), 27),
         (l("Text", "文字"), 28),
         (l("Drop last", "移除末项"), 12),
+        (l("Block #", "块编号"), 29),
+        (l("Project #", "投影编号"), 30),
+        (l("Split at t", "按 t 分割"), 31),
+        (l("Trim to t", "保留到 t"), 32),
       ] {
       control(
         p,
@@ -423,6 +427,8 @@ fn Pad::panel(d : Pad, s : Studio, p : Paint) -> Array[Button] raise {
         PadAction(n),
         on=n == 19 && d.infer,
         enabled=match n {
+          29 | 30 => d.index > 0
+          31 | 32 => sel
           19 | 20 => true
           28 => d.node is Some(_)
           12 => !d.model.plan.rules.is_empty()
@@ -433,21 +439,21 @@ fn Pad::panel(d : Pad, s : Studio, p : Paint) -> Array[Button] raise {
     }
     p.text(
       x,
-      y + 322,
-      l("Drag a dimension to resize.", "拖动尺寸可调整大小。"),
+      y + 391,
+      l("# earlier sketch · 0 < t < 1", "# 在前的草图 · 0 < t < 1"),
       SUB,
       limit=208,
     )
     p.text(
       x,
-      y + 348,
+      y + 415,
       l("Pick geometry, then mirror line.", "先选几何，再选镜像轴。"),
       SUB,
       limit=208,
     )
     p.text(
       x,
-      y + 374,
+      y + 439,
       l("Set count, then enter pitch.", "先设总数，再输入间距。"),
       SUB,
       limit=208,

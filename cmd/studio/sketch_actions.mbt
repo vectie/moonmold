@@ -67,6 +67,19 @@ fn Pad::button(p : Pad, s : Studio, i : Int32) -> Unit raise {
     9 => p.update(q.copy_entity(p.current, Pattern(p.copies, p.number())), d)
     18 => p.details = !p.details
     19 => p.infer = !p.infer
+    29 | 30 => {
+      let source = @string.parse_int(p.amount) - 1
+      guard source >= 0 && source < p.index else {
+        fail(s.l("Enter earlier sketch number", "输入靠前的草图编号"))
+      }
+      let shift = if i == 29 && p.node is Some(id) {
+        q.point(id)
+      } else {
+        v(0, 0, 0)
+      }
+      p.update(q.insert_block(d, source, shift, i == 30), d)
+    }
+    31 | 32 => p.update(q.trim_cubic(p.current, p.number(), i == 31), d)
     20 => {
       let n = p.number()
       guard n >= 2 && n <= 97 && n == n.round() else {

@@ -95,6 +95,7 @@ fn Step::lower(f : Step, body : Json, t : Timeline, doc : Json) -> Json raise {
         fail("Missing profile")
       }
       let linked = profile.plane is (Attached(_) | Work(_)) ||
+        profile.blocks is Some(_) ||
         !profile.links.is_empty() ||
         r.stop is Some(_)
       let seed = evaluate(t, if linked { doc } else { blank() }, None)
@@ -308,7 +309,11 @@ fn Timeline::source(
       for projection in p.links {
         refs.push(projection.source)
       }
-      Json(p)
+      if p.blocks is Some(_) {
+        Json((t.profiles, doc()))
+      } else {
+        Json(p)
+      }
     } else {
       Json::null()
     }
@@ -328,7 +333,13 @@ fn Timeline::source(
       return old.output
     }
     let needs_parts = f.op is Mold(_, _) ||
-      (f.op is Build(_) && !refs.is_empty())
+      (
+        f.op is Build(r) &&
+        (
+          !refs.is_empty() ||
+          t.sketches().get(r.sketch) is Some({ blocks: Some(_), .. })
+        )
+      )
     let output = try {
       if f.op is Repeat(r) {
         r.lower(t, doc(), body, f.id, lowered)
