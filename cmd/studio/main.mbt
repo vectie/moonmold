@@ -13,6 +13,33 @@ fn main {
   let h = 760 - TOP - FOOT
   let s = match args {
     [_, "open", path] | [_, "snapshot", path, _] => open_design(path, w, h)
+    [_, "audit", path, output] => {
+      let d = open_design(path, w, h).design
+      let t = d.timeline
+      let results : Array[Json] = []
+      for size in t.family.unwrap_or([]) {
+        let row : Json = try {
+          let candidate = rebuild(
+            { ..t, parameters: Some(size.apply(t.table())), },
+            Some(d),
+          )
+          { "name": size.name, "intent": candidate.intent_report() }
+        } catch {
+          err => { "name": size.name, "error": err.to_string() }
+        }
+        results.push(row)
+      }
+      let report : Json = {
+        "active": d.intent_report(),
+        "sizes": Json(results),
+      }
+      @fs.write_file(
+        output,
+        @utf8.encode(report.stringify(indent=2) + "\n")[:],
+        create_mode=CreateNew,
+      )
+      return
+    }
     [_, "impact", path, name, value, output] => {
       let d = open_design(path, w, h).design
       let t = d.timeline
@@ -78,7 +105,7 @@ fn main {
     [_, "new"] => Studio::new(blank(), w, h)
     _ =>
       fail(
-        "moonmold-studio [new | open PROJECT_OR_STEP | snapshot [PROJECT_OR_STEP] PNG | impact PROJECT NAME VALUE REPORT | link PROJECT EXTERNAL PART INDEX NEW_PROJECT | family PROJECT DIR | deliver PROJECT_OR_STEP DIR | compare PROJECT_OR_STEP RETURNED_STEP REPORT | restore-names SOURCE RETURNED_STEP NEW_STEP | smoke | version]",
+        "moonmold-studio [new | open PROJECT_OR_STEP | snapshot [PROJECT_OR_STEP] PNG | audit PROJECT REPORT | impact PROJECT NAME VALUE REPORT | link PROJECT EXTERNAL PART INDEX NEW_PROJECT | family PROJECT DIR | deliver PROJECT_OR_STEP DIR | compare PROJECT_OR_STEP RETURNED_STEP REPORT | restore-names SOURCE RETURNED_STEP NEW_STEP | smoke | version]",
       )
   }
   if args is ([_, "snapshot", path] | [_, "snapshot", _, path]) {

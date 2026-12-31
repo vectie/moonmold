@@ -13,6 +13,8 @@ fn open_design(path : String, w : Int32, h : Int32) -> Studio raise {
 fn Studio::deliver(s : Studio, dir : String) -> Unit raise {
   guard !@fs.path_exists(dir) else { fail("Choose a new delivery folder") }
   let d = s.design
+  d.validate_fit()
+  let intent = d.intent_report()
   let text = d.exchange_step()
   let replay = from_step(text, s.width, s.height)
   let (ok, comparison, _) = d.compare_exchange(replay.design)
@@ -31,6 +33,7 @@ fn Studio::deliver(s : Studio, dir : String) -> Unit raise {
     )
   }
   write("model.step", text)
+  write("intent.json", intent.stringify(indent=2) + "\n")
   write("bom.json", d.bom().stringify(indent=2) + "\n")
   write("cut-list.json", d.cut_list().stringify(indent=2) + "\n")
   write("source.mold.json", s.journal().stringify(indent=2) + "\n")
@@ -59,6 +62,7 @@ fn Studio::deliver(s : Studio, dir : String) -> Unit raise {
   let output : Json = {
     "schema": "vectie.moonmold.transfer.v1",
     "engineering": "model.step",
+    "intent": "intent.json",
     "editable": "source.mold.json",
     "roundtrip": "comparison.json",
     "mm_per_unit": origin.millimetres,

@@ -50,6 +50,15 @@ fn Relation::switch(r : Relation, a : String, b : String) -> Relation {
     Sum(_, _) => Sum(a, b)
     Difference(_, _) => Difference(a, b)
     Scale(_, _) => Scale(a, b)
+    Divide(_, _) => Divide(a, b)
+    Shorter(_, _) => Shorter(a, b)
+    Longer(_, _) => Longer(a, b)
+    Diagonal(_, _) => Diagonal(a, b)
+    Rise(_, _) => Rise(a, b)
+    Run(_, _) => Run(a, b)
+    AtLeast(_, _) => AtLeast(a, b)
+    AtMost(_, _) => AtMost(a, b)
+    Extent(_, _, _) => r
   }
 }
 
@@ -235,7 +244,24 @@ fn ParameterEditor::edit(
             Fixed(_) => Sum(a, b)
             Sum(x, y) => Difference(x, y)
             Difference(x, y) => Scale(x, y)
-            Scale(_, _) => Fixed(t.values()[p.name] catch { _ => 1.0 })
+            Scale(x, y) => Divide(x, y)
+            Divide(x, y) => Shorter(x, y)
+            Shorter(x, y) => Longer(x, y)
+            Longer(x, y) => Diagonal(x, y)
+            Diagonal(x, y) => Rise(x, y)
+            Rise(x, y) => Run(x, y)
+            Run(x, y) => AtLeast(x, y)
+            AtLeast(x, y) => AtMost(x, y)
+            AtMost(_, _) => {
+              guard s.design.parts.get(s.tree) is Some(part) else {
+                e.table = t.assign({ ..p, source: Fixed(1), })
+                return
+              }
+              Extent(part.id, 0, span_mm(part.body, 0))
+            }
+            Extent(id, k, _) if k < 2 =>
+              Extent(id, k + 1, span_mm(s.design.body(id), k + 1))
+            Extent(_, _, _) => Fixed(t.values()[p.name] catch { _ => 1.0 })
           }
           e.table = t.assign({ ..p, source, })
         }
@@ -446,6 +472,16 @@ fn ParameterEditor::panel(
       Sum(_, _) => l("Add   +", "相加   +")
       Difference(_, _) => l("Subtract   −", "相减   −")
       Scale(_, _) => l("Scale   ×", "缩放   ×")
+      Divide(_, _) => l("Divide   ÷", "相除   ÷")
+      Shorter(_, _) => l("Minimum", "最小值")
+      Longer(_, _) => l("Maximum", "最大值")
+      Diagonal(_, _) => l("Hypotenuse", "斜边长")
+      Rise(_, _) => l("Length × sin", "长度 × 正弦")
+      Run(_, _) => l("Length × cos", "长度 × 余弦")
+      AtLeast(_, _) => l("Require A ≥ B", "要求 A ≥ B")
+      AtMost(_, _) => l("Require A ≤ B", "要求 A ≤ B")
+      Extent(id, k, _) =>
+        id + " · " + ["X", "Y", "Z"][k] + l(" span", " 跨度")
     }
     param_button(p, list, x, 140, 208, mode, Method)
     if r.source.reads() is [a, b] {

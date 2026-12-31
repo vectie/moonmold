@@ -152,6 +152,7 @@ fn vise_design() -> Design raise {
     .bind(MateGap("jaw", "slide"), Some("Opening"))
     .bind(SlideLimit("jaw", "slide", false), Some("Close"))
     .bind(InstanceOffset("bolt2", 0), Some("BoltX"))
+    .bind(InstanceOffset("bolt1", 0), Some("Margin"))
     .bind(InstanceOffset("slide", 0), Some("Rest"))
     .bind(StockOffset("guard", t.steps[4].id, 0), Some("Margin"))
     .bind(StockOffset("bearing", t.steps[6].id, 0), Some("BearingX"))
@@ -175,6 +176,15 @@ fn vise_design() -> Design raise {
       parameters: Some(table),
       family: Some(sizes),
       mates: Some(mates),
+      requirements: Some([
+        Linked(
+          InstanceOffset("bolt1", 0),
+          StockOffset("guard", t.steps[4].id, 0),
+        ),
+        Gap("base", "bolt1", 0),
+        Gap("base", "bolt2", 0),
+        Gap("bearing", "slide", 1),
+      ]),
       gauges: Some([
         Mass("base", 7.85),
         Clearance("jaw", "slide"),

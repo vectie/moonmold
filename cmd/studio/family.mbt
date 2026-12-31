@@ -58,6 +58,17 @@ fn Studio::family(s : Studio, dir : String) -> Unit raise {
   }
   check_family(sizes, t.table())
   guard !@fs.path_exists(dir) else { fail("Choose a new folder") }
+  if t.requirements is Some(_) ||
+    t.table().rows.any(p => p.source is (AtLeast(_, _) | AtMost(_, _))) {
+    for size in sizes {
+      try {
+        let parameters = size.apply(t.table())
+        ignore(rebuild({ ..t, parameters: Some(parameters), }, Some(d)))
+      } catch {
+        err => fail(size.name + " · " + err.to_string())
+      }
+    }
+  }
   @fs.create_dir(dir)
   let reports : Array[Json] = []
   fn write(file : String, value : Json) -> Unit raise {
@@ -95,7 +106,7 @@ fn Studio::family(s : Studio, dir : String) -> Unit raise {
       reports.push({
         "name": size.name,
         "directory": folder,
-        "parameters": Json(parameters.values()),
+        "parameters": Json(model.timeline.table().values()),
         "checks": Json(model.findings.map(f => f.disposition)),
         "travel": match travel {
           None => Json::null()

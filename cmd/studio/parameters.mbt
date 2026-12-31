@@ -13,6 +13,15 @@ priv enum Relation {
   Sum(String, String)
   Difference(String, String)
   Scale(String, String)
+  Divide(String, String)
+  Shorter(String, String)
+  Longer(String, String)
+  Diagonal(String, String)
+  Rise(String, String)
+  Run(String, String)
+  AtLeast(String, String)
+  AtMost(String, String)
+  Extent(String, Int32, Double)
 }
 
 ///|
@@ -58,8 +67,18 @@ fn Timeline::table(t : Timeline) -> Parameters {
 ///|
 fn Relation::reads(r : Relation) -> Array[String] {
   match r {
-    Fixed(_) => []
-    Sum(a, b) | Difference(a, b) | Scale(a, b) => [a, b]
+    Fixed(_) | Extent(_, _, _) => []
+    Sum(a, b)
+    | Difference(a, b)
+    | Scale(a, b)
+    | Divide(a, b)
+    | Shorter(a, b)
+    | Longer(a, b)
+    | Diagonal(a, b)
+    | Rise(a, b)
+    | Run(a, b)
+    | AtLeast(a, b)
+    | AtMost(a, b) => [a, b]
   }
 }
 
@@ -99,6 +118,44 @@ fn Parameters::values(t : Parameters) -> Map[String, Double] raise {
       Sum(a, b) => read(a, p.unit) + read(b, p.unit)
       Difference(a, b) => read(a, p.unit) - read(b, p.unit)
       Scale(a, b) => read(a, p.unit) * read(b, Scalar)
+      Divide(a, b) => {
+        let x = visit(a)
+        let y = visit(b)
+        guard y != 0 &&
+          (
+            (definitions[a].unit == p.unit && definitions[b].unit == Scalar) ||
+            (definitions[a].unit == definitions[b].unit && p.unit == Scalar)
+          ) else {
+          fail(name + " · check dividend units and nonzero divisor")
+        }
+        x / y
+      }
+      Shorter(a, b) => read(a, p.unit).min(read(b, p.unit))
+      Longer(a, b) => read(a, p.unit).max(read(b, p.unit))
+      Diagonal(a, b) => {
+        let x = read(a, p.unit)
+        let y = read(b, p.unit)
+        (x * x + y * y).sqrt()
+      }
+      Rise(a, b) =>
+        read(a, p.unit) * @math.sin(read(b, Degrees) * @math.PI / 180)
+      Run(a, b) =>
+        read(a, p.unit) * @math.cos(read(b, Degrees) * @math.PI / 180)
+      AtLeast(a, b) | AtMost(a, b) => {
+        let x = read(a, p.unit)
+        let y = read(b, p.unit)
+        if p.source is AtLeast(_, _) {
+          x - y
+        } else {
+          y - x
+        }
+      }
+      Extent(_, axis, n) => {
+        guard p.unit == Millimetres && axis >= 0 && axis < 3 else {
+          fail(name + " · measure X, Y or Z in mm")
+        }
+        n
+      }
     }
     guard n.is_finite() else { fail("Nonfinite parameter " + name) }
     ignore(path.pop())

@@ -33,7 +33,7 @@ fn rebuild(input : Timeline, previous : Design?) -> Design raise {
   if input.family is Some(sizes) {
     check_family(sizes, input.table())
   }
-  let timeline = input.resolve_parameters(previous)
+  let timeline = input.measured(previous)
   let lowered = Map([])
   let source = timeline.source(
     prior=previous.map(d => d.lowered).unwrap_or(Map([])),
@@ -53,6 +53,9 @@ fn rebuild(input : Timeline, previous : Design?) -> Design raise {
     if !timeline.steps.any(f => f.op is Build(recipe) && recipe.sketch == i) {
       ignore(profile.solve(result))
     }
+  }
+  if timeline.cursor == timeline.steps.length() {
+    result.validate_fit()
   }
   { ..result.refresh(previous), lowered, }
 }

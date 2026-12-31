@@ -1,0 +1,179 @@
+///|
+#derive(FromJson, ToJson)
+priv enum Requirement {
+  Gap(String, String, Double)
+  InBox(String, Vec, Vec)
+  Linked(Destination, Destination)
+}
+
+///|
+fn span_mm(body : @brep.Body, k : Int32) -> Double {
+  let (lo, hi) = body.bounds()
+  let size = hi.sub(lo)
+  [size.x, size.y, size.z][k]
+}
+
+///|
+// Measure each producer at its final feature, before any consumer is lowered.
+// A cached number is only a display hint in a saved file.
+fn Timeline::measured(input : Timeline, previous : Design?) -> Timeline raise {
+  guard input.parameters is Some(table) else { return input }
+  let mut t = input
+  if table.rows.any(p => p.source is Extent(_, _, _)) {
+    let at = Map([])
+    for i, step in t.steps {
+      if step.enabled {
+        at[step.part] = i + 1
+      }
+    }
+    let mut updated = table
+    for cursor in 0..<=t.cursor {
+      for p in table.rows {
+        guard p.source is Extent(id, k, _) && at.get(id).unwrap_or(0) == cursor else {
+          continue
+        }
+        let uses = table.downstream(p.name)
+        for b in table.bindings {
+          if !uses.contains(b.name) {
+            continue
+          }
+          match b.target {
+            FeatureField(part, key, _, _) | StockOffset(part, key, _) => {
+              guard t.steps.search_by(f => f.id == key && f.part == part)
+                is Some(j) &&
+                j >= cursor else {
+                fail(p.name + " · measured feature depends on its result")
+              }
+            }
+            SketchRule(_, _) =>
+              fail(p.name + " · use an upstream sketch dimension")
+            _ => ()
+          }
+        }
+        let before = Timeline::{
+          ..input,
+          parameters: Some(updated),
+          instances: None,
+          cursor,
+          mates: None,
+        }.resolve_parameters(None)
+        let d = evaluate(before, before.source(), None)
+        let n = span_mm(d.body(id), k)
+        updated = updated.assign({ ..p, source: Extent(id, k, n), })
+      }
+    }
+    t = { ..input, parameters: Some(updated), }
+  }
+  let result = t.resolve_parameters(previous)
+  let values = result.table().values()
+  for p in result.table().rows {
+    if p.source is (AtLeast(a, b) | AtMost(a, b)) && values[p.name] < -1.0e-9 {
+      fail(
+        p.name +
+        " · " +
+        a +
+        " " +
+        values[a].to_string() +
+        (if p.source is AtLeast(_, _) { " < " } else { " > " }) +
+        b +
+        " " +
+        values[b].to_string() +
+        " · adjust " +
+        a +
+        " or " +
+        b,
+      )
+    }
+  }
+  result
+}
+
+///|
+fn Design::validate_fit(d : Design) -> Unit raise {
+  for req in d.timeline.requirements.unwrap_or([]) {
+    match req {
+      Gap(a, b, min) => {
+        let result = d.body(a).clearance(d.body(b))
+        guard a != b &&
+          min >= 0 &&
+          result.contact != Interference &&
+          result.gap_mm + 1.0e-8 >= min else {
+          fail(
+            a +
+            " / " +
+            b +
+            " · require " +
+            min.to_string() +
+            " mm clearance, measured " +
+            distance_text(result.gap_mm) +
+            " mm. Adjust placement or dimensions.",
+          )
+        }
+      }
+      InBox(id, lo, hi) => {
+        let (a, b) = d.body(id).bounds()
+        guard a.x >= lo.x &&
+          a.y >= lo.y &&
+          a.z >= lo.z &&
+          b.x <= hi.x &&
+          b.y <= hi.y &&
+          b.z <= hi.z else {
+          fail(id + " · outside design envelope")
+        }
+      }
+      Linked(a, b) => {
+        let bindings = d.timeline.table().bindings
+        guard bindings.search_by(v => v.target == a) is Some(i) &&
+          bindings.any(v => v.target == b && v.name == bindings[i].name) else {
+          fail(
+            "Link " +
+            Json(a).stringify() +
+            " and " +
+            Json(b).stringify() +
+            " to one parameter",
+          )
+        }
+      }
+    }
+  }
+}
+
+///|
+fn Design::intent_report(d : Design) -> Json raise {
+  let t = d.timeline
+  let table = t.table()
+  let values = table.values()
+  let unlinked = t
+    .sites()
+    .filter(s => !table.bindings.any(b => b.target == s.target))
+    .map(s => s.label)
+  let limits : Array[Json] = []
+  for p in table.rows {
+    if p.source is (AtLeast(_, _) | AtMost(_, _)) {
+      limits.push({
+        "name": p.name,
+        "margin": values[p.name],
+        "unit": Json(p.unit),
+      })
+    }
+  }
+  let blockers = d.findings.filter(f => {
+    ["interference", "unresolved", "review"].contains(f.disposition)
+  })
+  {
+    "schema": "vectie.moonmold.intent.v1",
+    "built": true,
+    "limits": Json(limits),
+    "requirements": Json(t.requirements.unwrap_or([])),
+    "independent_sites": Json(unlinked),
+    "checks_for_review": Json(blockers.map(f => f.request)),
+    "status": if !blockers.is_empty() {
+      "review"
+    } else if t.cursor < t.steps.length() {
+      "partial"
+    } else {
+      "evaluated"
+    },
+    "manufacturing_authority": false,
+  }
+}

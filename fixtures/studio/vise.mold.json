@@ -179,6 +179,14 @@
         {
           "target": [
             "InstanceOffset",
+            "bolt1",
+            0
+          ],
+          "name": "Margin"
+        },
+        {
+          "target": [
+            "InstanceOffset",
             "slide",
             0
           ],
@@ -264,6 +272,40 @@
         }
       ]
     },
+    "requirements": [
+      [
+        "Linked",
+        [
+          "InstanceOffset",
+          "bolt1",
+          0
+        ],
+        [
+          "StockOffset",
+          "guard",
+          "edit-5",
+          0
+        ]
+      ],
+      [
+        "Gap",
+        "base",
+        "bolt1",
+        0
+      ],
+      [
+        "Gap",
+        "base",
+        "bolt2",
+        0
+      ],
+      [
+        "Gap",
+        "bearing",
+        "slide",
+        1
+      ]
+    ],
     "family": [
       {
         "name": "V44",

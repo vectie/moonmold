@@ -63,5 +63,10 @@ fn Design::changes(d : Design, before : Design) -> Json raise {
     let retained = d.revision.unwrap().part(i).2
     parts.push({ "id": p.id, "retained": retained, "volume_mm3": p.volume })
   }
-  { "parameters": Json(edits), "features": Json(steps), "parts": Json(parts) }
+  {
+    "parameters": Json(edits),
+    "features": Json(steps),
+    "parts": Json(parts),
+    "intent": d.intent_report(),
+  }
 }
