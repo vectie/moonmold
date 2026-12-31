@@ -2,6 +2,10 @@
 
 ## Native runtime
 
+- [V56 vise](V56.md) exercises Opening at fixed margins and jaw sizes. In a copy of the saved family, change only V44 Margin from 6 to 10. The left hole moves but bolt1 stays at X = 6. Binding InstanceOffset("bolt1", 0) to Margin eliminated that interference in the experiment. Independently try V52 BearingWidth = 14 or V68 Jaw = 16. Both caused bearing/slide interference at full opening. All three STEP comparisons matched 11 parts and the family marked travel for review. Exchange fidelity and assembly fit answer different questions.
+
+- To reproduce a missed interval, add a fixed 2 mm cube with minimum corner (183, 14, 25) to V44 and a handle/cube clearance check. Compare slider Drive(0) with Drive(-2). The measured gap changes from 13.341 mm to 8 mm³ of overlap. Both family traces report zero sampled overlaps because they start at the upper stop and first advance 8.8 mm. Preserve the samples-only distinction. The interval checks in cad/scene/motion.mbt require a valid speed bound before reuse with coupled joints.
+
 - [Vise](V56.md) uses the rest assembly to place shared jaws, then solves the spindle and handle. Bind both the mate gap and slider stop. A full-turn-only sampling sequence can hide handle rotation. Check intermediate angles. A lower limit greater than the upper one must reject the edit before replacing the journal.
 
 - [Stock](V55.md) lowering depends on the step offset and on the referenced path for a path member. A change to either can move geometry without changing the stock sizes. Keep stock quantity in sync with shared occurrences.
