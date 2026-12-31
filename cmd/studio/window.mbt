@@ -86,6 +86,31 @@ fn Studio::event(
       }
       true
     }
+    0x303 => {
+      guard s.field is Some(n) else { return false }
+      let ptr = e[6]
+        .reinterpret_as_uint()
+        .to_uint64()
+        .lor(e[7].reinterpret_as_uint().to_uint64() << 32)
+      if ptr != 0 {
+        let count = text_len(ptr).to_int()
+        if count > 0 && count <= 384 {
+          let buf = Bytes::make(count, 0)
+          ignore(copy_text(buf, ptr, count.to_uint64()))
+          let text = @utf8.decode(buf[:])
+          if s.typed.length() + text.length() <= 96 &&
+            (
+              n < 0 ||
+              text
+              .to_array()
+              .every(c => (c >= '0' && c <= '9') || c == '-' || c == '.')
+            ) {
+            s.typed += text
+          }
+        }
+      }
+      true
+    }
     0x300 => {
       s.key(e[7], e[8].land(3) != 0)
       true
@@ -163,6 +188,7 @@ fn run(s : Studio, once : Bool) -> Unit raise {
   let e : FixedArray[Int32] = FixedArray::make(32, 0)
   let mut controls = []
   let mut redraw = true
+  let mut editing = false
   while true {
     let width = s.width + LEFT + RIGHT
     let height = s.height + TOP + FOOT
@@ -172,6 +198,14 @@ fn run(s : Studio, once : Bool) -> Unit raise {
     guard t != 0 else { fail("Cannot allocate the window texture") }
     defer destroy_texture(t)
     while s.width + LEFT + RIGHT == width && s.height + TOP + FOOT == height {
+      if editing != (s.field is Some(_)) {
+        editing = s.field is Some(_)
+        if editing {
+          ignore(start_text(window))
+        } else {
+          ignore(stop_text(window))
+        }
+      }
       if redraw {
         controls = s.panel(pixels)
         guard upload(t, 0, pixels.canvas.colors, 4 * width) != 0 &&
@@ -205,3 +239,16 @@ fn run(s : Studio, once : Bool) -> Unit raise {
     }
   }
 }
+
+///|
+extern "c" fn start_text(w : UInt64) -> Byte = "SDL_StartTextInput"
+
+///|
+extern "c" fn stop_text(w : UInt64) -> Byte = "SDL_StopTextInput"
+
+///|
+extern "c" fn text_len(p : UInt64) -> UInt64 = "strlen"
+
+///|
+#borrow(b)
+extern "c" fn copy_text(b : Bytes, p : UInt64, n : UInt64) -> UInt64 = "memmove"

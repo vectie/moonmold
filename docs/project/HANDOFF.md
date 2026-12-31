@@ -2,6 +2,11 @@
 
 ## Native runtime
 
+- [Project files](V39.md) carry the journal. Keep the feature label
+  independent from the reference key. Rebind from the earlier cursor
+  when the final body hides the required support. Only checkpoint an
+  accepted revision, including after undo or redo.
+
 - [Studio](V38.md) and the form workbench are separate native hosts.
   Build the Apple silicon window with the package script's `--studio`
   switch. Check the relocated SDL install name and both signatures

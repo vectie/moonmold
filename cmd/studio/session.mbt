@@ -62,8 +62,14 @@ priv struct Studio {
   mut problem : Bool
   mut zh : Bool
   mut filter : @brep.Kind?
-  undo : Array[Json]
-  redo : Array[Json]
+  undo : Array[Timeline]
+  redo : Array[Timeline]
+  mut focus : Int32?
+  mut field : Int32?
+  mut rebind : Bool
+  mut recovery : String?
+  mut page : Int32
+  mut parts_page : Int32
   mut width : Int32
   mut height : Int32
   mut drawing : Picture?
@@ -73,7 +79,13 @@ priv struct Studio {
 
 ///|
 fn Studio::new(source : Json, width : Int32, height : Int32) -> Studio raise {
-  let design = compile(source, None)
+  let book : Journal = if source is { "schema": String(schema), .. } &&
+    schema == BOOK {
+    @json.from_json(source)
+  } else {
+    { schema: BOOK, undo: [], redo: [], design: Timeline::read(source), }
+  }
+  let design = rebuild(book.design, None)
   {
     design,
     camera: fit(design, width, height),
@@ -90,8 +102,14 @@ fn Studio::new(source : Json, width : Int32, height : Int32) -> Studio raise {
     problem: false,
     zh: false,
     filter: None,
-    undo: [],
-    redo: [],
+    undo: book.undo,
+    redo: book.redo,
+    focus: None,
+    field: None,
+    rebind: false,
+    recovery: None,
+    page: 0,
+    parts_page: 0,
     width,
     height,
     drawing: None,
@@ -142,6 +160,8 @@ fn Studio::message(s : Studio, text : String, problem~ : Bool = false) -> Unit {
 
 ///|
 fn Studio::cancel(s : Studio) -> Unit {
+  s.field = None
+  s.rebind = false
   s.draft = None
   s.gesture = Idle
   s.typed = ""
@@ -153,6 +173,7 @@ fn Studio::cancel(s : Studio) -> Unit {
 ///|
 fn Studio::select(s : Studio, pick : Pick?) -> Unit {
   s.cancel()
+  s.focus = None
   s.selected = pick
   s.hover = None
   s.datum = None
@@ -197,24 +218,30 @@ fn Studio::preview(s : Studio, value : String) -> Unit {
 
 ///|
 fn Studio::accept(s : Studio, d : Design) -> Unit {
-  s.undo.push(s.design.source)
+  s.undo.push(s.design.timeline)
   s.redo.clear()
   s.design = d
   s.tree = 0
   s.start = false
+  s.page = 0
+  s.parts_page = 0
   s.select(None)
+  s.checkpoint()
 }
 
 ///|
 fn Studio::restore(s : Studio, forward : Bool) -> Unit raise {
   let (a, b) = if forward { (s.redo, s.undo) } else { (s.undo, s.redo) }
   guard a.last() is Some(source) else { return }
-  let next = compile(source, Some(s.design))
-  b.push(s.design.source)
+  let next = rebuild(source, Some(s.design))
+  b.push(s.design.timeline)
   ignore(a.pop())
   s.design = next
   s.tree = 0
+  s.page = 0
+  s.parts_page = 0
   s.select(None)
+  s.checkpoint()
 }
 
 ///|
@@ -236,6 +263,25 @@ fn Studio::begin(
     return
   }
   let p = s.frame().pick(s.design, x, y, s.filter)
+  if s.rebind && s.focus is Some(index) {
+    guard p is Some(hit) else {
+      fail(s.l("Pick a new support", "重新选取支撑"))
+    }
+    let f = s.design.timeline.steps[index]
+    guard s.design.parts[hit.part].id == f.part else {
+      fail(s.l("Select the same part", "请选择同一零件"))
+    }
+    let key = s.design.reference(hit)
+    guard key.kind == f.op.keys()[0].kind else {
+      fail(s.l("Select the same entity type", "请选择同一类型"))
+    }
+    let op = match f.op {
+      Direct(_, e) => Direct(key, e)
+      Finish(_, e) => Finish(key, e)
+    }
+    s.modify(Redefine(op))
+    return
+  }
   let last = s.tool
   let same = p == s.selected
   s.select(p)

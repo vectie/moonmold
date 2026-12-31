@@ -25,6 +25,12 @@ priv enum Action {
   Step(Int32)
   Snap
   Save(Bool)
+  ExportScene
+  Inspect(Int32)
+  Page(Int32)
+  PartPage(Int32)
+  History(Int32)
+  Field(Int32)
   Language
   Apply
   Cancel
@@ -54,17 +60,20 @@ fn Studio::resize(s : Studio, w : Int32, h : Int32) -> Unit {
 }
 
 ///|
-fn Studio::save(s : Studio, step : Bool) -> Unit raise {
-  guard s.draft is None && s.typed.is_empty() else {
+fn Studio::save(s : Studio, step : Bool, scene~ : Bool = false) -> Unit raise {
+  guard s.draft is None && s.typed.is_empty() && s.field is None && !s.rebind else {
     fail(s.l("Apply or cancel the draft first", "请先应用或取消草稿"))
   }
-  let ext = if step { ".step" } else { ".scene.json" }
-  let mut serial = 1
-  let mut path = "MoonMold" + ext
-  while @fs.path_exists(path) {
-    serial += 1
-    path = "MoonMold-" + serial.to_string() + ext
-  }
+  let path = fresh_file(
+    "MoonMold",
+    if step {
+      ".step"
+    } else if scene {
+      ".scene.json"
+    } else {
+      ".mold.json"
+    },
+  )
   guard !step || !s.design.revision.needs_sheet_copy() else {
     fail(
       s.l(
@@ -75,9 +84,10 @@ fn Studio::save(s : Studio, step : Bool) -> Unit raise {
   let data = if step {
     s.design.revision.step
   } else {
-    s.design.source.stringify(indent=2) + "\n"
+    (if scene { s.design.source } else { s.journal() }).stringify(indent=2) +
+    "\n"
   }
-  @fs.write_string_to_file(path, data)
+  @fs.write_file(path, @utf8.encode(data)[:], create_mode=CreateNew)
   s.message(s.l("Saved ", "已保存 ") + path)
 }
 
@@ -142,16 +152,58 @@ fn Studio::action(s : Studio, a : Action) -> Unit raise {
     }
     Snap =>
       s.snap = if s.snap == 1 { 0.1 } else if s.snap == 0.1 { 5 } else { 1 }
+    ExportScene => s.save(false, scene=true)
+    Inspect(i) => s.focus_step(i)
+    Page(n) => s.page = n
+    PartPage(n) => s.parts_page = n
+    Field(n) => {
+      s.cancel()
+      s.field = Some(n)
+    }
+    History(k) =>
+      if s.focus is Some(i) {
+        if k == 7 {
+          s.cancel()
+          s.rebind = true
+          s.message(
+            s.l(
+              "Pick the new support, or Esc to cancel", "重新选择支撑，或按 Esc 取消",
+            ),
+          )
+        } else {
+          s.modify(
+            match k {
+              0 => Toggle
+              1 => Duplicate
+              2 => Reorder(i - 1)
+              3 => Reorder(i + 1)
+              4 => Roll(i)
+              5 => Roll(s.design.timeline.steps.length())
+              6 => Remove
+              _ => Roll(i + 1)
+            },
+          )
+        }
+      }
     Save(step) => s.save(step)
     Language => {
       s.zh = !s.zh
       s.message("")
     }
-    Apply => if s.draft is Some(d) { s.accept(d) }
+    Apply =>
+      if s.field is Some(_) {
+        s.submit()
+      } else if s.draft is Some(d) {
+        s.accept(d)
+      }
     Cancel =>
       if s.start {
         s.start = false
-      } else if s.draft is Some(_) || !s.typed.is_empty() || s.typing {
+      } else if s.rebind ||
+        s.field is Some(_) ||
+        s.draft is Some(_) ||
+        !s.typed.is_empty() ||
+        s.typing {
         s.cancel()
       } else {
         s.select(None)
@@ -166,6 +218,16 @@ fn Studio::key(s : Studio, k : Int32, shift : Bool) -> Unit raise {
     return
   }
   if s.start {
+    return
+  }
+  if s.field is Some(_) {
+    if k == 13 {
+      s.submit()
+    } else if (k == 8 || k == 127) && !s.typed.is_empty() {
+      let chars = s.typed.to_array()
+      ignore(chars.pop())
+      s.typed = String::from_array(chars)
+    }
     return
   }
   if ((k >= 48 && k <= 57) || k == 45 || k == 46) && s.tool is Some(_) {

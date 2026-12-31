@@ -26,6 +26,11 @@ fn main {
     return
   }
   s.start = args is [_, "new"]
+  if !(args is [_, "smoke"]) {
+    s.recovery = Some(
+      fresh_file("MoonMold-Recovery-" + process_id().to_string(), ".mold.json"),
+    )
+  }
   if args is [_, "smoke"] {
     s.smoke()
   }

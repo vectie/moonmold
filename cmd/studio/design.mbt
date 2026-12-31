@@ -13,6 +13,7 @@ priv struct Part {
 
 ///|
 priv struct Design {
+  timeline : Timeline
   source : Json
   revision : @scene.Revision
   parts : Array[Part]
@@ -20,6 +21,12 @@ priv struct Design {
 
 ///|
 fn compile(source : Json, previous : Design?) -> Design raise {
+  rebuild(Timeline::read(source), previous)
+}
+
+///|
+fn rebuild(timeline : Timeline, previous : Design?) -> Design raise {
+  let source = timeline.source()
   guard source is { "objects": Array(items), .. } else {
     fail("Expected a native scene")
   }
@@ -53,7 +60,7 @@ fn compile(source : Json, previous : Design?) -> Design raise {
     }
   })
   guard !parts.is_empty() else { fail("The scene has no parts") }
-  { source, revision, parts, }
+  { timeline, source, revision, parts, }
 }
 
 ///|
@@ -137,30 +144,7 @@ fn Design::reference(d : Design, p : Pick) -> @brep.Reference raise {
 fn Design::change(d : Design, p : Pick, edit : @brep.Edit) -> Design raise {
   guard p.kind == edit.target_kind() else { fail("Select a compatible entity") }
   let key = d.reference(p)
-  guard d.source is Object(doc) &&
-    doc.get("objects") is Some(Array(rows)) &&
-    rows[p.part] is Object(item) &&
-    item.get("shape") is Some(shape) else {
-    fail("Missing feature")
-  }
-  let obj = item.copy()
-  let objects = rows.copy()
-  let next = doc.copy()
-  let mut k = 1
-  let input = shape.stringify()
-  while input.contains("\"edit-" + k.to_string() + "\"") {
-    k += 1
-  }
-  obj["shape"] = [
-    "Direct",
-    "edit-" + k.to_string(),
-    Json(key),
-    Json(edit),
-    shape,
-  ]
-  objects[p.part] = Json::object(obj)
-  next["objects"] = Json::array(objects)
-  compile(Json::object(next), Some(d))
+  rebuild(d.timeline.add(d.parts[p.part].id, Direct(key, edit)), Some(d))
 }
 
 ///|

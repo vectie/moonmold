@@ -16,6 +16,9 @@ PNG projections from a local MoonBit process. Scripts are disabled.
 edge or vertex, drag a dimension and apply or discard the exact preview.
 Run `moon run --target native cmd/studio` with SDL3 installed, or
 launch the packaged `bin/moonmold-studio`.
+[Project history](docs/project/V39.md) keeps feature edits, rollback and
+undo across sessions. Save a project to continue editing and export a
+scene for other tools.
 
 ## Start the workbench
 

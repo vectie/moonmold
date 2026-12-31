@@ -53,7 +53,17 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
     0xDDE8EC,
     size=14,
     strong=true,
-    limit=w - LEFT - 350,
+    limit=w - LEFT - 440,
+  )
+  control(
+    p,
+    list,
+    w - 416,
+    10,
+    97,
+    l("Scene", "导出场景"),
+    ExportScene,
+    enabled=!s.start,
   )
   control(
     p,
@@ -163,11 +173,34 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
     TOP + 29,
     l("PARTS", "零件") + "    " + s.design.parts.length().to_string(),
   )
-  for i, part in s.design.parts {
-    let b = TOP + 46 + i * 35
-    if b > h - 225 {
-      break
-    }
+  let count = s.design.parts.length()
+  let cap = s.part_capacity(h)
+  let start = s.parts_page.min((count - cap).max(0)).max(0)
+  if count > cap {
+    control(
+      p,
+      list,
+      111,
+      TOP + 9,
+      30,
+      "<",
+      PartPage((start - cap).max(0)),
+      enabled=start > 0,
+    )
+    control(
+      p,
+      list,
+      146,
+      TOP + 9,
+      30,
+      ">",
+      PartPage(start + cap),
+      enabled=start + cap < count,
+    )
+  }
+  for i in start..<(start + cap).min(count) {
+    let part = s.design.parts[i]
+    let b = TOP + 46 + (i - start) * 35
     let active = i == s.tree
     if active {
       p.rect(9, b, LEFT - 18, 32, WASH, r=6)
@@ -188,6 +221,7 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
     list.push({ x: 9, y: b, width: LEFT - 18, height: 32, action: Choose(i), })
   }
   let part = s.show().parts[s.tree]
+  s.history_list(p, list, h)
   p.rect(16, h - 173, LEFT - 32, 1, RULE)
   label(18, h - 146, l("BOUNDS", "包围尺寸") + "    mm")
   let (lo, hi) = part.body.bounds()
@@ -198,194 +232,198 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
     p.text(55, b, distance_text(size), INK, strong=true)
   }
   let a = x + 18
-  let top = TOP + 32
-  p.text(
-    a,
-    top,
-    if s.selected is Some(k) {
-      (match k.kind {
-        Face => l("Face", "面")
-        Edge => l("Edge", "边")
-        Vertex => l("Vertex", "顶点")
-      }) +
-      "  " +
-      (k.index + 1).to_string()
-    } else {
-      l("Selection", "选择")
-    },
-    INK,
-    size=17,
-    strong=true,
-  )
-  if s.draft is Some(_) {
-    p.text(x + 165, top, l("Preview", "预览"), ACCENT, strong=true)
-  }
-  if s.selected is Some(k) {
-    let tools = k.tools(s.design)
-    if s.datum is Some(datum) {
-      let m = if datum.area_mm2 is Some(area) {
-        distance_text(area) + " mm²"
-      } else if datum.length_mm is Some(length) {
-        distance_text(length) + " mm"
+  if s.focus is Some(index) {
+    s.inspector(p, list, a, index)
+  } else {
+    let top = TOP + 32
+    p.text(
+      a,
+      top,
+      if s.selected is Some(k) {
+        (match k.kind {
+          Face => l("Face", "面")
+          Edge => l("Edge", "边")
+          Vertex => l("Vertex", "顶点")
+        }) +
+        "  " +
+        (k.index + 1).to_string()
       } else {
-        l("Point", "点")
+        l("Selection", "选择")
+      },
+      INK,
+      size=17,
+      strong=true,
+    )
+    if s.draft is Some(_) {
+      p.text(x + 165, top, l("Preview", "预览"), ACCENT, strong=true)
+    }
+    if s.selected is Some(k) {
+      let tools = k.tools(s.design)
+      if s.datum is Some(datum) {
+        let m = if datum.area_mm2 is Some(area) {
+          distance_text(area) + " mm²"
+        } else if datum.length_mm is Some(length) {
+          distance_text(length) + " mm"
+        } else {
+          l("Point", "点")
+        }
+        p.text(a, top + 29, m, SUB)
+        if datum.radius_mm is Some(radius) {
+          p.text(a + 124, top + 29, "R " + distance_text(radius), SUB, limit=88)
+        }
+        if k.kind is Vertex {
+          let v = datum.frame.origin
+          for i, (name, z) in [("X", v.x), ("Y", v.y), ("Z", v.z)] {
+            p.text(
+              a,
+              top + 68 + 29 * i,
+              name + "   " + distance_text(z) + " mm",
+              INK,
+            )
+          }
+        }
       }
-      p.text(a, top + 29, m, SUB)
-      if datum.radius_mm is Some(radius) {
-        p.text(a + 124, top + 29, "R " + distance_text(radius), SUB, limit=88)
-      }
-      if k.kind is Vertex {
-        let v = datum.frame.origin
-        for i, (name, z) in [("X", v.x), ("Y", v.y), ("Z", v.z)] {
-          p.text(
-            a,
-            top + 68 + 29 * i,
-            name + "   " + distance_text(z) + " mm",
-            INK,
+      if !tools.is_empty() {
+        for i, t in tools {
+          let title = match t {
+            Push => l("Offset", "推拉")
+            Diameter => l("Diameter", "直径")
+            Bore => l("Drill", "钻孔")
+            Round => l("Fillet", "圆角")
+            Bevel => l("Chamfer", "倒角")
+          }
+          control(
+            p,
+            list,
+            a + i * 108,
+            top + 54,
+            100,
+            title,
+            Use(t),
+            on=s.tool == Some(t),
           )
         }
-      }
-    }
-    if !tools.is_empty() {
-      for i, t in tools {
-        let title = match t {
-          Push => l("Offset", "推拉")
-          Diameter => l("Diameter", "直径")
-          Bore => l("Drill", "钻孔")
-          Round => l("Fillet", "圆角")
-          Bevel => l("Chamfer", "倒角")
-        }
+        label(
+          a,
+          top + 116,
+          (match s.tool {
+            Some(Push) => l("Offset", "偏移")
+            Some(Round) => l("Radius", "半径")
+            Some(Bevel) => l("Setback", "退距")
+            Some(Bore) => l("Center bore diameter", "中心孔直径")
+            _ => l("Diameter", "直径")
+          }) +
+          "   mm",
+        )
+        let b = top + 129
+        p.rect(
+          a,
+          b,
+          126,
+          32,
+          if s.problem {
+            0xAC442C
+          } else if s.typing {
+            ACCENT
+          } else {
+            RULE
+          },
+          r=6,
+        )
+        p.rect(a + 1, b + 1, 124, 30, 0xFFFFFF, r=5)
+        p.text(
+          a + 9,
+          b + 22,
+          if s.typed.is_empty() {
+            l("Enter value", "输入数值")
+          } else {
+            s.typed
+          },
+          if s.typed.is_empty() {
+            SUB
+          } else {
+            INK
+          },
+          size=14,
+          limit=110,
+        )
+        list.push({ x: a, y: b, width: 126, height: 32, action: Input, })
+        control(p, list, a + 134, b + 1, 34, "−", Step(-1))
+        control(p, list, a + 174, b + 1, 34, "+", Step(1))
+        control(p, list, a, top + 184, 99, l("Cancel", "取消"), Cancel)
         control(
           p,
           list,
-          a + i * 108,
-          top + 54,
-          100,
-          title,
-          Use(t),
-          on=s.tool == Some(t),
+          a + 107,
+          top + 184,
+          101,
+          l("Apply", "应用"),
+          Apply,
+          primary=true,
+          enabled=s.draft is Some(_),
         )
       }
-      label(
-        a,
-        top + 116,
-        (match s.tool {
-          Some(Push) => l("Offset", "偏移")
-          Some(Round) => l("Radius", "半径")
-          Some(Bevel) => l("Setback", "退距")
-          Some(Bore) => l("Center bore diameter", "中心孔直径")
-          _ => l("Diameter", "直径")
-        }) +
-        "   mm",
-      )
-      let b = top + 129
-      p.rect(
-        a,
-        b,
-        126,
-        32,
-        if s.problem {
-          0xAC442C
-        } else if s.typing {
-          ACCENT
-        } else {
-          RULE
-        },
-        r=6,
-      )
-      p.rect(a + 1, b + 1, 124, 30, 0xFFFFFF, r=5)
+    } else {
       p.text(
-        a + 9,
-        b + 22,
-        if s.typed.is_empty() {
-          l("Enter value", "输入数值")
-        } else {
-          s.typed
-        },
-        if s.typed.is_empty() {
-          SUB
-        } else {
-          INK
-        },
-        size=14,
-        limit=110,
+        a,
+        top + 35,
+        l("Pick a face, edge or vertex.", "选择一个面、边或顶点。"),
+        SUB,
       )
-      list.push({ x: a, y: b, width: 126, height: 32, action: Input, })
-      control(p, list, a + 134, b + 1, 34, "−", Step(-1))
-      control(p, list, a + 174, b + 1, 34, "+", Step(1))
-      control(p, list, a, top + 184, 99, l("Cancel", "取消"), Cancel)
-      control(
-        p,
-        list,
-        a + 107,
-        top + 184,
-        101,
-        l("Apply", "应用"),
-        Apply,
-        primary=true,
-        enabled=s.draft is Some(_),
+      p.text(
+        a,
+        top + 60,
+        l("Drag a face to change its size.", "拖动平面调整尺寸。"),
+        SUB,
       )
-    }
-  } else {
-    p.text(
-      a,
-      top + 35,
-      l("Pick a face, edge or vertex.", "选择一个面、边或顶点。"),
-      SUB,
-    )
-    p.text(
-      a,
-      top + 60,
-      l("Drag a face to change its size.", "拖动平面调整尺寸。"),
-      SUB,
-    )
-    p.text(
-      a,
-      top + 85,
-      l("Drag an edge to round it.", "拖动边添加圆角。"),
-      SUB,
-    )
-    if s.hover is Some(hit) {
-      let who = s.design.parts[hit.part].id
-      p.text(a, top + 134, who, ACCENT, strong=true, limit=208)
-      let kind = match hit.kind {
-        Face => l("Face", "面")
-        Edge => l("Edge", "边")
-        Vertex => l("Vertex", "顶点")
+      p.text(
+        a,
+        top + 85,
+        l("Drag an edge to round it.", "拖动边添加圆角。"),
+        SUB,
+      )
+      if s.hover is Some(hit) {
+        let who = s.design.parts[hit.part].id
+        p.text(a, top + 134, who, ACCENT, strong=true, limit=208)
+        let kind = match hit.kind {
+          Face => l("Face", "面")
+          Edge => l("Edge", "边")
+          Vertex => l("Vertex", "顶点")
+        }
+        p.text(a, top + 159, kind + "  " + (hit.index + 1).to_string(), INK)
       }
-      p.text(a, top + 159, kind + "  " + (hit.index + 1).to_string(), INK)
     }
+    let b = h - 191
+    p.rect(a, b, 208, 1, RULE)
+    label(a, b + 29, l("PART VOLUME", "零件体积"))
+    p.text(
+      a,
+      b + 57,
+      distance_text(part.volume) + " mm³",
+      INK,
+      size=16,
+      strong=true,
+      limit=210,
+    )
+    p.text(
+      a,
+      b + 85,
+      part.body.faces.length().to_string() +
+      l(" faces     ", " 个面    ") +
+      part.body.edges.length().to_string() +
+      l(" edges", " 条边"),
+      SUB,
+    )
+    control(
+      p,
+      list,
+      a,
+      b + 104,
+      208,
+      l("Snap    ", "捕捉    ") + s.snap.to_string() + " mm",
+      Snap,
+    )
   }
-  let b = h - 191
-  p.rect(a, b, 208, 1, RULE)
-  label(a, b + 29, l("PART VOLUME", "零件体积"))
-  p.text(
-    a,
-    b + 57,
-    distance_text(part.volume) + " mm³",
-    INK,
-    size=16,
-    strong=true,
-    limit=210,
-  )
-  p.text(
-    a,
-    b + 85,
-    part.body.faces.length().to_string() +
-    l(" faces     ", " 个面    ") +
-    part.body.edges.length().to_string() +
-    l(" edges", " 条边"),
-    SUB,
-  )
-  control(
-    p,
-    list,
-    a,
-    b + 104,
-    208,
-    l("Snap    ", "捕捉    ") + s.snap.to_string() + " mm",
-    Snap,
-  )
   p.rect(0, h - FOOT, w, FOOT, if s.problem { 0xFAE9DF } else { 0xE3ECF1 })
   let message = if !s.notice.is_empty() {
     if s.problem {
