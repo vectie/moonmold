@@ -14,6 +14,7 @@ fn Command::caption(c : Command, s : Studio) -> String {
     Plastic => s.l("Molded detail", "模塑特征")
     Drawings => s.l("Drawings", "工程图")
     Results => s.l("Saved checks", "已存检查")
+    Components => s.l("Components", "组件")
     Surfaces => s.l("Surfaces", "曲面")
     Routes => s.l("Profile tools", "截面工具")
     Solid => s.l("Sketch to solid", "草图生成实体")
@@ -40,6 +41,32 @@ fn Station::fields(
   let rh = l("Round thread RH", "右旋圆牙")
   let lh = l("Round thread LH", "左旋圆牙")
   match a.op {
+    Components =>
+      (
+        [
+          [
+            l("Share", "共享实例"),
+            l("Copy", "独立副本"),
+            l("Fastener", "紧固件"),
+            l("Break link", "断开关联"),
+            l("Replace", "替换定义"),
+            l("Place", "调整位置"),
+          ],
+        ],
+        [
+          l("Source", "来源零件"),
+          if a.choices[0] < 3 {
+            l("Module / 0", "模块或 0")
+          } else {
+            l("Copy", "实例编号")
+          },
+          "X",
+          "Y",
+          "Z",
+          l("Diameter", "直径"),
+          l("Length", "长度"),
+        ],
+      )
     Surfaces => {
       let options = [
         [
@@ -363,6 +390,14 @@ fn Station::fields(
 fn Station::visible(a : Station, i : Int32) -> Bool {
   let k = a.choices[0]
   match a.op {
+    Components =>
+      match k {
+        0 | 1 => i < 5
+        2 => i > 0
+        3 => i == 1
+        4 => i < 2
+        _ => i >= 1 && i <= 4
+      }
     Surfaces =>
       match k {
         0 => true
@@ -400,7 +435,7 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
   p.rect(0, 0, w, h, 0xffffff)
   p.rect(0, 0, w, 51, 0x142937)
   p.text(18, 32, "MoonMold", 0xFFFFFF, strong=true, size=17)
-  let assembly = a.op is (Attach | Actuate | Travel)
+  let assembly = a.op is (Attach | Actuate | Travel | Components)
   let checking = a.op.checking()
   let shop = a.op.shop()
   let group = if shop {
@@ -470,7 +505,7 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
   let ops = if shop {
     [Command::Flange, Member, Plastic]
   } else if assembly {
-    [Attach, Actuate, Travel]
+    [Attach, Actuate, Travel, Components]
   } else if checking {
     [Weight, Measure, Surface, Interference, Tolerances, Results]
   } else {
@@ -534,7 +569,20 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
       )
     }
   }
-  if assembly {
+  if a.op == Components {
+    for i, item in s.show().parts {
+      if TOP + 226 + i * 22 > h - FOOT - 10 {
+        break
+      }
+      p.text(
+        16,
+        TOP + 226 + i * 22,
+        (i + 1).to_string() + "   " + item.id,
+        SUB,
+        limit=160,
+      )
+    }
+  } else if assembly {
     let mates = s.show().timeline.joints()
     p.text(
       18,

@@ -56,6 +56,7 @@ fn Station::reset(a : Station, s : Studio) -> Unit {
 fn Station::defaults(a : Station, i : Int32) -> Unit {
   if i == 0 {
     match a.op {
+      Components => a.values[1] = if a.choices[0] < 3 { "0" } else { "1" }
       Routes => {
         let k = a.choices[0]
         a.values[2] = ["1", "2", "2", "4", "4"][k]
@@ -128,7 +129,13 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
         return
       }
       let d = a.build(s)
-      let part = if a.op == Surfaces {
+      let part = if a.op == Components {
+        if a.choices[0] < 3 {
+          d.parts.length() - 1
+        } else {
+          d.parts.length() - d.timeline.copies().length() + a.index(1)
+        }
+      } else if a.op == Surfaces {
         if a.editing is Some(_) {
           s.tree
         } else {

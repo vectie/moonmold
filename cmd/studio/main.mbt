@@ -33,6 +33,20 @@ fn main {
       )
       return
     }
+    [_, "link", path, external, part, index, output] => {
+      let project = open_design(path, w, h)
+      project.linked(
+        open_design(external, w, h).design,
+        part,
+        @string.parse_int(index),
+      )
+      @fs.write_file(
+        output,
+        @utf8.encode(project.journal().stringify(indent=2) + "\n")[:],
+        create_mode=CreateNew,
+      )
+      return
+    }
     [_, "family", path, dir] => {
       open_design(path, w, h).family(dir)
       return
@@ -64,7 +78,7 @@ fn main {
     [_, "new"] => Studio::new(blank(), w, h)
     _ =>
       fail(
-        "moonmold-studio [new | open PROJECT_OR_STEP | snapshot [PROJECT_OR_STEP] PNG | impact PROJECT NAME VALUE REPORT | family PROJECT DIR | deliver PROJECT_OR_STEP DIR | compare PROJECT_OR_STEP RETURNED_STEP REPORT | restore-names SOURCE RETURNED_STEP NEW_STEP | smoke | version]",
+        "moonmold-studio [new | open PROJECT_OR_STEP | snapshot [PROJECT_OR_STEP] PNG | impact PROJECT NAME VALUE REPORT | link PROJECT EXTERNAL PART INDEX NEW_PROJECT | family PROJECT DIR | deliver PROJECT_OR_STEP DIR | compare PROJECT_OR_STEP RETURNED_STEP REPORT | restore-names SOURCE RETURNED_STEP NEW_STEP | smoke | version]",
       )
   }
   if args is ([_, "snapshot", path] | [_, "snapshot", _, path]) {

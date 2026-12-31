@@ -85,17 +85,6 @@ fn Studio::family(s : Studio, dir : String) -> Unit raise {
         recovery: None,
       }
       instance.deliver(dir + "/" + folder)
-      let parts : Array[Json] = []
-      for p in model.parts {
-        if !p.presentation {
-          parts.push({
-            "occurrence": p.id,
-            "quantity": 1,
-            "volume_mm3": p.volume,
-          })
-        }
-      }
-      write(folder + "/bom.json", Json(parts))
       write(folder + "/checks.json", Json(model.findings))
       let delta = model.changes(d)
       write(folder + "/changes.json", delta)

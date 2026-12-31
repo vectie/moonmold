@@ -31,6 +31,7 @@ fn Studio::deliver(s : Studio, dir : String) -> Unit raise {
     )
   }
   write("model.step", text)
+  write("bom.json", d.bom().stringify(indent=2) + "\n")
   write("source.mold.json", s.journal().stringify(indent=2) + "\n")
   write("comparison.json", comparison.stringify(indent=2) + "\n")
   let origin = d.origin()

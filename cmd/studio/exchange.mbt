@@ -18,11 +18,14 @@ fn from_step(text : String, width : Int32, height : Int32) -> Studio raise {
 ///|
 fn Design::origin(d : Design) -> Origin raise {
   if d.timeline.exchange is Some(source) {
-    if source.tree is Some(_) || d.rig is None {
+    if source.tree is Some(_) ||
+      (d.rig is None && d.timeline.copies().is_empty()) {
       return source
     }
   }
-  let tree = if d.rig is Some(rig) && d.rest is Some(raw) {
+  let tree = if !d.timeline.copies().is_empty() {
+    Some(d.product_tree())
+  } else if d.rig is Some(rig) && d.rest is Some(raw) {
     Some(@scene.transfer_tree(raw.source, rig.poses))
   } else {
     None
@@ -39,7 +42,9 @@ fn Design::exchange_step(d : Design) -> String raise {
   guard d.revision is Some(rev) && !rev.needs_sheet_copy() else {
     fail("Use sheet exchange to retain high-degree support data")
   }
-  if d.timeline.exchange is None && d.rig is None {
+  if d.timeline.exchange is None &&
+    d.rig is None &&
+    d.timeline.copies().is_empty() {
     return rev.step
   }
   let source = d.origin()

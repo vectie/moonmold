@@ -7,6 +7,7 @@ priv struct Timeline {
   base : Json
   parameters : Parameters?
   family : Array[Variant]?
+  instances : Array[Instance]?
   profiles : Array[Profile]?
   mates : Array[Mate]?
   gauges : Array[Gauge]?
@@ -132,6 +133,7 @@ fn Timeline::read(source : Json) -> Timeline raise {
     base: Json::object(base),
     parameters: None,
     family: None,
+    instances: None,
     profiles: None,
     mates: None,
     gauges: None,
@@ -340,7 +342,7 @@ fn Timeline::source(
     obj["shape"] = lower(f, body)
     rows[i] = Json::object(obj)
   }
-  doc()
+  t.place(doc())
 }
 
 ///|
