@@ -317,7 +317,7 @@ fn Leaf::layout(
             }
           _ => fail("Choose a planar or cylindrical face")
         }
-        let text = control + " | " + distance_text(zone)
+        let text = control + " | " + zone.to_string()
         let w = text.length().to_double() * 2.6 + 4
         l.reserve(x, y - 6, w, 17)
         p.box(x, y - 6, w, 9)

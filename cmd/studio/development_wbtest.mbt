@@ -40,14 +40,14 @@ test "attach a section, detail, tolerance and grouped table to model references"
     marks: [
       { view: 0, x: 220, y: 50, item: Section(top, 0.5), },
       { view: 0, x: 330, y: 50, item: Detail(top), },
-      { view: 0, x: 80, y: 135, item: Control(top, Some(bottom), 0.05), },
+      { view: 0, x: 80, y: 135, item: Control(top, Some(bottom), 0.0004), },
       { view: 0, x: 180, y: 175, item: ListParts, },
     ],
   }
   let sheet = leaf.layout(d, 1, 1, 1)
   assert_true(sheet.conflicts.is_empty())
   let svg = sheet.paper.svg()
-  for label in ["CUT", "DETAIL", "PARALLEL", "QTY"] {
+  for label in ["CUT", "DETAIL", "PARALLEL", "0.0004", "QTY"] {
     assert_true(svg.contains(label))
   }
   assert_true(@scene.paper_pdf([sheet.paper]).contains("PDF"))
