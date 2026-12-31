@@ -6,6 +6,8 @@
 
 MoonMold 是用 MoonBit 开发的 CAD 内核、本地工作台和 MoonFlow 适配器。构建、测试和运行均使用原生目标。页面只显示 MoonBit 生成的表单和投影图，禁用脚本后仍可使用。
 
+[可编辑的系列产品设计路线，v47 至 v56](docs/project/V47_TO_V56.md)
+
 ## 原生桌面窗口
 
 在 Apple 芯片 Mac 上运行发布包里的 `bin/moonmold-studio new`。

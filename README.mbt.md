@@ -10,6 +10,8 @@ PNG projections from a local MoonBit process. Scripts are disabled.
 
 [Native modeling and exchange plan, v38 to v46](docs/project/V38_TO_V46.md)
 
+[Editable product families, v47 to v56](docs/project/V47_TO_V56.md)
+
 ## Native desktop on Apple silicon
 
 Launch `bin/moonmold-studio new` from the desktop package. From a
