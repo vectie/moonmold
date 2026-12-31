@@ -2,6 +2,30 @@
 fn Studio::enter(s : Studio, op : Command) -> Unit raise {
   s.cancel()
   let next = Station::new(s, op)
+  if op == Routes &&
+    s.focus is Some(i) &&
+    s.design.timeline.steps[i].op is Routed(r) {
+    next.editing = Some(i)
+    next.choices[0] = [RouteKind::Sweep, Loft, GridCut, PolarCut, PathCut]
+      .search_by(k => k == r.kind)
+      .unwrap()
+    next.choices[1] = r.direction
+    let q = s.design.timeline.sketches()[r.start]
+    let index = q
+      .solve(s.design)
+      .cells()
+      .search_by(c => c.key == r.regions[0])
+      .unwrap_or(-1) catch {
+        _ => -1
+      }
+    next.values[0] = (r.start + 1).to_string()
+    next.values[1] = (index + 1).to_string()
+    next.values[2] = r.count.to_string()
+    next.values[3] = (r.path + 1).to_string()
+    next.values[4] = r.span.to_string()
+    next.values[5] = r.angle.to_string()
+    next.values[6] = r.offset.to_string()
+  }
   if op == Drawings {
     next.board = Some(Board::new(s.design))
   }
@@ -29,6 +53,14 @@ fn Station::reset(a : Station, s : Studio) -> Unit {
 fn Station::defaults(a : Station, i : Int32) -> Unit {
   if i == 0 {
     match a.op {
+      Routes => {
+        let k = a.choices[0]
+        a.values[2] = ["1", "2", "2", "4", "4"][k]
+        a.values[3] = if k == 1 { "0" } else { "2" }
+        a.values[4] = if k == 0 { "0.01" } else { "20" }
+        a.values[5] = ["0", "0", "10", "90", "0"][k]
+        a.values[6] = if k == 2 { "2" } else { "0" }
+      }
       Solid => a.values[2] = if a.choices[0] == 5 { "360" } else { "12" }
       Drill => {
         let k = a.choices[0]
@@ -93,7 +125,9 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
         return
       }
       let d = a.build(s)
-      let part = if a.op.shop() && a.editing is Some(_) {
+      let part = if a.op == Routes && a.choices[0] < 2 && a.editing is None {
+        d.parts.length() - 1
+      } else if (a.op.shop() || a.op == Routes) && a.editing is Some(_) {
         s.tree
       } else if a.op is (Member | Flange) {
         d.parts.length() - 1
@@ -131,7 +165,8 @@ fn Station::command(a : Station, s : Studio, i : Int32) -> Unit raise {
         s.filter = None
         s.accept(d)
         if (a.op == Solid && a.choices[1] == 0) ||
-          (a.op is (Member | Flange) && a.editing is None) {
+          (a.op is (Member | Flange) && a.editing is None) ||
+          (a.op == Routes && a.choices[0] < 2 && a.editing is None) {
           s.tree = d.parts.length() - 1
         }
       }

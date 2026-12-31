@@ -8,6 +8,7 @@ import {
   "vectie/moonmold/cad/scene",
   "vectie/moonmold/cad/sketch",
   "vectie/moonmold/cad/motion",
+  "vectie/moonmold/cad/nurbs",
   "vectie/moonmold/cad/format",
   "vectie/moonmold/cad/solid",
   "vectie/moonmold/cad/brep",

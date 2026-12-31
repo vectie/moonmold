@@ -136,6 +136,7 @@ fn Parameters::bind(
 ///|
 fn Op::category(op : Op) -> String {
   match op {
+    Routed(r) => if Json(r.kind) is String(k) { k } else { "" }
     Formed(Fold(_, _, _, _, _, _, _, _, _)) => "Fold"
     Formed(Beam(_, _, _, _, _, _)) => "Beam"
     Mold(_, _) => "Mold"
@@ -189,6 +190,18 @@ fn Timeline::sites(t : Timeline) -> Array[Site] {
   for i, f in t.steps {
     for k, n in f.op.numbers() {
       let slot = match f.op {
+        Routed(r) =>
+          if k == 0 {
+            if r.kind == Sweep {
+              "Tol"
+            } else {
+              "H"
+            }
+          } else if r.kind == GridCut {
+            "P"
+          } else {
+            "°"
+          }
         Row(_, _) => ["D", "P", "V"][k]
         Direct(_, Drill(_)) => ["D", "U", "V"][k]
         Build(_) => if k == 0 { "H" } else { "2" }
@@ -200,7 +213,8 @@ fn Timeline::sites(t : Timeline) -> Array[Site] {
         value: n,
         label: f.part + " / " + f.label + " · " + slot,
         unit: if (f.op is Build({ tool: Turn, .. }) && k == 0) ||
-          (f.op is Build({ tool: Taper, .. }) && k == 1) {
+          (f.op is Build({ tool: Taper, .. }) && k == 1) ||
+          (f.op is Routed({ kind: Sweep | Loft | PolarCut, .. }) && k == 1) {
           Degrees
         } else {
           Millimetres

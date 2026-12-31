@@ -29,6 +29,7 @@ priv struct Step {
 ///|
 #derive(ToJson, FromJson)
 priv enum Op {
+  Routed(Route)
   Formed(Stock)
   Mold(@brep.Reference, Molding)
   Build(Feature)
@@ -38,9 +39,17 @@ priv enum Op {
 }
 
 ///|
+fn Op::creates(op : Op) -> Bool {
+  op
+  is (Build({ mode: Create, .. })
+  | Formed(_)
+  | Routed({ kind: Sweep | Loft, .. }))
+}
+
+///|
 fn Op::keys(op : Op) -> Array[@brep.Reference] {
   match op {
-    Formed(_) => []
+    Formed(_) | Routed(_) => []
     Mold(k, _) | Row(k, _) => [k]
     Build(recipe) => if recipe.stop is Some(k) { [k] } else { [] }
     Direct(
@@ -62,6 +71,7 @@ fn Op::keys(op : Op) -> Array[@brep.Reference] {
 fn Step::lower(f : Step, body : Json, t : Timeline, doc : Json) -> Json raise {
   match f.op {
     Formed(recipe) => recipe.compile(false).0
+    Routed(r) => r.lower(t, body, f.id)
     Mold(k, recipe) => recipe.lower(k, f.id, body, evaluate(t, doc, None))
     Row(k, r) => r.lower(k, f.id, body)
     Build(r) => {
@@ -131,8 +141,7 @@ fn Timeline::read(source : Json) -> Timeline raise {
 
 ///|
 fn Step::uses(f : Step, other : Step) -> Bool {
-  if f.part == other.part &&
-    other.op is (Build({ mode: Create, .. }) | Formed(_)) {
+  if f.part == other.part && other.op.creates() {
     return true
   }
   f.part == other.part &&
@@ -194,7 +203,7 @@ fn Timeline::source(
   }
   let names = Map([])
   for j, f in t.steps {
-    if f.op is (Build({ mode: Create, .. }) | Formed(_)) {
+    if f.op.creates() {
       guard !indices.contains(f.part) else { fail("Duplicate part") }
       indices[f.part] = -1
     }
@@ -225,7 +234,19 @@ fn Timeline::source(
     let key = (f.part, f.id)
     let operation = Json(f.op)
     let refs = f.op.keys().copy()
-    let profile = if f.op is Build(r) && t.sketches().get(r.sketch) is Some(p) {
+    let profile = if f.op is Routed(r) {
+      let profiles = t.sketches()
+      let inputs = r.regions.mapi((i, _) => Json(profiles.get(r.start + i)))
+      if r.path >= 0 {
+        for j in r.path..<profiles.length() {
+          inputs.push(Json(profiles[j].rail))
+          if r.kind != Loft {
+            break
+          }
+        }
+      }
+      Json(inputs)
+    } else if f.op is Build(r) && t.sketches().get(r.sketch) is Some(p) {
       if p.plane is Attached(k) {
         refs.push(k)
       }
@@ -288,7 +309,7 @@ fn Timeline::source(
     if j >= t.cursor || !f.enabled {
       continue
     }
-    if f.op is (Build({ mode: Create, .. }) | Formed(_)) {
+    if f.op.creates() {
       let shape = lower(f, Json::null())
       indices[f.part] = rows.length()
       rows.push({
@@ -369,7 +390,7 @@ fn Timeline::change(
       let id = t.next_id()
       steps.insert(i + 1, {
         ..f,
-        part: if f.op is (Build({ mode: Create, .. }) | Formed(_)) {
+        part: if f.op.creates() {
           "part-" + id
         } else {
           f.part

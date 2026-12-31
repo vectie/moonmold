@@ -118,6 +118,12 @@ fn Studio::inspector(
   if s.field is Some(field) {
     let prompt = if field < 0 {
       l("Feature name", "特征名称")
+    } else if (
+        f.op is Routed({ kind: Sweep | Loft | PolarCut, .. }) && field == 1
+      ) ||
+      (f.op is Build({ tool: Turn, .. }) && field == 0) ||
+      (f.op is Build({ tool: Taper, .. }) && field == 1) {
+      l("New angle in degrees", "新角度（度）")
     } else {
       l("New value in mm", "新值（毫米）")
     }
@@ -155,6 +161,18 @@ fn Studio::inspector(
         Formed(Beam(_, _, _, _, _, _)) => ["L ", "W ", "H "][k]
         Mold(_, _) => ["W ", "H ", "T "][k]
         Row(_, _) => ["D ", "P ", "V "][k]
+        Routed(r) =>
+          if k == 0 {
+            if r.kind == Sweep {
+              "Tol "
+            } else {
+              "H "
+            }
+          } else if r.kind == GridCut {
+            "P "
+          } else {
+            "° "
+          }
         _ => ["D ", "U ", "V "][k]
       }
     } else {

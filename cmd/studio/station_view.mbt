@@ -14,6 +14,7 @@ fn Command::caption(c : Command, s : Studio) -> String {
     Plastic => s.l("Molded detail", "模塑特征")
     Drawings => s.l("Drawings", "工程图")
     Results => s.l("Saved checks", "已存检查")
+    Routes => s.l("Profile tools", "截面工具")
     Solid => s.l("Sketch to solid", "草图生成实体")
     Drill => s.l("Hole", "孔")
     Rows => s.l("Hole pattern", "孔阵列")
@@ -38,6 +39,59 @@ fn Station::fields(
   let rh = l("Round thread RH", "右旋圆牙")
   let lh = l("Round thread LH", "左旋圆牙")
   match a.op {
+    Routes => {
+      let k = a.choices[0]
+      let options = [
+        [
+          l("Sweep", "扫掠"),
+          l("Loft", "放样"),
+          l("Grid cut", "网格切除"),
+          l("Circular cut", "环形切除"),
+          l("Path cut", "路径切除"),
+        ],
+      ]
+      if k == 0 {
+        options.push([
+          l("Axis X", "X 方向"),
+          l("Axis Y", "Y 方向"),
+          l("Axis Z", "Z 方向"),
+        ])
+      }
+      (
+        options,
+        [
+          l("First sketch", "起始草图"),
+          l("Region", "区域"),
+          if k < 2 {
+            l("Sections", "截面数")
+          } else {
+            l("Count", "数量")
+          },
+          if k == 1 {
+            l("Guides / 0", "导轨或 0")
+          } else {
+            l("Path", "路径")
+          },
+          if k == 0 {
+            l("Tolerance", "公差")
+          } else if k == 1 {
+            l("Height", "高度")
+          } else {
+            l("Depth", "深度")
+          },
+          if k == 2 {
+            l("Pitch", "间距")
+          } else {
+            l("Angle °", "角度")
+          },
+          if k == 2 {
+            l("Rows", "行数")
+          } else {
+            l("Seam shift", "接缝偏移")
+          },
+        ],
+      )
+    }
     Flange =>
       (
         [
@@ -270,6 +324,7 @@ fn Station::fields(
             l("Heal", "修补"),
             l("Match face", "匹配面"),
             l("Slice", "剖切"),
+            l("Replace face", "替换面"),
           ],
         ],
         [l("Value / X", "数值 / X"), "Y", "Z"],
@@ -281,6 +336,14 @@ fn Station::fields(
 fn Station::visible(a : Station, i : Int32) -> Bool {
   let k = a.choices[0]
   match a.op {
+    Routes =>
+      match k {
+        0 => i < 6
+        1 => true
+        2 => i != 3
+        3 => i != 3 && i != 6
+        _ => i < 5
+      }
     Attach => i == 5 || (k != 0 && (i == 0 || i >= 3 || k >= 3))
     Actuate => i == 0 || (k != 3 && (i < 3 || k == 2))
     Solid => i < 2 || (i == 2 && k != 6) || (i == 3 && (k == 3 || k == 4))
@@ -377,7 +440,7 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
   } else if checking {
     [Weight, Measure, Surface, Interference, Tolerances, Results]
   } else {
-    [Solid, Drill, Rows, Hollow, RoundEdges, FaceChange]
+    [Solid, Drill, Rows, Hollow, RoundEdges, FaceChange, Routes]
   }
   p.text(17, TOP + 27, a.op.caption(s), SUB, strong=true, limit=160)
   for i, op in ops {
@@ -390,7 +453,8 @@ fn Station::panel(a : Station, s : Studio, p : Paint) -> Array[Button] raise {
       op.caption(s),
       OpenTool(op),
       on=op == a.op,
-      enabled=op is (Solid | Flange | Member) || !s.design.parts.is_empty(),
+      enabled=op is (Solid | Flange | Member | Routes) ||
+        !s.design.parts.is_empty(),
     )
   }
   if shop {
