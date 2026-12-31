@@ -18,6 +18,7 @@ MoonMold 是用 MoonBit 开发的 CAD 内核、本地工作台和 MoonFlow 适�
 | --- | --- |
 | 选择面、边、顶点并拖动尺寸 | [原生视口](docs/project/V38.md) |
 | 修改参数、调整特征顺序或修复引用 | [特征历史](docs/project/V39.md) |
+| 关联命名尺寸并查看影响 | [项目参数](docs/project/V47.md) · [变更报告](docs/project/V48.md) |
 | 约束轮廓并选取闭合区域 | [草图](docs/project/V40.md) |
 | 从空白创建[带螺纹孔的安装支架](fixtures/studio/bracket.mold.json) | [工具 → 建模](docs/project/V41.md) |
 | 配合[第二个零件](fixtures/studio/assembly.mold.json)并驱动关节 | [装配](docs/project/V42.md) |

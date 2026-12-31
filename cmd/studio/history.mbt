@@ -161,7 +161,21 @@ fn Timeline::dependents(t : Timeline, index : Int32) -> Array[Int32] {
 }
 
 ///|
-fn Timeline::source(t : Timeline) -> Json raise {
+priv struct Lowering {
+  operation : Json
+  profile : Json
+  input : Json
+  references : Array[Json]
+  output : Json
+  reused : Bool
+}
+
+///|
+fn Timeline::source(
+  t : Timeline,
+  prior~ : Map[(String, String), Lowering] = Map([]),
+  lowered~ : Map[(String, String), Lowering] = Map([]),
+) -> Json raise {
   guard t.cursor >= 0 &&
     t.cursor <= t.steps.length() &&
     t.base is Object(base) &&
@@ -205,6 +219,51 @@ fn Timeline::source(t : Timeline) -> Json raise {
     next["objects"] = Json::array(rows.copy())
     Json::object(next)
   }
+  fn lower(f : Step, body : Json) -> Json raise {
+    let key = (f.part, f.id)
+    let operation = Json(f.op)
+    let refs = f.op.keys().copy()
+    let profile = if f.op is Build(r) && t.sketches().get(r.sketch) is Some(p) {
+      if p.plane is Attached(k) {
+        refs.push(k)
+      }
+      for projection in p.links {
+        refs.push(projection.source)
+      }
+      Json(p)
+    } else {
+      Json::null()
+    }
+    let references = refs.map(k => {
+      if indices.get(k.occurrence) is Some(i) && rows.get(i) is Some(item) {
+        item
+      } else {
+        Json::null()
+      }
+    })
+    if prior.get(key) is Some(old) &&
+      old.operation == operation &&
+      old.profile == profile &&
+      old.input == body &&
+      old.references == references {
+      lowered[key] = { ..old, reused: true, }
+      return old.output
+    }
+    let needs_parts = f.op is Mold(_, _) ||
+      (f.op is Build(_) && !refs.is_empty())
+    let output = f.lower(body, t, if needs_parts { doc() } else { blank() }) catch {
+      err => fail(f.part + " / " + f.label + " · " + err.to_string())
+    }
+    lowered[key] = {
+      operation,
+      profile,
+      input: body,
+      references,
+      output,
+      reused: false,
+    }
+    output
+  }
   for j, f in t.steps {
     for k, producer in t.steps {
       if j != k &&
@@ -228,7 +287,7 @@ fn Timeline::source(t : Timeline) -> Json raise {
       continue
     }
     if f.op is (Build({ mode: Create, .. }) | Formed(_)) {
-      let shape = f.lower(Json::null(), t, doc())
+      let shape = lower(f, Json::null())
       indices[f.part] = rows.length()
       rows.push({
         "id": Json(f.part),
@@ -245,7 +304,7 @@ fn Timeline::source(t : Timeline) -> Json raise {
       fail("Missing body for " + f.label)
     }
     let obj = row.copy()
-    obj["shape"] = f.lower(body, t, doc())
+    obj["shape"] = lower(f, body)
     rows[i] = Json::object(obj)
   }
   doc()

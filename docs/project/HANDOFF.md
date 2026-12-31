@@ -2,6 +2,10 @@
 
 ## Native runtime
 
+- [Project parameters](V47.md) link to a feature by occurrence, producer, operation and slot. The editor must show the proposed value alongside the geometry, including before acceptance. In this Moon toolchain pass a test filename as a positional path. The `-f` option filters test names and can succeed with zero tests.
+
+- [Incremental lowering](V48.md) needs the referenced part at the feature's cursor. Looking only at the profile misses changes to its support and projected geometry. Keep the clean-build comparison.
+
 - [STEP transfer](V46.md) scales spatial lengths, angular coordinates and parameter curves separately. Generic STEP writers may rename every occurrence even with intact geometry. Preserve the strict discrepancy before explicit identifier recovery. Keep the 900 x 600 layout test so that Delivery cannot cover Sketch.
 
 - [Stock](V45.md) compares the neutral development with the formed middle radius. An open hem is a half turn. A preview of the flat scene must never be committed as a replacement body.

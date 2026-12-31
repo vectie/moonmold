@@ -13,6 +13,7 @@ priv struct Part {
 
 ///|
 priv struct Design {
+  lowered : Map[(String, String), Lowering]
   timeline : Timeline
   source : Json
   rest : Design?
@@ -30,7 +31,11 @@ fn compile(source : Json, previous : Design?) -> Design raise {
 ///|
 fn rebuild(input : Timeline, previous : Design?) -> Design raise {
   let timeline = input.resolve_parameters(previous)
-  let source = timeline.source()
+  let lowered = Map([])
+  let source = timeline.source(
+    prior=previous.map(d => d.lowered).unwrap_or(Map([])),
+    lowered~,
+  )
   let result = if timeline.joints().is_empty() {
     evaluate(timeline, source, previous)
   } else {
@@ -46,7 +51,7 @@ fn rebuild(input : Timeline, previous : Design?) -> Design raise {
       ignore(profile.solve(result))
     }
   }
-  result.refresh(previous)
+  { ..result.refresh(previous), lowered, }
 }
 
 ///|
@@ -61,6 +66,7 @@ fn evaluate(
   if items.is_empty() &&
     source is { "schema": "vectie.moonmold.sketch-space.v1", .. } {
     let result = Design::{
+      lowered: Map([]),
       source,
       timeline,
       rest: None,
@@ -103,6 +109,7 @@ fn evaluate(
   })
   guard !parts.is_empty() else { fail("The scene has no parts") }
   let result = Design::{
+    lowered: Map([]),
     timeline,
     source,
     rest: None,

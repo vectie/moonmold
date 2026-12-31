@@ -23,6 +23,7 @@ to open it. Press Z to undo or Y to redo.
 | --- | --- |
 | Pick a face, edge or vertex and drag a dimension | [Viewport](docs/project/V38.md) |
 | Change a parameter, reorder an operation or repair a reference | [History](docs/project/V39.md) |
+| Link named dimensions and inspect changes | [Parameters](docs/project/V47.md) · [Change report](docs/project/V48.md) |
 | Draw a constrained profile and select a bounded region | [Sketch](docs/project/V40.md) |
 | Build the [threaded bracket](fixtures/studio/bracket.mold.json) | [Tools → Model](docs/project/V41.md) |
 | Mate the [second component](fixtures/studio/assembly.mold.json) and drive joints | [Assembly](docs/project/V42.md) |

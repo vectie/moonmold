@@ -190,6 +190,7 @@ fn Timeline::sites(t : Timeline) -> Array[Site] {
     for k, n in f.op.numbers() {
       let slot = match f.op {
         Row(_, _) => ["D", "P", "V"][k]
+        Direct(_, Drill(_)) => ["D", "U", "V"][k]
         Build(_) => if k == 0 { "H" } else { "2" }
         _ => (k + 1).to_string()
       }
@@ -213,7 +214,7 @@ fn Timeline::sites(t : Timeline) -> Array[Site] {
       index: i,
       unit: Millimetres,
       value: m.gap,
-      label: m.base.occurrence + " ↔ " + m.follower.occurrence,
+      label: m.base.occurrence + " / " + m.follower.occurrence,
     })
   }
   sites

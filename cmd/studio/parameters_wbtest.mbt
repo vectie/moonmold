@@ -79,7 +79,10 @@ test "typed parameters reach sketch, pattern, second part and mate and survive a
 
 ///|
 test "cyclic, stale, dimensionally invalid or ambiguous bindings fail before acceptance" {
-  let t = parameter_bracket(88)
+  let journal : Journal = @json.from_json(
+    @json.parse(@fs.read_file_to_string("fixtures/studio/parameters.mold.json")),
+  )
+  let t = journal.design
   let rows = t.table()
   for
     broken in [
@@ -133,6 +136,7 @@ test "studio parameter editor stages, invalidates, renames, unlinks, cancels and
   assert_eq(s.design.timeline.steps[0].op.numbers()[0], 16.0)
   for lang in [false, true] {
     s.zh = lang
+    s.action(Param(Preview))
     let buttons = s.panel(paint)
     assert_true(buttons.any(b => b.action == Param(Commit)))
     if @env.get_env_var("MOONMOLD_PARAMETER_EVIDENCE") is Some(dir) {

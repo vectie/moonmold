@@ -117,8 +117,14 @@ fn ParameterEditor::edit(
           e.sites.any(a => a.target == v.target && a.value != v.value)
         })
         .length()
+      let reused = d.lowered.values().filter(a => a.reused).count()
       s.message(
-        s.l("Changed dimensions  ", "已更新尺寸  ") + count.to_string(),
+        s.l("Changed dimensions  ", "已更新尺寸  ") +
+        count.to_string() +
+        s.l("    Reused features  ", "    已复用特征  ") +
+        reused.to_string() +
+        "/" +
+        d.lowered.length().to_string(),
       )
     }
     Add => {
@@ -319,11 +325,10 @@ fn ParameterEditor::panel(
     )
   }
   if t.rows.get(e.row) is Some(r) {
-    let uses = t.rows
-      .filter(v => v.source.reads().contains(r.name))
-      .map(v => v.name)
+    let affected = t.downstream(r.name)
+    let uses = affected.filter(n => n != r.name)
     for b in t.bindings {
-      if b.name == r.name &&
+      if affected.contains(b.name) &&
         e.sites.search_by(v => v.target == b.target) is Some(j) {
         uses.push(e.sites[j].label)
       }
@@ -398,10 +403,10 @@ fn ParameterEditor::panel(
         p.text(
           x,
           313,
-          distance_text(v.value) +
+          distance_text(owner.bind(name => values.get(name)).unwrap_or(v.value)) +
           " " +
           v.unit.symbol() +
-          "    ←    " +
+          "    /    " +
           owner.unwrap_or("–"),
           SUB,
           limit=208,
