@@ -19,6 +19,11 @@ MoonMold 是用 MoonBit 开发的 CAD 内核、本地工作台和 MoonFlow 适�
 | 选择面、边、顶点并拖动尺寸 | [原生视口](docs/project/V38.md) |
 | 修改参数、调整特征顺序或修复引用 | [特征历史](docs/project/V39.md) |
 | 关联命名尺寸并查看影响 | [项目参数](docs/project/V47.md) · [变更报告](docs/project/V48.md) |
+| 打开[可调夹具](fixtures/studio/vise.mold.json)，修改 Opening 并交付三种规格 | [产品族](docs/project/V49.md) · [夹具验收记录](docs/project/V56.md) |
+| 拖动草图尺寸、修剪圆、添加圆角 | [草图细化](docs/project/V50.md) |
+| 扫掠、放样、阵列切除、填充和加厚曲面 | [路径建模](docs/project/V51.md) · [曲面](docs/project/V52.md) |
+| 复用、替换和更新零件，检查运动干涉 | [组件](docs/project/V53.md) · [全模型检查](docs/project/V54.md) |
+| 展开多折弯板、创建连接板或检查分型边 | [备料库](docs/project/V55.md) |
 | 约束轮廓并选取闭合区域 | [草图](docs/project/V40.md) |
 | 从空白创建[带螺纹孔的安装支架](fixtures/studio/bracket.mold.json) | [工具 → 建模](docs/project/V41.md) |
 | 配合[第二个零件](fixtures/studio/assembly.mold.json)并驱动关节 | [装配](docs/project/V42.md) |

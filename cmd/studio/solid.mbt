@@ -202,6 +202,7 @@ fn Timeline::make(t : Timeline, part : String, feature : Feature) -> Timeline {
     label: id,
     op: Build(feature),
     enabled: true,
+    offset: None,
   })
   { ..t, steps, cursor: t.cursor + 1, }
 }

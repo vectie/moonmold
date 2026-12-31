@@ -20,6 +20,7 @@ priv struct Timeline {
 ///|
 #derive(ToJson, FromJson)
 priv struct Step {
+  offset : Vec?
   part : String
   id : String
   label : String
@@ -73,7 +74,14 @@ fn Op::keys(op : Op) -> Array[@brep.Reference] {
 ///|
 fn Step::lower(f : Step, body : Json, t : Timeline, doc : Json) -> Json raise {
   match f.op {
-    Formed(recipe) => recipe.compile(false, timeline=t).0
+    Formed(recipe) => {
+      let shape = recipe.compile(false, timeline=t).0
+      if f.offset is Some(p) {
+        ["Move", Json(p), shape]
+      } else {
+        shape
+      }
+    }
     Routed(r) => r.lower(t, body, f.id)
     Skin(p) => ["Feature", Json(f.id), ["Freeform", Json(p.surfaces(t).0)]]
     Mold(k, recipe) => recipe.lower(k, f.id, body, evaluate(t, doc, None))
@@ -120,7 +128,14 @@ fn Timeline::read(source : Json) -> Timeline raise {
       } else {
         Finish(@json.from_json(key), @json.from_json(args))
       }
-      reverse.push(Step::{ part, id, label: id, enabled: true, op, })
+      reverse.push(Step::{
+        part,
+        id,
+        label: id,
+        enabled: true,
+        op,
+        offset: None,
+      })
       current = child
     }
     steps.append(reverse.rev())
@@ -237,7 +252,7 @@ fn Timeline::source(
   }
   fn lower(f : Step, body : Json) -> Json raise {
     let key = (f.part, f.id)
-    let operation = Json(f.op)
+    let operation = Json((f.op, f.offset))
     let refs = f.op.keys().copy()
     let profile = if f.op is Formed(Catalog(stock)) && stock.form == PathStock {
       Json(t.sketches().get(stock.radius.to_int() - 1).bind(p => p.rail))
@@ -362,7 +377,14 @@ fn Timeline::next_id(t : Timeline) -> String {
 fn Timeline::add(t : Timeline, part : String, op : Op) -> Timeline {
   let steps = t.steps.copy()
   let id = t.next_id()
-  steps.insert(t.cursor, { part, id, label: id, op, enabled: true, })
+  steps.insert(t.cursor, {
+    part,
+    id,
+    label: id,
+    op,
+    enabled: true,
+    offset: None,
+  })
   { ..t, steps, cursor: t.cursor + 1, }
 }
 

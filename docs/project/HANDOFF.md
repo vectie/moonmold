@@ -2,6 +2,12 @@
 
 ## Native runtime
 
+- [Vise](V56.md) uses the rest assembly to place shared jaws, then solves the spindle and handle. Bind both the mate gap and slider stop. A full-turn-only sampling sequence can hide handle rotation. Check intermediate angles. A lower limit greater than the upper one must reject the edit before replacing the journal.
+
+- [Stock](V55.md) lowering depends on the step offset and on the referenced path for a path member. A change to either can move geometry without changing the stock sizes. Keep stock quantity in sync with shared occurrences.
+
+- [Components](V53.md) supplies diameters to both end fields of Cylinder. A radius in either position changes the physical envelope. Keep the measured fastener diameter assertion and compare the shared STEP tree after poses are applied.
+
 - [Project parameters](V47.md) link to a feature by occurrence, producer, operation and slot. The editor must show the proposed value alongside the geometry, including before acceptance. In this Moon toolchain pass a test filename as a positional path. The `-f` option filters test names and can succeed with zero tests.
 
 - [Incremental lowering](V48.md) needs the referenced part at the feature's cursor. Looking only at the profile misses changes to its support and projected geometry. Keep the clean-build comparison.

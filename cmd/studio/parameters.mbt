@@ -31,6 +31,9 @@ priv enum Destination {
   FeatureField(String, String, String, Int32)
   SketchRule(Int32, @sketch.Rule)
   MateGap(String, String)
+  SlideLimit(String, String, Bool)
+  StockOffset(String, String, Int32)
+  InstanceOffset(String, Int32)
 }
 
 ///|
@@ -190,6 +193,18 @@ fn Timeline::sites(t : Timeline) -> Array[Site] {
     }
   }
   for i, f in t.steps {
+    if f.op is Formed(_) {
+      let point = f.offset.unwrap_or(v(0, 0, 0))
+      for k, n in [point.x, point.y, point.z] {
+        sites.push({
+          target: StockOffset(f.part, f.id, k),
+          index: i,
+          value: n,
+          label: f.part + " · " + ["X", "Y", "Z"][k],
+          unit: Millimetres,
+        })
+      }
+    }
     for k, n in f.op.numbers() {
       let slot = match f.op {
         Routed(r) =>
@@ -224,7 +239,34 @@ fn Timeline::sites(t : Timeline) -> Array[Site] {
       })
     }
   }
+  for i, c in t.copies() {
+    let point = c.pose.origin
+    for k, n in [point.x, point.y, point.z] {
+      sites.push({
+        target: InstanceOffset(c.name(), k),
+        index: i,
+        value: n,
+        label: c.name() + " · " + ["X", "Y", "Z"][k],
+        unit: Millimetres,
+      })
+    }
+  }
   for i, m in t.joints() {
+    if m.kind is Slider && m.channels is [channel] {
+      for high in [false, true] {
+        sites.push({
+          target: SlideLimit(m.base.occurrence, m.follower.occurrence, high),
+          index: i,
+          unit: Millimetres,
+          value: if high {
+            channel.high
+          } else {
+            channel.low
+          },
+          label: m.follower.occurrence + (if high { " ↑" } else { " ↓" }),
+        })
+      }
+    }
     sites.push({
       target: MateGap(m.base.occurrence, m.follower.occurrence),
       index: i,
@@ -247,6 +289,7 @@ fn Timeline::resolve_parameters(
   let steps = t.steps.copy()
   let profiles = t.sketches().copy()
   let mates = t.joints().copy()
+  let copies = t.copies().copy()
   let seen = []
   for b in table.bindings {
     let found = sites.filter(v => v.target == b.target)
@@ -265,7 +308,36 @@ fn Timeline::resolve_parameters(
       fail("Edit " + b.name + " or unlink " + site.label)
     }
     let j = site.index
+    fn coordinate(point : Vec, k : Int32) -> Vec {
+      match k {
+        0 => { ..point, x: n, }
+        1 => { ..point, y: n, }
+        _ => { ..point, z: n, }
+      }
+    }
     match site.target {
+      StockOffset(_, _, k) => {
+        let f = steps[j]
+        steps[j] = {
+          ..f,
+          offset: Some(coordinate(f.offset.unwrap_or(v(0, 0, 0)), k)),
+        }
+      }
+      InstanceOffset(_, k) => {
+        let c = copies[j]
+        copies[j] = {
+          ..c,
+          pose: { ..c.pose, origin: coordinate(c.pose.origin, k), },
+        }
+      }
+      SlideLimit(_, _, high) => {
+        let m = mates[j]
+        let c = m.channels[0]
+        mates[j] = {
+          ..m,
+          channels: [if high { { ..c, high: n, } } else { { ..c, low: n, } }],
+        }
+      }
       FeatureField(_, _, _, k) => {
         let f = steps[j]
         steps[j] = { ..f, op: f.op.replace(k, n), }
@@ -284,5 +356,6 @@ fn Timeline::resolve_parameters(
     steps,
     profiles: t.profiles.map(_ => profiles),
     mates: t.mates.map(_ => mates),
+    instances: t.instances.map(_ => copies),
   }
 }

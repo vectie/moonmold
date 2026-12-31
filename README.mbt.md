@@ -24,6 +24,11 @@ to open it. Press Z to undo or Y to redo.
 | Pick a face, edge or vertex and drag a dimension | [Viewport](docs/project/V38.md) |
 | Change a parameter, reorder an operation or repair a reference | [History](docs/project/V39.md) |
 | Link named dimensions and inspect changes | [Parameters](docs/project/V47.md) · [Change report](docs/project/V48.md) |
+| Open the [adjustable vise](fixtures/studio/vise.mold.json), edit Opening and issue three sizes | [Family](docs/project/V49.md) · [Vise walkthrough](docs/project/V56.md) |
+| Drag sketch dimensions, trim a circle and round a corner | [Refine](docs/project/V50.md) |
+| Sweep, loft, pattern a cut, fill or thicken a surface | [Routes](docs/project/V51.md) · [Surfaces](docs/project/V52.md) |
+| Share, replace and refresh components, then review travel | [Components](docs/project/V53.md) · [Whole model](docs/project/V54.md) |
+| Develop folded stock, build a gusset or inspect parting edges | [Stock library](docs/project/V55.md) |
 | Draw a constrained profile and select a bounded region | [Sketch](docs/project/V40.md) |
 | Build the [threaded bracket](fixtures/studio/bracket.mold.json) | [Tools → Model](docs/project/V41.md) |
 | Mate the [second component](fixtures/studio/assembly.mold.json) and drive joints | [Assembly](docs/project/V42.md) |

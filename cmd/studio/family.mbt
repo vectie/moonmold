@@ -86,6 +86,10 @@ fn Studio::family(s : Studio, dir : String) -> Unit raise {
       }
       instance.deliver(dir + "/" + folder)
       write(folder + "/checks.json", Json(model.findings))
+      let travel = model.slider_review()
+      if travel is Some(report) {
+        write(folder + "/travel.json", report)
+      }
       let delta = model.changes(d)
       write(folder + "/changes.json", delta)
       reports.push({
@@ -93,6 +97,12 @@ fn Studio::family(s : Studio, dir : String) -> Unit raise {
         "directory": folder,
         "parameters": Json(parameters.values()),
         "checks": Json(model.findings.map(f => f.disposition)),
+        "travel": match travel {
+          None => Json::null()
+          Some({ "unresolved": 0, "overlaps": 0, .. }) => "sample"
+          Some({ "unresolved": 0, .. }) => "review"
+          _ => "unresolved"
+        },
         "revision": book.revision,
       })
     } catch {

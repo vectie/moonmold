@@ -16,16 +16,18 @@ fn Design::trajectory(
   k : Int32,
   stop : Double,
   intervals : Int32,
+  from? : Double,
 ) -> Array[SamplePose] raise {
   let t = d.timeline
   guard t.joints().get(j) is Some(m) &&
     m.channels.get(k) is Some(ch) &&
-    ch.input is Drive(start) &&
+    ch.input is Drive(current) &&
     intervals >= 1 &&
     intervals <= 128 else {
     fail("Select a driven channel and 1 to 128 intervals")
   }
   guard d.rest is Some(raw) else { fail("Create a mate first") }
+  let start = from.unwrap_or(current)
   let links = t.joints().map(item => item.link(raw))
   let (left, _) = raw.resolve(m.base)
   let (right, _) = raw.resolve(m.follower)
@@ -51,6 +53,51 @@ fn Design::trajectory(
     })
   }
   samples
+}
+
+///|
+// Check one driven slider at a time while respecting any ratio followers.
+// A missing separation result must remain visible in the issued review.
+fn Design::slider_review(d : Design) -> Json? {
+  let traces : Array[Json] = []
+  let mut overlap = 0
+  let mut unresolved = 0
+  for i, m in d.timeline.joints() {
+    guard m.kind is Slider && m.channels is [{ input: Drive(_), .. } as c] else {
+      continue
+    }
+    let result : Json = try {
+      let poses = d.trajectory(i, 0, c.low, 5, from=c.high)
+      for pose in poses {
+        for pair in pose.pairs {
+          if pair.distance.contact is Interference {
+            overlap += 1
+          }
+        }
+      }
+      { "joint": i, "follower": m.follower.occurrence, "samples": Json(poses) }
+    } catch {
+      err => {
+        unresolved += 1
+        {
+          "joint": i,
+          "follower": m.follower.occurrence,
+          "error": err.to_string(),
+        }
+      }
+    }
+    traces.push(result)
+  }
+  if traces.is_empty() {
+    return None
+  }
+  Some({
+    "schema": "vectie.moonmold.slider-review.v1",
+    "coverage": "samples-only",
+    "overlaps": overlap,
+    "unresolved": unresolved,
+    "traces": Json(traces),
+  })
 }
 
 ///|

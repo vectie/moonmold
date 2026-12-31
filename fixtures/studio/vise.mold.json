@@ -1,0 +1,960 @@
+{
+  "schema": "vectie.moonmold.studio-project.v1",
+  "undo": [],
+  "design": {
+    "base": {
+      "schema": "vectie.moonmold.native-scene.v3",
+      "coordinate_frame": "z-up-right-handed",
+      "units": "mm",
+      "objects": [
+        {
+          "id": "spindle",
+          "material": "steel",
+          "rgb": 9222832,
+          "presentation_only": false,
+          "shape": [
+            "Feature",
+            "screw",
+            [
+              "Cylinder",
+              8,
+              8,
+              88,
+              32
+            ]
+          ]
+        }
+      ],
+      "views": [
+        {
+          "name": "iso",
+          "width": 960,
+          "height": 720,
+          "eye": {
+            "x": 1,
+            "y": -1.4,
+            "z": 1
+          },
+          "up": {
+            "x": 0,
+            "y": 0,
+            "z": 1
+          },
+          "hide": []
+        }
+      ]
+    },
+    "parameters": {
+      "rows": [
+        {
+          "name": "Opening",
+          "unit": "Millimetres",
+          "source": [
+            "Fixed",
+            44
+          ]
+        },
+        {
+          "name": "BearingWidth",
+          "unit": "Millimetres",
+          "source": [
+            "Fixed",
+            10
+          ]
+        },
+        {
+          "name": "BearingX",
+          "unit": "Millimetres",
+          "source": [
+            "Difference",
+            "Length",
+            "BearingWidth"
+          ]
+        },
+        {
+          "name": "EndSpace",
+          "unit": "Millimetres",
+          "source": [
+            "Fixed",
+            48
+          ]
+        },
+        {
+          "name": "Margin",
+          "unit": "Millimetres",
+          "source": [
+            "Fixed",
+            6
+          ]
+        },
+        {
+          "name": "Jaw",
+          "unit": "Millimetres",
+          "source": [
+            "Fixed",
+            12
+          ]
+        },
+        {
+          "name": "Length",
+          "unit": "Millimetres",
+          "source": [
+            "Sum",
+            "Opening",
+            "EndSpace"
+          ]
+        },
+        {
+          "name": "BoltX",
+          "unit": "Millimetres",
+          "source": [
+            "Difference",
+            "Length",
+            "Margin"
+          ]
+        },
+        {
+          "name": "Pitch",
+          "unit": "Millimetres",
+          "source": [
+            "Difference",
+            "BoltX",
+            "Margin"
+          ]
+        },
+        {
+          "name": "Rest",
+          "unit": "Millimetres",
+          "source": [
+            "Sum",
+            "Opening",
+            "Jaw"
+          ]
+        },
+        {
+          "name": "Zero",
+          "unit": "Millimetres",
+          "source": [
+            "Difference",
+            "Jaw",
+            "Jaw"
+          ]
+        },
+        {
+          "name": "Close",
+          "unit": "Millimetres",
+          "source": [
+            "Difference",
+            "Zero",
+            "Opening"
+          ]
+        }
+      ],
+      "bindings": [
+        {
+          "target": [
+            "MateGap",
+            "jaw",
+            "slide"
+          ],
+          "name": "Opening"
+        },
+        {
+          "target": [
+            "SlideLimit",
+            "jaw",
+            "slide",
+            false
+          ],
+          "name": "Close"
+        },
+        {
+          "target": [
+            "InstanceOffset",
+            "bolt2",
+            0
+          ],
+          "name": "BoltX"
+        },
+        {
+          "target": [
+            "InstanceOffset",
+            "slide",
+            0
+          ],
+          "name": "Rest"
+        },
+        {
+          "target": [
+            "StockOffset",
+            "guard",
+            "edit-5",
+            0
+          ],
+          "name": "Margin"
+        },
+        {
+          "target": [
+            "StockOffset",
+            "bearing",
+            "edit-7",
+            0
+          ],
+          "name": "BearingX"
+        },
+        {
+          "target": [
+            "FeatureField",
+            "bearing",
+            "edit-7",
+            "Beam",
+            0
+          ],
+          "name": "BearingWidth"
+        },
+        {
+          "target": [
+            "FeatureField",
+            "base",
+            "edit-1",
+            "Beam",
+            0
+          ],
+          "name": "Length"
+        },
+        {
+          "target": [
+            "FeatureField",
+            "base",
+            "edit-2",
+            "Row",
+            1
+          ],
+          "name": "Pitch"
+        },
+        {
+          "target": [
+            "FeatureField",
+            "guide",
+            "edit-3",
+            "Beam",
+            0
+          ],
+          "name": "Length"
+        },
+        {
+          "target": [
+            "FeatureField",
+            "jaw",
+            "edit-4",
+            "Beam",
+            0
+          ],
+          "name": "Jaw"
+        },
+        {
+          "target": [
+            "FeatureField",
+            "guard",
+            "edit-5",
+            "Fold",
+            0
+          ],
+          "name": "Pitch"
+        }
+      ]
+    },
+    "family": [
+      {
+        "name": "V44",
+        "inputs": [
+          {
+            "name": "Opening",
+            "unit": "Millimetres",
+            "source": [
+              "Fixed",
+              44
+            ]
+          },
+          {
+            "name": "BearingWidth",
+            "unit": "Millimetres",
+            "source": [
+              "Fixed",
+              10
+            ]
+          },
+          {
+            "name": "EndSpace",
+            "unit": "Millimetres",
+            "source": [
+              "Fixed",
+              48
+            ]
+          },
+          {
+            "name": "Margin",
+            "unit": "Millimetres",
+            "source": [
+              "Fixed",
+              6
+            ]
+          },
+          {
+            "name": "Jaw",
+            "unit": "Millimetres",
+            "source": [
+              "Fixed",
+              12
+            ]
+          }
+        ]
+      },
+      {
+        "name": "V52",
+        "inputs": [
+          {
+            "name": "Opening",
+            "unit": "Millimetres",
+            "source": [
+              "Fixed",
+              52
+            ]
+          },
+          {
+            "name": "BearingWidth",
+            "unit": "Millimetres",
+            "source": [
+              "Fixed",
+              10
+            ]
+          },
+          {
+            "name": "EndSpace",
+            "unit": "Millimetres",
+            "source": [
+              "Fixed",
+              48
+            ]
+          },
+          {
+            "name": "Margin",
+            "unit": "Millimetres",
+            "source": [
+              "Fixed",
+              6
+            ]
+          },
+          {
+            "name": "Jaw",
+            "unit": "Millimetres",
+            "source": [
+              "Fixed",
+              12
+            ]
+          }
+        ]
+      },
+      {
+        "name": "V68",
+        "inputs": [
+          {
+            "name": "Opening",
+            "unit": "Millimetres",
+            "source": [
+              "Fixed",
+              68
+            ]
+          },
+          {
+            "name": "BearingWidth",
+            "unit": "Millimetres",
+            "source": [
+              "Fixed",
+              10
+            ]
+          },
+          {
+            "name": "EndSpace",
+            "unit": "Millimetres",
+            "source": [
+              "Fixed",
+              48
+            ]
+          },
+          {
+            "name": "Margin",
+            "unit": "Millimetres",
+            "source": [
+              "Fixed",
+              6
+            ]
+          },
+          {
+            "name": "Jaw",
+            "unit": "Millimetres",
+            "source": [
+              "Fixed",
+              12
+            ]
+          }
+        ]
+      }
+    ],
+    "instances": [
+      {
+        "slot": "guide2",
+        "group": 0,
+        "source": [
+          "Shared",
+          "guide"
+        ],
+        "pose": {
+          "x": {
+            "x": 1,
+            "y": 0,
+            "z": 0
+          },
+          "y": {
+            "x": 0,
+            "y": 1,
+            "z": 0
+          },
+          "z": {
+            "x": 0,
+            "y": 0,
+            "z": 1
+          },
+          "origin": {
+            "x": 0,
+            "y": 28,
+            "z": 0
+          }
+        }
+      },
+      {
+        "slot": "slide",
+        "group": 0,
+        "source": [
+          "Shared",
+          "jaw"
+        ],
+        "pose": {
+          "x": {
+            "x": 1,
+            "y": 0,
+            "z": 0
+          },
+          "y": {
+            "x": 0,
+            "y": 1,
+            "z": 0
+          },
+          "z": {
+            "x": 0,
+            "y": 0,
+            "z": 1
+          },
+          "origin": {
+            "x": 56,
+            "y": 0,
+            "z": 0
+          }
+        }
+      },
+      {
+        "slot": "bolt1",
+        "group": 0,
+        "source": [
+          "Fastener",
+          5,
+          10
+        ],
+        "pose": {
+          "x": {
+            "x": 1,
+            "y": 0,
+            "z": 0
+          },
+          "y": {
+            "x": 0,
+            "y": 1,
+            "z": 0
+          },
+          "z": {
+            "x": 0,
+            "y": 0,
+            "z": 1
+          },
+          "origin": {
+            "x": 6,
+            "y": -22,
+            "z": 0.25
+          }
+        }
+      },
+      {
+        "slot": "bolt2",
+        "group": 0,
+        "source": [
+          "Fastener",
+          5,
+          10
+        ],
+        "pose": {
+          "x": {
+            "x": 1,
+            "y": 0,
+            "z": 0
+          },
+          "y": {
+            "x": 0,
+            "y": 1,
+            "z": 0
+          },
+          "z": {
+            "x": 0,
+            "y": 0,
+            "z": 1
+          },
+          "origin": {
+            "x": 86,
+            "y": -22,
+            "z": 0.25
+          }
+        }
+      }
+    ],
+    "mates": [
+      {
+        "base": {
+          "occurrence": "jaw",
+          "kind": "Face",
+          "owners": [
+            [
+              "~/side/s1"
+            ]
+          ],
+          "seams": [],
+          "witness": {
+            "point": {
+              "x": 24,
+              "y": 0,
+              "z": 26
+            },
+            "direction": {
+              "x": 1,
+              "y": 0,
+              "z": 0
+            },
+            "role": "Planar",
+            "restricted": false
+          }
+        },
+        "follower": {
+          "occurrence": "slide",
+          "kind": "Face",
+          "owners": [
+            [
+              "~/side/s3"
+            ]
+          ],
+          "seams": [],
+          "witness": {
+            "point": {
+              "x": 68,
+              "y": 0,
+              "z": 26
+            },
+            "direction": {
+              "x": -1,
+              "y": 0,
+              "z": 0
+            },
+            "role": "Planar",
+            "restricted": false
+          }
+        },
+        "kind": "Slider",
+        "channels": [
+          {
+            "low": -44,
+            "high": 0,
+            "input": [
+              "Drive",
+              0
+            ]
+          }
+        ],
+        "oppose": true,
+        "gap": 44
+      },
+      {
+        "base": {
+          "occurrence": "slide",
+          "kind": "Face",
+          "owners": [
+            [
+              "~/side/s1"
+            ]
+          ],
+          "seams": [],
+          "witness": {
+            "point": {
+              "x": 80,
+              "y": 0,
+              "z": 26
+            },
+            "direction": {
+              "x": 1,
+              "y": 0,
+              "z": 0
+            },
+            "role": "Planar",
+            "restricted": false
+          }
+        },
+        "follower": {
+          "occurrence": "spindle",
+          "kind": "Face",
+          "owners": [
+            [
+              "screw/bottom"
+            ]
+          ],
+          "seams": [],
+          "witness": {
+            "point": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "direction": {
+              "x": 0,
+              "y": 0,
+              "z": -1
+            },
+            "role": "Planar",
+            "restricted": false
+          }
+        },
+        "kind": "Pivot",
+        "channels": [
+          {
+            "low": -9000,
+            "high": 9000,
+            "input": [
+              "Ratio",
+              0,
+              0,
+              90,
+              0
+            ]
+          }
+        ],
+        "oppose": true,
+        "gap": 0
+      },
+      {
+        "base": {
+          "occurrence": "spindle",
+          "kind": "Face",
+          "owners": [
+            [
+              "screw/top"
+            ]
+          ],
+          "seams": [],
+          "witness": {
+            "point": {
+              "x": 0,
+              "y": 0,
+              "z": 88
+            },
+            "direction": {
+              "x": 0,
+              "y": 0,
+              "z": 1
+            },
+            "role": "Planar",
+            "restricted": false
+          }
+        },
+        "follower": {
+          "occurrence": "handle",
+          "kind": "Face",
+          "owners": [
+            [
+              "~/side/start"
+            ]
+          ],
+          "seams": [],
+          "witness": {
+            "point": {
+              "x": 18,
+              "y": 0,
+              "z": 0
+            },
+            "direction": {
+              "x": 0,
+              "y": -1,
+              "z": 0
+            },
+            "role": "Planar",
+            "restricted": false
+          }
+        },
+        "kind": "Fixed",
+        "channels": [],
+        "oppose": true,
+        "gap": 0
+      }
+    ],
+    "gauges": [
+      [
+        "Mass",
+        "base",
+        7.85
+      ],
+      [
+        "Clearance",
+        "jaw",
+        "slide"
+      ],
+      [
+        "Survey",
+        0,
+        {
+          "x": 0,
+          "y": 0,
+          "z": 1
+        },
+        0.9,
+        1
+      ]
+    ],
+    "steps": [
+      {
+        "part": "base",
+        "id": "edit-1",
+        "label": "edit-1",
+        "enabled": true,
+        "op": [
+          "Formed",
+          [
+            "Beam",
+            92,
+            56,
+            10,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      {
+        "part": "base",
+        "id": "edit-2",
+        "label": "edit-2",
+        "enabled": true,
+        "op": [
+          "Row",
+          {
+            "occurrence": "base",
+            "kind": "Face",
+            "owners": [
+              [
+                "~/top"
+              ]
+            ],
+            "seams": [],
+            "witness": {
+              "point": {
+                "x": 46,
+                "y": 0,
+                "z": 10
+              },
+              "direction": {
+                "x": 0,
+                "y": 0,
+                "z": 1
+              },
+              "role": "Planar",
+              "restricted": false
+            }
+          },
+          {
+            "diameter": 5.5,
+            "pitch": 80,
+            "count": 2,
+            "shift": -22,
+            "entry": "Plain",
+            "style": 0
+          }
+        ]
+      },
+      {
+        "offset": {
+          "x": 0,
+          "y": -14,
+          "z": 10
+        },
+        "part": "guide",
+        "id": "edit-3",
+        "label": "edit-3",
+        "enabled": true,
+        "op": [
+          "Formed",
+          [
+            "Beam",
+            92,
+            5,
+            5,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      {
+        "offset": {
+          "x": 12,
+          "y": 0,
+          "z": 15
+        },
+        "part": "jaw",
+        "id": "edit-4",
+        "label": "edit-4",
+        "enabled": true,
+        "op": [
+          "Formed",
+          [
+            "Beam",
+            12,
+            40,
+            22,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      {
+        "offset": {
+          "x": 6,
+          "y": 26,
+          "z": 10
+        },
+        "part": "guard",
+        "id": "edit-5",
+        "label": "edit-5",
+        "enabled": true,
+        "op": [
+          "Formed",
+          [
+            "Fold",
+            80,
+            6,
+            12,
+            1,
+            90,
+            2,
+            0.4,
+            false,
+            false
+          ]
+        ]
+      },
+      {
+        "part": "handle",
+        "id": "edit-6",
+        "label": "edit-6",
+        "enabled": true,
+        "op": [
+          "Formed",
+          [
+            "Catalog",
+            {
+              "form": "ArcStock",
+              "a": 18,
+              "b": 8,
+              "c": 8,
+              "t": 0,
+              "angle": 90,
+              "radius": 0,
+              "notch": 0,
+              "k": 0.4
+            }
+          ]
+        ]
+      },
+      {
+        "offset": {
+          "x": 82,
+          "y": 0,
+          "z": 10
+        },
+        "part": "bearing",
+        "id": "edit-7",
+        "label": "edit-7",
+        "enabled": true,
+        "op": [
+          "Formed",
+          [
+            "Beam",
+            10,
+            20,
+            32,
+            0,
+            0,
+            0
+          ]
+        ]
+      },
+      {
+        "part": "bearing",
+        "id": "edit-8",
+        "label": "edit-8",
+        "enabled": true,
+        "op": [
+          "Direct",
+          {
+            "occurrence": "bearing",
+            "kind": "Face",
+            "owners": [
+              [
+                "~/side/s1"
+              ]
+            ],
+            "seams": [],
+            "witness": {
+              "point": {
+                "x": 92,
+                "y": 0,
+                "z": 26
+              },
+              "direction": {
+                "x": 1,
+                "y": 0,
+                "z": 0
+              },
+              "role": "Planar",
+              "restricted": false
+            }
+          },
+          [
+            "Drill",
+            {
+              "u": 0,
+              "v": 0,
+              "diameter": 8.5,
+              "entry": "Plain"
+            }
+          ]
+        ]
+      }
+    ],
+    "cursor": 8
+  },
+  "redo": []
+}
