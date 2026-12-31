@@ -23,6 +23,8 @@ priv struct Step {
 ///|
 #derive(ToJson, FromJson)
 priv enum Op {
+  Build(Feature)
+  Row(@brep.Reference, Row)
   Direct(@brep.Reference, @brep.Edit)
   Finish(@brep.Reference, @brep.Finish)
 }
@@ -30,6 +32,8 @@ priv enum Op {
 ///|
 fn Op::keys(op : Op) -> Array[@brep.Reference] {
   match op {
+    Row(k, _) => [k]
+    Build(recipe) => if recipe.stop is Some(k) { [k] } else { [] }
     Direct(
       k,
       Replace(b, _)
@@ -46,8 +50,25 @@ fn Op::keys(op : Op) -> Array[@brep.Reference] {
 }
 
 ///|
-fn Step::lower(f : Step, body : Json) -> Json {
+fn Step::lower(f : Step, body : Json, t : Timeline, doc : Json) -> Json raise {
   match f.op {
+    Row(k, r) => r.lower(k, f.id, body)
+    Build(r) => {
+      guard t.sketches().get(r.sketch) is Some(profile) else {
+        fail("Missing profile")
+      }
+      let linked = profile.plane is Attached(_) ||
+        !profile.links.is_empty() ||
+        r.stop is Some(_)
+      let seed = evaluate(t, if linked { doc } else { blank() }, None)
+      let shape = r.shape(f.id, t, seed)
+      match r.mode {
+        Create => shape
+        Union => ["Join", [body, shape]]
+        Subtract => ["Cut", body, [shape]]
+        Intersect => ["Common", body, shape]
+      }
+    }
     Direct(k, edit) => ["Direct", f.id, Json(k), Json(edit), body]
     Finish(k, edit) => ["Finish", f.id, Json(k), Json(edit), body]
   }
@@ -88,12 +109,19 @@ fn Timeline::read(source : Json) -> Timeline raise {
 
 ///|
 fn Step::uses(f : Step, other : Step) -> Bool {
+  if f.part == other.part && other.op is Build({ mode: Create, .. }) {
+    return true
+  }
   f.part == other.part &&
   f.op
   .keys()
   .any(key => {
     key.owners.any(group => {
-      group.any(name => name.has_prefix(other.id + "/") || name == other.id)
+      group.any(name => {
+        name.has_prefix(other.id + "/") ||
+        name == other.id ||
+        (other.op is Row(_, _) && name.has_prefix(other.id + "-hole-"))
+      })
     })
   })
 }
@@ -129,6 +157,10 @@ fn Timeline::source(t : Timeline) -> Json raise {
   }
   let names = Map([])
   for j, f in t.steps {
+    if f.op is Build({ mode: Create, .. }) {
+      guard !indices.contains(f.part) else { fail("Duplicate part") }
+      indices[f.part] = -1
+    }
     guard indices.contains(f.part) &&
       !names.contains((f.part, f.id)) &&
       !f.id.is_empty() else {
@@ -136,7 +168,30 @@ fn Timeline::source(t : Timeline) -> Json raise {
     }
     names[(f.part, f.id)] = j
   }
+  fn doc() -> Json {
+    if rows.is_empty() {
+      return blank()
+    }
+    let next = if base.get("schema") ==
+      Some(Json::string("vectie.moonmold.sketch-space.v1")) {
+      guard stock(Json::null(), "placeholder") is Object(m) else {
+        return blank()
+      }
+      m
+    } else {
+      base.copy()
+    }
+    next["objects"] = Json::array(rows.copy())
+    Json::object(next)
+  }
   for j, f in t.steps {
+    for k, producer in t.steps {
+      if j != k &&
+        f.uses(producer) &&
+        (k >= j || (f.enabled && j < t.cursor && !producer.enabled)) {
+        fail(f.label + " needs " + producer.label)
+      }
+    }
     for key in f.op.keys() {
       for group in key.owners {
         for name in group {
@@ -151,17 +206,28 @@ fn Timeline::source(t : Timeline) -> Json raise {
     if j >= t.cursor || !f.enabled {
       continue
     }
+    if f.op is Build({ mode: Create, .. }) {
+      let shape = f.lower(Json::null(), t, doc())
+      indices[f.part] = rows.length()
+      rows.push({
+        "id": Json(f.part),
+        "shape": shape,
+        "material": "steel",
+        "presentation_only": false,
+        "rgb": 9222832,
+      })
+      continue
+    }
     let i = indices[f.part]
+    guard i >= 0 else { fail("Missing upstream solid") }
     guard rows[i] is Object(row) && row.get("shape") is Some(body) else {
       fail("Missing body for " + f.label)
     }
     let obj = row.copy()
-    obj["shape"] = f.lower(body)
+    obj["shape"] = f.lower(body, t, doc())
     rows[i] = Json::object(obj)
   }
-  let next = base.copy()
-  next["objects"] = Json::array(rows)
-  Json::object(next)
+  doc()
 }
 
 ///|
@@ -219,7 +285,17 @@ fn Timeline::change(
     Toggle => steps[i] = { ..f, enabled: !f.enabled, }
     Duplicate => {
       let id = t.next_id()
-      steps.insert(i + 1, { ..f, id, label: f.label + " 2", enabled: false, })
+      steps.insert(i + 1, {
+        ..f,
+        part: if f.op is Build({ mode: Create, .. }) {
+          "part-" + id
+        } else {
+          f.part
+        },
+        id,
+        label: f.label + " 2",
+        enabled: false,
+      })
       if cursor > i {
         cursor += 1
       }

@@ -10,16 +10,17 @@ fn main {
   }
   guard sdl_version() >= 3002000 else { fail("SDL 3.2 or newer is required") }
   let source = match args {
-    [_, "open", path] => @json.parse(@fs.read_file_to_string(path))
+    [_, "open", path] | [_, "snapshot", path, _] =>
+      @json.parse(@fs.read_file_to_string(path))
     [_] | [_, "smoke"] | [_, "snapshot", _] => plate()
     [_, "new"] => blank()
     _ =>
       fail(
-        "moonmold-studio [new | open SCENE | snapshot PNG | smoke | version]",
+        "moonmold-studio [new | open PROJECT | snapshot [PROJECT] PNG | smoke | version]",
       )
   }
   let s = Studio::new(source, 1200 - LEFT - RIGHT, 760 - TOP - FOOT)
-  if args is [_, "snapshot", path] {
+  if args is ([_, "snapshot", path] | [_, "snapshot", _, path]) {
     let pixels = Paint::open(1200, 760)
     defer pixels.close()
     ignore(s.panel(pixels))

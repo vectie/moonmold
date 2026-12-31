@@ -14,6 +14,10 @@ const FOOT : Int32 = 34
 #derive(Eq)
 priv enum Action {
   Home
+  OpenTool(Command)
+  SetValue(Int32)
+  Cycle(Int32, Int32)
+  CommandAction(Int32)
   Sketch(Int32)
   Draw(Pencil)
   PadAction(Int32)
@@ -101,6 +105,20 @@ fn Studio::save(s : Studio, step : Bool, scene~ : Bool = false) -> Unit raise {
 ///|
 fn Studio::action(s : Studio, a : Action) -> Unit raise {
   match a {
+    OpenTool(op) => s.enter(op)
+    SetValue(i) =>
+      if s.station is Some(a) {
+        a.reset(s)
+        a.input = i
+        a.typing = false
+      }
+    Cycle(i, n) =>
+      if s.station is Some(a) {
+        a.reset(s)
+        a.choices[i] = (a.choices[i] + 1) % n
+        a.defaults(i)
+      }
+    CommandAction(i) => if s.station is Some(a) { a.command(s, i) }
     Sketch(k) => s.open_pad(k)
     Draw(tool) =>
       if s.pad is Some(p) {
@@ -239,6 +257,10 @@ fn Studio::action(s : Studio, a : Action) -> Unit raise {
 
 ///|
 fn Studio::key(s : Studio, k : Int32, shift : Bool) -> Unit raise {
+  if s.station is Some(a) {
+    a.key(s, k)
+    return
+  }
   if s.pad is Some(p) {
     p.key(s, k)
     return

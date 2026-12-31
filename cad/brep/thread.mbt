@@ -1,4 +1,17 @@
 ///|
+// A through depth comes from ray intersection. Its last few bits
+// must not add a whole axial span when a hole moves on a plane.
+fn thread_spans(depth : Double, pitch : Double) -> Int32 raise {
+  let count = depth / pitch * 16
+  let nearest = count.round()
+  let spans = if (count - nearest).abs() <= 1.0e-12 { nearest } else { count }
+  guard spans >= 32 && spans <= 384 else {
+    fail("Use two to twenty-four thread turns")
+  }
+  spans.ceil().to_int()
+}
+
+///|
 // Smooth single-start internal thread. The radial excursion is
 // g(z) (1 + cos(theta - lead*z)), with a C1 one-turn runout at
 // each end. Use the rational quarter circle twice, once for the
@@ -15,11 +28,7 @@ fn Body::thread(
   groove : Double,
   left : Bool,
 ) -> Part raise {
-  let turns = depth / pitch
-  guard turns >= 2 && turns <= 24 else {
-    fail("Use two to twenty-four thread turns")
-  }
-  let n = (turns * 16).ceil().to_int()
+  let n = thread_spans(depth, pitch)
   let lead = 2.0 * @math.PI / pitch * (if left { -1.0 } else { 1.0 })
   let step = depth / n.to_double()
   let knots = Array::make(4, 0.0)

@@ -12,6 +12,8 @@ PNG projections from a local MoonBit process. Scripts are disabled.
 
 ## Native desktop on Apple silicon
 
+[Solid authoring](docs/project/V41.md) covers sketch solids, face tools and the threaded mounting bracket.
+
 [Sketching](docs/project/V40.md) starts with a blank plane or a planar face.
 
 [Studio](docs/project/V38.md) opens a native window. Select a face,

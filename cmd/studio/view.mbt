@@ -69,6 +69,7 @@ fn Studio::draw_model(s : Studio, p : Paint) -> Unit raise {
     for j, path in part.view.paths {
       let pick = Pick::{ part: i, kind: Edge, index: j, }
       let highlight = active == Some(pick) ||
+        (s.draft is None && s.station is Some(a) && a.picks.contains(pick)) ||
         (s.draft is None && s.selected == Some(pick))
       let face = active is Some({ part: k, kind: Face, index: t, }) &&
         k == i &&

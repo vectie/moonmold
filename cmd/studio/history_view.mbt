@@ -15,7 +15,7 @@ fn Studio::history_list(
   if t.steps.is_empty() {
     return
   }
-  let y = TOP + 52 + 35 * s.design.parts.length().min(s.part_capacity(h))
+  let y = TOP + 52 + 35 * s.design.parts.length().max(1).min(s.part_capacity(h))
   let cap = ((h - 178 - y - 35) / 31).max(1)
   let n = t.steps.length()
   let first = s.page.min((n - cap).max(0)).max(0)
@@ -100,10 +100,11 @@ fn Studio::inspector(
   }
   p.text(x, y, f.label, INK, strong=true, size=17, limit=207)
   p.text(x, y + 25, f.part + "  /  " + f.id, SUB, limit=208)
-  let keys = f.op
-    .keys()
-    .map(k => k.owners.map(g => g.join("+")).join(", "))
-    .join(", ")
+  let keys = if f.op is Build(r) {
+    l("Sketch ", "草图 ") + (r.sketch + 1).to_string()
+  } else {
+    f.op.keys().map(k => k.owners.map(g => g.join("+")).join(", ")).join(", ")
+  }
   let children = t.dependents(i).map(j => t.steps[j].label)
   p.text(x, y + 49, l("From   ", "来源   ") + keys, SUB, limit=210)
   p.text(
@@ -141,7 +142,18 @@ fn Studio::inspector(
   for k, n in values {
     let width = if values.length() > 1 { 65 } else { 208 }
     let prefix = if values.length() > 1 {
-      ["D ", "U ", "V "][k]
+      match f.op {
+        Build(r) =>
+          if k == 0 {
+            "H "
+          } else if r.tool == Taper {
+            "° "
+          } else {
+            "W "
+          }
+        Row(_, _) => ["D ", "P ", "V "][k]
+        _ => ["D ", "U ", "V "][k]
+      }
     } else {
       l("Edit    ", "编辑    ")
     }
@@ -197,7 +209,7 @@ fn Studio::inspector(
     l("Rebind", "重选支撑"),
     History(7),
     true,
-    true,
+    !f.op.keys().is_empty(),
   )
   pair(
     3,

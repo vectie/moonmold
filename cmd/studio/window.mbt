@@ -255,8 +255,8 @@ extern "c" fn start_text(w : UInt64) -> Byte = "SDL_StartTextInput"
 extern "c" fn stop_text(w : UInt64) -> Byte = "SDL_StopTextInput"
 
 ///|
-extern "c" fn text_len(p : UInt64) -> UInt64 = "strlen"
+extern "c" fn text_len(p : UInt64) -> UInt64 = "SDL_strlen"
 
 ///|
 #borrow(b)
-extern "c" fn copy_text(b : Bytes, p : UInt64, n : UInt64) -> UInt64 = "memmove"
+extern "c" fn copy_text(b : Bytes, p : UInt64, n : UInt64) -> UInt64 = "SDL_memmove"

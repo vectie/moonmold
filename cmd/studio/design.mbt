@@ -26,16 +26,28 @@ fn compile(source : Json, previous : Design?) -> Design raise {
 
 ///|
 fn rebuild(timeline : Timeline, previous : Design?) -> Design raise {
-  let source = timeline.source()
+  let result = evaluate(timeline, timeline.source(), previous)
+  for i, profile in timeline.sketches() {
+    if !timeline.steps.any(f => f.op is Build(recipe) && recipe.sketch == i) {
+      ignore(profile.solve(result))
+    }
+  }
+  result
+}
+
+///|
+fn evaluate(
+  timeline : Timeline,
+  source : Json,
+  previous : Design?,
+) -> Design raise {
   guard source is { "objects": Array(items), .. } else {
     fail("Expected a native scene")
   }
   if items.is_empty() &&
     source is { "schema": "vectie.moonmold.sketch-space.v1", .. } {
     let result = Design::{ source, timeline, revision: None, parts: [], }
-    for profile in timeline.sketches() {
-      ignore(profile.solve(result))
-    }
+
     return result
   }
   let revision = @scene.revision(
@@ -69,9 +81,7 @@ fn rebuild(timeline : Timeline, previous : Design?) -> Design raise {
   })
   guard !parts.is_empty() else { fail("The scene has no parts") }
   let result = Design::{ timeline, source, revision: Some(revision), parts, }
-  for profile in timeline.sketches() {
-    ignore(profile.solve(result))
-  }
+
   result
 }
 

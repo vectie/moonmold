@@ -8,6 +8,8 @@ MoonMold 是用 MoonBit 开发的 CAD 内核、本地工作台和 MoonFlow 适�
 
 ## 原生桌面窗口
 
+[实体建模](docs/project/V41.md)涵盖草图成形、面工具和带螺纹孔的安装支架。
+
 [草图编辑](docs/project/V40.md)可从空白基准面或已有零件的平面开始。
 
 在 Apple 芯片 Mac 上运行发布包里的 `bin/moonmold-studio`。选择面、边或顶点，

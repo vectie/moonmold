@@ -1,0 +1,249 @@
+///|
+#derive(Eq)
+priv enum Command {
+  Solid
+  Drill
+  Rows
+  Hollow
+  RoundEdges
+  FaceChange
+}
+
+///|
+priv struct Station {
+  op : Command
+  picks : Array[Pick]
+  values : Array[String]
+  choices : Array[Int32]
+  mut input : Int32
+  mut typing : Bool
+  mut result : String
+}
+
+///|
+fn Station::new(s : Studio, op : Command) -> Station {
+  let picks = if s.selected is Some(hit) { [hit] } else { [] }
+  let sketch = s.design.timeline.sketches().length().max(1).to_string()
+  let values = match op {
+    Solid => [sketch, "1", "12", "2"]
+    Drill => ["8", "0", "0", "0", "14", "2"]
+    Rows => ["8", "48", "2", "0", "3", "0.4"]
+    Hollow | RoundEdges => ["2"]
+    FaceChange => ["2", "0", "0"]
+  }
+  {
+    op,
+    picks,
+    values,
+    choices: [0, 0, 0],
+    input: 0,
+    typing: false,
+    result: "",
+  }
+}
+
+///|
+fn Station::number(a : Station, index : Int32) -> Double raise {
+  let n = @string.parse_double(a.values[index])
+  guard n.is_finite() else { fail("Enter a finite value") }
+  n
+}
+
+///|
+fn Station::index(a : Station, i : Int32) -> Int32 raise {
+  let n = @string.parse_int(a.values[i])
+  guard n > 0 else { fail("Use a positive index") }
+  n - 1
+}
+
+///|
+fn Station::key_at(a : Station, s : Studio, i : Int32) -> @brep.Reference raise {
+  guard a.picks.get(i) is Some(hit) else {
+    fail(s.l("Pick the target in the view", "请在视口选择目标"))
+  }
+  s.design.reference(hit)
+}
+
+///|
+fn Station::key_list(
+  a : Station,
+  s : Studio,
+) -> (@brep.Reference, Array[@brep.Reference]) raise {
+  let first = a.key_at(s, 0)
+  let rest = []
+  for i in 1..<a.picks.length() {
+    let k = a.key_at(s, i)
+    guard k.kind == first.kind && k.occurrence == first.occurrence else {
+      fail("Select matching targets on the same part")
+    }
+    rest.push(k)
+  }
+  (first, rest)
+}
+
+///|
+fn Station::build(a : Station, s : Studio) -> Design raise {
+  let d = s.design
+  let t = d.timeline
+  if a.op == Solid {
+    let sk = a.index(0)
+    guard t.sketches().get(sk) is Some(p) else {
+      fail(s.l("Finish a sketch first", "请先完成草图"))
+    }
+    let cells = p.solve(d).cells()
+    let index = a.index(1)
+    guard cells.get(index) is Some(region) else {
+      fail(s.l("Choose a closed region", "选择封闭区域"))
+    }
+    let tool = [
+        FormTool::OneSide,
+        Symmetric,
+        Reverse,
+        Thin,
+        Taper,
+        Turn,
+        ToFace,
+      ][a.choices[0]]
+    let mode = [Combine::Create, Union, Subtract, Intersect][a.choices[1]]
+    let stop = if tool == ToFace { Some(a.key_at(s, 0)) } else { None }
+    return s.solid_preview({
+      sketch: sk,
+      region: region.key,
+      amount: a.number(2),
+      second: a.number(3),
+      tool,
+      mode,
+      stop,
+    })
+  }
+  let k = a.key_at(s, 0)
+  let id = k.occurrence
+  let op : Op = match a.op {
+    Solid => fail("Select a solid operation")
+    Drill => {
+      let depth = a.number(3)
+      let entry : @brep.HoleEntry = match a.choices[0] {
+        0 => Plain
+        1 => Counterbore(a.number(4), a.number(5))
+        2 => Countersink(a.number(4), a.number(5))
+        n => RoundThread(a.number(4), a.number(5), n == 4)
+      }
+      Direct(
+        k,
+        Drill({
+          u: a.number(1),
+          v: a.number(2),
+          diameter: a.number(0),
+          depth: if depth == 0 {
+            None
+          } else {
+            Some(depth)
+          },
+          entry,
+        }),
+      )
+    }
+    Rows => {
+      let n = a.index(2) + 1
+      guard n >= 2 && n <= 64 else { fail("Use 2 to 64 holes") }
+      let entry : @brep.HoleEntry = if a.choices[1] == 0 {
+        Plain
+      } else {
+        RoundThread(a.number(4), a.number(5), a.choices[1] == 2)
+      }
+      Row(k, {
+        diameter: a.number(0),
+        pitch: a.number(1),
+        count: n,
+        shift: a.number(3),
+        entry,
+        style: a.choices[0],
+      })
+    }
+    Hollow => {
+      let (_, rest) = a.key_list(s)
+      if rest.is_empty() {
+        Direct(k, Hollow(a.number(0), None))
+      } else {
+        Finish(k, Openings(rest, a.number(0)))
+      }
+    }
+    RoundEdges => {
+      let (_, rest) = a.key_list(s)
+      Direct(
+        k,
+        if a.choices[0] == 0 {
+          Fillet(a.number(0), rest)
+        } else {
+          Chamfer(a.number(0), rest)
+        },
+      )
+    }
+    FaceChange =>
+      Direct(
+        k,
+        match a.choices[0] {
+          0 => Offset(a.number(0))
+          1 => Move(v(a.number(0), a.number(1), a.number(2)))
+          2 => Diameter(a.number(0))
+          3 => Heal
+          4 => MatchFace(a.key_at(s, 1), 0, a.number(0))
+          _ => Slice(a.number(0), true)
+        },
+      )
+  }
+  rebuild(t.add(id, op), Some(d))
+}
+
+///|
+#derive(FromJson, ToJson)
+priv struct Row {
+  diameter : Double
+  pitch : Double
+  count : Int32
+  shift : Double
+  entry : @brep.HoleEntry
+  style : Int32
+}
+
+///|
+fn Row::lower(
+  r : Row,
+  key : @brep.Reference,
+  id : String,
+  body : Json,
+) -> Json raise {
+  guard r.pitch > 0 &&
+    r.count >= 2 &&
+    r.count <= 64 &&
+    r.style >= 0 &&
+    r.style <= 3 else {
+    fail("Invalid hole pattern")
+  }
+  let n = if r.style == 3 { 2 } else { r.count }
+  let mut result = body
+  for i in 0..<n {
+    let u = (i.to_double() - (n - 1).to_double() / 2) * r.pitch
+    let angle = 2.0 * @math.PI * i.to_double() / n.to_double()
+    let (x, y) = match r.style {
+      1 => (r.shift, u)
+      2 => (r.pitch * @math.cos(angle), r.pitch * @math.sin(angle) + r.shift)
+      _ => (u, r.shift)
+    }
+    let e = @brep.Edit::Drill({
+      u: x,
+      v: y,
+      diameter: r.diameter,
+      depth: None,
+      entry: r.entry,
+    })
+    result = [
+      "Direct",
+      Json(id + "-hole-" + i.to_string()),
+      Json(key),
+      Json(e),
+      result,
+    ]
+  }
+  result
+}

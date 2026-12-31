@@ -34,6 +34,9 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
   let w = p.canvas.width
   let h = p.canvas.height
   let x = w - RIGHT
+  if s.station is Some(a) {
+    return a.panel(s, p)
+  }
   if s.pad is Some(pad) {
     return pad.panel(s, p)
   }
@@ -121,6 +124,18 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
       88,
       l("Sketch", "草图"),
       Sketch(profile),
+      enabled=s.draft is None,
+    )
+  }
+  if !s.start {
+    control(
+      p,
+      list,
+      511,
+      59,
+      57,
+      l("Tools", "工具"),
+      OpenTool(Solid),
       enabled=s.draft is None,
     )
   }
@@ -220,13 +235,29 @@ fn Studio::panel(s : Studio, p : Paint) -> Array[Button] raise {
         l("Edit sketch", "编辑草图"),
         Sketch(i),
       )
-      p.text(
+      control(
+        p,
+        list,
         x + 18,
-        TOP + 30,
-        l("Regions   ", "区域   ") + pad.cells.length().to_string(),
-        INK,
-        strong=true,
+        TOP + 46,
+        206,
+        l("Create solid", "创建实体"),
+        OpenTool(Solid),
+        primary=true,
       )
+      s.history_list(p, list, h)
+      if s.focus is Some(i) {
+        p.rect(x, TOP, RIGHT, s.height, 0xffffff)
+        s.inspector(p, list, x + 18, i)
+      } else {
+        p.text(
+          x + 18,
+          TOP + 30,
+          l("Regions   ", "区域   ") + pad.cells.length().to_string(),
+          INK,
+          strong=true,
+        )
+      }
     } else {
       control(
         p,

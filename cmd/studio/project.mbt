@@ -90,6 +90,15 @@ fn Studio::modify(s : Studio, m : Change) -> Unit raise {
 ///|
 fn Op::numbers(op : Op) -> Array[Double] {
   match op {
+    Row(_, r) => [r.diameter, r.pitch, r.shift]
+    Build(r) =>
+      if r.tool is (Thin | Taper) {
+        [r.amount, r.second]
+      } else if r.tool == ToFace {
+        []
+      } else {
+        [r.amount]
+      }
     Direct(_, Drill(h)) => [h.diameter, h.u, h.v]
     Direct(
       _,
@@ -110,6 +119,17 @@ fn Op::replace(op : Op, field : Int32, n : Double) -> Op raise {
     fail("Invalid dimension")
   }
   match op {
+    Row(k, r) =>
+      Row(
+        k,
+        match field {
+          0 => { ..r, diameter: n, }
+          1 => { ..r, pitch: n, }
+          _ => { ..r, shift: n, }
+        },
+      )
+    Build(r) =>
+      Build(if field == 0 { { ..r, amount: n, } } else { { ..r, second: n, } })
     Direct(k, Drill(h)) =>
       Direct(
         k,

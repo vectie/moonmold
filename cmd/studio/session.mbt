@@ -73,6 +73,7 @@ priv struct Studio {
   mut width : Int32
   mut height : Int32
   mut drawing : Picture?
+  mut station : Station?
   mut pad : Pad?
   mut start : Bool
   mut tree : Int32
@@ -114,6 +115,7 @@ fn Studio::new(source : Json, width : Int32, height : Int32) -> Studio raise {
     width,
     height,
     drawing: None,
+    station: None,
     pad: None,
     start: false,
     tree: 0,
@@ -272,6 +274,21 @@ fn Studio::begin(
     return
   }
   let p = s.frame().pick(s.design, x, y, s.filter)
+  if s.station is Some(a) {
+    if p is Some(hit) {
+      if a.picks.search_by(q => q == hit) is Some(k) {
+        ignore(a.picks.remove(k))
+      } else {
+        if !(a.op is (Hollow | RoundEdges | FaceChange)) {
+          a.picks.clear()
+        }
+        a.picks.push(hit)
+      }
+      s.selected = a.picks.last()
+      s.message("")
+    }
+    return
+  }
   if s.rebind && s.focus is Some(index) {
     guard p is Some(hit) else {
       fail(s.l("Pick a new support", "重新选取支撑"))
@@ -281,12 +298,14 @@ fn Studio::begin(
       fail(s.l("Select the same part", "请选择同一零件"))
     }
     let key = s.design.reference(hit)
-    guard key.kind == f.op.keys()[0].kind else {
+    guard f.op.keys().get(0) is Some(existing) && key.kind == existing.kind else {
       fail(s.l("Select the same entity type", "请选择同一类型"))
     }
     let op = match f.op {
       Direct(_, e) => Direct(key, e)
       Finish(_, e) => Finish(key, e)
+      Row(_, r) => Row(key, r)
+      Build(r) => Build({ ..r, stop: Some(key), })
     }
     s.modify(Redefine(op))
     return
