@@ -145,11 +145,13 @@ pub struct Paper {
   // private fields
 }
 pub fn Paper::box(Self, Double, Double, Double, Double) -> Unit
+pub fn Paper::detail(Self, Linework, @solid.Vec, @solid.Vec, Double, Double) -> Unit
 pub fn Paper::dxf(Self) -> String
 pub fn Paper::label(Self, Double, Double, String, Double) -> Unit raise
 pub fn Paper::line(Self, Double, Double, Double, Double) -> Unit
 pub fn Paper::new() -> Self
 pub fn Paper::place(Self, Linework, @solid.Vec, @solid.Vec, Double) -> Unit
+pub fn Paper::section(Self, @brep.Body, @brep.Display, @solid.Vec, Double, @solid.Vec, Double) -> Double raise
 pub fn Paper::svg(Self) -> String
 pub fn Paper::visit(Self, (@solid.Vec, @solid.Vec, Bool) -> Unit, (Double, Double, String, Double) -> Unit) -> Unit
 

@@ -23,7 +23,8 @@ fn Board::paint(
       size,
       title,
       CommandAction(id),
-      on=(id == 4 && b.picking) || (id >= 20 && id == 20 + b.tool),
+      on=(id == 4 && b.picking) ||
+        (id >= 20 && id == (if b.tool > 9 { 22 + b.tool } else { 20 + b.tool })),
       primary=id == 2,
     )
   }
@@ -150,8 +151,11 @@ fn Board::paint(
       l("Note", "注释"),
       l("Balloon", "零件序号"),
       l("Parts list", "零件清单"),
+      l("Section · 0–1", "剖视 · 0–1"),
+      l("Detail ×2", "局部放大 ×2"),
+      l("Tolerance · mm", "形位公差 · mm"),
     ] {
-    button(13, TOP + 40 + i * 35, 162, t, 20 + i)
+    button(13, TOP + 40 + i * 34, 162, t, if i > 9 { 22 + i } else { 20 + i })
   }
   let y = TOP + 12
   button(

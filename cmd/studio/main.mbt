@@ -12,6 +12,14 @@ fn main {
   let w = 1200 - LEFT - RIGHT
   let h = 760 - TOP - FOOT
   let s = match args {
+    [_, "flat", path, part, k, dir] => {
+      open_design(path, w, h).design.flat_files(
+        part,
+        @string.parse_double(k),
+        dir,
+      )
+      return
+    }
     [_, "lineage", path, report] => {
       let j : Journal = @json.from_json(
         @json.parse(@fs.read_file_to_string(path), reject_duplicate_keys=true),
@@ -141,7 +149,7 @@ fn main {
     [_, "new"] => Studio::new(blank(), w, h)
     _ =>
       fail(
-        "moonmold-studio [new | open PROJECT_OR_STEP | snapshot [PROJECT_OR_STEP] PNG | lineage PROJECT REPORT | repair PROJECT FEATURE SLOT ENTITY OUTPUT | audit PROJECT REPORT | impact PROJECT NAME VALUE REPORT | link PROJECT EXTERNAL PART INDEX NEW_PROJECT | family PROJECT DIR | deliver PROJECT_OR_STEP DIR | compare PROJECT_OR_STEP RETURNED_STEP REPORT | restore-names SOURCE RETURNED_STEP NEW_STEP | smoke | version]",
+        "moonmold-studio [new | open PROJECT_OR_STEP | snapshot [PROJECT_OR_STEP] PNG | flat PROJECT_OR_STEP PART K DIR | lineage PROJECT REPORT | repair PROJECT FEATURE SLOT ENTITY OUTPUT | audit PROJECT REPORT | impact PROJECT NAME VALUE REPORT | link PROJECT EXTERNAL PART INDEX NEW_PROJECT | family PROJECT DIR | deliver PROJECT_OR_STEP DIR | compare PROJECT_OR_STEP RETURNED_STEP REPORT | restore-names SOURCE RETURNED_STEP NEW_STEP | smoke | version]",
       )
   }
   if args is ([_, "snapshot", path] | [_, "snapshot", _, path]) {

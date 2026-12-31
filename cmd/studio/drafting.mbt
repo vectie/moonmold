@@ -157,6 +157,26 @@ fn Board::place(
       5 => Leader(a.key_at(s, 0), b.text)
       6 => Note(b.text)
       7 => Balloon(a.key_at(s, 0))
+      9 =>
+        Section(
+          a.key_at(s, 0),
+          if b.text.is_empty() {
+            0.5
+          } else {
+            @string.parse_double(b.text)
+          },
+        )
+      10 => Detail(a.key_at(s, 0))
+      11 =>
+        Control(
+          a.key_at(s, 0),
+          if a.picks.length() > 1 {
+            Some(a.key_at(s, 1))
+          } else {
+            None
+          },
+          @string.parse_double(b.text),
+        )
       _ => ListParts
     }
     let marks = leaf.marks.copy()
@@ -313,8 +333,8 @@ fn Board::act(b : Board, a : Station, s : Studio, id : Int32) -> Unit raise {
     }
     13 => a.choices[0] = (a.choices[0] + 1) % 4
     _ =>
-      if id >= 20 && id <= 28 {
-        b.tool = id - 20
+      if (id >= 20 && id <= 29) || id == 32 || id == 33 {
+        b.tool = if id > 31 { id - 22 } else { id - 20 }
         b.picking = false
       }
   }

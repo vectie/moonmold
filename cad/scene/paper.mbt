@@ -113,3 +113,61 @@ pub fn Paper::dxf(p : Paper) -> String {
 pub fn paper_pdf(pages : Array[Paper]) -> String raise {
   drawing_pdf(pages.map(p => p.sheet))
 }
+
+///|
+/// Clip the same hidden-line result as the parent view to a paper square.
+pub fn Paper::detail(
+  p : Paper,
+  lines : Linework,
+  center : Vec,
+  origin : Vec,
+  scale : Double,
+  half : Double,
+) -> Unit {
+  let frame : Viewport = {
+    x: center.x,
+    y: center.y,
+    u: origin.x,
+    w: origin.y,
+    scale,
+  }
+  frame.paint(p.sheet, lines.lines, half~)
+  p.box(center.x - half, center.y - half, 2 * half, 2 * half)
+}
+
+///|
+/// Draw an exact boundary section. Reject a failed cut rather than substituting display triangles.
+pub fn Paper::section(
+  p : Paper,
+  body : @brep.Body,
+  display : @brep.Display,
+  normal : Vec,
+  fraction : Double,
+  center : Vec,
+  half : Double,
+) -> Double raise {
+  guard fraction > 0 && fraction < 1 && half > 0 else {
+    fail("Check section location")
+  }
+  let (lo, hi) = body.bounds()
+  let cut = drawing_section(lo, hi, fraction, Some(section_normal(normal)))
+  let path = cut.path("section", body, display, "boundary")
+  guard !path.lines.is_empty() else { fail("No material at cut") }
+  let mut low = path.lines[0].0
+  let mut high = low
+  for (a, b) in path.lines {
+    low = lower_corner(low, lower_corner(a, b))
+    high = upper_corner(high, upper_corner(a, b))
+  }
+  let mid = low.add(high).scale(0.5)
+  let scale = 2.0 * half / (high.x - low.x).max(high.y - low.y)
+  let frame : Viewport = {
+    x: center.x,
+    y: center.y,
+    u: mid.x,
+    w: mid.y,
+    scale,
+  }
+  frame.hatch(p.sheet, path, radius=(half * 0.7).to_int() + 1)
+  scale
+}

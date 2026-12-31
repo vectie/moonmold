@@ -41,6 +41,9 @@ priv enum Symbol {
   Center(@brep.Reference)
   Size(@brep.Reference, @brep.Reference, Bool)
   ListParts
+  Section(@brep.Reference, Double)
+  Detail(@brep.Reference)
+  Control(@brep.Reference, @brep.Reference?, Double)
 }
 
 ///|
@@ -215,6 +218,15 @@ fn Leaf::layout(
     p.place(lines, v(a.x, a.y, 0), origin, a.scale)
     p.label(a.x - 18, a.y + height / 2 + 7, name, 3.5)
   }
+  let groups = Map([])
+  let names = []
+  for part in parts {
+    let key = d.definition_id(part.id)
+    if !groups.contains(key) {
+      names.push(key)
+    }
+    groups[key] = groups.get(key).unwrap_or(0) + 1
+  }
   for m in leaf.marks {
     let x = m.x
     let y = m.y
@@ -232,19 +244,104 @@ fn Leaf::layout(
     }
     match m.item {
       Note(t) => label(t)
+      Detail(k) => {
+        let at = anchor(k)
+        let view = leaf.views[m.view]
+        let center = v(x, y, 0)
+        let scale = view.scale * 2
+        p.detail(
+          cache[(leaf.part, view.direction)].0,
+          center,
+          view.project(d.datum(k).origin),
+          scale,
+          30,
+        )
+        p.line(at.x, at.y, x, y - 30)
+        p.label(x - 29, y + 36, "DETAIL   x" + distance_text(scale), 3.5)
+        l.reserve(x - 30, y - 30, 60, 68)
+      }
+      Section(k, t) => {
+        ignore(anchor(k))
+        let part = parts[parts.search_by(q => q.id == k.occurrence).unwrap()]
+        let view = leaf.views[m.view]
+        let normal = match view.direction {
+          0 => v(0, 0, 1)
+          1 => v(0, 1, 0)
+          2 => v(1, 0, 0)
+          _ => fail("Select an orthographic parent view")
+        }
+        let scale = p.section(part.body, part.view, normal, t, v(x, y, 0), 30)
+        p.label(
+          x - 30,
+          y + 36,
+          "CUT " + distance_text(t * 100) + "%   x" + distance_text(scale),
+          3.5,
+        )
+        l.reserve(x - 30, y - 30, 60, 68)
+      }
+      Control(k, datum, zone) => {
+        let point = anchor(k)
+        guard zone > 0 && zone.is_finite() && k.kind is Face else {
+          fail("Select a face and a positive tolerance in mm")
+        }
+        let (body, i) = d.resolve(k)
+        let control = match body.faces[i].surface {
+          Plane(_, n) =>
+            if datum is Some(plane_key) {
+              let (other, j) = d.resolve(plane_key)
+              guard plane_key.occurrence == k.occurrence &&
+                j != i &&
+                plane_key.kind is Face &&
+                other.faces[j].surface is Plane(_, axis) else {
+                fail("Choose another datum plane on this part")
+              }
+              let cosine = n.unit().dot(axis.unit()).abs()
+              let target = anchor(plane_key)
+              p.line(target.x, target.y, x, y + 6)
+              p.label(x, y + 10, "A", 3)
+              if cosine < 1.0e-7 {
+                "PERP | A"
+              } else if cosine > 1 - 1.0e-7 {
+                "PARALLEL | A"
+              } else {
+                fail("Pick parallel or perpendicular planes")
+              }
+            } else {
+              "FLATNESS"
+            }
+          Cylinder(_, _) =>
+            if datum is None {
+              "CYLINDRICITY"
+            } else {
+              fail("Clear the datum for a cylinder")
+            }
+          _ => fail("Choose a planar or cylindrical face")
+        }
+        let text = control + " | " + distance_text(zone)
+        let w = text.length().to_double() * 2.6 + 4
+        l.reserve(x, y - 6, w, 17)
+        p.box(x, y - 6, w, 9)
+        p.line(point.x, point.y, x, y)
+        p.label(x + 2, y, text, 4)
+      }
       ListParts => {
-        let h = 8.0 * (parts.length() + 1).to_double()
-        let width = parts
-          .fold(init=22, fn(n, q) { n.max(q.id.length() + 12) })
+        let h = 8.0 * (names.length() + 1).to_double()
+        let width = names
+          .fold(init=22, fn(n, q) { n.max(q.length() + 14) })
           .to_double() *
           2.5
         l.reserve(x, y, width, h)
         p.box(x, y, width, h)
-        p.label(x + 2, y + 6, "ITEM   OCCURRENCE", 4)
-        for i, q in parts {
+        p.label(x + 2, y + 6, "ITEM  QTY  DEFINITION", 4)
+        for i, q in names {
           let at = y + 8 * (i + 1).to_double()
           p.line(x, at, x + width, at)
-          p.label(x + 2, at + 6, (i + 1).to_string() + "      " + q.id, 4)
+          p.label(
+            x + 2,
+            at + 6,
+            (i + 1).to_string() + "     " + groups[q].to_string() + "    " + q,
+            4,
+          )
         }
       }
       Center(k) => {
@@ -265,7 +362,10 @@ fn Leaf::layout(
       }
       Balloon(k) => {
         let q = anchor(k)
-        let index = parts.search_by(b => b.id == k.occurrence).unwrap() + 1
+        let index = names
+          .search_by(b => b == d.definition_id(k.occurrence))
+          .unwrap() +
+          1
         p.line(q.x, q.y, x, y)
         l.reserve(x, y - 6, 12, 9)
         p.box(x, y - 6, 12, 9)
