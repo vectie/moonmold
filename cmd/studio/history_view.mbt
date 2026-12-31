@@ -103,7 +103,7 @@ fn Studio::inspector(
   let keys = if f.op is Build(r) {
     l("Sketch ", "草图 ") + (r.sketch + 1).to_string()
   } else {
-    f.op.keys().map(k => k.owners.map(g => g.join("+")).join(", ")).join(", ")
+    t.supports(i).map(k => k.owners.map(g => g.join("+")).join(", ")).join(", ")
   }
   let children = t.dependents(i).map(j => t.steps[j].label)
   p.text(x, y + 49, l("From   ", "来源   ") + keys, SUB, limit=210)

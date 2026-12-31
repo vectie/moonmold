@@ -12,6 +12,42 @@ fn main {
   let w = 1200 - LEFT - RIGHT
   let h = 760 - TOP - FOOT
   let s = match args {
+    [_, "lineage", path, report] => {
+      let j : Journal = @json.from_json(
+        @json.parse(@fs.read_file_to_string(path), reject_duplicate_keys=true),
+      )
+      guard j.schema == BOOK else { fail("Choose a Studio journal") }
+      @fs.write_file(
+        report,
+        @utf8.encode(j.design.trace_references().stringify(indent=2) + "\n")[:],
+        create_mode=CreateNew,
+      )
+      return
+    }
+    [_, "repair", path, feature, slot, entity, output] => {
+      let j : Journal = @json.from_json(
+        @json.parse(@fs.read_file_to_string(path), reject_duplicate_keys=true),
+      )
+      guard j.schema == BOOK else { fail("Choose a Studio journal") }
+      let fixed = j.design.repair_pick(
+        @string.parse_int(feature) - 1,
+        @string.parse_int(slot) - 1,
+        @string.parse_int(entity) - 1,
+      )
+      let ready = rebuild({ ..fixed, cursor: fixed.steps.length(), }, None)
+      let result = Journal::{
+        ..j,
+        design: ready.timeline,
+        redo: [],
+        undo: j.undo + [j.design],
+      }
+      @fs.write_file(
+        output,
+        @utf8.encode(Json(result).stringify(indent=2) + "\n")[:],
+        create_mode=CreateNew,
+      )
+      return
+    }
     [_, "open", path] | [_, "snapshot", path, _] => open_design(path, w, h)
     [_, "audit", path, output] => {
       let d = open_design(path, w, h).design
@@ -105,7 +141,7 @@ fn main {
     [_, "new"] => Studio::new(blank(), w, h)
     _ =>
       fail(
-        "moonmold-studio [new | open PROJECT_OR_STEP | snapshot [PROJECT_OR_STEP] PNG | audit PROJECT REPORT | impact PROJECT NAME VALUE REPORT | link PROJECT EXTERNAL PART INDEX NEW_PROJECT | family PROJECT DIR | deliver PROJECT_OR_STEP DIR | compare PROJECT_OR_STEP RETURNED_STEP REPORT | restore-names SOURCE RETURNED_STEP NEW_STEP | smoke | version]",
+        "moonmold-studio [new | open PROJECT_OR_STEP | snapshot [PROJECT_OR_STEP] PNG | lineage PROJECT REPORT | repair PROJECT FEATURE SLOT ENTITY OUTPUT | audit PROJECT REPORT | impact PROJECT NAME VALUE REPORT | link PROJECT EXTERNAL PART INDEX NEW_PROJECT | family PROJECT DIR | deliver PROJECT_OR_STEP DIR | compare PROJECT_OR_STEP RETURNED_STEP REPORT | restore-names SOURCE RETURNED_STEP NEW_STEP | smoke | version]",
       )
   }
   if args is ([_, "snapshot", path] | [_, "snapshot", _, path]) {

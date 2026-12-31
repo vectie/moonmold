@@ -185,7 +185,19 @@ fn Timeline::dependents(t : Timeline, index : Int32) -> Array[Int32] {
   let seen = [index]
   let result = []
   for i in (index + 1)..<t.steps.length() {
-    if seen.any(k => t.steps[i].uses(t.steps[k])) {
+    let inputs = t.supports(i)
+    if seen.any(k => {
+        t.steps[i].uses(t.steps[k]) ||
+        inputs.any(key => {
+          key.occurrence == t.steps[k].part &&
+          (
+            t.steps[k].op.creates() ||
+            key.owners.any(group => {
+              group.any(n => n.has_prefix(t.steps[k].id + "/"))
+            })
+          )
+        })
+      }) {
       result.push(i)
       seen.push(i)
     }

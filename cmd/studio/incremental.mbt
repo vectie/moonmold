@@ -67,6 +67,7 @@ fn Design::changes(d : Design, before : Design) -> Json raise {
     "parameters": Json(edits),
     "features": Json(steps),
     "parts": Json(parts),
+    "topology": d.evolution(before),
     "intent": d.intent_report(),
   }
 }
